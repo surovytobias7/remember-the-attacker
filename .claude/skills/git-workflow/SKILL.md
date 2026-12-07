@@ -14,7 +14,12 @@ Every change reaches `main` through a reviewed pull request that the user merges
 
 ## 1. Branch
 
-**Resuming existing work?** If a branch or an open PR for this task already exists (`gh pr list --head <branch>`), switch to that branch and continue from step 2. Do not start over from `main`, and do not create a second PR.
+**Resuming existing work?** If a branch or an open PR for this task already exists, do not start over from `main` and do not create a second PR:
+
+1. `git fetch origin`
+2. `git switch <branch>`
+3. Compare with `git status -sb`. If the branch is only behind `origin/<branch>`, run `git merge --ff-only origin/<branch>`. If local and remote have diverged, stop and ask the user.
+4. Continue from step 2.
 
 Otherwise:
 
@@ -36,7 +41,7 @@ After committing, have a reviewer with **no access to your conversation** check 
 
 - **Reviewer:** `delegate_task` with `target: {providerInstanceId: "codex", model: "gpt-6.2-sol", options: {reasoningEffort: "high"}}`, `role: "review"`, `mode: "wait"`. Call `orchestrator_capabilities` once per thread before the first `delegate_task`.
 - If that provider or model is unavailable, stop and tell the user. Do not switch to a different reviewer without their approval, and do not skip the review.
-- **You need a finished verdict before continuing.** If the wait times out while the reviewer is still running, follow the tool's `next` instructions until the result arrives. No verdict means no push and no PR.
+- **You need a finished verdict before continuing.** If the wait times out while the reviewer is still running, follow the tool's `next` instructions until the result arrives. If the review ends without a verdict (failed, cancelled, or no APPROVE / CHANGES REQUESTED line), do not publish. Retry once with a new `delegate_task` for the same commit hash; if that also fails, stop and tell the user. No verdict means no push and no PR.
 - The reviewer gets only the brief below: no summary of your reasoning, so its judgment stays independent.
 - Record the commit hash you sent for review (`git rev-parse HEAD`).
 
@@ -64,13 +69,13 @@ End with a verdict line: APPROVE, or CHANGES REQUESTED.
 - Fix every blocker and should-fix finding, or write down why you rejected it. A nit is optional.
 - Commit the fixes as a separate commit (for example `Address review feedback`) so the user can see what the review changed.
 - **If you committed anything after the reviewed commit, run the review again** with a new `delegate_task` call. Use the same brief with the new commit hash, plus the previous findings. Repeat until the reviewer returns APPROVE for the exact commit you will push.
-- If you disagree with a blocker or should-fix finding, or it is still open after two re-reviews, stop and ask the user before opening the PR. List every rejected finding and your reason in the PR.
+- If you disagree with a blocker or should-fix finding, or it is still open after two re-reviews, stop and ask the user before opening the PR. The user's decision is final: if they accept your reasoning, you may publish without an APPROVE, provided no commits were made after the last reviewed commit. List every rejected finding, your reason and the user's decision in the PR.
 
 ## 5. Push and open or update the PR
 
-1. Make sure `git rev-parse HEAD` equals the commit the reviewer approved.
-2. `git push -u origin <branch>`
-3. If the branch has no open PR, run `gh pr create --base main --head <branch> --title "<title>" --body-file <file>`. If it already has one, update it with `gh pr edit <number> --body-file <file>`. Write the body file **outside the repository** so it can't get committed.
+1. Push exactly the reviewed commit, by hash, so a newer unreviewed commit can't slip in: `git push origin <approved hash>:refs/heads/<branch>`. Then set tracking with `git branch --set-upstream-to=origin/<branch>`.
+2. Find this repository's own open PR for the branch: `gh pr list --repo surovytobias7/remember-the-attacker --head <branch> --base main --state open`. PRs from forks don't count.
+3. If there is none, run `gh pr create --repo surovytobias7/remember-the-attacker --base main --head <branch> --title "<title>" --body-file <file>`. If there is one, update it with `gh pr edit <number> --repo surovytobias7/remember-the-attacker --body-file <file>`. Write the body file **outside the repository** so it can't get committed.
 4. Link the PR to the T3 thread with `link_pull_request`.
 
 The PR body, in English:
