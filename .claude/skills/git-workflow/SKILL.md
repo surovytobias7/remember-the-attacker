@@ -10,6 +10,7 @@ Every change reaches `main` through a reviewed pull request that the user merges
 ## 0. Prerequisites
 
 - The independent review runs through T3 Code's `delegate_task` tool. If you are not running inside T3 Code, or that tool is missing, stop before step 3 and tell the user. Do not substitute another reviewer.
+- The GitHub CLI (`gh`) must be installed and logged in with push access to the repository. Check with `gh auth status`; if it fails, stop and tell the user.
 - The remote is `origin` and the base branch is `main`. **The base for branching, review and the PR is always `origin/main`**, never local `main`, because local `main` may be stale or carry unpushed commits.
 
 ## 1. Branch
@@ -18,7 +19,7 @@ Every change reaches `main` through a reviewed pull request that the user merges
 
 1. `git fetch origin`
 2. `git switch <branch>`
-3. If `origin/<branch>` exists (`git rev-parse --verify origin/<branch>`), compare it directly with your branch: `git rev-list --left-right --count HEAD...origin/<branch>` prints `<local-only> <remote-only>`. If only the remote has new commits, run `git merge --ff-only origin/<branch>`. If both sides have new commits, stop and ask the user.
+3. Check whether the branch is on GitHub: `git rev-parse --verify origin/<branch>`. If this command fails, the branch was never pushed; that is expected, not an error, so skip the comparison and go to step 4. Otherwise compare the two directly: `git rev-list --left-right --count HEAD...origin/<branch>` prints `<local-only> <remote-only>`. If only the remote has new commits, run `git merge --ff-only origin/<branch>`. If both sides have new commits, stop and ask the user.
 4. Continue with section 2 (Build and commit).
 
 Otherwise:
