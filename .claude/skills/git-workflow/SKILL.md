@@ -18,7 +18,7 @@ Every change reaches `main` through a reviewed pull request that the user merges
 
 1. `git fetch origin`
 2. `git switch <branch>`
-3. Compare with `git status -sb`. If the branch is only behind `origin/<branch>`, run `git merge --ff-only origin/<branch>`. If local and remote have diverged, stop and ask the user.
+3. If `origin/<branch>` exists (`git rev-parse --verify origin/<branch>`), compare it directly with your branch: `git rev-list --left-right --count HEAD...origin/<branch>` prints `<local-only> <remote-only>`. If only the remote has new commits, run `git merge --ff-only origin/<branch>`. If both sides have new commits, stop and ask the user.
 4. Continue with section 2 (Build and commit).
 
 Otherwise:
@@ -68,13 +68,14 @@ End with a verdict line: APPROVE, or CHANGES REQUESTED.
 
 - Fix every blocker and should-fix finding, or write down why you rejected it. A nit is optional.
 - Commit the fixes as a separate commit (for example `Address review feedback`) so the user can see what the review changed.
-- **If you committed anything after the reviewed commit, run the review again** with a new `delegate_task` call. Use the same brief with the new commit hash, plus the previous findings. Repeat until the reviewer returns APPROVE for the exact commit you will push.
-- If you disagree with a blocker or should-fix finding, or it is still open after two re-reviews, stop and ask the user before opening the PR. The user's decision is final: if they accept your reasoning, you may publish without an APPROVE, provided no commits were made after the last reviewed commit. List every rejected finding, your reason and the user's decision in the PR.
+- **If you committed anything after the reviewed commit, run the review again** with a new `delegate_task` call. Use the same brief with the new commit hash, plus the previous findings. Repeat until the publish gate below is cleared.
+- If you disagree with a blocker or should-fix finding, or it is still open after two re-reviews, stop and ask the user before opening the PR. The user's decision is final. List every rejected finding, your reason and the user's decision in the PR.
+- **Publish gate:** you may publish only the last reviewed commit, and only if either the reviewer returned APPROVE for it or the user explicitly authorized publishing it. No commits may follow it. That commit's hash is the `<cleared hash>` used in section 5.
 
 ## 5. Push and open or update the PR
 
-1. Push exactly the reviewed commit, by hash, so a newer unreviewed commit can't slip in: `git push origin <approved hash>:refs/heads/<branch>`. Then set tracking with `git branch --set-upstream-to=origin/<branch>`.
-2. Find this repository's own open PR for the branch: `gh pr list --repo surovytobias7/remember-the-attacker --head <branch> --base main --state open`. PRs from forks don't count.
+1. Push exactly the cleared commit, by hash, so a newer unreviewed commit can't slip in: `git push origin <cleared hash>:refs/heads/<branch>`. Then set tracking with `git branch --set-upstream-to=origin/<branch>`.
+2. Find this repository's own open PR for the branch: `gh pr list --repo surovytobias7/remember-the-attacker --head <branch> --base main --state open --json number,url,isCrossRepository`. Use only an entry with `"isCrossRepository": false`; a PR from a fork never counts.
 3. If there is none, run `gh pr create --repo surovytobias7/remember-the-attacker --base main --head <branch> --title "<title>" --body-file <file>`. If there is one, update it with `gh pr edit <number> --repo surovytobias7/remember-the-attacker --body-file <file>`. Write the body file **outside the repository** so it can't get committed.
 4. Link the PR to the T3 thread with `link_pull_request`.
 
