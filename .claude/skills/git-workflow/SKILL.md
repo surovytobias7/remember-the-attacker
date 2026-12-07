@@ -5,13 +5,23 @@ description: Required workflow for every change in this repository. Use whenever
 
 # Git workflow
 
-Every change reaches `main` through a reviewed pull request that the user merges. Follow these steps in order.
+Every change reaches `main` through a reviewed pull request that the user merges. Follow these steps in order. Run each shell command on its own and stop if it fails; this way the steps work in Bash, PowerShell 5.1 and cmd.
+
+## 0. Prerequisites
+
+- The independent review runs through T3 Code's `delegate_task` tool. If you are not running inside T3 Code, or that tool is missing, stop before step 3 and tell the user. Do not substitute another reviewer.
+- The remote is `origin` and the base branch is `main`. **The base for branching, review and the PR is always `origin/main`**, never local `main`, because local `main` may be stale or carry unpushed commits.
 
 ## 1. Branch
 
-- Start from an up-to-date `main`: `git switch main && git pull --ff-only`.
-- Create one branch per logical change, named `<type>/<short-kebab-description>`. Allowed types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`.
-- Never commit directly to `main`.
+**Resuming existing work?** If a branch or an open PR for this task already exists (`gh pr list --head <branch>`), switch to that branch and continue from step 2. Do not start over from `main`, and do not create a second PR.
+
+Otherwise:
+
+1. `git fetch origin`
+2. `git switch -c <type>/<short-kebab-description> origin/main`
+
+Branch types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`. Use one branch per logical change, and never commit directly to `main`.
 
 ## 2. Build and commit
 
@@ -24,15 +34,18 @@ Every change reaches `main` through a reviewed pull request that the user merges
 
 After committing, have a reviewer with **no access to your conversation** check the branch.
 
-- **Reviewer:** T3 `delegate_task` with `target: {providerInstanceId: "codex", model: "gpt-6.2-sol", options: {reasoningEffort: "high"}}`, `role: "review"`, `mode: "wait"`. Call `orchestrator_capabilities` once per thread before the first `delegate_task`.
+- **Reviewer:** `delegate_task` with `target: {providerInstanceId: "codex", model: "gpt-6.2-sol", options: {reasoningEffort: "high"}}`, `role: "review"`, `mode: "wait"`. Call `orchestrator_capabilities` once per thread before the first `delegate_task`.
 - If that provider or model is unavailable, stop and tell the user. Do not switch to a different reviewer without their approval, and do not skip the review.
+- **You need a finished verdict before continuing.** If the wait times out while the reviewer is still running, follow the tool's `next` instructions until the result arrives. No verdict means no push and no PR.
 - The reviewer gets only the brief below: no summary of your reasoning, so its judgment stays independent.
+- Record the commit hash you sent for review (`git rev-parse HEAD`).
 
 Reviewer brief (fill in the placeholders):
 
 ```
 You are an independent code reviewer for the repository at <absolute repo path>.
-Review branch <branch> against main. Run `git diff main...<branch>` and `git log main..<branch>`, and read the changed files in full where needed.
+Run `git fetch origin`, then review branch <branch> at commit <commit hash> against origin/main:
+`git diff origin/main...<commit hash>` and `git log origin/main..<commit hash>`. Read the changed files in full where needed.
 Do NOT edit, commit, push, or create files. This is a read-only review.
 
 Report findings, most severe first, each with file:line, severity (blocker / should-fix / nit), the problem, and a concrete failure scenario. Check for:
@@ -41,29 +54,35 @@ Report findings, most severe first, each with file:line, severity (blocker / sho
 - changes outside the stated purpose: <one-line purpose of the change>
 - missing or broken tests for new behavior, and docs that no longer match the code
 - anything that would fail on Windows or in a fresh clone
+<If this is a re-review: "A previous review reported the findings below. Check whether each is fixed, and review the whole change again, including the new fix commits.">
 
 End with a verdict line: APPROVE, or CHANGES REQUESTED.
 ```
 
 ## 4. Address the review
 
-- Fix every blocker and should-fix finding, or record why you rejected it. A nit is optional.
+- Fix every blocker and should-fix finding, or write down why you rejected it. A nit is optional.
 - Commit the fixes as a separate commit (for example `Address review feedback`) so the user can see what the review changed.
-- If the fixes were substantial, run the review again with a new `delegate_task` call and the same brief.
+- **If you committed anything after the reviewed commit, run the review again** with a new `delegate_task` call. Use the same brief with the new commit hash, plus the previous findings. Repeat until the reviewer returns APPROVE for the exact commit you will push.
+- If you disagree with a blocker or should-fix finding, or it is still open after two re-reviews, stop and ask the user before opening the PR. List every rejected finding and your reason in the PR.
 
-## 5. Push and open the PR
+## 5. Push and open or update the PR
 
-- `git push -u origin <branch>`.
-- Open the PR with `gh pr create --base main --head <branch> --title "<title>" --body-file <file>`. Write the body to a temporary file **outside the repository** so it can't get committed.
-- The PR body, in English:
-  - **What:** what changed, in 2–4 bullets
-  - **Features / functions:** each new function, command, file or behavior, in one line
-  - **Why:** the reasoning and the alternatives you rejected
-  - **How it was checked:** the checks you ran and their results
-  - **Independent review:** reviewer model and effort, the verdict, and what was fixed or rejected and why
-  - End with the attribution line the session requires.
-- Link the PR to the T3 thread with `link_pull_request`.
-- **Never merge the PR, approve it, or enable auto-merge.** The user merges.
+1. Make sure `git rev-parse HEAD` equals the commit the reviewer approved.
+2. `git push -u origin <branch>`
+3. If the branch has no open PR, run `gh pr create --base main --head <branch> --title "<title>" --body-file <file>`. If it already has one, update it with `gh pr edit <number> --body-file <file>`. Write the body file **outside the repository** so it can't get committed.
+4. Link the PR to the T3 thread with `link_pull_request`.
+
+The PR body, in English:
+
+- **What:** what changed, in 2–4 bullets
+- **Features / functions:** each new function, command, file or behavior, in one line
+- **Why:** the reasoning and the alternatives you rejected
+- **How it was checked:** the checks you ran and their results
+- **Independent review:** reviewer model and effort, each round's verdict, what was fixed, and any rejected findings with the reason
+- End with the attribution line the session requires.
+
+**Never merge the PR, approve it, or enable auto-merge.** The user merges.
 
 ## 6. Explain it to the user
 
