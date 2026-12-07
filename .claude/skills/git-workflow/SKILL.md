@@ -19,7 +19,7 @@ Every change reaches `main` through a reviewed pull request that the user merges
 1. `git fetch origin`
 2. `git switch <branch>`
 3. Compare with `git status -sb`. If the branch is only behind `origin/<branch>`, run `git merge --ff-only origin/<branch>`. If local and remote have diverged, stop and ask the user.
-4. Continue from step 2.
+4. Continue with section 2 (Build and commit).
 
 Otherwise:
 
