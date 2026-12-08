@@ -17,7 +17,7 @@ Every change reaches `main` through a reviewed pull request that the user merges
 
 **Resuming existing work?** If a branch or an open PR for this task already exists, do not start over from `main` and do not create a second PR:
 
-1. `git fetch origin`
+1. In a single-branch clone, if the task branch exists on the remote (check `git ls-remote --heads origin refs/heads/<branch>`) and is outside the configured fetch refspec, run `git remote set-branches --add origin <branch>`. Then run `git fetch origin`.
 2. `git switch <branch>`
 3. Check whether the branch is on GitHub: `git rev-parse --verify origin/<branch>`. If this command fails, the branch was never pushed; that is expected, not an error, so skip the comparison and go to step 4. Otherwise compare the two directly: `git rev-list --left-right --count HEAD...origin/<branch>` prints `<local-only> <remote-only>`. If only the remote has new commits, run `git merge --ff-only origin/<branch>`. If both sides have new commits, stop and ask the user.
 4. Continue with section 2 (Build and commit).
@@ -74,7 +74,7 @@ End with a verdict line: APPROVE, or CHANGES REQUESTED.
 - For CHANGES REQUESTED, keep the PR in draft. Address blockers and should-fix findings together, rerun applicable checks and push the fixes in logical commits. Request a fresh review of the full updated PR when the batch is complete. Include the previous findings. Nits are optional.
 - If you disagree with a blocker or should-fix finding, or it remains open after two follow-up reviews, ask the user to decide. Document the finding, reason and decision in the PR. Permission to push is distinct from permission to mark a PR ready with outstanding findings.
 - Before marking ready, verify the live PR head still matches the approved SHA and the base branch is still main. If the head changed, batch outstanding work before requesting another review. If the base advanced, verify the reviewed diff still matches the current PR diff and required checks still pass. Re-review a changed diff and resolve conflicts before handoff.
-- Once the current revision has APPROVE (or the user explicitly accepts the outstanding findings for handoff), update the PR description. Check the live head and base immediately before and after `gh pr ready <url>`. If either differs from the verified revision, return the PR to draft with `gh pr ready <url> --undo`, verify the base and head again, and apply the review rules above before handoff. Report the review verdict and actual check status. Only the user merges.
+- Once the current revision has APPROVE (or the user explicitly accepts the outstanding findings for handoff), update the PR description. Check the live head and base immediately before and after `gh pr ready <url>`. If the pre-check fails, keep the PR in draft. If the ready operation has an uncertain outcome, the post-check fails, or the revision differs after marking ready, attempt `gh pr ready <url> --undo` and confirm the draft status with `gh pr view <url> --json isDraft`. Report any unconfirmed status explicitly. Verify the base and head again and apply the review rules above before handoff. Report the review verdict and actual check status. Only the user merges.
 
 The PR body, in English:
 
