@@ -1,5 +1,5 @@
 # Agent instructions
 
-Every change in this repository follows the git workflow in [`.claude/skills/git-workflow/SKILL.md`](.claude/skills/git-workflow/SKILL.md). Read that file before changing anything, whichever agent you are. In short: work on a branch from `origin/main`, commit, get an independent review (Codex gpt-6.2-sol, high effort, through T3 Code's `delegate_task`), commit the fixes, re-review, and open a PR. The user merges; agents never merge.
+Read the [project Git workflow](.claude/skills/git-workflow/SKILL.md) before changing files. Branch from `origin/main`, push logical commits and keep one draft PR per task. When the work is complete, request one independent review of the entire PR from Codex gpt-6.2-sol at high effort through T3 Code's `delegate_task`. Batch any fixes for a follow-up review. The user merges.
 
 Explain each PR to the user in simple Slovak. Write code, commits and PR descriptions in English.
