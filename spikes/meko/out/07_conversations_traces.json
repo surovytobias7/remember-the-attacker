@@ -1,0 +1,347 @@
+{
+  "memories_before": 7,
+  "add_message_0": {
+    "status": "accepted",
+    "message_id": "cef730df8e6693fbaec4a20c360d1783",
+    "conversation_id": "fa4a2de0eae340e2b6575e405241c74d"
+  },
+  "add_message_1": {
+    "status": "accepted",
+    "message_id": "92dc17df7981de5fa6ebe69f3eb0a4b7",
+    "conversation_id": "fa4a2de0eae340e2b6575e405241c74d"
+  },
+  "add_message_same_seed": {
+    "status": "accepted",
+    "message_id": "cef730df8e6693fbaec4a20c360d1783",
+    "conversation_id": "fa4a2de0eae340e2b6575e405241c74d"
+  },
+  "track_token_usage": {
+    "recorded": true
+  },
+  "conversation_get": {
+    "id": "fa4a2de0eae340e2b6575e405241c74d",
+    "agent_id": "decision_agent",
+    "user_id": "<redacted-meko-user-id>",
+    "app_id": null,
+    "run_id": null,
+    "title": "Case ATO-0007 C-1042",
+    "metadata": "{'case_id': 'ATO-0007', 'customer_id': 'C-1042'}",
+    "created_at": "2026-12-08 10:31:25.262000+00:00",
+    "updated_at": "2026-12-08 10:31:31.518000+00:00",
+    "message_count": 2,
+    "messages": [
+      {
+        "message_id": "cef730df8e6693fbaec4a20c360d1783",
+        "conversation_id": "fa4a2de0eae340e2b6575e405241c74d",
+        "input": "Case ATO-0007 for customer C-1042. Signals: login_agent: new device fp-9f3a from Lagos at 02:14 UTC, MFA failed twice; support_agent: 02:31 caller asked to change email, failed security question; transaction_agent: 02:40 4,900 EUR SEPA to first-time payee.",
+        "output": "Decision: HOLD transfer and lock account recovery. Risk 0.91. Matched confirmed pattern P-001 (device change followed by account recovery request) and P-004.",
+        "reasoning": "Three independent agents saw parts of the same chain within 26 minutes; the sequence new device -> recovery attempt -> payout matches P-001 exactly, and the support call matches P-004.",
+        "plan": [
+          "Hold the 4,900 EUR transfer",
+          "Block email change until in-app confirmation",
+          "Notify fraud desk with case ATO-0007"
+        ],
+        "metadata": {
+          "case_id": "ATO-0007",
+          "decision": "hold",
+          "risk": 0.91,
+          "matched_patterns": [
+            "P-001",
+            "P-004"
+          ],
+          "evidence_memory_ids": [
+            "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+            "7227c5b7-6fd2-4079-b884-b0b880c74e11"
+          ]
+        },
+        "created_at": "2026-12-08 10:31:28.471000+00:00"
+      },
+      {
+        "message_id": "92dc17df7981de5fa6ebe69f3eb0a4b7",
+        "conversation_id": "fa4a2de0eae340e2b6575e405241c74d",
+        "input": "Analyst Jana confirmed case ATO-0007 as a true account takeover. The customer always logs in from Bratislava with an iPhone and never uses Android.",
+        "output": "Recorded the confirmation. P-001 gets one more confirmed case.",
+        "reasoning": "Analyst feedback closes the loop; customer baseline is useful for future cases.",
+        "plan": [
+          "Mark case confirmed",
+          "Increase P-001 confidence"
+        ],
+        "metadata": {
+          "case_id": "ATO-0007",
+          "event": "analyst_confirmation"
+        },
+        "created_at": "2026-12-08 10:31:29.528000+00:00"
+      }
+    ]
+  },
+  "conversation_list": {
+    "conversations": [
+      {
+        "id": "fa4a2de0eae340e2b6575e405241c74d",
+        "agent_id": "decision_agent",
+        "title": "Case ATO-0007 C-1042",
+        "started_at": "2026-12-08T10:31:25.262Z",
+        "last_activity_at": "2026-12-08T10:31:31.518Z",
+        "first_message": "Case ATO-0007 for customer C-1042. Signals: login_agent: new device fp-9f3a from Lagos at 02:14 UTC, MFA failed twice; support_agent: 02:31 caller asked to change email, failed security question; transaction_agent: 02:40 4,900 EUR SEPA to first-time payee.",
+        "messages": 2,
+        "memories_added": 0,
+        "llm_calls": 3,
+        "user_id": "<redacted-meko-user-id>",
+        "user_email_id": "<scrubbed>"
+      }
+    ],
+    "datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6",
+    "datapack_name": "rta-research-signals",
+    "has_more": false,
+    "langfuse_project_id": "cmxejrzik0s6fat088w7i4szm",
+    "limit": 10,
+    "offset": 0
+  },
+  "conversation_list_agent": {
+    "conversations": [
+      {
+        "id": "fa4a2de0eae340e2b6575e405241c74d",
+        "agent_id": "decision_agent",
+        "title": "Case ATO-0007 C-1042",
+        "started_at": "2026-12-08T10:31:25.262Z",
+        "last_activity_at": "2026-12-08T10:31:41.736Z",
+        "first_message": "Case ATO-0007 for customer C-1042. Signals: login_agent: new device fp-9f3a from Lagos at 02:14 UTC, MFA failed twice; support_agent: 02:31 caller asked to change email, failed security question; transaction_agent: 02:40 4,900 EUR SEPA to first-time payee.",
+        "messages": 2,
+        "memories_added": 0,
+        "llm_calls": 4,
+        "user_id": "<redacted-meko-user-id>",
+        "user_email_id": "<scrubbed>"
+      }
+    ],
+    "datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6",
+    "datapack_name": "rta-research-signals",
+    "has_more": false,
+    "langfuse_project_id": "cmxejrzik0s6fat088w7i4szm",
+    "limit": 10,
+    "offset": 0
+  },
+  "conversation_update": {
+    "id": "fa4a2de0eae340e2b6575e405241c74d",
+    "agent_id": "decision_agent",
+    "user_id": "<redacted-meko-user-id>",
+    "app_id": null,
+    "run_id": null,
+    "title": "Case ATO-0007 C-1042 (confirmed)",
+    "metadata": {
+      "case_id": "ATO-0007",
+      "status": "confirmed"
+    },
+    "created_at": "2026-12-08 10:31:25.262000+00:00",
+    "updated_at": "2026-12-08T10:31:43.886496+00:00"
+  },
+  "context_conversation_only": {
+    "results": {
+      "knowledge_base": null,
+      "memory": null,
+      "conversation": {
+        "hits": [],
+        "thread": []
+      }
+    },
+    "token_savings": {
+      "total_tokens": 10000
+    },
+    "match_quality": "low",
+    "agent_hint": "Weak or no match, but some sources failed or were not searched, so this does not show the datapack lacks it: do not guess; retry, or search the other sources."
+  },
+  "extracted_memories": [
+    {
+      "id": "1dd31566-c76b-4774-af97-82a38a6afcdc",
+      "data": "Case ATO-0007 is associated with customer C-1042 and includes signals from login_agent, support_agent, and transaction_agent for this case.",
+      "agent_id": "decision_agent",
+      "conversation_id": "fa4a2de0-eae3-40e2-b657-5e405241c74d",
+      "user_id": "<redacted-meko-user-id>",
+      "user_name": "<scrubbed>",
+      "user_email": "<scrubbed>",
+      "created_at": "2026-12-08T10:31:55.614Z",
+      "is_mine": true
+    },
+    {
+      "id": "a20e05b9-158e-454e-8dd4-6f7c4cb74045",
+      "data": "The customer in case ATO-0007 consistently logs in from Bratislava using an iPhone and has no login history from Android devices as of December 8, 2026.",
+      "agent_id": "decision_agent",
+      "conversation_id": "fa4a2de0-eae3-40e2-b657-5e405241c74d",
+      "user_id": "<redacted-meko-user-id>",
+      "user_name": "<scrubbed>",
+      "user_email": "<scrubbed>",
+      "created_at": "2026-12-08T10:31:42.092358Z",
+      "is_mine": true
+    },
+    {
+      "id": "60a92379-7000-4a9c-a482-556a9fbe9509",
+      "data": "On December 8, 2026, Analyst Jana confirmed case ATO-0007 as a true account takeover (ATO).",
+      "agent_id": "decision_agent",
+      "conversation_id": "fa4a2de0-eae3-40e2-b657-5e405241c74d",
+      "user_id": "<redacted-meko-user-id>",
+      "user_name": "<scrubbed>",
+      "user_email": "<scrubbed>",
+      "created_at": "2026-12-08T10:31:42.092358Z",
+      "is_mine": true
+    },
+    {
+      "id": "42feafd5-3365-42fc-8693-f9855326f4c8",
+      "data": "Case ATO-0007 for customer C-1042 logged multiple signals on December 8, 2026: at 02:14 UTC, login_agent saw a new device fp-9f3a from Lagos with MFA failing twice; at 02:31, support_agent had a caller request an email change but fail a security question; at 02:40, transaction_agent noted a 4,900 EUR SEPA to a first-time payee.",
+      "agent_id": "decision_agent",
+      "conversation_id": "fa4a2de0-eae3-40e2-b657-5e405241c74d",
+      "user_id": "<redacted-meko-user-id>",
+      "user_name": "<scrubbed>",
+      "user_email": "<scrubbed>",
+      "created_at": "2026-12-08T10:31:41.728116Z",
+      "is_mine": true
+    }
+  ],
+  "context_baseline": {
+    "results": {
+      "knowledge_base": [],
+      "memory": [
+        {
+          "id": "68ebd1b6-a422-4e2d-b2a5-7ae82f1c9623",
+          "memory": "At 02:14 UTC, login_agent recorded a new device login for customer C-1042 from Lagos with device fingerprint fp-9f3a; MFA failed twice.",
+          "hash": "60c96429aff8d266491d4231d2244c47",
+          "metadata": {
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.6705390219103844,
+          "created_at": "2026-12-08T10:31:55.586694+00:00",
+          "updated_at": "2026-12-08T10:31:55.586694+00:00",
+          "raw_similarity_score": 0.5136828522595612,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "decision_agent",
+          "run_id": "fa4a2de0eae340e2b6575e405241c74d",
+          "attributed_to": "user"
+        },
+        {
+          "id": "1dd31566-c76b-4774-af97-82a38a6afcdc",
+          "memory": "Case ATO-0007 is associated with customer C-1042 and includes signals from login_agent, support_agent, and transaction_agent for this case.",
+          "hash": "cfe51859483e592aca60fa0fa07dc40a",
+          "metadata": {
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.6548516550060571,
+          "created_at": "2026-12-08T10:31:55.582737+00:00",
+          "updated_at": "2026-12-08T10:31:55.582737+00:00",
+          "raw_similarity_score": 0.4901518019030702,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "decision_agent",
+          "run_id": "fa4a2de0eae340e2b6575e405241c74d",
+          "attributed_to": "user"
+        },
+        {
+          "id": "f6263a16-c7ed-467e-b7dd-d88b04d7adb0",
+          "memory": "At 02:31, support_agent reported a caller requesting to change the account email for customer C-1042 but the caller failed the security question verification.",
+          "hash": "ab2814ac8b5cd430e19b84bda7da316a",
+          "metadata": {
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.6501805281916947,
+          "created_at": "2026-12-08T10:31:55.590383+00:00",
+          "updated_at": "2026-12-08T10:31:55.590383+00:00",
+          "raw_similarity_score": 0.48314511168152663,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "decision_agent",
+          "run_id": "fa4a2de0eae340e2b6575e405241c74d",
+          "attributed_to": "user"
+        }
+      ],
+      "conversation": {
+        "hits": [],
+        "thread": []
+      }
+    },
+    "token_savings": {
+      "total_tokens": 10000,
+      "memory": {
+        "tokens_sent": 600,
+        "tokens_saved": 9400
+      },
+      "tokens_saved": 9400
+    },
+    "match_quality": "mid",
+    "agent_hint": "Partial match: use these results, and tell the user what is missing."
+  },
+  "rest_probes": {
+    "/conversations?datapack_id=37849a1a-45bd-406b-99fc-2b71f64a49e6": {
+      "status": 404,
+      "body": {
+        "data": null,
+        "error": {
+          "code": "Not Found",
+          "message": "Not Found"
+        }
+      }
+    },
+    "/datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/conversations": {
+      "status": 200,
+      "body": {
+        "data": {
+          "conversations": [
+            {
+              "id": "fa4a2de0eae340e2b6575e405241c74d",
+              "agent_id": "decision_agent",
+              "title": "Case ATO-0007 C-1042",
+              "started_at": "2026-12-08T10:31:25.262Z",
+              "last_activity_at": "2026-12-08T10:32:17.385Z",
+              "first_message": "Case ATO-0007 for customer C-1042. Signals: login_agent: new device fp-9f3a from Lagos at 02:14 UTC, MFA failed twice; support_agent: 02:31 caller asked to change email, failed security question; transaction_agent: 02:40 4,900 EUR SEPA to first-time payee.",
+              "messages": 2,
+              "memories_added": 0,
+              "llm_calls": 6,
+              "user_id": "<redacted-meko-user-id>",
+              "user_email_id": "<scrubbed>"
+            }
+          ],
+          "datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6",
+          "datapack_name": "rta-research-signals",
+          "has_more": false,
+          "langfuse_project_id": "cmxejrzik0s6fat088w7i4szm",
+          "limit": 20,
+          "offset": 0
+        }
+      }
+    },
+    "/conversations/fa4a2de0eae340e2b6575e405241c74d?datapack_id=37849a1a-45bd-406b-99fc-2b71f64a49e6": {
+      "status": 404,
+      "body": {
+        "data": null,
+        "error": {
+          "code": "Not Found",
+          "message": "Not Found"
+        }
+      }
+    },
+    "/traces?datapack_id=37849a1a-45bd-406b-99fc-2b71f64a49e6": {
+      "status": 404,
+      "body": {
+        "data": null,
+        "error": {
+          "code": "Not Found",
+          "message": "Not Found"
+        }
+      }
+    },
+    "/datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/traces": {
+      "status": 404,
+      "body": {
+        "data": null,
+        "error": {
+          "code": "Not Found",
+          "message": "Not Found"
+        }
+      }
+    },
+    "/conversations/fa4a2de0eae340e2b6575e405241c74d/messages?datapack_id=37849a1a-45bd-406b-99fc-2b71f64a49e6": {
+      "status": 404,
+      "body": {
+        "data": null,
+        "error": {
+          "code": "Not Found",
+          "message": "Not Found"
+        }
+      }
+    }
+  }
+}

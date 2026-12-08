@@ -1,0 +1,137 @@
+{"ts": "2026-12-08T11:18:37", "kind": "rest", "name": "GET /openapi.json", "bucket": null, "ms": 2015.7, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:18:39", "kind": "rest", "name": "GET /datapacks", "bucket": null, "ms": 2096.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:18:41", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 1135.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:12", "kind": "rest", "name": "GET /datapacks", "bucket": null, "ms": 929.2, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:13", "kind": "rest", "name": "POST /datapacks", "bucket": "datapack_create", "ms": 1579.5, "ok": false, "note": "{'data': None, 'error': {'code': 'NOT_FOUND', 'message': 'agent \"rta_research\" not found for user; create it via POST /agents first'}}"}
+{"ts": "2026-12-08T11:19:24", "kind": "rest", "name": "GET /agents", "bucket": null, "ms": 964.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:29", "kind": "rest", "name": "GET /datapacks", "bucket": null, "ms": 914.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:31", "kind": "rest", "name": "POST /datapacks", "bucket": "datapack_create", "ms": 1491.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:33", "kind": "rest", "name": "POST /datapacks", "bucket": "datapack_create", "ms": 2250.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:35", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6", "bucket": null, "ms": 2013.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:37", "kind": "rest", "name": "GET /datapacks/6ee5ba35-763d-4753-a1c7-07474f5c8675", "bucket": null, "ms": 1951.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:38", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 641.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:41", "kind": "mcp", "name": "datapack_describe", "bucket": null, "ms": 2810.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:42", "kind": "mcp", "name": "amp_core_budget", "bucket": null, "ms": 573.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:19:43", "kind": "mcp", "name": "amp_cluster_list", "bucket": null, "ms": 656.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:05", "kind": "rest", "name": "GET /datapacks", "bucket": null, "ms": 1172.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:07", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6", "bucket": null, "ms": 1962.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:09", "kind": "rest", "name": "GET /datapacks/6ee5ba35-763d-4753-a1c7-07474f5c8675", "bucket": null, "ms": 1955.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:10", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 661.2, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:12", "kind": "mcp", "name": "conversation_create", "bucket": null, "ms": 1865.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:13", "kind": "mcp", "name": "datapack_describe", "bucket": null, "ms": 738.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:14", "kind": "mcp", "name": "amp_core_budget", "bucket": null, "ms": 517.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:15", "kind": "mcp", "name": "amp_cluster_list", "bucket": null, "ms": 584.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:49", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 979.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:52", "kind": "mcp", "name": "conversation_create", "bucket": null, "ms": 2168.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:52", "kind": "mcp", "name": "memory_add", "bucket": "memory_add", "ms": 754.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:54", "kind": "mcp", "name": "memory_add", "bucket": "memory_add", "ms": 741.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:55", "kind": "mcp", "name": "memory_add", "bucket": "memory_add", "ms": 834.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:56", "kind": "mcp", "name": "memory_add", "bucket": "memory_add", "ms": 960.9, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:57", "kind": "mcp", "name": "memory_add", "bucket": "memory_add", "ms": 732.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:58", "kind": "mcp", "name": "memory_add", "bucket": "memory_add", "ms": 804.2, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:20:59", "kind": "mcp", "name": "memory_get_all", "bucket": null, "ms": 717.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:21:10", "kind": "mcp", "name": "memory_get_all", "bucket": null, "ms": 527.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:21:11", "kind": "mcp", "name": "memory_get_by_id", "bucket": null, "ms": 1031.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:21:49", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 583.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:21:51", "kind": "mcp", "name": "conversation_create", "bucket": null, "ms": 1753.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:21:52", "kind": "mcp", "name": "memory_get_by_id", "bucket": null, "ms": 1007.2, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:21:53", "kind": "mcp", "name": "memory_search", "bucket": "memory_search", "ms": 1110.9, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:21:55", "kind": "mcp", "name": "memory_search", "bucket": "memory_search", "ms": 1094.9, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:03", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 541.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:06", "kind": "mcp", "name": "memory_get_by_id", "bucket": null, "ms": 2256.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:07", "kind": "mcp", "name": "memory_search", "bucket": "memory_search", "ms": 1041.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:08", "kind": "mcp", "name": "memory_search", "bucket": "memory_search", "ms": 1003.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:09", "kind": "mcp", "name": "memory_search", "bucket": "memory_search", "ms": 1072.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:10", "kind": "mcp", "name": "memory_search", "bucket": "memory_search", "ms": 1143.2, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:12", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1846.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:14", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1600.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:15", "kind": "mcp", "name": "memory_get_by_id", "bucket": null, "ms": 1025.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:18", "kind": "mcp", "name": "memory_update", "bucket": null, "ms": 3029.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:19", "kind": "mcp", "name": "memory_get_by_id", "bucket": null, "ms": 984.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:54", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 792.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:57", "kind": "mcp", "name": "conversation_create", "bucket": null, "ms": 2332.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:58", "kind": "mcp", "name": "memory_add", "bucket": "memory_add", "ms": 1066.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:22:59", "kind": "mcp", "name": "memory_add", "bucket": "memory_add", "ms": 816.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:00", "kind": "mcp", "name": "memory_add", "bucket": "memory_add", "ms": 885.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:01", "kind": "mcp", "name": "memory_add", "bucket": "memory_add", "ms": 888.9, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:05", "kind": "mcp", "name": "memory_search", "bucket": "memory_search", "ms": 1321.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:07", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1505.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:08", "kind": "mcp", "name": "memory_search", "bucket": "memory_search", "ms": 987.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:10", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1725.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:11", "kind": "mcp", "name": "memory_search", "bucket": "memory_search", "ms": 849.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:12", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1196.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:13", "kind": "mcp", "name": "memory_search", "bucket": "memory_search", "ms": 1174.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:15", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1634.2, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:17", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1699.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:17", "kind": "mcp", "name": "memory_promote", "bucket": null, "ms": 622.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:23", "kind": "mcp", "name": "memory_get_all", "bucket": null, "ms": 614.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:24", "kind": "mcp", "name": "memory_get_all", "bucket": null, "ms": 791.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:26", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1514.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:29", "kind": "rest", "name": "GET /datapacks/6ee5ba35-763d-4753-a1c7-07474f5c8675", "bucket": null, "ms": 2399.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:23:31", "kind": "rest", "name": "GET /memories", "bucket": null, "ms": 2146.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:30:24", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 1183.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:30:26", "kind": "mcp", "name": "knowledgebase_upload_document", "bucket": "kb_upload", "ms": 2411.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:30:29", "kind": "mcp", "name": "knowledgebase_document_status", "bucket": null, "ms": 584.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:30:35", "kind": "mcp", "name": "knowledgebase_document_status", "bucket": null, "ms": 864.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:30:36", "kind": "mcp", "name": "knowledgebase_search", "bucket": "knowledgebase_search", "ms": 941.0, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:30:38", "kind": "mcp", "name": "knowledgebase_search", "bucket": "knowledgebase_search", "ms": 1133.2, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:30:38", "kind": "mcp", "name": "knowledgebase_search", "bucket": "knowledgebase_search", "ms": 789.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:30:40", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1615.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:30:42", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1370.9, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:30:44", "kind": "rest", "name": "GET /datapacks/6ee5ba35-763d-4753-a1c7-07474f5c8675/knowledge-bases/documents", "bucket": null, "ms": 2307.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:23", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 822.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:25", "kind": "mcp", "name": "conversation_create", "bucket": null, "ms": 1974.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:26", "kind": "mcp", "name": "memory_get_all", "bucket": null, "ms": 631.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:27", "kind": "mcp", "name": "conversation_add_message", "bucket": "conversation_turn", "ms": 1124.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:28", "kind": "mcp", "name": "conversation_add_message", "bucket": "conversation_turn", "ms": 1013.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:29", "kind": "mcp", "name": "conversation_add_message", "bucket": "conversation_turn", "ms": 601.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:30", "kind": "mcp", "name": "track_token_usage", "bucket": null, "ms": 706.9, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:40", "kind": "mcp", "name": "conversation_get", "bucket": null, "ms": 1332.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:40", "kind": "mcp", "name": "conversation_list", "bucket": null, "ms": 786.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:42", "kind": "mcp", "name": "conversation_list", "bucket": null, "ms": 983.6, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:42", "kind": "mcp", "name": "conversation_update", "bucket": null, "ms": 732.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:31:44", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 776.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:32:14", "kind": "mcp", "name": "memory_get_all", "bucket": null, "ms": 703.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:32:16", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1487.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:32:19", "kind": "rest", "name": "GET /conversations", "bucket": null, "ms": 2266.8, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:32:21", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/conversations", "bucket": null, "ms": 2324.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:32:22", "kind": "rest", "name": "GET /conversations/fa4a2de0eae340e2b6575e405241c74d", "bucket": null, "ms": 1150.7, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:32:23", "kind": "rest", "name": "GET /traces", "bucket": null, "ms": 1022.2, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:32:24", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/traces", "bucket": null, "ms": 1056.7, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:32:25", "kind": "rest", "name": "GET /conversations/fa4a2de0eae340e2b6575e405241c74d/messages", "bucket": null, "ms": 1084.8, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:32:42", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/conversations/fa4a2de0eae340e2b6575e405241c74d", "bucket": null, "ms": 1536.2, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:32:44", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/conversations/fa4a2de0eae340e2b6575e405241c74d/messages", "bucket": null, "ms": 1735.2, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:32:46", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/conversations/fa4a2de0eae340e2b6575e405241c74d/trace", "bucket": null, "ms": 2167.6, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:32:48", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/conversations/fa4a2de0eae340e2b6575e405241c74d/memories", "bucket": null, "ms": 1983.9, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:32:50", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/search-log", "bucket": null, "ms": 2205.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:32:53", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/self-learning", "bucket": null, "ms": 2336.9, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:32:55", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/selflearning/status", "bucket": null, "ms": 2044.6, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:32:57", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/artifacts", "bucket": null, "ms": 2457.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:32:59", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/events", "bucket": null, "ms": 2180.9, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:33:01", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/activity", "bucket": null, "ms": 2007.4, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:33:03", "kind": "rest", "name": "GET /promoted-memories", "bucket": null, "ms": 2079.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:33:06", "kind": "rest", "name": "GET /settings", "bucket": null, "ms": 2223.9, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:33:08", "kind": "rest", "name": "GET /usage", "bucket": null, "ms": 2080.3, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:33:10", "kind": "rest", "name": "GET /quota", "bucket": null, "ms": 2052.2, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:33:12", "kind": "rest", "name": "GET /me", "bucket": null, "ms": 2039.8, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:33:14", "kind": "rest", "name": "GET /account/usage", "bucket": null, "ms": 2047.8, "ok": false, "note": "{'data': None, 'error': {'code': 'Not Found', 'message': 'Not Found'}}"}
+{"ts": "2026-12-08T11:34:03", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 800.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:06", "kind": "mcp", "name": "artifact_put", "bucket": null, "ms": 2287.1, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:06", "kind": "mcp", "name": "artifact_put", "bucket": null, "ms": 663.2, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:07", "kind": "mcp", "name": "artifact_get", "bucket": null, "ms": 590.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:09", "kind": "mcp", "name": "artifact_get", "bucket": null, "ms": 620.7, "ok": false, "note": "{\"error\": \"ARTIFACT_NOT_FOUND\", \"detail\": \"no artifact with that hash in this datapack\"}"}
+{"ts": "2026-12-08T11:34:10", "kind": "mcp", "name": "selflearning_status", "bucket": null, "ms": 1347.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:11", "kind": "mcp", "name": "selflearning_status", "bucket": null, "ms": 1038.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:12", "kind": "mcp", "name": "selflearning_query_log", "bucket": null, "ms": 557.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:13", "kind": "mcp", "name": "selflearning_shortfalls", "bucket": null, "ms": 678.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:15", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1011.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:16", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1654.8, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:18", "kind": "mcp", "name": "context_search", "bucket": "context_search", "ms": 1542.5, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:20", "kind": "rest", "name": "GET /datapacks/37849a1a-45bd-406b-99fc-2b71f64a49e6/artifacts", "bucket": null, "ms": 2001.9, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:22", "kind": "rest", "name": "GET /datapacks/6ee5ba35-763d-4753-a1c7-07474f5c8675/search-log", "bucket": null, "ms": 1997.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:42", "kind": "mcp", "name": "initialize", "bucket": null, "ms": 555.7, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:45", "kind": "mcp", "name": "knowledgebase_search", "bucket": "knowledgebase_search", "ms": 2250.9, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:34:46", "kind": "mcp", "name": "selflearning_verify", "bucket": null, "ms": 1817.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:36:05", "kind": "rest", "name": "GET /agents", "bucket": null, "ms": 1238.3, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:36:06", "kind": "rest", "name": "GET /datapacks/{id}", "bucket": null, "ms": 1143.4, "ok": true, "note": ""}
+{"ts": "2026-12-08T11:36:07", "kind": "rest", "name": "GET /datapacks/{id}", "bucket": null, "ms": 947.5, "ok": true, "note": ""}

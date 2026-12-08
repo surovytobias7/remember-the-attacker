@@ -1,0 +1,583 @@
+artifact_put (2287 ms):
+{
+  "artifact_id": "a9ab0608-6466-48bf-90e8-29275a1a4cdf",
+  "content_hash": "ebe13a9a234e601699e9113e31286370fb9f55f4caa0b53ac3ad00cb69649228",
+  "filename": "ATO-0007-case-report.json",
+  "content_type": "application/json",
+  "size_bytes": 597,
+  "stored_in": "db"
+}
+artifact_put same bytes again:
+{
+  "artifact_id": "a9ab0608-6466-48bf-90e8-29275a1a4cdf",
+  "content_hash": "ebe13a9a234e601699e9113e31286370fb9f55f4caa0b53ac3ad00cb69649228",
+  "filename": "ATO-0007-case-report.json",
+  "content_type": "application/json",
+  "size_bytes": 597,
+  "stored_in": "db"
+}
+artifact_get (590 ms): keys=['artifact_id', 'content_hash', 'filename', 'content_type', 'size_bytes', 'stored_in', 'content_base64'] roundtrip_equal=True
+artifact_get from the OTHER datapack: {'error': 'ARTIFACT_NOT_FOUND', 'detail': 'no artifact with that hash in this datapack'}
+
+selflearning_status {'datapack_id': '37849a1a-45bd-406b-99fc-2b71f64a49e6'} (1348 ms):
+{
+  "datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6",
+  "window": {
+    "from": "2026-11-25T00:00:00Z",
+    "to": "2026-12-09T00:00:00Z"
+  },
+  "quality": {
+    "pct": 0,
+    "potential_pct": 100,
+    "searches": 5,
+    "high": 0
+  },
+  "todos": [
+    {
+      "id": "add_content",
+      "group": "setup",
+      "state": "done",
+      "title": "Add your first document or memory",
+      "why": "Searches need something to find. Upload a document or add a memory so your agents have context to search.",
+      "searches": 0,
+      "points": 0,
+      "shortfall": [],
+      "examples": []
+    },
+    {
+      "id": "first_searches",
+      "group": "setup",
+      "state": "done",
+      "title": "Run your first searches from an agent",
+      "why": "The list can only tell you what to fix once agents have searched. Connect an agent and run a few searches.",
+      "searches": 0,
+      "points": 0,
+      "shortfall": [],
+      "examples": []
+    },
+    {
+      "id": "add_context",
+      "group": "improve",
+      "state": "todo",
+      "title": "Add context for 5 searches that found little or nothing",
+      "why": "These searches found little or nothing, usually because the datapack does not cover the topic yet. Add a memory or a document that answers them, then re-run them to check.",
+      "searches": 5,
+      "points": 100,
+      "shortfall": [
+        {
+          "field": "category",
+          "op": "eq",
+          "value": "coverage"
+        }
+      ],
+      "examples": [
+        {
+          "log_id": "fe50748c-3e6d-4b38-b1de-fc9dd8fd8ce3",
+          "label": "suspicious login for C-1042 from an unknown device",
+          "detail": "partial match",
+          "count": 2
+        },
+        {
+          "log_id": "4d519cca-cef4-427d-913d-6dd4785507fd",
+          "label": "which device and city does customer C-1042 normally use",
+          "detail": "partial match",
+          "count": 1
+        },
+        {
+          "log_id": "2dd56770-6c41-4a76-989f-b2ffde833bbd",
+          "label": "what was decided for customer C-1042 and why",
+          "detail": "source not searched",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "save_test_prompts",
+      "group": "maintain",
+      "state": "todo",
+      "title": "Save a search as a test prompt",
+      "why": "A saved search can be replayed after you add context, so you can see whether the fix worked.",
+      "searches": 5,
+      "points": 0,
+      "shortfall": [
+        {
+          "field": "band",
+          "op": "in",
+          "value": [
+            "mid",
+            "low"
+          ]
+        }
+      ],
+      "examples": []
+    }
+  ],
+  "open_fixes": [
+    "add_context"
+  ],
+  "breakdown": {
+    "totals": {
+      "avg_score": 0.587,
+      "avg_elapsed_ms": 945.4,
+      "searches": 5,
+      "zero_results": 1
+    },
+    "by_band": {
+      "high": 0,
+      "mid": 3,
+      "low": 2
+    },
+    "by_category": [
+      {
+        "category": "coverage",
+        "count": 5
+      }
+    ],
+    "by_reason": [
+      {
+        "reason": "partial_match",
+        "category": "coverage",
+        "sub_types": [
+          {
+            "sub_type": "memory",
+            "count": 3
+          }
+        ],
+        "count": 3
+      },
+      {
+        "reason": "source_not_searched",
+        "category": "coverage",
+        "sub_types": [
+          {
+            "sub_type": "restricted",
+            "count": 1
+          }
+        ],
+        "count": 1
+      },
+      {
+        "reason": "weak_match",
+        "cat
+... [732 more chars]
+
+selflearning_status {'datapack_id': '6ee5ba35-763d-4753-a1c7-07474f5c8675'} (1038 ms):
+{
+  "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+  "window": {
+    "from": "2026-11-25T00:00:00Z",
+    "to": "2026-12-09T00:00:00Z"
+  },
+  "quality": {
+    "pct": 0,
+    "potential_pct": 100,
+    "searches": 7,
+    "high": 0
+  },
+  "todos": [
+    {
+      "id": "add_content",
+      "group": "setup",
+      "state": "done",
+      "title": "Add your first document or memory",
+      "why": "Searches need something to find. Upload a document or add a memory so your agents have context to search.",
+      "searches": 0,
+      "points": 0,
+      "shortfall": [],
+      "examples": []
+    },
+    {
+      "id": "first_searches",
+      "group": "setup",
+      "state": "done",
+      "title": "Run your first searches from an agent",
+      "why": "The list can only tell you what to fix once agents have searched. Connect an agent and run a few searches.",
+      "searches": 0,
+      "points": 0,
+      "shortfall": [],
+      "examples": []
+    },
+    {
+      "id": "add_context",
+      "group": "improve",
+      "state": "todo",
+      "title": "Add context for 7 searches that found little or nothing",
+      "why": "These searches found little or nothing, usually because the datapack does not cover the topic yet. Add a memory or a document that answers them, then re-run them to check.",
+      "searches": 7,
+      "points": 100,
+      "shortfall": [
+        {
+          "field": "category",
+          "op": "eq",
+          "value": "coverage"
+        }
+      ],
+      "examples": [
+        {
+          "log_id": "a1392eda-e82d-43d9-a464-b9c5a51845e9",
+          "label": "new device login then password reset from a new email",
+          "detail": "weak match",
+          "count": 2
+        },
+        {
+          "log_id": "0a5d5bb7-5cba-4e15-ad74-b7590c6c22d5",
+          "label": "two successful logins from cities far apart within an hour",
+          "detail": "partial match",
+          "count": 1
+        },
+        {
+          "log_id": "865d59f1-0ba3-48aa-8e05-38ecbd3a9c54",
+          "label": "best pizza dough recipe with mozzarella",
+          "detail": "nothing matched",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "save_test_prompts",
+      "group": "maintain",
+      "state": "todo",
+      "title": "Save a search as a test prompt",
+      "why": "A saved search can be replayed after you add context, so you can see whether the fix worked.",
+      "searches": 7,
+      "points": 0,
+      "shortfall": [
+        {
+          "field": "band",
+          "op": "in",
+          "value": [
+            "mid",
+            "low"
+          ]
+        }
+      ],
+      "examples": []
+    }
+  ],
+  "open_fixes": [
+    "add_context"
+  ],
+  "breakdown": {
+    "totals": {
+      "avg_score": 0.4717,
+      "avg_elapsed_ms": 928.3,
+      "searches": 7,
+      "zero_results": 1
+    },
+    "by_band": {
+      "high": 0,
+      "mid": 2,
+      "low": 5
+    },
+    "by_category": [
+      {
+        "category": "coverage",
+        "count": 7
+      }
+    ],
+    "by_reason": [
+      {
+        "reason": "weak_match",
+        "category": "coverage",
+        "sub_types": [
+          {
+            "sub_type": "knowledge_base",
+            "count": 4
+          }
+        ],
+        "count": 4
+      },
+      {
+        "reason": "partial_match",
+        "category": "coverage",
+        "sub_types": [
+          {
+            "sub_type": "knowledge_base",
+            "count": 2
+          }
+        ],
+        "count": 2
+      },
+      {
+        "reason": "nothing_matched",
+        "
+... [727 more chars]
+
+selflearning_query_log {'datapack_id': '6ee5ba35-763d-4753-a1c7-07474f5c8675'} (558 ms):
+{
+  "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+  "band": "low",
+  "last": "7d",
+  "page": 1,
+  "page_size": 10,
+  "total": 5,
+  "has_more": false,
+  "rows": [
+    {
+      "id": "a1392eda-e82d-43d9-a464-b9c5a51845e9",
+      "searched_at": "2026-12-08T10:30:43.12751Z",
+      "query": "new device login then password reset from a new email",
+      "band": "low",
+      "best_score": 0.3999,
+      "best_source": "memory",
+      "result_count": 3,
+      "reason": "weak_match",
+      "category": "coverage",
+      "sub_type": "knowledge_base",
+      "todos": [
+        "add_context"
+      ],
+      "agent_id": null,
+      "note": "The closest match is weak."
+    },
+    {
+      "id": "e9af863a-b6ed-42a4-ae96-87a079d6e3c9",
+      "searched_at": "2026-12-08T10:23:27.595464Z",
+      "query": "new device login then password reset from a new email",
+      "band": "low",
+      "best_score": 0.4,
+      "best_source": "memory",
+      "result_count": 3,
+      "reason": "weak_match",
+      "category": "coverage",
+      "sub_type": "knowledge_base",
+      "todos": [
+        "add_context"
+      ],
+      "agent_id": null,
+      "note": "The closest match is weak."
+    },
+    {
+      "id": "865d59f1-0ba3-48aa-8e05-38ecbd3a9c54",
+      "searched_at": "2026-12-08T10:23:16.496012Z",
+      "query": "best pizza dough recipe with mozzarella",
+      "band": "low",
+      "best_score": null,
+      "best_source": null,
+      "result_count": 0,
+      "reason": "nothing_matched",
+      "category": "coverage",
+      "sub_type": "memory",
+      "todos": [
+        "add_context"
+      ],
+      "agent_id": "transaction_agent",
+      "note": "Nothing in the datapack matched the search."
+    },
+    {
+      "id": "45d3dfa8-53e5-446c-a40a-0ca84b321210",
+      "searched_at": "2026-12-08T10:23:13.604674Z",
+      "query": "someone on the phone says they lost their mobile and wants the email changed",
+      "band": "low",
+      "best_score": 0.4877,
+      "best_source": "memory",
+      "result_count": 3,
+      "reason": "weak_match",
+      "category": "coverage",
+      "sub_type": "knowledge_base",
+      "todos": [
+        "add_context"
+      ],
+      "agent_id": "transaction_agent",
+      "note": "The closest match is weak."
+    },
+    {
+      "id": "2a2081ec-0581-438b-925a-8fed4bd6a911",
+      "searched_at": "2026-12-08T10:23:11.171568Z",
+      "query": "phone number moved to another carrier and then a big wire to a new recipient",
+      "band": "low",
+      "best_score": 0.4784,
+      "best_source": "memory",
+      "result_count": 3,
+      "reason": "weak_match",
+      "category": "coverage",
+      "sub_type": "knowledge_base",
+      "todos": [
+        "add_context"
+      ],
+      "agent_id": "transaction_agent",
+      "note": "The closest match is weak."
+    }
+  ]
+}
+
+selflearning_shortfalls {'datapack_id': '6ee5ba35-763d-4753-a1c7-07474f5c8675', 'todo_id': 'add_context'} (678 ms):
+{
+  "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+  "todo": "add_context",
+  "page": 1,
+  "page_size": 10,
+  "total": 5,
+  "has_more": false,
+  "searches": [
+    {
+      "log_id": "a1392eda-e82d-43d9-a464-b9c5a51845e9",
+      "query": "new device login then password reset from a new email",
+      "count": 3,
+      "band": "low",
+      "best_score": 0.3999,
+      "reason": "weak_match",
+      "state": "open",
+      "last_searched_at": "2026-12-08T10:30:43.12751Z",
+      "test_prompt_id": null,
+      "latest_run": null,
+      "unverified_count": 0
+    },
+    {
+      "log_id": "0a5d5bb7-5cba-4e15-ad74-b7590c6c22d5",
+      "query": "two successful logins from cities far apart within an hour",
+      "count": 1,
+      "band": "mid",
+      "best_score": 0.5088,
+      "reason": "partial_match",
+      "state": "open",
+      "last_searched_at": "2026-12-08T10:30:41.6955Z",
+      "test_prompt_id": null,
+      "latest_run": null,
+      "unverified_count": 0
+    },
+    {
+      "log_id": "865d59f1-0ba3-48aa-8e05-38ecbd3a9c54",
+      "query": "best pizza dough recipe with mozzarella",
+      "count": 1,
+      "band": "low",
+      "best_score": null,
+      "reason": "nothing_matched",
+      "state": "open",
+      "last_searched_at": "2026-12-08T10:23:16.496012Z",
+      "test_prompt_id": null,
+      "latest_run": null,
+      "unverified_count": 0
+    },
+    {
+      "log_id": "45d3dfa8-53e5-446c-a40a-0ca84b321210",
+      "query": "someone on the phone says they lost their mobile and wants the email changed",
+      "count": 1,
+      "band": "low",
+      "best_score": 0.4877,
+      "reason": "weak_match",
+      "state": "open",
+      "last_searched_at": "2026-12-08T10:23:13.604674Z",
+      "test_prompt_id": null,
+      "latest_run": null,
+      "unverified_count": 0
+    },
+    {
+      "log_id": "2a2081ec-0581-438b-925a-8fed4bd6a911",
+      "query": "phone number moved to another carrier and then a big wire to a new recipient",
+      "count": 1,
+      "band": "low",
+      "best_score": 0.4784,
+      "reason": "weak_match",
+      "state": "open",
+      "last_searched_at": "2026-12-08T10:23:11.171568Z",
+      "test_prompt_id": null,
+      "latest_run": null,
+      "unverified_count": 0
+    }
+  ]
+}
+
+context_search conversation-only, hit_distance=1.0:
+{
+  "results": {
+    "knowledge_base": null,
+    "memory": null,
+    "conversation": {
+      "hits": [],
+      "thread": []
+    }
+  },
+  "token_savings": {
+    "total_tokens": 10000
+  },
+  "match_quality": "low",
+  "agent_hint": "Weak or no match, but some sources failed or were not searched, so this does not show the datapack lacks it: do not guess; retry, or search the other sources."
+}
+
+context_search 'device change followed by account recovery request': quality=mid kb=[(0.493, 'Section: Synthetic ATO Fraud Playbook (research fi')] mem=[(0.477, "Confirmed ATO pattern P-003 'credential "), (0.475, "Confirmed ATO pattern P-004 'support-cha"), (0.45, "Confirmed ATO pattern P-002 'SIM swap th")]
+
+context_search 'login from a never-before-seen device followed by an account recovery request': quality=low kb=[] mem=[(0.447, "Confirmed ATO pattern P-003 'credential "), (0.373, "Confirmed ATO pattern P-004 'support-cha"), (0.331, "Confirmed ATO pattern P-002 'SIM swap th")]
+
+REST artifacts list:
+{
+  "data": {
+    "items": [
+      {
+        "artifact_id": "a9ab0608-6466-48bf-90e8-29275a1a4cdf",
+        "content_hash": "ebe13a9a234e601699e9113e31286370fb9f55f4caa0b53ac3ad00cb69649228",
+        "filename": "ATO-0007-case-report.json",
+        "content_type": "application/json",
+        "size_bytes": 597,
+        "stored_in": "db",
+        "created_at": "2026-12-08T10:34:05Z",
+        "last_accessed_at": "2026-12-08T10:34:08Z"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 25,
+    "has_more": false
+  }
+}
+
+REST patterns search-log (first 3 rows):
+[
+  {
+    "searched_at": "2026-12-08T10:30:43.12751Z",
+    "reason": "weak_match",
+    "prompt": null,
+    "best_score": 0.3999,
+    "best_source": "memory",
+    "elapsed_ms": 871,
+    "category": "coverage",
+    "sub_type": "knowledge_base",
+    "note": "The closest match is weak.",
+    "agent_id": null,
+    "todos": [
+      "add_context"
+    ],
+    "query": "new device login then password reset from a new email",
+    "band": "low",
+    "id": "a1392eda-e82d-43d9-a464-b9c5a51845e9",
+    "result_count": 3
+  },
+  {
+    "searched_at": "2026-12-08T10:30:41.6955Z",
+    "reason": "partial_match",
+    "prompt": null,
+    "best_score": 0.5088,
+    "best_source": "knowledge_base",
+    "elapsed_ms": 972,
+    "category": "coverage",
+    "sub_type": "knowledge_base",
+    "note": "The datapack partly covers this.",
+    "agent_id": null,
+    "todos": [
+      "add_context"
+    ],
+    "query": "two successful logins from cities far apart within an hour",
+    "band": "mid",
+    "id": "0a5d5bb7-5cba-4e15-ad74-b7590c6c22d5",
+    "result_count": 4
+  },
+  {
+    "searched_at": "2026-12-08T10:23:27.595464Z",
+    "reason": "weak_match",
+    "prompt": null,
+    "best_score": 0.4,
+    "best_source": "memory",
+    "elapsed_ms": 924,
+    "category": "coverage",
+    "sub_type": "knowledge_base",
+    "note": "The closest match is weak.",
+    "agent_id": null,
+    "todos": [
+      "add_context"
+    ],
+    "query": "new device login then password reset from a new email",
+    "band": "low",
+    "id": "e9af863a-b6ed-42a4-ae96-87a079d6e3c9",
+    "result_count": 3
+  }
+]

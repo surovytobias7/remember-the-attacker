@@ -1,0 +1,7 @@
+{
+  "tier": "free",
+  "next_tier": "standard",
+  "used_cores": 0,
+  "max_cores": 0.5,
+  "at_limit": false
+}

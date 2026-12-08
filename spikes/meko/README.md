@@ -1,0 +1,45 @@
+# Meko hands-on spike
+
+Small scripts that test how the live Meko Cloud MCP server and the Datapack REST API really behave.
+The findings are in `docs/research/research_notes/Meko výskum Remember the Attacker/meko_hands_on_tests.md`.
+
+## Setup (Windows, Git Bash)
+
+```bash
+cd spikes/meko
+python -m venv .venv
+./.venv/Scripts/python -m pip install -r requirements.txt
+```
+
+The API key is read from `~/.secrets/remember-the-attacker.env` (line `MEKO_API_KEY=mko_tkn_...`).
+Set `MEKO_ENV_FILE` to use another file. The key is never printed or written. Outputs also drop the
+account owner's name and email.
+
+## Scripts
+
+Run them in order. Each one reuses the ids saved in `out/state.json`, so a rerun does not create new
+datapacks or conversations.
+
+| Script | What it tests | Metered calls (about) |
+|---|---|---|
+| `test_01_connect.py` | MCP connection, server info, full tool schemas -> `out/tools_schema.json` | none |
+| `test_02_datapacks.py` | creates `rta-research-signals` and `rta-research-patterns`, describe, AMP budget | 2 datapack creates (first run only) |
+| `test_03_memory_add.py` | what `memory_add` stores, duplicates, metadata, the `messages` form, agent ids | 6 memory_add |
+| `test_04_sharing.py` | agent B reads agent A's memories, agent_id filtering, datapack isolation | 4 memory_search, 2 context_search |
+| `test_05_patterns_semantic.py` | paraphrase recall of confirmed patterns, match_quality bands, `memory_promote` | 4 memory_add, 4 memory_search, 6 context_search |
+| `test_06_knowledge_base.py` | KB upload (presigned S3 POST), indexing time, `knowledgebase_search` | 1 upload, 3 KB searches, 2 context_search |
+| `test_07_conversations_traces.py` | turns with reasoning/plan/metadata, seed dedup, token usage, extraction, REST probes | 3 turns, 2 context_search |
+| `test_08_artifacts_selflearning.py` | artifacts, self-learning tools, search log, conversation cache | 3 context_search |
+| `test_09_promoted_and_verify.py` | promoted memory vector check, `selflearning_verify` | 1 KB search, 1 replay |
+| `ledger_report.py` | quota usage vs budget, p50 latency per call (no API calls) | none |
+
+`meko_client.py` is the shared helper: key loading, MCP session (streamable HTTP), REST calls,
+a 1.1 s throttle (under 60 requests/minute), and a ledger (`out/ledger.jsonl`) that refuses calls
+past the research budget. Free-tier quotas are one-time and never reset, so keep the budget caps.
+
+Note: Meko returns many tool errors inside a normal result (`{"result": "{\"error\": ...}"}` with
+`isError=false`). `MekoMCP.call` unwraps that and raises `MekoError` (or returns the dict with
+`raise_on_error=False`).
+
+On Windows the MCP client may print an `asyncgen ... cancel scope` traceback when a session closes.
+It comes from the `mcp` library's shutdown and does not affect the results.

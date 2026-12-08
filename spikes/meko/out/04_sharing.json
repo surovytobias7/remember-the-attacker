@@ -1,0 +1,458 @@
+{
+  "get_by_id_with_metadata": {
+    "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+    "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+    "hash": "7a716236657f45593202e26e56dc854f",
+    "metadata": {
+      "risk_score": 0.72,
+      "customer_id": "C-1042",
+      "signal_type": "login",
+      "source_agent": "login_agent",
+      "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+    },
+    "score": null,
+    "created_at": "2026-12-08T10:20:53.815687+00:00",
+    "updated_at": "2026-12-08T10:20:53.815687+00:00",
+    "user_id": "<redacted-meko-user-id>",
+    "agent_id": "login_agent",
+    "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+    "role": "user"
+  },
+  "search_signals_as_device": {
+    "results": [
+      {
+        "id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
+        "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+        "hash": "7a716236657f45593202e26e56dc854f",
+        "metadata": {
+          "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+        },
+        "score": 0.6852106363907022,
+        "created_at": "2026-12-08T10:20:54.915221+00:00",
+        "updated_at": "2026-12-08T10:20:54.915221+00:00",
+        "raw_similarity_score": 0.6852106363907022,
+        "user_id": "<redacted-meko-user-id>",
+        "agent_id": "login_agent",
+        "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+        "role": "user"
+      },
+      {
+        "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+        "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+        "hash": "7a716236657f45593202e26e56dc854f",
+        "metadata": {
+          "risk_score": 0.72,
+          "customer_id": "C-1042",
+          "signal_type": "login",
+          "source_agent": "login_agent",
+          "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+        },
+        "score": 0.6852005377479062,
+        "created_at": "2026-12-08T10:20:53.815687+00:00",
+        "updated_at": "2026-12-08T10:20:53.815687+00:00",
+        "raw_similarity_score": 0.6852005377479062,
+        "user_id": "<redacted-meko-user-id>",
+        "agent_id": "login_agent",
+        "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+        "role": "user"
+      },
+      {
+        "id": "0b5559a5-91ab-461c-a6f8-048b9767dd51",
+        "memory": "Correction: the C-1042 login at 02:14 UTC came from IP 102.89.4.99, not 102.89.4.17.",
+        "hash": "e46315ed0f5f315fe2aafeccd6349c13",
+        "metadata": {
+          "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+        },
+        "score": 0.6652147639195413,
+        "created_at": "2026-12-08T10:20:59.395616+00:00",
+        "updated_at": "2026-12-08T10:20:59.395616+00:00",
+        "raw_similarity_score": 0.6652147639195413,
+        "user_id": "<redacted-meko-user-id>",
+        "agent_id": "login_agent",
+        "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+        "role": "user"
+      },
+      {
+        "id": "8a8d03a5-ed19-4684-9fe1-2244be8c82a1",
+        "memory": "Device agent: fingerprint fp-9f3a was first seen 3 minutes before the C-1042 login and is also linked to customer C-2210.",
+        "hash": "fab1b8275b192c7ace2c8142d1aa98e2",
+        "metadata": {
+          "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+        },
+        "score": 0.6406714476350215,
+        "created_at": "2026-12-08T10:20:57.130854+00:00",
+        "updated_at": "2026-12-08T10:20:57.130854+00:00",
+        "raw_similarity_score": 0.6406714476350215,
+        "user_id": "<redacted-meko-user-id>",
+        "agent_id": "device_agent",
+        "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+        "role": "user"
+      },
+      {
+        "id": "7227c5b7-6fd2-4079-b884-b0b880c74e11",
+        "memory": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@proton.me, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
+        "hash": "a1e05b4ca7131eea96cf26c57faf5687",
+        "metadata": {
+          "customer_id": "C-1042",
+          "signal_type": "support_call",
+          "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+        },
+        "score": 0.5381618110040622,
+        "created_at": "2026-12-08T10:20:56.123134+00:00",
+        "updated_at": "2026-12-08T10:20:56.123134+00:00",
+        "raw_similarity_score": 0.5381618110040622,
+        "user_id": "<redacted-meko-user-id>",
+        "agent_id": "support_agent",
+        "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+        "role": "user"
+      }
+    ]
+  },
+  "search_patterns_leak_check": {
+    "results": []
+  },
+  "search_run_id_device_conv": {
+    "results": []
+  },
+  "search_run_id_login_conv": {
+    "results": [
+      {
+        "id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
+        "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+        "hash": "7a716236657f45593202e26e56dc854f",
+        "metadata": {
+          "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+        },
+        "score": 0.6852106363907022,
+        "created_at": "2026-12-08T10:20:54.915221+00:00",
+        "updated_at": "2026-12-08T10:20:54.915221+00:00",
+        "raw_similarity_score": 0.6852106363907022,
+        "user_id": "<redacted-meko-user-id>",
+        "agent_id": "login_agent",
+        "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+        "role": "user"
+      },
+      {
+        "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+        "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+        "hash": "7a716236657f45593202e26e56dc854f",
+        "metadata": {
+          "risk_score": 0.72,
+          "customer_id": "C-1042",
+          "signal_type": "login",
+          "source_agent": "login_agent",
+          "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+        },
+        "score": 0.6852005377479062,
+        "created_at": "2026-12-08T10:20:53.815687+00:00",
+        "updated_at": "2026-12-08T10:20:53.815687+00:00",
+        "raw_similarity_score": 0.6852005377479062,
+        "user_id": "<redacted-meko-user-id>",
+        "agent_id": "login_agent",
+        "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+        "role": "user"
+      },
+      {
+        "id": "0b5559a5-91ab-461c-a6f8-048b9767dd51",
+        "memory": "Correction: the C-1042 login at 02:14 UTC came from IP 102.89.4.99, not 102.89.4.17.",
+        "hash": "e46315ed0f5f315fe2aafeccd6349c13",
+        "metadata": {
+          "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+        },
+        "score": 0.6652147639195413,
+        "created_at": "2026-12-08T10:20:59.395616+00:00",
+        "updated_at": "2026-12-08T10:20:59.395616+00:00",
+        "raw_similarity_score": 0.6652147639195413,
+        "user_id": "<redacted-meko-user-id>",
+        "agent_id": "login_agent",
+        "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+        "role": "user"
+      },
+      {
+        "id": "8a8d03a5-ed19-4684-9fe1-2244be8c82a1",
+        "memory": "Device agent: fingerprint fp-9f3a was first seen 3 minutes before the C-1042 login and is also linked to customer C-2210.",
+        "hash": "fab1b8275b192c7ace2c8142d1aa98e2",
+        "metadata": {
+          "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+        },
+        "score": 0.6406714476350215,
+        "created_at": "2026-12-08T10:20:57.130854+00:00",
+        "updated_at": "2026-12-08T10:20:57.130854+00:00",
+        "raw_similarity_score": 0.6406714476350215,
+        "user_id": "<redacted-meko-user-id>",
+        "agent_id": "device_agent",
+        "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+        "role": "user"
+      },
+      {
+        "id": "7227c5b7-6fd2-4079-b884-b0b880c74e11",
+        "memory": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@proton.me, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
+        "hash": "a1e05b4ca7131eea96cf26c57faf5687",
+        "metadata": {
+          "customer_id": "C-1042",
+          "signal_type": "support_call",
+          "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+        },
+        "score": 0.5381618110040622,
+        "created_at": "2026-12-08T10:20:56.123134+00:00",
+        "updated_at": "2026-12-08T10:20:56.123134+00:00",
+        "raw_similarity_score": 0.5381618110040622,
+        "user_id": "<redacted-meko-user-id>",
+        "agent_id": "support_agent",
+        "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+        "role": "user"
+      }
+    ]
+  },
+  "context_search_as_device": {
+    "results": {
+      "knowledge_base": [],
+      "memory": [
+        {
+          "id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
+          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+          "hash": "7a716236657f45593202e26e56dc854f",
+          "metadata": {
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.6852106363907022,
+          "created_at": "2026-12-08T10:20:54.915221+00:00",
+          "updated_at": "2026-12-08T10:20:54.915221+00:00",
+          "raw_similarity_score": 0.6852106363907022,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "login_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        },
+        {
+          "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+          "hash": "7a716236657f45593202e26e56dc854f",
+          "metadata": {
+            "risk_score": 0.72,
+            "customer_id": "C-1042",
+            "signal_type": "login",
+            "source_agent": "login_agent",
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.6852005377479062,
+          "created_at": "2026-12-08T10:20:53.815687+00:00",
+          "updated_at": "2026-12-08T10:20:53.815687+00:00",
+          "raw_similarity_score": 0.6852005377479062,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "login_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        },
+        {
+          "id": "0b5559a5-91ab-461c-a6f8-048b9767dd51",
+          "memory": "Correction: the C-1042 login at 02:14 UTC came from IP 102.89.4.99, not 102.89.4.17.",
+          "hash": "e46315ed0f5f315fe2aafeccd6349c13",
+          "metadata": {
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.6652147639195413,
+          "created_at": "2026-12-08T10:20:59.395616+00:00",
+          "updated_at": "2026-12-08T10:20:59.395616+00:00",
+          "raw_similarity_score": 0.6652147639195413,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "login_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        },
+        {
+          "id": "8a8d03a5-ed19-4684-9fe1-2244be8c82a1",
+          "memory": "Device agent: fingerprint fp-9f3a was first seen 3 minutes before the C-1042 login and is also linked to customer C-2210.",
+          "hash": "fab1b8275b192c7ace2c8142d1aa98e2",
+          "metadata": {
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.6406714476350215,
+          "created_at": "2026-12-08T10:20:57.130854+00:00",
+          "updated_at": "2026-12-08T10:20:57.130854+00:00",
+          "raw_similarity_score": 0.6406714476350215,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "device_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        },
+        {
+          "id": "7227c5b7-6fd2-4079-b884-b0b880c74e11",
+          "memory": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@proton.me, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
+          "hash": "a1e05b4ca7131eea96cf26c57faf5687",
+          "metadata": {
+            "customer_id": "C-1042",
+            "signal_type": "support_call",
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.5381618110040622,
+          "created_at": "2026-12-08T10:20:56.123134+00:00",
+          "updated_at": "2026-12-08T10:20:56.123134+00:00",
+          "raw_similarity_score": 0.5381618110040622,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "support_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        }
+      ],
+      "conversation": {
+        "hits": [],
+        "thread": []
+      }
+    },
+    "token_savings": {
+      "total_tokens": 10000,
+      "memory": {
+        "tokens_sent": 1000,
+        "tokens_saved": 9000
+      },
+      "tokens_saved": 9000
+    },
+    "match_quality": "mid",
+    "agent_hint": "Partial match: use these results, and tell the user what is missing."
+  },
+  "context_search_unknown_agent": {
+    "results": {
+      "knowledge_base": [],
+      "memory": [
+        {
+          "id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
+          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+          "hash": "7a716236657f45593202e26e56dc854f",
+          "metadata": {
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.685206395554605,
+          "created_at": "2026-12-08T10:20:54.915221+00:00",
+          "updated_at": "2026-12-08T10:20:54.915221+00:00",
+          "raw_similarity_score": 0.685206395554605,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "login_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        },
+        {
+          "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+          "hash": "7a716236657f45593202e26e56dc854f",
+          "metadata": {
+            "risk_score": 0.72,
+            "customer_id": "C-1042",
+            "signal_type": "login",
+            "source_agent": "login_agent",
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.6851962377346189,
+          "created_at": "2026-12-08T10:20:53.815687+00:00",
+          "updated_at": "2026-12-08T10:20:53.815687+00:00",
+          "raw_similarity_score": 0.6851962377346189,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "login_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        },
+        {
+          "id": "0b5559a5-91ab-461c-a6f8-048b9767dd51",
+          "memory": "Correction: the C-1042 login at 02:14 UTC came from IP 102.89.4.99, not 102.89.4.17.",
+          "hash": "e46315ed0f5f315fe2aafeccd6349c13",
+          "metadata": {
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.6652026196405948,
+          "created_at": "2026-12-08T10:20:59.395616+00:00",
+          "updated_at": "2026-12-08T10:20:59.395616+00:00",
+          "raw_similarity_score": 0.6652026196405948,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "login_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        },
+        {
+          "id": "8a8d03a5-ed19-4684-9fe1-2244be8c82a1",
+          "memory": "Device agent: fingerprint fp-9f3a was first seen 3 minutes before the C-1042 login and is also linked to customer C-2210.",
+          "hash": "fab1b8275b192c7ace2c8142d1aa98e2",
+          "metadata": {
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.6406198342407678,
+          "created_at": "2026-12-08T10:20:57.130854+00:00",
+          "updated_at": "2026-12-08T10:20:57.130854+00:00",
+          "raw_similarity_score": 0.6406198342407678,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "device_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        },
+        {
+          "id": "7227c5b7-6fd2-4079-b884-b0b880c74e11",
+          "memory": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@proton.me, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
+          "hash": "a1e05b4ca7131eea96cf26c57faf5687",
+          "metadata": {
+            "customer_id": "C-1042",
+            "signal_type": "support_call",
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.5381711226037915,
+          "created_at": "2026-12-08T10:20:56.123134+00:00",
+          "updated_at": "2026-12-08T10:20:56.123134+00:00",
+          "raw_similarity_score": 0.5381711226037915,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "support_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        }
+      ],
+      "conversation": {
+        "hits": [],
+        "thread": []
+      }
+    },
+    "token_savings": {
+      "total_tokens": 10000,
+      "memory": {
+        "tokens_sent": 1000,
+        "tokens_saved": 9000
+      },
+      "tokens_saved": 9000
+    },
+    "match_quality": "mid",
+    "agent_hint": "Partial match: use these results, and tell the user what is missing."
+  },
+  "get_by_id_wrong_datapack": {
+    "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+    "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+    "hash": "7a716236657f45593202e26e56dc854f",
+    "metadata": {
+      "risk_score": 0.72,
+      "customer_id": "C-1042",
+      "signal_type": "login",
+      "source_agent": "login_agent",
+      "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+    },
+    "score": null,
+    "created_at": "2026-12-08T10:20:53.815687+00:00",
+    "updated_at": "2026-12-08T10:20:53.815687+00:00",
+    "user_id": "<redacted-meko-user-id>",
+    "agent_id": "login_agent",
+    "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+    "role": "user"
+  },
+  "cross_agent_update": {
+    "message": "Memory updated successfully!"
+  },
+  "after_update": {
+    "id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
+    "memory": "[dup of d9070666] Login signal C-1042 02:14 UTC new device fp-9f3a, Lagos IP, MFA failed twice then passed.",
+    "hash": "b487d5aa20e34b5c21fe1cb2d24cc234",
+    "metadata": {
+      "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+    },
+    "score": null,
+    "created_at": "2026-12-08T10:20:54.915221+00:00",
+    "updated_at": "2026-12-08T10:22:17.970683+00:00",
+    "user_id": "<redacted-meko-user-id>",
+    "agent_id": "login_agent",
+    "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+    "role": "user"
+  }
+}

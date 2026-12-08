@@ -1,0 +1,756 @@
+{
+  "queries": {
+    "paraphrase_p001": {
+      "query": "new device login then password reset from a new email",
+      "memory_search": {
+        "results": [
+          {
+            "id": "055bcc1c-c2bd-4125-8be5-765e1df84f9c",
+            "memory": "Confirmed ATO pattern P-001 'device change followed by account recovery request': a login from a never-before-seen device is followed within 30 minutes by an account recovery request (password reset, email change or phone change). Action: hold outgoing payments and require step-up verification on the old trusted device.",
+            "hash": "38bc18b843267f7adfb69bbdf0f50656",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-001",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.5555562055378724,
+            "created_at": "2026-12-08T10:22:59.210952+00:00",
+            "updated_at": "2026-12-08T10:22:59.210952+00:00",
+            "raw_similarity_score": 0.5555562055378724,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "7ac3b4c5-f666-4395-bb74-0030ba024c6f",
+            "memory": "Confirmed ATO pattern P-003 'credential stuffing burst': hundreds of failed logins across many accounts from a small pool of residential proxy IPs, followed by a few successful logins with no MFA challenge. Action: force password reset and block the proxy ASN.",
+            "hash": "d705c715dcde7c14292652114238ce77",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-003",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.3999864648562672,
+            "created_at": "2026-12-08T10:23:01.278059+00:00",
+            "updated_at": "2026-12-08T10:23:01.278059+00:00",
+            "raw_similarity_score": 0.3999864648562672,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+            "memory": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+            "hash": "4093a96daccb638875253c9941c28ead",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-004",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.3246958040268242,
+            "created_at": "2026-12-08T10:23:02.388825+00:00",
+            "updated_at": "2026-12-08T10:23:02.388825+00:00",
+            "raw_similarity_score": 0.3246958040268242,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          }
+        ]
+      },
+      "context_search": {
+        "results": {
+          "knowledge_base": [],
+          "memory": [
+            {
+              "id": "055bcc1c-c2bd-4125-8be5-765e1df84f9c",
+              "memory": "Confirmed ATO pattern P-001 'device change followed by account recovery request': a login from a never-before-seen device is followed within 30 minutes by an account recovery request (password reset, email change or phone change). Action: hold outgoing payments and require step-up verification on the old trusted device.",
+              "hash": "38bc18b843267f7adfb69bbdf0f50656",
+              "metadata": {
+                "kind": "confirmed_pattern",
+                "confirmed": true,
+                "pattern_id": "P-001",
+                "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+              },
+              "score": 0.5554654012710238,
+              "created_at": "2026-12-08T10:22:59.210952+00:00",
+              "updated_at": "2026-12-08T10:22:59.210952+00:00",
+              "raw_similarity_score": 0.5554654012710238,
+              "user_id": "<redacted-meko-user-id>",
+              "agent_id": "pattern_curator",
+              "run_id": "18263a007bb64d0cb16493cf9a74e005",
+              "role": "user"
+            },
+            {
+              "id": "7ac3b4c5-f666-4395-bb74-0030ba024c6f",
+              "memory": "Confirmed ATO pattern P-003 'credential stuffing burst': hundreds of failed logins across many accounts from a small pool of residential proxy IPs, followed by a few successful logins with no MFA challenge. Action: force password reset and block the proxy ASN.",
+              "hash": "d705c715dcde7c14292652114238ce77",
+              "metadata": {
+                "kind": "confirmed_pattern",
+                "confirmed": true,
+                "pattern_id": "P-003",
+                "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+              },
+              "score": 0.399934917737214,
+              "created_at": "2026-12-08T10:23:01.278059+00:00",
+              "updated_at": "2026-12-08T10:23:01.278059+00:00",
+              "raw_similarity_score": 0.399934917737214,
+              "user_id": "<redacted-meko-user-id>",
+              "agent_id": "pattern_curator",
+              "run_id": "18263a007bb64d0cb16493cf9a74e005",
+              "role": "user"
+            },
+            {
+              "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+              "memory": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+              "hash": "4093a96daccb638875253c9941c28ead",
+              "metadata": {
+                "kind": "confirmed_pattern",
+                "confirmed": true,
+                "pattern_id": "P-004",
+                "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+              },
+              "score": 0.32462680877398153,
+              "created_at": "2026-12-08T10:23:02.388825+00:00",
+              "updated_at": "2026-12-08T10:23:02.388825+00:00",
+              "raw_similarity_score": 0.32462680877398153,
+              "user_id": "<redacted-meko-user-id>",
+              "agent_id": "pattern_curator",
+              "run_id": "18263a007bb64d0cb16493cf9a74e005",
+              "role": "user"
+            }
+          ],
+          "conversation": {
+            "hits": [],
+            "thread": []
+          }
+        },
+        "token_savings": {
+          "total_tokens": 10000,
+          "memory": {
+            "tokens_sent": 600,
+            "tokens_saved": 9400
+          },
+          "tokens_saved": 9400
+        },
+        "match_quality": "mid",
+        "agent_hint": "Partial match: use these results, and tell the user what is missing."
+      }
+    },
+    "paraphrase_p002": {
+      "query": "phone number moved to another carrier and then a big wire to a new recipient",
+      "memory_search": {
+        "results": [
+          {
+            "id": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+            "memory": "Confirmed ATO pattern P-002 'SIM swap then high-value transfer': the customer's mobile number is ported to a new SIM or carrier, SMS one-time codes start succeeding from a new handset, and a large transfer to a first-time beneficiary follows within 2 hours. Action: freeze transfers to new payees for 24 hours.",
+            "hash": "ba831cbdce353f3f236c60264dbb6049",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-002",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.4783776750337394,
+            "created_at": "2026-12-08T10:23:00.090242+00:00",
+            "updated_at": "2026-12-08T10:23:00.090242+00:00",
+            "raw_similarity_score": 0.4783776750337394,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+            "memory": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+            "hash": "4093a96daccb638875253c9941c28ead",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-004",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.321424615407377,
+            "created_at": "2026-12-08T10:23:02.388825+00:00",
+            "updated_at": "2026-12-08T10:23:02.388825+00:00",
+            "raw_similarity_score": 0.321424615407377,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "055bcc1c-c2bd-4125-8be5-765e1df84f9c",
+            "memory": "Confirmed ATO pattern P-001 'device change followed by account recovery request': a login from a never-before-seen device is followed within 30 minutes by an account recovery request (password reset, email change or phone change). Action: hold outgoing payments and require step-up verification on the old trusted device.",
+            "hash": "38bc18b843267f7adfb69bbdf0f50656",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-001",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.3012711670674193,
+            "created_at": "2026-12-08T10:22:59.210952+00:00",
+            "updated_at": "2026-12-08T10:22:59.210952+00:00",
+            "raw_similarity_score": 0.3012711670674193,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          }
+        ]
+      },
+      "context_search": {
+        "results": {
+          "knowledge_base": [],
+          "memory": [
+            {
+              "id": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+              "memory": "Confirmed ATO pattern P-002 'SIM swap then high-value transfer': the customer's mobile number is ported to a new SIM or carrier, SMS one-time codes start succeeding from a new handset, and a large transfer to a first-time beneficiary follows within 2 hours. Action: freeze transfers to new payees for 24 hours.",
+              "hash": "ba831cbdce353f3f236c60264dbb6049",
+              "metadata": {
+                "kind": "confirmed_pattern",
+                "confirmed": true,
+                "pattern_id": "P-002",
+                "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+              },
+              "score": 0.4784344147263282,
+              "created_at": "2026-12-08T10:23:00.090242+00:00",
+              "updated_at": "2026-12-08T10:23:00.090242+00:00",
+              "raw_similarity_score": 0.4784344147263282,
+              "user_id": "<redacted-meko-user-id>",
+              "agent_id": "pattern_curator",
+              "run_id": "18263a007bb64d0cb16493cf9a74e005",
+              "role": "user"
+            },
+            {
+              "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+              "memory": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+              "hash": "4093a96daccb638875253c9941c28ead",
+              "metadata": {
+                "kind": "confirmed_pattern",
+                "confirmed": true,
+                "pattern_id": "P-004",
+                "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+              },
+              "score": 0.32146238976954933,
+              "created_at": "2026-12-08T10:23:02.388825+00:00",
+              "updated_at": "2026-12-08T10:23:02.388825+00:00",
+              "raw_similarity_score": 0.32146238976954933,
+              "user_id": "<redacted-meko-user-id>",
+              "agent_id": "pattern_curator",
+              "run_id": "18263a007bb64d0cb16493cf9a74e005",
+              "role": "user"
+            },
+            {
+              "id": "055bcc1c-c2bd-4125-8be5-765e1df84f9c",
+              "memory": "Confirmed ATO pattern P-001 'device change followed by account recovery request': a login from a never-before-seen device is followed within 30 minutes by an account recovery request (password reset, email change or phone change). Action: hold outgoing payments and require step-up verification on the old trusted device.",
+              "hash": "38bc18b843267f7adfb69bbdf0f50656",
+              "metadata": {
+                "kind": "confirmed_pattern",
+                "confirmed": true,
+                "pattern_id": "P-001",
+                "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+              },
+              "score": 0.3012970241542119,
+              "created_at": "2026-12-08T10:22:59.210952+00:00",
+              "updated_at": "2026-12-08T10:22:59.210952+00:00",
+              "raw_similarity_score": 0.3012970241542119,
+              "user_id": "<redacted-meko-user-id>",
+              "agent_id": "pattern_curator",
+              "run_id": "18263a007bb64d0cb16493cf9a74e005",
+              "role": "user"
+            }
+          ],
+          "conversation": {
+            "hits": [],
+            "thread": []
+          }
+        },
+        "token_savings": {
+          "total_tokens": 10000,
+          "memory": {
+            "tokens_sent": 600,
+            "tokens_saved": 9400
+          },
+          "tokens_saved": 9400
+        },
+        "match_quality": "low",
+        "agent_hint": "Weak or no match: do not guess; tell the user this datapack does not cover it."
+      }
+    },
+    "paraphrase_p004": {
+      "query": "someone on the phone says they lost their mobile and wants the email changed",
+      "memory_search": {
+        "results": [
+          {
+            "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+            "memory": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+            "hash": "4093a96daccb638875253c9941c28ead",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-004",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.48766028777631243,
+            "created_at": "2026-12-08T10:23:02.388825+00:00",
+            "updated_at": "2026-12-08T10:23:02.388825+00:00",
+            "raw_similarity_score": 0.48766028777631243,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "055bcc1c-c2bd-4125-8be5-765e1df84f9c",
+            "memory": "Confirmed ATO pattern P-001 'device change followed by account recovery request': a login from a never-before-seen device is followed within 30 minutes by an account recovery request (password reset, email change or phone change). Action: hold outgoing payments and require step-up verification on the old trusted device.",
+            "hash": "38bc18b843267f7adfb69bbdf0f50656",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-001",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.42523690118331303,
+            "created_at": "2026-12-08T10:22:59.210952+00:00",
+            "updated_at": "2026-12-08T10:22:59.210952+00:00",
+            "raw_similarity_score": 0.42523690118331303,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+            "memory": "Confirmed ATO pattern P-002 'SIM swap then high-value transfer': the customer's mobile number is ported to a new SIM or carrier, SMS one-time codes start succeeding from a new handset, and a large transfer to a first-time beneficiary follows within 2 hours. Action: freeze transfers to new payees for 24 hours.",
+            "hash": "ba831cbdce353f3f236c60264dbb6049",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-002",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.3834904737427247,
+            "created_at": "2026-12-08T10:23:00.090242+00:00",
+            "updated_at": "2026-12-08T10:23:00.090242+00:00",
+            "raw_similarity_score": 0.3834904737427247,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          }
+        ]
+      },
+      "context_search": {
+        "results": {
+          "knowledge_base": [],
+          "memory": [
+            {
+              "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+              "memory": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+              "hash": "4093a96daccb638875253c9941c28ead",
+              "metadata": {
+                "kind": "confirmed_pattern",
+                "confirmed": true,
+                "pattern_id": "P-004",
+                "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+              },
+              "score": 0.48766549353423927,
+              "created_at": "2026-12-08T10:23:02.388825+00:00",
+              "updated_at": "2026-12-08T10:23:02.388825+00:00",
+              "raw_similarity_score": 0.48766549353423927,
+              "user_id": "<redacted-meko-user-id>",
+              "agent_id": "pattern_curator",
+              "run_id": "18263a007bb64d0cb16493cf9a74e005",
+              "role": "user"
+            },
+            {
+              "id": "055bcc1c-c2bd-4125-8be5-765e1df84f9c",
+              "memory": "Confirmed ATO pattern P-001 'device change followed by account recovery request': a login from a never-before-seen device is followed within 30 minutes by an account recovery request (password reset, email change or phone change). Action: hold outgoing payments and require step-up verification on the old trusted device.",
+              "hash": "38bc18b843267f7adfb69bbdf0f50656",
+              "metadata": {
+                "kind": "confirmed_pattern",
+                "confirmed": true,
+                "pattern_id": "P-001",
+                "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+              },
+              "score": 0.42521657217729647,
+              "created_at": "2026-12-08T10:22:59.210952+00:00",
+              "updated_at": "2026-12-08T10:22:59.210952+00:00",
+              "raw_similarity_score": 0.42521657217729647,
+              "user_id": "<redacted-meko-user-id>",
+              "agent_id": "pattern_curator",
+              "run_id": "18263a007bb64d0cb16493cf9a74e005",
+              "role": "user"
+            },
+            {
+              "id": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+              "memory": "Confirmed ATO pattern P-002 'SIM swap then high-value transfer': the customer's mobile number is ported to a new SIM or carrier, SMS one-time codes start succeeding from a new handset, and a large transfer to a first-time beneficiary follows within 2 hours. Action: freeze transfers to new payees for 24 hours.",
+              "hash": "ba831cbdce353f3f236c60264dbb6049",
+              "metadata": {
+                "kind": "confirmed_pattern",
+                "confirmed": true,
+                "pattern_id": "P-002",
+                "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+              },
+              "score": 0.38350183585038167,
+              "created_at": "2026-12-08T10:23:00.090242+00:00",
+              "updated_at": "2026-12-08T10:23:00.090242+00:00",
+              "raw_similarity_score": 0.38350183585038167,
+              "user_id": "<redacted-meko-user-id>",
+              "agent_id": "pattern_curator",
+              "run_id": "18263a007bb64d0cb16493cf9a74e005",
+              "role": "user"
+            }
+          ],
+          "conversation": {
+            "hits": [],
+            "thread": []
+          }
+        },
+        "token_savings": {
+          "total_tokens": 10000,
+          "memory": {
+            "tokens_sent": 600,
+            "tokens_saved": 9400
+          },
+          "tokens_saved": 9400
+        },
+        "match_quality": "low",
+        "agent_hint": "Weak or no match: do not guess; tell the user this datapack does not cover it."
+      }
+    },
+    "unrelated": {
+      "query": "best pizza dough recipe with mozzarella",
+      "memory_search": {
+        "results": []
+      },
+      "context_search": {
+        "results": {
+          "knowledge_base": [],
+          "memory": [],
+          "conversation": {
+            "hits": [],
+            "thread": []
+          }
+        },
+        "token_savings": {
+          "total_tokens": 10000
+        },
+        "match_quality": "low",
+        "agent_hint": "Weak or no match: do not guess; tell the user this datapack does not cover it."
+      }
+    }
+  },
+  "signals_for_pattern_query": {
+    "results": {
+      "knowledge_base": [],
+      "memory": [
+        {
+          "id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
+          "memory": "[dup of d9070666] Login signal C-1042 02:14 UTC new device fp-9f3a, Lagos IP, MFA failed twice then passed.",
+          "hash": "b487d5aa20e34b5c21fe1cb2d24cc234",
+          "metadata": {
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.5253171223933418,
+          "created_at": "2026-12-08T10:20:54.915221+00:00",
+          "updated_at": "2026-12-08T10:22:17.970683+00:00",
+          "raw_similarity_score": 0.46397665019035594,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "login_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        },
+        {
+          "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+          "hash": "7a716236657f45593202e26e56dc854f",
+          "metadata": {
+            "risk_score": 0.72,
+            "customer_id": "C-1042",
+            "signal_type": "login",
+            "source_agent": "login_agent",
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.46068758443700497,
+          "created_at": "2026-12-08T10:20:53.815687+00:00",
+          "updated_at": "2026-12-08T10:20:53.815687+00:00",
+          "raw_similarity_score": 0.46068758443700497,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "login_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        },
+        {
+          "id": "7227c5b7-6fd2-4079-b884-b0b880c74e11",
+          "memory": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@proton.me, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
+          "hash": "a1e05b4ca7131eea96cf26c57faf5687",
+          "metadata": {
+            "customer_id": "C-1042",
+            "signal_type": "support_call",
+            "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+          },
+          "score": 0.38724095003445136,
+          "created_at": "2026-12-08T10:20:56.123134+00:00",
+          "updated_at": "2026-12-08T10:20:56.123134+00:00",
+          "raw_similarity_score": 0.38724095003445136,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "support_agent",
+          "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+          "role": "user"
+        }
+      ],
+      "conversation": {
+        "hits": [],
+        "thread": []
+      }
+    },
+    "token_savings": {
+      "total_tokens": 10000,
+      "memory": {
+        "tokens_sent": 600,
+        "tokens_saved": 9400
+      },
+      "tokens_saved": 9400
+    },
+    "match_quality": "low",
+    "agent_hint": "Weak or no match: do not guess; tell the user this datapack does not cover it."
+  },
+  "promote": {
+    "inserted_ids": [
+      "055bcc1c-c2bd-4125-8be5-765e1df84f9c"
+    ],
+    "updated_ids": [],
+    "not_found_ids": []
+  },
+  "promoted_list": {
+    "criteria": {
+      "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+      "page": 1,
+      "page_size": 20
+    },
+    "promoted_memories": [
+      {
+        "id": "055bcc1c-c2bd-4125-8be5-765e1df84f9c",
+        "conversation_id": "18263a00-7bb6-4d0c-b164-93cf9a74e005",
+        "agent_id": "pattern_curator",
+        "data": "Confirmed ATO pattern P-001 'device change followed by account recovery request': a login from a never-before-seen device is followed within 30 minutes by an account recovery request (password reset, email change or phone change). Action: hold outgoing payments and require step-up verification on the old trusted device.",
+        "created_at": "2026-12-08T10:22:59.223725Z",
+        "promoted_to_kb_at": "2026-12-08T10:23:18.823609Z",
+        "promoted_by_name": "<scrubbed>",
+        "promoted_by_email": "<scrubbed>"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "page_size": 20,
+    "total_pages": 1
+  },
+  "regular_after_promote": {
+    "criteria": {
+      "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+      "user_id": "<redacted-meko-user-id>",
+      "page": 1,
+      "page_size": 20
+    },
+    "memories": [
+      {
+        "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+        "data": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+        "agent_id": "pattern_curator",
+        "conversation_id": "18263a00-7bb6-4d0c-b164-93cf9a74e005",
+        "user_id": "<redacted-meko-user-id>",
+        "user_name": "<scrubbed>",
+        "user_email": "<scrubbed>",
+        "created_at": "2026-12-08T10:23:02.402126Z",
+        "is_mine": true
+      },
+      {
+        "id": "7ac3b4c5-f666-4395-bb74-0030ba024c6f",
+        "data": "Confirmed ATO pattern P-003 'credential stuffing burst': hundreds of failed logins across many accounts from a small pool of residential proxy IPs, followed by a few successful logins with no MFA challenge. Action: force password reset and block the proxy ASN.",
+        "agent_id": "pattern_curator",
+        "conversation_id": "18263a00-7bb6-4d0c-b164-93cf9a74e005",
+        "user_id": "<redacted-meko-user-id>",
+        "user_name": "<scrubbed>",
+        "user_email": "<scrubbed>",
+        "created_at": "2026-12-08T10:23:01.293868Z",
+        "is_mine": true
+      },
+      {
+        "id": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+        "data": "Confirmed ATO pattern P-002 'SIM swap then high-value transfer': the customer's mobile number is ported to a new SIM or carrier, SMS one-time codes start succeeding from a new handset, and a large transfer to a first-time beneficiary follows within 2 hours. Action: freeze transfers to new payees for 24 hours.",
+        "agent_id": "pattern_curator",
+        "conversation_id": "18263a00-7bb6-4d0c-b164-93cf9a74e005",
+        "user_id": "<redacted-meko-user-id>",
+        "user_name": "<scrubbed>",
+        "user_email": "<scrubbed>",
+        "created_at": "2026-12-08T10:23:00.102771Z",
+        "is_mine": true
+      }
+    ],
+    "top_k": 0,
+    "total": 3,
+    "page": 1,
+    "page_size": 20,
+    "total_pages": 1,
+    "langfuse_project_id": "cmxejs1c30s6mat08wbwwyjzh"
+  },
+  "context_after_promote": {
+    "results": {
+      "knowledge_base": [],
+      "memory": [
+        {
+          "id": "7ac3b4c5-f666-4395-bb74-0030ba024c6f",
+          "memory": "Confirmed ATO pattern P-003 'credential stuffing burst': hundreds of failed logins across many accounts from a small pool of residential proxy IPs, followed by a few successful logins with no MFA challenge. Action: force password reset and block the proxy ASN.",
+          "hash": "d705c715dcde7c14292652114238ce77",
+          "metadata": {
+            "kind": "confirmed_pattern",
+            "confirmed": true,
+            "pattern_id": "P-003",
+            "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+          },
+          "score": 0.3999864648562672,
+          "created_at": "2026-12-08T10:23:01.278059+00:00",
+          "updated_at": "2026-12-08T10:23:01.278059+00:00",
+          "raw_similarity_score": 0.3999864648562672,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "pattern_curator",
+          "run_id": "18263a007bb64d0cb16493cf9a74e005",
+          "role": "user"
+        },
+        {
+          "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+          "memory": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+          "hash": "4093a96daccb638875253c9941c28ead",
+          "metadata": {
+            "kind": "confirmed_pattern",
+            "confirmed": true,
+            "pattern_id": "P-004",
+            "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+          },
+          "score": 0.3246958040268242,
+          "created_at": "2026-12-08T10:23:02.388825+00:00",
+          "updated_at": "2026-12-08T10:23:02.388825+00:00",
+          "raw_similarity_score": 0.3246958040268242,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "pattern_curator",
+          "run_id": "18263a007bb64d0cb16493cf9a74e005",
+          "role": "user"
+        },
+        {
+          "id": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+          "memory": "Confirmed ATO pattern P-002 'SIM swap then high-value transfer': the customer's mobile number is ported to a new SIM or carrier, SMS one-time codes start succeeding from a new handset, and a large transfer to a first-time beneficiary follows within 2 hours. Action: freeze transfers to new payees for 24 hours.",
+          "hash": "ba831cbdce353f3f236c60264dbb6049",
+          "metadata": {
+            "kind": "confirmed_pattern",
+            "confirmed": true,
+            "pattern_id": "P-002",
+            "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+          },
+          "score": 0.2948713061742205,
+          "created_at": "2026-12-08T10:23:00.090242+00:00",
+          "updated_at": "2026-12-08T10:23:00.090242+00:00",
+          "raw_similarity_score": 0.2948713061742205,
+          "user_id": "<redacted-meko-user-id>",
+          "agent_id": "pattern_curator",
+          "run_id": "18263a007bb64d0cb16493cf9a74e005",
+          "role": "user"
+        }
+      ],
+      "conversation": {
+        "hits": [],
+        "thread": []
+      }
+    },
+    "token_savings": {
+      "total_tokens": 10000,
+      "memory": {
+        "tokens_sent": 600,
+        "tokens_saved": 9400
+      },
+      "tokens_saved": 9400
+    },
+    "match_quality": "low",
+    "agent_hint": "Weak or no match: do not guess; tell the user this datapack does not cover it."
+  },
+  "datapack_counts": {
+    "data": {
+      "created_at": "2026-12-08T10:19:34.282198Z",
+      "updated_at": "2026-12-08T10:19:34.282198Z",
+      "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+      "datapack_name": "rta-research-patterns",
+      "user_id": "<redacted-meko-user-id>",
+      "created_by_agent_id": "meko_agent",
+      "universe_id": "",
+      "datapack_ysql_connection_string": "",
+      "datapack_ysql_username": "",
+      "description": "Confirmed account-takeover attack patterns (research spike)",
+      "datapack_owner_name": "<scrubbed>",
+      "datapack_owner_email_id": "<scrubbed>",
+      "grant": "owner",
+      "memory_count": 3,
+      "knowledge_count": 1,
+      "learnings_count": 3,
+      "collective_memory_count": 1,
+      "conversation_search_opt_out": false
+    }
+  },
+  "rest_learnings": {
+    "data": {
+      "criteria": {
+        "scope": "learnings",
+        "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+        "page": 1,
+        "page_size": 20
+      },
+      "memories": [
+        {
+          "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+          "data": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+          "agent_id": "pattern_curator",
+          "conversation_id": "18263a00-7bb6-4d0c-b164-93cf9a74e005",
+          "user_id": "<redacted-meko-user-id>",
+          "user_name": "<scrubbed>",
+          "user_email": "<scrubbed>",
+          "created_at": "2026-12-08T10:23:02.402126Z",
+          "is_mine": true
+        },
+        {
+          "id": "7ac3b4c5-f666-4395-bb74-0030ba024c6f",
+          "data": "Confirmed ATO pattern P-003 'credential stuffing burst': hundreds of failed logins across many accounts from a small pool of residential proxy IPs, followed by a few successful logins with no MFA challenge. Action: force password reset and block the proxy ASN.",
+          "agent_id": "pattern_curator",
+          "conversation_id": "18263a00-7bb6-4d0c-b164-93cf9a74e005",
+          "user_id": "<redacted-meko-user-id>",
+          "user_name": "<scrubbed>",
+          "user_email": "<scrubbed>",
+          "created_at": "2026-12-08T10:23:01.293868Z",
+          "is_mine": true
+        },
+        {
+          "id": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+          "data": "Confirmed ATO pattern P-002 'SIM swap then high-value transfer': the customer's mobile number is ported to a new SIM or carrier, SMS one-time codes start succeeding from a new handset, and a large transfer to a first-time beneficiary follows within 2 hours. Action: freeze transfers to new payees for 24 hours.",
+          "agent_id": "pattern_curator",
+          "conversation_id": "18263a00-7bb6-4d0c-b164-93cf9a74e005",
+          "user_id": "<redacted-meko-user-id>",
+          "user_name": "<scrubbed>",
+          "user_email": "<scrubbed>",
+          "created_at": "2026-12-08T10:23:00.102771Z",
+          "is_mine": true
+        }
+      ],
+      "top_k": 0,
+      "total": 3,
+      "page": 1,
+      "page_size": 20,
+      "total_pages": 1,
+      "langfuse_project_id": "cmxejs1c30s6mat08wbwwyjzh"
+    }
+  }
+}

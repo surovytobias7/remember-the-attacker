@@ -1,0 +1,32 @@
+"""09 - Is a promoted memory's vector sane? (knowledgebase_search with the exact promoted
+text), and selflearning_verify replay of a weak search.
+
+Metered: 1 knowledgebase_search, 1 replay (counts as a search).
+"""
+from meko_client import MekoMCP, dump, load_state, p, run
+
+EXACT = ("Confirmed ATO pattern P-001 'device change followed by account recovery request': a login from a "
+         "never-before-seen device is followed within 30 minutes by an account recovery request")
+
+
+async def main():
+    st = load_state()
+    pat, cid = st["dp_patterns"], st["conv_patterns"]
+    out = {}
+    async with MekoMCP("pattern-curator") as m:
+        r = await m.call("knowledgebase_search", {"query": EXACT, "conversation_id": cid, "datapack_id": pat,
+                                                  "limit": 5})
+        print("knowledgebase_search exact promoted text:")
+        for x in r.get("results", []):
+            print(f"  distance={x.get('distance'):.3f} rerank={x.get('rerank_score'):.3f} "
+                  f"src={x.get('metadata_filters', {}).get('source')} {x.get('chunk_text', '')[:70]!r}")
+        out["kb_exact"] = r
+        r = await m.call("selflearning_verify", {"datapack_id": pat, "conversation_id": cid,
+                                                 "log_id": "a1392eda-e82d-43d9-a464-b9c5a51845e9"},
+                         raise_on_error=False)
+        print(f"selflearning_verify ({m.last_ms:.0f} ms):"); p(r, 3000)
+        out["verify"] = r
+    dump("09_promoted_and_verify", out)
+
+
+run(main())

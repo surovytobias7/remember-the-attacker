@@ -1,0 +1,186 @@
+{
+  "upload_response_without_signed_fields": {
+    "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+    "key": "<redacted-meko-user-id>/6ee5ba35-763d-4753-a1c7-07474f5c8675/7cfd5dc2fd1823d565ba04347976fde116d323c22464fa8089372c6c996dccab/ato_playbook.md",
+    "already_uploaded": false
+  },
+  "status_polls": [
+    [
+      1,
+      "awaiting_upload"
+    ],
+    [
+      6,
+      "completed"
+    ]
+  ],
+  "final_status": {
+    "index_name": "datapacks.knowledge_bases",
+    "source_uri": "s3://meko-kb-uploads-launch-1/<redacted-meko-user-id>/6ee5ba35-763d-4753-a1c7-07474f5c8675/",
+    "document_name": "<redacted-meko-user-id>/6ee5ba35-763d-4753-a1c7-07474f5c8675/7cfd5dc2fd1823d565ba04347976fde116d323c22464fa8089372c6c996dccab/ato_playbook.md",
+    "document_status": "COMPLETED",
+    "chunks_processed": 5,
+    "document": {
+      "chunks_processed": 5,
+      "uploaded_at": "2026-12-08T10:30:35.350162Z",
+      "status": "COMPLETED"
+    },
+    "document_key": "<redacted-meko-user-id>/6ee5ba35-763d-4753-a1c7-07474f5c8675/7cfd5dc2fd1823d565ba04347976fde116d323c22464fa8089372c6c996dccab/ato_playbook.md",
+    "filename": "ato_playbook.md",
+    "state": "completed",
+    "message": "The file is indexed and searchable."
+  },
+  "kb_search": {
+    "what must happen before a large transfer right after the customer changed their password": {
+      "results": [
+        {
+          "id": "8a4bb04f-8450-5ae0-8133-072f12c6e500",
+          "chunk_text": "Section: Synthetic ATO Fraud Playbook (research fixture) > PB-03 Recovery lockout window\n\nAfter any email, phone or password change, outgoing transfers above 500 EUR are blocked for 24 hours unless the customer confirms the change from a device that was trusted before the change.",
+          "document_id": "8d9a60f4-f350-447f-8536-ed501c671ed3",
+          "metadata_filters": {},
+          "distance": 0.43048858078756347,
+          "match_type": "hybrid",
+          "rank": 0.05302475,
+          "rerank_score": 0.5817634117854169
+        }
+      ],
+      "count": 1
+    },
+    "payee account receiving money from many different customers": {
+      "results": [
+        {
+          "id": "663d07b6-9ad1-5e4e-a7e7-7e6038fc91be",
+          "chunk_text": "Section: Synthetic ATO Fraud Playbook (research fixture) > PB-02 Mule beneficiary\n\nA first-time payee whose IBAN received money from three or more unrelated customers in 7 days is a suspected money-mule account. Required step: hold the transfer for manual review and notify the fraud desk within 15 minutes.",
+          "document_id": "8d9a60f4-f350-447f-8536-ed501c671ed3",
+          "metadata_filters": {},
+          "distance": 0.5800881575158393,
+          "match_type": "hybrid",
+          "rank": 0.06383234,
+          "rerank_score": 0.9500741011293555
+        }
+      ],
+      "count": 1
+    },
+    "new device login then password reset from a new email": "<scrubbed>"
+  },
+  "context_search": {
+    "two successful logins from cities far apart within an hour": {
+      "results": {
+        "knowledge_base": [
+          {
+            "id": "118b1b03-1dee-5494-8d36-1627a05e9d0c",
+            "chunk_text": "Section: Synthetic ATO Fraud Playbook (research fixture) > PB-01 Impossible travel\n\nIf two successful logins for the same customer come from locations more than 800 km apart within 60 minutes, treat the second session as suspicious. Required step: step-up authentication with a passkey or the bank app on the trusted device. Do not use SMS codes for this step.",
+            "document_id": "8d9a60f4-f350-447f-8536-ed501c671ed3",
+            "metadata_filters": {},
+            "distance": 0.4911926510650787,
+            "match_type": "hybrid",
+            "rank": 0.020264236,
+            "rerank_score": 0.9940725592328014
+          }
+        ],
+        "memory": [
+          {
+            "id": "7ac3b4c5-f666-4395-bb74-0030ba024c6f",
+            "memory": "Confirmed ATO pattern P-003 'credential stuffing burst': hundreds of failed logins across many accounts from a small pool of residential proxy IPs, followed by a few successful logins with no MFA challenge. Action: force password reset and block the proxy ASN.",
+            "hash": "d705c715dcde7c14292652114238ce77",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-003",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.3994738745530436,
+            "created_at": "2026-12-08T10:23:01.278059+00:00",
+            "updated_at": "2026-12-08T10:23:01.278059+00:00",
+            "raw_similarity_score": 0.3994738745530436,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+            "memory": "Confirmed ATO pattern P-002 'SIM swap then high-value transfer': the customer's mobile number is ported to a new SIM or carrier, SMS one-time codes start succeeding from a new handset, and a large transfer to a first-time beneficiary follows within 2 hours. Action: freeze transfers to new payees for 24 hours.",
+            "hash": "ba831cbdce353f3f236c60264dbb6049",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-002",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.29865262717066576,
+            "created_at": "2026-12-08T10:23:00.090242+00:00",
+            "updated_at": "2026-12-08T10:23:00.090242+00:00",
+            "raw_similarity_score": 0.29865262717066576,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+            "memory": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+            "hash": "4093a96daccb638875253c9941c28ead",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-004",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.1648571662753362,
+            "created_at": "2026-12-08T10:23:02.388825+00:00",
+            "updated_at": "2026-12-08T10:23:02.388825+00:00",
+            "raw_similarity_score": 0.1648571662753362,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          }
+        ],
+        "conversation": {
+          "hits": [],
+          "thread": []
+        }
+      },
+      "token_savings": {
+        "total_tokens": 1000,
+        "knowledge_base": {
+          "tokens_sent": 1000,
+          "tokens_saved": 0
+        },
+        "memory": {
+          "tokens_sent": 600,
+          "tokens_saved": 400
+        },
+        "tokens_saved": 4400
+      },
+      "match_quality": "mid",
+      "agent_hint": "Partial match: use these results, and tell the user what is missing."
+    },
+    "new device login then password reset from a new email": "<scrubbed>"
+  },
+  "rest_documents": {
+    "data": {
+      "items": [
+        {
+          "id": "8d9a60f4-f350-447f-8536-ed501c671ed3",
+          "document_name": "<redacted-meko-user-id>/6ee5ba35-763d-4753-a1c7-07474f5c8675/7cfd5dc2fd1823d565ba04347976fde116d323c22464fa8089372c6c996dccab/ato_playbook.md",
+          "document_uri": "s3://meko-kb-uploads-launch-1/<redacted-meko-user-id>/6ee5ba35-763d-4753-a1c7-07474f5c8675/7cfd5dc2fd1823d565ba04347976fde116d323c22464fa8089372c6c996dccab/ato_playbook.md",
+          "document_type": "text/markdown",
+          "document_checksum": "\"47280153421fd41a891b7392d10105b6\"",
+          "chunks_processed": 5,
+          "completed_at": "2026-12-08T10:30:35Z",
+          "uploaded_at": "2026-12-08T10:30:30Z",
+          "status": "COMPLETED",
+          "uploaded_by_user_id": "<redacted-meko-user-id>",
+          "uploaded_by_email": "<scrubbed>",
+          "size_bytes": 1106
+        }
+      ],
+      "total": 1,
+      "page": 1,
+      "page_size": 50,
+      "has_more": false
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "data": {
+    "created_at": "2026-12-08T10:19:34.282198Z",
+    "updated_at": "2026-12-08T10:19:34.282198Z",
+    "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+    "datapack_name": "rta-research-patterns",
+    "user_id": "<redacted-meko-user-id>",
+    "created_by_agent_id": "meko_agent",
+    "universe_id": "",
+    "datapack_ysql_connection_string": "",
+    "datapack_ysql_username": "",
+    "description": "Confirmed account-takeover attack patterns (research spike)",
+    "grant": "owner",
+    "memory_count": 0,
+    "knowledge_count": 0,
+    "learnings_count": 0,
+    "collective_memory_count": 0,
+    "conversation_search_opt_out": false
+  }
+}
