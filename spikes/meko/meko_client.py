@@ -347,7 +347,8 @@ class MekoMCP:
             res = await self.session.call_tool(tool, args or {})
         except Exception as e:  # transport / protocol error
             self.last_ms = (time.perf_counter() - t0) * 1000
-            _log("mcp", tool, bucket, self.last_ms, False, repr(e))
+            _log("mcp", tool, bucket, self.last_ms, False,
+                 "transport_error" if tool.startswith("amp_") else repr(e))
             raise
         self.last_ms = (time.perf_counter() - t0) * 1000
         content = getattr(res, "content", []) or []
@@ -371,7 +372,12 @@ class MekoMCP:
         if isinstance(data, dict) and data.get("error") and not data.get("results"):
             is_err = True
             text = json.dumps(data)
-        _log("mcp", tool, bucket, self.last_ms, not is_err, text if is_err else "")
+        note = text if is_err else ""
+        if is_err and tool.startswith("amp_"):
+            # AMP errors can carry passwords, hosts and IPs: log only the machine code
+            code = data.get("error") if isinstance(data, dict) else None
+            note = code if isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9_]{1,60}", code) else "amp_error"
+        _log("mcp", tool, bucket, self.last_ms, not is_err, note)
         if is_err and raise_on_error:
             raise MekoError(f"{tool} failed: {redact(text)[:800]}")
         return data

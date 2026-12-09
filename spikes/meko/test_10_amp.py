@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import random
 import re
 import subprocess
@@ -68,7 +69,12 @@ def _write_secret(name: str, value: str | None) -> None:
     except OSError:
         # e.g. the file is open in an editor on Windows: keep the new copy where it can be found
         recovery = SECRETS_FILE.with_name(SECRETS_FILE.name + ".recovery")
-        os.replace(tmp, recovery)
+        try:
+            os.replace(tmp, recovery)
+        except OSError:
+            raise SystemExit(f"Could not update {SECRETS_FILE.name} or write a recovery copy. The updated "
+                             f"secrets, including any new AMP password, are in {pathlib.Path(tmp).name} in "
+                             f"the same folder; rename it to {SECRETS_FILE.name}.") from None
         raise SystemExit(f"Could not update {SECRETS_FILE.name} (is it open elsewhere?). The updated "
                          f"secrets, including any new AMP password, are in {recovery.name} next to it; "
                          "close the other program and rename that file back.") from None
@@ -336,7 +342,8 @@ def exercise_db(check_only: bool) -> None:
                  and b.kind in ('password_reset','email_change')
                  and b.ts between a.ts and a.ts + interval '1 hour'
                 where a.kind = 'device_seen' limit 50""")
-            res["queries"]["reset_or_email_change_after_new_device_1h"] = {
+            # a device *sighting* followed by a credential change (the spike does not model first-seen)
+            res["queries"]["reset_or_email_change_after_device_sighting_1h"] = {
                 "ms": ms, "rows": len(rows), "kinds": sorted({r[1] for r in rows})}
     out.setdefault("db_checks", []).append(res)
     dump("10_amp", out)
