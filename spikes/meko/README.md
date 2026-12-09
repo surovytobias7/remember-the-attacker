@@ -51,6 +51,8 @@ wanted to experiment (this does not touch your local ledger or state).
 | `test_08_artifacts_selflearning.py` | artifacts, self-learning tools, search log, conversation cache | 3 context_search |
 | `test_09_promoted_and_verify.py` | promoted memory vector check (shortened excerpt of its text), `selflearning_verify` | 1 KB search, 1 replay (counted as a context_search) |
 | `test_10_amp.py` | AMP Postgres as the event store: create a public, IP-allow-listed cluster, load 2,000 events into `spike.events`, time queries. `--check` only reconnects and counts rows: it needs just the database entries in the secrets file (no Meko key), makes no database writes, and appends one entry to `out/10_amp.json`. Needs `psycopg`. The password, host and your IP go only to the secrets file | none metered; uses the free 0.5 vCPU AMP budget |
+| `test_11_noise_ranking.py` | phase 2: ranking under noise; writes about 180 seeded signals for 40 customers (resumes if interrupted), then entity, link, paraphrase and negative queries | 181 memory_add (first run), 24 memory_search, 6 context_search |
+| `test_12_amp_features.py` | phase 2: AMP `LISTEN/NOTIFY`, available extensions, role privileges, JSONB/GIN/partial indexes; removes everything it creates | none metered |
 | `ledger_report.py` | quota usage vs budget, p50 latency per call; reads your local ledger, or the research run with `--snapshot` (no API calls) | none |
 
 `meko_client.py` is the shared helper: key loading, MCP session (streamable HTTP), REST calls,
@@ -64,3 +66,6 @@ Note: Meko returns many tool errors inside a normal result (`{"result": "{\"erro
 
 On Windows the MCP client may print an `asyncgen ... cancel scope` traceback when a session closes.
 It comes from the `mcp` library's shutdown and does not affect the results.
+
+The Haiku structured-output spike lives in [`../llm/haiku_structured.py`](../llm/haiku_structured.py). It runs through the local
+Claude Code CLI (`claude -p --model haiku`), so it uses no Meko quota and needs no Anthropic API key.

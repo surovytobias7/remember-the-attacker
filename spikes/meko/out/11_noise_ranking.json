@@ -1,0 +1,1631 @@
+{
+  "run_tag": "noise-v1",
+  "corpus_size": 181,
+  "planted": 11,
+  "queries": [
+    {
+      "kind": "entity",
+      "query": "customer C-3007 login from unknown device",
+      "expected": [
+        [
+          "C-3007",
+          "device"
+        ]
+      ],
+      "ms": 1233,
+      "top1_correct": false,
+      "recall_at_5": 0.0,
+      "top1_score": 0.714,
+      "top1_raw": 0.714,
+      "margin": 0.006,
+      "ranked": [
+        {
+          "customer": "C-3022",
+          "kind": "device",
+          "planted": true,
+          "score": 0.714,
+          "raw": 0.714,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3022 logged in from never-seen device fingerprint fp-77c1 via IP"
+        },
+        {
+          "customer": "C-3010",
+          "kind": "login",
+          "planted": false,
+          "score": 0.708,
+          "raw": 0.708,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3010 signed in from known device fp-6074 (Pixel 8) in Prague; MFA"
+        },
+        {
+          "customer": "C-3006",
+          "kind": "login",
+          "planted": false,
+          "score": 0.706,
+          "raw": 0.706,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3006 signed in from known device fp-0f3b (Galaxy S24) in Brno; MF"
+        },
+        {
+          "customer": "C-3003",
+          "kind": "login",
+          "planted": false,
+          "score": 0.706,
+          "raw": 0.706,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3003 signed in from known device fp-07ae (Xiaomi 14) in Zilina; M"
+        },
+        {
+          "customer": "C-3004",
+          "kind": "login",
+          "planted": false,
+          "score": 0.705,
+          "raw": 0.705,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3004 signed in from known device fp-e18d (Galaxy S24) in Prague; "
+        }
+      ],
+      "context_search": {
+        "match_quality": "mid",
+        "agent_hint": "Partial match: use these results, and tell the user what is missing.",
+        "memory_top": [
+          [
+            0.714,
+            "Device signal: customer C-3022 logged in from never-seen device finger"
+          ],
+          [
+            0.708,
+            "Login signal: customer C-3010 signed in from known device fp-6074 (Pix"
+          ],
+          [
+            0.706,
+            "Login signal: customer C-3006 signed in from known device fp-0f3b (Gal"
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "entity",
+      "query": "C-3017 never-seen device login",
+      "expected": [
+        [
+          "C-3017",
+          "device"
+        ]
+      ],
+      "ms": 1120,
+      "top1_correct": false,
+      "recall_at_5": 0.0,
+      "top1_score": 0.675,
+      "top1_raw": 0.675,
+      "margin": 0.013,
+      "ranked": [
+        {
+          "customer": "C-3022",
+          "kind": "device",
+          "planted": true,
+          "score": 0.675,
+          "raw": 0.675,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3022 logged in from never-seen device fingerprint fp-77c1 via IP"
+        },
+        {
+          "customer": "C-3011",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.662,
+          "raw": 0.662,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3011 reset a forgotten password from known device fp-6cfc; no oth"
+        },
+        {
+          "customer": "C-3025",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.662,
+          "raw": 0.662,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3025 reset a forgotten password from known device fp-ecdc; no oth"
+        },
+        {
+          "customer": "C-3010",
+          "kind": "login",
+          "planted": false,
+          "score": 0.661,
+          "raw": 0.661,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3010 signed in from known device fp-6074 (Pixel 8) in Prague; MFA"
+        },
+        {
+          "customer": "C-3028",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.659,
+          "raw": 0.659,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3028 reset a forgotten password from known device fp-804e; no oth"
+        }
+      ]
+    },
+    {
+      "kind": "entity",
+      "query": "C-3022 new payee transfer",
+      "expected": [
+        [
+          "C-3022",
+          "payee"
+        ]
+      ],
+      "ms": 1049,
+      "top1_correct": false,
+      "recall_at_5": 0.0,
+      "top1_score": 0.629,
+      "top1_raw": 0.567,
+      "margin": 0.036,
+      "ranked": [
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.629,
+          "raw": 0.567,
+          "run": null,
+          "text": "At 02:40, transaction_agent noted a 4,900 EUR SEPA transfer from customer C-1042's account"
+        },
+        {
+          "customer": "C-3036",
+          "kind": "payee",
+          "planted": true,
+          "score": 0.593,
+          "raw": 0.593,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3036 sent 2,300 EUR to first-time payee IBAN SK00 0000 0000"
+        },
+        {
+          "customer": "C-3021",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.591,
+          "raw": 0.591,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3021 paid 258 EUR to a long-standing payee (utility or rent"
+        },
+        {
+          "customer": "C-3022",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.59,
+          "raw": 0.59,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3022 paid 389 EUR to a long-standing payee (utility or rent"
+        },
+        {
+          "customer": "C-3012",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.587,
+          "raw": 0.587,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3012 paid 121 EUR to a long-standing payee (utility or rent"
+        }
+      ]
+    },
+    {
+      "kind": "entity",
+      "query": "C-3031 SIM swap",
+      "expected": [
+        [
+          "C-3031",
+          "sim"
+        ]
+      ],
+      "ms": 1065,
+      "top1_correct": true,
+      "recall_at_5": 1.0,
+      "top1_score": 0.646,
+      "top1_raw": 0.646,
+      "margin": 0.119,
+      "ranked": [
+        {
+          "customer": "C-3031",
+          "kind": "sim",
+          "planted": true,
+          "score": 0.646,
+          "raw": 0.646,
+          "run": "noise-v1",
+          "text": "Telco signal: customer C-3031's phone number was ported to a new SIM card; SMS one-time co"
+        },
+        {
+          "customer": "C-3032",
+          "kind": "support",
+          "planted": false,
+          "score": 0.527,
+          "raw": 0.527,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3032 registered a new Xiaomi 14 after an in-branch visit; old de"
+        },
+        {
+          "customer": "C-3020",
+          "kind": "support",
+          "planted": false,
+          "score": 0.526,
+          "raw": 0.526,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3020 registered a new Galaxy S24 after an in-branch visit; old d"
+        },
+        {
+          "customer": "C-3018",
+          "kind": "support",
+          "planted": false,
+          "score": 0.525,
+          "raw": 0.525,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3018 registered a new Galaxy S24 after an in-branch visit; old d"
+        },
+        {
+          "customer": "C-3036",
+          "kind": "support",
+          "planted": false,
+          "score": 0.523,
+          "raw": 0.523,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3036 registered a new Xiaomi 14 after an in-branch visit; old de"
+        }
+      ]
+    },
+    {
+      "kind": "entity",
+      "query": "C-3011 password reset and phone number change",
+      "expected": [
+        [
+          "C-3011",
+          "reset"
+        ]
+      ],
+      "ms": 1054,
+      "top1_correct": false,
+      "recall_at_5": 1.0,
+      "top1_score": 0.649,
+      "top1_raw": 0.649,
+      "margin": 0.006,
+      "ranked": [
+        {
+          "customer": "C-3014",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.649,
+          "raw": 0.649,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3014 reset a forgotten password from known device fp-f7aa; no oth"
+        },
+        {
+          "customer": "C-3011",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.643,
+          "raw": 0.643,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3011 reset a forgotten password from known device fp-6cfc; no oth"
+        },
+        {
+          "customer": "C-3022",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.641,
+          "raw": 0.641,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3022 reset a forgotten password from known device fp-bc4d; no oth"
+        },
+        {
+          "customer": "C-3028",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.641,
+          "raw": 0.641,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3028 reset a forgotten password from known device fp-804e; no oth"
+        },
+        {
+          "customer": "C-3038",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.64,
+          "raw": 0.64,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3038 reset a forgotten password from known device fp-ed6b; no oth"
+        }
+      ]
+    },
+    {
+      "kind": "entity",
+      "query": "C-3025 failed login burst",
+      "expected": [
+        [
+          "C-3025",
+          "stuffing"
+        ]
+      ],
+      "ms": 1141,
+      "top1_correct": false,
+      "recall_at_5": 1.0,
+      "top1_score": 0.612,
+      "top1_raw": 0.587,
+      "margin": 0.014,
+      "ranked": [
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.612,
+          "raw": 0.587,
+          "run": null,
+          "text": "[dup of d9070666] Login signal C-1042 02:14 UTC new device fp-9f3a, Lagos IP, MFA failed t"
+        },
+        {
+          "customer": "C-3025",
+          "kind": "stuffing",
+          "planted": true,
+          "score": 0.598,
+          "raw": 0.598,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3025 had 37 failed logins from rotating proxy IPs, then one succe"
+        },
+        {
+          "customer": "C-3020",
+          "kind": "login",
+          "planted": false,
+          "score": 0.581,
+          "raw": 0.581,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3020 signed in from known device fp-47db (Galaxy S24) in Prague; "
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.571,
+          "raw": 0.531,
+          "run": null,
+          "text": "At 02:14 UTC, login_agent recorded a new device login for customer C-1042 from Lagos with "
+        },
+        {
+          "customer": "C-3025",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.571,
+          "raw": 0.571,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3025 reset a forgotten password from known device fp-ecdc; no oth"
+        }
+      ]
+    },
+    {
+      "kind": "entity",
+      "query": "C-3039 support call to change email",
+      "expected": [
+        [
+          "C-3039",
+          "support"
+        ]
+      ],
+      "ms": 1227,
+      "top1_correct": false,
+      "recall_at_5": 1.0,
+      "top1_score": 0.661,
+      "top1_raw": 0.654,
+      "margin": 0.048,
+      "ranked": [
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.661,
+          "raw": 0.654,
+          "run": null,
+          "text": "At 02:31, support_agent reported a caller requesting to change the account email for custo"
+        },
+        {
+          "customer": "C-3039",
+          "kind": "support",
+          "planted": true,
+          "score": 0.613,
+          "raw": 0.613,
+          "run": "noise-v1",
+          "text": "Support signal: caller claiming to be customer C-3039 said they lost their phone and press"
+        },
+        {
+          "customer": "C-3033",
+          "kind": "support",
+          "planted": false,
+          "score": 0.546,
+          "raw": 0.546,
+          "run": "noise-v1",
+          "text": "Support signal: customer C-3033 called to ask about card delivery; identity verified via i"
+        },
+        {
+          "customer": "C-3038",
+          "kind": "support",
+          "planted": false,
+          "score": 0.545,
+          "raw": 0.545,
+          "run": "noise-v1",
+          "text": "Support signal: customer C-3038 called to ask about card delivery; identity verified via i"
+        },
+        {
+          "customer": "C-3003",
+          "kind": "support",
+          "planted": false,
+          "score": 0.532,
+          "raw": 0.532,
+          "run": "noise-v1",
+          "text": "Support signal: customer C-3003 called to ask about card delivery; identity verified via i"
+        }
+      ]
+    },
+    {
+      "kind": "entity",
+      "query": "C-3007 support call email change",
+      "expected": [
+        [
+          "C-3007",
+          "support"
+        ]
+      ],
+      "ms": 1559,
+      "top1_correct": false,
+      "recall_at_5": 0.0,
+      "top1_score": 0.604,
+      "top1_raw": 0.588,
+      "margin": 0.068,
+      "ranked": [
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.604,
+          "raw": 0.588,
+          "run": null,
+          "text": "At 02:31, support_agent reported a caller requesting to change the account email for custo"
+        },
+        {
+          "customer": "C-3039",
+          "kind": "support",
+          "planted": true,
+          "score": 0.536,
+          "raw": 0.536,
+          "run": "noise-v1",
+          "text": "Support signal: caller claiming to be customer C-3039 said they lost their phone and press"
+        },
+        {
+          "customer": "C-3003",
+          "kind": "support",
+          "planted": false,
+          "score": 0.514,
+          "raw": 0.514,
+          "run": "noise-v1",
+          "text": "Support signal: customer C-3003 called to ask about card delivery; identity verified via i"
+        },
+        {
+          "customer": "C-3008",
+          "kind": "device",
+          "planted": false,
+          "score": 0.511,
+          "raw": 0.511,
+          "run": "noise-v1",
+          "text": "Support signal: customer C-3008 called to ask about card delivery; identity verified via i"
+        },
+        {
+          "customer": "C-3006",
+          "kind": "support",
+          "planted": false,
+          "score": 0.51,
+          "raw": 0.51,
+          "run": "noise-v1",
+          "text": "Support signal: customer C-3006 called to ask about card delivery; identity verified via i"
+        }
+      ]
+    },
+    {
+      "kind": "link",
+      "query": "device fingerprint fp-77c1",
+      "expected": [
+        [
+          "C-3007",
+          "device"
+        ],
+        [
+          "C-3017",
+          "device"
+        ],
+        [
+          "C-3022",
+          "device"
+        ]
+      ],
+      "ms": 1096,
+      "top1_correct": false,
+      "recall_at_5": 0.0,
+      "top1_score": 0.505,
+      "top1_raw": 0.505,
+      "margin": 0.001,
+      "ranked": [
+        {
+          "customer": "C-3029",
+          "kind": "login",
+          "planted": false,
+          "score": 0.505,
+          "raw": 0.505,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3029 signed in from known device fp-45b8 (Pixel 8) in Trnava; MFA"
+        },
+        {
+          "customer": "C-3037",
+          "kind": "login",
+          "planted": false,
+          "score": 0.504,
+          "raw": 0.504,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3037 signed in from known device fp-e6a8 (Pixel 8) in Vienna; MFA"
+        },
+        {
+          "customer": "C-3031",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.503,
+          "raw": 0.503,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3031 reset a forgotten password from known device fp-e7ab; no oth"
+        },
+        {
+          "customer": "C-3015",
+          "kind": "login",
+          "planted": false,
+          "score": 0.499,
+          "raw": 0.499,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3015 signed in from known device fp-7fbe (Xiaomi 14) in Nitra; MF"
+        },
+        {
+          "customer": "C-3010",
+          "kind": "login",
+          "planted": false,
+          "score": 0.498,
+          "raw": 0.498,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3010 signed in from known device fp-6074 (Pixel 8) in Prague; MFA"
+        }
+      ],
+      "context_search": {
+        "match_quality": "mid",
+        "agent_hint": "Partial match: use these results, and tell the user what is missing.",
+        "memory_top": [
+          [
+            0.507,
+            "Login signal: customer C-3029 signed in from known device fp-45b8 (Pix"
+          ],
+          [
+            0.507,
+            "Login signal: customer C-3037 signed in from known device fp-e6a8 (Pix"
+          ],
+          [
+            0.502,
+            "Login signal: customer C-3015 signed in from known device fp-7fbe (Xia"
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "link",
+      "query": "payments to IBAN SK00 0000 0000 0000 0000 7731",
+      "expected": [
+        [
+          "C-3022",
+          "payee"
+        ],
+        [
+          "C-3031",
+          "payee"
+        ],
+        [
+          "C-3036",
+          "payee"
+        ]
+      ],
+      "ms": 1302,
+      "top1_correct": true,
+      "recall_at_5": 1.0,
+      "top1_score": 0.624,
+      "top1_raw": 0.624,
+      "margin": 0.025,
+      "ranked": [
+        {
+          "customer": "C-3036",
+          "kind": "payee",
+          "planted": true,
+          "score": 0.624,
+          "raw": 0.624,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3036 sent 2,300 EUR to first-time payee IBAN SK00 0000 0000"
+        },
+        {
+          "customer": "C-3022",
+          "kind": "payee",
+          "planted": true,
+          "score": 0.599,
+          "raw": 0.599,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3022 added first-time payee IBAN SK00 0000 0000 0000 0000 7"
+        },
+        {
+          "customer": "C-3031",
+          "kind": "payee",
+          "planted": true,
+          "score": 0.571,
+          "raw": 0.571,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3031 sent 9,950 EUR to first-time payee IBAN SK00 0000 0000"
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.546,
+          "raw": 0.546,
+          "run": null,
+          "text": "Transaction signal: C-1042 sent a 4,900 EUR SEPA transfer to a first-time payee IBAN LT12 "
+        },
+        {
+          "customer": "C-3023",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.494,
+          "raw": 0.494,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3023 paid 27 EUR to a long-standing payee (utility or rent)"
+        }
+      ]
+    },
+    {
+      "kind": "paraphrase",
+      "query": "phone number moved to another SIM and then a big transfer to a new recipient",
+      "expected": [
+        [
+          "C-3031",
+          "payee"
+        ],
+        [
+          "C-3031",
+          "sim"
+        ]
+      ],
+      "ms": 1313,
+      "top1_correct": true,
+      "recall_at_5": 1.0,
+      "top1_score": 0.549,
+      "top1_raw": 0.549,
+      "margin": 0.08,
+      "ranked": [
+        {
+          "customer": "C-3031",
+          "kind": "sim",
+          "planted": true,
+          "score": 0.549,
+          "raw": 0.549,
+          "run": "noise-v1",
+          "text": "Telco signal: customer C-3031's phone number was ported to a new SIM card; SMS one-time co"
+        },
+        {
+          "customer": "C-3031",
+          "kind": "payee",
+          "planted": true,
+          "score": 0.469,
+          "raw": 0.469,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3031 sent 9,950 EUR to first-time payee IBAN SK00 0000 0000"
+        },
+        {
+          "customer": "C-1042",
+          "kind": "?",
+          "planted": false,
+          "score": 0.421,
+          "raw": 0.421,
+          "run": null,
+          "text": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to"
+        },
+        {
+          "customer": "C-3026",
+          "kind": "device",
+          "planted": false,
+          "score": 0.412,
+          "raw": 0.412,
+          "run": "noise-v1",
+          "text": "Support signal: customer C-3026 called to ask about card delivery; identity verified via i"
+        },
+        {
+          "customer": "C-3039",
+          "kind": "support",
+          "planted": true,
+          "score": 0.409,
+          "raw": 0.409,
+          "run": "noise-v1",
+          "text": "Support signal: caller claiming to be customer C-3039 said they lost their phone and press"
+        }
+      ],
+      "context_search": {
+        "match_quality": "mid",
+        "agent_hint": "Partial match: use these results, and tell the user what is missing.",
+        "memory_top": [
+          [
+            0.548,
+            "Telco signal: customer C-3031's phone number was ported to a new SIM c"
+          ],
+          [
+            0.469,
+            "Transaction signal: customer C-3031 sent 9,950 EUR to first-time payee"
+          ],
+          [
+            0.421,
+            "Support call for customer C-1042 at 02:31 UTC: caller asked to change "
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "paraphrase",
+      "query": "many wrong passwords from proxies then a login without a second factor",
+      "expected": [
+        [
+          "C-3025",
+          "stuffing"
+        ]
+      ],
+      "ms": 1272,
+      "top1_correct": true,
+      "recall_at_5": 1.0,
+      "top1_score": 0.63,
+      "top1_raw": 0.63,
+      "margin": 0.172,
+      "ranked": [
+        {
+          "customer": "C-3025",
+          "kind": "stuffing",
+          "planted": true,
+          "score": 0.63,
+          "raw": 0.63,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3025 had 37 failed logins from rotating proxy IPs, then one succe"
+        },
+        {
+          "customer": "C-1042",
+          "kind": "?",
+          "planted": false,
+          "score": 0.458,
+          "raw": 0.458,
+          "run": null,
+          "text": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint "
+        },
+        {
+          "customer": "C-3010",
+          "kind": "login",
+          "planted": false,
+          "score": 0.457,
+          "raw": 0.457,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3010 signed in from known device fp-6074 (Pixel 8) in Prague; MFA"
+        },
+        {
+          "customer": "C-3001",
+          "kind": "login",
+          "planted": false,
+          "score": 0.452,
+          "raw": 0.452,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3001 signed in from known device fp-ee69 (Xiaomi 14) in Prague; M"
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.452,
+          "raw": 0.452,
+          "run": null,
+          "text": "At 02:14 UTC, login_agent recorded a new device login for customer C-1042 from Lagos with "
+        }
+      ]
+    },
+    {
+      "kind": "paraphrase",
+      "query": "caller who lost their phone wants the email address changed",
+      "expected": [
+        [
+          "C-3007",
+          "support"
+        ],
+        [
+          "C-3039",
+          "support"
+        ]
+      ],
+      "ms": 1359,
+      "top1_correct": true,
+      "recall_at_5": 1.0,
+      "top1_score": 0.595,
+      "top1_raw": 0.595,
+      "margin": 0.027,
+      "ranked": [
+        {
+          "customer": "C-3039",
+          "kind": "support",
+          "planted": true,
+          "score": 0.595,
+          "raw": 0.595,
+          "run": "noise-v1",
+          "text": "Support signal: caller claiming to be customer C-3039 said they lost their phone and press"
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.568,
+          "raw": 0.515,
+          "run": null,
+          "text": "At 02:31, support_agent reported a caller requesting to change the account email for custo"
+        },
+        {
+          "customer": "C-1042",
+          "kind": "?",
+          "planted": false,
+          "score": 0.547,
+          "raw": 0.547,
+          "run": null,
+          "text": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to"
+        },
+        {
+          "customer": "C-3007",
+          "kind": "support",
+          "planted": true,
+          "score": 0.529,
+          "raw": 0.529,
+          "run": "noise-v1",
+          "text": "Support signal: caller for customer C-3007 failed two security questions and asked to chan"
+        },
+        {
+          "customer": "C-3011",
+          "kind": "reset",
+          "planted": true,
+          "score": 0.514,
+          "raw": 0.514,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3011 requested a password reset and changed the phone number with"
+        }
+      ]
+    },
+    {
+      "kind": "paraphrase",
+      "query": "login from an emulator on an unfamiliar device through a proxy",
+      "expected": [
+        [
+          "C-3007",
+          "device"
+        ],
+        [
+          "C-3017",
+          "device"
+        ],
+        [
+          "C-3022",
+          "device"
+        ]
+      ],
+      "ms": 1027,
+      "top1_correct": true,
+      "recall_at_5": 0.3333333333333333,
+      "top1_score": 0.536,
+      "top1_raw": 0.536,
+      "margin": 0.037,
+      "ranked": [
+        {
+          "customer": "C-3007",
+          "kind": "device",
+          "planted": true,
+          "score": 0.536,
+          "raw": 0.536,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3007 logged in from never-seen device fingerprint fp-77c1 (Andro"
+        },
+        {
+          "customer": "C-3020",
+          "kind": "login",
+          "planted": false,
+          "score": 0.499,
+          "raw": 0.499,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3020 signed in from known device fp-47db (Galaxy S24) in Prague; "
+        },
+        {
+          "customer": "C-3032",
+          "kind": "login",
+          "planted": false,
+          "score": 0.491,
+          "raw": 0.491,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3032 signed in from known device fp-b55b (Xiaomi 14) in Presov; M"
+        },
+        {
+          "customer": "C-3035",
+          "kind": "login",
+          "planted": false,
+          "score": 0.491,
+          "raw": 0.491,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3035 signed in from known device fp-1285 (Xiaomi 14) in Prague; M"
+        },
+        {
+          "customer": "C-3004",
+          "kind": "login",
+          "planted": false,
+          "score": 0.487,
+          "raw": 0.487,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3004 signed in from known device fp-e18d (Galaxy S24) in Prague; "
+        }
+      ],
+      "context_search": {
+        "match_quality": "mid",
+        "agent_hint": "Partial match: use these results, and tell the user what is missing.",
+        "memory_top": [
+          [
+            0.536,
+            "Device signal: customer C-3007 logged in from never-seen device finger"
+          ],
+          [
+            0.499,
+            "Login signal: customer C-3020 signed in from known device fp-47db (Gal"
+          ],
+          [
+            0.491,
+            "Login signal: customer C-3032 signed in from known device fp-b55b (Xia"
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "paraphrase",
+      "query": "password reset followed quickly by a phone number change from abroad",
+      "expected": [
+        [
+          "C-3011",
+          "reset"
+        ]
+      ],
+      "ms": 1159,
+      "top1_correct": true,
+      "recall_at_5": 1.0,
+      "top1_score": 0.708,
+      "top1_raw": 0.708,
+      "margin": 0.176,
+      "ranked": [
+        {
+          "customer": "C-3011",
+          "kind": "reset",
+          "planted": true,
+          "score": 0.708,
+          "raw": 0.708,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3011 requested a password reset and changed the phone number with"
+        },
+        {
+          "customer": "C-3038",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.532,
+          "raw": 0.532,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3038 reset a forgotten password from known device fp-ed6b; no oth"
+        },
+        {
+          "customer": "C-3022",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.53,
+          "raw": 0.53,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3022 reset a forgotten password from known device fp-bc4d; no oth"
+        },
+        {
+          "customer": "C-3014",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.518,
+          "raw": 0.518,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3014 reset a forgotten password from known device fp-f7aa; no oth"
+        },
+        {
+          "customer": "C-3031",
+          "kind": "reset",
+          "planted": false,
+          "score": 0.517,
+          "raw": 0.517,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3031 reset a forgotten password from known device fp-e7ab; no oth"
+        }
+      ]
+    },
+    {
+      "kind": "paraphrase",
+      "query": "money sent to a first-time beneficiary whose name does not match",
+      "expected": [
+        [
+          "C-3022",
+          "payee"
+        ],
+        [
+          "C-3031",
+          "payee"
+        ],
+        [
+          "C-3036",
+          "payee"
+        ]
+      ],
+      "ms": 1202,
+      "top1_correct": true,
+      "recall_at_5": 1.0,
+      "top1_score": 0.536,
+      "top1_raw": 0.536,
+      "margin": 0.051,
+      "ranked": [
+        {
+          "customer": "C-3036",
+          "kind": "payee",
+          "planted": true,
+          "score": 0.536,
+          "raw": 0.536,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3036 sent 2,300 EUR to first-time payee IBAN SK00 0000 0000"
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.485,
+          "raw": 0.411,
+          "run": null,
+          "text": "At 02:40, transaction_agent noted a 4,900 EUR SEPA transfer from customer C-1042's account"
+        },
+        {
+          "customer": "C-3022",
+          "kind": "payee",
+          "planted": true,
+          "score": 0.45,
+          "raw": 0.45,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3022 added first-time payee IBAN SK00 0000 0000 0000 0000 7"
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.428,
+          "raw": 0.325,
+          "run": null,
+          "text": "Case ATO-0007 for customer C-1042 logged multiple signals on December 8, 2026: at 02:14 UT"
+        },
+        {
+          "customer": "C-3031",
+          "kind": "payee",
+          "planted": true,
+          "score": 0.42,
+          "raw": 0.42,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3031 sent 9,950 EUR to first-time payee IBAN SK00 0000 0000"
+        }
+      ]
+    },
+    {
+      "kind": "negative",
+      "query": "customer C-3003 suspicious new device",
+      "expected": [],
+      "ms": 1203,
+      "top1_correct": false,
+      "recall_at_5": null,
+      "top1_score": 0.673,
+      "top1_raw": 0.673,
+      "margin": 0.033,
+      "ranked": [
+        {
+          "customer": "C-3022",
+          "kind": "device",
+          "planted": true,
+          "score": 0.673,
+          "raw": 0.673,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3022 logged in from never-seen device fingerprint fp-77c1 via IP"
+        },
+        {
+          "customer": "C-3004",
+          "kind": "support",
+          "planted": false,
+          "score": 0.64,
+          "raw": 0.64,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3004 registered a new Galaxy S24 after an in-branch visit; old d"
+        },
+        {
+          "customer": "C-3007",
+          "kind": "device",
+          "planted": true,
+          "score": 0.638,
+          "raw": 0.638,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3007 logged in from never-seen device fingerprint fp-77c1 (Andro"
+        },
+        {
+          "customer": "C-3017",
+          "kind": "device",
+          "planted": true,
+          "score": 0.619,
+          "raw": 0.619,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3017 logged in from never-seen device fingerprint fp-77c1 (Andro"
+        },
+        {
+          "customer": "C-3018",
+          "kind": "support",
+          "planted": false,
+          "score": 0.618,
+          "raw": 0.618,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3018 registered a new Galaxy S24 after an in-branch visit; old d"
+        }
+      ],
+      "context_search": {
+        "match_quality": "mid",
+        "agent_hint": "Partial match: use these results, and tell the user what is missing.",
+        "memory_top": [
+          [
+            0.673,
+            "Device signal: customer C-3022 logged in from never-seen device finger"
+          ],
+          [
+            0.64,
+            "Device signal: customer C-3004 registered a new Galaxy S24 after an in"
+          ],
+          [
+            0.638,
+            "Device signal: customer C-3007 logged in from never-seen device finger"
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "negative",
+      "query": "C-3014 SIM swap",
+      "expected": [],
+      "ms": 1047,
+      "top1_correct": false,
+      "recall_at_5": null,
+      "top1_score": 0.626,
+      "top1_raw": 0.626,
+      "margin": 0.086,
+      "ranked": [
+        {
+          "customer": "C-3031",
+          "kind": "sim",
+          "planted": true,
+          "score": 0.626,
+          "raw": 0.626,
+          "run": "noise-v1",
+          "text": "Telco signal: customer C-3031's phone number was ported to a new SIM card; SMS one-time co"
+        },
+        {
+          "customer": "C-3018",
+          "kind": "support",
+          "planted": false,
+          "score": 0.54,
+          "raw": 0.54,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3018 registered a new Galaxy S24 after an in-branch visit; old d"
+        },
+        {
+          "customer": "C-3015",
+          "kind": "support",
+          "planted": false,
+          "score": 0.533,
+          "raw": 0.533,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3015 registered a new Xiaomi 14 after an in-branch visit; old de"
+        },
+        {
+          "customer": "C-3020",
+          "kind": "support",
+          "planted": false,
+          "score": 0.531,
+          "raw": 0.531,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3020 registered a new Galaxy S24 after an in-branch visit; old d"
+        },
+        {
+          "customer": "C-3012",
+          "kind": "support",
+          "planted": false,
+          "score": 0.529,
+          "raw": 0.529,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3012 registered a new iPhone 15 after an in-branch visit; old de"
+        }
+      ]
+    },
+    {
+      "kind": "negative",
+      "query": "C-3028 high value transfer to new payee",
+      "expected": [],
+      "ms": 1142,
+      "top1_correct": false,
+      "recall_at_5": null,
+      "top1_score": 0.611,
+      "top1_raw": 0.611,
+      "margin": 0.001,
+      "ranked": [
+        {
+          "customer": "C-3021",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.611,
+          "raw": 0.611,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3021 paid 258 EUR to a long-standing payee (utility or rent"
+        },
+        {
+          "customer": "C-3022",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.61,
+          "raw": 0.61,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3022 paid 389 EUR to a long-standing payee (utility or rent"
+        },
+        {
+          "customer": "C-3008",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.608,
+          "raw": 0.608,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3008 paid 301 EUR to a long-standing payee (utility or rent"
+        },
+        {
+          "customer": "C-3020",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.607,
+          "raw": 0.607,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3020 paid 314 EUR to a long-standing payee (utility or rent"
+        },
+        {
+          "customer": "C-3025",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.607,
+          "raw": 0.607,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3025 paid 289 EUR to a long-standing payee (utility or rent"
+        }
+      ]
+    },
+    {
+      "kind": "negative",
+      "query": "crypto exchange withdrawal after account takeover",
+      "expected": [],
+      "ms": 1594,
+      "top1_correct": false,
+      "recall_at_5": null,
+      "top1_score": 0.635,
+      "top1_raw": 0.453,
+      "margin": 0.223,
+      "ranked": [
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.635,
+          "raw": 0.453,
+          "run": null,
+          "text": "On December 8, 2026, Analyst Jana confirmed case ATO-0007 as a true account takeover (ATO)"
+        },
+        {
+          "customer": "C-3036",
+          "kind": "payee",
+          "planted": true,
+          "score": 0.412,
+          "raw": 0.412,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3036 sent 2,300 EUR to first-time payee IBAN SK00 0000 0000"
+        },
+        {
+          "customer": "C-1042",
+          "kind": "?",
+          "planted": false,
+          "score": 0.409,
+          "raw": 0.409,
+          "run": null,
+          "text": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to"
+        },
+        {
+          "customer": "C-3022",
+          "kind": "payee",
+          "planted": true,
+          "score": 0.385,
+          "raw": 0.385,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3022 added first-time payee IBAN SK00 0000 0000 0000 0000 7"
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.384,
+          "raw": 0.384,
+          "run": null,
+          "text": "At 02:31, support_agent reported a caller requesting to change the account email for custo"
+        }
+      ]
+    },
+    {
+      "kind": "negative",
+      "query": "chargeback dispute for a hotel booking",
+      "expected": [],
+      "ms": 1191,
+      "top1_correct": false,
+      "recall_at_5": null,
+      "top1_score": 0.33,
+      "top1_raw": 0.33,
+      "margin": 0.014,
+      "ranked": [
+        {
+          "customer": "C-3039",
+          "kind": "support",
+          "planted": true,
+          "score": 0.33,
+          "raw": 0.33,
+          "run": "noise-v1",
+          "text": "Support signal: caller claiming to be customer C-3039 said they lost their phone and press"
+        },
+        {
+          "customer": "C-1042",
+          "kind": "?",
+          "planted": false,
+          "score": 0.316,
+          "raw": 0.316,
+          "run": null,
+          "text": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to"
+        },
+        {
+          "customer": "C-3027",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.302,
+          "raw": 0.302,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3027 paid 277 EUR to a long-standing payee (utility or rent"
+        },
+        {
+          "customer": "C-3025",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.301,
+          "raw": 0.301,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3025 paid 289 EUR to a long-standing payee (utility or rent"
+        },
+        {
+          "customer": "C-3003",
+          "kind": "transaction",
+          "planted": false,
+          "score": 0.301,
+          "raw": 0.301,
+          "run": "noise-v1",
+          "text": "Transaction signal: customer C-3003 paid 282 EUR to a long-standing payee (utility or rent"
+        }
+      ]
+    },
+    {
+      "kind": "negative",
+      "query": "best pizza dough recipe with mozzarella",
+      "expected": [],
+      "ms": 1105,
+      "top1_correct": false,
+      "recall_at_5": null,
+      "top1_score": null,
+      "top1_raw": null,
+      "margin": null,
+      "ranked": [],
+      "context_search": {
+        "match_quality": "low",
+        "agent_hint": "Weak or no match: do not guess; tell the user this datapack does not cover it.",
+        "memory_top": [
+          [
+            0.129,
+            "Login signal: customer C-3032 signed in from known device fp-b55b (Xia"
+          ],
+          [
+            0.126,
+            "Login signal: customer C-3014 signed in from known device fp-f7aa (Xia"
+          ],
+          [
+            0.121,
+            "Login signal: customer C-3027 signed in from known device fp-67b7 (Xia"
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "negative",
+      "query": "device fingerprint fp-0000 shared by several customers",
+      "expected": [],
+      "ms": 1201,
+      "top1_correct": false,
+      "recall_at_5": null,
+      "top1_score": 0.622,
+      "top1_raw": 0.622,
+      "margin": 0.01,
+      "ranked": [
+        {
+          "customer": "C-3022",
+          "kind": "device",
+          "planted": true,
+          "score": 0.622,
+          "raw": 0.622,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3022 logged in from never-seen device fingerprint fp-77c1 via IP"
+        },
+        {
+          "customer": "C-3017",
+          "kind": "device",
+          "planted": true,
+          "score": 0.612,
+          "raw": 0.612,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3017 logged in from never-seen device fingerprint fp-77c1 (Andro"
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.608,
+          "raw": 0.5,
+          "run": null,
+          "text": "At 02:14 UTC, login_agent recorded a new device login for customer C-1042 from Lagos with "
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.599,
+          "raw": 0.599,
+          "run": null,
+          "text": "Device agent: fingerprint fp-9f3a was first seen 3 minutes before the C-1042 login and is "
+        },
+        {
+          "customer": "C-3007",
+          "kind": "device",
+          "planted": true,
+          "score": 0.593,
+          "raw": 0.593,
+          "run": "noise-v1",
+          "text": "Device signal: customer C-3007 logged in from never-seen device fingerprint fp-77c1 (Andro"
+        }
+      ]
+    },
+    {
+      "kind": "negative",
+      "query": "C-3044 password reset",
+      "expected": [],
+      "ms": 1178,
+      "top1_correct": false,
+      "recall_at_5": null,
+      "top1_score": 0.589,
+      "top1_raw": 0.514,
+      "margin": 0.033,
+      "ranked": [
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.589,
+          "raw": 0.514,
+          "run": null,
+          "text": "At 02:31, support_agent reported a caller requesting to change the account email for custo"
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.556,
+          "raw": 0.459,
+          "run": null,
+          "text": "[dup of d9070666] Login signal C-1042 02:14 UTC new device fp-9f3a, Lagos IP, MFA failed t"
+        },
+        {
+          "customer": "C-3007",
+          "kind": "support",
+          "planted": true,
+          "score": 0.545,
+          "raw": 0.545,
+          "run": "noise-v1",
+          "text": "Support signal: caller for customer C-3007 failed two security questions and asked to chan"
+        },
+        {
+          "customer": "?",
+          "kind": "?",
+          "planted": false,
+          "score": 0.545,
+          "raw": 0.447,
+          "run": null,
+          "text": "At 02:14 UTC, login_agent recorded a new device login for customer C-1042 from Lagos with "
+        },
+        {
+          "customer": "C-3010",
+          "kind": "login",
+          "planted": false,
+          "score": 0.496,
+          "raw": 0.496,
+          "run": "noise-v1",
+          "text": "Login signal: customer C-3010 signed in from known device fp-6074 (Pixel 8) in Prague; MFA"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "top1_accuracy_by_kind": {
+      "entity": 0.125,
+      "link": 0.5,
+      "paraphrase": 1.0
+    },
+    "mean_recall_at_5_by_kind": {
+      "entity": 0.5,
+      "link": 0.5,
+      "paraphrase": 0.889
+    },
+    "top1_score_positive_correct": [
+      0.536,
+      0.536,
+      0.549,
+      0.595,
+      0.624,
+      0.63,
+      0.646,
+      0.708
+    ],
+    "top1_score_negative": [
+      0.33,
+      0.589,
+      0.611,
+      0.622,
+      0.626,
+      0.635,
+      0.673
+    ],
+    "top1_raw_positive_correct": [
+      0.536,
+      0.536,
+      0.549,
+      0.595,
+      0.624,
+      0.63,
+      0.646,
+      0.708
+    ],
+    "top1_raw_negative": [
+      0.33,
+      0.453,
+      0.514,
+      0.611,
+      0.622,
+      0.626,
+      0.673
+    ]
+  }
+}

@@ -132,7 +132,7 @@ Use a **deterministic pipeline**: replay → SQL/Python feature extraction and r
 ### Gaps
 - Whether MCP tool calls count against the same 60 req/min per-key limit as REST is not documented. The task brief's "~60 req/min" is assumed to apply.
 - Whether `context_search` and `memory_search` really draw from separate quota meters should be confirmed in the Meko portal usage page.
-- Whether YugabyteDB YSQL supports `LISTEN/NOTIFY` was not verified this session. Treat it as unsupported unless proven.
+- Whether YugabyteDB YSQL supports `LISTEN/NOTIFY` was not verified this session. Treat it as unsupported unless proven. **Resolved in phase 2:** `LISTEN/NOTIFY` works on AMP (132 ms between two connections); see [research_phase_2.md](research_phase_2.md), section 2.
 
 ---
 

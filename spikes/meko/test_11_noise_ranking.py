@@ -1,0 +1,168 @@
+"""11 - Ranking under noise: does memory_search still put the right signal first when the
+signals datapack holds ~180 realistic rows for 40 customers?
+
+Writes a deterministic corpus (seeded) of benign and planted attack signals into
+rta-research-signals under its own conversation, then runs four kinds of queries:
+  entity      - "C-30xx <signal>": is the planted row top-1, and do near-miss ids (C-3017 vs C-3071)
+                outrank it?
+  link        - a shared device / payee id: how many of the linked customers come back in the top 5?
+  paraphrase  - an attack described without ids: do attack rows outrank benign ones?
+  negative    - queries with no true match: what top-1 score does noise reach? (threshold calibration)
+
+Metered: ~181 memory_add (first run only; resumes if interrupted), 24 memory_search, 6 context_search.
+"""
+import asyncio
+import json
+import random
+import statistics
+
+from meko_client import MekoMCP, dump, ensure_conversation, load_state, run, save_state
+
+RUN_TAG = "noise-v1"
+CUSTOMERS = [f"C-30{i:02d}" for i in range(1, 41)]
+CITIES = ["Bratislava", "Kosice", "Zilina", "Nitra", "Presov", "Trnava", "Vienna", "Prague", "Brno"]
+PHONES = ["iPhone 15", "Pixel 8", "Galaxy S24", "iPhone 13", "Xiaomi 14"]
+SHARED_DEVICE = "fp-77c1"       # attacker device reused across three victims
+SHARED_PAYEE = "IBAN SK00 0000 0000 0000 0000 7731"  # mule account reused across three victims
+ATTACKS = {  # customer -> planted attack signals (kind, text)
+    "C-3007": [("device", f"Device signal: customer C-3007 logged in from never-seen device fingerprint {SHARED_DEVICE} (Android 13, emulator traits) via a residential proxy IP 198.51.100.44."),
+               ("support", "Support signal: caller for customer C-3007 failed two security questions and asked to change the registered email address.")],
+    "C-3017": [("device", f"Device signal: customer C-3017 logged in from never-seen device fingerprint {SHARED_DEVICE} (Android 13) via IP 198.51.100.45; MFA push approved after 3 prompts.")],
+    "C-3022": [("device", f"Device signal: customer C-3022 logged in from never-seen device fingerprint {SHARED_DEVICE} via IP 198.51.100.46."),
+               ("payee", f"Transaction signal: customer C-3022 added first-time payee {SHARED_PAYEE} and sent 4,800 EUR eleven minutes later.")],
+    "C-3031": [("sim", "Telco signal: customer C-3031's phone number was ported to a new SIM card; SMS one-time codes began succeeding from a new handset."),
+               ("payee", f"Transaction signal: customer C-3031 sent 9,950 EUR to first-time payee {SHARED_PAYEE} 40 minutes after the SIM change.")],
+    "C-3036": [("payee", f"Transaction signal: customer C-3036 sent 2,300 EUR to first-time payee {SHARED_PAYEE}; payee name does not match account holder.")],
+    "C-3011": [("reset", "Login signal: customer C-3011 requested a password reset and changed the phone number within 6 minutes of a login from a new country (Nigeria).")],
+    "C-3025": [("stuffing", "Login signal: customer C-3025 had 37 failed logins from rotating proxy IPs, then one successful login with no MFA challenge.")],
+    "C-3039": [("support", "Support signal: caller claiming to be customer C-3039 said they lost their phone and pressured the agent to update the contact email without in-app confirmation.")],
+}
+
+
+def benign_rows(rng: random.Random) -> list[tuple[str, str, str]]:
+    rows = []
+    for c in CUSTOMERS:
+        city, phone = rng.choice(CITIES), rng.choice(PHONES)
+        fp = f"fp-{rng.randrange(16**4):04x}"
+        rows += [
+            (c, "login", f"Login signal: customer {c} signed in from known device {fp} ({phone}) in {city}; MFA passed on first try."),
+            (c, "transaction", f"Transaction signal: customer {c} paid {rng.randrange(12, 400)} EUR to a long-standing payee (utility or rent)."),
+            (c, "login", f"Login signal: customer {c} signed in at {rng.randrange(7, 22):02d}:{rng.randrange(60):02d} UTC from {city}, usual hours, known IP range."),
+            (c, rng.choice(["support", "device"]), rng.choice([
+                f"Support signal: customer {c} called to ask about card delivery; identity verified via in-app confirmation.",
+                f"Device signal: customer {c} registered a new {phone} after an in-branch visit; old device deactivated by the customer.",
+                f"Support signal: customer {c} asked to raise the daily card limit while travelling to {rng.choice(CITIES)}; verified in app.",
+            ])),
+        ]
+        if rng.random() < 0.3:
+            rows.append((c, "reset", f"Login signal: customer {c} reset a forgotten password from known device {fp}; no other changes."))
+    return rows
+
+
+QUERIES = [
+    # (kind, query, expected = set of (customer, kind) planted rows that count as correct)
+    ("entity", "customer C-3007 login from unknown device", {("C-3007", "device")}),
+    ("entity", "C-3017 never-seen device login", {("C-3017", "device")}),
+    ("entity", "C-3022 new payee transfer", {("C-3022", "payee")}),
+    ("entity", "C-3031 SIM swap", {("C-3031", "sim")}),
+    ("entity", "C-3011 password reset and phone number change", {("C-3011", "reset")}),
+    ("entity", "C-3025 failed login burst", {("C-3025", "stuffing")}),
+    ("entity", "C-3039 support call to change email", {("C-3039", "support")}),
+    ("entity", "C-3007 support call email change", {("C-3007", "support")}),
+    ("link", f"device fingerprint {SHARED_DEVICE}", {("C-3007", "device"), ("C-3017", "device"), ("C-3022", "device")}),
+    ("link", f"payments to {SHARED_PAYEE}", {("C-3022", "payee"), ("C-3031", "payee"), ("C-3036", "payee")}),
+    ("paraphrase", "phone number moved to another SIM and then a big transfer to a new recipient", {("C-3031", "sim"), ("C-3031", "payee")}),
+    ("paraphrase", "many wrong passwords from proxies then a login without a second factor", {("C-3025", "stuffing")}),
+    ("paraphrase", "caller who lost their phone wants the email address changed", {("C-3039", "support"), ("C-3007", "support")}),
+    ("paraphrase", "login from an emulator on an unfamiliar device through a proxy", {("C-3007", "device"), ("C-3017", "device"), ("C-3022", "device")}),
+    ("paraphrase", "password reset followed quickly by a phone number change from abroad", {("C-3011", "reset")}),
+    ("paraphrase", "money sent to a first-time beneficiary whose name does not match", {("C-3036", "payee"), ("C-3022", "payee"), ("C-3031", "payee")}),
+    ("negative", "customer C-3003 suspicious new device", set()),
+    ("negative", "C-3014 SIM swap", set()),
+    ("negative", "C-3028 high value transfer to new payee", set()),
+    ("negative", "crypto exchange withdrawal after account takeover", set()),
+    ("negative", "chargeback dispute for a hotel booking", set()),
+    ("negative", "best pizza dough recipe with mozzarella", set()),
+    ("negative", "device fingerprint fp-0000 shared by several customers", set()),
+    ("negative", "C-3044 password reset", set()),  # customer id that does not exist
+]
+CONTEXT_QUERIES = [0, 8, 10, 13, 16, 21]  # indices into QUERIES also sent to context_search
+
+
+def label(row: dict) -> tuple[str, str, bool]:
+    md = row.get("metadata") or {}
+    return md.get("customer_id", "?"), md.get("signal_kind", "?"), bool(md.get("planted"))
+
+
+async def main():
+    st = load_state()
+    dp = st["dp_signals"]
+    rng = random.Random(11)
+    corpus = [(c, k, t, False) for c, k, t in benign_rows(rng)]
+    corpus += [(c, k, t, True) for c, sigs in ATTACKS.items() for k, t in sigs]
+    rng.shuffle(corpus)
+    out = {"run_tag": RUN_TAG, "corpus_size": len(corpus), "planted": sum(1 for r in corpus if r[3]),
+           "queries": []}
+    async with MekoMCP("noise-loader") as m:
+        cid = await ensure_conversation(m, "conv_noise", dp, "signal_loader", "noise ranking corpus")
+        done = st.get("noise_added", 0)
+        for i, (c, k, text, planted) in enumerate(corpus[done:], start=done):
+            await m.call("memory_add", {"text": text, "conversation_id": cid, "datapack_id": dp,
+                                        "agent_id": f"{k}_agent",
+                                        "metadata": json.dumps({"customer_id": c, "signal_kind": k,
+                                                                "planted": planted, "run": RUN_TAG})})
+            if i % 20 == 19 or i == len(corpus) - 1:
+                save_state(noise_added=i + 1)
+                print(f"added {i + 1}/{len(corpus)}")
+        await asyncio.sleep(5)
+
+        for qi, (kind, q, expected) in enumerate(QUERIES):
+            ms = await m.call("memory_search", {"query": q, "conversation_id": cid, "datapack_id": dp,
+                                                "agent_id": "case_agent", "limit": 5})
+            rows = ms.get("results", []) if isinstance(ms, dict) else []
+            ranked = [{"customer": label(r)[0], "kind": label(r)[1], "planted": label(r)[2],
+                       "score": round(r.get("score") or 0, 3),
+                       "raw": round(r.get("raw_similarity_score") or 0, 3),
+                       "run": (r.get("metadata") or {}).get("run"),
+                       "text": (r.get("memory") or "")[:90]} for r in rows]
+            hits = [i for i, r in enumerate(ranked) if (r["customer"], r["kind"]) in expected]
+            res = {"kind": kind, "query": q, "expected": sorted(map(list, expected)), "ms": round(m.last_ms),
+                   "top1_correct": bool(hits) and hits[0] == 0,
+                   "recall_at_5": (len({(ranked[i]["customer"], ranked[i]["kind"]) for i in hits}) /
+                                   len(expected)) if expected else None,
+                   "top1_score": ranked[0]["score"] if ranked else None,
+                   "top1_raw": ranked[0]["raw"] if ranked else None,
+                   "margin": round(ranked[0]["score"] - ranked[1]["score"], 3) if len(ranked) > 1 else None,
+                   "ranked": ranked}
+            if qi in CONTEXT_QUERIES:
+                cs = await m.call("context_search", {"query": q, "conversation_id": cid, "datapack_id": dp,
+                                                     "agent_id": "case_agent", "limit": 5})
+                res["context_search"] = {"match_quality": cs.get("match_quality"),
+                                         "agent_hint": cs.get("agent_hint"),
+                                         "memory_top": [(round(r.get("score") or 0, 3),
+                                                         (r.get("memory") or "")[:70])
+                                                        for r in (cs.get("results") or {}).get("memory", [])[:3]]}
+            out["queries"].append(res)
+            print(f"[{kind:10s}] top1_ok={res['top1_correct']!s:5s} r@5={res['recall_at_5']} "
+                  f"top1={res['top1_score']} margin={res['margin']}  {q}")
+
+    def scores(kind, key="top1_score"):
+        return [r[key] for r in out["queries"] if r["kind"] == kind and r[key] is not None]
+    pos = [r for r in out["queries"] if r["kind"] != "negative"]
+    out["summary"] = {
+        "top1_accuracy_by_kind": {k: sum(r["top1_correct"] for r in pos if r["kind"] == k) /
+                                  max(1, sum(1 for r in pos if r["kind"] == k))
+                                  for k in ("entity", "link", "paraphrase")},
+        "mean_recall_at_5_by_kind": {k: round(statistics.mean(r["recall_at_5"] for r in pos if r["kind"] == k), 3)
+                                     for k in ("entity", "link", "paraphrase")},
+        "top1_score_positive_correct": sorted(r["top1_score"] for r in pos if r["top1_correct"]),
+        "top1_score_negative": sorted(scores("negative")),
+        "top1_raw_positive_correct": sorted(r["top1_raw"] for r in pos if r["top1_correct"]),
+        "top1_raw_negative": sorted(scores("negative", "top1_raw")),
+    }
+    print(json.dumps(out["summary"], indent=1))
+    dump("11_noise_ranking", out)
+
+
+if __name__ == "__main__":
+    run(main())
