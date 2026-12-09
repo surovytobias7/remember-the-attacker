@@ -3,7 +3,8 @@
 Checks on the existing AMP endpoint (from test_10):
   - LISTEN/NOTIFY between two connections (event-driven agents instead of polling)
   - available and installable extensions (pgvector, pg_trgm, pgcrypto, ...)
-  - role privileges: can admin create a schema, a role and a table?
+  - role privileges: can admin create a schema, a role and a table? (all inside a transaction that is
+    always rolled back, so nothing is created or dropped for real)
   - JSONB + GIN index and a partial index (feature tables)
   - server settings that matter for the app (max_connections, statement_timeout, timezone)
 
@@ -47,59 +48,62 @@ def main() -> None:
     out["extensions_available"] = {e: avail.get(e) for e in WANTED_EXT}
     out["extensions_available_count"] = len(avail)
     out["extensions_available_names"] = sorted(avail)
-    installed = {}
-    for e in ("vector", "pg_trgm"):
-        if e not in avail:
-            installed[e] = "not available"
-            continue
-        try:
-            a.execute(f'CREATE EXTENSION IF NOT EXISTS "{e}"')
-            installed[e] = "ok"
-        except psycopg.Error as exc:
-            installed[e] = f"error: {str(exc).splitlines()[0][:160]}"
-    out["extension_install"] = installed
-
-    # privileges and DDL
+    # Everything below runs in ONE transaction that is always rolled back (Postgres DDL, CREATE
+    # EXTENSION and CREATE ROLE are transactional), so the probe cannot drop or keep anything,
+    # including objects that existed before. Each step gets its own savepoint so a failure is
+    # recorded without aborting the rest.
+    out["preexisting"] = {
+        "extensions": [r[0] for r in a.execute("SELECT extname FROM pg_extension ORDER BY 1")],
+        "schema_spike12": a.execute("SELECT 1 FROM pg_namespace WHERE nspname = 'spike12'").fetchone() is not None,
+        "role_rta_spike_reader": a.execute(
+            "SELECT 1 FROM pg_roles WHERE rolname = 'rta_spike_reader'").fetchone() is not None,
+    }
+    if out["preexisting"]["schema_spike12"] or out["preexisting"]["role_rta_spike_reader"]:
+        raise SystemExit("spike12 schema or rta_spike_reader role already exists; refusing to probe.")
     out["role"] = dict(zip(("rolname", "rolsuper", "rolcreaterole", "rolcreatedb"), a.execute(
         "SELECT rolname, rolsuper, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = current_user"
     ).fetchone()))
-    ddl = {}
-    for name, sql in [
-        ("create_schema", "CREATE SCHEMA IF NOT EXISTS spike12"),
-        ("jsonb_table", "CREATE TABLE IF NOT EXISTS spike12.features (id bigserial primary key, "
-                        "customer text not null, ts timestamptz not null default now(), doc jsonb not null)"),
-        ("gin_index", "CREATE INDEX IF NOT EXISTS features_doc_gin ON spike12.features USING gin (doc)"),
-        ("partial_index", "CREATE INDEX IF NOT EXISTS features_risky ON spike12.features (customer, ts) "
-                          "WHERE (doc->>'risk')::numeric > 0.7"),
-        ("insert_query", "INSERT INTO spike12.features (customer, doc) VALUES "
-                         "('C-1', '{\"risk\": 0.9, \"kind\": \"device\"}'), ('C-2', '{\"risk\": 0.1}')"),
-        ("create_role", "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rta_spike_reader') "
-                        "THEN CREATE ROLE rta_spike_reader NOLOGIN; END IF; END $$"),
-        ("grant_select", "GRANT USAGE ON SCHEMA spike12 TO rta_spike_reader; "
-                         "GRANT SELECT ON ALL TABLES IN SCHEMA spike12 TO rta_spike_reader"),
-    ]:
+    installed, ddl = {}, {}
+
+    def step(name: str, sql: str, sink: dict) -> None:
         try:
-            a.execute(sql)
-            ddl[name] = "ok"
+            with a.transaction():  # savepoint
+                a.execute(sql)
+            sink[name] = "ok"
         except psycopg.Error as exc:
-            ddl[name] = f"error: {str(exc).splitlines()[0][:160]}"
-    if "vector" in installed and installed["vector"] == "ok":
-        try:
-            a.execute("CREATE TABLE IF NOT EXISTS spike12.emb (id int primary key, v vector(3))")
-            a.execute("INSERT INTO spike12.emb VALUES (1,'[1,0,0]'),(2,'[0,1,0]') ON CONFLICT DO NOTHING")
-            ddl["vector_knn"] = a.execute("SELECT id FROM spike12.emb ORDER BY v <=> '[0.9,0.1,0]' LIMIT 1"
-                                          ).fetchone()[0]
-        except psycopg.Error as exc:
-            ddl["vector_knn"] = f"error: {str(exc).splitlines()[0][:160]}"
+            sink[name] = f"error: {str(exc).splitlines()[0][:160]}"
+
+    with a.transaction(force_rollback=True):
+        for e in ("vector", "pg_trgm"):
+            if e not in avail:
+                installed[e] = "not available"
+            elif e in out["preexisting"]["extensions"]:
+                installed[e] = "already installed"
+            else:
+                step(e, f'CREATE EXTENSION "{e}"', installed)
+        for name, sql in [
+            ("create_schema", "CREATE SCHEMA spike12"),
+            ("jsonb_table", "CREATE TABLE spike12.features (id bigserial primary key, "
+                            "customer text not null, ts timestamptz not null default now(), doc jsonb not null)"),
+            ("gin_index", "CREATE INDEX features_doc_gin ON spike12.features USING gin (doc)"),
+            ("partial_index", "CREATE INDEX features_risky ON spike12.features (customer, ts) "
+                              "WHERE (doc->>'risk')::numeric > 0.7"),
+            ("insert_query", "INSERT INTO spike12.features (customer, doc) VALUES "
+                             "('C-1', '{\"risk\": 0.9, \"kind\": \"device\"}'), ('C-2', '{\"risk\": 0.1}')"),
+            ("create_role", "CREATE ROLE rta_spike_reader NOLOGIN"),
+            ("grant_select", "GRANT USAGE ON SCHEMA spike12 TO rta_spike_reader; "
+                             "GRANT SELECT ON ALL TABLES IN SCHEMA spike12 TO rta_spike_reader"),
+        ]:
+            step(name, sql, ddl)
+        if ddl.get("insert_query") == "ok":
+            out["jsonb_query"] = a.execute("SELECT customer FROM spike12.features "
+                                           "WHERE doc @> '{\"kind\": \"device\"}' LIMIT 1").fetchone()
+    out["extension_install"] = installed
     out["ddl"] = ddl
-    out["jsonb_query"] = a.execute("SELECT customer FROM spike12.features WHERE doc @> '{\"kind\": \"device\"}' "
-                                   "LIMIT 1").fetchone()
-    # clean up so the cluster only holds the spike.events table from test_10
-    a.execute("DROP SCHEMA spike12 CASCADE")
-    a.execute("DROP ROLE IF EXISTS rta_spike_reader")
-    for e, status in installed.items():
-        if status == "ok":
-            a.execute(f'DROP EXTENSION IF EXISTS "{e}"')
+    out["rolled_back"] = (a.execute("SELECT 1 FROM pg_namespace WHERE nspname = 'spike12'").fetchone() is None
+                          and a.execute("SELECT 1 FROM pg_roles WHERE rolname = 'rta_spike_reader'").fetchone() is None
+                          and [r[0] for r in a.execute("SELECT extname FROM pg_extension ORDER BY 1")]
+                          == out["preexisting"]["extensions"])
     out["settings"] = {k: a.execute(f"show {k}").fetchone()[0]
                        for k in ("max_connections", "statement_timeout", "idle_in_transaction_session_timeout",
                                  "TimeZone", "shared_buffers", "work_mem")}

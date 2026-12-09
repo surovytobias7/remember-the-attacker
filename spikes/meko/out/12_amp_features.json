@@ -1,10 +1,10 @@
 {
-  "connect_ms": 1157.5,
+  "connect_ms": 1038.1,
   "server_version": "18.2 ()",
   "listen_notify": {
     "channel": "rta_spike",
     "payload": "case:C-3007",
-    "latency_ms": 117.8
+    "latency_ms": 114.7
   },
   "extensions_available": {
     "vector": null,
@@ -47,15 +47,28 @@
     "yb_amp_test_utils",
     "yb_amp_utils"
   ],
-  "extension_install": {
-    "vector": "not available",
-    "pg_trgm": "ok"
+  "preexisting": {
+    "extensions": [
+      "pg_stat_statements",
+      "pgsentinel",
+      "plpgsql",
+      "yb_amp"
+    ],
+    "schema_spike12": false,
+    "role_rta_spike_reader": false
   },
   "role": {
     "rolname": "admin",
     "rolsuper": false,
     "rolcreaterole": true,
     "rolcreatedb": true
+  },
+  "jsonb_query": [
+    "C-1"
+  ],
+  "extension_install": {
+    "vector": "not available",
+    "pg_trgm": "ok"
   },
   "ddl": {
     "create_schema": "ok",
@@ -66,9 +79,7 @@
     "create_role": "ok",
     "grant_select": "ok"
   },
-  "jsonb_query": [
-    "C-1"
-  ],
+  "rolled_back": true,
   "settings": {
     "max_connections": "100",
     "statement_timeout": "0",

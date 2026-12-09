@@ -82,7 +82,8 @@
             "Login signal: customer C-3006 signed in from known device fp-0f3b (Gal"
           ]
         ]
-      }
+      },
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "entity",
@@ -145,7 +146,8 @@
           "run": "noise-v1",
           "text": "Login signal: customer C-3028 reset a forgotten password from known device fp-804e; no oth"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "entity",
@@ -208,7 +210,8 @@
           "run": "noise-v1",
           "text": "Transaction signal: customer C-3012 paid 121 EUR to a long-standing payee (utility or rent"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 1
     },
     {
       "kind": "entity",
@@ -271,7 +274,8 @@
           "run": "noise-v1",
           "text": "Device signal: customer C-3036 registered a new Xiaomi 14 after an in-branch visit; old de"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "entity",
@@ -284,7 +288,7 @@
       ],
       "ms": 1054,
       "top1_correct": false,
-      "recall_at_5": 1.0,
+      "recall_at_5": 0.0,
       "top1_score": 0.649,
       "top1_raw": 0.649,
       "margin": 0.006,
@@ -334,7 +338,8 @@
           "run": "noise-v1",
           "text": "Login signal: customer C-3038 reset a forgotten password from known device fp-ed6b; no oth"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "entity",
@@ -397,7 +402,8 @@
           "run": "noise-v1",
           "text": "Login signal: customer C-3025 reset a forgotten password from known device fp-ecdc; no oth"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 2
     },
     {
       "kind": "entity",
@@ -460,7 +466,8 @@
           "run": "noise-v1",
           "text": "Support signal: customer C-3003 called to ask about card delivery; identity verified via i"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 1
     },
     {
       "kind": "entity",
@@ -523,7 +530,8 @@
           "run": "noise-v1",
           "text": "Support signal: customer C-3006 called to ask about card delivery; identity verified via i"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 1
     },
     {
       "kind": "link",
@@ -612,7 +620,8 @@
             "Login signal: customer C-3015 signed in from known device fp-7fbe (Xia"
           ]
         ]
-      }
+      },
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "link",
@@ -683,7 +692,8 @@
           "run": "noise-v1",
           "text": "Transaction signal: customer C-3023 paid 27 EUR to a long-standing payee (utility or rent)"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 1
     },
     {
       "kind": "paraphrase",
@@ -768,7 +778,8 @@
             "Support call for customer C-1042 at 02:31 UTC: caller asked to change "
           ]
         ]
-      }
+      },
+      "legacy_rows_in_top5": 1
     },
     {
       "kind": "paraphrase",
@@ -831,7 +842,8 @@
           "run": null,
           "text": "At 02:14 UTC, login_agent recorded a new device login for customer C-1042 from Lagos with "
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 2
     },
     {
       "kind": "paraphrase",
@@ -898,7 +910,8 @@
           "run": "noise-v1",
           "text": "Login signal: customer C-3011 requested a password reset and changed the phone number with"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 2
     },
     {
       "kind": "paraphrase",
@@ -987,7 +1000,8 @@
             "Login signal: customer C-3032 signed in from known device fp-b55b (Xia"
           ]
         ]
-      }
+      },
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "paraphrase",
@@ -1050,20 +1064,13 @@
           "run": "noise-v1",
           "text": "Login signal: customer C-3031 reset a forgotten password from known device fp-e7ab; no oth"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "paraphrase",
       "query": "money sent to a first-time beneficiary whose name does not match",
       "expected": [
-        [
-          "C-3022",
-          "payee"
-        ],
-        [
-          "C-3031",
-          "payee"
-        ],
         [
           "C-3036",
           "payee"
@@ -1121,7 +1128,8 @@
           "run": "noise-v1",
           "text": "Transaction signal: customer C-3031 sent 9,950 EUR to first-time payee IBAN SK00 0000 0000"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 2
     },
     {
       "kind": "negative",
@@ -1197,7 +1205,8 @@
             "Device signal: customer C-3007 logged in from never-seen device finger"
           ]
         ]
-      }
+      },
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "negative",
@@ -1255,7 +1264,8 @@
           "run": "noise-v1",
           "text": "Device signal: customer C-3012 registered a new iPhone 15 after an in-branch visit; old de"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "negative",
@@ -1313,7 +1323,8 @@
           "run": "noise-v1",
           "text": "Transaction signal: customer C-3025 paid 289 EUR to a long-standing payee (utility or rent"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "negative",
@@ -1371,7 +1382,8 @@
           "run": null,
           "text": "At 02:31, support_agent reported a caller requesting to change the account email for custo"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 3
     },
     {
       "kind": "negative",
@@ -1429,7 +1441,8 @@
           "run": "noise-v1",
           "text": "Transaction signal: customer C-3003 paid 282 EUR to a long-standing payee (utility or rent"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 1
     },
     {
       "kind": "negative",
@@ -1459,7 +1472,8 @@
             "Login signal: customer C-3027 signed in from known device fp-67b7 (Xia"
           ]
         ]
-      }
+      },
+      "legacy_rows_in_top5": 0
     },
     {
       "kind": "negative",
@@ -1517,7 +1531,8 @@
           "run": "noise-v1",
           "text": "Device signal: customer C-3007 logged in from never-seen device fingerprint fp-77c1 (Andro"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 2
     },
     {
       "kind": "negative",
@@ -1575,17 +1590,19 @@
           "run": "noise-v1",
           "text": "Login signal: customer C-3010 signed in from known device fp-6074 (Pixel 8) in Prague; MFA"
         }
-      ]
+      ],
+      "legacy_rows_in_top5": 3
     }
   ],
   "summary": {
-    "top1_accuracy_by_kind": {
-      "entity": 0.125,
-      "link": 0.5,
-      "paraphrase": 1.0
+    "scoring": "hit = planted row of this run with an expected (customer, kind)",
+    "top1_correct_by_kind": {
+      "entity": "1/8",
+      "link": "1/2",
+      "paraphrase": "6/6"
     },
     "mean_recall_at_5_by_kind": {
-      "entity": 0.5,
+      "entity": 0.375,
       "link": 0.5,
       "paraphrase": 0.889
     },
@@ -1608,24 +1625,7 @@
       0.635,
       0.673
     ],
-    "top1_raw_positive_correct": [
-      0.536,
-      0.536,
-      0.549,
-      0.595,
-      0.624,
-      0.63,
-      0.646,
-      0.708
-    ],
-    "top1_raw_negative": [
-      0.33,
-      0.453,
-      0.514,
-      0.611,
-      0.622,
-      0.626,
-      0.673
-    ]
+    "negative_queries_without_memory_search_rows": 1,
+    "queries_with_legacy_top1": 6
   }
 }

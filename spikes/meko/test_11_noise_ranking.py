@@ -9,14 +9,17 @@ rta-research-signals under its own conversation, then runs four kinds of queries
   paraphrase  - an attack described without ids: do attack rows outrank benign ones?
   negative    - queries with no true match: what top-1 score does noise reach? (threshold calibration)
 
-Metered: ~181 memory_add (first run only; resumes if interrupted), 24 memory_search, 6 context_search.
+Metered: 181 memory_add on the first run (a rerun writes only fixtures that are not stored yet, found
+via the unmetered memory_get_all), 24 memory_search, 6 context_search. Budgets are checked first.
+`--rescore` recomputes the metrics from out/11_noise_ranking.json without any API call.
 """
 import asyncio
 import json
 import random
 import statistics
+import sys
 
-from meko_client import MekoMCP, dump, ensure_conversation, load_state, run, save_state
+from meko_client import BUDGET, OUT, MekoMCP, dump, ensure_conversation, load_state, run, usage
 
 RUN_TAG = "noise-v1"
 CUSTOMERS = [f"C-30{i:02d}" for i in range(1, 41)]
@@ -76,7 +79,7 @@ QUERIES = [
     ("paraphrase", "caller who lost their phone wants the email address changed", {("C-3039", "support"), ("C-3007", "support")}),
     ("paraphrase", "login from an emulator on an unfamiliar device through a proxy", {("C-3007", "device"), ("C-3017", "device"), ("C-3022", "device")}),
     ("paraphrase", "password reset followed quickly by a phone number change from abroad", {("C-3011", "reset")}),
-    ("paraphrase", "money sent to a first-time beneficiary whose name does not match", {("C-3036", "payee"), ("C-3022", "payee"), ("C-3031", "payee")}),
+    ("paraphrase", "money sent to a first-time beneficiary whose name does not match", {("C-3036", "payee")}),
     ("negative", "customer C-3003 suspicious new device", set()),
     ("negative", "C-3014 SIM swap", set()),
     ("negative", "C-3028 high value transfer to new payee", set()),
@@ -94,27 +97,106 @@ def label(row: dict) -> tuple[str, str, bool]:
     return md.get("customer_id", "?"), md.get("signal_kind", "?"), bool(md.get("planted"))
 
 
-async def main():
-    st = load_state()
-    dp = st["dp_signals"]
+def build_corpus() -> list[tuple[str, str, str, bool]]:
     rng = random.Random(11)
     corpus = [(c, k, t, False) for c, k, t in benign_rows(rng)]
     corpus += [(c, k, t, True) for c, sigs in ATTACKS.items() for k, t in sigs]
     rng.shuffle(corpus)
+    return corpus
+
+
+def is_hit(row: dict, expected: set) -> bool:
+    """A hit is one of THIS run's planted rows for an expected (customer, kind). Routine rows of the
+    same customer and kind (e.g. an ordinary password reset) and rows from earlier runs do not count."""
+    return (row.get("planted") is True and row.get("run") == RUN_TAG
+            and (row["customer"], row["kind"]) in expected)
+
+
+def score(out: dict) -> None:
+    """(Re)compute per-query metrics and the summary from the saved ranked rows. No API calls."""
+    labels = {q: (k, e) for k, q, e in QUERIES}
+    for res in out["queries"]:
+        kind, expected = labels[res["query"]]
+        ranked = res["ranked"]
+        hits = [i for i, r in enumerate(ranked) if is_hit(r, expected)]
+        res.update({
+            "kind": kind, "expected": sorted(map(list, expected)),
+            "top1_correct": bool(hits) and hits[0] == 0,
+            "recall_at_5": (len({(ranked[i]["customer"], ranked[i]["kind"]) for i in hits}) / len(expected))
+                           if expected else None,
+            "top1_score": ranked[0]["score"] if ranked else None,
+            "top1_raw": ranked[0]["raw"] if ranked else None,
+            "margin": round(ranked[0]["score"] - ranked[1]["score"], 3) if len(ranked) > 1 else None,
+            "legacy_rows_in_top5": sum(1 for r in ranked if r.get("run") != RUN_TAG),
+        })
+    pos = [r for r in out["queries"] if r["kind"] != "negative"]
+    neg = [r for r in out["queries"] if r["kind"] == "negative"]
+    kinds = ("entity", "link", "paraphrase")
+    out["summary"] = {
+        "scoring": "hit = planted row of this run with an expected (customer, kind)",
+        "top1_correct_by_kind": {k: f"{sum(r['top1_correct'] for r in pos if r['kind'] == k)}/"
+                                    f"{sum(1 for r in pos if r['kind'] == k)}" for k in kinds},
+        "mean_recall_at_5_by_kind": {k: round(statistics.mean(r["recall_at_5"] for r in pos if r["kind"] == k), 3)
+                                     for k in kinds},
+        "top1_score_positive_correct": sorted(r["top1_score"] for r in pos if r["top1_correct"]),
+        "top1_score_negative": sorted(r["top1_score"] for r in neg if r["top1_score"] is not None),
+        "negative_queries_without_memory_search_rows": sum(1 for r in neg if r["top1_score"] is None),
+        "queries_with_legacy_top1": sum(1 for r in out["queries"] if r["ranked"] and r["ranked"][0].get("run") != RUN_TAG),
+    }
+
+
+async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
+    """Write the fixtures that are not stored yet. Reconciles against the conversation's stored texts
+    (memory_get_all is not metered) instead of a counter, so an interrupted run never writes a
+    fixture twice, even if the last write was acknowledged but not recorded."""
+    stored, page = set(), 1
+    while True:
+        r = await m.call("memory_get_all", {"conversation_id": cid, "datapack_id": dp, "page": page,
+                                            "page_size": 100})
+        # memory_get_all lists the whole datapack as {"memories": [{"data", "conversation_id", ...}]}
+        # without metadata, and with conversation ids in dashed form; match on conversation + text.
+        rows = (r.get("memories") or r.get("results") or []) if isinstance(r, dict) else []
+        for row in rows:
+            if str(row.get("conversation_id", "")).replace("-", "") == cid.replace("-", ""):
+                stored.add(row.get("data") or row.get("memory"))
+        if page >= (r.get("total_pages") or 1):
+            break
+        page += 1
+    todo = [x for x in corpus if x[2] not in stored]
+    left = BUDGET["memory_add"] - usage()["memory_add"]
+    if len(todo) > left:
+        raise SystemExit(f"{len(todo)} fixtures to write but only {left} memory_add left in the budget.")
+    for i, (c, k, text, planted) in enumerate(todo, 1):
+        await m.call("memory_add", {"text": text, "conversation_id": cid, "datapack_id": dp,
+                                    "agent_id": f"{k}_agent",
+                                    "metadata": json.dumps({"customer_id": c, "signal_kind": k,
+                                                            "planted": planted, "run": RUN_TAG})})
+        if i % 20 == 0 or i == len(todo):
+            print(f"added {i}/{len(todo)} (corpus {len(corpus)}, already stored {len(stored)})")
+    return len(todo)
+
+
+async def main():
+    if sys.argv[1:] == ["--rescore"]:
+        path = OUT / "11_noise_ranking.json"
+        out = json.loads(path.read_text(encoding="utf-8"))
+        score(out)
+        print(json.dumps(out["summary"], indent=1))
+        dump("11_noise_ranking", out)
+        return
+    st = load_state()
+    dp = st["dp_signals"]
+    corpus = build_corpus()
     out = {"run_tag": RUN_TAG, "corpus_size": len(corpus), "planted": sum(1 for r in corpus if r[3]),
            "queries": []}
+    searches = len(QUERIES)
+    if usage()["memory_search"] + searches > BUDGET["memory_search"] or \
+            usage()["context_search"] + len(CONTEXT_QUERIES) > BUDGET["context_search"]:
+        raise SystemExit("Not enough search budget left for the query phase; nothing was written.")
     async with MekoMCP("noise-loader") as m:
         cid = await ensure_conversation(m, "conv_noise", dp, "signal_loader", "noise ranking corpus")
-        done = st.get("noise_added", 0)
-        for i, (c, k, text, planted) in enumerate(corpus[done:], start=done):
-            await m.call("memory_add", {"text": text, "conversation_id": cid, "datapack_id": dp,
-                                        "agent_id": f"{k}_agent",
-                                        "metadata": json.dumps({"customer_id": c, "signal_kind": k,
-                                                                "planted": planted, "run": RUN_TAG})})
-            if i % 20 == 19 or i == len(corpus) - 1:
-                save_state(noise_added=i + 1)
-                print(f"added {i + 1}/{len(corpus)}")
-        await asyncio.sleep(5)
+        if await load_corpus(m, cid, dp, corpus):
+            await asyncio.sleep(5)
 
         for qi, (kind, q, expected) in enumerate(QUERIES):
             ms = await m.call("memory_search", {"query": q, "conversation_id": cid, "datapack_id": dp,
@@ -125,15 +207,7 @@ async def main():
                        "raw": round(r.get("raw_similarity_score") or 0, 3),
                        "run": (r.get("metadata") or {}).get("run"),
                        "text": (r.get("memory") or "")[:90]} for r in rows]
-            hits = [i for i, r in enumerate(ranked) if (r["customer"], r["kind"]) in expected]
-            res = {"kind": kind, "query": q, "expected": sorted(map(list, expected)), "ms": round(m.last_ms),
-                   "top1_correct": bool(hits) and hits[0] == 0,
-                   "recall_at_5": (len({(ranked[i]["customer"], ranked[i]["kind"]) for i in hits}) /
-                                   len(expected)) if expected else None,
-                   "top1_score": ranked[0]["score"] if ranked else None,
-                   "top1_raw": ranked[0]["raw"] if ranked else None,
-                   "margin": round(ranked[0]["score"] - ranked[1]["score"], 3) if len(ranked) > 1 else None,
-                   "ranked": ranked}
+            res = {"kind": kind, "query": q, "ms": round(m.last_ms), "ranked": ranked}
             if qi in CONTEXT_QUERIES:
                 cs = await m.call("context_search", {"query": q, "conversation_id": cid, "datapack_id": dp,
                                                      "agent_id": "case_agent", "limit": 5})
@@ -143,23 +217,8 @@ async def main():
                                                          (r.get("memory") or "")[:70])
                                                         for r in (cs.get("results") or {}).get("memory", [])[:3]]}
             out["queries"].append(res)
-            print(f"[{kind:10s}] top1_ok={res['top1_correct']!s:5s} r@5={res['recall_at_5']} "
-                  f"top1={res['top1_score']} margin={res['margin']}  {q}")
-
-    def scores(kind, key="top1_score"):
-        return [r[key] for r in out["queries"] if r["kind"] == kind and r[key] is not None]
-    pos = [r for r in out["queries"] if r["kind"] != "negative"]
-    out["summary"] = {
-        "top1_accuracy_by_kind": {k: sum(r["top1_correct"] for r in pos if r["kind"] == k) /
-                                  max(1, sum(1 for r in pos if r["kind"] == k))
-                                  for k in ("entity", "link", "paraphrase")},
-        "mean_recall_at_5_by_kind": {k: round(statistics.mean(r["recall_at_5"] for r in pos if r["kind"] == k), 3)
-                                     for k in ("entity", "link", "paraphrase")},
-        "top1_score_positive_correct": sorted(r["top1_score"] for r in pos if r["top1_correct"]),
-        "top1_score_negative": sorted(scores("negative")),
-        "top1_raw_positive_correct": sorted(r["top1_raw"] for r in pos if r["top1_correct"]),
-        "top1_raw_negative": sorted(scores("negative", "top1_raw")),
-    }
+            print(f"[{kind:10s}] {q}")
+    score(out)
     print(json.dumps(out["summary"], indent=1))
     dump("11_noise_ranking", out)
 

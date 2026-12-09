@@ -6,7 +6,8 @@ may call the API instead; schema enforcement is the same feature, so this measur
 does Haiku return valid, grounded, consistent decisions for ten realistic device-agent cases?
 
 Each case is sent REPEATS times. For every answer the script checks:
-  - schema validity (the CLI enforces it; we re-validate)
+  - schema validity (the CLI enforces it; we re-validate every field; an invalid or missing answer
+    counts as a failure in every metric and breaks consistency)
   - risk band and action against the expected label
   - grounding: every evidence id cited must exist in the case input (no invented ids)
   - consistency: the same case gives the same risk band on every repeat
@@ -104,14 +105,27 @@ CASES = [
 ]
 
 
-def validate(ans: dict) -> list[str]:
-    errs = []
-    if set(ans) != set(SCHEMA["properties"]):
+def validate(ans) -> list[str]:
+    """Full check against SCHEMA (types, enums, required/extra keys, maxItems, maxLength)."""
+    if not isinstance(ans, dict):
+        return ["not an object"]
+    props, errs = SCHEMA["properties"], []
+    if set(ans) != set(props):
         errs.append(f"keys {sorted(ans)}")
-    if ans.get("risk") not in SCHEMA["properties"]["risk"]["enum"]:
-        errs.append("risk enum")
-    if ans.get("action") not in SCHEMA["properties"]["action"]["enum"]:
-        errs.append("action enum")
+    if not isinstance(ans.get("customer_id"), str):
+        errs.append("customer_id type")
+    for k in ("risk", "action"):
+        if ans.get(k) not in props[k]["enum"]:
+            errs.append(f"{k} enum")
+    ev = ans.get("evidence_ids")
+    if not (isinstance(ev, list) and all(isinstance(x, str) for x in ev)
+            and len(ev) <= props["evidence_ids"]["maxItems"]):
+        errs.append("evidence_ids")
+    if not (ans.get("pattern_match") is None or isinstance(ans.get("pattern_match"), str)):
+        errs.append("pattern_match type")
+    r = ans.get("rationale")
+    if not (isinstance(r, str) and len(r) <= props["rationale"]["maxLength"]):
+        errs.append("rationale")
     return errs
 
 
@@ -143,21 +157,25 @@ def main() -> None:
         checks = []
         for r in runs:
             a = r.get("answer")
-            if not isinstance(a, dict):
-                checks.append({"valid": False, "error": r.get("error") or "no structured_output"})
+            errs = validate(a)
+            if errs:  # invalid or missing answers count as failures and are never scored further
+                checks.append({"valid": False, "schema_errors": errs,
+                               "error": r.get("error") or ("no structured_output" if a is None else None),
+                               "raw_answer": a})
                 continue
             checks.append({
-                "valid": not validate(a), "schema_errors": validate(a),
+                "valid": True,
                 "risk_ok": a["risk"] in exp_risk, "action_ok": a["action"] in exp_action,
                 "pattern_ok": a["pattern_match"] == exp_pat,
                 "grounded": set(a["evidence_ids"]) <= allowed_ids and a["customer_id"] == case["customer_id"]
                             and (a["pattern_match"] is None or a["pattern_match"] in allowed_ids),
-                "risk": a["risk"], "action": a["action"], "pattern_match": a["pattern_match"],
-                "evidence_ids": a["evidence_ids"], "rationale": a["rationale"],
-                "wall_s": r["wall_s"], "api_ms": r["api_ms"], "model": r["model"]})
+                "customer_id": a["customer_id"], "risk": a["risk"], "action": a["action"],
+                "pattern_match": a["pattern_match"], "evidence_ids": a["evidence_ids"],
+                "rationale": a["rationale"], "wall_s": r["wall_s"], "api_ms": r["api_ms"], "model": r["model"]})
         per_case.append({"customer_id": case["customer_id"], "expected": {
             "risk": sorted(exp_risk), "action": sorted(exp_action), "pattern": exp_pat},
-            "consistent_risk": len({c.get("risk") for c in checks}) == 1, "runs": checks})
+            "consistent_risk": all(c["valid"] for c in checks) and len({c["risk"] for c in checks}) == 1,
+            "runs": checks})
         print(f"{case['customer_id']}: " + " | ".join(
             f"{c.get('risk')}/{c.get('action')}/{c.get('pattern_match')} "
             f"{'OK' if c.get('risk_ok') and c.get('action_ok') and c.get('pattern_ok') else 'MISS'}"
