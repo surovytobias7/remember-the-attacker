@@ -61,11 +61,15 @@ def _read_secrets() -> dict[str, str]:
 
 
 def _write_secret(name: str, value: str | None) -> None:
-    """Set (or with None, remove) one entry. Writes a temp file and swaps it in atomically."""
+    """Set (or with None, remove) one entry."""
+    _write_secrets({name: value})
+
+
+def _write_secrets(updates: dict[str, str | None]) -> None:
+    """Set (or with None, remove) several entries in one atomic replacement of the file."""
     lines = [l for l in SECRETS_FILE.read_text(encoding="utf-8-sig").splitlines()
-             if l.split("=", 1)[0].strip() != name]
-    if value is not None:
-        lines.append(f"{name}={value}")
+             if l.split("=", 1)[0].strip() not in updates]
+    lines += [f"{name}={value}" for name, value in updates.items() if value is not None]
     fd, tmp = tempfile.mkstemp(dir=SECRETS_FILE.parent, prefix=".tmp-", text=True)
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
@@ -111,7 +115,7 @@ def _public_ip() -> str:
             ip = ipaddress.IPv4Address(r.text.strip())
         except ValueError:
             continue
-        if ip.is_global:
+        if ip.is_global and not ip.is_multicast:
             return str(ip)
     raise SystemExit("Could not read a public IPv4 address (IPv6-only connection?). Nothing was changed. "
                      "Set it up manually; see meko-skills AMP workflow.")
@@ -226,12 +230,24 @@ async def _amp_try(m: MekoMCP, tool: str, args: dict) -> object | None:
     return None if not isinstance(r, (dict, list)) or (isinstance(r, dict) and r.get("error")) else r
 
 
+def _compute_id(c: dict) -> str | None:
+    cid = c.get("compute_id") or c.get("id")
+    return cid if isinstance(cid, str) and cid else None
+
+
 async def _writers(m: MekoMCP, base: dict) -> list[dict]:
+    """The read_write endpoints, from a listing that is trusted only if every row is well formed:
+    a malformed row could otherwise hide a writer and look like a confirmed deletion."""
     res = await _amp(m, "amp_compute_list", base)
-    if not isinstance(res, list) and not any(isinstance(res.get(k), list)
-                                             for k in ("computes", "compute", "items")):
-        raise SystemExit("amp_compute_list returned no endpoint list; nothing was changed.")
-    return [c for c in _rows(res, "computes", "compute", "items") if c.get("role") == "read_write"]
+    if isinstance(res, list):
+        rows = res
+    else:
+        rows = next((res[k] for k in ("computes", "compute", "items") if isinstance(res.get(k), list)), None)
+    if rows is None or not all(isinstance(c, dict) and isinstance(c.get("role"), str) and _compute_id(c)
+                               for c in rows):
+        raise SystemExit("amp_compute_list returned no well-formed endpoint list; stopping before any "
+                         "further endpoint change (the local address stays removed if it already was).")
+    return [c for c in rows if c["role"] == "read_write"]
 
 
 def _forget_endpoint() -> None:
@@ -241,11 +257,11 @@ def _forget_endpoint() -> None:
 
 
 def _publish_endpoint(writer: dict, ip: str) -> None:
-    """Store the verified endpoint settings together (address, login, allow-listed IP, compute id)."""
-    _write_secret("AMP_ADDRESS", writer["address"])
-    _write_secret("AMP_USER", writer.get("login_user") or "admin")
-    _write_secret("AMP_ALLOWED_IP", ip)
-    save_state(amp_compute_id=writer.get("compute_id") or writer.get("id"))
+    """Store the verified endpoint settings: the compute id first, then address, login and
+    allow-listed IP in one atomic replacement, so the address never appears with stale fields."""
+    save_state(amp_compute_id=_compute_id(writer))
+    _write_secrets({"AMP_ADDRESS": writer["address"], "AMP_USER": writer.get("login_user") or "admin",
+                    "AMP_ALLOWED_IP": ip})
 
 
 async def recreate_endpoint() -> None:
@@ -271,17 +287,19 @@ async def recreate_endpoint() -> None:
             raise SystemExit(f"Expected at most one read_write endpoint, found {len(writers)}. The local "
                              "address was removed; resolve this in the AMP console.")
         allowed = _read_secrets().get("AMP_ALLOWED_IP")
-        if writers and writers[0].get("address") and ip == allowed:
-            # The endpoint already allow-lists this IP (for example, an earlier run stopped after
-            # creating it): adopt it instead of recreating it.
+        cidrs = writers[0].get("allowed_cidrs") if writers else None
+        if (writers and writers[0].get("address") and ip == allowed
+                and _compute_id(writers[0]) == st.get("amp_compute_id")
+                and (cidrs is None or cidrs == [f"{ip}/32"])):
+            # This exact writer was published for this IP by an earlier run: keep it and just
+            # republish its settings instead of recreating it.
             out["reconciled_existing"] = True
             writer = writers[0]
         else:
             _forget_endpoint()  # never leave a stale address behind, whatever happens next
             if writers:
                 t0 = time.perf_counter()
-                deleted = await _amp_try(m, "amp_compute_delete", {**base, "compute_id": writers[0].get(
-                    "compute_id") or writers[0].get("id")})
+                deleted = await _amp_try(m, "amp_compute_delete", {**base, "compute_id": _compute_id(writers[0])})
                 out["delete_seconds"] = round(time.perf_counter() - t0, 1)
                 if await _writers(m, base):  # the delete outcome is checked against a fresh list
                     raise SystemExit("The old endpoint is still listed after amp_compute_delete"

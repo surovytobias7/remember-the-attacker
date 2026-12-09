@@ -19,13 +19,20 @@ import uuid
 import psycopg
 
 from meko_client import _require_live, dump
-from test_10_amp import _connect
+from test_10_amp import _connect, _connect_error_category
 
 WANTED_EXT = ["vector", "pg_trgm", "pgcrypto", "btree_gin", "pg_stat_statements", "postgis", "uuid-ossp"]
 
 
 def main() -> None:
     _require_live()
+    try:
+        _probe()
+    except psycopg.Error as exc:  # the raw message can name the host; report a category only
+        raise SystemExit(f"AMP feature probe failed ({_connect_error_category(exc)}).") from None
+
+
+def _probe() -> None:
     out: dict = {}
     a, connect_ms, user, _ = _connect(persist=False)
     b, _, _, _ = _connect(persist=False)

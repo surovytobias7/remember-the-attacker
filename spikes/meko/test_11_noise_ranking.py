@@ -156,6 +156,7 @@ async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
     (memory_get_all is not metered) instead of a counter, so an interrupted run never writes a
     fixture twice, even if the last write was acknowledged but not recorded."""
     stored, ids, page, pages, total = set(), set(), 1, None, None
+    fixture_texts = {text for _, _, text, _ in corpus}
     while True:
         r = await m.call("memory_get_all", {"conversation_id": cid, "datapack_id": dp, "page": page,
                                             "page_size": 100})
@@ -180,7 +181,13 @@ async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
             if row["id"] in ids:  # a repeated row means a page was repeated or shifted
                 raise SystemExit(f"memory_get_all returned memory {row['id']} twice; not writing anything.")
             ids.add(row["id"])
-            if row["conversation_id"].replace("-", "") == cid.replace("-", ""):
+            ours = row["conversation_id"].replace("-", "") == cid.replace("-", "")
+            if RUN_TAG != "noise-v1" and not (ours and row["data"] in fixture_texts):
+                # later runs need a datapack that holds this fixture only: other rows would compete
+                # in the ranking and their text could reach the public output
+                raise SystemExit(f"The datapack holds a row that is not part of the {RUN_TAG} fixture (page "
+                                 f"{page}); use an empty datapack. Nothing was written.")
+            if ours:
                 stored.add(row["data"])
         if page >= pages:
             break
@@ -223,12 +230,25 @@ async def main():
     # The datapack must hold only this fixture: search results are archived verbatim in the
     # public output, so it must not be a project datapack. Ids are compared in normal UUID form.
     dp = st["dp_signals"] if RUN_TAG == "noise-v1" else _datapack_id(os.environ.get("RTA_NOISE_DATAPACK", ""))
-    project_dps = {_datapack_id(st.get(k, "")) for k in ("dp_signals", "dp_patterns")} - {None}
+    project_dps = {_datapack_id(st.get(k, "")) for k in ("dp_signals", "dp_patterns")}
+    if RUN_TAG != "noise-v1" and None in project_dps:
+        raise SystemExit("The local state lacks a valid dp_signals or dp_patterns id, so the project datapacks "
+                         "cannot be ruled out; run test_02_datapacks.py first. Nothing was written.")
     if not dp or (RUN_TAG != "noise-v1" and dp in project_dps):
         raise SystemExit(f"{RUN_TAG} needs a dedicated fixture datapack: set RTA_NOISE_DATAPACK to the UUID "
                          "of an empty datapack created only for this benchmark (not rta-research-signals "
                          "or rta-research-patterns). Nothing was written.")
     corpus = build_corpus()
+    fixture_texts = {text for _, _, text, _ in corpus}
+
+    def excerpt(text, n: int) -> str:
+        """Search-result text for the public output. noise-v1 ran in the research datapack and kept
+        all excerpts; later runs archive only text that is part of the synthetic fixture."""
+        text = text if isinstance(text, str) else ""
+        if RUN_TAG != "noise-v1" and text not in fixture_texts:
+            return "<not a fixture row; text withheld>"
+        return text[:n]
+
     out = {"run_tag": RUN_TAG, "corpus_size": len(corpus), "planted": sum(1 for r in corpus if r[3]),
            "queries": []}
     searches = len(QUERIES)
@@ -254,7 +274,7 @@ async def main():
                        "score": round(r.get("score") or 0, 3),
                        "raw": round(r.get("raw_similarity_score") or 0, 3),
                        "run": (r.get("metadata") or {}).get("run"),
-                       "text": (r.get("memory") or "")[:90]} for r in rows]
+                       "text": excerpt(r.get("memory"), 90)} for r in rows]
             res = {"kind": kind, "query": q, "ms": round(m.last_ms), "ranked": ranked}
             if qi in CONTEXT_QUERIES:
                 cs = await m.call("context_search", {"query": q, "conversation_id": cid, "datapack_id": dp,
@@ -266,7 +286,7 @@ async def main():
                 res["context_search"] = {"match_quality": cs.get("match_quality"),
                                          "agent_hint": cs.get("agent_hint"),
                                          "memory_top": [(round(r.get("score") or 0, 3),
-                                                         (r.get("memory") or "")[:70])
+                                                         excerpt(r.get("memory"), 70))
                                                         for r in cs["results"]["memory"][:3]]}
             out["queries"].append(res)
             print(f"[{kind:10s}] {q}")
