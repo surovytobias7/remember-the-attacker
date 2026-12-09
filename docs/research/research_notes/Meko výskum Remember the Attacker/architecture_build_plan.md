@@ -134,7 +134,7 @@ Use a **deterministic pipeline**: replay → SQL/Python feature extraction and r
 ### Gaps
 - Whether MCP tool calls count against the same 60 req/min per-key limit as REST is not documented. The task brief's "~60 req/min" is assumed to apply.
 - Whether `context_search` and `memory_search` really draw from separate quota meters should be confirmed in the Meko portal usage page.
-- Whether YugabyteDB YSQL supports `LISTEN/NOTIFY` was not verified this session. Treat it as unsupported unless proven. **Resolved in phase 2:** `LISTEN/NOTIFY` works on AMP (one notification arrived in 114.7 ms between two connections); see [research_phase_2.md](research_phase_2.md), section 2.
+- Whether YugabyteDB YSQL supports `LISTEN/NOTIFY` was not verified this session. Treat it as unsupported unless proven. **Resolved in phase 2:** `LISTEN/NOTIFY` works on AMP (one notification arrived between two connections: 114.7 ms in an earlier probe with a fixed channel, 124.5 ms in the committed rerun with a per-run channel); see [research_phase_2.md](research_phase_2.md), section 2.
 
 ---
 
@@ -303,8 +303,8 @@ Judges reward real-world impact, careful architecture with guardrails, and deep 
   2. **The problem** in three sentences, with a stat on ATO losses. A source is needed from another researcher.
   3. **Demo GIF** (≤15 s: attack timeline → block → "why") plus a link to the video.
   4. **Results table** (memory OFF vs ON vs ON+patterns) plus one chart.
-  5. **Architecture diagram** (Mermaid in README, renders on GitHub): event store (YugabyteDB) → features/rules → channel agents → Meko (raw-signals datapack, confirmed-patterns datapack, conversations/traces) → decision → UI. Mark the HITL promotion arrow.
-  6. **"How we use Meko" table**, one row per tool group: `memory_add`/`memory_search` (shared raw signals), `context_search` (patterns + KB + past cases), `memory_promote` (HITL-confirmed patterns), `conversation_*` + `track_token_usage` (traces and cost), `knowledgebase_*` (fraud playbook), `artifact_put` (case reports), datapacks (raw vs confirmed separation), optionally AMP/YSQL. Each row says *why* and links to a code line. This directly targets the 30% "Use of Meko" criterion.
+  5. **Architecture diagram** (Mermaid in README, renders on GitHub): event store (AMP Postgres; decision 2 in the report) → features/rules → channel agents → Meko (raw-signals datapack, confirmed-patterns datapack, conversations/traces) → decision → UI. Mark the HITL promotion arrow.
+  6. **"How we use Meko" table**, one row per tool group: `memory_add`/`memory_search` (shared raw signals), `context_search` (patterns + KB + past cases), `memory_promote` (HITL-confirmed patterns), `conversation_*` + `track_token_usage` (traces and cost), `knowledgebase_*` (fraud playbook), `artifact_put` (case reports), datapacks (raw vs confirmed separation), AMP Postgres as the event store (decision 2; earlier drafts called it optional). Each row says *why* and links to a code line. This directly targets the 30% "Use of Meko" criterion.
   7. **Quickstart in under 5 minutes**:
      ```
      git clone

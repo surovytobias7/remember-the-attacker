@@ -20,6 +20,7 @@ import os
 import random
 import statistics
 import sys
+import uuid
 
 from meko_client import BUDGET, OUT, MekoMCP, dump, ensure_conversation, load_state, run, usage
 
@@ -200,6 +201,14 @@ async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
     return len(todo)
 
 
+def _datapack_id(value: str) -> str | None:
+    """Canonical UUID text, or None when the value is not a UUID."""
+    try:
+        return str(uuid.UUID(value.strip()))
+    except (ValueError, AttributeError):
+        return None
+
+
 async def main():
     if sys.argv[1:] == ["--rescore"]:
         path = OUT / "11_noise_ranking.json"
@@ -211,10 +220,14 @@ async def main():
     st = load_state()
     # noise-v1 was loaded into rta-research-signals. Any later run needs its own datapack, or the
     # v1 rows would compete for the top five and be scored as misses.
-    dp = st["dp_signals"] if RUN_TAG == "noise-v1" else os.environ.get("RTA_NOISE_DATAPACK", "")
-    if not dp or (RUN_TAG != "noise-v1" and dp == st["dp_signals"]):
-        raise SystemExit(f"{RUN_TAG} needs a separate datapack: set RTA_NOISE_DATAPACK to a datapack id "
-                         "other than rta-research-signals. Nothing was written.")
+    # The datapack must hold only this fixture: search results are archived verbatim in the
+    # public output, so it must not be a project datapack. Ids are compared in normal UUID form.
+    dp = st["dp_signals"] if RUN_TAG == "noise-v1" else _datapack_id(os.environ.get("RTA_NOISE_DATAPACK", ""))
+    project_dps = {_datapack_id(st.get(k, "")) for k in ("dp_signals", "dp_patterns")} - {None}
+    if not dp or (RUN_TAG != "noise-v1" and dp in project_dps):
+        raise SystemExit(f"{RUN_TAG} needs a dedicated fixture datapack: set RTA_NOISE_DATAPACK to the UUID "
+                         "of an empty datapack created only for this benchmark (not rta-research-signals "
+                         "or rta-research-patterns). Nothing was written.")
     corpus = build_corpus()
     out = {"run_tag": RUN_TAG, "corpus_size": len(corpus), "planted": sum(1 for r in corpus if r[3]),
            "queries": []}
@@ -223,7 +236,9 @@ async def main():
             usage()["context_search"] + len(CONTEXT_QUERIES) > BUDGET["context_search"]:
         raise SystemExit("Not enough search budget left for the query phase; nothing was written.")
     async with MekoMCP("noise-loader") as m:
-        cid = await ensure_conversation(m, f"conv_{RUN_TAG.replace('-', '_')}", dp, "signal_loader",
+        # noise-v1 kept its original key; later runs key the cached conversation by datapack too
+        conv_key = f"conv_{RUN_TAG.replace('-', '_')}" + ("" if RUN_TAG == "noise-v1" else f"_{dp.replace('-', '')}")
+        cid = await ensure_conversation(m, conv_key, dp, "signal_loader",
                                         f"noise ranking corpus {RUN_TAG}")
         if await load_corpus(m, cid, dp, corpus):
             await asyncio.sleep(5)
