@@ -1,0 +1,71 @@
+{
+  "budget_before": {
+    "tier": "free",
+    "next_tier": "standard",
+    "used_cores": 0,
+    "max_cores": 0.5,
+    "at_limit": false
+  },
+  "create_seconds": 16.8,
+  "create_response": {
+    "id": "dca01a4a-2e5f-4d26-b933-d87c334296bf",
+    "name": "rta-events-spike",
+    "storage_pool_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6",
+    "default_branch": {
+      "branch_id": "05c18c68-554a-41de-af7c-75d689546ead",
+      "cluster_id": "dca01a4a-2e5f-4d26-b933-d87c334296bf",
+      "name": "main",
+      "pg_version": 18,
+      "is_default": true,
+      "created_at": "2026-12-09T12:53:05.746952Z",
+      "password_required": false
+    },
+    "created_at": "2026-12-09T12:53:05.746952Z",
+    "password_required": false,
+    "password_notice": "Shown once. The control plane stores only the SCRAM verifier and cannot return this again — save it now. It is the cloud_admin password in the cluster's connection string."
+  },
+  "endpoint": {
+    "id": "32b8244a-402d-4526-b0cd-a7f2861b96b9",
+    "cluster_id": "dca01a4a-2e5f-4d26-b933-d87c334296bf",
+    "branch_id": "05c18c68-554a-41de-af7c-75d689546ead",
+    "role": "read_write",
+    "login_user": "admin",
+    "resources": {
+      "cpu": "0.5",
+      "memory": "4Gi"
+    },
+    "created_at": "2026-12-09T12:53:05.904924Z",
+    "dns_notice": "This is a public endpoint created in the last few minutes. If its hostname doesn't resolve yet (NXDOMAIN), its public DNS record is still being published: wait 2-5 minutes and retry, or use a fresh resolver (public resolvers such as 8.8.8.8 and 1.1.1.1 cache the failed lookup briefly). If the hostname resolves but the connection times out, check that the client's IP is in the endpoint's allowed_cidrs.",
+    "address_present": true
+  },
+  "budget_after": {
+    "tier": "free",
+    "next_tier": "standard",
+    "used_cores": 0.5,
+    "max_cores": 0.5,
+    "at_limit": true
+  },
+  "db_checks": [
+    {
+      "connect_ms": 979.1,
+      "login_user": "admin",
+      "at": "2026-12-09T12:54:49.226578+00:00",
+      "server_version": "18.2 ()",
+      "load_2000_ms": 636.6,
+      "queries": {
+        "count": {
+          "ms": 210.6,
+          "rows": 1
+        },
+        "per_customer_window": {
+          "ms": 224.6,
+          "rows": 10
+        },
+        "reset_after_new_device_1h": {
+          "ms": 185.1,
+          "rows": 1
+        }
+      }
+    }
+  ]
+}

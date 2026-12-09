@@ -50,6 +50,7 @@ wanted to experiment (this does not touch your local ledger or state).
 | `test_07_conversations_traces.py` | turns with reasoning/plan/metadata, seed dedup, token usage, extraction, REST probes | 3 turns, 2 context_search |
 | `test_08_artifacts_selflearning.py` | artifacts, self-learning tools, search log, conversation cache | 3 context_search |
 | `test_09_promoted_and_verify.py` | promoted memory vector check (shortened excerpt of its text), `selflearning_verify` | 1 KB search, 1 replay (counted as a context_search) |
+| `test_10_amp.py` | AMP Postgres as the event store: create a public, IP-allow-listed cluster, load 2,000 events, time queries; `--check` only reconnects (uptime check). Needs `psycopg`. The password, host and your IP go only to the secrets file | none metered; uses the free 0.5 vCPU AMP budget |
 | `ledger_report.py` | quota usage vs budget, p50 latency per call; reads your local ledger, or the research run with `--snapshot` (no API calls) | none |
 
 `meko_client.py` is the shared helper: key loading, MCP session (streamable HTTP), REST calls,
