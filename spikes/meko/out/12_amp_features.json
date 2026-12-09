@@ -1,10 +1,10 @@
 {
-  "connect_ms": 1038.1,
+  "connect_ms": 1057.5,
   "server_version": "18.2 ()",
   "listen_notify": {
-    "channel": "rta_spike",
-    "payload": "case:C-3007",
-    "latency_ms": 114.7
+    "received": true,
+    "matched_channel_and_payload": true,
+    "latency_ms": 124.5
   },
   "extensions_available": {
     "vector": null,

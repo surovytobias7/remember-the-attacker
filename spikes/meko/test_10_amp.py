@@ -1,6 +1,9 @@
 """10 - AMP spike: can Meko's serverless Postgres (AMP) be the project's event store?
 
     RTA_SPIKES_LIVE=1 python test_10_amp.py           provision (once) + load + time queries
+    RTA_SPIKES_LIVE=1 python test_10_amp.py --recreate-endpoint   after a home IP change: retire the
+                                                      writer endpoint, create one for the current IP,
+                                                      then run --check
     RTA_SPIKES_LIVE=1 python test_10_amp.py --check   reconnect only (uptime check): no Meko calls,
                                                       no database writes; appends one
                                                       entry to out/10_amp.json
@@ -92,12 +95,18 @@ async def _amp(m: MekoMCP, tool: str, args: dict) -> object:
 
 
 def _public_ip() -> str:
-    ip = httpx.get("https://ifconfig.me/ip", headers={"User-Agent": "curl/8"}, timeout=20).text.strip()
-    parts = ip.split(".")
-    if len(parts) != 4 or not all(x.isdigit() and 0 <= int(x) <= 255 for x in parts):
-        raise SystemExit("Could not read a public IPv4 address from ifconfig.me "
-                         "(IPv6-only connection?). Set it up manually; see meko-skills AMP workflow.")
-    return ip
+    """Public IPv4 of this machine. api.ipify.org answers over IPv4 only; ifconfig.me may return an
+    IPv6 address on dual-stack networks, so it is only the second choice."""
+    for url in ("https://api.ipify.org", "https://ifconfig.me/ip"):
+        try:
+            ip = httpx.get(url, headers={"User-Agent": "curl/8"}, timeout=20).text.strip()
+        except httpx.HTTPError:
+            continue
+        parts = ip.split(".")
+        if len(parts) == 4 and all(x.isdigit() and 0 <= int(x) <= 255 for x in parts):
+            return ip
+    raise SystemExit("Could not read a public IPv4 address (IPv6-only connection?). "
+                     "Set it up manually; see meko-skills AMP workflow.")
 
 
 def _pick(d: dict, keys: tuple) -> dict:
@@ -198,6 +207,56 @@ async def provision() -> None:
         out["budget_after"] = await _amp(m, "amp_core_budget", base)
     dump("10_amp", out)
     print("Endpoint (safe fields only):"); p(out["endpoint"])
+
+
+async def recreate_endpoint() -> None:
+    """Recovery after a home IP change: the allow-list is fixed at creation, so retire the writer
+    endpoint and create a new one for this machine's current public IP. The data lives on the
+    branch, not the endpoint, and per the AMP docs a re-created writer keeps the original password.
+    The new address goes only to the secrets file; the output records safe fields only."""
+    st = load_state()
+    dp = require(st, "dp_signals", "test_02_datapacks.py")
+    cid = require(st, "conv_admin", "test_02_datapacks.py")
+    cluster_id = require(st, "amp_cluster_id", "test_10_amp.py")
+    branch_id = require(st, "amp_branch_id", "test_10_amp.py")
+    ip = _public_ip()
+    if ip == _read_secrets().get("AMP_ALLOWED_IP"):
+        raise SystemExit("The public IP still matches the allow-list; nothing to recreate.")
+    out: dict = {"mode": "recreate_endpoint"}
+    async with MekoMCP("rta-amp-spike") as m:
+        base = {"datapack_id": dp, "conversation_id": cid, "cluster_id": cluster_id, "branch_id": branch_id}
+        writers = [c for c in _rows(await _amp(m, "amp_compute_list", base), "computes", "compute", "items")
+                   if c.get("role") == "read_write"]
+        if len(writers) > 1:
+            raise SystemExit(f"Expected at most one read_write endpoint, found {len(writers)}.")
+        if writers:
+            t0 = time.perf_counter()
+            await _amp(m, "amp_compute_delete", {**base, "compute_id": writers[0].get("compute_id")
+                                                 or writers[0].get("id")})
+            out["delete_seconds"] = round(time.perf_counter() - t0, 1)
+            _write_secret("AMP_ADDRESS", None)  # never leave a stale address behind
+        t0 = time.perf_counter()
+        await _amp(m, "amp_compute_create", {**base, "role": "read_write", "cpu": "0.5", "memory": "4Gi",
+                                             "connectivity_mode": "ingress_external",
+                                             "allowed_cidrs": [f"{ip}/32"]})
+        out["create_seconds"] = round(time.perf_counter() - t0, 1)
+        _write_secret("AMP_ALLOWED_IP", ip)
+        writers = [c for c in _rows(await _amp(m, "amp_compute_list", base), "computes", "compute", "items")
+                   if c.get("role") == "read_write"]
+        if len(writers) != 1 or not writers[0].get("address"):
+            raise SystemExit(f"Expected one new read_write endpoint with an address, found {len(writers)}.")
+        writer = writers[0]
+        _write_secret("AMP_ADDRESS", writer["address"])
+        _write_secret("AMP_USER", writer.get("login_user") or "admin")
+        save_state(amp_compute_id=writer.get("compute_id") or writer.get("id"))
+        out["endpoint"] = _pick(writer, SAFE_ENDPOINT_KEYS)
+        out["budget_after"] = await _amp(m, "amp_core_budget", {"datapack_id": dp, "conversation_id": cid})
+    path = OUT / "10_amp.json"
+    saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    saved.setdefault("endpoint_recreations", []).append(
+        {**out, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    dump("10_amp", saved)
+    print("New endpoint (safe fields only):"); p(out["endpoint"])
 
 
 # ---------------------------------------------------------------- Postgres side
@@ -352,11 +411,16 @@ def exercise_db(check_only: bool) -> None:
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args not in ([], ["--check"]):
-        raise SystemExit("Usage: test_10_amp.py [--check]")
+    if args not in ([], ["--check"], ["--recreate-endpoint"]):
+        raise SystemExit("Usage: test_10_amp.py [--check | --recreate-endpoint]")
     check = args == ["--check"]
     _require_live()  # opt-in gate (RTA_SPIKES_LIVE=1) before any request
-    if not check:
-        _key()  # provisioning talks to Meko; --check only needs the database credentials
-        run(provision())
-    exercise_db(check_only=check)
+    if args == ["--recreate-endpoint"]:  # after a home IP change; then verify with a read-only check
+        _key()
+        run(recreate_endpoint())
+        exercise_db(check_only=True)
+    else:
+        if not check:
+            _key()  # provisioning talks to Meko; --check only needs the database credentials
+            run(provision())
+        exercise_db(check_only=check)

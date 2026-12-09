@@ -62,14 +62,16 @@ AMP behaves as a normal Postgres 18.2 for everything the build plan needs, excep
 
 ### Cited findings
 From [out/12_amp_features.json](../../../../spikes/meko/out/12_amp_features.json):
-- **`LISTEN/NOTIFY` works** across two connections. One notification arrived 114.7 ms after `pg_notify` was sent (a single sample, including network round trips). It carried the expected channel and payload. After review, the probe moved to a per-run channel and payload, so that a message from another session cannot count as success. A rerun with that version is pending, because the endpoint became unreachable (next item). Phase 1 had marked it "treat as unsupported unless proven". Agents can be woken by events instead of polling.
+- **`LISTEN/NOTIFY` works** across two connections. The probe uses a per-run channel and payload and accepts only that exact message. In the committed run the notification arrived 124.5 ms after `pg_notify` was sent (a single sample, including network round trips). An earlier version with a fixed channel measured 114.7 ms. Phase 1 had marked it "treat as unsupported unless proven". Agents can be woken by events instead of polling.
 - **29 extensions are available.**
   - Available: `pg_trgm`, `pgcrypto`, `btree_gin`, `pg_stat_statements`, `hstore`, `fuzzystrmatch` and `postgres_fdw`.
   - **Not available: `vector` (pgvector), `postgis` and `uuid-ossp`.** `gen_random_uuid()` is built into Postgres 13+, so `uuid-ossp` is not needed.
   - Before the probe, `pg_stat_statements`, `pgsentinel`, `plpgsql` and `yb_amp` were installed.
 - **The `admin` user** is **not a superuser** but has `CREATEROLE` and `CREATEDB`. All of these succeeded: creating `pg_trgm`, a schema, a JSONB table, a GIN index and a partial index, a JSONB containment query, creating a role and granting it `SELECT`. A read-only role for the analyst UI is therefore possible.
 - **Nothing was kept.** All of these probes ran in one transaction that is always rolled back. The script checks that the schema, the role and the extension list are back to their state before the probe (`rolled_back: true`). It also refuses to run if its schema or role already exists.
-- **A home IP change locks the app out.** On the evening of 2026-12-09, the AMP endpoint closed every new connection ("server closed the connection unexpectedly"). The developer's public IP no longer matched the `/32` allow-list. This is the risk phase 1 predicted. The allow-list is set at creation, so the fix is a new writer endpoint with the new IP (per the AMP docs, a re-created writer keeps the password). The build needs a documented recovery step and the local Postgres fallback.
+- **A home IP change locks the app out.** On the evening of 2026-12-09, the AMP endpoint closed every new connection ("server closed the connection unexpectedly"). The developer's public IP no longer matched the `/32` allow-list. This is the risk phase 1 predicted. The allow-list is set at creation, so the fix is a new writer endpoint with the new IP.
+- **Recovery works.** With the developer's approval, `test_10_amp.py --recreate-endpoint` retired the writer (6.9 s) and created one for the new IP (16.7 s). It then ran the read-only check: the original password still worked (as the AMP docs say) and **all 2,000 rows were still there** ([out/10_amp.json](../../../../spikes/meko/out/10_amp.json)). The build should keep this command as the documented recovery step, with local Postgres as the fallback while an endpoint is being re-created.
+- **The AMP budget changed.** After the recreation, `amp_core_budget` reported tier `standard` with a 2-core cap (0.5 used). At 12:53 UTC the same day it had reported `free` with a 0.5-core cap. The cause is not confirmed; it may be the credit request on Discord.
 - **Settings:** `max_connections` 100, no `statement_timeout`, `TimeZone` GMT, `shared_buffers` 2 GB, `work_mem` 4 MB. One database, `postgres`.
 
 ### Inferences
@@ -157,8 +159,8 @@ From [out/haiku_structured.json](../../../../spikes/llm/out/haiku_structured.jso
 | Item | Status | Reason |
 |---|---|---|
 | Issue #548, the "restricted" conversation source, PAT access to `/auth/me/usage`, turning off extraction per datapack, whether extracted memories count toward quota, whether MCP shares the 60/min limit with REST, an AMP CA certificate and multi-day uptime | **Asked on the Meko Discord (2026-12-09)** | Only Meko can answer. Each has a workaround in the report, so none blocks the build. |
-| AMP multi-day uptime | **Running**: a scheduled check on 2026-12-10, 11 and 12; needs the endpoint re-created for the new home IP first | Needs calendar time |
-| Endpoint recovery after an IP change, and a rerun of `test_12` with the per-run notification check | **Waiting for the developer's approval** to re-create the AMP writer endpoint | Changes cloud resources, so the developer decides |
+| AMP multi-day uptime | **Running**: a scheduled check on 2026-12-10, 11 and 12 (the endpoint was re-created on 2026-12-09 for the new home IP) | Needs calendar time |
+| Why the AMP budget now reports the `standard` tier | **Ask on Discord / check the account** | Affects how much AMP compute the project can rely on |
 | Ranking with 100+ patterns in `rta-patterns`; whether a score threshold works there; verification with several candidates and a poisoned memory | **During the build (generator v0)** | Needs the generator's labeled data; section 1 sets the build default (candidates + verification) |
 | Per-customer conversations as a `run_id` filter that narrows semantic search | **During the build** | A convenience only; exact lookups and cross-customer joins stay in SQL |
 | Second Meko account (member roles, `read_only_access`) | **Dropped by the developer** | Would need a second account; it was a nice-to-have |

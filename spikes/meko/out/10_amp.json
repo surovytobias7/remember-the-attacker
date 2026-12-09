@@ -91,6 +91,42 @@
       "at": "2026-12-09T13:10:52.259621+00:00",
       "server_version": "18.2 ()",
       "events_rows": 2000
+    },
+    {
+      "mode": "check",
+      "connect_ms": 1255.8,
+      "login_user": "admin",
+      "at": "2026-12-09T19:19:19.415923+00:00",
+      "resolved_via": "public-dns-nslookup",
+      "server_version": "18.2 ()",
+      "events_rows": 2000
+    }
+  ],
+  "endpoint_recreations": [
+    {
+      "mode": "recreate_endpoint",
+      "delete_seconds": 6.9,
+      "create_seconds": 16.7,
+      "endpoint": {
+        "id": "19fee4df-edc2-4b70-8bf1-94cd93a6fe1d",
+        "cluster_id": "dca01a4a-2e5f-4d26-b933-d87c334296bf",
+        "branch_id": "05c18c68-554a-41de-af7c-75d689546ead",
+        "role": "read_write",
+        "login_user": "admin",
+        "resources": {
+          "cpu": "0.5",
+          "memory": "4Gi"
+        },
+        "created_at": "2026-12-09T19:19:00.90091Z"
+      },
+      "budget_after": {
+        "tier": "standard",
+        "next_tier": "pro",
+        "used_cores": 0.5,
+        "max_cores": 2,
+        "at_limit": false
+      },
+      "at": "2026-12-09T19:19:18+00:00"
     }
   ]
 }
