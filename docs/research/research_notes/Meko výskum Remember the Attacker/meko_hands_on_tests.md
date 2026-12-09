@@ -236,7 +236,7 @@ The upload flow works as documented: an MCP call for a presigned URL, then an S3
 ## 10. Datapack REST API, YSQL connection string, and Postgres (AMP)
 
 ### Takeaway
-`datapack_ysql_connection_string`, `datapack_ysql_username` and `universe_id` are **always empty** on Meko Cloud, as the docs say they are. A real Postgres is available through **AMP** (`amp_*` MCP tools), and the free tier has a **0.5 vCPU** budget. But AMP is a separate database: it does **not** blend with datapack memory. Nothing was created in AMP.
+`datapack_ysql_connection_string`, `datapack_ysql_username` and `universe_id` are **always empty** on Meko Cloud, as the docs say they are. A real Postgres is available through **AMP** (`amp_*` MCP tools), and the free tier has a **0.5 vCPU** budget. But AMP is a separate database: it does **not** blend with datapack memory. In the original run nothing was created in AMP.
 
 ### Cited Findings
 - Both new datapacks (REST and MCP describe) show `universe_id: ""`, `datapack_ysql_connection_string: ""` and `datapack_ysql_username: ""`. The `POST /datapacks` response has empty `db_access {user_name,password,conn_str}` — [out/datapack_rest_signals.json](../../../../spikes/meko/out/datapack_rest_signals.json); [out/datapack_describe_signals.json](../../../../spikes/meko/out/datapack_describe_signals.json)
@@ -257,9 +257,11 @@ The upload flow works as documented: an MCP call for a presigned URL, then an S3
 Script: `spikes/meko/test_10_amp.py`; output: [out/10_amp.json](../../../../spikes/meko/out/10_amp.json). Endpoint host, allow-listed IP and password are kept only in the local secrets file.
 - `cpu` must be a **string** (`"0.5"`); a float fails pydantic validation before anything is created.
 - `amp_cluster_create(with_writer=True, cpu="0.5", memory="4Gi", connectivity_mode="ingress_external", allowed_cidrs=["<home ip>/32"])` returned in **16.8 s**. The one-time password came in `cloud_admin_password`; the response also has a `password_notice`. `amp_compute_list` then returned the writer with `login_user: "admin"` and a public address `ep-<id>.db.mekodata.ai:<port>`.
-- The public DNS name did **not resolve for about 1–2 minutes** after creation (the response's `dns_notice` warns about this). The connection succeeded on the third try, 30 s apart.
+- The public DNS name did **not resolve for about 1–2 minutes** after creation (the response's `dns_notice` warns about this). The first connection succeeded on the third try, 30 s apart.
+- **DNS is flaky in the first minutes.** About 6 minutes after creation, every public resolver (1.1.1.1, 8.8.8.8, 9.9.9.9, 208.67.222.222) briefly answered NXDOMAIN again while `amp_compute_list` still showed the endpoint; a minute later 1.1.1.1 resolved it. Windows then kept serving its cached NXDOMAIN (flushing that cache needs admin), and DNS-over-HTTPS was blocked on this network. `test_10_amp.py` therefore falls back to `nslookup <host> 1.1.1.1` and connects by IP with the original host name kept for TLS (`hostaddr`). The app should do the same, or simply retry for a few minutes after creating an endpoint.
+- `--check` about 11 minutes after creation (2026-12-09 13:04 UTC): reconnected as `admin`, **all 2,000 rows were still there**. The multi-day uptime check is still pending.
 - Connected as `admin` with `sslmode=require` to database `postgres`: **PostgreSQL 18.2**, connect about 1.0 s from Slovakia.
-- `COPY` of 2,000 synthetic events: **0.64 s**. A count, a per-customer 30-minute window function and a "password reset within 1 h after a new device" self-join each took **185–225 ms**, which is mostly network round trip.
+- `COPY` of 2,000 synthetic events: **0.64 s**. A count, a per-customer 30-minute window function and a "password reset **or email change** within 1 h after a new device" self-join each took **185–225 ms**, which is mostly network round trip. (The original run recorded only row counts, so it does not show which of the two kinds matched; the script now records that, and the later `--check` recorded the row total of 2,000.)
 - The free budget's whole 0.5 vCPU is now used by this cluster (`budget_after` in the output), so a second AMP cluster needs this one deleted first.
 - Conclusion: AMP is fast enough to be the project's event store and the "Postgres inside the context" story. Plan for a fresh IP allow-list if the home IP changes (an endpoint setting is create-time only, so that means a new writer or cluster), and keep the identical SQL runnable against a local Postgres as a fallback.
 - The portal was not inspected.

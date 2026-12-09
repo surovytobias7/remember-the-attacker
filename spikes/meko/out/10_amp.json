@@ -66,6 +66,15 @@
           "rows": 1
         }
       }
+    },
+    {
+      "mode": "check",
+      "connect_ms": 2068.6,
+      "login_user": "admin",
+      "at": "2026-12-09T13:04:05.467442+00:00",
+      "resolved_via": "public-dns-nslookup",
+      "server_version": "18.2 ()",
+      "events_rows": 2000
     }
   ]
 }
