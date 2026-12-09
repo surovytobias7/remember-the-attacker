@@ -1,5 +1,7 @@
 # Meko (Yugabyte context engine): features, internals, and how to use them for a multi-agent ATO detector
 
+> **Quota update (2026-12-09):** the account is now on the Meko Standard plan until 1 Feb 2027, so quotas reset monthly. Statements below about one-time Free quotas describe the account at research time; the report's quota section has the current limits.
+
 Research date: 2026-12-08. Sources used: docs.mekodata.ai (all pages, read from the full-text dump at https://docs.mekodata.ai/llms-full.txt), the official agent-skills repo github.com/yugabyte/meko-skills (skill `meko-mcp-tools` v3.6.1, the most detailed behavioral spec of the Cloud MCP server), the open-source repo github.com/yugabyte/meko (local binary + Kode + design docs), the public Swagger at https://api.mekodata.ai/swagger/doc.json, GitHub issues, Yugabyte blog posts, the hackathon page, and the official Strands sample repo.
 
 Versions as of Dec 2026: Meko Cloud portal/API/platform **v1.0.6 (Nov 5, 2026)** is the latest documented release; installer `@yugabytedb/meko-mcp` + public skills plugin **v2.6.1 (Nov 8, 2026)**; skill `meko-mcp-tools` **3.6.1**; open-source local binary releases are date-based (`meko-v1.20261207.0`, Dec 7, 2026; Kode `kode-v1.20261207.1`).

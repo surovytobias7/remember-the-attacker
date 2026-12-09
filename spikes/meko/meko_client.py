@@ -44,7 +44,8 @@ LEDGER_SNAPSHOT = OUT / "ledger_snapshot.jsonl"
 # out/state_snapshot.json is the committed, scrubbed record of the original research run.
 STATE = OUT / ".state.local.json"
 
-# Research budget (hard caps). Free-tier quotas are one-time and never reset.
+# Research budget (hard caps). Free-tier quotas are one-time and never reset; the account has
+# been on Standard (monthly reset) since 2026-12-09, but these research caps stay as safety limits.
 BUDGET = {
     "context_search": 60,
     "memory_search": 60,
