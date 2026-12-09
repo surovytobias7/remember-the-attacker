@@ -2,6 +2,8 @@
 
 Scope: how to architect, build, evaluate, test and present a solo-built multi-agent account-takeover (ATO) detector that uses Meko shared memory. Research done 2026-12-08. Notes on sourcing: Meko facts come from docs.mekodata.ai pages fetched today; Claude API facts come from Anthropic platform docs as captured in the Claude API reference bundled with Claude Code (model table cached 2026-11-03); framework facts for LangGraph / OpenAI Agents SDK / CrewAI were **not** verified in this session and are flagged as such.
 
+> **Quota update (2026-12-09):** the account is now on the Meko Standard plan until 1 Feb 2027, so quotas reset monthly. Statements below about one-time Free quotas describe the account at research time; the report's quota section has the current limits.
+
 > **Superseded in part by phase 2 (2026-12-09):** the model choice and cost figures below assume Claude Haiku over the paid API. The project now calls **Claude Opus 5.5 through the local Claude Code CLI** at no extra cost, with a rules-only fallback, and does exact-entity lookups in SQL rather than Meko. See [research_phase_2.md](research_phase_2.md) and the report's decision 11.
 
 ---

@@ -15,7 +15,7 @@ The API key is read from `~/.secrets/remember-the-attacker.env` (line `MEKO_API_
 Set `MEKO_ENV_FILE` to use another file. The key is never printed or written. Outputs replace the
 account owner's name, email and user id with placeholders.
 
-**Safety switch:** the scripts spend Meko quota (one-time on Free; the account has been on Standard with a monthly reset since 2026-12-09, but the caps stay either way), so they refuse to call Meko unless
+**Safety switch:** the scripts spend Meko quota (one-time on Free; the account has been on Standard with a monthly reset since 2026-12-09, but the scripts' research budget caps stay either way), so they refuse to call Meko unless
 `RTA_SPIKES_LIVE=1` is set. Importing them (for example during `pytest` collection) does nothing.
 
 **What the committed files are:** `out/*.json`, `out/*.txt`, `out/ledger_snapshot.jsonl` and
