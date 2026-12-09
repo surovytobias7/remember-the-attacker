@@ -314,6 +314,13 @@ async def recreate_endpoint() -> None:
             # listed: adopt it now instead of deleting it.
             out["reconciled_pending"] = True
             writer = writers[0]
+        elif (len(writers) == 1 and pending.get("ip") == ip and _compute_id(writers[0]) == pending.get("id")
+              and not writers[0].get("address")
+              and writers[0].get("allowed_cidrs") in (None, [f"{ip}/32"])):
+            # The writer an earlier run created for this IP is still starting: keep it.
+            raise SystemExit("The endpoint created by an earlier run is still starting (no address yet). "
+                             "Nothing was changed; rerun --recreate-endpoint in a few minutes. If it still has no "
+                             "address after about 15 minutes, check it in the AMP console.")
         else:
             _forget_endpoint()  # never leave a stale address behind, whatever happens next
             retired = frozenset(x for x in ([_compute_id(w) for w in writers] + [st.get("amp_compute_id")])
@@ -347,12 +354,15 @@ async def recreate_endpoint() -> None:
                 if wrong_list:  # the new writer shows another allow-list: a rerun must not adopt it
                     save_state(amp_pending_compute=None)
                     new_id = None
+                # A rerun can adopt the new writer only if the listing shows it under the id the
+                # create call returned and no other writer is listed; otherwise a rerun stops or deletes it.
+                listed = new_id is not None and len(writers) == 1 and _compute_id(writers[0]) == new_id
                 raise SystemExit(f"amp_compute_create {'returned' if created else 'failed'}, and "
                                  f"{len(writers)} read_write endpoint(s) are listed, none verified as the new "
                                  "endpoint for this IP (an address, not a retired compute, and a matching "
                                  "id or a listed allow-list for this IP). No endpoint settings were saved. "
-                                 + ("Rerun --recreate-endpoint in a few minutes: it adopts the new endpoint "
-                                    "once its address is listed." if new_id else
+                                 + ("Rerun --recreate-endpoint in a few minutes from the same public IP: it keeps "
+                                    "the new endpoint while it starts and adopts it once its address is listed." if listed else
                                     "Check the endpoint in the AMP console before rerunning: a rerun would "
                                     "delete it and create another."))
             writer = writers[0]

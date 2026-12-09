@@ -1,5 +1,7 @@
 # Meko hands-on tests: how the live Meko Cloud API and MCP server behave (for the ATO detector)
 
+> **Quota update (2026-12-09):** the account is now on the Meko Standard plan until 1 Feb 2027, so quotas reset monthly. Statements below about one-time Free quotas describe the account at test time; the report's quota section has the current limits.
+
 All experiments ran on 2026-12-08 against Meko Cloud (MCP server `Meko MCP` 3.2.4, MCP protocol 2025-11-25) using a free-tier account. Scripts and raw outputs are in `spikes/meko/`. Output files are linked below as `out/...` and are relative to `spikes/meko/`. The scripts can be re-run on purpose (see `spikes/meko/README.md`); they keep ids in a gitignored `out/.state.local.json`, and `out/state_snapshot.json` records the ids from this run. The API key appears in no file, and account name and email are scrubbed from every output.
 
 Resources created (left in place for reuse):
