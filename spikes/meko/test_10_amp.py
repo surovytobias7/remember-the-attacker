@@ -256,6 +256,16 @@ def _forget_endpoint() -> None:
     save_state(amp_compute_id=None)
 
 
+def _verified(writer: dict, ip: str, expected_id: str | None) -> bool:
+    """A writer may be published only if it has an address, is the expected compute (when known)
+    and, if the listing shows an allow-list at all, allow-lists exactly this IP."""
+    if not writer.get("address"):
+        return False
+    if expected_id is not None and _compute_id(writer) != expected_id:
+        return False
+    return "allowed_cidrs" not in writer or writer["allowed_cidrs"] == [f"{ip}/32"]
+
+
 def _publish_endpoint(writer: dict, ip: str) -> None:
     """Store the verified endpoint settings: the compute id first, then address, login and
     allow-listed IP in one atomic replacement, so the address never appears with stale fields."""
@@ -287,10 +297,8 @@ async def recreate_endpoint() -> None:
             raise SystemExit(f"Expected at most one read_write endpoint, found {len(writers)}. The local "
                              "address was removed; resolve this in the AMP console.")
         allowed = _read_secrets().get("AMP_ALLOWED_IP")
-        cidrs = writers[0].get("allowed_cidrs") if writers else None
-        if (writers and writers[0].get("address") and ip == allowed
-                and _compute_id(writers[0]) == st.get("amp_compute_id")
-                and (cidrs is None or cidrs == [f"{ip}/32"])):
+        if (writers and ip == allowed and isinstance(st.get("amp_compute_id"), str)
+                and _verified(writers[0], ip, st["amp_compute_id"])):
             # This exact writer was published for this IP by an earlier run: keep it and just
             # republish its settings instead of recreating it.
             out["reconciled_existing"] = True
@@ -309,15 +317,19 @@ async def recreate_endpoint() -> None:
                 **base, "role": "read_write", "cpu": "0.5", "memory": "4Gi",
                 "connectivity_mode": "ingress_external", "allowed_cidrs": [f"{ip}/32"]})
             out["create_seconds"] = round(time.perf_counter() - t0, 1)
+            # the create response's compute_id, when it has one, pins which listed writer is ours
+            new_id = created.get("compute_id") if isinstance(created, dict) else None
+            new_id = new_id if isinstance(new_id, str) and new_id else None
             writers = []
             for _ in range(6):  # the address can appear shortly after creation
                 writers = await _writers(m, base)
-                if len(writers) == 1 and writers[0].get("address"):
+                if len(writers) == 1 and _verified(writers[0], ip, new_id):
                     break
                 await asyncio.sleep(10)
-            if len(writers) != 1 or not writers[0].get("address"):
+            if len(writers) != 1 or not _verified(writers[0], ip, new_id):
                 raise SystemExit(f"amp_compute_create {'returned' if created else 'failed'}, and "
-                                 f"{len(writers)} read_write endpoint(s) are listed with no usable address. "
+                                 f"{len(writers)} read_write endpoint(s) are listed, none verified as the new "
+                                 "endpoint for this IP (address, compute id, allow-list). "
                                  "No endpoint settings were saved; rerun --recreate-endpoint "
                                  "(it deletes and recreates the endpoint).")
             writer = writers[0]

@@ -208,6 +208,9 @@ async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
     return len(todo)
 
 
+MATCH_BANDS = {"high", "mid", "low", "none"}
+
+
 def _datapack_id(value: str) -> str | None:
     """Canonical UUID text, or None when the value is not a UUID."""
     try:
@@ -241,6 +244,20 @@ async def main():
     corpus = build_corpus()
     fixture_texts = {text for _, _, text, _ in corpus}
 
+    fixture_labels = {text: (c, k, planted) for c, k, text, planted in corpus}
+
+    def check_fixture_rows(rows: list, q: str) -> None:
+        """Later runs fail on any search row that is not fixture text: it could skew the metrics
+        and its strings must not reach the public output."""
+        if RUN_TAG != "noise-v1" and any(not isinstance(r, dict) or r.get("memory") not in fixture_texts
+                                         for r in rows):
+            raise SystemExit(f"A search for {q!r} returned a row that is not part of the {RUN_TAG} fixture; "
+                             "the benchmark is invalid in this datapack. Nothing was recorded.")
+
+    def row_label(r: dict) -> tuple[str, str, bool]:
+        """noise-v1 labels come from server metadata; later runs label from the local fixture."""
+        return label(r) if RUN_TAG == "noise-v1" else fixture_labels[r["memory"]]
+
     def excerpt(text, n: int) -> str:
         """Search-result text for the public output. noise-v1 ran in the research datapack and kept
         all excerpts; later runs archive only text that is part of the synthetic fixture."""
@@ -270,10 +287,11 @@ async def main():
                 raise SystemExit(f"memory_search returned no results list for {q!r}; refusing to record it "
                                  "as an empty result.")
             rows = ms["results"]
-            ranked = [{"customer": label(r)[0], "kind": label(r)[1], "planted": label(r)[2],
+            check_fixture_rows(rows, q)
+            ranked = [{"customer": row_label(r)[0], "kind": row_label(r)[1], "planted": row_label(r)[2],
                        "score": round(r.get("score") or 0, 3),
                        "raw": round(r.get("raw_similarity_score") or 0, 3),
-                       "run": (r.get("metadata") or {}).get("run"),
+                       "run": RUN_TAG if RUN_TAG != "noise-v1" else (r.get("metadata") or {}).get("run"),
                        "text": excerpt(r.get("memory"), 90)} for r in rows]
             res = {"kind": kind, "query": q, "ms": round(m.last_ms), "ranked": ranked}
             if qi in CONTEXT_QUERIES:
@@ -283,8 +301,13 @@ async def main():
                         and isinstance(cs["results"].get("memory"), list)):
                     raise SystemExit(f"context_search returned no memory list for {q!r}; refusing to record "
                                      "it as an empty result.")
-                res["context_search"] = {"match_quality": cs.get("match_quality"),
-                                         "agent_hint": cs.get("agent_hint"),
+                check_fixture_rows(cs["results"]["memory"][:3], q)
+                mq = cs.get("match_quality")
+                res["context_search"] = {"match_quality": mq if RUN_TAG == "noise-v1" or mq in MATCH_BANDS
+                                         else "other",
+                                         # later runs record only whether a free-form hint came back
+                                         "agent_hint": cs.get("agent_hint") if RUN_TAG == "noise-v1"
+                                         else bool(cs.get("agent_hint")),
                                          "memory_top": [(round(r.get("score") or 0, 3),
                                                          excerpt(r.get("memory"), 70))
                                                         for r in cs["results"]["memory"][:3]]}
