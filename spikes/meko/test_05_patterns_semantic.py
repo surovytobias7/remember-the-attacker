@@ -106,4 +106,5 @@ async def main():
     dump("05_patterns_semantic", out)
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())

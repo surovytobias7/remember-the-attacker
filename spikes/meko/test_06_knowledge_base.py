@@ -43,6 +43,8 @@ async def main():
                 r = httpx.post(up["url"], data=up["fields"],
                                files={"file": (DOC.name, data, "text/markdown")}, timeout=60)
                 print(f"S3 POST -> {r.status_code} ({(time.perf_counter() - t0) * 1000:.0f} ms) {r.text[:200]}")
+                if not 200 <= r.status_code < 300:
+                    raise SystemExit(f"S3 upload failed with HTTP {r.status_code}; nothing cached, retry later.")
             st = save_state(kb_doc_key=up.get("key") or up.get("document_key"), kb_upload_t0=time.time())
 
         # poll indexing
@@ -62,6 +64,9 @@ async def main():
         print(f"seconds since upload request: {time.time() - st['kb_upload_t0']:.0f}")
         out["status_polls"] = statuses
         out["final_status"] = s
+        if statuses[-1][1] not in ("completed", "COMPLETED"):
+            dump("06_knowledge_base", out)
+            raise SystemExit(f"Indexing did not complete ({statuses[-1][1]}); skipping metered searches.")
 
         for q in KB_QUERIES:
             r = await m.call("knowledgebase_search", {"query": q, "conversation_id": cid, "datapack_id": pat,
@@ -82,4 +87,5 @@ async def main():
     dump("06_knowledge_base", out)
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())

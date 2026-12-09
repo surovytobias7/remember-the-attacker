@@ -1,5 +1,5 @@
 """02 - Create (once) the two research datapacks via REST, describe them via REST + MCP,
-and read the AMP (Postgres) budget. Idempotent: reuses ids saved in out/state.json.
+and read the AMP (Postgres) budget. Idempotent: reuses ids saved in the local state file.
 
 Metered: up to 2 datapack creates (first run only).
 """
@@ -54,4 +54,5 @@ async def main():
             dump(tool, r)
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())

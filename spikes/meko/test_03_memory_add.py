@@ -29,12 +29,14 @@ async def main():
                                     "risk_score": 0.72, "source_agent": "login_agent"})})
         print(f"[1] memory_add fact+metadata ({m.last_ms:.0f} ms):"); p(r)
         out["add_fact"] = {"ms": m.last_ms, "resp": r}
+        save_state(mem_login_fact=r["results"][0]["id"])
 
         # 2) exact duplicate
         r = await m.call("memory_add", {"text": LOGIN_FACT, "conversation_id": cid,
                                         "agent_id": "login_agent", "datapack_id": dp})
         print(f"[2] memory_add exact duplicate ({m.last_ms:.0f} ms):"); p(r)
         out["add_duplicate"] = {"ms": m.last_ms, "resp": r}
+        save_state(mem_login_dup=r["results"][0]["id"])
 
         # 3) multi-fact paragraph -> does an LLM split / rewrite it?
         r = await m.call("memory_add", {"text": MULTI_FACT, "conversation_id": cid,
@@ -89,4 +91,5 @@ async def main():
     dump("03_memory_add", out)
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())

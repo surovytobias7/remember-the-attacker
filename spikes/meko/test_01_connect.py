@@ -40,4 +40,5 @@ async def main():
             print(f"  {t['name']:32} {props}")
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())

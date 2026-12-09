@@ -135,4 +135,5 @@ async def main():
     dump("07_conversations_traces", out)
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())

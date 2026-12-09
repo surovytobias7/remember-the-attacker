@@ -3,8 +3,12 @@
 - Loads MEKO_API_KEY from the local secrets file (never prints, logs or writes it).
 - Talks to the Meko MCP server (streamable HTTP) and the Datapack REST API.
 - Throttles calls (Meko: 60 req/min per key, burst 10).
-- Records every metered call in out/ledger.jsonl and refuses calls past the
-  research budget, so free-tier one-time quotas are not burned by accident.
+- Records every metered call in out/ledger.jsonl *before* sending it and refuses
+  calls past the research budget, so free-tier one-time quotas are not burned by
+  accident.
+- Refuses to make any live call unless RTA_SPIKES_LIVE=1 is set.
+
+Run one script at a time: throttling and the budget ledger are per process.
 
 Usage:
     async with MekoMCP(client_name="login-agent") as m:
@@ -34,7 +38,9 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
 OUT.mkdir(exist_ok=True)
 LEDGER = OUT / "ledger.jsonl"
-STATE = OUT / "state.json"  # ids of datapacks / conversations created by the spikes
+# Runtime state (ids created by your own runs). Gitignored: it belongs to one Meko account.
+# out/state_snapshot.json is the committed, scrubbed record of the original research run.
+STATE = OUT / ".state.local.json"
 
 # Research budget (hard caps). Free-tier quotas are one-time and never reset.
 BUDGET = {
@@ -54,69 +60,97 @@ TOOL_TO_BUCKET = {
     "memory_add": "memory_add",
     "knowledgebase_upload_document": "kb_upload",
     "datapack_create": "datapack_create",
+    "selflearning_verify": "context_search",  # replays a search, so it is metered as one
 }
 
 _MIN_INTERVAL = 1.1  # seconds between requests -> < 60/min
 _last_call = 0.0
 
 
-def _load_key() -> str:
-    for line in SECRETS_FILE.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line.startswith("MEKO_API_KEY="):
-            return line.split("=", 1)[1].strip().strip('"').strip("'")
-    raise RuntimeError(f"MEKO_API_KEY not found in {SECRETS_FILE}")
+def _require_live() -> None:
+    if os.environ.get("RTA_SPIKES_LIVE") != "1":
+        raise SystemExit("Refusing to call Meko: these spikes spend one-time free-tier quota. "
+                         "Set RTA_SPIKES_LIVE=1 to run them on purpose.")
 
 
-_KEY = _load_key()
+_KEY: str | None = None
+
+
+def _key() -> str:
+    """Load the API key on first live use (so offline tools like ledger_report work)."""
+    global _KEY
+    if _KEY is None:
+        _require_live()
+        if not SECRETS_FILE.exists():
+            raise SystemExit(f"Secrets file not found: {SECRETS_FILE}")
+        for line in SECRETS_FILE.read_text(encoding="utf-8-sig").splitlines():
+            line = line.strip()
+            if line.startswith("MEKO_API_KEY="):
+                value = line.split("=", 1)[1].strip().strip('"').strip("'")
+                if value:
+                    _KEY = value
+                    break
+        if not _KEY:
+            raise SystemExit(f"MEKO_API_KEY missing or empty in {SECRETS_FILE}")
+    return _KEY
 
 
 def redact(text: Any) -> Any:
     """Remove the API key from any string (defensive; Meko never echoes it)."""
-    if isinstance(text, str):
+    if isinstance(text, str) and _KEY:
         return text.replace(_KEY, "<REDACTED>")
     return text
 
 
-def _throttle_sync() -> None:
+def _reserve_slot() -> float:
+    """Claim the next send slot and return how long to wait for it.
+
+    Claiming happens without awaiting, so concurrent coroutines in one process get
+    distinct slots instead of waking together.
+    """
     global _last_call
-    wait = _MIN_INTERVAL - (time.monotonic() - _last_call)
-    if wait > 0:
-        time.sleep(wait)
-    _last_call = time.monotonic()
+    now = time.monotonic()
+    slot = max(now, _last_call + _MIN_INTERVAL)
+    _last_call = slot
+    return slot - now
+
+
+def _throttle_sync() -> None:
+    time.sleep(_reserve_slot())
 
 
 async def _throttle() -> None:
-    global _last_call
-    wait = _MIN_INTERVAL - (time.monotonic() - _last_call)
-    if wait > 0:
-        await asyncio.sleep(wait)
-    _last_call = time.monotonic()
+    await asyncio.sleep(_reserve_slot())
 
 
 # ---------------------------------------------------------------- ledger
 def usage() -> dict[str, int]:
+    """Count metered attempts. Every attempt counts, whatever its outcome, to stay safe."""
     counts = {k: 0 for k in BUDGET}
     if LEDGER.exists():
         for line in LEDGER.read_text(encoding="utf-8").splitlines():
-            rec = json.loads(line)
-            b = rec.get("bucket")
-            # a failed datapack create creates nothing; everything else counts even on error
-            if b == "datapack_create" and not rec.get("ok"):
-                continue
+            b = json.loads(line).get("bucket")
             if b in counts:
                 counts[b] += 1
     return counts
 
 
-def _check_budget(bucket: str | None) -> None:
-    if bucket and usage()[bucket] >= BUDGET[bucket]:
+def _reserve_budget(kind: str, name: str, bucket: str | None) -> None:
+    """Check the cap and record the attempt before the request is sent."""
+    if not bucket:
+        return
+    if usage()[bucket] >= BUDGET[bucket]:
         raise RuntimeError(f"research budget exhausted for {bucket} ({BUDGET[bucket]})")
+    rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": kind, "name": name,
+           "bucket": bucket, "attempt": True}
+    with LEDGER.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(rec) + "\n")
 
 
 def _log(kind: str, name: str, bucket: str | None, ms: float, ok: bool, note: str = "") -> None:
+    """Record a call's outcome. Metered calls were already counted by _reserve_budget."""
     rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": kind, "name": name,
-           "bucket": bucket, "ms": round(ms, 1), "ok": ok, "note": redact(note)[:300]}
+           "metered_as": bucket, "ms": round(ms, 1), "ok": ok, "note": redact(note)[:300]}
     with LEDGER.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec) + "\n")
 
@@ -136,40 +170,76 @@ def load_state() -> dict:
     return json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
 
 
+def require(st: dict, key: str, made_by: str) -> Any:
+    if not st.get(key):
+        raise SystemExit(f"Missing '{key}' in {STATE.name}; run {made_by} first.")
+    return st[key]
+
+
 def save_state(**kv: Any) -> dict:
     st = load_state()
-    st.update(kv)
+    st.update(scrub(kv))
+    if _ACCOUNT_IDS:
+        st["_account_ids"] = sorted(_ACCOUNT_IDS)  # local only; used to scrub ids from output
     STATE.write_text(json.dumps(st, indent=2), encoding="utf-8")
     return st
 
 
 PII_KEYS = {"user_email", "user_name", "datapack_owner_email_id", "datapack_owner_name",
-            "owner_email", "owner_name", "email", "user_id", "owner_id", "owner_user_id"}
+            "owner_email", "owner_name", "email"}
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+# Account user ids seen in responses; also replaced wherever they appear inside strings
+# (e.g. knowledge-base S3 object keys start with the user id).
+_ACCOUNT_IDS: set[str] = set(load_state().get("_account_ids", []))
+
+
+def _is_pii_key(k: str) -> bool:
+    k = k.lower()
+    return (k in PII_KEYS or k.endswith("_email") or k.endswith("_email_id")
+            or k.endswith("by_name") or k.endswith("user_id") or k == "owner_id")
 
 
 def scrub(obj: Any) -> Any:
-    """Drop account identifiers (owner name/email, account user id) that Meko returns."""
+    """Replace account identifiers (owner name/email, account user ids) that Meko returns."""
     if isinstance(obj, dict):
-        return {k: ("<scrubbed>" if (k in PII_KEYS or "email" in k or k.endswith("by_name"))
-                    else scrub(v)) for k, v in obj.items()}
+        out = {}
+        for k, v in obj.items():
+            if isinstance(k, str) and _is_pii_key(k):
+                if isinstance(v, str) and _UUID.match(v):
+                    _ACCOUNT_IDS.add(v)
+                out[k] = "<scrubbed>"
+            else:
+                out[k] = scrub(v)
+        return out
     if isinstance(obj, list):
         return [scrub(v) for v in obj]
+    if isinstance(obj, str):
+        for uid in _ACCOUNT_IDS:
+            obj = obj.replace(uid, "<scrubbed-user-id>")
     return obj
+
+
+def _public_text(obj: Any) -> str:
+    scrubbed = scrub(obj)
+    scrubbed = scrub(scrubbed)  # second pass: ids learned late in the first pass
+    return redact(json.dumps(scrubbed, indent=2, ensure_ascii=False, default=str))
 
 
 def dump(name: str, obj: Any) -> Path:
     """Write a result to out/<name>.json (key-redacted, PII-scrubbed)."""
     p = OUT / f"{name}.json"
-    p.write_text(redact(json.dumps(scrub(obj), indent=2, ensure_ascii=False, default=str)), encoding="utf-8")
+    p.write_text(_public_text(obj), encoding="utf-8")
     return p
 
 
 # ---------------------------------------------------------------- REST
 def rest(method: str, path: str, *, bucket: str | None = None, **kw: Any) -> tuple[int, Any]:
     """Call the Datapack REST API. Returns (status, parsed json or text)."""
-    _check_budget(bucket)
+    route = re.sub(r"[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}", "{id}",
+                   path.split("?")[0])
+    headers = {"Authorization": f"Bearer {_key()}", "User-Agent": USER_AGENT}
+    _reserve_budget("rest", f"{method} {route}", bucket)
     _throttle_sync()
-    headers = {"Authorization": f"Bearer {_KEY}", "User-Agent": USER_AGENT}
     headers.update(kw.pop("headers", {}))
     t0 = time.perf_counter()
     r = httpx.request(method, REST_BASE + path, headers=headers, timeout=60, **kw)
@@ -178,8 +248,6 @@ def rest(method: str, path: str, *, bucket: str | None = None, **kw: Any) -> tup
         body = r.json()
     except ValueError:
         body = redact(r.text)
-    route = re.sub(r"[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}", "{id}",
-                   path.split("?")[0])
     _log("rest", f"{method} {route}", bucket, ms, r.status_code < 400,
          "" if r.status_code < 400 else str(body))
     return r.status_code, body
@@ -200,7 +268,7 @@ class MekoMCP:
 
     async def __aenter__(self) -> "MekoMCP":
         self._http = create_mcp_http_client(headers={
-            "Authorization": f"Bearer {_KEY}",
+            "Authorization": f"Bearer {_key()}",
             "User-Agent": f"{USER_AGENT} ({self.client_name})",
         })
         self._stack = [self._http]
@@ -236,7 +304,7 @@ class MekoMCP:
 
     async def call(self, tool: str, args: dict | None = None, *, raise_on_error: bool = True) -> Any:
         bucket = TOOL_TO_BUCKET.get(tool)
-        _check_budget(bucket)
+        _reserve_budget("mcp", tool, bucket)
         await _throttle()
         t0 = time.perf_counter()
         try:
@@ -278,13 +346,13 @@ def run(coro):  # convenience for scripts
 
 
 def p(obj: Any, limit: int = 4000) -> None:
-    s = redact(json.dumps(scrub(obj), indent=2, ensure_ascii=False, default=str))
+    s = _public_text(obj)
     print(s if len(s) <= limit else s[:limit] + f"\n... [{len(s) - limit} more chars]")
 
 
 async def ensure_conversation(m: MekoMCP, key: str, datapack_id: str, agent_id: str | None,
                               title: str, metadata: dict | None = None) -> str:
-    """Create a conversation once and remember its id in out/state.json under `key`."""
+    """Create a conversation once and remember its id in the local state under `key`."""
     st = load_state()
     if st.get(key):
         return st[key]

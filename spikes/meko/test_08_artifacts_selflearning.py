@@ -7,7 +7,7 @@ Metered: 3 context_search.
 import base64
 import json
 
-from meko_client import MekoMCP, dump, load_state, p, rest, run
+from meko_client import MekoMCP, dump, load_state, p, rest, run, save_state
 
 REPORT = {
     "case_id": "ATO-0007", "customer_id": "C-1042", "decision": "hold", "risk": 0.91,
@@ -55,6 +55,10 @@ async def main():
             r = await m.call(tool, {**a, "conversation_id": cid}, raise_on_error=False)
             print(f"\n{tool} {a} ({m.last_ms:.0f} ms):"); p(r, 3500)
             out[f"{tool}_{a['datapack_id'][:8]}"] = r
+            if tool == "selflearning_shortfalls" and isinstance(r, dict):
+                weak = [e.get("log_id") for e in r.get("examples", []) if e.get("log_id")]
+                if weak:
+                    save_state(weak_log_id=weak[0])
 
         # conversation cache: query close to a stored turn input, with a permissive distance
         r = await m.call("context_search", {
@@ -85,4 +89,5 @@ async def main():
     dump("08_artifacts_selflearning", out)
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())

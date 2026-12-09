@@ -305,7 +305,7 @@ Tool → observed behavior summary:
 | datapack_describe etc. | Require `conversation_id`, errors returned in-band |
 
 ### Inferences
-- Budget for live demos: one case run is about 4 memory_add + 4 memory_search + 1 context_search + 2 turns. About 1,000 context searches allows roughly 900 case runs. That is plenty, as long as dev loops use mocks or a cache.
+- Budget for live demos: one case run with this protocol is about 4 memory_add + 4 memory_search + 1 context_search + 2 turns. The binding meter is memory_search: 1,000 lifetime searches / 4 per case = about 250 case runs (minus what research already used), and conversation turns cap it at about 500. Use the cheaper per-case protocol in the report, and mocks or a cache for dev loops.
 
 ### Gaps
 - There is no API to read remaining quota, so usage must be tracked client-side (as the ledger does).

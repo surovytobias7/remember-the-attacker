@@ -12,13 +12,29 @@ python -m venv .venv
 ```
 
 The API key is read from `~/.secrets/remember-the-attacker.env` (line `MEKO_API_KEY=mko_tkn_...`).
-Set `MEKO_ENV_FILE` to use another file. The key is never printed or written. Outputs also drop the
-account owner's name and email.
+Set `MEKO_ENV_FILE` to use another file. The key is never printed or written. Outputs replace the
+account owner's name, email and user id with placeholders.
+
+**Safety switch:** the scripts spend one-time free-tier quota, so they refuse to call Meko unless
+`RTA_SPIKES_LIVE=1` is set. Importing them (for example during `pytest` collection) does nothing.
+
+**What the committed files are:** `out/*.json`, `out/*.txt`, `out/ledger.jsonl` and
+`out/state_snapshot.json` are the scrubbed record of the original research run (Dec 2026).
+They are evidence for the research notes, not inputs.
 
 ## Scripts
 
-Run them in order. Each one reuses the ids saved in `out/state.json`, so a rerun does not create new
-datapacks or conversations.
+Run them in order, one at a time (throttling and the budget ledger are per process):
+
+```bash
+RTA_SPIKES_LIVE=1 ./.venv/Scripts/python test_01_connect.py
+```
+
+Each script saves the ids it creates to `out/.state.local.json` (gitignored, specific to your Meko
+account) and later scripts read them from there, so a rerun does not create new datapacks or
+conversations. On a fresh clone that file does not exist yet: `test_02` creates the datapacks in your
+own account. Running `test_01`–`test_09` again also appends to the committed ledger and overwrites the
+committed outputs; restore them with `git checkout -- out/` if you only wanted to experiment.
 
 | Script | What it tests | Metered calls (about) |
 |---|---|---|
@@ -30,12 +46,13 @@ datapacks or conversations.
 | `test_06_knowledge_base.py` | KB upload (presigned S3 POST), indexing time, `knowledgebase_search` | 1 upload, 3 KB searches, 2 context_search |
 | `test_07_conversations_traces.py` | turns with reasoning/plan/metadata, seed dedup, token usage, extraction, REST probes | 3 turns, 2 context_search |
 | `test_08_artifacts_selflearning.py` | artifacts, self-learning tools, search log, conversation cache | 3 context_search |
-| `test_09_promoted_and_verify.py` | promoted memory vector check, `selflearning_verify` | 1 KB search, 1 replay |
+| `test_09_promoted_and_verify.py` | promoted memory vector check, `selflearning_verify` | 1 KB search, 1 replay (counted as a context_search) |
 | `ledger_report.py` | quota usage vs budget, p50 latency per call (no API calls) | none |
 
 `meko_client.py` is the shared helper: key loading, MCP session (streamable HTTP), REST calls,
-a 1.1 s throttle (under 60 requests/minute), and a ledger (`out/ledger.jsonl`) that refuses calls
-past the research budget. Free-tier quotas are one-time and never reset, so keep the budget caps.
+a 1.1 s throttle (under 60 requests/minute), and a ledger (`out/ledger.jsonl`) that records each
+metered call before sending it and refuses calls past the research budget. Every attempt counts,
+even a failed one. Free-tier quotas are one-time and never reset, so keep the budget caps.
 
 Note: Meko returns many tool errors inside a normal result (`{"result": "{\"error\": ...}"}` with
 `isError=false`). `MekoMCP.call` unwraps that and raises `MekoError` (or returns the dict with

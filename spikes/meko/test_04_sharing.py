@@ -5,7 +5,7 @@ Metered: ~5 memory_search, 2 context_search.
 """
 import json
 
-from meko_client import MekoMCP, dump, ensure_conversation, load_state, p, run
+from meko_client import MekoMCP, dump, ensure_conversation, load_state, p, require, run
 
 Q = "suspicious login for C-1042 from an unknown device"
 
@@ -19,12 +19,14 @@ def brief(res):
 async def main():
     st = load_state()
     sig, pat = st["dp_signals"], st["dp_patterns"]
+    fact_id = require(st, "mem_login_fact", "test_03_memory_add.py")
+    dup_id = require(st, "mem_login_dup", "test_03_memory_add.py")
     out = {}
     async with MekoMCP("device-agent") as m:
         cid = await ensure_conversation(m, "conv_device", sig, "device_agent", "device agent session C-1042")
         st = load_state()
 
-        r = await m.call("memory_get_by_id", {"memory_id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+        r = await m.call("memory_get_by_id", {"memory_id": fact_id,
                                               "conversation_id": cid, "datapack_id": sig})
         print("[a] get_by_id of login_agent memory with metadata:"); p(r)
         out["get_by_id_with_metadata"] = r
@@ -61,25 +63,26 @@ async def main():
         out["context_search_unknown_agent"] = r
 
         # cross-datapack id lookup: memory from signals requested with patterns datapack id
-        r = await m.call("memory_get_by_id", {"memory_id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+        r = await m.call("memory_get_by_id", {"memory_id": fact_id,
                                               "conversation_id": cid, "datapack_id": pat},
                          raise_on_error=False)
         print("[h] get_by_id of a signals memory via patterns datapack:"); p(r)
         out["get_by_id_wrong_datapack"] = r
 
         # cross-agent update: device_agent edits login_agent's duplicate row
-        r = await m.call("memory_update", {"memory_id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
-                                           "text": "[dup of d9070666] Login signal C-1042 02:14 UTC new device "
+        r = await m.call("memory_update", {"memory_id": dup_id,
+                                           "text": f"[dup of {fact_id[:8]}] Login signal C-1042 02:14 UTC new device "
                                                    "fp-9f3a, Lagos IP, MFA failed twice then passed.",
                                            "conversation_id": cid, "agent_id": "device_agent",
                                            "datapack_id": sig}, raise_on_error=False)
         print(f"[i] memory_update by another agent ({m.last_ms:.0f} ms):"); p(r)
         out["cross_agent_update"] = r
-        r = await m.call("memory_get_by_id", {"memory_id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
+        r = await m.call("memory_get_by_id", {"memory_id": dup_id,
                                               "conversation_id": cid, "datapack_id": sig})
         print("[j] after update:"); p(r)
         out["after_update"] = r
     dump("04_sharing", out)
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())
