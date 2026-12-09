@@ -239,11 +239,20 @@ _NAME_FIELD = re.compile(
     r"""(["']?(?:user_name|owner_name|datapack_owner_name)["']?\s*[:=]\s*)(["'])[^"']*(["'])""")
 
 
+# Quotes may arrive escaped (\") when a JSON string is embedded in an error message.
+_SECRET_FIELD = re.compile(r"""((?:\\?["'])?\w*password(?:\\?["'])?\s*[:=]\s*)((?:\\?["'])?)[^"'\\,\s}]+""", re.I)
+_DB_HOST = re.compile(r"[\w-]+\.db\.mekodata\.ai|[\w.-]+\.ts\.net", re.I)
+_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?:/\d{1,2})?(?!\.?\d)")
+
+
 def _scrub_text(text: str) -> str:
-    """Scrub free text such as error messages, where PII fields arrive inside a string."""
+    """Scrub free text such as error messages, where PII or secrets arrive inside a string."""
     text = scrub(text)
     text = _EMAIL.sub("<scrubbed-email>", text)
-    return _NAME_FIELD.sub(r"\g<1>\g<2><scrubbed>\g<3>", text)
+    text = _NAME_FIELD.sub(r"\g<1>\g<2><scrubbed>\g<3>", text)
+    text = _SECRET_FIELD.sub(r"\g<1>\g<2><scrubbed>", text)
+    text = _DB_HOST.sub("<scrubbed-host>", text)
+    return _IPV4.sub("<scrubbed-ip>", text)
 
 
 def _public_text(obj: Any) -> str:
@@ -338,7 +347,8 @@ class MekoMCP:
             res = await self.session.call_tool(tool, args or {})
         except Exception as e:  # transport / protocol error
             self.last_ms = (time.perf_counter() - t0) * 1000
-            _log("mcp", tool, bucket, self.last_ms, False, repr(e))
+            _log("mcp", tool, bucket, self.last_ms, False,
+                 "transport_error" if tool.startswith("amp_") else repr(e))
             raise
         self.last_ms = (time.perf_counter() - t0) * 1000
         content = getattr(res, "content", []) or []
@@ -362,7 +372,12 @@ class MekoMCP:
         if isinstance(data, dict) and data.get("error") and not data.get("results"):
             is_err = True
             text = json.dumps(data)
-        _log("mcp", tool, bucket, self.last_ms, not is_err, text if is_err else "")
+        note = text if is_err else ""
+        if is_err and tool.startswith("amp_"):
+            # AMP errors can carry passwords, hosts and IPs: log only the machine code
+            code = data.get("error") if isinstance(data, dict) else None
+            note = code if isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9_]{1,60}", code) else "amp_error"
+        _log("mcp", tool, bucket, self.last_ms, not is_err, note)
         if is_err and raise_on_error:
             raise MekoError(f"{tool} failed: {redact(text)[:800]}")
         return data

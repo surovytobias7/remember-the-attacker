@@ -236,7 +236,7 @@ The upload flow works as documented: an MCP call for a presigned URL, then an S3
 ## 10. Datapack REST API, YSQL connection string, and Postgres (AMP)
 
 ### Takeaway
-`datapack_ysql_connection_string`, `datapack_ysql_username` and `universe_id` are **always empty** on Meko Cloud, as the docs say they are. A real Postgres is available through **AMP** (`amp_*` MCP tools), and the free tier has a **0.5 vCPU** budget. But AMP is a separate database: it does **not** blend with datapack memory. Nothing was created in AMP.
+`datapack_ysql_connection_string`, `datapack_ysql_username` and `universe_id` are **always empty** on Meko Cloud, as the docs say they are. A real Postgres is available through **AMP** (`amp_*` MCP tools), and the free tier has a **0.5 vCPU** budget. But AMP is a separate database: it does **not** blend with datapack memory. In the original run nothing was created in AMP.
 
 ### Cited Findings
 - Both new datapacks (REST and MCP describe) show `universe_id: ""`, `datapack_ysql_connection_string: ""` and `datapack_ysql_username: ""`. The `POST /datapacks` response has empty `db_access {user_name,password,conn_str}` — [out/datapack_rest_signals.json](../../../../spikes/meko/out/datapack_rest_signals.json); [out/datapack_describe_signals.json](../../../../spikes/meko/out/datapack_describe_signals.json)
@@ -251,7 +251,21 @@ The upload flow works as documented: an MCP call for a presigned URL, then an S3
 - Alternatively, keep a local Postgres or SQLite as the store and use Meko only for memory, KB and traces. That is cheaper and risks no quota, but it scores less on "Postgres blending".
 
 ### Gaps
-- No AMP cluster was created, so provisioning time, real connectivity and whether free-tier AMP runs continuously are unknown.
+- Still unknown: whether a free-tier AMP endpoint stays up for days (a next-day `--check` is pending), and what happens when the home IP changes.
+
+### Follow-up spike (2026-12-09): AMP works as the event store
+Script: `spikes/meko/test_10_amp.py`; output: [out/10_amp.json](../../../../spikes/meko/out/10_amp.json). Endpoint host, allow-listed IP and password are kept only in the local secrets file.
+- `cpu` must be a **string** (`"0.5"`); a float fails pydantic validation before anything is created.
+- `amp_cluster_create(with_writer=True, cpu="0.5", memory="4Gi", connectivity_mode="ingress_external", allowed_cidrs=["<home ip>/32"])` returned in **16.8 s**. The one-time password came in `cloud_admin_password`; the response also has a `password_notice`. `amp_compute_list` then returned the writer with `login_user: "admin"` and a public address `ep-<id>.db.mekodata.ai:<port>`.
+- The public DNS name did **not resolve for about 1–2 minutes** after creation (the response's `dns_notice` warns about this). The first connection succeeded on the third try, 30 s apart.
+- **DNS is flaky in the first minutes.** About 6 minutes after creation, every public resolver (1.1.1.1, 8.8.8.8, 9.9.9.9, 208.67.222.222) briefly answered NXDOMAIN again while `amp_compute_list` still showed the endpoint; a minute later 1.1.1.1 resolved it. Windows then kept serving its cached NXDOMAIN (flushing that cache needs admin), and DNS-over-HTTPS was blocked on this network. `test_10_amp.py` therefore falls back to `nslookup <host> 1.1.1.1` and connects by IP with the original host name kept for TLS (`hostaddr`). The app should do the same, or simply retry for a few minutes after creating an endpoint.
+- `--check` about 11 minutes after creation (2026-12-09 13:04 UTC): reconnected as `admin`, **all 2,000 rows were still there**. The multi-day uptime check is still pending.
+- Connected as `admin` with `sslmode=require` to database `postgres`: **PostgreSQL 18.2**, connect about 1.0 s from Slovakia.
+- `COPY` of 2,000 synthetic events: **0.64 s**. A count, a per-customer 30-minute window function and a "password reset **or email change** within 1 h after a device sighting" self-join (the spike does not model first-seen devices) each took **185–225 ms**, which is mostly network round trip. (The original run recorded only row counts, so it does not show which of the two kinds matched; the script now records that, and the later `--check` recorded the row total of 2,000.)
+- The free budget's whole 0.5 vCPU is now used by this cluster's writer endpoint (`budget_after` in the output: `at_limit: true`). Another cluster can still be created without a writer, and deleting just this endpoint (`amp_compute_delete`) frees the budget; per the AMP docs a re-created writer on the same root keeps the original password.
+- **TLS identity is not verifiable with public CAs.** `sslmode=verify-full` with the system CA store failed with "certificate verify failed", so the connection uses `sslmode=require` (encrypted, but the server's identity is not checked). Ask Meko for its CA certificate; `test_10_amp.py` switches to `verify-full` when `AMP_SSLMODE` and `AMP_SSLROOTCERT` are set.
+- The benchmark table now lives in its own schema, `spike.events`, so a rerun can never truncate a project table (the original load used `public.events`; it was moved with `ALTER TABLE ... SET SCHEMA`, and a later `--check` again counted 2,000 rows).
+- Conclusion: AMP is fast enough to be the project's event store and the "Postgres inside the context" story. Plan for a fresh IP allow-list if the home IP changes (an endpoint setting is create-time only, so that means a new writer or cluster), and keep the identical SQL runnable against a local Postgres as a fallback.
 - The portal was not inspected.
 
 ## 11. Latency, quota ledger, quirks and bugs
@@ -332,4 +346,4 @@ Build on `memory_add` + `memory_search` across two datapacks, one conversation p
 
 ### Gaps
 - Score calibration on a realistic corpus (hundreds of signals, dozens of patterns) is still needed before fixing thresholds.
-- Multi-user and member-role behavior, AMP provisioning, and the restricted conversation source remain untested.
+- Multi-user and member-role behavior and the restricted conversation source remain untested. AMP provisioning works (section 10, follow-up spike); its multi-day uptime is not yet checked.

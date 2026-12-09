@@ -1,0 +1,362 @@
+"""10 - AMP spike: can Meko's serverless Postgres (AMP) be the project's event store?
+
+    RTA_SPIKES_LIVE=1 python test_10_amp.py           provision (once) + load + time queries
+    RTA_SPIKES_LIVE=1 python test_10_amp.py --check   reconnect only (uptime check): no Meko calls,
+                                                      no database writes; appends one
+                                                      entry to out/10_amp.json
+
+Provisioning (idempotent; reuses the cluster if it exists):
+  1. Read the account's AMP vCPU budget.
+  2. Create a cluster with a public endpoint allow-listed to this machine's public IP (/32).
+     The one-time `cloud_admin_password` goes straight into the secrets file.
+  3. Find the default branch's read_write endpoint and store its address in the secrets file.
+Load: create `spike.events` (its own schema, so a project table is never touched), load 2,000
+synthetic events, time three detector-style queries.
+
+Metered quota: none (amp_* tools are not metered). Uses the free-tier 0.5 vCPU budget.
+
+The password, endpoint host and your IP are kept only in the secrets file. Output files and
+console lines carry an allow-list of safe fields; errors are reduced to codes.
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import random
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timedelta, timezone
+
+import httpx
+import psycopg
+
+from meko_client import OUT, SECRETS_FILE, MekoMCP, _key, _require_live, _scrub_text, dump, load_state, p, require, run, \
+    save_state
+
+CLUSTER_NAME = "rta-events-spike"
+N_EVENTS = 2000
+SAFE_CLUSTER_KEYS = ("id", "cluster_id", "name", "created_at", "password_required")
+SAFE_ENDPOINT_KEYS = ("id", "compute_id", "cluster_id", "branch_id", "role", "login_user", "resources",
+                      "created_at", "connectivity_mode", "state", "status")
+ADDRESS = re.compile(r"^[A-Za-z0-9.-]+:\d{1,5}$")
+
+
+# ---------------------------------------------------------------- secrets file helpers
+def _read_secrets() -> dict[str, str]:
+    out = {}
+    for line in SECRETS_FILE.read_text(encoding="utf-8-sig").splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            k, v = line.split("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def _write_secret(name: str, value: str | None) -> None:
+    """Set (or with None, remove) one entry. Writes a temp file and swaps it in atomically."""
+    lines = [l for l in SECRETS_FILE.read_text(encoding="utf-8-sig").splitlines()
+             if l.split("=", 1)[0].strip() != name]
+    if value is not None:
+        lines.append(f"{name}={value}")
+    fd, tmp = tempfile.mkstemp(dir=SECRETS_FILE.parent, prefix=".tmp-", text=True)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    try:
+        os.replace(tmp, SECRETS_FILE)
+    except OSError:
+        # e.g. the file is open in an editor on Windows: keep the new copy where it can be found
+        recovery = SECRETS_FILE.with_name(SECRETS_FILE.name + ".recovery")
+        try:
+            os.replace(tmp, recovery)
+        except OSError:
+            raise SystemExit(f"Could not update {SECRETS_FILE.name} or write a recovery copy. The updated "
+                             f"secrets, including any new AMP password, are in {pathlib.Path(tmp).name} in "
+                             f"the same folder; rename it to {SECRETS_FILE.name}.") from None
+        raise SystemExit(f"Could not update {SECRETS_FILE.name} (is it open elsewhere?). The updated "
+                         f"secrets, including any new AMP password, are in {recovery.name} next to it; "
+                         "close the other program and rename that file back.") from None
+
+
+async def _amp(m: MekoMCP, tool: str, args: dict) -> object:
+    """Call an amp_* tool; on any failure exit with a fixed error code, never the raw message."""
+    try:
+        r = await m.call(tool, args, raise_on_error=False)
+    except Exception:  # transport / protocol error; the ledger keeps a scrubbed note
+        raise SystemExit(f"{tool} failed (transport error).") from None
+    if not isinstance(r, (dict, list)) or (isinstance(r, dict) and r.get("error")):
+        raise SystemExit(f"{tool} failed ({_error_code(r)}).")
+    return r
+
+
+def _public_ip() -> str:
+    ip = httpx.get("https://ifconfig.me/ip", headers={"User-Agent": "curl/8"}, timeout=20).text.strip()
+    parts = ip.split(".")
+    if len(parts) != 4 or not all(x.isdigit() and 0 <= int(x) <= 255 for x in parts):
+        raise SystemExit("Could not read a public IPv4 address from ifconfig.me "
+                         "(IPv6-only connection?). Set it up manually; see meko-skills AMP workflow.")
+    return ip
+
+
+def _pick(d: dict, keys: tuple) -> dict:
+    return {k: d[k] for k in keys if k in d}
+
+
+def _error_code(r) -> str:
+    """A short machine code only (e.g. AMP_ERROR, NOT_FOUND); messages can carry hosts or IPs."""
+    code = r.get("error") or r.get("code") if isinstance(r, dict) else None
+    if isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9_]{1,60}", code):
+        return code
+    return "unrecognised error (see the scrubbed ledger note)"
+
+
+def _rows(res, *keys) -> list[dict]:
+    if isinstance(res, list):
+        return [x for x in res if isinstance(x, dict)]
+    if isinstance(res, dict):
+        for k in keys:
+            if isinstance(res.get(k), list):
+                return [x for x in res[k] if isinstance(x, dict)]
+    return []
+
+
+# ---------------------------------------------------------------- Meko side
+async def provision() -> None:
+    st = load_state()
+    dp = require(st, "dp_signals", "test_02_datapacks.py")
+    cid = require(st, "conv_admin", "test_02_datapacks.py")
+    out: dict = {}
+    async with MekoMCP("rta-amp-spike") as m:
+        base = {"datapack_id": dp, "conversation_id": cid}
+        budget = await _amp(m, "amp_core_budget", base)
+        print("amp_core_budget:"); p(budget)
+        out["budget_before"] = budget
+
+        clusters = await _amp(m, "amp_cluster_list", base)
+        existing = [c for c in _rows(clusters, "clusters", "items") if c.get("name") == CLUSTER_NAME]
+
+        if existing:
+            cluster = existing[0]
+            print(f"Cluster {CLUSTER_NAME} already exists; reusing it.")
+            if not _read_secrets().get("AMP_PASSWORD"):
+                raise SystemExit("The cluster exists but no AMP_PASSWORD is saved, and AMP shows the password "
+                                 "only once. Delete the cluster (amp_cluster_delete) and run again, or reset the "
+                                 "password from a session that is still logged in.")
+        else:
+            ip = _public_ip()
+            _write_secret("AMP_ALLOWED_IP", ip)
+            print("Allow-listing this machine's public IP as /32 (stored in the secrets file).")
+            t0 = time.perf_counter()
+            # raise_on_error=False: errors are reduced to a code below, never printed raw
+            try:
+                cluster = await m.call("amp_cluster_create", {
+                    **base, "name": CLUSTER_NAME, "with_writer": True, "cpu": "0.5", "memory": "4Gi",
+                    "connectivity_mode": "ingress_external", "allowed_cidrs": [f"{ip}/32"]},
+                    raise_on_error=False)
+            except Exception:
+                raise SystemExit("amp_cluster_create failed (transport error). Check amp_cluster_list "
+                                 "before retrying: a failed call may still have created the cluster.") from None
+            out["create_seconds"] = round(time.perf_counter() - t0, 1)
+            pw = cluster.get("cloud_admin_password") if isinstance(cluster, dict) else None
+            if pw:
+                _write_secret("AMP_PASSWORD", pw)
+                print("Saved the one-time cloud_admin_password to the secrets file.")
+            if not isinstance(cluster, dict) or cluster.get("error"):
+                out["create_error"] = _error_code(cluster)
+                dump("10_amp", out)
+                raise SystemExit(f"amp_cluster_create failed ({out['create_error']}). Check amp_cluster_list "
+                                 "before retrying: a failed call may still have created the cluster.")
+            out["create_response"] = _pick(cluster, SAFE_CLUSTER_KEYS)
+            print(f"amp_cluster_create ({out['create_seconds']} s):"); p(out["create_response"])
+
+        cluster_id = cluster.get("cluster_id") or cluster.get("id")
+        branch_id = (cluster.get("default_branch") or {}).get("branch_id") or cluster.get("default_branch_id")
+        if not branch_id:
+            branches = _rows(await _amp(m, "amp_branch_list", {**base, "cluster_id": cluster_id}),
+                             "branches", "items")
+            main = [b for b in branches if b.get("is_default") or b.get("name") == "main"]
+            if len(main) != 1:
+                raise SystemExit(f"Could not identify the default branch ({len(branches)} branches found).")
+            branch_id = main[0].get("branch_id") or main[0].get("id")
+        computes = _rows(await _amp(m, "amp_compute_list", {**base, "cluster_id": cluster_id,
+                                                            "branch_id": branch_id}),
+                         "computes", "compute", "items")
+        writers = [c for c in computes if c.get("role") == "read_write"]
+        if len(writers) != 1 or not writers[0].get("address"):
+            _write_secret("AMP_ADDRESS", None)  # never leave a stale address behind
+            raise SystemExit(f"Expected one read_write endpoint with an address on the default branch, "
+                             f"found {len(writers)}.")
+        writer = writers[0]
+        _write_secret("AMP_ADDRESS", writer["address"])
+        _write_secret("AMP_USER", writer.get("login_user") or "admin")
+        save_state(amp_cluster_id=cluster_id, amp_branch_id=branch_id,
+                   amp_compute_id=writer.get("compute_id") or writer.get("id"))
+        out["endpoint"] = _pick(writer, SAFE_ENDPOINT_KEYS)
+        out["endpoint"]["address_present"] = True
+        out["budget_after"] = await _amp(m, "amp_core_budget", base)
+    dump("10_amp", out)
+    print("Endpoint (safe fields only):"); p(out["endpoint"])
+
+
+# ---------------------------------------------------------------- Postgres side
+def _conninfo() -> dict:
+    s = _read_secrets()
+    if not s.get("AMP_ADDRESS") or not s.get("AMP_PASSWORD"):
+        raise SystemExit("AMP_ADDRESS / AMP_PASSWORD missing from the secrets file; run without --check first.")
+    if not ADDRESS.match(s["AMP_ADDRESS"]):
+        raise SystemExit("AMP_ADDRESS in the secrets file is not in the expected host:port form.")
+    host, port = s["AMP_ADDRESS"].rsplit(":", 1)
+    if not 1 <= int(port) <= 65535:
+        raise SystemExit("AMP_ADDRESS has an invalid port.")
+    # The AMP certificate does not verify against the system CAs (tested 2026-12-09), so the
+    # default is sslmode=require: encrypted, but the server's identity is not checked. Set
+    # AMP_SSLMODE=verify-full and AMP_SSLROOTCERT=<CA file> once Meko publishes its CA.
+    tls = {"sslmode": s.get("AMP_SSLMODE") or os.environ.get("AMP_SSLMODE") or "require"}
+    if root := s.get("AMP_SSLROOTCERT") or os.environ.get("AMP_SSLROOTCERT"):
+        tls["sslrootcert"] = root
+    return {"host": host, "port": int(port), "dbname": "postgres", **tls,
+            "user": s.get("AMP_USER") or "admin", "password": s["AMP_PASSWORD"], "connect_timeout": 20}
+
+
+def _resolve_public(host: str) -> str | None:
+    """Look the host up with nslookup against a public resolver (1.1.1.1, then 8.8.8.8).
+
+    A new AMP endpoint's DNS record appears a few minutes after creation, and Windows caches
+    the earlier "does not exist" answer for up to 15 minutes; flushing that cache needs admin.
+    (DNS-over-HTTPS was blocked on the developer's network, so plain DNS is used.)
+    """
+    for server in ("1.1.1.1", "8.8.8.8"):
+        try:
+            text = subprocess.run(["nslookup", host, server], capture_output=True, text=True,
+                                  timeout=15).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        # nslookup prints the resolver first (two lines, labels vary by Windows language)
+        answer = " ".join(text.splitlines()[2:])
+        ips = [ip for ip in re.findall(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])", answer)
+               if ip != server]
+        if ips:
+            return ips[0]
+    return None
+
+
+def _try_connect(info: dict, note: dict, persist: bool) -> psycopg.Connection:
+    try:
+        return psycopg.connect(**info)
+    except psycopg.OperationalError as e:
+        msg = str(e).lower()
+        # The local resolver may still cache NXDOMAIN: connect by IP, keep `host` for TLS.
+        if "resolve host" in msg and "hostaddr" not in info and (addr := _resolve_public(info["host"])):
+            info["hostaddr"] = addr
+            note["resolved_via"] = "public-dns-nslookup"
+            return _try_connect(info, note, persist)
+        # Legacy endpoints log in as cloud_admin (see meko-skills AMP workflow).
+        if info["user"] == "admin" and ("password authentication failed" in msg or "does not exist" in msg):
+            info["user"] = "cloud_admin"
+            conn = _try_connect(info, note, persist)
+            note["login_fallback"] = "cloud_admin"
+            if persist:
+                _write_secret("AMP_USER", "cloud_admin")
+            return conn
+        raise
+
+
+def _connect(persist: bool, attempts: int = 6, wait_s: int = 30) -> tuple[psycopg.Connection, float, str, dict]:
+    """Connect, retrying while a new endpoint's DNS record is still being published."""
+    for attempt in range(1, attempts + 1):
+        info = _conninfo()
+        note: dict = {}
+        t0 = time.perf_counter()
+        try:
+            conn = _try_connect(info, note, persist)
+            if attempt > 1:
+                note["connect_attempts"] = attempt
+            return conn, round((time.perf_counter() - t0) * 1000, 1), info["user"], note
+        except psycopg.OperationalError as e:
+            msg = _scrub_text(str(e)).replace(info["host"], "<scrubbed-host>").splitlines()[0][:200]
+            if "resolve host" in str(e) and attempt < attempts:
+                print(f"DNS not ready (attempt {attempt}/{attempts}); retrying in {wait_s} s.")
+                time.sleep(wait_s)
+                continue
+            raise SystemExit(f"Could not connect to the AMP endpoint: {msg}") from None
+    raise SystemExit("Could not connect to the AMP endpoint.")
+
+
+def _synthetic_events(n: int) -> list[tuple]:
+    rng = random.Random(7)
+    start = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    kinds = ["login", "device_seen", "password_reset", "email_change", "payee_added", "transfer", "support_call"]
+    rows = []
+    for i in range(n):
+        cust = f"C-{1000 + rng.randrange(150)}"
+        kind = rng.choices(kinds, weights=[40, 15, 5, 3, 7, 25, 5])[0]
+        payload = {"device": f"fp-{rng.randrange(400):03x}", "amount_eur": round(rng.uniform(5, 5000), 2)
+                   if kind == "transfer" else None}
+        rows.append((f"ev-{i:05d}", cust, kind, start + timedelta(minutes=21 * i + rng.randrange(20)),
+                     json.dumps(payload)))
+    return rows
+
+
+def _timed(conn, sql: str) -> tuple[list, float]:
+    t0 = time.perf_counter()
+    rows = conn.execute(sql).fetchall()
+    return rows, round((time.perf_counter() - t0) * 1000, 1)
+
+
+def exercise_db(check_only: bool) -> None:
+    path = OUT / "10_amp.json"
+    out = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    conn, connect_ms, user, note = _connect(persist=not check_only)
+    res: dict = {"mode": "check" if check_only else "load", "connect_ms": connect_ms, "login_user": user,
+                 "at": datetime.now(timezone.utc).isoformat(), **note}
+    with conn:
+        res["server_version"] = conn.execute("show server_version").fetchone()[0]
+        if check_only:
+            # independent of the benchmark schema: works even if the load never happened
+            exists = conn.execute("select to_regclass('spike.events') is not null").fetchone()[0]
+            res["events_rows"] = conn.execute("select count(*) from spike.events").fetchone()[0] if exists else None
+        else:
+            conn.execute("create schema if not exists spike")
+            conn.execute("""create table if not exists spike.events (
+                event_id text primary key, customer_id text not null, kind text not null,
+                ts timestamptz not null, payload jsonb not null)""")
+            conn.execute("create index if not exists events_customer_ts on spike.events (customer_id, ts)")
+            conn.execute("truncate spike.events")
+            t0 = time.perf_counter()
+            with conn.cursor() as cur:
+                with cur.copy("copy spike.events (event_id, customer_id, kind, ts, payload) from stdin") as cp:
+                    for r in _synthetic_events(N_EVENTS):
+                        cp.write_row(r)
+            res["load_2000_ms"] = round((time.perf_counter() - t0) * 1000, 1)
+            rows, ms = _timed(conn, "select count(*) from spike.events")
+            res["queries"] = {"count": {"ms": ms, "value": rows[0][0]}}
+            rows, ms = _timed(conn, """select customer_id, kind, ts,
+                count(*) over (partition by customer_id order by ts
+                               range between interval '30 minutes' preceding and current row) as burst
+                from spike.events where customer_id = 'C-1042' order by ts""")
+            res["queries"]["per_customer_window"] = {"ms": ms, "rows": len(rows)}
+            rows, ms = _timed(conn, """select a.customer_id, b.kind, a.ts as device_ts, b.ts as change_ts
+                from spike.events a join spike.events b on a.customer_id = b.customer_id
+                 and b.kind in ('password_reset','email_change')
+                 and b.ts between a.ts and a.ts + interval '1 hour'
+                where a.kind = 'device_seen' limit 50""")
+            # a device *sighting* followed by a credential change (the spike does not model first-seen)
+            res["queries"]["reset_or_email_change_after_device_sighting_1h"] = {
+                "ms": ms, "rows": len(rows), "kinds": sorted({r[1] for r in rows})}
+    out.setdefault("db_checks", []).append(res)
+    dump("10_amp", out)
+    p(res)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if args not in ([], ["--check"]):
+        raise SystemExit("Usage: test_10_amp.py [--check]")
+    check = args == ["--check"]
+    _require_live()  # opt-in gate (RTA_SPIKES_LIVE=1) before any request
+    if not check:
+        _key()  # provisioning talks to Meko; --check only needs the database credentials
+        run(provision())
+    exercise_db(check_only=check)
