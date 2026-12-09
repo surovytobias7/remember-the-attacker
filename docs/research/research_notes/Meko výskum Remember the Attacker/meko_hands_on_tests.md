@@ -107,7 +107,7 @@ Sharing works by default. Within a datapack, `memory_search` and `context_search
 
 ### Inferences
 - For the ATO demo, give each agent a stable `agent_id` (`login_agent`, `device_agent`, `transaction_agent`, `support_agent`) and put `source_agent` in metadata too. All agents of one API key see each other's signals for free.
-- Per-customer correlation must come from the query text and the metadata (customer_id), because there is no metadata filter. Include the customer id literally in the memory text so the keyword and entity boost help. **Superseded by phase 2:** with 181 signals in the datapack, a query naming a customer or device brought that record to top-1 in only 2 of 10 cases, so exact per-customer lookups belong in SQL ([research_phase_2.md](research_phase_2.md), section 1).
+- Per-customer correlation must come from the query text and the metadata (customer_id), because there is no metadata filter. Include the customer id literally in the memory text so the keyword and entity boost help. **Superseded by phase 2:** with 181 signals in the datapack, a query naming a customer, device or payee identifier brought that record to top-1 in only 2 of 10 cases, so exact per-customer lookups belong in SQL ([research_phase_2.md](research_phase_2.md), section 1).
 
 ### Gaps
 - Behavior with multiple API keys or users in one datapack (member roles) was not tested.

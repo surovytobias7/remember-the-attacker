@@ -149,7 +149,7 @@ async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
     """Write the fixtures that are not stored yet. Reconciles against the conversation's stored texts
     (memory_get_all is not metered) instead of a counter, so an interrupted run never writes a
     fixture twice, even if the last write was acknowledged but not recorded."""
-    stored, page, seen, pages, total = set(), 1, 0, None, None
+    stored, ids, page, pages, total = set(), set(), 1, None, None
     while True:
         r = await m.call("memory_get_all", {"conversation_id": cid, "datapack_id": dp, "page": page,
                                             "page_size": 100})
@@ -167,18 +167,20 @@ async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
         elif (r["total_pages"], r["total"]) != (pages, total):
             raise SystemExit("The datapack changed during the scan; not writing anything. Retry when it is quiet.")
         for row in r["memories"]:
-            if not (isinstance(row, dict) and isinstance(row.get("conversation_id"), str)
-                    and isinstance(row.get("data"), str)):
-                raise SystemExit(f"memory_get_all row without conversation_id or data on page {page}; "
+            if not (isinstance(row, dict) and isinstance(row.get("id"), str)
+                    and isinstance(row.get("conversation_id"), str) and isinstance(row.get("data"), str)):
+                raise SystemExit(f"memory_get_all row without id, conversation_id or data on page {page}; "
                                  "not writing anything.")
-            seen += 1
+            if row["id"] in ids:  # a repeated row means a page was repeated or shifted
+                raise SystemExit(f"memory_get_all returned memory {row['id']} twice; not writing anything.")
+            ids.add(row["id"])
             if row["conversation_id"].replace("-", "") == cid.replace("-", ""):
                 stored.add(row["data"])
         if page >= pages:
             break
         page += 1
-    if seen != total:
-        raise SystemExit(f"Scanned {seen} rows but the datapack reports {total}; not writing anything.")
+    if len(ids) != total:
+        raise SystemExit(f"Scanned {len(ids)} distinct rows but the datapack reports {total}; not writing anything.")
     todo = [x for x in corpus if x[2] not in stored]
     left = BUDGET["memory_add"] - usage()["memory_add"]
     if len(todo) > left:

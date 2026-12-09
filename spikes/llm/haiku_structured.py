@@ -140,7 +140,7 @@ def ask(case: dict, workdir: str) -> dict:
            "Case:\n" + json.dumps(case, indent=1)]
     t0 = time.perf_counter()
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", cwd=workdir, timeout=180)
+        proc = subprocess.run(cmd, capture_output=True, cwd=workdir, timeout=180)  # bytes, decoded below
     except subprocess.TimeoutExpired:
         return {"error": "timeout", "wall_s": round(time.perf_counter() - t0, 2)}
     except OSError:
@@ -149,7 +149,9 @@ def ask(case: dict, workdir: str) -> dict:
     if proc.returncode != 0:
         return {"error": f"exit_{proc.returncode}", "wall_s": wall}
     try:
-        d = json.loads(proc.stdout)
+        d = json.loads(proc.stdout.decode("utf-8"))
+    except UnicodeDecodeError:
+        return {"error": "bad_encoding", "wall_s": wall}
     except json.JSONDecodeError:
         return {"error": "bad_json", "wall_s": wall}
     if not isinstance(d, dict):
@@ -160,9 +162,14 @@ def ask(case: dict, workdir: str) -> dict:
     mu = {k: v for k, v in mu.items() if isinstance(v, dict)} if isinstance(mu, dict) else {}
     # The CLI also makes a tiny auxiliary Haiku call, so the answering model is the one with the
     # most output tokens; output tokens per model are kept so the choice can be checked.
-    tokens = {k: v.get("outputTokens") or 0 for k, v in mu.items()}
-    model = max(tokens, key=tokens.get) if tokens else None
-    return {"answer": d.get("structured_output"), "wall_s": wall, "api_ms": d.get("duration_api_ms"),
+    tokens = {k: v.get("outputTokens") for k, v in mu.items()}
+    if not tokens or not all(isinstance(t, int) and not isinstance(t, bool) for t in tokens.values()):
+        return {"error": "bad_model_usage", "wall_s": wall}
+    model = max(tokens, key=tokens.get)
+    api_ms = d.get("duration_api_ms")
+    if not (api_ms is None or (isinstance(api_ms, (int, float)) and not isinstance(api_ms, bool))):
+        return {"error": "bad_timing", "wall_s": wall}
+    return {"answer": d.get("structured_output"), "wall_s": wall, "api_ms": api_ms,
             "model": model, "output_tokens_by_model": tokens}
 
 
@@ -233,8 +240,14 @@ def main() -> None:
     if "--rescore" in sys.argv:
         # Recompute every metric from a saved run (no CLI calls), e.g. after a scoring change.
         saved = json.loads(out_path().read_text(encoding="utf-8"))
+        # Match saved cases to the current fixtures by customer id, never by position.
+        index = {case["customer_id"]: i for i, (case, *_rest) in enumerate(CASES)}
+        saved_ids = [pc.get("customer_id") for pc in saved["cases"]]
+        if sorted(saved_ids) != sorted(index) or len(set(saved_ids)) != len(saved_ids):
+            raise SystemExit("Saved cases do not match the current fixtures one to one; not rescoring.")
         results = []
-        for i, pc in enumerate(saved["cases"]):
+        for pc in saved["cases"]:
+            i = index[pc["customer_id"]]
             for run in pc["runs"]:
                 if run["valid"]:
                     ans = {k: run[k] for k in SCHEMA["properties"]}

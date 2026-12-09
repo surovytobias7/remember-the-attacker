@@ -105,8 +105,8 @@ Use a **deterministic pipeline**: replay → SQL/Python feature extraction and r
 3. **Rules prefilter** produces a risk score. Below threshold, the event is auto-allowed with no LLM and no Meko call. Above threshold, a **case** opens (or updates) for the account/session.
 4. **Channel agents** run on the case: Login, Device, Transaction, Support. Each returns a structured `Observation{channel, entities, indicators, severity, rationale}`.
 5. **Meko protocol** (fixed points, so quota is predictable):
-   - (a) on case open, one `context_search` / `memory_search` over **confirmed patterns** keyed by an entity-signature query string
-   - (b) one `memory_search` over **raw signals** for the case's entities (device FP, IP/ASN, payee, phone). **Superseded by phase 2:** lookup by id was unreliable (top-1 in 2 of 10), so entity lookups are SQL and (a) uses a behavior-only query; see [research_phase_2.md](research_phase_2.md), section 1
+   - (a) on case open, one `context_search` / `memory_search` over **confirmed patterns** keyed by an entity-signature query string. **Superseded by phase 2:** candidates come from one `context_search` in `rta-patterns` with a behavior-only query, checked by a verification step (rules plus the model); `memory_search` in signals is optional behavior recall only
+   - (b) one `memory_search` over **raw signals** for the case's entities (device FP, IP/ASN, payee, phone). **Superseded by phase 2:** lookup by a customer, device or payee identifier was unreliable (top-1 in 2 of 10), so entity lookups are SQL and (a) uses a behavior-only query; see [research_phase_2.md](research_phase_2.md), section 1
    - (c) after observations, one `memory_add` per channel with `metadata={account, device_fp, ip, payee, event_ids, run_id, seed}` into the raw-signals datapack
    - (d) on decision, one `conversation_add_message` with `reasoning`/`plan`, plus one `track_token_usage`
 6. **Decision agent** gets observations, recalled memories and recalled patterns. It returns `Decision{action: allow|step_up|block, confidence, cited_memory_ids, explanation}`. A deterministic guard (e.g. block requires ≥2 independent channels, or a confirmed-pattern match) makes outcomes stable.
@@ -139,6 +139,8 @@ Use a **deterministic pipeline**: replay → SQL/Python feature extraction and r
 ---
 
 ## 3. Data layer: local Postgres vs YugabyteDB (yugabyted in Docker) vs Meko AMP / datapack YSQL
+
+> **Historical recommendation, superseded:** the AMP spike (2026-12-09) passed, so the event store is **AMP**, with the same vanilla SQL runnable on local Postgres as the fallback (report, decision 2). The text below is the phase 1 reasoning.
 
 ### Takeaway
 Store raw events and features in **YugabyteDB via `yugabyted` in Docker** (the sponsor's database, Postgres wire protocol on port 5433). Keep all SQL vanilla Postgres-compatible so `DATABASE_URL` can point to plain Postgres or SQLite-free local Postgres as a fallback. Treat Meko **AMP** (a Postgres database inside a datapack) as a stretch goal. The brief's `datapack_ysql_connection_string` is documented as **empty**.
