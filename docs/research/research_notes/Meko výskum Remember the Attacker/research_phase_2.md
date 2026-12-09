@@ -79,7 +79,7 @@ From [out/12_amp_features.json](../../../../spikes/meko/out/12_amp_features.json
 
 ### Takeaway
 A feasibility smoke test with ten hand-built device-agent cases, three calls each, run for two models:
-- **Claude Opus 5.5 got all 30 calls fully right** (risk, action and pattern) and gave the same answer on every repeat of every case.
+- **Claude Opus 5.5 got all 30 calls fully right** (risk, action and pattern). On every repeat of every case it returned the same risk, action and `pattern_match`. The rationale wording changed in all ten cases and the cited evidence ids in one.
 - **Claude Haiku 5.5 was schema-valid and grounded in 30 of 30 calls**, but fully right in 28 of 30. It changed its risk band between repeats in 3 of 10 cases.
 - In a run during development with an earlier version of the script (not committed), Haiku also attached a pattern that did not apply to a known-device password reset in 2 of 3 calls.
 
@@ -88,7 +88,7 @@ Both models ran free through the developer's Claude Code subscription. Opus took
 ### Method
 The cases ran through the local Claude Code CLI: `claude -p --model haiku|opus --tools "" --json-schema …`, through [`spikes/llm/haiku_structured.py`](../../../../spikes/llm/haiku_structured.py) with the model as an argument. This used the developer's Claude subscription, so no API key and no extra cost. The CLI also makes a tiny auxiliary Haiku call, so the script records the model with the most output tokens as the answering model, together with the full list.
 
-**The schema** requires `customer_id`, `risk` (low/medium/high), `action` (allow/step_up/hold_and_review), `evidence_ids`, `pattern_match` (recalled pattern id or null) and `rationale`. The script re-validates every field, including types, `maxItems` and `maxLength`. An invalid answer, a missing answer, a timeout or a CLI error counts as a failure in every metric. **Grounding** requires that every cited evidence id exists in the case and that `pattern_match` is one of the recalled pattern ids.
+**The schema** requires `customer_id`, `risk` (low/medium/high), `action` (allow/step_up/hold_and_review), `evidence_ids`, `pattern_match` (recalled pattern id or null) and `rationale`. The script re-validates every field, including types, `maxItems` and `maxLength`. An invalid answer, a missing answer, a timeout or a CLI error counts as a failure in every metric. **Grounding** requires that every cited evidence id exists in the case and that `pattern_match` is one of the recalled pattern ids. **The action must fit the risk**: `hold_and_review` counts as correct only with high risk, as the prompt says. The committed outputs were rescored offline with this rule (`--rescore`), and no answer changed. Output tokens per model are stored from now on; these runs recorded only which models took part.
 
 **Each case** supplies **at most one** recalled pattern. The cases cover:
 - a clear new-device-then-recovery attack, credential stuffing and a shared attacker device
@@ -107,6 +107,7 @@ From [out/haiku_structured.json](../../../../spikes/llm/out/haiku_structured.jso
 | Risk, action and pattern all correct | 28 / 30 | 30 / 30 |
 | Pattern match correct (including "none" when the supplied pattern does not apply) | 30 / 30 | 30 / 30 |
 | Same risk band on all three repeats | 7 / 10 cases | 10 / 10 cases |
+| Same risk, action and `pattern_match` on all three repeats | 7 / 10 cases | 10 / 10 cases |
 | Median wall time per call through the CLI | 5.1 s | 9.0 s |
 | Median API time reported by the CLI | 4.7 s | 5.2 s |
 
@@ -118,9 +119,9 @@ From [out/haiku_structured.json](../../../../spikes/llm/out/haiku_structured.jso
   - The earlier development run mentioned above also attached P-001 to the known-device reset twice. Haiku's errors on borderline cases therefore vary from run to run.
 
 ### Inferences
-- **Opus for the model calls.** Agents and candidate verification use Opus through the Claude Code CLI. It was more accurate and fully consistent here, costs nothing extra, and its extra 4 s per call is acceptable because quality comes first. Haiku stays a fallback if the subscription's usage limits become a problem.
+- **Opus for the model calls.** Agents and candidate verification use Opus through the Claude Code CLI. It was more accurate and fully consistent here, costs nothing extra, and its extra 4 s per call is acceptable because quality comes first. If the subscription's usage limits run out during a run, the app switches to the rules-only mode (decision 11). Haiku through the same CLI is only an option to re-evaluate then, not a planned mode.
 - **The code still owns the final action and the guardrails.** Ten cases are too few to prove Opus never wavers. Use `temperature` 0 where the runtime allows it, and treat a band change on rerun as a signal for human review.
-- **Test what this spike did not:** several competing candidates per case, a poisoned memory among the candidates, more cases per agent, and throughput over a full replay. At about 9 s per call, a replay with four agents per case is slower than real time. This fits a recorded replay demo, but end-to-end throughput was not measured.
+- **Test what this spike did not:** several competing candidates per case, a poisoned memory among the candidates, more cases per agent, and throughput over a full replay. End-to-end throughput was not measured. The roughly 9 s per Opus call suggests a recorded replay demo rather than a live speed slider.
 - **Free in every mode.** Opus through the CLI depends on the developer's machine and subscription. A mode with no LLM, where rules alone decide, remains the fallback that anyone can run (report, decision 11).
 
 ## 4. Facts checked on the web

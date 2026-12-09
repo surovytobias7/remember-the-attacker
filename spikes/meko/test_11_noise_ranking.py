@@ -149,23 +149,36 @@ async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
     """Write the fixtures that are not stored yet. Reconciles against the conversation's stored texts
     (memory_get_all is not metered) instead of a counter, so an interrupted run never writes a
     fixture twice, even if the last write was acknowledged but not recorded."""
-    stored, page = set(), 1
+    stored, page, seen, pages, total = set(), 1, 0, None, None
     while True:
         r = await m.call("memory_get_all", {"conversation_id": cid, "datapack_id": dp, "page": page,
                                             "page_size": 100})
-        # memory_get_all lists the whole datapack as {"memories": [{"data", "conversation_id", ...}]}
-        # without metadata, and with conversation ids in dashed form; match on conversation + text.
-        # Abort on any unexpected shape: an incomplete scan would make us rewrite stored fixtures.
-        # The datapack must stay quiet while this runs (pages are newest-first and shift on writes).
+        # memory_get_all lists the whole datapack as {"memories": [{"data", "conversation_id", ...}],
+        # "total", "total_pages"} without metadata, with conversation ids in dashed form; match on
+        # conversation + text. Abort on anything unexpected: an incomplete scan would make us
+        # rewrite stored fixtures. Nothing else may write to the datapack while this runs (pages
+        # are newest-first and shift on writes); a changed total or page count aborts the scan.
         if not (isinstance(r, dict) and isinstance(r.get("memories"), list)
-                and isinstance(r.get("total_pages"), int) and r["total_pages"] >= 1):
+                and isinstance(r.get("total_pages"), int) and r["total_pages"] >= 1
+                and isinstance(r.get("total"), int)):
             raise SystemExit(f"Unexpected memory_get_all response on page {page}; not writing anything.")
+        if pages is None:
+            pages, total = r["total_pages"], r["total"]
+        elif (r["total_pages"], r["total"]) != (pages, total):
+            raise SystemExit("The datapack changed during the scan; not writing anything. Retry when it is quiet.")
         for row in r["memories"]:
-            if str(row.get("conversation_id", "")).replace("-", "") == cid.replace("-", ""):
-                stored.add(row.get("data") or row.get("memory"))
-        if page >= r["total_pages"]:
+            if not (isinstance(row, dict) and isinstance(row.get("conversation_id"), str)
+                    and isinstance(row.get("data"), str)):
+                raise SystemExit(f"memory_get_all row without conversation_id or data on page {page}; "
+                                 "not writing anything.")
+            seen += 1
+            if row["conversation_id"].replace("-", "") == cid.replace("-", ""):
+                stored.add(row["data"])
+        if page >= pages:
             break
         page += 1
+    if seen != total:
+        raise SystemExit(f"Scanned {seen} rows but the datapack reports {total}; not writing anything.")
     todo = [x for x in corpus if x[2] not in stored]
     left = BUDGET["memory_add"] - usage()["memory_add"]
     if len(todo) > left:
@@ -218,11 +231,15 @@ async def main():
             if qi in CONTEXT_QUERIES:
                 cs = await m.call("context_search", {"query": q, "conversation_id": cid, "datapack_id": dp,
                                                      "agent_id": "case_agent", "limit": 5})
+                if not (isinstance(cs, dict) and isinstance(cs.get("results"), dict)
+                        and isinstance(cs["results"].get("memory"), list)):
+                    raise SystemExit(f"context_search returned no memory list for {q!r}; refusing to record "
+                                     "it as an empty result.")
                 res["context_search"] = {"match_quality": cs.get("match_quality"),
                                          "agent_hint": cs.get("agent_hint"),
                                          "memory_top": [(round(r.get("score") or 0, 3),
                                                          (r.get("memory") or "")[:70])
-                                                        for r in (cs.get("results") or {}).get("memory", [])[:3]]}
+                                                        for r in cs["results"]["memory"][:3]]}
             out["queries"].append(res)
             print(f"[{kind:10s}] {q}")
     score(out)

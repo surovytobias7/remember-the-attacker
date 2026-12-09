@@ -14,7 +14,7 @@ Each case is sent REPEATS times. For every answer the script checks:
   - a timeout, nonzero exit or CLI error counts as a failed repeat
   - consistency: the same case gives the same risk band on every repeat
 
-Usage:  python haiku_structured.py [haiku|opus|sonnet]   (writes out/haiku_structured.json, or
+Usage:  python haiku_structured.py [haiku|opus|sonnet] [--rescore]   (writes out/haiku_structured.json, or
         out/<model>_structured.json for another model)
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPEATS = 3
-MODEL = sys.argv[1] if len(sys.argv) > 1 else "haiku"  # haiku | sonnet | opus (Claude Code aliases)
+MODEL = next((a for a in sys.argv[1:] if not a.startswith("--")), "haiku")  # haiku | sonnet | opus (Claude Code aliases)
 
 SCHEMA = {
     "type": "object",
@@ -133,6 +133,8 @@ def validate(ans) -> list[str]:
 
 
 def ask(case: dict, workdir: str) -> dict:
+    """One CLI call. Never raises: every failure becomes {"error": <category>} so the run keeps going.
+    Only categories and exit codes are stored, never raw stderr or CLI text."""
     cmd = ["claude", "-p", "--model", MODEL, "--tools", "", "--system-prompt", SYSTEM,
            "--no-session-persistence", "--json-schema", json.dumps(SCHEMA), "--output-format", "json",
            "Case:\n" + json.dumps(case, indent=1)]
@@ -140,64 +142,72 @@ def ask(case: dict, workdir: str) -> dict:
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", cwd=workdir, timeout=180)
     except subprocess.TimeoutExpired:
-        return {"error": "timeout after 180 s", "wall_s": round(time.perf_counter() - t0, 2)}
+        return {"error": "timeout", "wall_s": round(time.perf_counter() - t0, 2)}
+    except OSError:
+        return {"error": "cli_not_started", "wall_s": round(time.perf_counter() - t0, 2)}
     wall = round(time.perf_counter() - t0, 2)
+    if proc.returncode != 0:
+        return {"error": f"exit_{proc.returncode}", "wall_s": wall}
     try:
         d = json.loads(proc.stdout)
     except json.JSONDecodeError:
-        return {"error": f"exit {proc.returncode}: " + (proc.stderr or proc.stdout)[:300], "wall_s": wall}
-    if proc.returncode != 0 or d.get("is_error"):
-        return {"error": f"exit {proc.returncode}, is_error={d.get('is_error')}: {str(d.get('result'))[:300]}",
-                "wall_s": wall}
+        return {"error": "bad_json", "wall_s": wall}
+    if not isinstance(d, dict):
+        return {"error": "bad_envelope", "wall_s": wall}
+    if d.get("is_error"):
+        return {"error": "cli_error", "wall_s": wall}
+    mu = d.get("modelUsage")
+    mu = {k: v for k, v in mu.items() if isinstance(v, dict)} if isinstance(mu, dict) else {}
     # The CLI also makes a tiny auxiliary Haiku call, so the answering model is the one with the
-    # most output tokens; all models are kept for transparency.
-    mu = d.get("modelUsage", {})
-    usage = max(mu.items(), key=lambda kv: kv[1].get("outputTokens", 0), default=(None, {}))
-    return {"answer": d.get("structured_output"), "wall_s": wall,
-            "api_ms": d.get("duration_api_ms"), "model": usage[0],
-            "out_tokens": usage[1].get("outputTokens"), "in_tokens": usage[1].get("inputTokens"),
-            "all_models": sorted(mu)}
+    # most output tokens; output tokens per model are kept so the choice can be checked.
+    tokens = {k: v.get("outputTokens") or 0 for k, v in mu.items()}
+    model = max(tokens, key=tokens.get) if tokens else None
+    return {"answer": d.get("structured_output"), "wall_s": wall, "api_ms": d.get("duration_api_ms"),
+            "model": model, "output_tokens_by_model": tokens}
 
 
-def main() -> None:
-    jobs = [(i, r) for i in range(len(CASES)) for r in range(REPEATS)]
-    with tempfile.TemporaryDirectory() as wd, ThreadPoolExecutor(4) as ex:
-        results = list(ex.map(lambda j: (j, ask(CASES[j[0]][0], wd)), jobs))
+def check_run(case: dict, exp_risk: set, exp_action: set, exp_pat, r: dict) -> dict:
+    a = r.get("answer")
+    errs = validate(a)
+    if errs:  # invalid, missing or failed answers count as failures and are never scored further
+        return {"valid": False, "schema_errors": errs,
+                "error": r.get("error") or ("no structured_output" if a is None else "schema")}
+    event_ids = {e["id"] for e in case["events"]}
+    pattern_ids = {p["id"] for p in case["recalled_patterns"]}
+    return {
+        "valid": True,
+        "risk_ok": a["risk"] in exp_risk,
+        # the prompt reserves hold_and_review for high risk, so other pairings are wrong
+        "action_ok": a["action"] in exp_action and (a["action"] != "hold_and_review" or a["risk"] == "high"),
+        "pattern_ok": a["pattern_match"] == exp_pat,
+        "grounded": set(a["evidence_ids"]) <= event_ids | pattern_ids
+                    and a["customer_id"] == case["customer_id"]
+                    and (a["pattern_match"] is None or a["pattern_match"] in pattern_ids),
+        "customer_id": a["customer_id"], "risk": a["risk"], "action": a["action"],
+        "pattern_match": a["pattern_match"], "evidence_ids": a["evidence_ids"], "rationale": a["rationale"],
+        "wall_s": r.get("wall_s"), "api_ms": r.get("api_ms"), "model": r.get("model"),
+        "output_tokens_by_model": r.get("output_tokens_by_model"),
+        **({"all_models": r["all_models"]} if r.get("all_models") else {})}
+
+
+def summarize(results: list[tuple[int, dict]]) -> tuple[dict, list]:
     per_case = []
     for i, (case, exp_risk, exp_action, exp_pat) in enumerate(CASES):
-        runs = [res for (ci, _), res in results if ci == i]
-        event_ids = {e["id"] for e in case["events"]}
-        pattern_ids = {p["id"] for p in case["recalled_patterns"]}
-        checks = []
-        for r in runs:
-            a = r.get("answer")
-            errs = validate(a)
-            if errs:  # invalid or missing answers count as failures and are never scored further
-                checks.append({"valid": False, "schema_errors": errs,
-                               "error": r.get("error") or ("no structured_output" if a is None else None),
-                               "raw_answer": a})
-                continue
-            checks.append({
-                "valid": True,
-                "risk_ok": a["risk"] in exp_risk, "action_ok": a["action"] in exp_action,
-                "pattern_ok": a["pattern_match"] == exp_pat,
-                "grounded": set(a["evidence_ids"]) <= event_ids | pattern_ids
-                            and a["customer_id"] == case["customer_id"]
-                            and (a["pattern_match"] is None or a["pattern_match"] in pattern_ids),
-                "customer_id": a["customer_id"], "risk": a["risk"], "action": a["action"],
-                "pattern_match": a["pattern_match"], "evidence_ids": a["evidence_ids"],
-                "rationale": a["rationale"], "wall_s": r["wall_s"], "api_ms": r["api_ms"], "model": r["model"],
-                "all_models": r.get("all_models")})
+        checks = [check_run(case, exp_risk, exp_action, exp_pat, r) for ci, r in results if ci == i]
         per_case.append({"customer_id": case["customer_id"], "expected": {
             "risk": sorted(exp_risk), "action": sorted(exp_action), "pattern": exp_pat},
             "consistent_risk": all(c["valid"] for c in checks) and len({c["risk"] for c in checks}) == 1,
+            "consistent_decision": all(c["valid"] for c in checks)
+                                   and len({(c["risk"], c["action"], c["pattern_match"]) for c in checks}) == 1,
             "runs": checks})
         print(f"{case['customer_id']}: " + " | ".join(
             f"{c.get('risk')}/{c.get('action')}/{c.get('pattern_match')} "
             f"{'OK' if c.get('risk_ok') and c.get('action_ok') and c.get('pattern_ok') else 'MISS'}"
             f"{'' if c.get('grounded', False) else ' UNGROUNDED'}" for c in checks))
     flat = [c for pc in per_case for c in pc["runs"]]
-    ok = [c for c in flat if c.get("valid")]
+    ok = [c for c in flat if c["valid"]]
+    w = [c["wall_s"] for c in ok if c.get("wall_s")]
+    api = [c["api_ms"] for c in ok if c.get("api_ms")]
     summary = {
         "model": next((c["model"] for c in ok if c.get("model")), None), "calls": len(flat),
         "valid_rate": len(ok) / len(flat),
@@ -206,17 +216,41 @@ def main() -> None:
         "pattern_accuracy": sum(c["pattern_ok"] for c in ok) / len(flat),
         "all_three_ok": sum(c["risk_ok"] and c["action_ok"] and c["pattern_ok"] for c in ok) / len(flat),
         "grounded_rate": sum(c["grounded"] for c in ok) / len(flat),
-        "consistent_cases": sum(pc["consistent_risk"] for pc in per_case), "cases": len(per_case),
-        "wall_s_median": statistics.median(w) if (w := [c["wall_s"] for c in ok]) else None,
-        "api_ms_median": statistics.median(a) if (a := [c["api_ms"] for c in ok if c.get("api_ms")]) else None,
+        "consistent_risk_cases": sum(pc["consistent_risk"] for pc in per_case),
+        "consistent_decision_cases": sum(pc["consistent_decision"] for pc in per_case), "cases": len(per_case),
+        "wall_s_median": statistics.median(w) if w else None,
+        "api_ms_median": statistics.median(api) if api else None,
         "failed_calls": [c.get("error") for c in flat if not c["valid"]],
     }
+    return summary, per_case
+
+
+def out_path() -> Path:
+    return HERE / "out" / ("haiku_structured.json" if MODEL == "haiku" else f"{MODEL}_structured.json")
+
+
+def main() -> None:
+    if "--rescore" in sys.argv:
+        # Recompute every metric from a saved run (no CLI calls), e.g. after a scoring change.
+        saved = json.loads(out_path().read_text(encoding="utf-8"))
+        results = []
+        for i, pc in enumerate(saved["cases"]):
+            for run in pc["runs"]:
+                if run["valid"]:
+                    ans = {k: run[k] for k in SCHEMA["properties"]}
+                    results.append((i, {"answer": ans, **{k: run.get(k) for k in
+                                    ("wall_s", "api_ms", "model", "output_tokens_by_model", "all_models")}}))
+                else:
+                    results.append((i, {"error": run.get("error") or "invalid"}))
+    else:
+        jobs = [(i, r) for i in range(len(CASES)) for r in range(REPEATS)]
+        with tempfile.TemporaryDirectory() as wd, ThreadPoolExecutor(4) as ex:
+            results = list(ex.map(lambda j: (j[0], ask(CASES[j[0]][0], wd)), jobs))
+    summary, per_case = summarize(results)
     print(json.dumps(summary, indent=1))
     (HERE / "out").mkdir(exist_ok=True)
-    name = "haiku_structured.json" if MODEL == "haiku" else f"{MODEL}_structured.json"
-    (HERE / "out" / name).write_text(
-        json.dumps({"summary": summary, "system_prompt": SYSTEM, "schema": SCHEMA, "cases": per_case},
-                   indent=1, ensure_ascii=False), encoding="utf-8")
+    out_path().write_text(json.dumps({"summary": summary, "system_prompt": SYSTEM, "schema": SCHEMA,
+                                      "cases": per_case}, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":

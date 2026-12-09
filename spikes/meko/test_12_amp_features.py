@@ -71,7 +71,7 @@ def main() -> None:
                 a.execute(sql)
             sink[name] = "ok"
         except psycopg.Error as exc:
-            sink[name] = f"error: {str(exc).splitlines()[0][:160]}"
+            sink[name] = f"error: SQLSTATE {exc.sqlstate}"  # no server text, which could name the host
 
     with a.transaction(force_rollback=True):
         for e in ("vector", "pg_trgm"):

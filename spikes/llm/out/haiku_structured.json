@@ -8,7 +8,8 @@
   "pattern_accuracy": 1.0,
   "all_three_ok": 0.9333333333333333,
   "grounded_rate": 1.0,
-  "consistent_cases": 7,
+  "consistent_risk_cases": 7,
+  "consistent_decision_cases": 7,
   "cases": 10,
   "wall_s_median": 5.145,
   "api_ms_median": 4731.5,
@@ -79,6 +80,7 @@
     "pattern": "P-001"
    },
    "consistent_risk": true,
+   "consistent_decision": true,
    "runs": [
     {
      "valid": true,
@@ -99,6 +101,7 @@
      "wall_s": 5.15,
      "api_ms": 4529,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -122,6 +125,7 @@
      "wall_s": 4.97,
      "api_ms": 4472,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -145,6 +149,7 @@
      "wall_s": 4.68,
      "api_ms": 3472,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -163,6 +168,7 @@
     "pattern": null
    },
    "consistent_risk": true,
+   "consistent_decision": true,
    "runs": [
     {
      "valid": true,
@@ -182,6 +188,7 @@
      "wall_s": 4.7,
      "api_ms": 4115,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -204,6 +211,7 @@
      "wall_s": 3.95,
      "api_ms": 3370,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -226,6 +234,7 @@
      "wall_s": 4.25,
      "api_ms": 3089,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -245,6 +254,7 @@
     "pattern": "P-003"
    },
    "consistent_risk": true,
+   "consistent_decision": true,
    "runs": [
     {
      "valid": true,
@@ -264,6 +274,7 @@
      "wall_s": 5.86,
      "api_ms": 5272,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -286,6 +297,7 @@
      "wall_s": 4.18,
      "api_ms": 3868,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -308,6 +320,7 @@
      "wall_s": 4.85,
      "api_ms": 4317,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -326,6 +339,7 @@
     "pattern": "P-005"
    },
    "consistent_risk": true,
+   "consistent_decision": true,
    "runs": [
     {
      "valid": true,
@@ -345,6 +359,7 @@
      "wall_s": 5.18,
      "api_ms": 5262,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -367,6 +382,7 @@
      "wall_s": 5.57,
      "api_ms": 6052,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -389,6 +405,7 @@
      "wall_s": 6.0,
      "api_ms": 4867,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -407,6 +424,7 @@
     "pattern": null
    },
    "consistent_risk": false,
+   "consistent_decision": false,
    "runs": [
     {
      "valid": true,
@@ -426,6 +444,7 @@
      "wall_s": 5.51,
      "api_ms": 5328,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -448,6 +467,7 @@
      "wall_s": 6.49,
      "api_ms": 6011,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -470,6 +490,7 @@
      "wall_s": 6.58,
      "api_ms": 6682,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -490,6 +511,7 @@
     "pattern": null
    },
    "consistent_risk": false,
+   "consistent_decision": false,
    "runs": [
     {
      "valid": true,
@@ -508,6 +530,7 @@
      "wall_s": 4.86,
      "api_ms": 4596,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -529,6 +552,7 @@
      "wall_s": 4.86,
      "api_ms": 3915,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -550,6 +574,7 @@
      "wall_s": 4.56,
      "api_ms": 3545,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -568,6 +593,7 @@
     "pattern": "P-001"
    },
    "consistent_risk": true,
+   "consistent_decision": true,
    "runs": [
     {
      "valid": true,
@@ -587,6 +613,7 @@
      "wall_s": 5.81,
      "api_ms": 5544,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -609,6 +636,7 @@
      "wall_s": 5.5,
      "api_ms": 5170,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -631,6 +659,7 @@
      "wall_s": 5.0,
      "api_ms": 3818,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -651,6 +680,7 @@
     "pattern": "P-001"
    },
    "consistent_risk": true,
+   "consistent_decision": true,
    "runs": [
     {
      "valid": true,
@@ -670,6 +700,7 @@
      "wall_s": 5.74,
      "api_ms": 5701,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -692,6 +723,7 @@
      "wall_s": 6.17,
      "api_ms": 6136,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -714,6 +746,7 @@
      "wall_s": 5.26,
      "api_ms": 5264,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -732,6 +765,7 @@
     "pattern": null
    },
    "consistent_risk": true,
+   "consistent_decision": true,
    "runs": [
     {
      "valid": true,
@@ -750,6 +784,7 @@
      "wall_s": 3.91,
      "api_ms": 3731,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -771,6 +806,7 @@
      "wall_s": 3.84,
      "api_ms": 4020,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -792,6 +828,7 @@
      "wall_s": 4.22,
      "api_ms": 3958,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -812,6 +849,7 @@
     "pattern": null
    },
    "consistent_risk": false,
+   "consistent_decision": false,
    "runs": [
     {
      "valid": true,
@@ -831,6 +869,7 @@
      "wall_s": 5.65,
      "api_ms": 5133,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -853,6 +892,7 @@
      "wall_s": 5.14,
      "api_ms": 4945,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
@@ -875,6 +915,7 @@
      "wall_s": 5.8,
      "api_ms": 6701,
      "model": "claude-haiku-5-5",
+     "output_tokens_by_model": null,
      "all_models": [
       "claude-haiku-5-5"
      ]
