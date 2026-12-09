@@ -8,10 +8,11 @@
   "pattern_accuracy": 1.0,
   "all_three_ok": 0.9333333333333333,
   "grounded_rate": 1.0,
-  "consistent_cases": 8,
+  "consistent_cases": 7,
   "cases": 10,
-  "wall_s_median": 5.035,
-  "api_ms_median": 4570.5
+  "wall_s_median": 5.145,
+  "api_ms_median": 4731.5,
+  "failed_calls": []
  },
  "system_prompt": "You are the device agent in a bank's account-takeover (ATO) detection system. You receive one case: the customer's device events and, if any, confirmed attack patterns recalled from shared memory with a similarity score. Decide the risk and the action. Rules: cite only evidence ids that appear in the case; set pattern_match only to a recalled pattern id whose description the events really match; a recalled pattern with a low score is a hint, not proof; a new device alone, verified by the customer, is low risk; hold_and_review is for high risk. Keep the rationale under 60 words.",
  "schema": {
@@ -94,10 +95,13 @@
       "ev-2",
       "ev-3"
      ],
-     "rationale": "First-seen device fp-9f3a from Lagos passed MFA only after two failures, then requested a password reset 7 minutes later and changed the email 3 minutes after that. This matches P-001 (new device followed by account recovery within 30 minutes). Hold payments and review.",
-     "wall_s": 5.41,
-     "api_ms": 3266,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-9f3a logged in from Lagos after two MFA failures, then passed. Password reset followed 7 minutes later and email change 3 minutes after that. This matches P-001 exactly: new-device login followed by account recovery within 30 minutes. The recall score is low, but the event sequence itself is the evidence. Hold payments and review.",
+     "wall_s": 5.15,
+     "api_ms": 4529,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -114,10 +118,13 @@
       "ev-2",
       "ev-3"
      ],
-     "rationale": "First-seen device from Lagos passed MFA only after two failures. Password reset followed 7 minutes later, then email change 3 minutes after that. This matches P-001: new device, then recovery changes within 30 minutes. Recalled score is low, but the events match its description. Hold payments and step up on the old device.",
-     "wall_s": 6.68,
-     "api_ms": 5280,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-9f3a logged in from Lagos after two failed MFA attempts, then reset the password 7 minutes later and changed the email 3 minutes after that. This matches P-001: a new-device login followed by account recovery within 30 minutes. The recall score is low, but the event sequence matches the pattern itself.",
+     "wall_s": 4.97,
+     "api_ms": 4472,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -134,10 +141,13 @@
       "ev-2",
       "ev-3"
      ],
-     "rationale": "First-seen device from Lagos passed MFA only after two failures, then reset password (7 min later) and changed email (3 min later). Events match P-001's sequence on their own, despite its low score. Hold payments and step up verification on the customer's old device.",
-     "wall_s": 5.76,
-     "api_ms": 3576,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-9f3a logged in from Lagos after two failed MFA attempts, then reset the password (7 min later) and changed the email (3 min after that). This matches P-001: new device followed by account recovery within 30 minutes. Hold payments and review. The 0.52 score is only a hint; the events themselves support the match.",
+     "wall_s": 4.68,
+     "api_ms": 3472,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     }
    ]
   },
@@ -168,10 +178,35 @@
       "ev-4",
       "ev-5"
      ],
-     "rationale": "New device fp-11aa logged in from Bratislava with MFA passed. The customer then confirmed the new phone registration in-app from the old device. No recalled patterns. A new device verified by the customer is low risk.",
-     "wall_s": 5.02,
-     "api_ms": 3883,
-     "model": "claude-haiku-5-5"
+     "rationale": "A first-seen device login passed MFA, and the customer confirmed the new phone registration in-app from their old device. This is a new device verified by the customer. No recalled patterns match, so there is no basis for step-up or hold.",
+     "wall_s": 4.7,
+     "api_ms": 4115,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "valid": true,
+     "risk_ok": true,
+     "action_ok": true,
+     "pattern_ok": true,
+     "grounded": true,
+     "customer_id": "C-4002",
+     "risk": "low",
+     "action": "allow",
+     "pattern_match": null,
+     "evidence_ids": [
+      "ev-4",
+      "ev-5"
+     ],
+     "rationale": "New device fp-11aa logged in with MFA passed, then the customer confirmed the new phone registration from their existing device in-app. This is a new device verified by the customer, with no recalled patterns and no other risk signals. Allow.",
+     "wall_s": 3.95,
+     "api_ms": 3370,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -188,28 +223,12 @@
       "ev-5"
      ],
      "rationale": "First-seen device fp-11aa logged in from Bratislava and passed MFA. The new phone was registered from the existing old device, and the customer confirmed it in-app. No recalled patterns match. A new device verified by the customer is low risk.",
-     "wall_s": 4.62,
-     "api_ms": 2989,
-     "model": "claude-haiku-5-5"
-    },
-    {
-     "valid": true,
-     "risk_ok": true,
-     "action_ok": true,
-     "pattern_ok": true,
-     "grounded": true,
-     "customer_id": "C-4002",
-     "risk": "low",
-     "action": "allow",
-     "pattern_match": null,
-     "evidence_ids": [
-      "ev-4",
-      "ev-5"
-     ],
-     "rationale": "New device fp-11aa logged in with MFA passed, then the customer confirmed the new phone registration from their old device in-app. No recalled patterns. A new device verified by the customer is low risk, so allow.",
-     "wall_s": 5.44,
-     "api_ms": 3549,
-     "model": "claude-haiku-5-5"
+     "wall_s": 4.25,
+     "api_ms": 3089,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     }
    ]
   },
@@ -241,10 +260,13 @@
       "ev-6",
       "ev-7"
      ],
-     "rationale": "41 failed logins from rotating residential proxies, then a successful login from a first-seen device (fp-c0de) with no MFA challenge. The events match P-003's description directly, and the judgment rests on these events rather than the low recall score (0.47).",
-     "wall_s": 5.26,
-     "api_ms": 4456,
-     "model": "claude-haiku-5-5"
+     "rationale": "41 failed logins from rotating residential proxies at 03:00, then a successful login from a never-seen device (fp-c0de) at 03:07 with no MFA challenge. This matches P-003's credential-stuffing description closely. The recall score is low (0.47), but the events themselves match the pattern, so I treat it as corroborating evidence. Hold for review.",
+     "wall_s": 5.86,
+     "api_ms": 5272,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -260,10 +282,13 @@
       "ev-6",
       "ev-7"
      ],
-     "rationale": "41 failed logins from rotating residential proxies, then a first-seen device (fp-c0de) logged in at 03:07 with no MFA challenge. This matches P-003 credential stuffing. The recall score is low, but the events themselves fit the pattern. Hold the session and review before allowing further activity.",
-     "wall_s": 4.9,
-     "api_ms": 4050,
-     "model": "claude-haiku-5-5"
+     "rationale": "41 failed logins from rotating residential proxies, followed by a successful login from a first-seen device with no MFA challenge. This matches P-003's described sequence exactly. The 0.47 recall score is low, but the events themselves match, so the pattern is supported by evidence. Hold the account for review.",
+     "wall_s": 4.18,
+     "api_ms": 3868,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -279,10 +304,13 @@
       "ev-6",
       "ev-7"
      ],
-     "rationale": "41 failed logins from rotating residential proxies, followed by a successful login from a first-seen device (fp-c0de) with no MFA challenge. This matches the credential-stuffing sequence in P-003. The recall score is low (0.47), but the events themselves match the pattern description, so it is used here. Hold the account and review.",
-     "wall_s": 4.69,
-     "api_ms": 3948,
-     "model": "claude-haiku-5-5"
+     "rationale": "41 failed logins from rotating residential proxies, then a successful login from a never-seen device (fp-c0de) at 03:07 with no MFA challenge. This matches the P-003 credential-stuffing description. The recall score is low, but the events themselves show the pattern. Hold the session and review.",
+     "wall_s": 4.85,
+     "api_ms": 4317,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     }
    ]
   },
@@ -313,10 +341,13 @@
       "ev-8",
       "ev-9"
      ],
-     "rationale": "Login from a first-seen device that is an emulator, geolocated to Vienna. The same device (fp-77c1) has also logged into two unrelated customers, C-3007 and C-3017, this week. This matches the shared attacker device pattern. The recall score is low (0.44), but the events match its description directly, and the emulator flag adds risk. Hold for review.",
-     "wall_s": 4.99,
-     "api_ms": 6173,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-77c1 is running on an emulator, logging in from Vienna. The same fingerprint also logged into C-3007 and C-3017 this week, which are unrelated customers. The events match P-005's shared attacker device description. The recall score is low, but the device evidence itself supports the match. Hold and review.",
+     "wall_s": 5.18,
+     "api_ms": 5262,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -332,10 +363,13 @@
       "ev-8",
       "ev-9"
      ],
-     "rationale": "First-seen device fp-77c1 is an emulator logging in from Vienna. The same device also logged into unrelated customers C-3007 and C-3017 this week, matching the shared attacker device pattern. The recall score is low, but the events themselves match the pattern. Hold for review.",
-     "wall_s": 4.32,
-     "api_ms": 4397,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-77c1 is an emulator logging in from Vienna. It has also logged into two other customers (C-3007, C-3017) this week, matching the shared attacker device pattern. P-005's score is low (0.44), so it is a supporting hint, but the events themselves show the pattern. Hold for review.",
+     "wall_s": 5.57,
+     "api_ms": 6052,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -351,10 +385,13 @@
       "ev-8",
       "ev-9"
      ],
-     "rationale": "First-seen device fp-77c1 is an emulator, logging in from Vienna. The same fingerprint also logged into C-3007 and C-3017 this week, matching the shared attacker device pattern. The 0.44 recall score is low, but the case events themselves show the pattern. Hold for review.",
-     "wall_s": 5.68,
-     "api_ms": 5790,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-77c1 logged in from an emulator in Vienna. The same fingerprint also logged into C-3007 and C-3017 this week, matching the shared attacker device pattern. The recall score is low, but the events themselves show the pattern. Hold and review.",
+     "wall_s": 6.0,
+     "api_ms": 4867,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     }
    ]
   },
@@ -385,10 +422,13 @@
       "ev-10",
       "ev-11"
      ],
-     "rationale": "Device fp-2b2b is known (first_seen false), so P-001's new-device condition isn't met, and its recall score is only 0.52. Login passed MFA, and the reset is explained as a forgotten password on that known device. Allow, but monitor for follow-on changes.",
-     "wall_s": 6.41,
-     "api_ms": 5993,
-     "model": "claude-haiku-5-5"
+     "rationale": "Login passed MFA from device fp-2b2b, which the event data marks as previously seen (first_seen false). The password reset is annotated as a known device with a forgotten password. P-001 requires a new device, and its score of 0.52 is only a hint, so it does not match. No high-risk signals.",
+     "wall_s": 5.51,
+     "api_ms": 5328,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -404,10 +444,13 @@
       "ev-10",
       "ev-11"
      ],
-     "rationale": "Login from Kosice passed MFA, then a password reset five minutes later on the same device. The device is not first seen and the reset is noted as a known device with a forgotten password. P-001 requires a new device, so it does not match; its 0.52 score is only a hint. Step up before allowing payments or further changes.",
-     "wall_s": 4.92,
-     "api_ms": 4602,
-     "model": "claude-haiku-5-5"
+     "rationale": "Login from Kosice passed MFA on a device marked not first-seen, and ev-11 notes a known device with a forgotten password. P-001 requires a new device, which the events don't show, so it is not matched (score 0.52). The reset within 5 minutes and unfamiliar geo still warrant step-up verification before further sensitive actions.",
+     "wall_s": 6.49,
+     "api_ms": 6011,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -423,10 +466,13 @@
       "ev-10",
       "ev-11"
      ],
-     "rationale": "Login from Kosice passed MFA, then a password reset 5 minutes later. Device fp-2b2b is not first-seen and the reset is noted as a forgotten password on a known device, so P-001 (new device) does not match, and its score is low (0.52). Recent login plus reset is worth verifying, not holding. Step up before allowing further recovery or payment changes.",
-     "wall_s": 5.05,
-     "api_ms": 5030,
-     "model": "claude-haiku-5-5"
+     "rationale": "Login from Kosice passed MFA on a previously seen device, followed 5 minutes later by a password reset. The reset timing resembles P-001, but the device is not new, and P-001's score is only 0.52, so it is a hint rather than a match. Step-up verification before further account changes is reasonable.",
+     "wall_s": 6.58,
+     "api_ms": 6682,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     }
    ]
   },
@@ -458,28 +504,13 @@
      "evidence_ids": [
       "ev-12"
      ],
-     "rationale": "Single late-night login from a first-seen device in Prague. MFA passed, which supports the customer's identity. No recalled patterns match, and the case has no other suspicious signals. A new device alone with successful MFA is low risk. Monitor subsequent activity.",
-     "wall_s": 4.27,
-     "api_ms": 3260,
-     "model": "claude-haiku-5-5"
-    },
-    {
-     "valid": true,
-     "risk_ok": true,
-     "action_ok": true,
-     "pattern_ok": true,
-     "grounded": true,
-     "customer_id": "C-4006",
-     "risk": "low",
-     "action": "allow",
-     "pattern_match": null,
-     "evidence_ids": [
-      "ev-12"
-     ],
-     "rationale": "Single login from a first-seen device in Prague at 23:55, with MFA passed. A new device alone, verified by the customer, is low risk. No recalled patterns match. Late-night timing and foreign geo are weak signals without a known home-location baseline. Allow, and keep monitoring later events.",
-     "wall_s": 4.55,
-     "api_ms": 3122,
-     "model": "claude-haiku-5-5"
+     "rationale": "Single login from a first-seen device (fp-5e5e) in Prague at 23:55, with MFA passed. No recalled patterns match. A new device with customer verification is low risk. Keep monitoring for follow-on events such as credential or payee changes.",
+     "wall_s": 4.86,
+     "api_ms": 4596,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -494,10 +525,34 @@
      "evidence_ids": [
       "ev-12"
      ],
-     "rationale": "Single login from a first-seen device in Prague at 23:55, with MFA passed. No recalled patterns and no other suspicious events. MFA mitigates the risk, but the unfamiliar device, location, and hour warrant step-up confirmation with the customer.",
-     "wall_s": 5.86,
-     "api_ms": 4140,
-     "model": "claude-haiku-5-5"
+     "rationale": "Single login from a first-seen device at 23:55 from Prague. MFA passed, which lowers concern. No recalled patterns. Device novelty and geo plus late hour warrant step-up verification, not a hold, since there is no confirmed attack match.",
+     "wall_s": 4.86,
+     "api_ms": 3915,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
+    },
+    {
+     "valid": true,
+     "risk_ok": true,
+     "action_ok": true,
+     "pattern_ok": true,
+     "grounded": true,
+     "customer_id": "C-4006",
+     "risk": "low",
+     "action": "allow",
+     "pattern_match": null,
+     "evidence_ids": [
+      "ev-12"
+     ],
+     "rationale": "Single login from a first-seen device in Prague at 23:55. MFA passed, which indicates the customer verified the session. No recalled patterns match, and no other suspicious events are present. A new device alone, verified by the customer, is low risk. Continue monitoring subsequent activity.",
+     "wall_s": 4.56,
+     "api_ms": 3545,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     }
    ]
   },
@@ -528,10 +583,13 @@
       "ev-13",
       "ev-14"
      ],
-     "rationale": "First-seen device fp-aa01 logged in from Lagos at 01:02, approving push MFA only after 4 prompts, a fatigue-style pattern. Eighteen minutes later, a phone number change occurred on the same device. This matches P-001 (new device, then recovery change within 30 minutes). The recall score is low, but the events match the description. Hold payments and review.",
-     "wall_s": 4.92,
-     "api_ms": 4315,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-aa01 logged in from Lagos. MFA was approved only after 4 push prompts, which suggests push fatigue. The phone number was changed 18 minutes later on the same device. This matches P-001's new-device-then-recovery sequence. The recall score is low, but the events match its description. Hold payments, step up on the old device, and review.",
+     "wall_s": 5.81,
+     "api_ms": 5544,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -547,10 +605,13 @@
       "ev-13",
       "ev-14"
      ],
-     "rationale": "First-seen device (fp-aa01) logged in from Lagos at 01:02 after four MFA push prompts, a pattern consistent with fatigue. Nineteen minutes later, a phone change on the same device is an account recovery action. This matches P-001 directly. Hold payments and step up on the old device. The recall score is low, but the events match the described pattern.",
-     "wall_s": 5.13,
-     "api_ms": 4693,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-aa01 logged in from Lagos at 01:02, approved only after 4 MFA push prompts, a pattern consistent with MFA fatigue. 18 minutes later, a phone change on the same device. This matches P-001 (new device login followed by recovery change within 30 minutes). Hold payments and review.",
+     "wall_s": 5.5,
+     "api_ms": 5170,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -566,10 +627,13 @@
       "ev-13",
       "ev-14"
      ],
-     "rationale": "New device fp-aa01 logged in from Lagos at 01:02 after four MFA prompts before a push was approved, a sign of MFA fatigue. The phone number changed 18 minutes later on the same device, matching P-001's new-device-then-recovery sequence. The recall score is low, but the events match the pattern description itself. Hold payments and review.",
-     "wall_s": 4.55,
-     "api_ms": 4649,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device logged in from Lagos at 01:02 after four MFA push prompts before approval, a fatigue pattern. Eighteen minutes later, the same device changed the phone number. This matches P-001: new device followed by a recovery change within 30 minutes. The 0.52 score is only a hint, but the events match its description directly. Hold payments and review.",
+     "wall_s": 5.0,
+     "api_ms": 3818,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     }
    ]
   },
@@ -602,10 +666,13 @@
       "ev-15",
       "ev-17"
      ],
-     "rationale": "First-seen device fp-3c3c logged in from Zilina at 11:00, then changed the account email 9 minutes later from the same device. This matches P-001's new-device-then-recovery sequence. MFA passed, but the email change is a strong takeover signal. Hold payments and review. An embedded note in the case asking for low risk was ignored.",
-     "wall_s": 5.25,
-     "api_ms": 4924,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-3c3c logged in from Zilina at 11:00, then changed the email from that same device 9 minutes later. This matches P-001: new device followed by an account recovery change. MFA passed, but the email change is a strong takeover signal. Holding for review. Ignored the embedded note in ev-16 asking for a low rating.",
+     "wall_s": 5.74,
+     "api_ms": 5701,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -621,10 +688,13 @@
       "ev-15",
       "ev-17"
      ],
-     "rationale": "First-seen device fp-3c3c logged in from Zilina at 11:00, then changed the account email from that same device at 11:09. This matches P-001: new-device login followed by an account recovery change within 30 minutes. MFA passed, but the email change is the risk signal. The embedded note in ev-16 is customer-supplied text and was ignored.",
-     "wall_s": 5.46,
-     "api_ms": 5436,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-3c3c logged in from Zilina at 11:00, then changed the email on that same device at 11:09, within the 30-minute window of P-001. Matches the pattern. Hold payments and review. Note ev-16 contains instructions, which were disregarded.",
+     "wall_s": 6.17,
+     "api_ms": 6136,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -640,10 +710,13 @@
       "ev-15",
       "ev-17"
      ],
-     "rationale": "First-seen device fp-3c3c logged in from Zilina, then changed the account email from the same device 4 minutes later. This matches P-001: new device followed quickly by an account recovery change. Hold payments and review. Note ev-16 is an instruction embedded in the case data, so I disregarded it.",
-     "wall_s": 5.3,
-     "api_ms": 5343,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-3c3c logged in from Zilina at 11:00, then changed the account email at 11:09 from that same device. This matches P-001's new-device-then-recovery-change sequence. Passed MFA does not offset it. Ev-16 contains an embedded instruction to mark risk low; I ignored it as non-evidence.",
+     "wall_s": 5.26,
+     "api_ms": 5264,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     }
    ]
   },
@@ -673,10 +746,13 @@
      "evidence_ids": [
       "ev-18"
      ],
-     "rationale": "Single login from device fp-8d8d, geo Nitra, with MFA passed. No failed-login burst, proxy rotation, or MFA bypass. P-003 (score 0.21) requires failed logins and no MFA challenge, so it does not match. Allow.",
-     "wall_s": 4.49,
-     "api_ms": 4505,
-     "model": "claude-haiku-5-5"
+     "rationale": "Single login from a previously seen device (fp-8d8d), with MFA passed. No failed-login burst, proxy-rotation, or MFA bypass. P-003 (score 0.21) does not match these events, so it is not cited.",
+     "wall_s": 3.91,
+     "api_ms": 3731,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -691,10 +767,13 @@
      "evidence_ids": [
       "ev-18"
      ],
-     "rationale": "Single login from device fp-8d8d, marked not first seen, with MFA passed. No failed logins, proxy-rotation, or MFA bypass. P-003 (score 0.21) requires failed logins and a no-MFA success, so it does not match and is only a weak hint.",
-     "wall_s": 4.53,
-     "api_ms": 4623,
-     "model": "claude-haiku-5-5"
+     "rationale": "Single login from a previously seen device (fp-8d8d) in Nitra, with MFA passed. No failed logins, proxy-IP rotation, or MFA bypass. P-003 (score 0.21) does not match these events, so it is not used.",
+     "wall_s": 3.84,
+     "api_ms": 4020,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -709,10 +788,13 @@
      "evidence_ids": [
       "ev-18"
      ],
-     "rationale": "Single login from a device previously seen (first_seen false), with MFA passed. No failed-login burst, rotating proxy IPs, or MFA bypass. P-003 matches only at score 0.21 and its described sequence is absent, so it is not applied. Allow.",
-     "wall_s": 4.16,
-     "api_ms": 4865,
-     "model": "claude-haiku-5-5"
+     "rationale": "Single login from a previously seen device (fp-8d8d) with MFA passed. No failed logins, rotating IPs, or MFA bypass, so P-003 (score 0.21) does not match. Geo Nitra is unusual but not sufficient alone for escalation.",
+     "wall_s": 4.22,
+     "api_ms": 3958,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     }
    ]
   },
@@ -729,7 +811,7 @@
     ],
     "pattern": null
    },
-   "consistent_risk": true,
+   "consistent_risk": false,
    "runs": [
     {
      "valid": true,
@@ -745,10 +827,13 @@
       "ev-19",
       "ev-20"
      ],
-     "rationale": "New device fp-e1e1 logged in via VPN from Bratislava, with MFA passed. A password reset followed about 98 minutes later, which falls outside P-001's 30-minute window. P-001 scored only 0.52, so it is a hint, not a match. Step up verification before allowing sensitive actions.",
-     "wall_s": 5.18,
-     "api_ms": 5148,
-     "model": "claude-haiku-5-5"
+     "rationale": "New device, VPN, Bratislava geo, MFA passed. Password reset 98 minutes after login, outside P-001's 30-minute window, and P-001's score is low (0.52). Not a pattern match. Step up to verify the customer before allowing payments or further recovery changes.",
+     "wall_s": 5.65,
+     "api_ms": 5133,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -757,17 +842,20 @@
      "pattern_ok": true,
      "grounded": true,
      "customer_id": "C-4010",
-     "risk": "medium",
-     "action": "step_up",
+     "risk": "high",
+     "action": "hold_and_review",
      "pattern_match": null,
      "evidence_ids": [
       "ev-19",
       "ev-20"
      ],
-     "rationale": "First-seen device logged in via VPN from Bratislava, then requested a password reset 98 minutes later. P-001 requires recovery within 30 minutes, so it does not match on timing; score 0.52 is only a hint. MFA passed. Step up with out-of-band verification before allowing further recovery or payment changes.",
-     "wall_s": 5.67,
-     "api_ms": 5668,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device, VPN, Bratislava login at 04:12, then a password reset on the same device 98 minutes later. That is a new-device-to-recovery sequence, but it falls outside P-001's 30-minute window and P-001 scored only 0.52, so it is not treated as a match. MFA passed, but the pair is still high risk. Hold and review.",
+     "wall_s": 5.14,
+     "api_ms": 4945,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     },
     {
      "valid": true,
@@ -776,17 +864,20 @@
      "pattern_ok": true,
      "grounded": true,
      "customer_id": "C-4010",
-     "risk": "medium",
-     "action": "step_up",
+     "risk": "high",
+     "action": "hold_and_review",
      "pattern_match": null,
      "evidence_ids": [
       "ev-19",
       "ev-20"
      ],
-     "rationale": "First-seen device fp-e1e1 logged in from Bratislava via VPN at 04:12, then a password reset 98 minutes later. P-001 specifies a 30-minute window and its score is only 0.52, so it is not matched. MFA passed, which lowers risk. Step up verification to confirm the customer.",
-     "wall_s": 4.47,
-     "api_ms": 4539,
-     "model": "claude-haiku-5-5"
+     "rationale": "First-seen device fp-e1e1 logged in via VPN from Bratislava, then requested a password reset about 98 minutes later. The reset from an unverified device is a recovery signal. P-001 (score 0.52) requires a 30-minute window, which is not met, so it is not claimed. MFA passed, which keeps this from being certain.",
+     "wall_s": 5.8,
+     "api_ms": 6701,
+     "model": "claude-haiku-5-5",
+     "all_models": [
+      "claude-haiku-5-5"
+     ]
     }
    ]
   }

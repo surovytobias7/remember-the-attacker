@@ -155,11 +155,15 @@ async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
                                             "page_size": 100})
         # memory_get_all lists the whole datapack as {"memories": [{"data", "conversation_id", ...}]}
         # without metadata, and with conversation ids in dashed form; match on conversation + text.
-        rows = (r.get("memories") or r.get("results") or []) if isinstance(r, dict) else []
-        for row in rows:
+        # Abort on any unexpected shape: an incomplete scan would make us rewrite stored fixtures.
+        # The datapack must stay quiet while this runs (pages are newest-first and shift on writes).
+        if not (isinstance(r, dict) and isinstance(r.get("memories"), list)
+                and isinstance(r.get("total_pages"), int) and r["total_pages"] >= 1):
+            raise SystemExit(f"Unexpected memory_get_all response on page {page}; not writing anything.")
+        for row in r["memories"]:
             if str(row.get("conversation_id", "")).replace("-", "") == cid.replace("-", ""):
                 stored.add(row.get("data") or row.get("memory"))
-        if page >= (r.get("total_pages") or 1):
+        if page >= r["total_pages"]:
             break
         page += 1
     todo = [x for x in corpus if x[2] not in stored]
@@ -201,7 +205,10 @@ async def main():
         for qi, (kind, q, expected) in enumerate(QUERIES):
             ms = await m.call("memory_search", {"query": q, "conversation_id": cid, "datapack_id": dp,
                                                 "agent_id": "case_agent", "limit": 5})
-            rows = ms.get("results", []) if isinstance(ms, dict) else []
+            if not (isinstance(ms, dict) and isinstance(ms.get("results"), list)):
+                raise SystemExit(f"memory_search returned no results list for {q!r}; refusing to record it "
+                                 "as an empty result.")
+            rows = ms["results"]
             ranked = [{"customer": label(r)[0], "kind": label(r)[1], "planted": label(r)[2],
                        "score": round(r.get("score") or 0, 3),
                        "raw": round(r.get("raw_similarity_score") or 0, 3),

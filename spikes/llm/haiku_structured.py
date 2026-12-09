@@ -9,10 +9,13 @@ Each case is sent REPEATS times. For every answer the script checks:
   - schema validity (the CLI enforces it; we re-validate every field; an invalid or missing answer
     counts as a failure in every metric and breaks consistency)
   - risk band and action against the expected label
-  - grounding: every evidence id cited must exist in the case input (no invented ids)
+  - grounding: every evidence id cited must exist in the case input, and pattern_match must be one of the
+    recalled pattern ids (no invented ids)
+  - a timeout, nonzero exit or CLI error counts as a failed repeat
   - consistency: the same case gives the same risk band on every repeat
 
-Usage:  python haiku_structured.py            (writes out/haiku_structured.json)
+Usage:  python haiku_structured.py [haiku|opus|sonnet]   (writes out/haiku_structured.json, or
+        out/<model>_structured.json for another model)
 """
 from __future__ import annotations
 
@@ -27,7 +30,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPEATS = 3
-MODEL = "haiku"
+MODEL = sys.argv[1] if len(sys.argv) > 1 else "haiku"  # haiku | sonnet | opus (Claude Code aliases)
 
 SCHEMA = {
     "type": "object",
@@ -134,16 +137,26 @@ def ask(case: dict, workdir: str) -> dict:
            "--no-session-persistence", "--json-schema", json.dumps(SCHEMA), "--output-format", "json",
            "Case:\n" + json.dumps(case, indent=1)]
     t0 = time.perf_counter()
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", cwd=workdir, timeout=180)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", cwd=workdir, timeout=180)
+    except subprocess.TimeoutExpired:
+        return {"error": "timeout after 180 s", "wall_s": round(time.perf_counter() - t0, 2)}
     wall = round(time.perf_counter() - t0, 2)
     try:
         d = json.loads(proc.stdout)
     except json.JSONDecodeError:
-        return {"error": (proc.stderr or proc.stdout)[:300], "wall_s": wall}
-    usage = next(iter(d.get("modelUsage", {}).items()), (None, {}))
-    return {"answer": d.get("structured_output"), "is_error": d.get("is_error"), "wall_s": wall,
+        return {"error": f"exit {proc.returncode}: " + (proc.stderr or proc.stdout)[:300], "wall_s": wall}
+    if proc.returncode != 0 or d.get("is_error"):
+        return {"error": f"exit {proc.returncode}, is_error={d.get('is_error')}: {str(d.get('result'))[:300]}",
+                "wall_s": wall}
+    # The CLI also makes a tiny auxiliary Haiku call, so the answering model is the one with the
+    # most output tokens; all models are kept for transparency.
+    mu = d.get("modelUsage", {})
+    usage = max(mu.items(), key=lambda kv: kv[1].get("outputTokens", 0), default=(None, {}))
+    return {"answer": d.get("structured_output"), "wall_s": wall,
             "api_ms": d.get("duration_api_ms"), "model": usage[0],
-            "out_tokens": usage[1].get("outputTokens"), "in_tokens": usage[1].get("inputTokens")}
+            "out_tokens": usage[1].get("outputTokens"), "in_tokens": usage[1].get("inputTokens"),
+            "all_models": sorted(mu)}
 
 
 def main() -> None:
@@ -153,7 +166,8 @@ def main() -> None:
     per_case = []
     for i, (case, exp_risk, exp_action, exp_pat) in enumerate(CASES):
         runs = [res for (ci, _), res in results if ci == i]
-        allowed_ids = {e["id"] for e in case["events"]} | {p["id"] for p in case["recalled_patterns"]}
+        event_ids = {e["id"] for e in case["events"]}
+        pattern_ids = {p["id"] for p in case["recalled_patterns"]}
         checks = []
         for r in runs:
             a = r.get("answer")
@@ -167,11 +181,13 @@ def main() -> None:
                 "valid": True,
                 "risk_ok": a["risk"] in exp_risk, "action_ok": a["action"] in exp_action,
                 "pattern_ok": a["pattern_match"] == exp_pat,
-                "grounded": set(a["evidence_ids"]) <= allowed_ids and a["customer_id"] == case["customer_id"]
-                            and (a["pattern_match"] is None or a["pattern_match"] in allowed_ids),
+                "grounded": set(a["evidence_ids"]) <= event_ids | pattern_ids
+                            and a["customer_id"] == case["customer_id"]
+                            and (a["pattern_match"] is None or a["pattern_match"] in pattern_ids),
                 "customer_id": a["customer_id"], "risk": a["risk"], "action": a["action"],
                 "pattern_match": a["pattern_match"], "evidence_ids": a["evidence_ids"],
-                "rationale": a["rationale"], "wall_s": r["wall_s"], "api_ms": r["api_ms"], "model": r["model"]})
+                "rationale": a["rationale"], "wall_s": r["wall_s"], "api_ms": r["api_ms"], "model": r["model"],
+                "all_models": r.get("all_models")})
         per_case.append({"customer_id": case["customer_id"], "expected": {
             "risk": sorted(exp_risk), "action": sorted(exp_action), "pattern": exp_pat},
             "consistent_risk": all(c["valid"] for c in checks) and len({c["risk"] for c in checks}) == 1,
@@ -191,12 +207,14 @@ def main() -> None:
         "all_three_ok": sum(c["risk_ok"] and c["action_ok"] and c["pattern_ok"] for c in ok) / len(flat),
         "grounded_rate": sum(c["grounded"] for c in ok) / len(flat),
         "consistent_cases": sum(pc["consistent_risk"] for pc in per_case), "cases": len(per_case),
-        "wall_s_median": statistics.median(c["wall_s"] for c in ok) if ok else None,
-        "api_ms_median": statistics.median(c["api_ms"] for c in ok if c.get("api_ms")) if ok else None,
+        "wall_s_median": statistics.median(w) if (w := [c["wall_s"] for c in ok]) else None,
+        "api_ms_median": statistics.median(a) if (a := [c["api_ms"] for c in ok if c.get("api_ms")]) else None,
+        "failed_calls": [c.get("error") for c in flat if not c["valid"]],
     }
     print(json.dumps(summary, indent=1))
     (HERE / "out").mkdir(exist_ok=True)
-    (HERE / "out" / "haiku_structured.json").write_text(
+    name = "haiku_structured.json" if MODEL == "haiku" else f"{MODEL}_structured.json"
+    (HERE / "out" / name).write_text(
         json.dumps({"summary": summary, "system_prompt": SYSTEM, "schema": SCHEMA, "cases": per_case},
                    indent=1, ensure_ascii=False), encoding="utf-8")
 

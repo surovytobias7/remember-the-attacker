@@ -9,7 +9,7 @@ Background research for the ContextCon Challenge 3 entry.
   - `agent_memory_landscape.md`: other agent-memory systems and research
   - `ato_fraud_domain.md`: account takeover attacks, vendors, datasets, evaluation, synthetic data spec
   - `architecture_build_plan.md`: stack, sub-problems, schedule
-  - `research_phase_2.md`: gaps closed before the build (ranking under noise, AMP features, Haiku structured output, fact checks)
+  - `research_phase_2.md`: gaps closed before the build (ranking under noise, AMP features, structured output with Haiku and Opus, fact checks)
 - **Test scripts** for the hands-on experiments: [`spikes/meko/`](../../spikes/meko/README.md) and [`spikes/llm/`](../../spikes/llm/haiku_structured.py)
 
 Hands-on results take precedence over documentation where the two disagree.

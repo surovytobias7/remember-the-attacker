@@ -67,5 +67,5 @@ Note: Meko returns many tool errors inside a normal result (`{"result": "{\"erro
 On Windows the MCP client may print an `asyncgen ... cancel scope` traceback when a session closes.
 It comes from the `mcp` library's shutdown and does not affect the results.
 
-The Haiku structured-output spike lives in [`../llm/haiku_structured.py`](../llm/haiku_structured.py). It runs through the local
-Claude Code CLI (`claude -p --model haiku`), so it uses no Meko quota and needs no Anthropic API key.
+The structured-output spike (Haiku and Opus; pass the model as an argument) lives in [`../llm/haiku_structured.py`](../llm/haiku_structured.py). It runs through the local
+Claude Code CLI (`claude -p --model haiku|opus`), so it uses no Meko quota and needs no Anthropic API key.
