@@ -361,8 +361,8 @@ async def recreate_endpoint() -> None:
                                  f"{len(writers)} read_write endpoint(s) are listed, none verified as the new "
                                  "endpoint for this IP (an address, not a retired compute, and a matching "
                                  "id or a listed allow-list for this IP). No endpoint settings were saved. "
-                                 + ("Rerun --recreate-endpoint in a few minutes: it keeps the new endpoint "
-                                    "while it starts and adopts it once its address is listed." if listed else
+                                 + ("Rerun --recreate-endpoint in a few minutes from the same public IP: it keeps "
+                                    "the new endpoint while it starts and adopts it once its address is listed." if listed else
                                     "Check the endpoint in the AMP console before rerunning: a rerun would "
                                     "delete it and create another."))
             writer = writers[0]
