@@ -1,9 +1,10 @@
-"""Haiku structured-output spike for the device agent (research phase 2, step 5 of the plan).
+"""Structured-output spike for the device agent (research phase 2, step 5 of the plan): Haiku vs Opus.
 
-Runs Claude Haiku through the local Claude Code CLI (`claude -p --model haiku --json-schema`), so it
-uses the developer's existing Claude subscription and needs no Anthropic API key. The production app
-may call the API instead; schema enforcement is the same feature, so this measures what matters:
-does Haiku return valid, grounded, consistent decisions for ten realistic device-agent cases?
+Runs the model named on the command line (haiku, opus or sonnet) through the local Claude Code CLI
+(`claude -p --model <model> --json-schema`), so it uses the developer's existing Claude subscription
+and needs no Anthropic API key. The app does the same (decision 11: Opus through the CLI, rules-only
+fallback, no paid API). It measures whether the model returns valid, grounded, consistent decisions
+for ten realistic device-agent cases.
 
 Each case is sent REPEATS times. For every answer the script checks:
   - schema validity (the CLI enforces it; we re-validate every field; an invalid or missing answer

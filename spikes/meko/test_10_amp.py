@@ -262,17 +262,18 @@ def _verified(writer: dict, ip: str, expected_id: str | None, retired: frozenset
     listing shows an allow-list at all, it must be exactly this IP."""
     if not writer.get("address") or _compute_id(writer) in retired:
         return False
-    if "allowed_cidrs" in writer and writer["allowed_cidrs"] != [f"{ip}/32"]:
+    cidrs = writer.get("allowed_cidrs")  # a missing or null allow-list counts as "not shown"
+    if cidrs is not None and cidrs != [f"{ip}/32"]:
         return False
     if expected_id is not None:
         return _compute_id(writer) == expected_id
-    return "allowed_cidrs" in writer
+    return cidrs is not None
 
 
 def _publish_endpoint(writer: dict, ip: str) -> None:
     """Store the verified endpoint settings: the compute id first, then address, login and
     allow-listed IP in one atomic replacement, so the address never appears with stale fields."""
-    save_state(amp_compute_id=_compute_id(writer))
+    save_state(amp_compute_id=_compute_id(writer), amp_pending_compute=None)
     _write_secrets({"AMP_ADDRESS": writer["address"], "AMP_USER": writer.get("login_user") or "admin",
                     "AMP_ALLOWED_IP": ip})
 
@@ -300,11 +301,18 @@ async def recreate_endpoint() -> None:
             raise SystemExit(f"Expected at most one read_write endpoint, found {len(writers)}. The local "
                              "address was removed; resolve this in the AMP console.")
         allowed = _read_secrets().get("AMP_ALLOWED_IP")
+        pending = st.get("amp_pending_compute") if isinstance(st.get("amp_pending_compute"), dict) else {}
         if (writers and ip == allowed and isinstance(st.get("amp_compute_id"), str)
                 and _verified(writers[0], ip, st["amp_compute_id"])):
             # This exact writer was published for this IP by an earlier run: keep it and just
             # republish its settings instead of recreating it.
             out["reconciled_existing"] = True
+            writer = writers[0]
+        elif (writers and pending.get("ip") == ip and isinstance(pending.get("id"), str)
+              and _verified(writers[0], ip, pending["id"])):
+            # An earlier run created this writer for this IP but stopped before its address was
+            # listed: adopt it now instead of deleting it.
+            out["reconciled_pending"] = True
             writer = writers[0]
         else:
             _forget_endpoint()  # never leave a stale address behind, whatever happens next
@@ -322,9 +330,11 @@ async def recreate_endpoint() -> None:
                 **base, "role": "read_write", "cpu": "0.5", "memory": "4Gi",
                 "connectivity_mode": "ingress_external", "allowed_cidrs": [f"{ip}/32"]})
             out["create_seconds"] = round(time.perf_counter() - t0, 1)
-            # the create response's compute_id, when it has one, pins which listed writer is ours
-            new_id = created.get("compute_id") if isinstance(created, dict) else None
-            new_id = new_id if isinstance(new_id, str) and new_id else None
+            # the create response's id (compute_id or id; recorded AMP endpoints carry `id`), when it
+            # has one, pins which listed writer is ours; remember it so a rerun adopts, not deletes, it
+            new_id = _compute_id(created) if isinstance(created, dict) else None
+            if new_id is not None:
+                save_state(amp_pending_compute={"id": new_id, "ip": ip})
             writers = []
             for _ in range(6):  # the address can appear shortly after creation
                 writers = await _writers(m, base)
@@ -332,12 +342,19 @@ async def recreate_endpoint() -> None:
                     break
                 await asyncio.sleep(10)
             if len(writers) != 1 or not _verified(writers[0], ip, new_id, retired):
+                wrong_list = any(_compute_id(w) == new_id and w.get("allowed_cidrs") is not None
+                                 and w["allowed_cidrs"] != [f"{ip}/32"] for w in writers)
+                if wrong_list:  # the new writer shows another allow-list: a rerun must not adopt it
+                    save_state(amp_pending_compute=None)
+                    new_id = None
                 raise SystemExit(f"amp_compute_create {'returned' if created else 'failed'}, and "
                                  f"{len(writers)} read_write endpoint(s) are listed, none verified as the new "
                                  "endpoint for this IP (an address, not a retired compute, and a matching "
-                                 "compute_id or a listed allow-list for this IP). No endpoint settings were "
-                                 "saved; check the endpoint in the AMP console, or rerun --recreate-endpoint "
-                                 "(it deletes and recreates the endpoint).")
+                                 "id or a listed allow-list for this IP). No endpoint settings were saved. "
+                                 + ("Rerun --recreate-endpoint in a few minutes: it adopts the new endpoint "
+                                    "once its address is listed." if new_id else
+                                    "Check the endpoint in the AMP console before rerunning: a rerun would "
+                                    "delete it and create another."))
             writer = writers[0]
         _publish_endpoint(writer, ip)
         out["endpoint"] = _pick(writer, SAFE_ENDPOINT_KEYS)

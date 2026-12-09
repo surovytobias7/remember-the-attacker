@@ -166,8 +166,12 @@ async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
         # rewrite stored fixtures. Nothing else may write to the datapack while this runs (pages
         # are newest-first and shift on writes); a changed total or page count aborts the scan.
         if not (isinstance(r, dict) and isinstance(r.get("memories"), list)
-                and isinstance(r.get("total_pages"), int) and r["total_pages"] >= 1
-                and isinstance(r.get("total"), int)):
+                and isinstance(r.get("total_pages"), int) and isinstance(r.get("total"), int)):
+            raise SystemExit(f"Unexpected memory_get_all response on page {page}; not writing anything.")
+        if r["total_pages"] == 0 and r["total"] == 0 and not r["memories"] and page == 1:
+            pages, total = 0, 0
+            break  # an empty datapack (the expected start for noise-v2)
+        if r["total_pages"] < 1:
             raise SystemExit(f"Unexpected memory_get_all response on page {page}; not writing anything.")
         if pages is None:
             pages, total = r["total_pages"], r["total"]
@@ -209,6 +213,15 @@ async def load_corpus(m: MekoMCP, cid: str, dp: str, corpus: list) -> int:
 
 
 MATCH_BANDS = {"high", "mid", "low", "none"}
+
+
+def _score(value, q: str) -> float:
+    """A search score rounded for the output; a missing score counts as 0, anything non-numeric stops."""
+    if value is None:
+        return 0.0
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise SystemExit(f"A search for {q!r} returned a non-numeric score; nothing was recorded.")
+    return round(value, 3)
 
 
 def _datapack_id(value: str) -> str | None:
@@ -273,8 +286,9 @@ async def main():
             usage()["context_search"] + len(CONTEXT_QUERIES) > BUDGET["context_search"]:
         raise SystemExit("Not enough search budget left for the query phase; nothing was written.")
     async with MekoMCP("noise-loader") as m:
-        # noise-v1 kept its original key; later runs key the cached conversation by datapack too
-        conv_key = f"conv_{RUN_TAG.replace('-', '_')}" + ("" if RUN_TAG == "noise-v1" else f"_{dp.replace('-', '')}")
+        # noise-v1 used the state key "conv_noise" (local state confirms it); later runs key the
+        # cached conversation by run tag and datapack
+        conv_key = "conv_noise" if RUN_TAG == "noise-v1" else f"conv_{RUN_TAG.replace('-', '_')}_{dp.replace('-', '')}"
         cid = await ensure_conversation(m, conv_key, dp, "signal_loader",
                                         f"noise ranking corpus {RUN_TAG}")
         if await load_corpus(m, cid, dp, corpus):
@@ -289,8 +303,8 @@ async def main():
             rows = ms["results"]
             check_fixture_rows(rows, q)
             ranked = [{"customer": row_label(r)[0], "kind": row_label(r)[1], "planted": row_label(r)[2],
-                       "score": round(r.get("score") or 0, 3),
-                       "raw": round(r.get("raw_similarity_score") or 0, 3),
+                       "score": _score(r.get("score"), q),
+                       "raw": _score(r.get("raw_similarity_score"), q),
                        "run": RUN_TAG if RUN_TAG != "noise-v1" else (r.get("metadata") or {}).get("run"),
                        "text": excerpt(r.get("memory"), 90)} for r in rows]
             res = {"kind": kind, "query": q, "ms": round(m.last_ms), "ranked": ranked}
@@ -308,7 +322,7 @@ async def main():
                                          # later runs record only whether a free-form hint came back
                                          "agent_hint": cs.get("agent_hint") if RUN_TAG == "noise-v1"
                                          else bool(cs.get("agent_hint")),
-                                         "memory_top": [(round(r.get("score") or 0, 3),
+                                         "memory_top": [(_score(r.get("score"), q),
                                                          excerpt(r.get("memory"), 70))
                                                         for r in cs["results"]["memory"][:3]]}
             out["queries"].append(res)

@@ -50,7 +50,7 @@ BUDGET = {
     "memory_search": 60,
     "knowledgebase_search": 30,
     "conversation_turn": 40,     # conversation_add_message
-    "memory_add": 450,           # 200 for the first run + ~181 for test_11 (noise corpus)
+    "memory_add": 450,           # cap; used so far: 10 in phase 1 + 181 (test_11 noise-v1); noise-v2 needs 185
     "kb_upload": 5,              # knowledgebase_upload_document + REST upload-url
     "datapack_create": 3,
 }
