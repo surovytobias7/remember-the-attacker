@@ -239,9 +239,10 @@ _NAME_FIELD = re.compile(
     r"""(["']?(?:user_name|owner_name|datapack_owner_name)["']?\s*[:=]\s*)(["'])[^"']*(["'])""")
 
 
-_SECRET_FIELD = re.compile(r"""(["']?\w*password["']?\s*[:=]\s*)(["']?)[^"',\s}]+""", re.I)
-_DB_HOST = re.compile(r"[\w-]+\.db\.mekodata\.ai|[\w.-]+\.ts\.net")
-_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?:/\d{1,2})?(?![\d.])")
+# Quotes may arrive escaped (\") when a JSON string is embedded in an error message.
+_SECRET_FIELD = re.compile(r"""((?:\\?["'])?\w*password(?:\\?["'])?\s*[:=]\s*)((?:\\?["'])?)[^"'\\,\s}]+""", re.I)
+_DB_HOST = re.compile(r"[\w-]+\.db\.mekodata\.ai|[\w.-]+\.ts\.net", re.I)
+_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?:/\d{1,2})?(?!\.?\d)")
 
 
 def _scrub_text(text: str) -> str:
