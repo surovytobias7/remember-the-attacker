@@ -304,7 +304,7 @@ Judges reward real-world impact, careful architecture with guardrails, and deep 
   3. **Demo GIF** (≤15 s: attack timeline → block → "why") plus a link to the video.
   4. **Results table** (memory OFF vs ON vs ON+patterns) plus one chart.
   5. **Architecture diagram** (Mermaid in README, renders on GitHub): event store (AMP Postgres; decision 2 in the report) → features/rules → channel agents → Meko (raw-signals datapack, confirmed-patterns datapack, conversations/traces) → decision → UI. Mark the HITL promotion arrow.
-  6. **"How we use Meko" table**, one row per tool group: `memory_add`/`memory_search` (shared raw signals), `context_search` (patterns + KB + past cases), `memory_promote` (HITL-confirmed patterns), `conversation_*` + `track_token_usage` (traces and cost), `knowledgebase_*` (fraud playbook), `artifact_put` (case reports), datapacks (raw vs confirmed separation), AMP Postgres as the event store (decision 2; earlier drafts called it optional). Each row says *why* and links to a code line. This directly targets the 30% "Use of Meko" criterion.
+  6. **"How we use Meko" table**, one row per tool group: `memory_add`/`memory_search` (shared raw signals), `context_search` (patterns + KB; its conversation bucket, meant for past cases, came back empty and "restricted" in every test, so past cases come from the case store instead), `memory_promote` (HITL-confirmed patterns), `conversation_*` + `track_token_usage` (traces and cost), `knowledgebase_*` (fraud playbook), `artifact_put` (case reports), datapacks (raw vs confirmed separation), AMP Postgres as the event store (decision 2; earlier drafts called it optional). Each row says *why* and links to a code line. This directly targets the 30% "Use of Meko" criterion.
   7. **Quickstart in under 5 minutes**:
      ```
      git clone
@@ -320,7 +320,7 @@ Judges reward real-world impact, careful architecture with guardrails, and deep 
 - **Video (<5 min)**:
   - 0:00–0:30, the problem and the attacker hook ("the same attacker hit 4 customers through 4 different channels; siloed agents missed it").
   - 0:30–1:00, architecture in one diagram.
-  - 1:00–3:00, live replay: campaign 1 is caught late, an analyst confirms the pattern and promotes it, campaign 2 is blocked at the login/device stage before the transfer; open the "Why?" panel and the Meko portal trace.
+  - 1:00–3:00, live replay: campaign 1 is caught late, an analyst confirms the pattern and promotes it, campaign 2 is put on a temporary hold at the login/device stage before the transfer, and the analyst approves the recommended block (the phase 2 approval policy); open the "Why?" panel and the Meko portal trace.
   - 3:00–3:45, results chart, memory OFF vs ON.
   - 3:45–4:30, how Meko is used (the feature table) and cost ($ per 1k events).
   - 4:30–4:50, limitations and next steps.

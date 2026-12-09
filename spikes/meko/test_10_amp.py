@@ -256,14 +256,17 @@ def _forget_endpoint() -> None:
     save_state(amp_compute_id=None)
 
 
-def _verified(writer: dict, ip: str, expected_id: str | None) -> bool:
-    """A writer may be published only if it has an address, is the expected compute (when known)
-    and, if the listing shows an allow-list at all, allow-lists exactly this IP."""
-    if not writer.get("address"):
+def _verified(writer: dict, ip: str, expected_id: str | None, retired: frozenset = frozenset()) -> bool:
+    """A writer may be published only if it has an address, is not a retired compute, and either
+    is the expected compute or (with no expected id) positively shows this IP's allow-list. If the
+    listing shows an allow-list at all, it must be exactly this IP."""
+    if not writer.get("address") or _compute_id(writer) in retired:
         return False
-    if expected_id is not None and _compute_id(writer) != expected_id:
+    if "allowed_cidrs" in writer and writer["allowed_cidrs"] != [f"{ip}/32"]:
         return False
-    return "allowed_cidrs" not in writer or writer["allowed_cidrs"] == [f"{ip}/32"]
+    if expected_id is not None:
+        return _compute_id(writer) == expected_id
+    return "allowed_cidrs" in writer
 
 
 def _publish_endpoint(writer: dict, ip: str) -> None:
@@ -305,6 +308,8 @@ async def recreate_endpoint() -> None:
             writer = writers[0]
         else:
             _forget_endpoint()  # never leave a stale address behind, whatever happens next
+            retired = frozenset(x for x in ([_compute_id(w) for w in writers] + [st.get("amp_compute_id")])
+                                if isinstance(x, str))
             if writers:
                 t0 = time.perf_counter()
                 deleted = await _amp_try(m, "amp_compute_delete", {**base, "compute_id": _compute_id(writers[0])})
@@ -323,14 +328,15 @@ async def recreate_endpoint() -> None:
             writers = []
             for _ in range(6):  # the address can appear shortly after creation
                 writers = await _writers(m, base)
-                if len(writers) == 1 and _verified(writers[0], ip, new_id):
+                if len(writers) == 1 and _verified(writers[0], ip, new_id, retired):
                     break
                 await asyncio.sleep(10)
-            if len(writers) != 1 or not _verified(writers[0], ip, new_id):
+            if len(writers) != 1 or not _verified(writers[0], ip, new_id, retired):
                 raise SystemExit(f"amp_compute_create {'returned' if created else 'failed'}, and "
                                  f"{len(writers)} read_write endpoint(s) are listed, none verified as the new "
-                                 "endpoint for this IP (address, compute id, allow-list). "
-                                 "No endpoint settings were saved; rerun --recreate-endpoint "
+                                 "endpoint for this IP (an address, not a retired compute, and a matching "
+                                 "compute_id or a listed allow-list for this IP). No endpoint settings were "
+                                 "saved; check the endpoint in the AMP console, or rerun --recreate-endpoint "
                                  "(it deletes and recreates the endpoint).")
             writer = writers[0]
         _publish_endpoint(writer, ip)

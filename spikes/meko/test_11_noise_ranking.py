@@ -249,8 +249,8 @@ async def main():
     def check_fixture_rows(rows: list, q: str) -> None:
         """Later runs fail on any search row that is not fixture text: it could skew the metrics
         and its strings must not reach the public output."""
-        if RUN_TAG != "noise-v1" and any(not isinstance(r, dict) or r.get("memory") not in fixture_texts
-                                         for r in rows):
+        if RUN_TAG != "noise-v1" and any(not isinstance(r, dict) or not isinstance(r.get("memory"), str)
+                                         or r["memory"] not in fixture_texts for r in rows):
             raise SystemExit(f"A search for {q!r} returned a row that is not part of the {RUN_TAG} fixture; "
                              "the benchmark is invalid in this datapack. Nothing was recorded.")
 
@@ -301,10 +301,10 @@ async def main():
                         and isinstance(cs["results"].get("memory"), list)):
                     raise SystemExit(f"context_search returned no memory list for {q!r}; refusing to record "
                                      "it as an empty result.")
-                check_fixture_rows(cs["results"]["memory"][:3], q)
+                check_fixture_rows(cs["results"]["memory"], q)  # every row, not only the archived top 3
                 mq = cs.get("match_quality")
-                res["context_search"] = {"match_quality": mq if RUN_TAG == "noise-v1" or mq in MATCH_BANDS
-                                         else "other",
+                res["context_search"] = {"match_quality": mq if RUN_TAG == "noise-v1"
+                                         or (isinstance(mq, str) and mq in MATCH_BANDS) else "other",
                                          # later runs record only whether a free-form hint came back
                                          "agent_hint": cs.get("agent_hint") if RUN_TAG == "noise-v1"
                                          else bool(cs.get("agent_hint")),
