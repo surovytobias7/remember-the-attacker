@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import time
+import uuid
 
 import psycopg
 
@@ -32,15 +33,18 @@ def main() -> None:
     out["connect_ms"] = connect_ms
     out["server_version"] = a.execute("show server_version").fetchone()[0]
 
-    # LISTEN/NOTIFY across two sessions
-    a.execute("LISTEN rta_spike")
+    # LISTEN/NOTIFY across two sessions, on a per-run channel with a per-run payload so a message
+    # from any other session cannot count as success.
+    channel, payload = f"rta_spike_{uuid.uuid4().hex[:12]}", f"case:{uuid.uuid4().hex}"
+    a.execute(f"LISTEN {channel}")
     t0 = time.perf_counter()
-    b.execute("SELECT pg_notify('rta_spike', 'case:C-3007')")
-    got = None
+    b.execute("SELECT pg_notify(%s, %s)", (channel, payload))
+    got = {"received": False}
     for n in a.notifies(timeout=10, stop_after=1):
-        got = {"channel": n.channel, "payload": n.payload,
+        got = {"received": n.channel == channel and n.payload == payload,
+               "matched_channel_and_payload": n.channel == channel and n.payload == payload,
                "latency_ms": round((time.perf_counter() - t0) * 1000, 1)}
-    out["listen_notify"] = got or {"received": False}
+    out["listen_notify"] = got
     a.execute("UNLISTEN *")
 
     # extensions

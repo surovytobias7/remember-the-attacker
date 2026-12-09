@@ -21,7 +21,7 @@ import sys
 
 from meko_client import BUDGET, OUT, MekoMCP, dump, ensure_conversation, load_state, run, usage
 
-RUN_TAG = "noise-v1"
+RUN_TAG = "noise-v2"  # noise-v1 is the committed run (see the labeling note in build_corpus)
 CUSTOMERS = [f"C-30{i:02d}" for i in range(1, 41)]
 CITIES = ["Bratislava", "Kosice", "Zilina", "Nitra", "Presov", "Trnava", "Vienna", "Prague", "Brno"]
 PHONES = ["iPhone 15", "Pixel 8", "Galaxy S24", "iPhone 13", "Xiaomi 14"]
@@ -51,11 +51,13 @@ def benign_rows(rng: random.Random) -> list[tuple[str, str, str]]:
             (c, "login", f"Login signal: customer {c} signed in from known device {fp} ({phone}) in {city}; MFA passed on first try."),
             (c, "transaction", f"Transaction signal: customer {c} paid {rng.randrange(12, 400)} EUR to a long-standing payee (utility or rent)."),
             (c, "login", f"Login signal: customer {c} signed in at {rng.randrange(7, 22):02d}:{rng.randrange(60):02d} UTC from {city}, usual hours, known IP range."),
-            (c, rng.choice(["support", "device"]), rng.choice([
-                f"Support signal: customer {c} called to ask about card delivery; identity verified via in-app confirmation.",
-                f"Device signal: customer {c} registered a new {phone} after an in-branch visit; old device deactivated by the customer.",
-                f"Support signal: customer {c} asked to raise the daily card limit while travelling to {rng.choice(CITIES)}; verified in app.",
-            ])),
+            # Kind and text are chosen together. (noise-v1 chose them independently, so 26 benign
+            # support/device rows carried the other channel's label; planted rows were unaffected.)
+            rng.choice([
+                (c, "support", f"Support signal: customer {c} called to ask about card delivery; identity verified via in-app confirmation."),
+                (c, "device", f"Device signal: customer {c} registered a new {phone} after an in-branch visit; old device deactivated by the customer."),
+                (c, "support", f"Support signal: customer {c} asked to raise the daily card limit while travelling to {rng.choice(CITIES)}; verified in app."),
+            ]),
         ]
         if rng.random() < 0.3:
             rows.append((c, "reset", f"Login signal: customer {c} reset a forgotten password from known device {fp}; no other changes."))
@@ -105,20 +107,21 @@ def build_corpus() -> list[tuple[str, str, str, bool]]:
     return corpus
 
 
-def is_hit(row: dict, expected: set) -> bool:
+def is_hit(row: dict, expected: set, run_tag: str = RUN_TAG) -> bool:
     """A hit is one of THIS run's planted rows for an expected (customer, kind). Routine rows of the
     same customer and kind (e.g. an ordinary password reset) and rows from earlier runs do not count."""
-    return (row.get("planted") is True and row.get("run") == RUN_TAG
+    return (row.get("planted") is True and row.get("run") == run_tag
             and (row["customer"], row["kind"]) in expected)
 
 
 def score(out: dict) -> None:
     """(Re)compute per-query metrics and the summary from the saved ranked rows. No API calls."""
     labels = {q: (k, e) for k, q, e in QUERIES}
+    tag = out.get("run_tag", RUN_TAG)  # score a saved run against its own tag
     for res in out["queries"]:
         kind, expected = labels[res["query"]]
         ranked = res["ranked"]
-        hits = [i for i, r in enumerate(ranked) if is_hit(r, expected)]
+        hits = [i for i, r in enumerate(ranked) if is_hit(r, expected, tag)]
         res.update({
             "kind": kind, "expected": sorted(map(list, expected)),
             "top1_correct": bool(hits) and hits[0] == 0,
@@ -127,7 +130,7 @@ def score(out: dict) -> None:
             "top1_score": ranked[0]["score"] if ranked else None,
             "top1_raw": ranked[0]["raw"] if ranked else None,
             "margin": round(ranked[0]["score"] - ranked[1]["score"], 3) if len(ranked) > 1 else None,
-            "legacy_rows_in_top5": sum(1 for r in ranked if r.get("run") != RUN_TAG),
+            "legacy_rows_in_top5": sum(1 for r in ranked if r.get("run") != tag),
         })
     pos = [r for r in out["queries"] if r["kind"] != "negative"]
     neg = [r for r in out["queries"] if r["kind"] == "negative"]
@@ -141,7 +144,7 @@ def score(out: dict) -> None:
         "top1_score_positive_correct": sorted(r["top1_score"] for r in pos if r["top1_correct"]),
         "top1_score_negative": sorted(r["top1_score"] for r in neg if r["top1_score"] is not None),
         "negative_queries_without_memory_search_rows": sum(1 for r in neg if r["top1_score"] is None),
-        "queries_with_legacy_top1": sum(1 for r in out["queries"] if r["ranked"] and r["ranked"][0].get("run") != RUN_TAG),
+        "queries_with_legacy_top1": sum(1 for r in out["queries"] if r["ranked"] and r["ranked"][0].get("run") != tag),
     }
 
 
@@ -213,7 +216,8 @@ async def main():
             usage()["context_search"] + len(CONTEXT_QUERIES) > BUDGET["context_search"]:
         raise SystemExit("Not enough search budget left for the query phase; nothing was written.")
     async with MekoMCP("noise-loader") as m:
-        cid = await ensure_conversation(m, "conv_noise", dp, "signal_loader", "noise ranking corpus")
+        cid = await ensure_conversation(m, f"conv_{RUN_TAG.replace('-', '_')}", dp, "signal_loader",
+                                        f"noise ranking corpus {RUN_TAG}")
         if await load_corpus(m, cid, dp, corpus):
             await asyncio.sleep(5)
 

@@ -20,6 +20,7 @@ Usage:  python haiku_structured.py [haiku|opus|sonnet] [--rescore]   (writes out
 from __future__ import annotations
 
 import json
+import math
 import statistics
 import subprocess
 import sys
@@ -159,7 +160,8 @@ def ask(case: dict, workdir: str) -> dict:
     if d.get("is_error"):
         return {"error": "cli_error", "wall_s": wall}
     mu = d.get("modelUsage")
-    mu = {k: v for k, v in mu.items() if isinstance(v, dict)} if isinstance(mu, dict) else {}
+    if not (isinstance(mu, dict) and mu and all(isinstance(v, dict) for v in mu.values())):
+        return {"error": "bad_model_usage", "wall_s": wall}
     # The CLI also makes a tiny auxiliary Haiku call, so the answering model is the one with the
     # most output tokens; output tokens per model are kept so the choice can be checked.
     tokens = {k: v.get("outputTokens") for k, v in mu.items()}
@@ -167,7 +169,8 @@ def ask(case: dict, workdir: str) -> dict:
         return {"error": "bad_model_usage", "wall_s": wall}
     model = max(tokens, key=tokens.get)
     api_ms = d.get("duration_api_ms")
-    if not (api_ms is None or (isinstance(api_ms, (int, float)) and not isinstance(api_ms, bool))):
+    if not (api_ms is None or (isinstance(api_ms, (int, float)) and not isinstance(api_ms, bool)
+                               and math.isfinite(api_ms))):
         return {"error": "bad_timing", "wall_s": wall}
     return {"answer": d.get("structured_output"), "wall_s": wall, "api_ms": api_ms,
             "model": model, "output_tokens_by_model": tokens}
@@ -243,8 +246,11 @@ def main() -> None:
         # Match saved cases to the current fixtures by customer id, never by position.
         index = {case["customer_id"]: i for i, (case, *_rest) in enumerate(CASES)}
         saved_ids = [pc.get("customer_id") for pc in saved["cases"]]
-        if sorted(saved_ids) != sorted(index) or len(set(saved_ids)) != len(saved_ids):
-            raise SystemExit("Saved cases do not match the current fixtures one to one; not rescoring.")
+        if (not all(isinstance(x, str) for x in saved_ids) or len(set(saved_ids)) != len(saved_ids)
+                or set(saved_ids) != set(index)
+                or any(len(pc.get("runs") or []) != REPEATS for pc in saved["cases"])):
+            raise SystemExit("Saved cases do not match the current fixtures one to one, each with "
+                             f"{REPEATS} repeats; not rescoring.")
         results = []
         for pc in saved["cases"]:
             i = index[pc["customer_id"]]

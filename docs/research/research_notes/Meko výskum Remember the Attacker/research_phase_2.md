@@ -12,7 +12,7 @@ Meko quota spent in this phase (one run, no retries): 181 `memory_add`, 24 `memo
 ## 1. Ranking under noise: Meko recalls behavior; exact lookup by id is unreliable
 
 ### Takeaway
-With 181 realistic signals for 40 customers in one datapack, `memory_search` **still found attack behavior described in other words**: 6 of 6 paraphrase queries had a planted attack row at top-1. **Lookups by identifier were unreliable.** A query that named a customer, a device fingerprint or an IBAN brought that record to top-1 in only 2 of 10 cases. In this sample, **no single minimum top-1 score separated the queries with a match from those without one**. The build should therefore do exact-entity lookups in SQL and treat Meko's results as candidates for a verification step. Whether a threshold works for confirmed patterns in `rta-patterns` is left to the labeled evaluation in the build.
+With 181 realistic signals for 40 customers in one datapack, `memory_search` **still found attack behavior described in other words**: 6 of 6 paraphrase queries had a planted attack row at top-1. **Lookups by identifier were unreliable.** Across the 10 queries that named a customer, a device fingerprint or an IBAN, an expected planted row ranked first in only 2: one of the eight customer queries and one of the two shared-identifier queries. In this sample, **no single minimum top-1 score separated the queries with a match from those without one**. The build should therefore do exact-entity lookups in SQL and treat Meko's results as candidates for a verification step. Whether a threshold works for confirmed patterns in `rta-patterns` is left to the labeled evaluation in the build.
 
 ### Cited findings
 All numbers are from [out/11_noise_ranking.json](../../../../spikes/meko/out/11_noise_ranking.json), scored by `test_11_noise_ranking.py --rescore`.
@@ -20,6 +20,7 @@ All numbers are from [out/11_noise_ranking.json](../../../../spikes/meko/out/11_
 - **Each row** stored `customer_id`, `signal_kind`, `planted` and a run tag in metadata, and included the customer id literally in the text, as phase 1 recommended.
 - **A hit** is a planted row of this run with an expected (customer, kind). A routine row of the same customer and kind does not count.
 - **Other rows were present.** The datapack also held the phase 1 rows, so they compete in the ranking.
+- **A labeling defect in the benign rows (found in review).** The `noise-v1` generator chose the signal kind of one benign row per customer independently of its text. Of those rows, 26 support or device texts carry the other channel's label in metadata and `agent_id`. Hits count only planted rows, whose labels are correct, so every metric above is unaffected. Two things the run cannot support: any per-channel reading of benign rows, and any statement about `agent_id`. The committed run stays as evidence. The script now picks kind and text together and writes any new run as `noise-v2` in a fresh conversation, while `--rescore` scores a saved run against its own tag.
 
 | Query kind | Queries | Correct at top-1 | Mean recall@5 |
 |---|---|---|---|
@@ -61,13 +62,14 @@ AMP behaves as a normal Postgres 18.2 for everything the build plan needs, excep
 
 ### Cited findings
 From [out/12_amp_features.json](../../../../spikes/meko/out/12_amp_features.json):
-- **`LISTEN/NOTIFY` works** across two connections. One notification arrived 114.7 ms after `pg_notify` was sent (a single sample, including network round trips). Phase 1 had marked it "treat as unsupported unless proven". Agents can be woken by events instead of polling.
+- **`LISTEN/NOTIFY` works** across two connections. One notification arrived 114.7 ms after `pg_notify` was sent (a single sample, including network round trips). It carried the expected channel and payload. After review, the probe moved to a per-run channel and payload, so that a message from another session cannot count as success. A rerun with that version is pending, because the endpoint became unreachable (next item). Phase 1 had marked it "treat as unsupported unless proven". Agents can be woken by events instead of polling.
 - **29 extensions are available.**
   - Available: `pg_trgm`, `pgcrypto`, `btree_gin`, `pg_stat_statements`, `hstore`, `fuzzystrmatch` and `postgres_fdw`.
   - **Not available: `vector` (pgvector), `postgis` and `uuid-ossp`.** `gen_random_uuid()` is built into Postgres 13+, so `uuid-ossp` is not needed.
   - Before the probe, `pg_stat_statements`, `pgsentinel`, `plpgsql` and `yb_amp` were installed.
 - **The `admin` user** is **not a superuser** but has `CREATEROLE` and `CREATEDB`. All of these succeeded: creating `pg_trgm`, a schema, a JSONB table, a GIN index and a partial index, a JSONB containment query, creating a role and granting it `SELECT`. A read-only role for the analyst UI is therefore possible.
 - **Nothing was kept.** All of these probes ran in one transaction that is always rolled back. The script checks that the schema, the role and the extension list are back to their state before the probe (`rolled_back: true`). It also refuses to run if its schema or role already exists.
+- **A home IP change locks the app out.** On the evening of 2026-12-09, the AMP endpoint closed every new connection ("server closed the connection unexpectedly"). The developer's public IP no longer matched the `/32` allow-list. This is the risk phase 1 predicted. The allow-list is set at creation, so the fix is a new writer endpoint with the new IP (per the AMP docs, a re-created writer keeps the password). The build needs a documented recovery step and the local Postgres fallback.
 - **Settings:** `max_connections` 100, no `statement_timeout`, `TimeZone` GMT, `shared_buffers` 2 GB, `work_mem` 4 MB. One database, `postgres`.
 
 ### Inferences
@@ -155,7 +157,8 @@ From [out/haiku_structured.json](../../../../spikes/llm/out/haiku_structured.jso
 | Item | Status | Reason |
 |---|---|---|
 | Issue #548, the "restricted" conversation source, PAT access to `/auth/me/usage`, turning off extraction per datapack, whether extracted memories count toward quota, whether MCP shares the 60/min limit with REST, an AMP CA certificate and multi-day uptime | **Asked on the Meko Discord (2026-12-09)** | Only Meko can answer. Each has a workaround in the report, so none blocks the build. |
-| AMP multi-day uptime | **Running**: a scheduled check on 2026-12-10, 11 and 12 | Needs calendar time |
+| AMP multi-day uptime | **Running**: a scheduled check on 2026-12-10, 11 and 12; needs the endpoint re-created for the new home IP first | Needs calendar time |
+| Endpoint recovery after an IP change, and a rerun of `test_12` with the per-run notification check | **Waiting for the developer's approval** to re-create the AMP writer endpoint | Changes cloud resources, so the developer decides |
 | Ranking with 100+ patterns in `rta-patterns`; whether a score threshold works there; verification with several candidates and a poisoned memory | **During the build (generator v0)** | Needs the generator's labeled data; section 1 sets the build default (candidates + verification) |
 | Per-customer conversations as a `run_id` filter that narrows semantic search | **During the build** | A convenience only; exact lookups and cross-customer joins stay in SQL |
 | Second Meko account (member roles, `read_only_access`) | **Dropped by the developer** | Would need a second account; it was a nice-to-have |
