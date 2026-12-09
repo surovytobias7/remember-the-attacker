@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import shutil
+from pathlib import Path
+
 import pytest
 
 from rta import __version__
 from rta.cli import main
 
 FAKE_KEY = "mko_tkn_test-not-a-real-key"
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
@@ -51,3 +55,30 @@ def test_unknown_mode_is_rejected(
     monkeypatch.setenv("RTA_MEKO_MODE", "turbo")
     assert main(["config"]) == 2
     assert "RTA_MEKO_MODE" in capsys.readouterr().out
+
+
+def test_copied_env_example_works_in_fake_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    # A judge's first step: copy .env.example to .env and run the CLI.
+    shutil.copy(REPO_ROOT / ".env.example", Path(".env"))
+    assert main(["config"]) == 0
+    assert "./.env                 found" in capsys.readouterr().out
+
+
+def test_custom_mcp_url_shows_host_only(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RTA_MEKO_MCP_URL", "https://proxy.example/mcp?token=hunter2")
+    assert main(["config"]) == 0
+    out = capsys.readouterr().out
+    assert "https://proxy.example (custom)" in out
+    assert "hunter2" not in out
+
+
+def test_unreadable_settings_file_is_reported_without_traceback(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bad = tmp_path / "bad.env"
+    bad.write_bytes(b"MEKO_API_KEY=\xff\xfe\xfa\n")
+    monkeypatch.setenv("RTA_ENV_FILE", str(bad))
+    assert main(["config"]) == 2
+    assert "Could not read a settings file" in capsys.readouterr().out

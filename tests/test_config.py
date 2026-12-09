@@ -4,6 +4,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+from pydantic import ValidationError
 
 from rta.config import MekoMode, load_settings
 
@@ -90,3 +91,35 @@ def test_api_key_is_masked_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = load_settings()
     assert FAKE_KEY not in repr(settings)
     assert FAKE_KEY not in str(settings.model_dump())
+
+
+def test_validation_errors_never_echo_the_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_DATAPACK_SIGNALS", FAKE_KEY)
+    with pytest.raises(ValidationError) as exc_info:
+        load_settings()
+    assert FAKE_KEY not in str(exc_info.value)
+
+
+def test_env_file_values_are_not_interpolated(tmp_path: Path) -> None:
+    env = write_env(tmp_path / "secrets.env", 'MEKO_API_KEY="abc${HOME}def"\n')
+    key = load_settings(env).meko_api_key
+    assert key is not None
+    assert key.get_secret_value() == "abc${HOME}def"
+
+
+def test_blank_datapack_ids_count_as_unset(tmp_path: Path) -> None:
+    env = write_env(tmp_path / "secrets.env", "RTA_DATAPACK_SIGNALS=\nRTA_DATAPACK_PATTERNS=   \n")
+    settings = load_settings(env)
+    assert settings.datapack_signals is None
+    assert settings.datapack_patterns is None
+
+
+def test_mode_is_case_insensitive(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_MEKO_MODE", " LIVE ")
+    assert load_settings().meko_mode is MekoMode.LIVE
+
+
+def test_whitespace_key_counts_as_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_MEKO_MODE", "live")
+    monkeypatch.setenv("MEKO_API_KEY", "   ")
+    assert "MEKO_API_KEY" in load_settings().missing_for_mode()

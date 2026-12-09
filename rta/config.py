@@ -15,14 +15,23 @@ that needs Meko is chosen on purpose.
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
-from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from dotenv import dotenv_values
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import (
+    BaseSettings,
+    DotEnvSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 DEFAULT_SECRETS_FILE = Path.home() / ".secrets" / "remember-the-attacker.env"
+DEFAULT_MCP_URL = "https://mcp.mekodata.ai/mcp"
 
 
 class MekoMode(StrEnum):
@@ -38,6 +47,15 @@ class MekoMode(StrEnum):
         return self in (MekoMode.RECORD, MekoMode.LIVE)
 
 
+class _LiteralDotEnvSource(DotEnvSettingsSource):
+    """Reads env files without ``${VAR}`` expansion, so a key or password that contains ``${``
+    is taken literally instead of being silently rewritten."""
+
+    def _read_env_file(self, file_path: Path) -> Mapping[str, str | None]:
+        values = dotenv_values(file_path, encoding=self.env_file_encoding, interpolate=False)
+        return values if self.case_sensitive else {key.lower(): value for key, value in values.items()}
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         # BOM-tolerant: the secrets file was written on Windows.
@@ -45,20 +63,51 @@ class Settings(BaseSettings):
         # The secrets file also holds entries for the spikes (AMP and others).
         extra="ignore",
         case_sensitive=False,
+        # Validation errors must never echo an input value: it could be a secret.
+        hide_input_in_errors=True,
     )
 
     meko_mode: MekoMode = Field(default=MekoMode.FAKE, validation_alias="RTA_MEKO_MODE")
     meko_api_key: SecretStr | None = Field(default=None, validation_alias="MEKO_API_KEY")
-    meko_mcp_url: str = Field(default="https://mcp.mekodata.ai/mcp", validation_alias="RTA_MEKO_MCP_URL")
+    meko_mcp_url: str = Field(default=DEFAULT_MCP_URL, validation_alias="RTA_MEKO_MCP_URL")
     datapack_signals: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_SIGNALS")
     datapack_patterns: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_PATTERNS")
+
+    @field_validator("datapack_signals", "datapack_patterns", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: Any) -> Any:
+        # `.env.example` ships these keys empty; an empty value means "not set".
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("meko_mode", mode="before")
+    @classmethod
+    def _mode_ignores_case(cls, value: Any) -> Any:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        literal_dotenv = _LiteralDotEnvSource(
+            settings_cls,
+            env_file=getattr(dotenv_settings, "env_file", None),
+            env_file_encoding="utf-8-sig",
+            case_sensitive=False,
+        )
+        return init_settings, env_settings, literal_dotenv, file_secret_settings
 
     def missing_for_mode(self) -> list[str]:
         """Names of the settings the chosen Meko mode needs but does not have."""
         if not self.meko_mode.calls_meko:
             return []
         required = {
-            "MEKO_API_KEY": self.meko_api_key is not None and bool(self.meko_api_key.get_secret_value()),
+            "MEKO_API_KEY": self.meko_api_key is not None
+            and bool(self.meko_api_key.get_secret_value().strip()),
             "RTA_DATAPACK_SIGNALS": self.datapack_signals is not None,
             "RTA_DATAPACK_PATTERNS": self.datapack_patterns is not None,
         }
@@ -75,5 +124,9 @@ def load_settings(env_file: Path | None = None) -> Settings:
     """Load settings. ``env_file`` overrides the secrets-file lookup (used by tests)."""
     path = env_file if env_file is not None else secrets_file()
     # Later files win, so the secrets file overrides ./.env; environment variables win over both.
-    files = [Path(".env"), path]
-    return Settings(_env_file=[f for f in files if f.is_file()])  # type: ignore[call-arg]
+    return Settings(_env_file=[f for f in env_files(path) if f.is_file()])  # type: ignore[call-arg]
+
+
+def env_files(secrets: Path | None = None) -> list[Path]:
+    """The env files read, lowest precedence first."""
+    return [Path(".env"), secrets if secrets is not None else secrets_file()]

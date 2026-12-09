@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 import pytest
 
 # Every variable the settings read; tests start from a clean slate so the developer's real
@@ -16,8 +18,11 @@ SETTINGS_ENV = (
 
 @pytest.fixture(autouse=True)
 def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
-    for name in SETTINGS_ENV:
-        monkeypatch.delenv(name, raising=False)
+    # Settings are case-insensitive, so on Linux `rta_meko_mode` would count too: remove every
+    # spelling, not just the upper-case one.
+    for name in list(os.environ):
+        if name.upper() in SETTINGS_ENV:
+            monkeypatch.delenv(name, raising=False)
     # No ./.env and no real secrets file: point both at an empty temporary directory.
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("RTA_ENV_FILE", str(tmp_path / "no-secrets.env"))
