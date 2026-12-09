@@ -1,0 +1,94 @@
+{
+  "connect_ms": 1057.5,
+  "server_version": "18.2 ()",
+  "listen_notify": {
+    "received": true,
+    "matched_channel_and_payload": true,
+    "latency_ms": 124.5
+  },
+  "extensions_available": {
+    "vector": null,
+    "pg_trgm": "1.6",
+    "pgcrypto": "1.4",
+    "btree_gin": "1.3",
+    "pg_stat_statements": "1.12",
+    "postgis": null,
+    "uuid-ossp": null
+  },
+  "extensions_available_count": 29,
+  "extensions_available_names": [
+    "amcheck",
+    "autoinc",
+    "btree_gin",
+    "cube",
+    "dict_int",
+    "earthdistance",
+    "fuzzystrmatch",
+    "hstore",
+    "insert_username",
+    "moddatetime",
+    "pageinspect",
+    "pg_buffercache",
+    "pg_prewarm",
+    "pg_stat_statements",
+    "pg_trgm",
+    "pg_visibility",
+    "pgcrypto",
+    "pgsentinel",
+    "plpgsql",
+    "postgres_fdw",
+    "refint",
+    "sslinfo",
+    "tablefunc",
+    "tsm_system_rows",
+    "unaccent",
+    "yb_amp",
+    "yb_amp_rmgr",
+    "yb_amp_test_utils",
+    "yb_amp_utils"
+  ],
+  "preexisting": {
+    "extensions": [
+      "pg_stat_statements",
+      "pgsentinel",
+      "plpgsql",
+      "yb_amp"
+    ],
+    "schema_spike12": false,
+    "role_rta_spike_reader": false
+  },
+  "role": {
+    "rolname": "admin",
+    "rolsuper": false,
+    "rolcreaterole": true,
+    "rolcreatedb": true
+  },
+  "jsonb_query": [
+    "C-1"
+  ],
+  "extension_install": {
+    "vector": "not available",
+    "pg_trgm": "ok"
+  },
+  "ddl": {
+    "create_schema": "ok",
+    "jsonb_table": "ok",
+    "gin_index": "ok",
+    "partial_index": "ok",
+    "insert_query": "ok",
+    "create_role": "ok",
+    "grant_select": "ok"
+  },
+  "rolled_back": true,
+  "settings": {
+    "max_connections": "100",
+    "statement_timeout": "0",
+    "idle_in_transaction_session_timeout": "0",
+    "TimeZone": "GMT",
+    "shared_buffers": "2GB",
+    "work_mem": "4MB"
+  },
+  "databases": [
+    "postgres"
+  ]
+}

@@ -107,7 +107,7 @@ Sharing works by default. Within a datapack, `memory_search` and `context_search
 
 ### Inferences
 - For the ATO demo, give each agent a stable `agent_id` (`login_agent`, `device_agent`, `transaction_agent`, `support_agent`) and put `source_agent` in metadata too. All agents of one API key see each other's signals for free.
-- Per-customer correlation must come from the query text and the metadata (customer_id), because there is no metadata filter. Include the customer id literally in the memory text so the keyword and entity boost help.
+- Per-customer correlation must come from the query text and the metadata (customer_id), because there is no metadata filter. Include the customer id literally in the memory text so the keyword and entity boost help. **Superseded by phase 2:** with 181 signals in the datapack, a query naming a customer, device or payee identifier ranked an expected planted row first in only 2 of 10 such queries, so exact per-customer lookups belong in SQL ([research_phase_2.md](research_phase_2.md), section 1).
 
 ### Gaps
 - Behavior with multiple API keys or users in one datapack (member roles) was not tested.
@@ -139,7 +139,7 @@ All three return differently shaped results. `context_search` returns three labe
 - Latency p50: `memory_search` 1084 ms, `context_search` 1542 ms, `knowledgebase_search` 1037 ms — [ledger_report.py](../../../../spikes/meko/ledger_report.py) output
 
 ### Inferences
-- Use `memory_search` for "find similar confirmed patterns". The ranking is right, and the absolute score sits around 0.45–0.56 for real paraphrases. Calibrate our own threshold (around 0.40 for top-1 with a margin over 2nd) rather than trusting `match_quality` and `agent_hint`.
+- Use `memory_search` for "find similar confirmed patterns". The ranking is right, and the absolute score sits around 0.45–0.56 for real paraphrases. Calibrate our own threshold (around 0.40 for top-1 with a margin over 2nd) rather than trusting `match_quality` and `agent_hint`. **Superseded by phase 2:** with 181 noisy signals no single cutoff separated hits from misses, so the build default is candidates plus verification ([research_phase_2.md](research_phase_2.md), section 1).
 - Use `context_search` once per decision for the "explain" view (labeled buckets, search log, self-learning). Don't use its band as the decision gate.
 - Writing patterns as short canonical descriptions plus synonyms ("password reset / email change / account recovery") should lift scores. This was not tested.
 
@@ -336,12 +336,12 @@ Build on `memory_add` + `memory_search` across two datapacks, one conversation p
 1. **Datapacks:** `rta-signals` (raw signals from 4 agents plus case conversations) and `rta-patterns` (confirmed patterns as memories, plus the fraud-playbook KB). Always pass `datapack_id`, and refuse calls without it.
 2. **Agent identity:** use stable `agent_id`s (`login_agent`, `device_agent`, `transaction_agent`, `support_agent`, `decision_agent`) and also `metadata.source_agent`. Reads are cross-agent anyway, which is the "shared context".
 3. **Signal format:** one short sentence per event, with the customer id, device or IP, and timestamp in the text (for the keyword and entity boost). Metadata: `{event_id, customer_id, signal_type, risk, ts, source_agent}`. Deduplicate by `event_id` client-side.
-4. **Correlation step:** for each new signal, run `memory_search` in signals with the customer id plus the behavior, and in patterns with a behavior-only description. Accept a pattern when top-1 is ≥ about 0.40 with a margin over 2nd (calibrate on synthetic data). Ignore `agent_hint`.
+4. **Correlation step:** for each new signal, run `memory_search` in signals with the customer id plus the behavior, and in patterns with a behavior-only description. Accept a pattern when top-1 is ≥ about 0.40 with a margin over 2nd (calibrate on synthetic data). Ignore `agent_hint`. **Superseded by phase 2:** customer lookups go to SQL, and recalled patterns are candidates checked by rules plus the model, not accepted by score ([research_phase_2.md](research_phase_2.md), section 1).
 5. **Confirmed pattern loop:** on analyst confirmation, `memory_add` the new or updated pattern to `rta-patterns` (metadata `pattern_id`, `confirmed_cases`), or `memory_update` the existing one. Do not `memory_promote` until the vector issue is fixed. If promotion is shown, keep a memory copy.
 6. **Explainability:** one conversation per case. Each decision is one turn with `reasoning`, `plan`, and metadata holding `matched_patterns`, `evidence_memory_ids` and `artifact_hash`. The UI renders it from `conversation_get` and `memory_get_by_id`. Link the Meko portal trace for the deep Langfuse view.
 7. **Auto-extraction:** don't paste raw signal text into turn `input`; reference ids instead. Otherwise Meko creates paraphrased duplicate memories attributed to `decision_agent`. Use extraction deliberately for analyst feedback ("customer always logs in from Bratislava"), which then becomes a reusable baseline memory. That is a nice "learning" demo.
 8. **Knowledge:** upload the playbook markdown to the KB. One `context_search` per decision shows memory and KB side by side and feeds the self-learning panel.
-9. **Postgres blending:** optionally provision one free AMP cluster (0.5 vCPU, `ingress_external` with the dev IP) for synthetic customers, devices and transactions. The orchestrator joins SQL rows with Meko memory hits. Ask the user before creating it.
+9. **Postgres blending:** optionally provision one free AMP cluster (0.5 vCPU, `ingress_external` with the dev IP) for synthetic customers, devices and transactions. The orchestrator joins SQL rows with Meko memory hits. Ask the user before creating it. (**Historical; superseded:** the cluster exists since 2026-12-09 and AMP is the core event store with a local Postgres fallback, report decision 2.)
 10. **Client plumbing:** one MCP session per agent process; a wrapper that unwraps `{"result": …}` and raises on in-band errors; a 1.1 s throttle or a token bucket; a client-side quota ledger; scrub `user_email` and `user_name` from anything shown in the UI.
 
 ### Gaps

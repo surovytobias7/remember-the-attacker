@@ -1,6 +1,9 @@
 """10 - AMP spike: can Meko's serverless Postgres (AMP) be the project's event store?
 
     RTA_SPIKES_LIVE=1 python test_10_amp.py           provision (once) + load + time queries
+    RTA_SPIKES_LIVE=1 python test_10_amp.py --recreate-endpoint   after a home IP change: retire the
+                                                      writer endpoint, create one for the current IP,
+                                                      then run --check
     RTA_SPIKES_LIVE=1 python test_10_amp.py --check   reconnect only (uptime check): no Meko calls,
                                                       no database writes; appends one
                                                       entry to out/10_amp.json
@@ -13,13 +16,15 @@ Provisioning (idempotent; reuses the cluster if it exists):
 Load: create `spike.events` (its own schema, so a project table is never touched), load 2,000
 synthetic events, time three detector-style queries.
 
-Metered quota: none (amp_* tools are not metered). Uses the free-tier 0.5 vCPU budget.
+Metered quota: none (amp_* tools are not metered). The writer uses 0.5 vCPU of the AMP core budget.
 
 The password, endpoint host and your IP are kept only in the secrets file. Output files and
 console lines carry an allow-list of safe fields; errors are reduced to codes.
 """
 from __future__ import annotations
 
+import asyncio
+import ipaddress
 import json
 import os
 import pathlib
@@ -34,7 +39,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import psycopg
 
-from meko_client import OUT, SECRETS_FILE, MekoMCP, _key, _require_live, _scrub_text, dump, load_state, p, require, run, \
+from meko_client import OUT, SECRETS_FILE, MekoMCP, _key, _require_live, dump, load_state, p, require, run, \
     save_state
 
 CLUSTER_NAME = "rta-events-spike"
@@ -56,11 +61,15 @@ def _read_secrets() -> dict[str, str]:
 
 
 def _write_secret(name: str, value: str | None) -> None:
-    """Set (or with None, remove) one entry. Writes a temp file and swaps it in atomically."""
+    """Set (or with None, remove) one entry."""
+    _write_secrets({name: value})
+
+
+def _write_secrets(updates: dict[str, str | None]) -> None:
+    """Set (or with None, remove) several entries in one atomic replacement of the file."""
     lines = [l for l in SECRETS_FILE.read_text(encoding="utf-8-sig").splitlines()
-             if l.split("=", 1)[0].strip() != name]
-    if value is not None:
-        lines.append(f"{name}={value}")
+             if l.split("=", 1)[0].strip() not in updates]
+    lines += [f"{name}={value}" for name, value in updates.items() if value is not None]
     fd, tmp = tempfile.mkstemp(dir=SECRETS_FILE.parent, prefix=".tmp-", text=True)
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
@@ -92,12 +101,24 @@ async def _amp(m: MekoMCP, tool: str, args: dict) -> object:
 
 
 def _public_ip() -> str:
-    ip = httpx.get("https://ifconfig.me/ip", headers={"User-Agent": "curl/8"}, timeout=20).text.strip()
-    parts = ip.split(".")
-    if len(parts) != 4 or not all(x.isdigit() and 0 <= int(x) <= 255 for x in parts):
-        raise SystemExit("Could not read a public IPv4 address from ifconfig.me "
-                         "(IPv6-only connection?). Set it up manually; see meko-skills AMP workflow.")
-    return ip
+    """Public IPv4 of this machine. api.ipify.org answers over IPv4 only; ifconfig.me may return an
+    IPv6 address on dual-stack networks, so it is only the second choice. A non-200 answer is
+    ignored even if its body looks like an address."""
+    for url in ("https://api.ipify.org", "https://ifconfig.me/ip"):
+        try:
+            r = httpx.get(url, headers={"User-Agent": "curl/8"}, timeout=20)
+        except httpx.HTTPError:
+            continue
+        if r.status_code != 200:
+            continue
+        try:
+            ip = ipaddress.IPv4Address(r.text.strip())
+        except ValueError:
+            continue
+        if ip.is_global and not ip.is_multicast:
+            return str(ip)
+    raise SystemExit("Could not read a public IPv4 address (IPv6-only connection?). Nothing was changed. "
+                     "Set it up manually; see meko-skills AMP workflow.")
 
 
 def _pick(d: dict, keys: tuple) -> dict:
@@ -200,6 +221,153 @@ async def provision() -> None:
     print("Endpoint (safe fields only):"); p(out["endpoint"])
 
 
+async def _amp_try(m: MekoMCP, tool: str, args: dict) -> object | None:
+    """Like _amp, but returns None on failure, for calls whose outcome is then checked by listing."""
+    try:
+        r = await m.call(tool, args, raise_on_error=False)
+    except Exception:
+        return None
+    return None if not isinstance(r, (dict, list)) or (isinstance(r, dict) and r.get("error")) else r
+
+
+def _compute_id(c: dict) -> str | None:
+    cid = c.get("compute_id") or c.get("id")
+    return cid if isinstance(cid, str) and cid else None
+
+
+async def _writers(m: MekoMCP, base: dict) -> list[dict]:
+    """The read_write endpoints, from a listing that is trusted only if every row is well formed:
+    a malformed row could otherwise hide a writer and look like a confirmed deletion."""
+    res = await _amp(m, "amp_compute_list", base)
+    if isinstance(res, list):
+        rows = res
+    else:
+        rows = next((res[k] for k in ("computes", "compute", "items") if isinstance(res.get(k), list)), None)
+    if rows is None or not all(isinstance(c, dict) and isinstance(c.get("role"), str) and _compute_id(c)
+                               for c in rows):
+        raise SystemExit("amp_compute_list returned no well-formed endpoint list; stopping before any "
+                         "further endpoint change (the local address stays removed if it already was).")
+    return [c for c in rows if c["role"] == "read_write"]
+
+
+def _forget_endpoint() -> None:
+    """Drop the local endpoint settings before anything that may retire the endpoint."""
+    _write_secret("AMP_ADDRESS", None)
+    save_state(amp_compute_id=None)
+
+
+def _verified(writer: dict, ip: str, expected_id: str | None, retired: frozenset = frozenset()) -> bool:
+    """A writer may be published only if it has an address, is not a retired compute, and either
+    is the expected compute or (with no expected id) positively shows this IP's allow-list. If the
+    listing shows an allow-list at all, it must be exactly this IP."""
+    if not writer.get("address") or _compute_id(writer) in retired:
+        return False
+    cidrs = writer.get("allowed_cidrs")  # a missing or null allow-list counts as "not shown"
+    if cidrs is not None and cidrs != [f"{ip}/32"]:
+        return False
+    if expected_id is not None:
+        return _compute_id(writer) == expected_id
+    return cidrs is not None
+
+
+def _publish_endpoint(writer: dict, ip: str) -> None:
+    """Store the verified endpoint settings: the compute id first, then address, login and
+    allow-listed IP in one atomic replacement, so the address never appears with stale fields."""
+    save_state(amp_compute_id=_compute_id(writer), amp_pending_compute=None)
+    _write_secrets({"AMP_ADDRESS": writer["address"], "AMP_USER": writer.get("login_user") or "admin",
+                    "AMP_ALLOWED_IP": ip})
+
+
+async def recreate_endpoint() -> None:
+    """Recovery after a home IP change: the allow-list is fixed at creation, so retire the writer
+    endpoint and create a new one for this machine's current public IP. The data lives on the
+    branch, not the endpoint, and per the AMP docs a re-created writer keeps the original password.
+
+    Safe to rerun after a partial failure: the live endpoint list is checked first, the local
+    address is removed before any deletion, and the new settings are stored together only once
+    the new endpoint is listed with an address. The output records safe fields only."""
+    st = load_state()
+    dp = require(st, "dp_signals", "test_02_datapacks.py")
+    cid = require(st, "conv_admin", "test_02_datapacks.py")
+    cluster_id = require(st, "amp_cluster_id", "test_10_amp.py")
+    branch_id = require(st, "amp_branch_id", "test_10_amp.py")
+    ip = _public_ip()
+    out: dict = {"mode": "recreate_endpoint"}
+    async with MekoMCP("rta-amp-spike") as m:
+        base = {"datapack_id": dp, "conversation_id": cid, "cluster_id": cluster_id, "branch_id": branch_id}
+        writers = await _writers(m, base)
+        if len(writers) > 1:
+            _forget_endpoint()
+            raise SystemExit(f"Expected at most one read_write endpoint, found {len(writers)}. The local "
+                             "address was removed; resolve this in the AMP console.")
+        allowed = _read_secrets().get("AMP_ALLOWED_IP")
+        pending = st.get("amp_pending_compute") if isinstance(st.get("amp_pending_compute"), dict) else {}
+        if (writers and ip == allowed and isinstance(st.get("amp_compute_id"), str)
+                and _verified(writers[0], ip, st["amp_compute_id"])):
+            # This exact writer was published for this IP by an earlier run: keep it and just
+            # republish its settings instead of recreating it.
+            out["reconciled_existing"] = True
+            writer = writers[0]
+        elif (writers and pending.get("ip") == ip and isinstance(pending.get("id"), str)
+              and _verified(writers[0], ip, pending["id"])):
+            # An earlier run created this writer for this IP but stopped before its address was
+            # listed: adopt it now instead of deleting it.
+            out["reconciled_pending"] = True
+            writer = writers[0]
+        else:
+            _forget_endpoint()  # never leave a stale address behind, whatever happens next
+            retired = frozenset(x for x in ([_compute_id(w) for w in writers] + [st.get("amp_compute_id")])
+                                if isinstance(x, str))
+            if writers:
+                t0 = time.perf_counter()
+                deleted = await _amp_try(m, "amp_compute_delete", {**base, "compute_id": _compute_id(writers[0])})
+                out["delete_seconds"] = round(time.perf_counter() - t0, 1)
+                if await _writers(m, base):  # the delete outcome is checked against a fresh list
+                    raise SystemExit("The old endpoint is still listed after amp_compute_delete"
+                                     f"{'' if deleted else ' (the call failed)'}; rerun later.")
+            t0 = time.perf_counter()
+            created = await _amp_try(m, "amp_compute_create", {
+                **base, "role": "read_write", "cpu": "0.5", "memory": "4Gi",
+                "connectivity_mode": "ingress_external", "allowed_cidrs": [f"{ip}/32"]})
+            out["create_seconds"] = round(time.perf_counter() - t0, 1)
+            # the create response's id (compute_id or id; recorded AMP endpoints carry `id`), when it
+            # has one, pins which listed writer is ours; remember it so a rerun adopts, not deletes, it
+            new_id = _compute_id(created) if isinstance(created, dict) else None
+            if new_id is not None:
+                save_state(amp_pending_compute={"id": new_id, "ip": ip})
+            writers = []
+            for _ in range(6):  # the address can appear shortly after creation
+                writers = await _writers(m, base)
+                if len(writers) == 1 and _verified(writers[0], ip, new_id, retired):
+                    break
+                await asyncio.sleep(10)
+            if len(writers) != 1 or not _verified(writers[0], ip, new_id, retired):
+                wrong_list = any(_compute_id(w) == new_id and w.get("allowed_cidrs") is not None
+                                 and w["allowed_cidrs"] != [f"{ip}/32"] for w in writers)
+                if wrong_list:  # the new writer shows another allow-list: a rerun must not adopt it
+                    save_state(amp_pending_compute=None)
+                    new_id = None
+                raise SystemExit(f"amp_compute_create {'returned' if created else 'failed'}, and "
+                                 f"{len(writers)} read_write endpoint(s) are listed, none verified as the new "
+                                 "endpoint for this IP (an address, not a retired compute, and a matching "
+                                 "id or a listed allow-list for this IP). No endpoint settings were saved. "
+                                 + ("Rerun --recreate-endpoint in a few minutes: it adopts the new endpoint "
+                                    "once its address is listed." if new_id else
+                                    "Check the endpoint in the AMP console before rerunning: a rerun would "
+                                    "delete it and create another."))
+            writer = writers[0]
+        _publish_endpoint(writer, ip)
+        out["endpoint"] = _pick(writer, SAFE_ENDPOINT_KEYS)
+        budget = await _amp_try(m, "amp_core_budget", {"datapack_id": dp, "conversation_id": cid})
+        out["budget_after"] = budget if budget is not None else {"unavailable": True}
+    path = OUT / "10_amp.json"
+    saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    saved.setdefault("endpoint_recreations", []).append(
+        {**out, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    dump("10_amp", saved)
+    print("Endpoint (safe fields only):"); p(out["endpoint"])
+
+
 # ---------------------------------------------------------------- Postgres side
 def _conninfo() -> dict:
     s = _read_secrets()
@@ -263,6 +431,21 @@ def _try_connect(info: dict, note: dict, persist: bool) -> psycopg.Connection:
         raise
 
 
+def _connect_error_category(e: psycopg.Error) -> str:
+    """A fixed category (plus SQLSTATE when the server sent one); the raw message is never shown,
+    because it can carry the host, an IP or connection parameters."""
+    msg = str(e).lower()
+    if getattr(e, "sqlstate", None):
+        return f"SQLSTATE {e.sqlstate}"
+    for needle, category in (("resolve host", "dns"), ("timeout expired", "timeout"),
+                             ("timed out", "timeout"), ("connection refused", "refused"),
+                             ("password authentication failed", "authentication"),
+                             ("ssl", "tls"), ("no pg_hba.conf entry", "not allow-listed")):
+        if needle in msg:
+            return category
+    return "unrecognised connection error"
+
+
 def _connect(persist: bool, attempts: int = 6, wait_s: int = 30) -> tuple[psycopg.Connection, float, str, dict]:
     """Connect, retrying while a new endpoint's DNS record is still being published."""
     for attempt in range(1, attempts + 1):
@@ -275,12 +458,12 @@ def _connect(persist: bool, attempts: int = 6, wait_s: int = 30) -> tuple[psycop
                 note["connect_attempts"] = attempt
             return conn, round((time.perf_counter() - t0) * 1000, 1), info["user"], note
         except psycopg.OperationalError as e:
-            msg = _scrub_text(str(e)).replace(info["host"], "<scrubbed-host>").splitlines()[0][:200]
-            if "resolve host" in str(e) and attempt < attempts:
+            category = _connect_error_category(e)
+            if category == "dns" and attempt < attempts:
                 print(f"DNS not ready (attempt {attempt}/{attempts}); retrying in {wait_s} s.")
                 time.sleep(wait_s)
                 continue
-            raise SystemExit(f"Could not connect to the AMP endpoint: {msg}") from None
+            raise SystemExit(f"Could not connect to the AMP endpoint ({category}).") from None
     raise SystemExit("Could not connect to the AMP endpoint.")
 
 
@@ -311,6 +494,16 @@ def exercise_db(check_only: bool) -> None:
     conn, connect_ms, user, note = _connect(persist=not check_only)
     res: dict = {"mode": "check" if check_only else "load", "connect_ms": connect_ms, "login_user": user,
                  "at": datetime.now(timezone.utc).isoformat(), **note}
+    try:
+        _exercise(conn, res, check_only)
+    except psycopg.Error as e:
+        raise SystemExit(f"AMP query failed ({_connect_error_category(e)}).") from None
+    out.setdefault("db_checks", []).append(res)
+    dump("10_amp", out)
+    p(res)
+
+
+def _exercise(conn: psycopg.Connection, res: dict, check_only: bool) -> None:
     with conn:
         res["server_version"] = conn.execute("show server_version").fetchone()[0]
         if check_only:
@@ -345,18 +538,20 @@ def exercise_db(check_only: bool) -> None:
             # a device *sighting* followed by a credential change (the spike does not model first-seen)
             res["queries"]["reset_or_email_change_after_device_sighting_1h"] = {
                 "ms": ms, "rows": len(rows), "kinds": sorted({r[1] for r in rows})}
-    out.setdefault("db_checks", []).append(res)
-    dump("10_amp", out)
-    p(res)
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if args not in ([], ["--check"]):
-        raise SystemExit("Usage: test_10_amp.py [--check]")
+    if args not in ([], ["--check"], ["--recreate-endpoint"]):
+        raise SystemExit("Usage: test_10_amp.py [--check | --recreate-endpoint]")
     check = args == ["--check"]
     _require_live()  # opt-in gate (RTA_SPIKES_LIVE=1) before any request
-    if not check:
-        _key()  # provisioning talks to Meko; --check only needs the database credentials
-        run(provision())
-    exercise_db(check_only=check)
+    if args == ["--recreate-endpoint"]:  # after a home IP change; then verify with a read-only check
+        _key()
+        run(recreate_endpoint())
+        exercise_db(check_only=True)
+    else:
+        if not check:
+            _key()  # provisioning talks to Meko; --check only needs the database credentials
+            run(provision())
+        exercise_db(check_only=check)

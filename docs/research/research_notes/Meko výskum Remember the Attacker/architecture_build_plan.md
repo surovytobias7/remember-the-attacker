@@ -2,6 +2,8 @@
 
 Scope: how to architect, build, evaluate, test and present a solo-built multi-agent account-takeover (ATO) detector that uses Meko shared memory. Research done 2026-12-08. Notes on sourcing: Meko facts come from docs.mekodata.ai pages fetched today; Claude API facts come from Anthropic platform docs as captured in the Claude API reference bundled with Claude Code (model table cached 2026-11-03); framework facts for LangGraph / OpenAI Agents SDK / CrewAI were **not** verified in this session and are flagged as such.
 
+> **Superseded in part by phase 2 (2026-12-09):** the model choice and cost figures below assume Claude Haiku over the paid API. The project now calls **Claude Opus 5.5 through the local Claude Code CLI** at no extra cost, with a rules-only fallback, and does exact-entity lookups in SQL rather than Meko. See [research_phase_2.md](research_phase_2.md) and the report's decision 11.
+
 ---
 
 ## 1. Agent framework choice (Anthropic SDK + `mcp` client vs Claude MCP connector vs LangGraph vs Pydantic AI vs OpenAI Agents SDK vs CrewAI)
@@ -60,7 +62,7 @@ Use the **plain Anthropic Python SDK + the official Python `mcp` client, wrapped
 - The project needs deterministic control over **when** memory is touched. The free-tier quota is one-time (see Q2), and the with/without-memory comparison must change only one variable. Model-decided memory calls (MCP connector, CrewAI, default Pydantic AI agents) make the number of Meko calls per run variable and the evaluation non-reproducible.
 - Recommended layering:
   1. A `MemoryGateway` Python class that wraps `mcp.Client` against `https://mcp.mekodata.ai/mcp`. Pass the bearer key via a custom httpx client or headers; verify this in a spike, because the README does not document auth headers.
-  2. The gateway exposes typed methods: `write_signal()`, `recall_entity()`, `recall_patterns()`, `promote()`, `log_turn()`, `track_tokens()`.
+  2. The gateway exposes typed methods: `write_signal()`, `recall_entity()`, `recall_patterns()`, `promote()`, `log_turn()`, `track_tokens()`. (**Superseded by phase 2:** `recall_entity()` becomes a SQL lookup outside the gateway; see the report's sub-problem 1.)
   3. The gateway adds rate limiting, an on-disk cache, and record/replay modes.
   4. Agents are plain functions: build prompt → call `client.messages.create(model="claude-haiku-5-5", output_config={"format": …})` → return a Pydantic model.
 - The "multi-agent" story comes from separate role prompts, separate Meko `agent_id`s (for trace attribution), and a shared datapack. It does not need a heavy framework. Judges score "use of Meko" (30%) on what Meko does, not on which agent framework is used.
@@ -103,11 +105,11 @@ Use a **deterministic pipeline**: replay → SQL/Python feature extraction and r
 3. **Rules prefilter** produces a risk score. Below threshold, the event is auto-allowed with no LLM and no Meko call. Above threshold, a **case** opens (or updates) for the account/session.
 4. **Channel agents** run on the case: Login, Device, Transaction, Support. Each returns a structured `Observation{channel, entities, indicators, severity, rationale}`.
 5. **Meko protocol** (fixed points, so quota is predictable):
-   - (a) on case open, one `context_search` / `memory_search` over **confirmed patterns** keyed by an entity-signature query string
-   - (b) one `memory_search` over **raw signals** for the case's entities (device FP, IP/ASN, payee, phone)
+   - (a) on case open, one `context_search` / `memory_search` over **confirmed patterns** keyed by an entity-signature query string. **Superseded by phase 2:** candidates come from one `context_search` in `rta-patterns` with a behavior-only query, checked by a verification step (rules plus the model); `memory_search` in signals is optional behavior recall only
+   - (b) one `memory_search` over **raw signals** for the case's entities (device FP, IP/ASN, payee, phone). **Superseded by phase 2:** lookup by a customer, device or payee identifier was unreliable (top-1 in 2 of 10), so entity lookups are SQL and (a) uses a behavior-only query; see [research_phase_2.md](research_phase_2.md), section 1
    - (c) after observations, one `memory_add` per channel with `metadata={account, device_fp, ip, payee, event_ids, run_id, seed}` into the raw-signals datapack
    - (d) on decision, one `conversation_add_message` with `reasoning`/`plan`, plus one `track_token_usage`
-6. **Decision agent** gets observations, recalled memories and recalled patterns. It returns `Decision{action: allow|step_up|block, confidence, cited_memory_ids, explanation}`. A deterministic guard (e.g. block requires ≥2 independent channels, or a confirmed-pattern match) makes outcomes stable.
+6. **Decision agent** gets observations, recalled memories and recalled patterns. It returns `Decision{action: allow|step_up|hold|block, confidence, cited_memory_ids, explanation}`. A deterministic guard (e.g. block requires ≥2 independent channels, or a confirmed-pattern match) makes outcomes stable. **Updated in phase 2 (the report's approval policy):** the guard decides only whether a block may be *recommended*; executing it needs analyst approval. Allow and step-up run automatically, and a hold is temporary and goes to an analyst's review queue.
 
 **Quota math** (assumptions: 2,000 events, 10–15% prefilter pass rate, cases grouped per account session, so roughly 60–150 cases per run)
 - About 2–3 searches per case gives roughly 150–450 searches per live run. The **1,000 one-time context-search quota supports only about 2–5 full live runs.**
@@ -132,11 +134,13 @@ Use a **deterministic pipeline**: replay → SQL/Python feature extraction and r
 ### Gaps
 - Whether MCP tool calls count against the same 60 req/min per-key limit as REST is not documented. The task brief's "~60 req/min" is assumed to apply.
 - Whether `context_search` and `memory_search` really draw from separate quota meters should be confirmed in the Meko portal usage page.
-- Whether YugabyteDB YSQL supports `LISTEN/NOTIFY` was not verified this session. Treat it as unsupported unless proven.
+- Whether YugabyteDB YSQL supports `LISTEN/NOTIFY` was not verified this session. Treat it as unsupported unless proven. **Resolved in phase 2:** `LISTEN/NOTIFY` works on AMP (one notification arrived between two connections: 114.7 ms in an earlier probe with a fixed channel, 124.5 ms in the committed rerun with a per-run channel); see [research_phase_2.md](research_phase_2.md), section 2.
 
 ---
 
 ## 3. Data layer: local Postgres vs YugabyteDB (yugabyted in Docker) vs Meko AMP / datapack YSQL
+
+> **Historical recommendation, superseded:** the AMP spike (2026-12-09) passed, so the event store is **AMP**, with the same vanilla SQL runnable on local Postgres as the fallback (report, decision 2). The text below is the phase 1 reasoning.
 
 ### Takeaway
 Store raw events and features in **YugabyteDB via `yugabyted` in Docker** (the sponsor's database, Postgres wire protocol on port 5433). Keep all SQL vanilla Postgres-compatible so `DATABASE_URL` can point to plain Postgres or SQLite-free local Postgres as a fallback. Treat Meko **AMP** (a Postgres database inside a datapack) as a stretch goal. The brief's `datapack_ysql_connection_string` is documented as **empty**.
@@ -299,8 +303,8 @@ Judges reward real-world impact, careful architecture with guardrails, and deep 
   2. **The problem** in three sentences, with a stat on ATO losses. A source is needed from another researcher.
   3. **Demo GIF** (≤15 s: attack timeline → block → "why") plus a link to the video.
   4. **Results table** (memory OFF vs ON vs ON+patterns) plus one chart.
-  5. **Architecture diagram** (Mermaid in README, renders on GitHub): event store (YugabyteDB) → features/rules → channel agents → Meko (raw-signals datapack, confirmed-patterns datapack, conversations/traces) → decision → UI. Mark the HITL promotion arrow.
-  6. **"How we use Meko" table**, one row per tool group: `memory_add`/`memory_search` (shared raw signals), `context_search` (patterns + KB + past cases), `memory_promote` (HITL-confirmed patterns), `conversation_*` + `track_token_usage` (traces and cost), `knowledgebase_*` (fraud playbook), `artifact_put` (case reports), datapacks (raw vs confirmed separation), optionally AMP/YSQL. Each row says *why* and links to a code line. This directly targets the 30% "Use of Meko" criterion.
+  5. **Architecture diagram** (Mermaid in README, renders on GitHub): event store (AMP Postgres; decision 2 in the report) → features/rules → channel agents → Meko (raw-signals datapack, confirmed-patterns datapack, conversations/traces) → decision → UI. Mark the HITL promotion arrow.
+  6. **"How we use Meko" table**, one row per tool group: `memory_add`/`memory_search` (shared raw signals), `context_search` (patterns + KB; its conversation bucket, meant for past cases, came back empty and "restricted" in every test, so past cases come from the case store instead), `memory_promote` (HITL-confirmed patterns), `conversation_*` + `track_token_usage` (traces and cost), `knowledgebase_*` (fraud playbook), `artifact_put` (case reports), datapacks (raw vs confirmed separation), AMP Postgres as the event store (decision 2; earlier drafts called it optional). Each row says *why* and links to a code line. This directly targets the 30% "Use of Meko" criterion.
   7. **Quickstart in under 5 minutes**:
      ```
      git clone
@@ -316,7 +320,7 @@ Judges reward real-world impact, careful architecture with guardrails, and deep 
 - **Video (<5 min)**:
   - 0:00–0:30, the problem and the attacker hook ("the same attacker hit 4 customers through 4 different channels; siloed agents missed it").
   - 0:30–1:00, architecture in one diagram.
-  - 1:00–3:00, live replay: campaign 1 is caught late, an analyst confirms the pattern and promotes it, campaign 2 is blocked at the login/device stage before the transfer; open the "Why?" panel and the Meko portal trace.
+  - 1:00–3:00, live replay: campaign 1 is caught late, an analyst confirms the pattern and promotes it, campaign 2 is put on a temporary hold at the login/device stage before the transfer, and the analyst approves the recommended block (the phase 2 approval policy); open the "Why?" panel and the Meko portal trace.
   - 3:00–3:45, results chart, memory OFF vs ON.
   - 3:45–4:30, how Meko is used (the feature table) and cost ($ per 1k events).
   - 4:30–4:50, limitations and next steps.
@@ -352,19 +356,19 @@ There are 12 sub-problems, about 21–26 focused dev-days in total. **Front-load
 |---|---|---|---|---|---|---|
 | 1 | **Meko gateway** | One typed Python API over Meko with caching, rate limiting, record/replay, idempotency, FakeMeko | `mcp` Python SDK (Streamable HTTP), `httpx`, `tenacity` for backoff, `diskcache` or JSON files, Pydantic models | 2 | Auth header format; MCP client API changes (SDK v2 `Client`); quota burn while developing | Day 1: script that lists the 32 tools, creates 2 datapacks, does `memory_add` → `memory_search` → `context_search` → `conversation_create`/`add_message` → `track_token_usage`. Confirm the trace shows in the portal and check the usage counter delta |
 | 2 | **Synthetic world generator** | ~2,000 seeded events: users, devices, attacker personas reusing infrastructure, hard negatives, labels | Python + `numpy` RNG, `Faker`; YAML scenario config; output Parquet/CSV plus SQL load | 2.5 | Too easy (rules alone win, memory adds nothing) or too hard | Generate 1 seed. Check that a rules-only baseline misses ≥40% of repeat-attacker campaigns while memory-aware oracle logic catches them, which proves the memory signal exists |
-| 3 | **Event store** | Schema plus loaders on YugabyteDB with Postgres fallback | `docker compose` (`yugabytedb/yugabyte`, `postgres:16` profile), `psycopg[binary]` v3, plain SQL migrations | 1 | Yugabyte on Docker Desktop/WSL2 flakiness; IPv6 localhost | Day 2: `docker compose up`, connect to `127.0.0.1:5433`, insert 2k rows, run a window query. If flaky, switch default to Postgres and keep YB as an option |
+| 3 | **Event store** | Schema plus loaders on YugabyteDB with Postgres fallback (**historical; superseded:** AMP with local Postgres as the fallback, report decision 2) | `docker compose` (`yugabytedb/yugabyte`, `postgres:16` profile), `psycopg[binary]` v3, plain SQL migrations | 1 | Yugabyte on Docker Desktop/WSL2 flakiness; IPv6 localhost | Day 2: `docker compose up`, connect to `127.0.0.1:5433`, insert 2k rows, run a window query. If flaky, switch default to Postgres and keep YB as an option |
 | 4 | **Replayer + bus** | Time-ordered replay at adjustable speed into an `asyncio.Queue`; deterministic | asyncio, a fake clock for tests | 0.5 | Async complexity with Streamlit | Replay 2k events at "max" speed into a counter in under 2 s |
 | 5 | **Signal extractors + rules prefilter** | Per-channel features and risk score; only ~10–15% of events open cases | SQL window functions + Python; thresholds in config | 2 | Prefilter too aggressive or too lax | Precision/recall of the prefilter vs labels on seed 0 |
-| 6 | **Channel agents** (Login, Device, Transaction, Support) | Structured `Observation` per case per channel | Anthropic SDK, `claude-haiku-5-5`, `output_config.format` JSON schema, effort `low`, stable cached system prompts | 2 | Inconsistent outputs; prompt bloat | 10 cases through the Device agent: 100% schema-valid, cost per call logged |
-| 7 | **Shared-memory protocol** | When and what to read/write; memory text and metadata format; entity-keyed queries; raw vs confirmed datapacks | Gateway from #1; memory text template "ENTITY device_fp=… seen with ATO indicators X on account A via channel C at T"; metadata with SQL row ids | 1.5 | Semantic search mismatch on IDs (hashes don't embed well) | Write 20 memories, query by the same device FP from another agent, and measure hit@3. If weak, add natural-language tokens to memory text and filter by metadata |
+| 6 | **Channel agents** (Login, Device, Transaction, Support) | Structured `Observation` per case per channel | Anthropic SDK, `claude-haiku-5-5`, `output_config.format` JSON schema, effort `low`, stable cached system prompts. **Superseded by phase 2:** Opus 5.5 through the local Claude Code CLI with `--json-schema`, plus a rules-only mode (report, decision 11) | 2 | Inconsistent outputs; prompt bloat | 10 cases through the Device agent: 100% schema-valid, cost per call logged |
+| 7 | **Shared-memory protocol** | When and what to read/write; memory text and metadata format; entity-keyed queries; raw vs confirmed datapacks | Gateway from #1; memory text template "ENTITY device_fp=… seen with ATO indicators X on account A via channel C at T"; metadata with SQL row ids | 1.5 | Semantic search mismatch on IDs (hashes don't embed well) | Write 20 memories, query by the same device FP from another agent, and measure hit@3. If weak, add natural-language tokens to memory text and filter by metadata. **Phase 2 result:** weak (a device-FP query found none of its 3 rows among 181), so entity lookups move to SQL; see [research_phase_2.md](research_phase_2.md) |
 | 8 | **Pattern confirmation + HITL promotion** | Analyst confirms a candidate pattern; it is promoted and/or copied into the confirmed-patterns datapack; later cases match it | `memory_promote` (one-way, owner/maintainer) in a UI button with a preview dialog, plus `memory_add` into the patterns pack; optional KB upload of the fraud playbook | 1.5 | One-way promote mistakes; role permissions | Promote one test memory in a sandbox datapack and verify `memory_get_all(promoted=true)` and `context_search` return it |
-| 9 | **Decision engine + guardrails** | allow / step_up / block, with confidence and cited memory ids; deterministic guard rules | Decision agent (Haiku) + Python policy (e.g. block needs a confirmed pattern or ≥2 channels; else step-up) | 1.5 | LLM over-blocking | Run 50 labeled cases; FP rate on hard negatives ≤ target |
+| 9 | **Decision engine + guardrails** | allow / step_up / hold / block, with confidence and cited memory ids; deterministic guard rules (phase 2 policy: allow and step-up automatic, hold temporary and queued for an analyst, block recommended by the guard and executed only after analyst approval) | Decision agent (Haiku; **superseded by phase 2:** Opus 5.5 through the Claude Code CLI, rules-only fallback) + Python policy (e.g. block needs a confirmed pattern or ≥2 channels; else step-up) | 1.5 | LLM over-blocking | Run 50 labeled cases; FP rate on hard negatives ≤ target |
 | 10 | **Trace and explanation layer** | Plain-language "why" plus evidence; Meko conversation per case with reasoning; token tracking | `conversation_create`/`add_message(reasoning, plan, metadata)`, `track_token_usage`; local `trace.jsonl`; optional `artifact_put` of a case report (Markdown/PDF) | 1.5 | Portal trace not deep-linkable; fact extraction async | Create one case trace and screenshot it in the portal. Record whether a URL can be linked |
 | 11 | **Evaluation harness** | Arms A/B/C × seeds; metrics; charts; cost table; README injection | Python CLI (`typer`), `pandas`, `matplotlib`; FakeMeko for sweeps, live for the headline | 2 | Quota exhaustion; nondeterminism | Run arm A vs C on seed 0 with FakeMeko end-to-end; metrics JSON produced |
 | 12 | **UI** | Timeline, activity feed, "Why?" panel, memory on/off chart, analyst promotion queue | Streamlit + Plotly; reads pre-computed JSONL; optional live mode | 3 | Polish time sink; Streamlit rerun model vs async | A static page that renders seed-0 timeline + decisions from JSONL |
 | 13 | **Repo, docs, video** | README per Q7, Mermaid diagram, GIF, video <5 min | Mermaid, ScreenToGif/OBS, Clipchamp/DaVinci; GitHub Actions CI | 2.5 | Last-minute crunch | Write the README skeleton with placeholder sections in week 1 |
 
-Total ≈ 25 dev-days; trim #8 KB upload, AMP and the investigator chat if behind.
+Total ≈ 25 dev-days; trim #8 KB upload, AMP and the investigator chat if behind. (**Historical; superseded:** AMP is now the core event store with a local Postgres fallback, report decision 2, and the investigator chat is dropped, decision 10.)
 
 **Week-by-week schedule** (today is Tue Dec 8, 2026; deadline Sun Jan 17, 2027, 11:59 PM PT):
 
@@ -382,7 +386,7 @@ Total ≈ 25 dev-days; trim #8 KB upload, AMP and the investigator chat if behin
 - Yugabyte on Windows: the Postgres fallback profile.
 - Memory adds no measurable benefit: design the generator so infrastructure reuse across channels is the main detectable signal, and validate in the W1 spike (#2).
 - LLM cost overrun: cap via a `max_cases_per_run` setting and a per-run $ ceiling check in the LLM client.
-- Scope creep: the investigator chat, AMP and a Next.js UI are explicitly post-freeze "nice-to-haves".
+- Scope creep: the investigator chat, AMP and a Next.js UI are explicitly post-freeze "nice-to-haves". (**Historical; superseded:** AMP is core since decision 2; the chat is dropped, decision 10.)
 
 ### Gaps
 - Effort estimates are judgment-based, for a solo developer using Claude/ChatGPT coding assistants. No source.
