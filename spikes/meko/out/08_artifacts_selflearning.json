@@ -1,0 +1,881 @@
+{
+  "put": {
+    "artifact_id": "a9ab0608-6466-48bf-90e8-29275a1a4cdf",
+    "content_hash": "ebe13a9a234e601699e9113e31286370fb9f55f4caa0b53ac3ad00cb69649228",
+    "filename": "ATO-0007-case-report.json",
+    "content_type": "application/json",
+    "size_bytes": 597,
+    "stored_in": "db"
+  },
+  "put_again": {
+    "artifact_id": "a9ab0608-6466-48bf-90e8-29275a1a4cdf",
+    "content_hash": "ebe13a9a234e601699e9113e31286370fb9f55f4caa0b53ac3ad00cb69649228",
+    "filename": "ATO-0007-case-report.json",
+    "content_type": "application/json",
+    "size_bytes": 597,
+    "stored_in": "db"
+  },
+  "get_meta": {
+    "artifact_id": "a9ab0608-6466-48bf-90e8-29275a1a4cdf",
+    "content_hash": "ebe13a9a234e601699e9113e31286370fb9f55f4caa0b53ac3ad00cb69649228",
+    "filename": "ATO-0007-case-report.json",
+    "content_type": "application/json",
+    "size_bytes": 597,
+    "stored_in": "db"
+  },
+  "get_other_datapack": {
+    "error": "ARTIFACT_NOT_FOUND",
+    "detail": "no artifact with that hash in this datapack"
+  },
+  "selflearning_status_37849a1a": {
+    "datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6",
+    "window": {
+      "from": "2026-11-25T00:00:00Z",
+      "to": "2026-12-09T00:00:00Z"
+    },
+    "quality": {
+      "pct": 0,
+      "potential_pct": 100,
+      "searches": 5,
+      "high": 0
+    },
+    "todos": [
+      {
+        "id": "add_content",
+        "group": "setup",
+        "state": "done",
+        "title": "Add your first document or memory",
+        "why": "Searches need something to find. Upload a document or add a memory so your agents have context to search.",
+        "searches": 0,
+        "points": 0,
+        "shortfall": [],
+        "examples": []
+      },
+      {
+        "id": "first_searches",
+        "group": "setup",
+        "state": "done",
+        "title": "Run your first searches from an agent",
+        "why": "The list can only tell you what to fix once agents have searched. Connect an agent and run a few searches.",
+        "searches": 0,
+        "points": 0,
+        "shortfall": [],
+        "examples": []
+      },
+      {
+        "id": "add_context",
+        "group": "improve",
+        "state": "todo",
+        "title": "Add context for 5 searches that found little or nothing",
+        "why": "These searches found little or nothing, usually because the datapack does not cover the topic yet. Add a memory or a document that answers them, then re-run them to check.",
+        "searches": 5,
+        "points": 100,
+        "shortfall": [
+          {
+            "field": "category",
+            "op": "eq",
+            "value": "coverage"
+          }
+        ],
+        "examples": [
+          {
+            "log_id": "fe50748c-3e6d-4b38-b1de-fc9dd8fd8ce3",
+            "label": "suspicious login for C-1042 from an unknown device",
+            "detail": "partial match",
+            "count": 2
+          },
+          {
+            "log_id": "4d519cca-cef4-427d-913d-6dd4785507fd",
+            "label": "which device and city does customer C-1042 normally use",
+            "detail": "partial match",
+            "count": 1
+          },
+          {
+            "log_id": "2dd56770-6c41-4a76-989f-b2ffde833bbd",
+            "label": "what was decided for customer C-1042 and why",
+            "detail": "source not searched",
+            "count": 1
+          }
+        ]
+      },
+      {
+        "id": "save_test_prompts",
+        "group": "maintain",
+        "state": "todo",
+        "title": "Save a search as a test prompt",
+        "why": "A saved search can be replayed after you add context, so you can see whether the fix worked.",
+        "searches": 5,
+        "points": 0,
+        "shortfall": [
+          {
+            "field": "band",
+            "op": "in",
+            "value": [
+              "mid",
+              "low"
+            ]
+          }
+        ],
+        "examples": []
+      }
+    ],
+    "open_fixes": [
+      "add_context"
+    ],
+    "breakdown": {
+      "totals": {
+        "avg_score": 0.587,
+        "avg_elapsed_ms": 945.4,
+        "searches": 5,
+        "zero_results": 1
+      },
+      "by_band": {
+        "high": 0,
+        "mid": 3,
+        "low": 2
+      },
+      "by_category": [
+        {
+          "category": "coverage",
+          "count": 5
+        }
+      ],
+      "by_reason": [
+        {
+          "reason": "partial_match",
+          "category": "coverage",
+          "sub_types": [
+            {
+              "sub_type": "memory",
+              "count": 3
+            }
+          ],
+          "count": 3
+        },
+        {
+          "reason": "source_not_searched",
+          "category": "coverage",
+          "sub_types": [
+            {
+              "sub_type": "restricted",
+              "count": 1
+            }
+          ],
+          "count": 1
+        },
+        {
+          "reason": "weak_match",
+          "category": "coverage",
+          "sub_types": [
+            {
+              "sub_type": "knowledge_base",
+              "count": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": "first_searches",
+        "kind": "completed",
+        "title": "Run your first searches from an agent",
+        "completed_at": "2026-12-08T10:34:11.479068Z"
+      },
+      {
+        "id": "add_content",
+        "kind": "completed",
+        "title": "Add your first document or memory",
+        "completed_at": "2026-12-08T10:34:11.447911Z"
+      }
+    ],
+    "hint": "Read the searches behind a to-do with selflearning_shortfalls(todo_id=...), fix with memory_add or knowledgebase_upload_document, then check it with selflearning_verify."
+  },
+  "selflearning_status_6ee5ba35": {
+    "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+    "window": {
+      "from": "2026-11-25T00:00:00Z",
+      "to": "2026-12-09T00:00:00Z"
+    },
+    "quality": {
+      "pct": 0,
+      "potential_pct": 100,
+      "searches": 7,
+      "high": 0
+    },
+    "todos": [
+      {
+        "id": "add_content",
+        "group": "setup",
+        "state": "done",
+        "title": "Add your first document or memory",
+        "why": "Searches need something to find. Upload a document or add a memory so your agents have context to search.",
+        "searches": 0,
+        "points": 0,
+        "shortfall": [],
+        "examples": []
+      },
+      {
+        "id": "first_searches",
+        "group": "setup",
+        "state": "done",
+        "title": "Run your first searches from an agent",
+        "why": "The list can only tell you what to fix once agents have searched. Connect an agent and run a few searches.",
+        "searches": 0,
+        "points": 0,
+        "shortfall": [],
+        "examples": []
+      },
+      {
+        "id": "add_context",
+        "group": "improve",
+        "state": "todo",
+        "title": "Add context for 7 searches that found little or nothing",
+        "why": "These searches found little or nothing, usually because the datapack does not cover the topic yet. Add a memory or a document that answers them, then re-run them to check.",
+        "searches": 7,
+        "points": 100,
+        "shortfall": [
+          {
+            "field": "category",
+            "op": "eq",
+            "value": "coverage"
+          }
+        ],
+        "examples": [
+          {
+            "log_id": "a1392eda-e82d-43d9-a464-b9c5a51845e9",
+            "label": "new device login then password reset from a new email",
+            "detail": "weak match",
+            "count": 2
+          },
+          {
+            "log_id": "0a5d5bb7-5cba-4e15-ad74-b7590c6c22d5",
+            "label": "two successful logins from cities far apart within an hour",
+            "detail": "partial match",
+            "count": 1
+          },
+          {
+            "log_id": "865d59f1-0ba3-48aa-8e05-38ecbd3a9c54",
+            "label": "best pizza dough recipe with mozzarella",
+            "detail": "nothing matched",
+            "count": 1
+          }
+        ]
+      },
+      {
+        "id": "save_test_prompts",
+        "group": "maintain",
+        "state": "todo",
+        "title": "Save a search as a test prompt",
+        "why": "A saved search can be replayed after you add context, so you can see whether the fix worked.",
+        "searches": 7,
+        "points": 0,
+        "shortfall": [
+          {
+            "field": "band",
+            "op": "in",
+            "value": [
+              "mid",
+              "low"
+            ]
+          }
+        ],
+        "examples": []
+      }
+    ],
+    "open_fixes": [
+      "add_context"
+    ],
+    "breakdown": {
+      "totals": {
+        "avg_score": 0.4717,
+        "avg_elapsed_ms": 928.3,
+        "searches": 7,
+        "zero_results": 1
+      },
+      "by_band": {
+        "high": 0,
+        "mid": 2,
+        "low": 5
+      },
+      "by_category": [
+        {
+          "category": "coverage",
+          "count": 7
+        }
+      ],
+      "by_reason": [
+        {
+          "reason": "weak_match",
+          "category": "coverage",
+          "sub_types": [
+            {
+              "sub_type": "knowledge_base",
+              "count": 4
+            }
+          ],
+          "count": 4
+        },
+        {
+          "reason": "partial_match",
+          "category": "coverage",
+          "sub_types": [
+            {
+              "sub_type": "knowledge_base",
+              "count": 2
+            }
+          ],
+          "count": 2
+        },
+        {
+          "reason": "nothing_matched",
+          "category": "coverage",
+          "sub_types": [
+            {
+              "sub_type": "memory",
+              "count": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    },
+    "history": [
+      {
+        "id": "first_searches",
+        "kind": "completed",
+        "title": "Run your first searches from an agent",
+        "completed_at": "2026-12-08T10:34:12.595749Z"
+      },
+      {
+        "id": "add_content",
+        "kind": "completed",
+        "title": "Add your first document or memory",
+        "completed_at": "2026-12-08T10:34:12.568904Z"
+      }
+    ],
+    "hint": "Read the searches behind a to-do with selflearning_shortfalls(todo_id=...), fix with memory_add or knowledgebase_upload_document, then check it with selflearning_verify."
+  },
+  "selflearning_query_log_6ee5ba35": {
+    "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+    "band": "low",
+    "last": "7d",
+    "page": 1,
+    "page_size": 10,
+    "total": 5,
+    "has_more": false,
+    "rows": [
+      {
+        "id": "a1392eda-e82d-43d9-a464-b9c5a51845e9",
+        "searched_at": "2026-12-08T10:30:43.12751Z",
+        "query": "new device login then password reset from a new email",
+        "band": "low",
+        "best_score": 0.3999,
+        "best_source": "memory",
+        "result_count": 3,
+        "reason": "weak_match",
+        "category": "coverage",
+        "sub_type": "knowledge_base",
+        "todos": [
+          "add_context"
+        ],
+        "agent_id": null,
+        "note": "The closest match is weak."
+      },
+      {
+        "id": "e9af863a-b6ed-42a4-ae96-87a079d6e3c9",
+        "searched_at": "2026-12-08T10:23:27.595464Z",
+        "query": "new device login then password reset from a new email",
+        "band": "low",
+        "best_score": 0.4,
+        "best_source": "memory",
+        "result_count": 3,
+        "reason": "weak_match",
+        "category": "coverage",
+        "sub_type": "knowledge_base",
+        "todos": [
+          "add_context"
+        ],
+        "agent_id": null,
+        "note": "The closest match is weak."
+      },
+      {
+        "id": "865d59f1-0ba3-48aa-8e05-38ecbd3a9c54",
+        "searched_at": "2026-12-08T10:23:16.496012Z",
+        "query": "best pizza dough recipe with mozzarella",
+        "band": "low",
+        "best_score": null,
+        "best_source": null,
+        "result_count": 0,
+        "reason": "nothing_matched",
+        "category": "coverage",
+        "sub_type": "memory",
+        "todos": [
+          "add_context"
+        ],
+        "agent_id": "transaction_agent",
+        "note": "Nothing in the datapack matched the search."
+      },
+      {
+        "id": "45d3dfa8-53e5-446c-a40a-0ca84b321210",
+        "searched_at": "2026-12-08T10:23:13.604674Z",
+        "query": "someone on the phone says they lost their mobile and wants the email changed",
+        "band": "low",
+        "best_score": 0.4877,
+        "best_source": "memory",
+        "result_count": 3,
+        "reason": "weak_match",
+        "category": "coverage",
+        "sub_type": "knowledge_base",
+        "todos": [
+          "add_context"
+        ],
+        "agent_id": "transaction_agent",
+        "note": "The closest match is weak."
+      },
+      {
+        "id": "2a2081ec-0581-438b-925a-8fed4bd6a911",
+        "searched_at": "2026-12-08T10:23:11.171568Z",
+        "query": "phone number moved to another carrier and then a big wire to a new recipient",
+        "band": "low",
+        "best_score": 0.4784,
+        "best_source": "memory",
+        "result_count": 3,
+        "reason": "weak_match",
+        "category": "coverage",
+        "sub_type": "knowledge_base",
+        "todos": [
+          "add_context"
+        ],
+        "agent_id": "transaction_agent",
+        "note": "The closest match is weak."
+      }
+    ]
+  },
+  "selflearning_shortfalls_6ee5ba35": {
+    "datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+    "todo": "add_context",
+    "page": 1,
+    "page_size": 10,
+    "total": 5,
+    "has_more": false,
+    "searches": [
+      {
+        "log_id": "a1392eda-e82d-43d9-a464-b9c5a51845e9",
+        "query": "new device login then password reset from a new email",
+        "count": 3,
+        "band": "low",
+        "best_score": 0.3999,
+        "reason": "weak_match",
+        "state": "open",
+        "last_searched_at": "2026-12-08T10:30:43.12751Z",
+        "test_prompt_id": null,
+        "latest_run": null,
+        "unverified_count": 0
+      },
+      {
+        "log_id": "0a5d5bb7-5cba-4e15-ad74-b7590c6c22d5",
+        "query": "two successful logins from cities far apart within an hour",
+        "count": 1,
+        "band": "mid",
+        "best_score": 0.5088,
+        "reason": "partial_match",
+        "state": "open",
+        "last_searched_at": "2026-12-08T10:30:41.6955Z",
+        "test_prompt_id": null,
+        "latest_run": null,
+        "unverified_count": 0
+      },
+      {
+        "log_id": "865d59f1-0ba3-48aa-8e05-38ecbd3a9c54",
+        "query": "best pizza dough recipe with mozzarella",
+        "count": 1,
+        "band": "low",
+        "best_score": null,
+        "reason": "nothing_matched",
+        "state": "open",
+        "last_searched_at": "2026-12-08T10:23:16.496012Z",
+        "test_prompt_id": null,
+        "latest_run": null,
+        "unverified_count": 0
+      },
+      {
+        "log_id": "45d3dfa8-53e5-446c-a40a-0ca84b321210",
+        "query": "someone on the phone says they lost their mobile and wants the email changed",
+        "count": 1,
+        "band": "low",
+        "best_score": 0.4877,
+        "reason": "weak_match",
+        "state": "open",
+        "last_searched_at": "2026-12-08T10:23:13.604674Z",
+        "test_prompt_id": null,
+        "latest_run": null,
+        "unverified_count": 0
+      },
+      {
+        "log_id": "2a2081ec-0581-438b-925a-8fed4bd6a911",
+        "query": "phone number moved to another carrier and then a big wire to a new recipient",
+        "count": 1,
+        "band": "low",
+        "best_score": 0.4784,
+        "reason": "weak_match",
+        "state": "open",
+        "last_searched_at": "2026-12-08T10:23:11.171568Z",
+        "test_prompt_id": null,
+        "latest_run": null,
+        "unverified_count": 0
+      }
+    ]
+  },
+  "conversation_cache": {
+    "results": {
+      "knowledge_base": null,
+      "memory": null,
+      "conversation": {
+        "hits": [],
+        "thread": []
+      }
+    },
+    "token_savings": {
+      "total_tokens": 10000
+    },
+    "match_quality": "low",
+    "agent_hint": "Weak or no match, but some sources failed or were not searched, so this does not show the datapack lacks it: do not guess; retry, or search the other sources."
+  },
+  "promoted_recheck": {
+    "device change followed by account recovery request": {
+      "results": {
+        "knowledge_base": [
+          {
+            "id": "8a4bb04f-8450-5ae0-8133-072f12c6e500",
+            "chunk_text": "Section: Synthetic ATO Fraud Playbook (research fixture) > PB-03 Recovery lockout window\n\nAfter any email, phone or password change, outgoing transfers above 500 EUR are blocked for 24 hours unless the customer confirms the change from a device that was trusted before the change.",
+            "document_id": "8d9a60f4-f350-447f-8536-ed501c671ed3",
+            "metadata_filters": {},
+            "distance": 0.4934929745810245,
+            "match_type": "hybrid",
+            "rank": 0.034055177,
+            "rerank_score": 0.397023217196867
+          }
+        ],
+        "memory": [
+          {
+            "id": "7ac3b4c5-f666-4395-bb74-0030ba024c6f",
+            "memory": "Confirmed ATO pattern P-003 'credential stuffing burst': hundreds of failed logins across many accounts from a small pool of residential proxy IPs, followed by a few successful logins with no MFA challenge. Action: force password reset and block the proxy ASN.",
+            "hash": "d705c715dcde7c14292652114238ce77",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-003",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.4773850246318099,
+            "created_at": "2026-12-08T10:23:01.278059+00:00",
+            "updated_at": "2026-12-08T10:23:01.278059+00:00",
+            "raw_similarity_score": 0.4773850246318099,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+            "memory": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+            "hash": "4093a96daccb638875253c9941c28ead",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-004",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.47451091013332547,
+            "created_at": "2026-12-08T10:23:02.388825+00:00",
+            "updated_at": "2026-12-08T10:23:02.388825+00:00",
+            "raw_similarity_score": 0.47451091013332547,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+            "memory": "Confirmed ATO pattern P-002 'SIM swap then high-value transfer': the customer's mobile number is ported to a new SIM or carrier, SMS one-time codes start succeeding from a new handset, and a large transfer to a first-time beneficiary follows within 2 hours. Action: freeze transfers to new payees for 24 hours.",
+            "hash": "ba831cbdce353f3f236c60264dbb6049",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-002",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.44980740395628904,
+            "created_at": "2026-12-08T10:23:00.090242+00:00",
+            "updated_at": "2026-12-08T10:23:00.090242+00:00",
+            "raw_similarity_score": 0.44980740395628904,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          }
+        ],
+        "conversation": {
+          "hits": [],
+          "thread": []
+        }
+      },
+      "token_savings": {
+        "total_tokens": 1000,
+        "knowledge_base": {
+          "tokens_sent": 1000,
+          "tokens_saved": 0
+        },
+        "memory": {
+          "tokens_sent": 600,
+          "tokens_saved": 400
+        },
+        "tokens_saved": 4400
+      },
+      "match_quality": "mid",
+      "agent_hint": "Partial match: use these results, and tell the user what is missing."
+    },
+    "login from a never-before-seen device followed by an account recovery request": {
+      "results": {
+        "knowledge_base": [],
+        "memory": [
+          {
+            "id": "7ac3b4c5-f666-4395-bb74-0030ba024c6f",
+            "memory": "Confirmed ATO pattern P-003 'credential stuffing burst': hundreds of failed logins across many accounts from a small pool of residential proxy IPs, followed by a few successful logins with no MFA challenge. Action: force password reset and block the proxy ASN.",
+            "hash": "d705c715dcde7c14292652114238ce77",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-003",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.44725273492945705,
+            "created_at": "2026-12-08T10:23:01.278059+00:00",
+            "updated_at": "2026-12-08T10:23:01.278059+00:00",
+            "raw_similarity_score": 0.44725273492945705,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb",
+            "memory": "Confirmed ATO pattern P-004 'support-channel social engineering': a caller claiming a lost phone fails knowledge-based questions but pressures the agent to update contact details. Action: refuse contact changes without in-app confirmation.",
+            "hash": "4093a96daccb638875253c9941c28ead",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-004",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.3733399289982964,
+            "created_at": "2026-12-08T10:23:02.388825+00:00",
+            "updated_at": "2026-12-08T10:23:02.388825+00:00",
+            "raw_similarity_score": 0.3733399289982964,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          },
+          {
+            "id": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+            "memory": "Confirmed ATO pattern P-002 'SIM swap then high-value transfer': the customer's mobile number is ported to a new SIM or carrier, SMS one-time codes start succeeding from a new handset, and a large transfer to a first-time beneficiary follows within 2 hours. Action: freeze transfers to new payees for 24 hours.",
+            "hash": "ba831cbdce353f3f236c60264dbb6049",
+            "metadata": {
+              "kind": "confirmed_pattern",
+              "confirmed": true,
+              "pattern_id": "P-002",
+              "meko_datapack_id": "6ee5ba35-763d-4753-a1c7-07474f5c8675"
+            },
+            "score": 0.3313529327886582,
+            "created_at": "2026-12-08T10:23:00.090242+00:00",
+            "updated_at": "2026-12-08T10:23:00.090242+00:00",
+            "raw_similarity_score": 0.3313529327886582,
+            "user_id": "<redacted-meko-user-id>",
+            "agent_id": "pattern_curator",
+            "run_id": "18263a007bb64d0cb16493cf9a74e005",
+            "role": "user"
+          }
+        ],
+        "conversation": {
+          "hits": [],
+          "thread": []
+        }
+      },
+      "token_savings": {
+        "total_tokens": 6000,
+        "memory": {
+          "tokens_sent": 600,
+          "tokens_saved": 5400
+        },
+        "tokens_saved": 5400
+      },
+      "match_quality": "low",
+      "agent_hint": "Weak or no match: do not guess; tell the user this datapack does not cover it."
+    }
+  },
+  "rest_artifacts": {
+    "data": {
+      "items": [
+        {
+          "artifact_id": "a9ab0608-6466-48bf-90e8-29275a1a4cdf",
+          "content_hash": "ebe13a9a234e601699e9113e31286370fb9f55f4caa0b53ac3ad00cb69649228",
+          "filename": "ATO-0007-case-report.json",
+          "content_type": "application/json",
+          "size_bytes": 597,
+          "stored_in": "db",
+          "created_at": "2026-12-08T10:34:05Z",
+          "last_accessed_at": "2026-12-08T10:34:08Z"
+        }
+      ],
+      "total": 1,
+      "page": 1,
+      "page_size": 25,
+      "has_more": false
+    }
+  },
+  "rest_search_log_patterns": {
+    "data": {
+      "rows": [
+        {
+          "searched_at": "2026-12-08T10:30:43.12751Z",
+          "reason": "weak_match",
+          "prompt": null,
+          "best_score": 0.3999,
+          "best_source": "memory",
+          "elapsed_ms": 871,
+          "category": "coverage",
+          "sub_type": "knowledge_base",
+          "note": "The closest match is weak.",
+          "agent_id": null,
+          "todos": [
+            "add_context"
+          ],
+          "query": "new device login then password reset from a new email",
+          "band": "low",
+          "id": "a1392eda-e82d-43d9-a464-b9c5a51845e9",
+          "result_count": 3
+        },
+        {
+          "searched_at": "2026-12-08T10:30:41.6955Z",
+          "reason": "partial_match",
+          "prompt": null,
+          "best_score": 0.5088,
+          "best_source": "knowledge_base",
+          "elapsed_ms": 972,
+          "category": "coverage",
+          "sub_type": "knowledge_base",
+          "note": "The datapack partly covers this.",
+          "agent_id": null,
+          "todos": [
+            "add_context"
+          ],
+          "query": "two successful logins from cities far apart within an hour",
+          "band": "mid",
+          "id": "0a5d5bb7-5cba-4e15-ad74-b7590c6c22d5",
+          "result_count": 4
+        },
+        {
+          "searched_at": "2026-12-08T10:23:27.595464Z",
+          "reason": "weak_match",
+          "prompt": null,
+          "best_score": 0.4,
+          "best_source": "memory",
+          "elapsed_ms": 924,
+          "category": "coverage",
+          "sub_type": "knowledge_base",
+          "note": "The closest match is weak.",
+          "agent_id": null,
+          "todos": [
+            "add_context"
+          ],
+          "query": "new device login then password reset from a new email",
+          "band": "low",
+          "id": "e9af863a-b6ed-42a4-ae96-87a079d6e3c9",
+          "result_count": 3
+        },
+        {
+          "searched_at": "2026-12-08T10:23:16.496012Z",
+          "reason": "nothing_matched",
+          "prompt": null,
+          "best_score": null,
+          "best_source": null,
+          "elapsed_ms": 1025,
+          "category": "coverage",
+          "sub_type": "memory",
+          "note": "Nothing in the datapack matched the search.",
+          "agent_id": "transaction_agent",
+          "todos": [
+            "add_context"
+          ],
+          "query": "best pizza dough recipe with mozzarella",
+          "band": "low",
+          "id": "865d59f1-0ba3-48aa-8e05-38ecbd3a9c54",
+          "result_count": 0
+        },
+        {
+          "searched_at": "2026-12-08T10:23:13.604674Z",
+          "reason": "weak_match",
+          "prompt": null,
+          "best_score": 0.4877,
+          "best_source": "memory",
+          "elapsed_ms": 700,
+          "category": "coverage",
+          "sub_type": "knowledge_base",
+          "note": "The closest match is weak.",
+          "agent_id": "transaction_agent",
+          "todos": [
+            "add_context"
+          ],
+          "query": "someone on the phone says they lost their mobile and wants the email changed",
+          "band": "low",
+          "id": "45d3dfa8-53e5-446c-a40a-0ca84b321210",
+          "result_count": 3
+        },
+        {
+          "searched_at": "2026-12-08T10:23:11.171568Z",
+          "reason": "weak_match",
+          "prompt": null,
+          "best_score": 0.4784,
+          "best_source": "memory",
+          "elapsed_ms": 1001,
+          "category": "coverage",
+          "sub_type": "knowledge_base",
+          "note": "The closest match is weak.",
+          "agent_id": "transaction_agent",
+          "todos": [
+            "add_context"
+          ],
+          "query": "phone number moved to another carrier and then a big wire to a new recipient",
+          "band": "low",
+          "id": "2a2081ec-0581-438b-925a-8fed4bd6a911",
+          "result_count": 3
+        },
+        {
+          "searched_at": "2026-12-08T10:23:08.365482Z",
+          "reason": "partial_match",
+          "prompt": null,
+          "best_score": 0.5555,
+          "best_source": "memory",
+          "elapsed_ms": 1005,
+          "category": "coverage",
+          "sub_type": "knowledge_base",
+          "note": "The datapack partly covers this.",
+          "agent_id": "transaction_agent",
+          "todos": [
+            "add_context"
+          ],
+          "query": "new device login then password reset from a new email",
+          "band": "mid",
+          "id": "f68f9ab1-1036-414d-a5ce-2ebe50ff4415",
+          "result_count": 3
+        }
+      ],
+      "total": 7,
+      "page": 1,
+      "page_size": 25
+    }
+  }
+}

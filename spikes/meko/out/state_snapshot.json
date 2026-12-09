@@ -1,0 +1,80 @@
+{
+  "dp_signals": "37849a1a-45bd-406b-99fc-2b71f64a49e6",
+  "dp_patterns": "6ee5ba35-763d-4753-a1c7-07474f5c8675",
+  "conv_admin": "1acc9c23ed844b80880cf6e6d18ec037",
+  "conv_admin_create_response": {
+    "id": "1acc9c23ed844b80880cf6e6d18ec037",
+    "agent_id": "rta_admin",
+    "user_id": "<redacted-meko-user-id>",
+    "app_id": null,
+    "run_id": null,
+    "title": "rta research admin calls",
+    "metadata": {},
+    "created_at": "2026-12-08T10:20:12.137680+00:00",
+    "updated_at": "2026-12-08T10:20:12.137680+00:00"
+  },
+  "conv_login": "5ab727c6627646d980f242fb9a11a1d1",
+  "conv_login_create_response": {
+    "id": "5ab727c6627646d980f242fb9a11a1d1",
+    "agent_id": "login_agent",
+    "user_id": "<redacted-meko-user-id>",
+    "app_id": null,
+    "run_id": null,
+    "title": "login agent session C-1042",
+    "metadata": {},
+    "created_at": "2026-12-08T10:20:51.750577+00:00",
+    "updated_at": "2026-12-08T10:20:51.750577+00:00"
+  },
+  "conv_device": "1b44a34cc07e487aa62d90a9585687cc",
+  "conv_device_create_response": {
+    "id": "1b44a34cc07e487aa62d90a9585687cc",
+    "agent_id": "device_agent",
+    "user_id": "<redacted-meko-user-id>",
+    "app_id": null,
+    "run_id": null,
+    "title": "device agent session C-1042",
+    "metadata": {},
+    "created_at": "2026-12-08T10:21:51.378093+00:00",
+    "updated_at": "2026-12-08T10:21:51.378093+00:00"
+  },
+  "conv_patterns": "18263a007bb64d0cb16493cf9a74e005",
+  "conv_patterns_create_response": {
+    "id": "18263a007bb64d0cb16493cf9a74e005",
+    "agent_id": "pattern_curator",
+    "user_id": "<redacted-meko-user-id>",
+    "app_id": null,
+    "run_id": null,
+    "title": "confirmed ATO patterns",
+    "metadata": {},
+    "created_at": "2026-12-08T10:22:56.761287+00:00",
+    "updated_at": "2026-12-08T10:22:56.761287+00:00"
+  },
+  "pattern_ids": {
+    "P-001": "055bcc1c-c2bd-4125-8be5-765e1df84f9c",
+    "P-002": "17b91311-2edc-4dad-b63e-91e598c83fa0",
+    "P-003": "7ac3b4c5-f666-4395-bb74-0030ba024c6f",
+    "P-004": "b8d2b4ed-9c2d-4c39-ab2e-de37a35136cb"
+  },
+  "kb_doc_key": "<redacted-meko-user-id>/6ee5ba35-763d-4753-a1c7-07474f5c8675/7cfd5dc2fd1823d565ba04347976fde116d323c22464fa8089372c6c996dccab/ato_playbook.md",
+  "kb_upload_t0": 1796725829.1382725,
+  "conv_case": "fa4a2de0eae340e2b6575e405241c74d",
+  "conv_case_create_response": {
+    "id": "fa4a2de0eae340e2b6575e405241c74d",
+    "agent_id": "decision_agent",
+    "user_id": "<redacted-meko-user-id>",
+    "app_id": null,
+    "run_id": null,
+    "title": "Case ATO-0007 C-1042",
+    "metadata": {
+      "case_id": "ATO-0007",
+      "customer_id": "C-1042"
+    },
+    "created_at": "2026-12-08T10:31:25.262805+00:00",
+    "updated_at": "2026-12-08T10:31:25.262805+00:00"
+  },
+  "case_turns_done": true,
+  "case_message_ids": [
+    "cef730df8e6693fbaec4a20c360d1783",
+    "92dc17df7981de5fa6ebe69f3eb0a4b7"
+  ]
+}

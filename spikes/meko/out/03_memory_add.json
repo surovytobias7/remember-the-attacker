@@ -1,0 +1,201 @@
+{
+  "add_fact": {
+    "ms": 754.6909999800846,
+    "resp": {
+      "results": [
+        {
+          "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 198.51.100.17 in Lagos; MFA failed twice then passed.",
+          "event": "ADD",
+          "actor_id": null,
+          "role": "user"
+        }
+      ]
+    }
+  },
+  "add_duplicate": {
+    "ms": 741.1255999468267,
+    "resp": {
+      "results": [
+        {
+          "id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
+          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 198.51.100.17 in Lagos; MFA failed twice then passed.",
+          "event": "ADD",
+          "actor_id": null,
+          "role": "user"
+        }
+      ]
+    }
+  },
+  "add_multi": {
+    "ms": 834.3300999840721,
+    "resp": {
+      "results": [
+        {
+          "id": "7227c5b7-6fd2-4079-b884-b0b880c74e11",
+          "memory": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@example.com, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
+          "event": "ADD",
+          "actor_id": null,
+          "role": "user"
+        }
+      ]
+    }
+  },
+  "add_messages": {
+    "ms": 960.9040999785066,
+    "resp": {
+      "results": [
+        {
+          "id": "8a8d03a5-ed19-4684-9fe1-2244be8c82a1",
+          "memory": "Device agent: fingerprint fp-9f3a was first seen 3 minutes before the C-1042 login and is also linked to customer C-2210.",
+          "event": "ADD",
+          "actor_id": null,
+          "role": "user"
+        },
+        {
+          "id": "3e53ed01-de0a-47a7-94c0-625a12e73bf0",
+          "memory": "Noted: shared device across two customers.",
+          "event": "ADD",
+          "actor_id": null,
+          "role": "assistant"
+        }
+      ]
+    }
+  },
+  "add_no_agent": {
+    "ms": 732.0482999784872,
+    "resp": {
+      "results": [
+        {
+          "id": "e895ea4b-dec8-440a-a150-1b67b008b425",
+          "memory": "Transaction signal: C-1042 sent a 4,900 EUR SEPA transfer to a first-time payee IBAN LT00 0000 0000 0000 0000 at 02:40 UTC.",
+          "event": "ADD",
+          "actor_id": null,
+          "role": "user"
+        }
+      ]
+    }
+  },
+  "add_correction": {
+    "ms": 804.2139000026509,
+    "resp": {
+      "results": [
+        {
+          "id": "0b5559a5-91ab-461c-a6f8-048b9767dd51",
+          "memory": "Correction: the C-1042 login at 02:14 UTC came from IP 198.51.100.99, not 198.51.100.17.",
+          "event": "ADD",
+          "actor_id": null,
+          "role": "user"
+        }
+      ]
+    }
+  },
+  "get_all": {
+    "criteria": {
+      "datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6",
+      "user_id": "<redacted-meko-user-id>",
+      "page": 1,
+      "page_size": 50
+    },
+    "memories": [
+      {
+        "id": "0b5559a5-91ab-461c-a6f8-048b9767dd51",
+        "data": "Correction: the C-1042 login at 02:14 UTC came from IP 198.51.100.99, not 198.51.100.17.",
+        "agent_id": "login_agent",
+        "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
+        "user_id": "<redacted-meko-user-id>",
+        "user_name": "<scrubbed>",
+        "user_email": "<scrubbed>",
+        "created_at": "2026-12-08T10:20:59.406127Z",
+        "is_mine": true
+      },
+      {
+        "id": "e895ea4b-dec8-440a-a150-1b67b008b425",
+        "data": "Transaction signal: C-1042 sent a 4,900 EUR SEPA transfer to a first-time payee IBAN LT00 0000 0000 0000 0000 at 02:40 UTC.",
+        "agent_id": "meko_agent",
+        "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
+        "user_id": "<redacted-meko-user-id>",
+        "user_name": "<scrubbed>",
+        "user_email": "<scrubbed>",
+        "created_at": "2026-12-08T10:20:58.227572Z",
+        "is_mine": true
+      },
+      {
+        "id": "3e53ed01-de0a-47a7-94c0-625a12e73bf0",
+        "data": "Noted: shared device across two customers.",
+        "agent_id": "device_agent",
+        "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
+        "user_id": "<redacted-meko-user-id>",
+        "user_name": "<scrubbed>",
+        "user_email": "<scrubbed>",
+        "created_at": "2026-12-08T10:20:57.357294Z",
+        "is_mine": true
+      },
+      {
+        "id": "8a8d03a5-ed19-4684-9fe1-2244be8c82a1",
+        "data": "Device agent: fingerprint fp-9f3a was first seen 3 minutes before the C-1042 login and is also linked to customer C-2210.",
+        "agent_id": "device_agent",
+        "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
+        "user_id": "<redacted-meko-user-id>",
+        "user_name": "<scrubbed>",
+        "user_email": "<scrubbed>",
+        "created_at": "2026-12-08T10:20:57.14235Z",
+        "is_mine": true
+      },
+      {
+        "id": "7227c5b7-6fd2-4079-b884-b0b880c74e11",
+        "data": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@example.com, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
+        "agent_id": "support_agent",
+        "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
+        "user_id": "<redacted-meko-user-id>",
+        "user_name": "<scrubbed>",
+        "user_email": "<scrubbed>",
+        "created_at": "2026-12-08T10:20:56.135501Z",
+        "is_mine": true
+      },
+      {
+        "id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
+        "data": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 198.51.100.17 in Lagos; MFA failed twice then passed.",
+        "agent_id": "login_agent",
+        "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
+        "user_id": "<redacted-meko-user-id>",
+        "user_name": "<scrubbed>",
+        "user_email": "<scrubbed>",
+        "created_at": "2026-12-08T10:20:54.926721Z",
+        "is_mine": true
+      },
+      {
+        "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
+        "data": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 198.51.100.17 in Lagos; MFA failed twice then passed.",
+        "agent_id": "login_agent",
+        "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
+        "user_id": "<redacted-meko-user-id>",
+        "user_name": "<scrubbed>",
+        "user_email": "<scrubbed>",
+        "created_at": "2026-12-08T10:20:53.827193Z",
+        "is_mine": true
+      }
+    ],
+    "top_k": 0,
+    "total": 7,
+    "page": 1,
+    "page_size": 50,
+    "total_pages": 1,
+    "langfuse_project_id": "cmxejrzik0s6fat088w7i4szm"
+  },
+  "get_by_id": {
+    "id": "0b5559a5-91ab-461c-a6f8-048b9767dd51",
+    "memory": "Correction: the C-1042 login at 02:14 UTC came from IP 198.51.100.99, not 198.51.100.17.",
+    "hash": "e46315ed0f5f315fe2aafeccd6349c13",
+    "metadata": {
+      "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
+    },
+    "score": null,
+    "created_at": "2026-12-08T10:20:59.395616+00:00",
+    "updated_at": "2026-12-08T10:20:59.395616+00:00",
+    "user_id": "<redacted-meko-user-id>",
+    "agent_id": "login_agent",
+    "run_id": "5ab727c6627646d980f242fb9a11a1d1",
+    "role": "user"
+  }
+}

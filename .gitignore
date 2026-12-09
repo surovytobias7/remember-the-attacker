@@ -25,3 +25,7 @@ Thumbs.db
 # Generated data
 data/generated/
 *.log
+
+# Meko spikes: runtime state for one account
+spikes/meko/out/.state.local.json
+spikes/meko/out/.ledger.local.jsonl
