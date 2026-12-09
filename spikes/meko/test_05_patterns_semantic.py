@@ -46,6 +46,9 @@ async def main():
     pat, sig = st["dp_patterns"], st["dp_signals"]
     out = {"queries": {}}
     async with MekoMCP("pattern-curator") as m:
+        if st.get("p001_promoted"):
+            raise SystemExit("P-001 was already promoted (irreversible), so a rerun would measure a "
+                             "post-promotion baseline. Use fresh datapacks to repeat this test.")
         cid = await ensure_conversation(m, "conv_patterns", pat, "pattern_curator", "confirmed ATO patterns")
         if not st.get("pattern_ids"):
             ids = {}
@@ -84,6 +87,8 @@ async def main():
                                             "agent_id": "pattern_curator"}, raise_on_error=False)
         print(f"\nmemory_promote P-001 ({m.last_ms:.0f} ms):"); p(r)
         out["promote"] = r
+        if not (isinstance(r, dict) and r.get("error")):
+            save_state(p001_promoted=True)
         await asyncio.sleep(5)
         r = await m.call("memory_get_all", {"conversation_id": cid, "datapack_id": pat, "promoted": True})
         print("memory_get_all promoted=True:"); p(r, 3000)

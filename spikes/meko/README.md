@@ -45,11 +45,11 @@ wanted to experiment (this does not touch your local ledger or state).
 | `test_02_datapacks.py` | creates `rta-research-signals` and `rta-research-patterns`, describe, AMP budget | 2 datapack creates (first run only) |
 | `test_03_memory_add.py` | what `memory_add` stores, duplicates, metadata, the `messages` form, agent ids | 6 memory_add |
 | `test_04_sharing.py` | agent B reads agent A's memories, agent_id filtering, datapack isolation | 4 memory_search, 2 context_search |
-| `test_05_patterns_semantic.py` | paraphrase recall of confirmed patterns, match_quality bands, `memory_promote` | 4 memory_add, 4 memory_search, 6 context_search |
+| `test_05_patterns_semantic.py` | paraphrase recall of confirmed patterns, match_quality bands, `memory_promote` (irreversible: a rerun on the same datapacks refuses to start) | 4 memory_add, 4 memory_search, 6 context_search |
 | `test_06_knowledge_base.py` | KB upload (presigned S3 POST), indexing time, `knowledgebase_search` | 1 upload, 3 KB searches, 2 context_search |
 | `test_07_conversations_traces.py` | turns with reasoning/plan/metadata, seed dedup, token usage, extraction, REST probes | 3 turns, 2 context_search |
 | `test_08_artifacts_selflearning.py` | artifacts, self-learning tools, search log, conversation cache | 3 context_search |
-| `test_09_promoted_and_verify.py` | promoted memory vector check, `selflearning_verify` | 1 KB search, 1 replay (counted as a context_search) |
+| `test_09_promoted_and_verify.py` | promoted memory vector check (shortened excerpt of its text), `selflearning_verify` | 1 KB search, 1 replay (counted as a context_search) |
 | `ledger_report.py` | quota usage vs budget, p50 latency per call; reads your local ledger, or the research run with `--snapshot` (no API calls) | none |
 
 `meko_client.py` is the shared helper: key loading, MCP session (streamable HTTP), REST calls,

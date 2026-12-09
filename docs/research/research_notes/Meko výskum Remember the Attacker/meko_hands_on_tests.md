@@ -1,6 +1,6 @@
 # Meko hands-on tests: how the live Meko Cloud API and MCP server behave (for the ATO detector)
 
-All experiments ran on 2026-12-08 against Meko Cloud (MCP server `Meko MCP` 3.2.4, MCP protocol 2025-11-25) using a free-tier account. Scripts and raw outputs are in `spikes/meko/`. Output files are linked below as `out/...` and are relative to `spikes/meko/`. The scripts are reproducible and reuse saved ids (`out/state_snapshot.json`). The API key appears in no file, and account name and email are scrubbed from every output.
+All experiments ran on 2026-12-08 against Meko Cloud (MCP server `Meko MCP` 3.2.4, MCP protocol 2025-11-25) using a free-tier account. Scripts and raw outputs are in `spikes/meko/`. Output files are linked below as `out/...` and are relative to `spikes/meko/`. The scripts can be re-run on purpose (see `spikes/meko/README.md`); they keep ids in a gitignored `out/.state.local.json`, and `out/state_snapshot.json` records the ids from this run. The API key appears in no file, and account name and email are scrubbed from every output.
 
 Resources created (left in place for reuse):
 

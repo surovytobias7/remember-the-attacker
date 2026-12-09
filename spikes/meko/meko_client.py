@@ -152,7 +152,7 @@ def _reserve_budget(kind: str, name: str, bucket: str | None) -> None:
 def _log(kind: str, name: str, bucket: str | None, ms: float, ok: bool, note: str = "") -> None:
     """Record a call's outcome. Metered calls were already counted by _reserve_budget."""
     rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": kind, "name": name,
-           "metered_as": bucket, "ms": round(ms, 1), "ok": ok, "note": redact(scrub(note))[:300]}
+           "metered_as": bucket, "ms": round(ms, 1), "ok": ok, "note": redact(_scrub_text(note))[:300]}
     with LEDGER.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec) + "\n")
 
@@ -232,6 +232,18 @@ def scrub(obj: Any) -> Any:
         for uid in _ACCOUNT_IDS:
             obj = obj.replace(uid, "<scrubbed-user-id>")
     return obj
+
+
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_NAME_FIELD = re.compile(
+    r"""(["']?(?:user_name|owner_name|datapack_owner_name)["']?\s*[:=]\s*)(["'])[^"']*(["'])""")
+
+
+def _scrub_text(text: str) -> str:
+    """Scrub free text such as error messages, where PII fields arrive inside a string."""
+    text = scrub(text)
+    text = _EMAIL.sub("<scrubbed-email>", text)
+    return _NAME_FIELD.sub(r"\g<1>\g<2><scrubbed>\g<3>", text)
 
 
 def _public_text(obj: Any) -> str:
