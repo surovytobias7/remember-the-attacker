@@ -8,6 +8,8 @@ Values come from, in order of precedence:
 3. ``.env`` in the current directory,
 4. the defaults below.
 
+An empty value counts as not set, so it never hides a value from a lower-precedence source.
+
 The default Meko mode is ``fake``: nothing touches the network or spends quota unless a mode
 that needs Meko is chosen on purpose.
 """
@@ -19,6 +21,7 @@ from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from dotenv import dotenv_values
@@ -29,6 +32,9 @@ from pydantic_settings import (
     PydanticBaseSettingsSource,
     SettingsConfigDict,
 )
+
+# Not re-exported at the top level; tests/test_config.py pins the behaviour relied on here.
+from pydantic_settings.sources.utils import parse_env_vars
 
 DEFAULT_SECRETS_FILE = Path.home() / ".secrets" / "remember-the-attacker.env"
 DEFAULT_MCP_URL = "https://mcp.mekodata.ai/mcp"
@@ -49,11 +55,12 @@ class MekoMode(StrEnum):
 
 class _LiteralDotEnvSource(DotEnvSettingsSource):
     """Reads env files without ``${VAR}`` expansion, so a key or password that contains ``${``
-    is taken literally instead of being silently rewritten."""
+    is taken literally instead of being silently rewritten. Everything else matches the library's
+    reader: keys, empty values and the none-string are handled by the same ``parse_env_vars``."""
 
     def _read_env_file(self, file_path: Path) -> Mapping[str, str | None]:
-        values = dotenv_values(file_path, encoding=self.env_file_encoding, interpolate=False)
-        return values if self.case_sensitive else {key.lower(): value for key, value in values.items()}
+        values = dotenv_values(file_path, encoding=self.env_file_encoding or "utf-8", interpolate=False)
+        return parse_env_vars(values, self.case_sensitive, self.env_ignore_empty, self.env_parse_none_str)
 
 
 class Settings(BaseSettings):
@@ -63,6 +70,9 @@ class Settings(BaseSettings):
         # The secrets file also holds entries for the spikes (AMP and others).
         extra="ignore",
         case_sensitive=False,
+        # `.env.example` ships keys empty; an empty value in a higher-precedence source must not
+        # hide a real value in a lower one (environment, secrets file, ./.env).
+        env_ignore_empty=True,
         # Validation errors must never echo an input value: it could be a secret.
         hide_input_in_errors=True,
     )
@@ -73,11 +83,24 @@ class Settings(BaseSettings):
     datapack_signals: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_SIGNALS")
     datapack_patterns: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_PATTERNS")
 
-    @field_validator("datapack_signals", "datapack_patterns", mode="before")
+    @field_validator("meko_api_key", "datapack_signals", "datapack_patterns", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: Any) -> Any:
-        # `.env.example` ships these keys empty; an empty value means "not set".
+        # Empty values are already dropped (env_ignore_empty); whitespace-only ones mean "not set" too.
         return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("meko_mcp_url")
+    @classmethod
+    def _url_has_scheme_and_host(cls, value: str) -> str:
+        # Checked here so a bad URL is reported by name only, like any other invalid setting.
+        try:
+            parts = urlsplit(value)
+            host = parts.hostname
+        except ValueError:
+            raise ValueError("not a valid URL") from None
+        if parts.scheme not in ("https", "http") or not host:
+            raise ValueError("must be an http(s) URL with a host")
+        return value
 
     @field_validator("meko_mode", mode="before")
     @classmethod
@@ -93,11 +116,9 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
+        # Only the file list is passed on; every other option comes from model_config.
         literal_dotenv = _LiteralDotEnvSource(
-            settings_cls,
-            env_file=getattr(dotenv_settings, "env_file", None),
-            env_file_encoding="utf-8-sig",
-            case_sensitive=False,
+            settings_cls, env_file=getattr(dotenv_settings, "env_file", None)
         )
         return init_settings, env_settings, literal_dotenv, file_secret_settings
 
@@ -106,8 +127,7 @@ class Settings(BaseSettings):
         if not self.meko_mode.calls_meko:
             return []
         required = {
-            "MEKO_API_KEY": self.meko_api_key is not None
-            and bool(self.meko_api_key.get_secret_value().strip()),
+            "MEKO_API_KEY": self.meko_api_key is not None,
             "RTA_DATAPACK_SIGNALS": self.datapack_signals is not None,
             "RTA_DATAPACK_PATTERNS": self.datapack_patterns is not None,
         }

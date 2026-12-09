@@ -14,9 +14,11 @@ from rta.config import DEFAULT_MCP_URL, env_files, load_settings, secrets_file
 
 
 def _url_summary(url: str) -> str:
-    """Scheme and host only: a custom URL could carry a token in its path or query."""
+    """Scheme and host only: a custom URL could carry a token in its path or query.
+
+    Settings already rejected URLs without a scheme and host."""
     parts = urlsplit(url)
-    host = f"{parts.scheme}://{parts.hostname}" if parts.scheme and parts.hostname else "<unparsable>"
+    host = f"{parts.scheme}://{parts.hostname}"
     return host if url == DEFAULT_MCP_URL else f"{host} (custom)"
 
 
@@ -41,7 +43,7 @@ def _config(_: argparse.Namespace) -> int:
         ("Meko mode", settings.meko_mode.value),
         ("Secrets file", "found" if secrets_file().is_file() else "not found"),
         ("./.env", "found" if Path(".env").is_file() else "not found"),
-        ("MEKO_API_KEY", "set" if settings.meko_api_key else "missing"),
+        ("MEKO_API_KEY", "set" if settings.meko_api_key is not None else "missing"),
         ("RTA_DATAPACK_SIGNALS", short(settings.datapack_signals)),
         ("RTA_DATAPACK_PATTERNS", short(settings.datapack_patterns)),
         ("Meko MCP URL", _url_summary(settings.meko_mcp_url)),

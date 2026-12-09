@@ -82,3 +82,24 @@ def test_unreadable_settings_file_is_reported_without_traceback(
     monkeypatch.setenv("RTA_ENV_FILE", str(bad))
     assert main(["config"]) == 2
     assert "Could not read a settings file" in capsys.readouterr().out
+
+
+def test_malformed_mcp_url_is_reported_by_name_only(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RTA_MEKO_MCP_URL", "https://[x/mcp?token=hunter2")
+    assert main(["config"]) == 2
+    out = capsys.readouterr().out
+    assert "Invalid settings: RTA_MEKO_MCP_URL" in out
+    assert "hunter2" not in out
+
+
+def test_whitespace_key_is_reported_missing_consistently(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MEKO_API_KEY", "   ")
+    monkeypatch.setenv("RTA_MEKO_MODE", "live")
+    assert main(["config"]) == 2
+    out = capsys.readouterr().out
+    assert "MEKO_API_KEY           missing" in out
+    assert "needs: MEKO_API_KEY," in out

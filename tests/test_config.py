@@ -123,3 +123,41 @@ def test_whitespace_key_counts_as_missing(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv("RTA_MEKO_MODE", "live")
     monkeypatch.setenv("MEKO_API_KEY", "   ")
     assert "MEKO_API_KEY" in load_settings().missing_for_mode()
+
+
+def test_env_file_reader_matches_the_library(tmp_path: Path) -> None:
+    # Pins what _LiteralDotEnvSource relies on: lower-case keys and `export` lines are read
+    # like the library reads them.
+    env = write_env(tmp_path / "secrets.env", f"export meko_api_key={FAKE_KEY}\nrta_meko_mode=Replay\n")
+    settings = load_settings(env)
+    assert settings.meko_mode is MekoMode.REPLAY
+    assert settings.meko_api_key is not None
+    assert settings.meko_api_key.get_secret_value() == FAKE_KEY
+
+
+def test_empty_value_in_secrets_file_does_not_hide_dotenv(tmp_path: Path) -> None:
+    write_env(tmp_path / ".env", f"RTA_DATAPACK_SIGNALS={SIGNALS}\nMEKO_API_KEY={FAKE_KEY}\n")
+    secrets = write_env(tmp_path / "secrets.env", "RTA_DATAPACK_SIGNALS=\nMEKO_API_KEY=\nRTA_MEKO_MODE=\n")
+    settings = load_settings(secrets)
+    assert settings.datapack_signals == UUID(SIGNALS)
+    assert settings.meko_api_key is not None
+    assert settings.meko_mode is MekoMode.FAKE  # empty mode falls back to the default
+
+
+def test_empty_environment_variable_does_not_hide_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secrets = write_env(tmp_path / "secrets.env", f"RTA_DATAPACK_PATTERNS={PATTERNS}\n")
+    monkeypatch.setenv("RTA_DATAPACK_PATTERNS", "")
+    assert load_settings(secrets).datapack_patterns == UUID(PATTERNS)
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["mcp.mekodata.ai/mcp", "ftp://mcp.mekodata.ai/mcp", "https:///mcp", "https://[x/mcp?token=zzz"],
+)
+def test_mcp_url_needs_http_scheme_and_host(url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_MEKO_MCP_URL", url)
+    with pytest.raises(ValidationError) as exc_info:
+        load_settings()
+    assert "zzz" not in str(exc_info.value)
