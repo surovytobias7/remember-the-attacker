@@ -9,12 +9,14 @@ rta-research-signals under its own conversation, then runs four kinds of queries
   paraphrase  - an attack described without ids: do attack rows outrank benign ones?
   negative    - queries with no true match: what top-1 score does noise reach? (threshold calibration)
 
-Metered: 181 memory_add on the first run (a rerun writes only fixtures that are not stored yet, found
+Metered: 181 memory_add for noise-v1 (185 for noise-v2, which needs its own datapack via
+RTA_NOISE_DATAPACK) on the first run (a rerun writes only fixtures that are not stored yet, found
 via the unmetered memory_get_all), 24 memory_search, 6 context_search. Budgets are checked first.
 `--rescore` recomputes the metrics from out/11_noise_ranking.json without any API call.
 """
 import asyncio
 import json
+import os
 import random
 import statistics
 import sys
@@ -207,7 +209,12 @@ async def main():
         dump("11_noise_ranking", out)
         return
     st = load_state()
-    dp = st["dp_signals"]
+    # noise-v1 was loaded into rta-research-signals. Any later run needs its own datapack, or the
+    # v1 rows would compete for the top five and be scored as misses.
+    dp = st["dp_signals"] if RUN_TAG == "noise-v1" else os.environ.get("RTA_NOISE_DATAPACK", "")
+    if not dp or (RUN_TAG != "noise-v1" and dp == st["dp_signals"]):
+        raise SystemExit(f"{RUN_TAG} needs a separate datapack: set RTA_NOISE_DATAPACK to a datapack id "
+                         "other than rta-research-signals. Nothing was written.")
     corpus = build_corpus()
     out = {"run_tag": RUN_TAG, "corpus_size": len(corpus), "planted": sum(1 for r in corpus if r[3]),
            "queries": []}

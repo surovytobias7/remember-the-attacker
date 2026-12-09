@@ -20,7 +20,7 @@ All numbers are from [out/11_noise_ranking.json](../../../../spikes/meko/out/11_
 - **Each row** stored `customer_id`, `signal_kind`, `planted` and a run tag in metadata, and included the customer id literally in the text, as phase 1 recommended.
 - **A hit** is a planted row of this run with an expected (customer, kind). A routine row of the same customer and kind does not count.
 - **Other rows were present.** The datapack also held the phase 1 rows, so they compete in the ranking.
-- **A labeling defect in the benign rows (found in review).** The `noise-v1` generator chose the signal kind of one benign row per customer independently of its text. Of those rows, 26 support or device texts carry the other channel's label in metadata and `agent_id`. Hits count only planted rows, whose labels are correct, so every metric above is unaffected. Two things the run cannot support: any per-channel reading of benign rows, and any statement about `agent_id`. The committed run stays as evidence. The script now picks kind and text together and writes any new run as `noise-v2` in a fresh conversation, while `--rescore` scores a saved run against its own tag.
+- **A labeling defect in the benign rows (found in review).** The `noise-v1` generator chose the signal kind of one benign row per customer independently of its text. Of those rows, 26 support or device texts carry the other channel's label in metadata and `agent_id`. Hits count only planted rows, whose labels are correct, so every metric above is unaffected. Two things the run cannot support: any per-channel reading of benign rows, and any statement about `agent_id`. The committed run stays as evidence. The script now picks kind and text together. Because that changes the seeded sequence, `noise-v2` has 185 rows (11 planted), not 181. A live `noise-v2` run must go to a separate datapack (`RTA_NOISE_DATAPACK`), because the v1 rows in `rta-research-signals` would compete for the top five. `--rescore` scores a saved run against its own tag.
 
 | Query kind | Queries | Correct at top-1 | Mean recall@5 |
 |---|---|---|---|
@@ -33,7 +33,7 @@ All numbers are from [out/11_noise_ranking.json](../../../../spikes/meko/out/11_
   - "customer C-3007 login from unknown device" returned C-3022's planted device row first (0.714), then four benign login rows of other customers (0.705–0.708). C-3007's planted row was not in the top 5.
   - "C-3011 password reset and phone number change" ranked five customers' *routine* password resets within 0.009 of each other. C-3011's planted row was not among them.
   - Each entity query was sent in one wording only. The test therefore shows that exact lookup is unreliable. It does not measure how much an id changes the ranking, which would need the same wording with the right id, a swapped id and no id.
-- **A device-fingerprint query found none of its three rows.** "device fingerprint fp-77c1" returned five login rows with other fingerprints (0.498–0.505).
+- **A device-fingerprint query found none of its three rows.** "device fingerprint fp-77c1" returned four routine login rows and one routine password reset, all with other fingerprints (0.498–0.505).
 - **The shared IBAN query found all three payee rows** (ranks 1–3). Those were also the only rows describing a payment to a first-time payee, so this result does not show whether the number or the behavior matched.
 - **Paraphrases worked.** Two examples:
   - "many wrong passwords from proxies then a login without a second factor" found the credential-stuffing row at top-1 (0.630, margin 0.172).

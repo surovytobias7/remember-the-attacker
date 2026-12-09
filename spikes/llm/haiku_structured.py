@@ -169,8 +169,12 @@ def ask(case: dict, workdir: str) -> dict:
         return {"error": "bad_model_usage", "wall_s": wall}
     model = max(tokens, key=tokens.get)
     api_ms = d.get("duration_api_ms")
-    if not (api_ms is None or (isinstance(api_ms, (int, float)) and not isinstance(api_ms, bool)
-                               and math.isfinite(api_ms))):
+    try:
+        timing_ok = api_ms is None or (isinstance(api_ms, (int, float)) and not isinstance(api_ms, bool)
+                                       and math.isfinite(api_ms))
+    except OverflowError:  # an integer too large for a float
+        timing_ok = False
+    if not timing_ok:
         return {"error": "bad_timing", "wall_s": wall}
     return {"answer": d.get("structured_output"), "wall_s": wall, "api_ms": api_ms,
             "model": model, "output_tokens_by_model": tokens}

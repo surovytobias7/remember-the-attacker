@@ -368,7 +368,7 @@ There are 12 sub-problems, about 21–26 focused dev-days in total. **Front-load
 | 12 | **UI** | Timeline, activity feed, "Why?" panel, memory on/off chart, analyst promotion queue | Streamlit + Plotly; reads pre-computed JSONL; optional live mode | 3 | Polish time sink; Streamlit rerun model vs async | A static page that renders seed-0 timeline + decisions from JSONL |
 | 13 | **Repo, docs, video** | README per Q7, Mermaid diagram, GIF, video <5 min | Mermaid, ScreenToGif/OBS, Clipchamp/DaVinci; GitHub Actions CI | 2.5 | Last-minute crunch | Write the README skeleton with placeholder sections in week 1 |
 
-Total ≈ 25 dev-days; trim #8 KB upload, AMP and the investigator chat if behind.
+Total ≈ 25 dev-days; trim #8 KB upload, AMP and the investigator chat if behind. (**Historical; superseded:** AMP is now the core event store with a local Postgres fallback, report decision 2, and the investigator chat is dropped, decision 10.)
 
 **Week-by-week schedule** (today is Tue Dec 8, 2026; deadline Sun Jan 17, 2027, 11:59 PM PT):
 
@@ -386,7 +386,7 @@ Total ≈ 25 dev-days; trim #8 KB upload, AMP and the investigator chat if behin
 - Yugabyte on Windows: the Postgres fallback profile.
 - Memory adds no measurable benefit: design the generator so infrastructure reuse across channels is the main detectable signal, and validate in the W1 spike (#2).
 - LLM cost overrun: cap via a `max_cases_per_run` setting and a per-run $ ceiling check in the LLM client.
-- Scope creep: the investigator chat, AMP and a Next.js UI are explicitly post-freeze "nice-to-haves".
+- Scope creep: the investigator chat, AMP and a Next.js UI are explicitly post-freeze "nice-to-haves". (**Historical; superseded:** AMP is core since decision 2; the chat is dropped, decision 10.)
 
 ### Gaps
 - Effort estimates are judgment-based, for a solo developer using Claude/ChatGPT coding assistants. No source.
