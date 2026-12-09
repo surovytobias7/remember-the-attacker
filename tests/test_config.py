@@ -161,3 +161,15 @@ def test_mcp_url_needs_http_scheme_and_host(url: str, monkeypatch: pytest.Monkey
     with pytest.raises(ValidationError) as exc_info:
         load_settings()
     assert "zzz" not in str(exc_info.value)
+
+
+def test_whitespace_values_do_not_hide_lower_sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    write_env(tmp_path / ".env", f"RTA_DATAPACK_SIGNALS={SIGNALS}\n")
+    secrets = write_env(tmp_path / "secrets.env", f'MEKO_API_KEY={FAKE_KEY}\nRTA_DATAPACK_SIGNALS="   "\n')
+    monkeypatch.setenv("MEKO_API_KEY", "   ")
+    monkeypatch.setenv("RTA_MEKO_MODE", "  ")
+    settings = load_settings(secrets)
+    assert settings.meko_api_key is not None
+    assert settings.meko_api_key.get_secret_value() == FAKE_KEY
+    assert settings.datapack_signals == UUID(SIGNALS)
+    assert settings.meko_mode is MekoMode.FAKE

@@ -8,7 +8,8 @@ Values come from, in order of precedence:
 3. ``.env`` in the current directory,
 4. the defaults below.
 
-An empty value counts as not set, so it never hides a value from a lower-precedence source.
+An empty or whitespace-only value counts as not set, so it never hides a value from a
+lower-precedence source.
 
 The default Meko mode is ``fake``: nothing touches the network or spends quota unless a mode
 that needs Meko is chosen on purpose.
@@ -53,6 +54,25 @@ class MekoMode(StrEnum):
         return self in (MekoMode.RECORD, MekoMode.LIVE)
 
 
+def _without_blanks(values: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in values.items() if not (isinstance(value, str) and not value.strip())}
+
+
+class _BlankIsUnset(PydanticBaseSettingsSource):
+    """Wraps a source and drops its whitespace-only values (``env_ignore_empty`` drops only ``""``),
+    so they never hide a value from a lower-precedence source."""
+
+    def __init__(self, source: PydanticBaseSettingsSource) -> None:
+        super().__init__(source.settings_cls)
+        self._source = source
+
+    def get_field_value(self, field: Any, field_name: str) -> tuple[Any, str, bool]:
+        return None, field_name, False  # unused: __call__ is overridden
+
+    def __call__(self) -> dict[str, Any]:
+        return _without_blanks(self._source())
+
+
 class _LiteralDotEnvSource(DotEnvSettingsSource):
     """Reads env files without ``${VAR}`` expansion, so a key or password that contains ``${``
     is taken literally instead of being silently rewritten. Everything else matches the library's
@@ -60,7 +80,10 @@ class _LiteralDotEnvSource(DotEnvSettingsSource):
 
     def _read_env_file(self, file_path: Path) -> Mapping[str, str | None]:
         values = dotenv_values(file_path, encoding=self.env_file_encoding or "utf-8", interpolate=False)
-        return parse_env_vars(values, self.case_sensitive, self.env_ignore_empty, self.env_parse_none_str)
+        # Per file, so a blank line in the secrets file does not hide a value in ./.env.
+        return parse_env_vars(
+            _without_blanks(values), self.case_sensitive, self.env_ignore_empty, self.env_parse_none_str
+        )
 
 
 class Settings(BaseSettings):
@@ -86,7 +109,7 @@ class Settings(BaseSettings):
     @field_validator("meko_api_key", "datapack_signals", "datapack_patterns", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: Any) -> Any:
-        # Empty values are already dropped (env_ignore_empty); whitespace-only ones mean "not set" too.
+        # The sources already drop blank values; this covers values passed directly to Settings().
         return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("meko_mcp_url")
@@ -120,7 +143,7 @@ class Settings(BaseSettings):
         literal_dotenv = _LiteralDotEnvSource(
             settings_cls, env_file=getattr(dotenv_settings, "env_file", None)
         )
-        return init_settings, env_settings, literal_dotenv, file_secret_settings
+        return init_settings, _BlankIsUnset(env_settings), literal_dotenv, file_secret_settings
 
     def missing_for_mode(self) -> list[str]:
         """Names of the settings the chosen Meko mode needs but does not have."""
