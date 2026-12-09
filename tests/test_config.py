@@ -1,0 +1,175 @@
+from __future__ import annotations
+
+from pathlib import Path
+from uuid import UUID
+
+import pytest
+from pydantic import ValidationError
+
+from rta.config import MekoMode, load_settings
+
+SIGNALS = "37849a1a-0000-4000-8000-000000000001"
+PATTERNS = "6ee5ba35-0000-4000-8000-000000000002"
+FAKE_KEY = "mko_tkn_test-not-a-real-key"
+
+
+def write_env(path: Path, text: str, bom: bool = False) -> Path:
+    path.write_text(("﻿" if bom else "") + text, encoding="utf-8")
+    return path
+
+
+def test_defaults_need_no_secrets() -> None:
+    settings = load_settings()
+    assert settings.meko_mode is MekoMode.FAKE
+    assert settings.meko_api_key is None
+    assert settings.missing_for_mode() == []
+
+
+def test_secrets_file_with_bom_and_unknown_keys(tmp_path: Path) -> None:
+    env = write_env(
+        tmp_path / "secrets.env",
+        f"MEKO_API_KEY={FAKE_KEY}\nAMP_PASSWORD=unrelated\nRTA_DATAPACK_SIGNALS={SIGNALS}\n",
+        bom=True,
+    )
+    settings = load_settings(env)
+    assert settings.meko_api_key is not None
+    assert settings.meko_api_key.get_secret_value() == FAKE_KEY
+    assert settings.datapack_signals == UUID(SIGNALS)
+
+
+def test_rta_env_file_selects_the_secrets_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = write_env(tmp_path / "custom.env", f"MEKO_API_KEY={FAKE_KEY}\n")
+    monkeypatch.setenv("RTA_ENV_FILE", str(env))
+    assert load_settings().meko_api_key is not None
+
+
+def test_precedence_environment_then_secrets_file_then_dotenv(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_env(tmp_path / ".env", "RTA_MEKO_MODE=replay\nRTA_MEKO_MCP_URL=https://dotenv.example/mcp\n")
+    secrets = write_env(tmp_path / "secrets.env", "RTA_MEKO_MODE=record\n")
+    settings = load_settings(secrets)
+    assert settings.meko_mode is MekoMode.RECORD  # secrets file beats ./.env
+    assert settings.meko_mcp_url == "https://dotenv.example/mcp"  # ./.env still fills gaps
+    monkeypatch.setenv("RTA_MEKO_MODE", "live")
+    assert load_settings(secrets).meko_mode is MekoMode.LIVE  # environment beats both
+
+
+def test_dashless_datapack_id_is_normalized(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_DATAPACK_PATTERNS", PATTERNS.replace("-", "").upper())
+    assert load_settings().datapack_patterns == UUID(PATTERNS)
+
+
+@pytest.mark.parametrize("mode", ["live", "record"])
+def test_modes_that_call_meko_report_what_is_missing(mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_MEKO_MODE", mode)
+    assert load_settings().missing_for_mode() == [
+        "MEKO_API_KEY",
+        "RTA_DATAPACK_SIGNALS",
+        "RTA_DATAPACK_PATTERNS",
+    ]
+    monkeypatch.setenv("MEKO_API_KEY", FAKE_KEY)
+    monkeypatch.setenv("RTA_DATAPACK_SIGNALS", SIGNALS)
+    monkeypatch.setenv("RTA_DATAPACK_PATTERNS", PATTERNS)
+    assert load_settings().missing_for_mode() == []
+
+
+def test_empty_key_counts_as_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_MEKO_MODE", "live")
+    monkeypatch.setenv("MEKO_API_KEY", "")
+    assert "MEKO_API_KEY" in load_settings().missing_for_mode()
+
+
+@pytest.mark.parametrize("mode", ["fake", "replay"])
+def test_offline_modes_need_nothing(mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_MEKO_MODE", mode)
+    assert load_settings().missing_for_mode() == []
+
+
+def test_api_key_is_masked_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MEKO_API_KEY", FAKE_KEY)
+    settings = load_settings()
+    assert FAKE_KEY not in repr(settings)
+    assert FAKE_KEY not in str(settings.model_dump())
+
+
+def test_validation_errors_never_echo_the_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_DATAPACK_SIGNALS", FAKE_KEY)
+    with pytest.raises(ValidationError) as exc_info:
+        load_settings()
+    assert FAKE_KEY not in str(exc_info.value)
+
+
+def test_env_file_values_are_not_interpolated(tmp_path: Path) -> None:
+    env = write_env(tmp_path / "secrets.env", 'MEKO_API_KEY="abc${HOME}def"\n')
+    key = load_settings(env).meko_api_key
+    assert key is not None
+    assert key.get_secret_value() == "abc${HOME}def"
+
+
+def test_blank_datapack_ids_count_as_unset(tmp_path: Path) -> None:
+    env = write_env(tmp_path / "secrets.env", "RTA_DATAPACK_SIGNALS=\nRTA_DATAPACK_PATTERNS=   \n")
+    settings = load_settings(env)
+    assert settings.datapack_signals is None
+    assert settings.datapack_patterns is None
+
+
+def test_mode_is_case_insensitive(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_MEKO_MODE", " LIVE ")
+    assert load_settings().meko_mode is MekoMode.LIVE
+
+
+def test_whitespace_key_counts_as_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_MEKO_MODE", "live")
+    monkeypatch.setenv("MEKO_API_KEY", "   ")
+    assert "MEKO_API_KEY" in load_settings().missing_for_mode()
+
+
+def test_env_file_reader_matches_the_library(tmp_path: Path) -> None:
+    # Pins what _LiteralDotEnvSource relies on: lower-case keys and `export` lines are read
+    # like the library reads them.
+    env = write_env(tmp_path / "secrets.env", f"export meko_api_key={FAKE_KEY}\nrta_meko_mode=Replay\n")
+    settings = load_settings(env)
+    assert settings.meko_mode is MekoMode.REPLAY
+    assert settings.meko_api_key is not None
+    assert settings.meko_api_key.get_secret_value() == FAKE_KEY
+
+
+def test_empty_value_in_secrets_file_does_not_hide_dotenv(tmp_path: Path) -> None:
+    write_env(tmp_path / ".env", f"RTA_DATAPACK_SIGNALS={SIGNALS}\nMEKO_API_KEY={FAKE_KEY}\n")
+    secrets = write_env(tmp_path / "secrets.env", "RTA_DATAPACK_SIGNALS=\nMEKO_API_KEY=\nRTA_MEKO_MODE=\n")
+    settings = load_settings(secrets)
+    assert settings.datapack_signals == UUID(SIGNALS)
+    assert settings.meko_api_key is not None
+    assert settings.meko_mode is MekoMode.FAKE  # empty mode falls back to the default
+
+
+def test_empty_environment_variable_does_not_hide_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secrets = write_env(tmp_path / "secrets.env", f"RTA_DATAPACK_PATTERNS={PATTERNS}\n")
+    monkeypatch.setenv("RTA_DATAPACK_PATTERNS", "")
+    assert load_settings(secrets).datapack_patterns == UUID(PATTERNS)
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["mcp.mekodata.ai/mcp", "ftp://mcp.mekodata.ai/mcp", "https:///mcp", "https://[x/mcp?token=zzz"],
+)
+def test_mcp_url_needs_http_scheme_and_host(url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_MEKO_MCP_URL", url)
+    with pytest.raises(ValidationError) as exc_info:
+        load_settings()
+    assert "zzz" not in str(exc_info.value)
+
+
+def test_whitespace_values_do_not_hide_lower_sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    write_env(tmp_path / ".env", f"RTA_DATAPACK_SIGNALS={SIGNALS}\n")
+    secrets = write_env(tmp_path / "secrets.env", f'MEKO_API_KEY={FAKE_KEY}\nRTA_DATAPACK_SIGNALS="   "\n')
+    monkeypatch.setenv("MEKO_API_KEY", "   ")
+    monkeypatch.setenv("RTA_MEKO_MODE", "  ")
+    settings = load_settings(secrets)
+    assert settings.meko_api_key is not None
+    assert settings.meko_api_key.get_secret_value() == FAKE_KEY
+    assert settings.datapack_signals == UUID(SIGNALS)
+    assert settings.meko_mode is MekoMode.FAKE
