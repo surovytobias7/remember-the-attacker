@@ -65,6 +65,7 @@ async def main():
         out["status_polls"] = statuses
         out["final_status"] = s
         if statuses[-1][1] not in ("completed", "COMPLETED"):
+            save_state(kb_doc_key=None)  # next run uploads again
             dump("06_knowledge_base", out)
             raise SystemExit(f"Indexing did not complete ({statuses[-1][1]}); skipping metered searches.")
 

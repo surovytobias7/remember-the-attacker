@@ -28,3 +28,4 @@ data/generated/
 
 # Meko spikes: runtime state for one account
 spikes/meko/out/.state.local.json
+spikes/meko/out/.ledger.local.jsonl

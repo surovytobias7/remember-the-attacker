@@ -40,7 +40,7 @@ async def main():
     async with MekoMCP("rta-research-datapacks") as m:
         cid = await ensure_conversation(m, "conv_admin", st["dp_signals"], "rta_admin",
                                         "rta research admin calls")
-        print("conversation_create ->", load_state()["conv_admin_create_response"])
+        print("conversation_create ->"); p(load_state()["conv_admin_create_response"])
         d = await m.call("datapack_describe", {"datapack_id": st["dp_signals"], "include_status": True,
                                                "conversation_id": cid}, raise_on_error=False)
         if isinstance(d, dict):

@@ -8,7 +8,7 @@ Metered: 3 conversation turns, 2 context_search.
 import asyncio
 import json
 
-from meko_client import MekoMCP, dump, ensure_conversation, load_state, p, rest, run, save_state
+from meko_client import MekoMCP, dump, ensure_conversation, load_state, p, rest, run, save_state, fill_ids
 
 TURNS = [
     {
@@ -24,8 +24,7 @@ TURNS = [
                  "Notify fraud desk with case ATO-0007"],
         "metadata": {"case_id": "ATO-0007", "decision": "hold", "risk": 0.91,
                      "matched_patterns": ["P-001", "P-004"],
-                     "evidence_memory_ids": ["d9070666-df72-4cd9-b76c-1a179b8b44c2",
-                                             "7227c5b7-6fd2-4079-b884-b0b880c74e11"]},
+                     "evidence_memory_ids": ["<mem_login_fact>", "<mem_support_call>"]},
     },
     {
         "input": "Analyst Jana confirmed case ATO-0007 as a true account takeover. The customer always logs in "
@@ -40,6 +39,7 @@ TURNS = [
 
 async def main():
     st = load_state()
+    turns = fill_ids(TURNS, st)
     sig = st["dp_signals"]
     out = {}
     async with MekoMCP("decision-agent") as m:
@@ -51,7 +51,7 @@ async def main():
 
         if not load_state().get("case_turns_done"):
             ids = []
-            for i, t in enumerate(TURNS):
+            for i, t in enumerate(turns):
                 r = await m.call("conversation_add_message", {
                     "conversation_id": cid, "agent_id": "decision_agent", "datapack_id": sig,
                     "input": t["input"], "output": t["output"], "reasoning": t["reasoning"],
@@ -64,7 +64,7 @@ async def main():
             # same seed again -> dedup?
             r = await m.call("conversation_add_message", {
                 "conversation_id": cid, "agent_id": "decision_agent", "datapack_id": sig,
-                "input": TURNS[0]["input"], "output": TURNS[0]["output"], "seed": "ATO-0007-turn-0"})
+                "input": turns[0]["input"], "output": turns[0]["output"], "seed": "ATO-0007-turn-0"})
             print(f"conversation_add_message same seed again ({m.last_ms:.0f} ms):"); p(r)
             out["add_message_same_seed"] = r
         ids = load_state()["case_message_ids"]

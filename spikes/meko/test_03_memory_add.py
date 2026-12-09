@@ -9,9 +9,9 @@ import json
 from meko_client import MekoMCP, dump, ensure_conversation, load_state, p, run, save_state
 
 LOGIN_FACT = ("Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device "
-              "fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.")
+              "fingerprint fp-9f3a (Android 14) via IP 198.51.100.17 in Lagos; MFA failed twice then passed.")
 MULTI_FACT = ("Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email "
-              "to c1042.secure@proton.me, could not answer the second security question, and said they "
+              "to c1042.secure@example.com, could not answer the second security question, and said they "
               "had lost their phone. Agent Mira escalated the call to the fraud queue.")
 
 
@@ -45,6 +45,7 @@ async def main():
                                                                 "customer_id": "C-1042"})})
         print(f"[3] memory_add multi-fact as support_agent ({m.last_ms:.0f} ms):"); p(r)
         out["add_multi"] = {"ms": m.last_ms, "resp": r}
+        save_state(mem_support_call=r["results"][0]["id"])
 
         # 4) messages form (chat history instead of text)
         msgs = [{"role": "user", "content": "Device agent: fingerprint fp-9f3a was first seen 3 minutes "
@@ -58,15 +59,16 @@ async def main():
 
         # 5) no agent_id -> expected 'meko_agent' bucket
         r = await m.call("memory_add", {"text": "Transaction signal: C-1042 sent a 4,900 EUR SEPA "
-                                                "transfer to a first-time payee IBAN LT12 1000 0111 0100 1000 "
+                                                "transfer to a first-time payee IBAN LT00 0000 0000 0000 0000 "
                                                 "at 02:40 UTC.",
                                         "conversation_id": cid, "datapack_id": dp})
         print(f"[5] memory_add without agent_id ({m.last_ms:.0f} ms):"); p(r)
         out["add_no_agent"] = {"ms": m.last_ms, "resp": r}
+        save_state(mem_transaction=r["results"][0]["id"])
 
         # 6) conflicting update of an existing fact
         r = await m.call("memory_add", {"text": "Correction: the C-1042 login at 02:14 UTC came from "
-                                                "IP 102.89.4.99, not 102.89.4.17.",
+                                                "IP 198.51.100.99, not 198.51.100.17.",
                                         "conversation_id": cid, "agent_id": "login_agent",
                                         "datapack_id": dp})
         print(f"[6] memory_add correction ({m.last_ms:.0f} ms):"); p(r)

@@ -470,7 +470,7 @@
         },
         {
           "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
-          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 198.51.100.17 in Lagos; MFA failed twice then passed.",
           "hash": "7a716236657f45593202e26e56dc854f",
           "metadata": {
             "risk_score": 0.72,
@@ -490,7 +490,7 @@
         },
         {
           "id": "7227c5b7-6fd2-4079-b884-b0b880c74e11",
-          "memory": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@proton.me, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
+          "memory": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@example.com, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
           "hash": "a1e05b4ca7131eea96cf26c57faf5687",
           "metadata": {
             "customer_id": "C-1042",

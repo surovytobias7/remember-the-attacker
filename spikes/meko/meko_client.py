@@ -3,7 +3,7 @@
 - Loads MEKO_API_KEY from the local secrets file (never prints, logs or writes it).
 - Talks to the Meko MCP server (streamable HTTP) and the Datapack REST API.
 - Throttles calls (Meko: 60 req/min per key, burst 10).
-- Records every metered call in out/ledger.jsonl *before* sending it and refuses
+- Records every metered call in out/.ledger.local.jsonl *before* sending it and refuses
   calls past the research budget, so free-tier one-time quotas are not burned by
   accident.
 - Refuses to make any live call unless RTA_SPIKES_LIVE=1 is set.
@@ -37,7 +37,9 @@ SECRETS_FILE = Path(os.environ.get(
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
 OUT.mkdir(exist_ok=True)
-LEDGER = OUT / "ledger.jsonl"
+# Budget ledger for your own runs (gitignored). out/ledger_snapshot.jsonl is the research run.
+LEDGER = OUT / ".ledger.local.jsonl"
+LEDGER_SNAPSHOT = OUT / "ledger_snapshot.jsonl"
 # Runtime state (ids created by your own runs). Gitignored: it belongs to one Meko account.
 # out/state_snapshot.json is the committed, scrubbed record of the original research run.
 STATE = OUT / ".state.local.json"
@@ -86,7 +88,7 @@ def _key() -> str:
         for line in SECRETS_FILE.read_text(encoding="utf-8-sig").splitlines():
             line = line.strip()
             if line.startswith("MEKO_API_KEY="):
-                value = line.split("=", 1)[1].strip().strip('"').strip("'")
+                value = line.split("=", 1)[1].strip().strip('"').strip("'").strip()
                 if value:
                     _KEY = value
                     break
@@ -124,11 +126,11 @@ async def _throttle() -> None:
 
 
 # ---------------------------------------------------------------- ledger
-def usage() -> dict[str, int]:
+def usage(ledger: Path = LEDGER) -> dict[str, int]:
     """Count metered attempts. Every attempt counts, whatever its outcome, to stay safe."""
     counts = {k: 0 for k in BUDGET}
-    if LEDGER.exists():
-        for line in LEDGER.read_text(encoding="utf-8").splitlines():
+    if ledger.exists():
+        for line in ledger.read_text(encoding="utf-8").splitlines():
             b = json.loads(line).get("bucket")
             if b in counts:
                 counts[b] += 1
@@ -150,15 +152,15 @@ def _reserve_budget(kind: str, name: str, bucket: str | None) -> None:
 def _log(kind: str, name: str, bucket: str | None, ms: float, ok: bool, note: str = "") -> None:
     """Record a call's outcome. Metered calls were already counted by _reserve_budget."""
     rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": kind, "name": name,
-           "metered_as": bucket, "ms": round(ms, 1), "ok": ok, "note": redact(note)[:300]}
+           "metered_as": bucket, "ms": round(ms, 1), "ok": ok, "note": redact(scrub(note))[:300]}
     with LEDGER.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec) + "\n")
 
 
-def latencies() -> dict[str, list[float]]:
+def latencies(ledger: Path = LEDGER) -> dict[str, list[float]]:
     out: dict[str, list[float]] = {}
-    if LEDGER.exists():
-        for line in LEDGER.read_text(encoding="utf-8").splitlines():
+    if ledger.exists():
+        for line in ledger.read_text(encoding="utf-8").splitlines():
             rec = json.loads(line)
             if rec.get("ok"):
                 out.setdefault(rec["name"], []).append(rec["ms"])
@@ -176,9 +178,22 @@ def require(st: dict, key: str, made_by: str) -> Any:
     return st[key]
 
 
+def fill_ids(obj: Any, st: dict) -> Any:
+    """Replace "<mem_...>" placeholders with memory ids that test_03 saved in the local state."""
+    if isinstance(obj, dict):
+        return {k: fill_ids(v, st) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [fill_ids(v, st) for v in obj]
+    if isinstance(obj, str) and re.fullmatch(r"<mem_[a-z_]+>", obj):
+        return require(st, obj[1:-1], "test_03_memory_add.py")
+    return obj
+
+
 def save_state(**kv: Any) -> dict:
+    """Store raw values locally (the file is gitignored); scrubbing happens on publication."""
     st = load_state()
-    st.update(scrub(kv))
+    st.update(kv)
+    scrub(kv)  # learn account ids so later public output hides them
     if _ACCOUNT_IDS:
         st["_account_ids"] = sorted(_ACCOUNT_IDS)  # local only; used to scrub ids from output
     STATE.write_text(json.dumps(st, indent=2), encoding="utf-8")

@@ -7,15 +7,15 @@ Metered: 3 context_search.
 import base64
 import json
 
-from meko_client import MekoMCP, dump, load_state, p, rest, run, save_state
+from meko_client import MekoMCP, dump, load_state, p, rest, run, save_state, fill_ids
 
 REPORT = {
     "case_id": "ATO-0007", "customer_id": "C-1042", "decision": "hold", "risk": 0.91,
     "matched_patterns": ["P-001", "P-004"],
     "signals": [
-        {"agent": "login_agent", "memory_id": "d9070666-df72-4cd9-b76c-1a179b8b44c2", "ts": "02:14Z"},
-        {"agent": "support_agent", "memory_id": "7227c5b7-6fd2-4079-b884-b0b880c74e11", "ts": "02:31Z"},
-        {"agent": "transaction_agent", "memory_id": "e895ea4b-dec8-440a-a150-1b67b008b425", "ts": "02:40Z"},
+        {"agent": "login_agent", "memory_id": "<mem_login_fact>", "ts": "02:14Z"},
+        {"agent": "support_agent", "memory_id": "<mem_support_call>", "ts": "02:31Z"},
+        {"agent": "transaction_agent", "memory_id": "<mem_transaction>", "ts": "02:40Z"},
     ],
     "confirmed_by": "analyst:jana", "synthetic": True,
 }
@@ -23,9 +23,10 @@ REPORT = {
 
 async def main():
     st = load_state()
+    report = fill_ids(REPORT, st)
     sig, pat, cid = st["dp_signals"], st["dp_patterns"], st["conv_case"]
     out = {}
-    raw = json.dumps(REPORT, indent=2).encode()
+    raw = json.dumps(report, indent=2).encode()
     async with MekoMCP("decision-agent") as m:
         args = {"filename": "ATO-0007-case-report.json", "content_type": "application/json",
                 "content_base64": base64.b64encode(raw).decode(), "conversation_id": cid,
@@ -56,7 +57,8 @@ async def main():
             print(f"\n{tool} {a} ({m.last_ms:.0f} ms):"); p(r, 3500)
             out[f"{tool}_{a['datapack_id'][:8]}"] = r
             if tool == "selflearning_shortfalls" and isinstance(r, dict):
-                weak = [e.get("log_id") for e in r.get("examples", []) if e.get("log_id")]
+                entries = r.get("examples") or r.get("searches") or []
+                weak = [e.get("log_id") for e in entries if isinstance(e, dict) and e.get("log_id")]
                 if weak:
                     save_state(weak_log_id=weak[0])
 

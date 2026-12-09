@@ -4,10 +4,11 @@ Costs no metered quota (initialize, list_tools, GET endpoints only).
 """
 import httpx
 
-from meko_client import MekoMCP, OUT, REST_BASE, USER_AGENT, dump, p, rest, run
+from meko_client import MekoMCP, OUT, REST_BASE, USER_AGENT, dump, p, rest, run, _key
 
 
 async def main():
+    _key()  # refuses unless RTA_SPIKES_LIVE=1, before any request
     # REST health (no key) and authenticated OpenAPI spec
     r = httpx.get(REST_BASE.replace("/api/v1", "") + "/health", headers={"User-Agent": USER_AGENT})
     print("GET /health ->", r.status_code, r.text[:200])

@@ -5,7 +5,7 @@
       "results": [
         {
           "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
-          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 198.51.100.17 in Lagos; MFA failed twice then passed.",
           "event": "ADD",
           "actor_id": null,
           "role": "user"
@@ -19,7 +19,7 @@
       "results": [
         {
           "id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
-          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+          "memory": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 198.51.100.17 in Lagos; MFA failed twice then passed.",
           "event": "ADD",
           "actor_id": null,
           "role": "user"
@@ -33,7 +33,7 @@
       "results": [
         {
           "id": "7227c5b7-6fd2-4079-b884-b0b880c74e11",
-          "memory": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@proton.me, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
+          "memory": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@example.com, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
           "event": "ADD",
           "actor_id": null,
           "role": "user"
@@ -68,7 +68,7 @@
       "results": [
         {
           "id": "e895ea4b-dec8-440a-a150-1b67b008b425",
-          "memory": "Transaction signal: C-1042 sent a 4,900 EUR SEPA transfer to a first-time payee IBAN LT12 1000 0111 0100 1000 at 02:40 UTC.",
+          "memory": "Transaction signal: C-1042 sent a 4,900 EUR SEPA transfer to a first-time payee IBAN LT00 0000 0000 0000 0000 at 02:40 UTC.",
           "event": "ADD",
           "actor_id": null,
           "role": "user"
@@ -82,7 +82,7 @@
       "results": [
         {
           "id": "0b5559a5-91ab-461c-a6f8-048b9767dd51",
-          "memory": "Correction: the C-1042 login at 02:14 UTC came from IP 102.89.4.99, not 102.89.4.17.",
+          "memory": "Correction: the C-1042 login at 02:14 UTC came from IP 198.51.100.99, not 198.51.100.17.",
           "event": "ADD",
           "actor_id": null,
           "role": "user"
@@ -100,7 +100,7 @@
     "memories": [
       {
         "id": "0b5559a5-91ab-461c-a6f8-048b9767dd51",
-        "data": "Correction: the C-1042 login at 02:14 UTC came from IP 102.89.4.99, not 102.89.4.17.",
+        "data": "Correction: the C-1042 login at 02:14 UTC came from IP 198.51.100.99, not 198.51.100.17.",
         "agent_id": "login_agent",
         "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
         "user_id": "<redacted-meko-user-id>",
@@ -111,7 +111,7 @@
       },
       {
         "id": "e895ea4b-dec8-440a-a150-1b67b008b425",
-        "data": "Transaction signal: C-1042 sent a 4,900 EUR SEPA transfer to a first-time payee IBAN LT12 1000 0111 0100 1000 at 02:40 UTC.",
+        "data": "Transaction signal: C-1042 sent a 4,900 EUR SEPA transfer to a first-time payee IBAN LT00 0000 0000 0000 0000 at 02:40 UTC.",
         "agent_id": "meko_agent",
         "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
         "user_id": "<redacted-meko-user-id>",
@@ -144,7 +144,7 @@
       },
       {
         "id": "7227c5b7-6fd2-4079-b884-b0b880c74e11",
-        "data": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@proton.me, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
+        "data": "Support call for customer C-1042 at 02:31 UTC: caller asked to change the account email to c1042.secure@example.com, could not answer the second security question, and said they had lost their phone. Agent Mira escalated the call to the fraud queue.",
         "agent_id": "support_agent",
         "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
         "user_id": "<redacted-meko-user-id>",
@@ -155,7 +155,7 @@
       },
       {
         "id": "abe21c3d-02fb-45b1-93df-0c3a10951596",
-        "data": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+        "data": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 198.51.100.17 in Lagos; MFA failed twice then passed.",
         "agent_id": "login_agent",
         "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
         "user_id": "<redacted-meko-user-id>",
@@ -166,7 +166,7 @@
       },
       {
         "id": "d9070666-df72-4cd9-b76c-1a179b8b44c2",
-        "data": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 102.89.4.17 in Lagos; MFA failed twice then passed.",
+        "data": "Login signal: customer C-1042 signed in at 02:14 UTC from a never-seen device fingerprint fp-9f3a (Android 14) via IP 198.51.100.17 in Lagos; MFA failed twice then passed.",
         "agent_id": "login_agent",
         "conversation_id": "5ab727c6-6276-46d9-80f2-42fb9a11a1d1",
         "user_id": "<redacted-meko-user-id>",
@@ -185,7 +185,7 @@
   },
   "get_by_id": {
     "id": "0b5559a5-91ab-461c-a6f8-048b9767dd51",
-    "memory": "Correction: the C-1042 login at 02:14 UTC came from IP 102.89.4.99, not 102.89.4.17.",
+    "memory": "Correction: the C-1042 login at 02:14 UTC came from IP 198.51.100.99, not 198.51.100.17.",
     "hash": "e46315ed0f5f315fe2aafeccd6349c13",
     "metadata": {
       "meko_datapack_id": "37849a1a-45bd-406b-99fc-2b71f64a49e6"
