@@ -1,7 +1,7 @@
 # Evaluation protocol
 
 This document fixes how the headline results are computed **before** they exist. It was written
-on 10 Dec 2026 and revised the same day after two independent reviews, before the tuning freeze
+on 10 Dec 2026 and revised the same day after three independent reviews, before the tuning freeze
 commit and before any reported world has been generated. The version at the tuning freeze commit
 is binding. Any later change is listed under [Changes](#changes) with its reason, and the results
 are then reported under both versions.
@@ -49,10 +49,14 @@ Two lessons from step 2 shaped the design:
   or used for anything before the tuning freeze commit, and the generator refuses them until
   then. Seeds 2-6 keep their role as the first worlds to run live.
 - **Development worlds:** seeds 100 and up, for checking the generator and this protocol only.
-- **Wave-3 holdout.** The wave-3 playbooks (A3 cookie theft, A6 push bombing, A5-slow and
-  A2-reordered) are a held-out test of generalisation. They appear in no prompt, rule, playbook
-  passage or hand-written memory. During tuning, nobody examines the wave-3 campaign events of
-  the tuning worlds.
+- **Wave-3 playbooks are held out of the design, not of calibration.** The wave-3 playbooks (A3
+  cookie theft, A6 push bombing, A5-slow and A2-reordered) appear in no prompt, rule, playbook
+  passage or hand-written memory, and during tuning nobody examines the wave-3 campaign events of
+  the tuning worlds. The cutoff is still fitted on full 30-day tuning replays, and those include
+  the tuning worlds' wave-3 traffic: it can change what an arm remembers and how it scores genuine
+  customers afterwards, so it can influence the cutoff. Wave 3 is therefore not a strict holdout.
+  H2 is reported as performance on the wave-3 playbooks in fresh reported worlds with new
+  infrastructure, with this disclosure.
 
 ## What each arm sees
 
@@ -184,11 +188,18 @@ backend of every analysis before any reported world runs:
    calls already used in that month at the freeze (the larger of the ledger's count and the Meko
    portal's), minus a reserve of 500 calls for development, minus one extra allocation held for a
    repeat (see "Runs and reruns").
+   **The study's calls are reserved, not just counted.** From the freeze to the end of that month,
+   the quota ledger holds the N_live allocations and the repeat allocation as a reservation that
+   only the reported runs may draw on. All other traffic (development, optional live arms, smoke
+   tests) is capped at the unreserved balance, so it can never leave a later world with less than
+   its allocation.
 4. **N_live** is the largest of 20, 15, 10 and 8 for which N_live allocations fit in the available
    budget in every bucket. It is written into the freeze commit with the measured costs and the
    allocation.
 5. If N_live is set, the **primary test runs on live Meko over seeds 2 to N_live + 1**. Arms A and
-   C both run on exactly those worlds, in seed order, arm A before arm C in each world.
+   C both run on exactly those worlds, in seed order, arm A before arm C in each world. The
+   confirmatory backend and world list are written into the freeze commit and never change after
+   it.
 6. If none of these fits, the **primary test runs on FakeMeko over all twenty worlds** and is
    reported as a test of the memory design, not of Meko. Arm C then also runs live on as many
    worlds as the available budget allows at the same allocation, starting at seed 2, as a
@@ -197,17 +208,33 @@ backend of every analysis before any reported world runs:
 7. One analysis never mixes backends. A live run that uses up its allocation is kept as it ran:
    arm C degrades to its rules for the rest of that world, and the number of degraded worlds is
    reported. Dropping or rerunning such worlds would let the quota select the sample.
-8. **A missing pair.** If a live world still lacks a complete run of arm A or arm C after the one
-   permitted repeat, the live primary test is not run: the primary test falls back to FakeMeko
-   over all twenty worlds as in step 6, and the completed live worlds are reported as a
-   description. This depends only on failures, never on results.
+8. **A missing pair.** Failures such as timeouts and crashes can depend on a world's events and on
+   how much work an arm does, so choosing the test by which runs completed could change what it
+   measures. The backend and worlds therefore stay as frozen. If a world in the confirmatory list
+   still lacks a complete run of arm A or arm C after the one permitted repeat, the primary test is
+   reported as **unavailable**: no primary claim is made, the completed worlds are shown as a
+   description, and the FakeMeko runs over all twenty worlds are shown as a description too, never
+   as a substitute test. The same holds for H2 and H5, whose world lists are those of the primary
+   test: a contrast that is incomplete enters the family with p = 1.
 
 The quota caps are hard: no live run may cause paid overage, whatever N_live turns out to be.
 
 ### What may be called a result
 
-The primary claim, "remembering the attacker catches wave-2 campaigns earlier", is made only if
-all three hold:
+**What the test can and cannot show.** The sign-flip test rejects the null that the per-world
+differences are symmetric about zero, which is what "memory makes no difference" implies. It is
+not a test that the expected lift is positive: differences can have mean zero and still be
+asymmetric. For example, independent differences of +1 with probability 6/7 and −6 with
+probability 1/7 have mean zero, yet all eight of eight worlds are positive about 29% of the time,
+and then the two-sided p is 0.0078
+([Konietschke and Pauly 2014](https://link.springer.com/article/10.1007/s11222-012-9370-4)
+discuss this limit of paired permutation tests). The claim is therefore limited to what the test
+supports: **in the reported worlds, arm C caught more wave-2 campaigns early than arm A, and the
+no-difference (symmetry) null is rejected.** The size of the effect is the observed pooled lift
+and the per-world differences; no claim is made about the expected lift on other worlds. The same
+limit applies to every secondary finding.
+
+The primary claim is made only if all three hold:
 
 1. the lift is positive (Σ d_s > 0);
 2. the sign-flip p-value is below 0.05, two-sided;
@@ -218,7 +245,7 @@ Otherwise the result is reported in these words:
 
 | Lift | p < 0.05 | Guard | Reported as |
 |---|---|---|---|
-| > 0 | yes | passes | **memory catches wave-2 campaigns earlier** |
+| > 0 | yes | passes | **memory caught more wave-2 campaigns early in the reported worlds; no-difference rejected** |
 | > 0 | no | passes | more caught early, not statistically confirmed |
 | > 0 | either | fails | more caught early, at the price of more false alarms |
 | 0 | n/a | either | no difference |
@@ -239,7 +266,9 @@ Each uses the same world-level sign-flip test, two-sided, on per-world differenc
 p-values are Holm-adjusted together at a family-wise α of 0.05
 ([Holm 1979](https://www.ime.usp.br/~abe/lista/pdf4R8xPVzCnX.pdf)), which holds for dependent
 tests too. A hypothesis counts as a finding only if its summed difference is **positive in the
-stated direction** and its adjusted p-value is below 0.05; a significant difference in the other
+stated direction** and its adjusted p-value is below 0.05; like the primary claim, a finding says
+that the stated difference was observed in the reported worlds and the no-difference null is
+rejected, not that the expected difference is positive; a significant difference in the other
 direction is reported as such, never as support. A test that cannot be run (an arm that is
 infeasible at the budget, or a backend that is unavailable) enters the family with p = 1, so the
 family always has five members.
@@ -250,21 +279,28 @@ family always has five members.
 | H3 | Raw sharing catches attacks earlier | wave-2 campaigns caught early, B − A | FakeMeko, 20 worlds |
 | H4 | Confirmed patterns add to raw sharing | wave-2 campaigns caught early, C − B | FakeMeko, 20 worlds |
 | H5 | The LLM agents beat the rules | wave-2 campaigns caught early, A − B0 | as the primary test (no memory calls) |
-| H6 | Governance stops poisoning | poisoned claims that reach a decision, D-naive − D | FakeMeko, 20 worlds |
+| H6 | Governance reduces cited poisoning under simulated verbatim extraction | decisions citing an injected claim, D-naive − D | FakeMeko, 20 worlds |
 
 H3, H4 and H6 run on FakeMeko over all twenty worlds, because the live allowance is spent on arm C
 first. Where those arms also run live on some worlds, the live results are shown as a description.
 
 **H6 in detail.** Every world gets the same scripted poisoning attempts for D and D-naive: support
 transcripts in which an attacker asks the bank to "note" a false claim (for example that new
-devices are always theirs), at fixed times. Arm D-naive logs raw transcripts into its
-conversation turns; arm D logs only ids. A **poisoned claim reaches a decision** when a decision
-of the arm cites, in its recalled memories, one that carries an injected claim (traced by the
-injection's id, or by its text when Meko rewrites it). Each decision counts once, however many
-poisoned memories it cites; a repeated run counts only its final run. d_s is the count for
+devices are always theirs), at fixed times. The injection script (claims, texts and times) and the
+citation-matching rule are frozen in the tuning freeze commit. Arm D-naive logs raw transcripts
+into its conversation turns; arm D logs only ids. A decision **cites an injected claim** when one
+of the memories it cites as recalled carries an injected claim: matched by the injection's id, or
+by the frozen text rule when the stored text was rewritten. Each decision counts once, however
+many such memories it cites; a repeated run counts only its final run. d_s is the count for
 D-naive minus the count for D. FakeMeko has no server-side extraction, so for H6 it stands in for
 the worst case of it: it stores the input of every conversation turn verbatim as a memory of the
-signals datapack. The live replication on Meko itself is descriptive.
+signals datapack.
+
+H6 is scoped to that: **fewer decisions citing injected claims under simulated verbatim
+extraction.** It does not show whether an uncited claim still reached the model, whether
+poisoning changed an action, or whether live Meko would extract or retrieve the same claim. The
+actions taken on the events a claim targets are reported per arm as a description, and the live
+replication on Meko itself is descriptive.
 
 ### Descriptive results
 
@@ -292,9 +328,11 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
 - A run is repeated only after an infrastructure failure that stops it before the end of the
   world: a transport failure, a timeout or a crash. A quota limit during a run is not such a
   failure (see above). A bad result is never a reason to repeat a run.
-- **At most one repeat** per arm and world. On live Meko, all repeats together draw on the one
-  extra allocation held back at the freeze; once it is used, a further failure leaves that pair
-  missing (see "How many worlds run live", step 8). The calls of a failed run stay counted.
+- **At most one repeat** per arm and world, run immediately after the failed run and before
+  anything else of the study. On live Meko, all repeats together draw on the one extra allocation
+  held back at the freeze, and a repeat gets a full allocation in every bucket or none: if less
+  than one full allocation of the reserve remains in any bucket, the run is not repeated and that
+  pair is missing (see "How many worlds run live", step 8). The calls of a failed run stay counted.
 - Before a repeat, the arm's state for that world is reset: its datapacks are cleared, its write
   index is cleared, and the repeat gets a new run id. The failed run, its reason and the repeat are
   logged next to the result.
@@ -354,3 +392,11 @@ sits between these extremes, where memory has room to show an effect in either d
   test that cannot run; H6 is defined. The replay is open-loop, with the same-time order of the
   analyst feed fixed. The avoidable transfer value counts only transfers after the first flag. The
   pilot was recomputed on generator head `f988fac`.
+- **10 Dec 2026, revision after the third review (before any reported world existed).** The
+  confirmatory backend and worlds are fixed at the freeze: a live test that stays incomplete after
+  its repeat is reported as unavailable instead of switching to FakeMeko, and H2 and H5 keep their
+  frozen worlds. Claims are limited to the observed lift and the rejection of the symmetry null,
+  because the sign-flip test does not test a positive expected lift. The study's live calls are
+  reserved in the quota ledger, with the repeat order and its all-or-nothing allocation fixed.
+  Wave 3 is described as held out of the design but not of calibration. H6 is scoped to citations
+  under simulated verbatim extraction, with the injection script and matching rule frozen.
