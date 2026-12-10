@@ -25,14 +25,16 @@ import base64
 import hashlib
 import json
 import os
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+import threading
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
-from rta.memory.errors import BudgetExceeded, MekoError, QuotaExhausted, RateLimited, TransportFailed
-from rta.memory.ledger import QuotaLedger
+from rta.memory.errors import BudgetExceeded, QuotaExhausted, RateLimited, rejected
+from rta.memory.ledger import QuotaLedger, file_lock, heal_torn_tail
 from rta.memory.scrub import scrub
 from rta.memory.throttle import TokenBucket
 from rta.memory.transport import Transport, require_datapack
@@ -78,56 +80,104 @@ class CaseFile:
     artifact_id: str | None
 
 
+Claim = Literal["claimed", "done", "pending"]
+
+
 @dataclass
 class WriteIndex:
     """Keys already written, per datapack, so a rerun or a repeated call never writes twice.
 
-    A key is marked *pending* before its write is sent and *done* (with the memory id) when the
-    answer arrives. A write that failed in transit stays pending: Meko may have stored it, so it
-    is never sent again until someone checks (see :meth:`unresolved`). With a ``path`` the index
-    survives restarts (one JSONL line per change)."""
+    A key is claimed (marked *pending*) before its write is sent and marked *done* (with the
+    memory id) when the answer arrives. A write whose outcome is unknown stays pending: Meko may
+    have stored it, so it is never sent again until someone checks (see :meth:`unresolved`).
+
+    With a ``path`` the index survives restarts (one JSONL line per change) and can be shared by
+    any number of gateways, in one process or many: every claim, completion and :meth:`forget`
+    takes an exclusive lock on ``<file>.lock``, rereads the file and only then decides, so two
+    gateways can never both claim one key. The lock is the ledger's (also held by the OS)."""
 
     path: Path | None = None
     _ids: dict[tuple[str, str], str] = field(default_factory=dict, init=False)
     _pending: set[tuple[str, str]] = field(default_factory=set, init=False)
+    _guard: threading.RLock = field(default_factory=threading.RLock, init=False, repr=False)
 
     def __post_init__(self) -> None:
-        if self.path is not None and self.path.exists():
-            for line in self.path.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    self._apply(json.loads(line))
+        with self._locked():
+            pass
+
+    @property
+    def lock_path(self) -> Path | None:
+        return None if self.path is None else self.path.with_name(self.path.name + ".lock")
 
     def get(self, datapack_id: str, key: str) -> str | None:
-        return self._ids.get((datapack_id, key))
+        with self._locked():
+            return self._ids.get((datapack_id, key))
 
     def is_pending(self, datapack_id: str, key: str) -> bool:
-        return (datapack_id, key) in self._pending
+        with self._locked():
+            return (datapack_id, key) in self._pending
 
     def unresolved(self) -> list[tuple[str, str]]:
         """Writes whose outcome is unknown: check Meko for their ``rta_key`` before resolving."""
-        return sorted(self._pending)
+        with self._locked():
+            return sorted(self._pending)
 
-    def begin(self, datapack_id: str, key: str) -> None:
-        self._record({"datapack_id": datapack_id, "key": key, "state": "pending"})
+    def claim(self, datapack_id: str, key: str) -> tuple[Claim, str | None]:
+        """Atomically: ``("done", memory id)`` if the key was written, ``("pending", None)`` if a
+        write of it is in flight or unresolved, else mark it pending and return ``("claimed",
+        None)``: the caller then owns the write."""
+        with self._locked():
+            if (datapack_id, key) in self._ids:
+                return "done", self._ids[(datapack_id, key)]
+            if (datapack_id, key) in self._pending:
+                return "pending", None
+            self._record({"datapack_id": datapack_id, "key": key, "state": "pending"})
+            return "claimed", None
 
     def add(self, datapack_id: str, key: str, memory_id: str) -> None:
-        self._record({"datapack_id": datapack_id, "key": key, "state": "done", "memory_id": memory_id})
+        with self._locked():
+            self._record({"datapack_id": datapack_id, "key": key, "state": "done", "memory_id": memory_id})
 
     def abandon(self, datapack_id: str, key: str) -> None:
-        """The write was refused before Meko stored anything: it may be sent again later."""
-        self._record({"datapack_id": datapack_id, "key": key, "state": "abandoned"})
+        """The write was not sent, or Meko refused it before acting: it may be sent again later."""
+        with self._locked():
+            self._record({"datapack_id": datapack_id, "key": key, "state": "abandoned"})
 
     def forget(self, datapack_id: str) -> None:
         """Drop a datapack's keys, after its memories were cleared between seeds."""
-        self._ids = {k: v for k, v in self._ids.items() if k[0] != datapack_id}
-        self._pending = {k for k in self._pending if k[0] != datapack_id}
+        with self._locked():
+            self._ids = {k: v for k, v in self._ids.items() if k[0] != datapack_id}
+            self._pending = {k for k in self._pending if k[0] != datapack_id}
+            if self.path is not None and self.path.exists():
+                kept = [
+                    line
+                    for line in self.path.read_text(encoding="utf-8").splitlines()
+                    if line.strip() and json.loads(line)["datapack_id"] != datapack_id
+                ]
+                fresh = self.path.with_name(self.path.name + ".new")
+                fresh.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8", newline="\n")
+                os.replace(fresh, self.path)
+
+    @contextmanager
+    def _locked(self) -> Iterator[None]:
+        with self._guard:
+            if self.path is None or self.lock_path is None:
+                yield
+                return
+            with file_lock(self.lock_path):
+                heal_torn_tail(self.path)
+                self._reload()
+                yield
+
+    def _reload(self) -> None:
+        # The whole file each time: it is small (one line per write), and forget() rewrites it.
+        ids: dict[tuple[str, str], str] = {}
+        pending: set[tuple[str, str]] = set()
         if self.path is not None and self.path.exists():
-            kept = [
-                line
-                for line in self.path.read_text(encoding="utf-8").splitlines()
-                if line.strip() and json.loads(line)["datapack_id"] != datapack_id
-            ]
-            self.path.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8", newline="\n")
+            for line in self.path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    _apply(json.loads(line), ids, pending)
+        self._ids, self._pending = ids, pending
 
     def _record(self, entry: dict[str, str]) -> None:
         if self.path is not None:
@@ -136,18 +186,19 @@ class WriteIndex:
                 handle.write(json.dumps(entry) + "\n")
                 handle.flush()
                 os.fsync(handle.fileno())
-        self._apply(entry)
+        _apply(entry, self._ids, self._pending)
 
-    def _apply(self, entry: Mapping[str, str]) -> None:
-        key = (entry["datapack_id"], entry["key"])
-        state = entry.get("state", "done")
-        if state == "pending":
-            self._pending.add(key)
-        elif state == "done":
-            self._pending.discard(key)
-            self._ids[key] = entry["memory_id"]
-        else:
-            self._pending.discard(key)
+
+def _apply(entry: Mapping[str, str], ids: dict[tuple[str, str], str], pending: set[tuple[str, str]]) -> None:
+    key = (entry["datapack_id"], entry["key"])
+    state = entry.get("state", "done")
+    if state == "pending":
+        pending.add(key)
+    elif state == "done":
+        pending.discard(key)
+        ids[key] = entry["memory_id"]
+    else:
+        pending.discard(key)
 
 
 class _Degraded(Exception):
@@ -309,23 +360,31 @@ class MemoryGateway:
         datapack_id = self.datapacks.id(pack)
         # Scoped by run: a restarted run skips its own writes, another run with the same keys does not.
         scoped = f"{self.run_id or 'session'}/{key}"
+        # The lock lets concurrent callers of this gateway wait for the id; the claim in the shared
+        # index keeps every other gateway (and process) from sending the same key.
         async with self._write_locks.setdefault((datapack_id, scoped), asyncio.Lock()):
-            existing = self.writes.get(datapack_id, scoped)
-            if existing is not None:
+            state, existing = self.writes.claim(datapack_id, scoped)
+            if state == "done":
                 return existing or None
-            if self.writes.is_pending(datapack_id, scoped):
-                return None  # an earlier attempt may have been stored: never risk a duplicate
+            if state == "pending":
+                return None  # in flight elsewhere, or an earlier attempt may have been stored
             payload = {"text": text, "metadata": _json({**(metadata or {}), "rta_key": key})}
-            self.writes.begin(datapack_id, scoped)
+            sent = False
+
+            def on_send() -> None:
+                nonlocal sent
+                sent = True
+
             try:
-                data = await self._call("memory_add", pack, payload, with_conversation=True)
+                data = await self._call("memory_add", pack, payload, with_conversation=True, on_send=on_send)
             except _Degraded:
-                self.writes.abandon(datapack_id, scoped)
+                self.writes.abandon(datapack_id, scoped)  # refused before sending, or Meko's quota
                 return None
-            except TransportFailed:
-                raise  # outcome unknown: the key stays pending
-            except MekoError:
-                self.writes.abandon(datapack_id, scoped)  # Meko answered, so nothing was stored
+            except BaseException as exc:
+                # Abandoned only when the write never left or Meko's answer says it refused it;
+                # otherwise (lost connection, an unknown error) it may be stored: it stays pending.
+                if not sent or rejected(exc):
+                    self.writes.abandon(datapack_id, scoped)
                 raise
             results = (data or {}).get("results") or []
             memory_id = str(results[0]["id"]) if results and results[0].get("id") else ""
@@ -355,13 +414,25 @@ class MemoryGateway:
                 self._conversations[pack] = str(cid)
             return self._conversations[pack]
 
-    async def _call(self, tool: str, pack: Pack, args: Mapping[str, Any], *, with_conversation: bool) -> Any:
+    async def _call(
+        self,
+        tool: str,
+        pack: Pack,
+        args: Mapping[str, Any],
+        *,
+        with_conversation: bool,
+        on_send: Callable[[], None] | None = None,
+    ) -> Any:
         self._check_degraded()
         full = {**args, "datapack_id": self.datapacks.id(pack), "agent_id": self.agent_id}
         if with_conversation:
             full["conversation_id"] = await self._conversation(pack)
         require_datapack(tool, full)
+        claim_slot = getattr(self.transport, "claim_slot", None)
         for attempt in (1, 2):
+            # A recording or replay numbers the invocation now, before anything can suspend, so
+            # the same call made twice is matched in the order it was made.
+            slot = claim_slot(tool, full) if claim_slot is not None else None
             try:
                 if self.transport.spends_quota:
                     if self.throttle is not None:
@@ -370,11 +441,15 @@ class MemoryGateway:
                     self._check_degraded()
                     assert self.ledger is not None  # noqa: S101 - checked in __init__
                     self.ledger.reserve(tool)  # immediately before sending
-                return scrub(await self.transport.call(tool, full))
+                if on_send is not None:
+                    on_send()
+                if slot is None:
+                    return scrub(await self.transport.call(tool, full))
+                return scrub(await self.transport.call(tool, full, slot=slot))  # type: ignore[call-arg]
             except BudgetExceeded as exc:
                 record_refusal = getattr(self.transport, "record_refusal", None)
                 if record_refusal is not None:
-                    record_refusal(tool, full, exc)
+                    record_refusal(tool, full, exc, slot=slot)
                 self.degraded = f"ledger: {exc}"
                 raise _Degraded from None
             except QuotaExhausted as exc:

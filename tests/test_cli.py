@@ -115,6 +115,14 @@ def test_ipv6_mcp_host_keeps_its_brackets(
     assert "http://[::1] (custom)" in capsys.readouterr().out
 
 
+def test_usage_reports_an_unreadable_ledger(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    ledger = tmp_path / "ledger" / "meko-ledger.jsonl"  # RTA_LEDGER_FILE in conftest
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text("not json\n", encoding="utf-8")
+    assert main(["usage"]) == 2
+    assert "cannot read" in capsys.readouterr().out
+
+
 def test_usage_reports_the_ledger(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     assert main(["usage"]) == 0
     assert "(no calls yet)" in capsys.readouterr().out

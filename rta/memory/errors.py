@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 
 class MekoError(RuntimeError):
     """A Meko call failed. ``code`` is Meko's machine-readable error code, when there is one."""
@@ -37,6 +35,19 @@ class BudgetExceeded(RuntimeError):
         self.cap = cap
 
 
+class LedgerCorrupt(BudgetExceeded):
+    """The quota ledger has a record it cannot read. Every metered call is refused until the file
+    is repaired: without a trustworthy count there is no guaranteed stop."""
+
+    def __init__(self, bucket: str) -> None:
+        RuntimeError.__init__(
+            self, f"the quota ledger is unreadable; {bucket} calls are refused until it is repaired"
+        )
+        self.bucket = bucket
+        self.scope = "corrupt"
+        self.cap = 0
+
+
 class MissingDatapack(ValueError):
     """A call without a valid ``datapack_id``: Meko would silently use the default datapack."""
 
@@ -45,32 +56,53 @@ class CassetteMiss(LookupError):
     """Replay mode has no recorded answer for this call."""
 
 
-QUOTA_CODES = ("free_tier_limit_reached",)
-RATE_CODES = ("PAT_RATE_LIMITED", "RATE_LIMITED")
-# Codes look like words in snake case (``conversation_id_required``, ``ARTIFACT_NOT_FOUND``).
-# Anything else a server puts in the code field (an id, a sentence) is not passed on.
-_CODE = re.compile(r"^(?:[a-z]+(?:_[a-z]+)+|[A-Z]+(?:_[A-Z]+)+)$")
+QUOTA_CODES = frozenset({"free_tier_limit_reached"})
+RATE_CODES = frozenset({"PAT_RATE_LIMITED", "RATE_LIMITED"})
+# Answers that establish the tool refused the call before doing anything: a write refused this way
+# may be sent again. Any other failure leaves a write's outcome unknown.
+REJECTED_CODES = QUOTA_CODES | RATE_CODES | {"conversation_id_required", "unsupported_tool"}
+# The public error codes an exception may carry (Meko's documented codes and the gateway's own).
+# Anything else a server puts in an error field (an id, a key, a sentence) is not passed on.
+KNOWN_CODES = REJECTED_CODES | {"ARTIFACT_NOT_FOUND", "memory_not_found"}
 
 
-def classify(tool: str, payload: object, text: str) -> MekoError:
-    """The error for an in-band or protocol error, with a fixed message: the server's text may
-    quote the request, account identifiers or a credential, so only a known-shaped code is kept.
-    ``text`` is the payload as text, searched for the quota and rate-limit codes wherever Meko
-    put them."""
-    code = None
-    if isinstance(payload, dict):
+def error_code(payload: object) -> str | None:
+    """The code in an error's explicit fields (``error``, ``error.code``, ``error.error``, ``code``),
+    if it is a known one. Codes are never searched for in free text: an echoed request could
+    contain one."""
+    if isinstance(payload, str):
+        candidates: list[object] = [payload]
+    elif isinstance(payload, dict):
         value = payload.get("error")
+        candidates = [value, payload.get("code")]
         if isinstance(value, dict):
-            value = value.get("code") or value.get("error")
-        if isinstance(value, str) and _CODE.match(value):
-            code = value
-    if any(known in text for known in QUOTA_CODES):
-        code = QUOTA_CODES[0]
+            candidates += [value.get("code"), value.get("error")]
+    else:
+        return None
+    for candidate in candidates:
+        if isinstance(candidate, str) and candidate in KNOWN_CODES:
+            return candidate
+    return None
+
+
+def classify(tool: str, payload: object) -> MekoError:
+    """The error for an in-band or protocol error, with a fixed message: the server's text may
+    quote the request, account identifiers or a credential, so only a known code is kept."""
+    code = error_code(payload)
+    if code in QUOTA_CODES:
         return QuotaExhausted(tool, _message(code), code)
-    for known in RATE_CODES:
-        if known in text:
-            return RateLimited(tool, _message(known), known)
+    if code in RATE_CODES:
+        return RateLimited(tool, _message(code), code)
     return MekoError(tool, _message(code), code)
+
+
+def rejected(error: BaseException) -> bool:
+    """Whether ``error`` establishes that Meko did not act on the call (see REJECTED_CODES)."""
+    return (
+        isinstance(error, MekoError)
+        and not isinstance(error, TransportFailed)
+        and error.code in REJECTED_CODES
+    )
 
 
 def _message(code: str | None) -> str:

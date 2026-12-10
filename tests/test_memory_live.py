@@ -1,5 +1,6 @@
 """Live smoke test of the gateway against Meko. Spends a little quota (one memory add, one memory
-search, one context search and one turn per run), so it runs only on request: ``uv run pytest -m live``."""
+search, one context search and one turn per run), so it runs only on request:
+``uv run pytest --live -m live``."""
 
 from __future__ import annotations
 

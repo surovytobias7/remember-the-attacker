@@ -7,6 +7,7 @@ default here is 50 per minute, as the research report recommends, applied to MCP
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 from collections.abc import Awaitable, Callable
 
@@ -28,21 +29,21 @@ class TokenBucket:
         self._clock = clock
         self._sleep = sleep
         self._last = clock()
-        self._lock: asyncio.Lock | None = None
-        self._loop: asyncio.AbstractEventLoop | None = None
+        # A thread lock: one bucket serves every gateway with the same key, in any event loop or
+        # thread. It is never held across an await.
+        self._lock = threading.Lock()
 
     async def acquire(self) -> None:
-        """Wait until a token is free and take it. One bucket may serve every gateway that uses
-        the same API key, also across event loops run one after another."""
-        loop = asyncio.get_running_loop()
-        if self._lock is None or self._loop is not loop:
-            self._lock, self._loop = asyncio.Lock(), loop
-        async with self._lock:
-            self._refill()
-            if self._tokens < 1:
-                await self._sleep((1 - self._tokens) / self.rate)
+        """Wait until a token is free and take it. Waiters sleep outside the lock and check again
+        when they wake, so no two of them can take the same token."""
+        while True:
+            with self._lock:
                 self._refill()
-            self._tokens -= 1
+                if self._tokens >= 1:
+                    self._tokens -= 1
+                    return
+                wait = (1 - self._tokens) / self.rate
+            await self._sleep(wait)
 
     def _refill(self) -> None:
         now = self._clock()

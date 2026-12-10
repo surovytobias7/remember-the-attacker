@@ -8,6 +8,7 @@ same interface without any network.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -18,12 +19,14 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from rta.memory.errors import (
+    REJECTED_CODES,
     BudgetExceeded,
     CassetteMiss,
     MekoError,
     MissingDatapack,
     TransportFailed,
     classify,
+    error_code,
 )
 from rta.memory.scrub import scrub
 
@@ -47,7 +50,8 @@ DATAPACK_TOOLS = frozenset(
     }
 )
 SUPPORTED_TOOLS = DATAPACK_TOOLS
-# Loggers that see raw MCP traffic at DEBUG (full requests and SSE messages, before scrubbing).
+# Loggers that see raw MCP traffic: whole requests and SSE messages at DEBUG, and response bodies in
+# the tracebacks of parse errors at ERROR (``logger.exception``), all before scrubbing.
 WIRE_LOGGERS = ("mcp", "httpx", "httpcore", "httpx2", "httpcore2")
 
 
@@ -57,6 +61,19 @@ class Transport(Protocol):
     async def call(self, tool: str, args: Mapping[str, Any]) -> Any: ...
 
     async def aclose(self) -> None: ...
+
+
+class SlottedTransport(Transport, Protocol):
+    """A transport that records or replays: each invocation gets an ordinal before it can suspend,
+    so the same call made twice is matched by invocation order, not completion order."""
+
+    def claim_slot(self, tool: str, args: Mapping[str, Any]) -> int: ...
+
+    async def call(self, tool: str, args: Mapping[str, Any], *, slot: int | None = None) -> Any: ...
+
+    def record_refusal(
+        self, tool: str, args: Mapping[str, Any], refusal: BudgetExceeded, *, slot: int | None = None
+    ) -> None: ...
 
 
 def require_datapack(tool: str, args: Mapping[str, Any]) -> None:
@@ -90,17 +107,20 @@ def decode(
             data = json.loads(data["result"])
         except ValueError:
             data = data["result"]
+    data = scrub(data, secrets)  # before anything else looks at it
     if isinstance(data, dict) and data.get("error") and not data.get("results"):
         is_error = True
     if is_error:
-        raise classify(tool, data, text if isinstance(data, str) else json.dumps(data, default=str))
-    return scrub(data, secrets)
+        raise classify(tool, data)
+    return data
 
 
 class McpTransport:
     """Live calls over Meko's MCP endpoint (streamable HTTP). One session per transport, owned by
     one background task from opening to closing (AnyIO requires the task that enters the
-    transport's contexts to exit them); calls from any task go through that session."""
+    transport's contexts to exit them); calls from any task go through that session. Opening is
+    one shared task too, so a caller cancelled while the session opens does not start a second
+    one, and :meth:`aclose` waits for an opening in progress before closing it."""
 
     spends_quota = True
 
@@ -112,21 +132,29 @@ class McpTransport:
         self._session: Any = None
         self._owner: asyncio.Task[None] | None = None
         self._closing: asyncio.Event | None = None
-        self._opening = asyncio.Lock()
+        self._opening: asyncio.Task[None] | None = None
+        guard_wire_loggers()
 
     async def _open(self) -> None:
-        async with self._opening:  # concurrent first calls share one session
-            if self._session is not None:
-                return
-            quiet_wire_loggers()
-            ready, closing = asyncio.Event(), asyncio.Event()
-            failure: list[BaseException] = []
-            self._closing = closing
-            self._owner = asyncio.create_task(self._own_session(ready, closing, failure))
-            await ready.wait()
-            if failure:
-                self._owner = None
-                raise TransportFailed("connect", f"transport error ({type(failure[0]).__name__})") from None
+        if self._session is not None:
+            return
+        if self._opening is None or self._opening.done():
+            self._opening = asyncio.ensure_future(self._start())
+            self._opening.add_done_callback(_retrieve)
+        # Shielded: cancelling one waiter leaves the opening to the others (and to aclose).
+        await asyncio.shield(self._opening)
+
+    async def _start(self) -> None:
+        ready, closing = asyncio.Event(), asyncio.Event()
+        failure: list[BaseException] = []
+        self._closing = closing
+        self._owner = asyncio.create_task(self._own_session(ready, closing, failure))
+        await ready.wait()
+        if failure or self._session is None:
+            await self._owner
+            self._owner = None
+            name = type(failure[0]).__name__ if failure else "closed"
+            raise TransportFailed("connect", f"transport error ({name})") from None
 
     async def _own_session(
         self, ready: asyncio.Event, closing: asyncio.Event, failure: list[BaseException]
@@ -136,6 +164,7 @@ class McpTransport:
         from mcp import ClientSession, types
         from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
+        guard_wire_loggers()  # again, now that the SDK's modules (and loggers) exist
         try:
             async with AsyncExitStack() as stack:
                 http = await stack.enter_async_context(
@@ -181,27 +210,68 @@ class McpTransport:
         return decode(tool, text, structured, is_error, secrets=(self._key,))
 
     async def aclose(self) -> None:
+        opening = self._opening
+        if opening is not None and not opening.done():
+            with contextlib.suppress(Exception):
+                await asyncio.shield(opening)
         if self._owner is not None and self._closing is not None:
             self._closing.set()
             await self._owner
             self._owner = None
 
 
-def quiet_wire_loggers() -> None:
-    """Keep the SDK's wire loggers at INFO or above: at DEBUG they log whole requests (agent
-    turns) and responses (account identifiers) before the gateway can scrub them."""
+def _retrieve(task: asyncio.Future[None]) -> None:
+    # A failed opening nobody awaits any more must not be reported as "never retrieved".
+    if not task.cancelled():
+        task.exception()
+
+
+class _WithheldWireRecord(logging.Handler):
+    """Passes on a wire logger's records as fixed text: the original message and traceback can
+    quote requests, responses, account identifiers or the API key."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        safe = logging.LogRecord(
+            record.name,
+            record.levelno,
+            record.pathname,
+            record.lineno,
+            "%s message withheld: it may quote MCP traffic",
+            (record.levelname,),
+            None,
+        )
+        logging.getLogger().handle(safe)
+
+
+def guard_wire_loggers() -> None:
+    """Keep the SDK's wire loggers at INFO or above (at DEBUG they log whole requests and
+    responses), and pass their records on without message or traceback: parse errors log the
+    raw response body with ``logger.exception``. Their records reach the application's handlers
+    only through this guard, which replaces their text."""
     for name in WIRE_LOGGERS:
         logger = logging.getLogger(name)
         if logger.getEffectiveLevel() < logging.INFO:
             logger.setLevel(logging.INFO)
+        if not any(isinstance(handler, _WithheldWireRecord) for handler in logger.handlers):
+            logger.addHandler(_WithheldWireRecord())
+        logger.propagate = False
 
 
 def _protocol_error(tool: str, exc: Exception) -> MekoError:
+    """A JSON-RPC error raised by the SDK. Only a known code in an explicit field (``data``, or the
+    message when it is exactly a code) can mark the call as refused; everything else, including
+    errors the SDK makes up itself after the request was sent (connection closed, an HTTP error
+    status, an unparsable answer), leaves the outcome unknown."""
     error = getattr(exc, "error", None)
-    if error is not None and hasattr(error, "message"):
-        detail = {"error": {"code": getattr(error, "data", None)}}
-        text = f"{getattr(error, 'message', '')} {getattr(error, 'data', '')}"
-        return classify(tool, detail if isinstance(detail["error"]["code"], str) else {}, text)
+    if error is not None and hasattr(error, "code"):
+        message = getattr(error, "message", None)
+        code = error_code(getattr(error, "data", None)) or error_code(
+            message if isinstance(message, str) else None
+        )
+        if code in REJECTED_CODES:
+            return classify(tool, code)
+        number = error.code if isinstance(error.code, int) else None
+        return TransportFailed(tool, f"JSON-RPC error {number}" if number is not None else "JSON-RPC error")
     return TransportFailed(tool, f"transport error ({type(exc).__name__})")
 
 
@@ -216,29 +286,42 @@ def cassette_key(tool: str, args: Mapping[str, Any]) -> str:
 
 
 class Cassette:
-    """Recorded answers in a JSONL file, keyed by :func:`cassette_key`. The same call made twice
-    gets its recorded answers in order, so a replayed run sees exactly what the live run saw."""
+    """Recorded answers in a JSONL file, keyed by :func:`cassette_key` and an ordinal: the n-th
+    invocation of the same call gets the n-th answer, whatever order the answers arrived in, so a
+    replayed run sees exactly what the live run saw."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
-        self._answers: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        self._next: dict[str, int] = defaultdict(int)
+        self._answers: dict[tuple[str, int], dict[str, Any]] = {}
+        self._issued: dict[str, int] = defaultdict(int)
         if path.exists():
+            seen: dict[str, int] = defaultdict(int)
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
                     entry = json.loads(line)
-                    self._answers[entry["key"]].append(entry)
+                    ordinal = entry.get("ordinal", seen[entry["key"]])
+                    seen[entry["key"]] += 1
+                    self._answers[(entry["key"], int(ordinal))] = entry
+
+    def claim(self, tool: str, args: Mapping[str, Any]) -> int:
+        """The ordinal of a new invocation of this call."""
+        key = cassette_key(tool, args)
+        ordinal = self._issued[key]
+        self._issued[key] = ordinal + 1
+        return ordinal
 
     def append(
         self,
         tool: str,
         args: Mapping[str, Any],
+        ordinal: int,
         *,
         response: Any = None,
         error: MekoError | BudgetExceeded | None = None,
     ) -> None:
         entry: dict[str, Any] = {
             "key": cassette_key(tool, args),
+            "ordinal": ordinal,
             "tool": tool,
             "datapack_id": args.get("datapack_id"),
         }
@@ -252,22 +335,20 @@ class Cassette:
                 "cap": error.cap,
             }
         elif error is not None:
+            # Errors carry fixed text and a known code only (errors.classify), never server text.
             entry["error"] = {"type": type(error).__name__, "code": error.code, "message": str(error)}
         else:
             entry["response"] = scrub(response)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8", newline="\n") as handle:
             handle.write(json.dumps(entry, sort_keys=True, ensure_ascii=False) + "\n")
-        self._answers[entry["key"]].append(entry)
+        self._answers[(entry["key"], ordinal)] = entry
 
-    def take(self, tool: str, args: Mapping[str, Any]) -> dict[str, Any]:
-        key = cassette_key(tool, args)
-        index = self._next[key]
-        answers = self._answers.get(key, [])
-        if index >= len(answers):
-            raise CassetteMiss(f"no recorded answer for {tool} (call {index + 1} with these arguments)")
-        self._next[key] = index + 1
-        return answers[index]
+    def take(self, tool: str, args: Mapping[str, Any], ordinal: int) -> dict[str, Any]:
+        entry = self._answers.get((cassette_key(tool, args), ordinal))
+        if entry is None:
+            raise CassetteMiss(f"no recorded answer for {tool} (call {ordinal + 1} with these arguments)")
+        return entry
 
 
 class RecordingTransport:
@@ -278,18 +359,25 @@ class RecordingTransport:
         self.cassette = cassette
         self.spends_quota = inner.spends_quota
 
-    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+    def claim_slot(self, tool: str, args: Mapping[str, Any]) -> int:
+        return self.cassette.claim(tool, args)
+
+    async def call(self, tool: str, args: Mapping[str, Any], *, slot: int | None = None) -> Any:
+        ordinal = self.cassette.claim(tool, args) if slot is None else slot
         try:
             response = await self.inner.call(tool, args)
         except MekoError as error:
-            self.cassette.append(tool, args, error=error)
+            self.cassette.append(tool, args, ordinal, error=error)
             raise
-        self.cassette.append(tool, args, response=response)
+        self.cassette.append(tool, args, ordinal, response=response)
         return scrub(response)
 
-    def record_refusal(self, tool: str, args: Mapping[str, Any], refusal: BudgetExceeded) -> None:
+    def record_refusal(
+        self, tool: str, args: Mapping[str, Any], refusal: BudgetExceeded, *, slot: int | None = None
+    ) -> None:
         """Note a call the quota ledger refused, so a replay refuses it too."""
-        self.cassette.append(tool, args, error=refusal)
+        ordinal = self.cassette.claim(tool, args) if slot is None else slot
+        self.cassette.append(tool, args, ordinal, error=refusal)
 
     async def aclose(self) -> None:
         await self.inner.aclose()
@@ -303,13 +391,21 @@ class ReplayTransport:
     def __init__(self, cassette: Cassette) -> None:
         self.cassette = cassette
 
-    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+    def claim_slot(self, tool: str, args: Mapping[str, Any]) -> int:
+        return self.cassette.claim(tool, args)
+
+    async def call(self, tool: str, args: Mapping[str, Any], *, slot: int | None = None) -> Any:
         require_datapack(tool, args)
-        entry = self.cassette.take(tool, args)
+        ordinal = self.cassette.claim(tool, args) if slot is None else slot
+        entry = self.cassette.take(tool, args, ordinal)
         if "error" in entry:
-            error = entry["error"]
-            raise _rebuild(tool, error)
+            raise _rebuild(tool, entry["error"])
         return entry["response"]
+
+    def record_refusal(
+        self, tool: str, args: Mapping[str, Any], refusal: BudgetExceeded, *, slot: int | None = None
+    ) -> None:
+        return None
 
     async def aclose(self) -> None:
         return None

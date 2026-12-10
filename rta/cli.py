@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from rta import __version__
 from rta.config import DEFAULT_MCP_URL, Settings, env_files, load_settings, secrets_file
+from rta.memory.errors import LedgerCorrupt
 from rta.memory.ledger import MONTHLY_CAPS, QuotaLedger
 
 
@@ -76,9 +77,14 @@ def _usage(_: argparse.Namespace) -> int:
         return settings
     ledger = QuotaLedger(settings.ledger_file)
     print(f"Ledger: {settings.ledger_file}{'' if settings.ledger_file.exists() else ' (no calls yet)'}")
+    try:
+        used = {bucket: ledger.used(bucket) for bucket in MONTHLY_CAPS}
+    except LedgerCorrupt:
+        print("The ledger has a record it cannot read; every metered call is refused until it is repaired.")
+        return 2
     print(f"{'Bucket':<16}{'Used':>8}{'Cap':>8}")
     for bucket, cap in MONTHLY_CAPS.items():
-        print(f"{bucket:<16}{ledger.used(bucket):>8}{cap:>8}")
+        print(f"{bucket:<16}{used[bucket]:>8}{cap:>8}")
     print("Counts only calls made through the gateway; the Meko portal shows the account total.")
     return 0
 

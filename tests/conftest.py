@@ -35,13 +35,22 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     monkeypatch.setenv("RTA_LEDGER_FILE", str(tmp_path / "ledger" / "meko-ledger.jsonl"))
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--live",
+        action="store_true",
+        default=False,
+        help="run the tests marked live: they call Meko and spend quota",
+    )
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Live tests spend paid quota: they run only when selected by name (``-m live``), never
-    with a plain ``pytest``."""
-    expression = config.getoption("markexpr") or ""
-    if "live" in expression and "not live" not in expression:
+    """Live tests spend Meko quota: they run only with the explicit ``--live`` option. A marker
+    expression alone never selects them, whatever it says (``-m live``, ``-m "not (live and
+    slow)"``), so no selector can spend quota by accident."""
+    if config.getoption("live"):
         return
-    skip = pytest.mark.skip(reason="spends Meko quota; run with -m live")
+    skip = pytest.mark.skip(reason="spends Meko quota; run with --live -m live")
     for item in items:
         if item.get_closest_marker("live") is not None:
             item.add_marker(skip)

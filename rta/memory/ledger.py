@@ -3,7 +3,13 @@
 On the Standard plan Meko does not block MCP conversation turns at the allowance, and overage
 must stay off, so this ledger is the only guaranteed stop (research report, "Quotas, rate limits
 and latency"). Every metered attempt is written **before** the call is sent and counts whatever
-its outcome. Counters are per calendar month in UTC, like Meko's, and optionally per run.
+its outcome. Counters are per calendar month in UTC, like Meko's, and optionally per run. An
+attempt reserved in the last minutes of a month counts in the next month too, because it may
+reach Meko after midnight (or Meko's clock may be a little ahead of ours).
+
+The file is append-only JSONL. Every read and write happens under one lock, and a record is only
+counted once the whole batch it arrived in has been read and checked. A record that cannot be read
+makes the ledger refuse every metered call until the file is repaired (fail closed).
 
 The ledger sees only the gateway's own calls. The Meko portal and the research spikes use the same
 allowance without passing through it, which is why the monthly caps sit below the allowance.
@@ -12,16 +18,18 @@ allowance without passing through it, which is why the monthly caps sit below th
 from __future__ import annotations
 
 import json
+import re
 import sys
+import threading
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import MappingProxyType
 
-from rta.memory.errors import BudgetExceeded
+from rta.memory.errors import BudgetExceeded, LedgerCorrupt
 
 # Metered tools and the allowance each one draws on. ``selflearning_verify`` replays a saved
 # search and counts as a context search; ``memory_update`` is counted as an add to be safe.
@@ -50,8 +58,33 @@ MONTHLY_CAPS: Mapping[str, int] = MappingProxyType(
 )
 
 
+# An attempt reserved this close to the end of a month also counts in the next one.
+MONTH_END_MARGIN = timedelta(minutes=10)
+_STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+_MONTH = re.compile(r"^\d{4}-\d{2}$")
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def heal_torn_tail(path: Path) -> None:
+    """Cut off a last line without its newline. Called under the file's lock, where no writer is
+    active, so such a line was left by a writer that died mid-write: its record never took effect
+    (the ledger writes before sending, the write index before sending), and the next record must
+    not be glued onto it."""
+    if not path.exists():
+        return
+    with path.open("r+b") as handle:
+        size = handle.seek(0, 2)
+        if size == 0:
+            return
+        handle.seek(size - 1)
+        if handle.read(1) == b"\n":
+            return
+        handle.seek(0)
+        data = handle.read()
+        handle.truncate(data.rfind(b"\n") + 1)
 
 
 @contextmanager
@@ -85,13 +118,18 @@ def file_lock(path: Path) -> Iterator[None]:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
+class _Unreadable(Exception):
+    pass
+
+
 @dataclass
 class QuotaLedger:
     """Counts metered attempts in a JSONL file and refuses calls past the caps.
 
-    Any number of ledgers, in one process or many, may share a file: each reservation takes an
-    exclusive lock on ``<file>.lock``, reads what others appended since, checks the caps and
-    appends, all under the lock. ``run_caps`` limit one run (``run_id``) the same way.
+    Any number of ledgers, in one process or many, may share a file: every read and reservation
+    takes an exclusive lock on ``<file>.lock`` (and a thread lock), reads what others appended
+    since, checks the caps and appends, all under the lock. ``run_caps`` limit one run
+    (``run_id``) the same way.
     """
 
     path: Path
@@ -103,9 +141,7 @@ class QuotaLedger:
     _run: Counter[tuple[str, str]] = field(default_factory=Counter, init=False, repr=False)
     _exhausted: set[tuple[str, str]] = field(default_factory=set, init=False, repr=False)
     _offset: int = field(default=0, init=False, repr=False)
-
-    def __post_init__(self) -> None:
-        self._catch_up()
+    _guard: threading.RLock = field(default_factory=threading.RLock, init=False, repr=False)
 
     @property
     def lock_path(self) -> Path:
@@ -116,34 +152,37 @@ class QuotaLedger:
         return TOOL_BUCKETS.get(tool)
 
     def used(self, bucket: str) -> int:
-        """Attempts in the current month, as of the last read of the file."""
-        self._catch_up()
-        return self._month[(self._month_key(), bucket)]
+        """Attempts in the current month. Raises :class:`LedgerCorrupt` if the file is unreadable."""
+        with self._locked(bucket):
+            return self._month[(_month_of(self.clock()), bucket)]
 
     def used_in_run(self, bucket: str) -> int:
-        self._catch_up()
-        return self._run[(self.run_id, bucket)] if self.run_id else 0
+        with self._locked(bucket):
+            return self._run[(self.run_id, bucket)] if self.run_id else 0
 
     def reserve(self, tool: str) -> None:
         """Record an attempt of ``tool``, or raise :class:`BudgetExceeded` without recording it."""
         bucket = self.bucket_for(tool)
         if bucket is None:
             return
-        with file_lock(self.lock_path):
-            self._catch_up()
-            month = self._month_key()
-            if (month, bucket) in self._exhausted:
-                raise BudgetExceeded(bucket, "meko", self._month[(month, bucket)])
-            cap = self.monthly_caps.get(bucket)
-            if cap is not None and self._month[(month, bucket)] >= cap:
-                raise BudgetExceeded(bucket, "monthly", cap)
+        with self._locked(bucket):
+            now = self.clock()  # one sample for the checks and the record
+            months = _months_of(now)
+            for month in months:
+                if (month, bucket) in self._exhausted:
+                    raise BudgetExceeded(bucket, "meko", self._month[(month, bucket)])
+                cap = self.monthly_caps.get(bucket)
+                if cap is not None and self._month[(month, bucket)] >= cap:
+                    raise BudgetExceeded(bucket, "monthly", cap)
             run_cap = self.run_caps.get(bucket)
             if run_cap is not None and self.run_id and self._run[(self.run_id, bucket)] >= run_cap:
                 raise BudgetExceeded(bucket, "run", run_cap)
-            record = {"ts": self._stamp(), "tool": tool, "bucket": bucket}
+            record: dict[str, object] = {"ts": _stamp(now), "tool": tool, "bucket": bucket}
+            if len(months) > 1:
+                record["also"] = months[1]
             if self.run_id:
                 record["run"] = self.run_id
-            self._append(record)
+            self._append(record, bucket)
 
     def mark_exhausted(self, tool: str) -> None:
         """Meko said this tool's allowance is used up: every ledger on the file refuses the bucket
@@ -151,42 +190,101 @@ class QuotaLedger:
         bucket = self.bucket_for(tool)
         if bucket is None:
             return
-        with file_lock(self.lock_path):
-            self._catch_up()
-            if (self._month_key(), bucket) not in self._exhausted:
-                self._append({"ts": self._stamp(), "bucket": bucket, "exhausted": True})
+        with self._locked(bucket):
+            now = self.clock()
+            if (_month_of(now), bucket) not in self._exhausted:
+                self._append({"ts": _stamp(now), "bucket": bucket, "exhausted": True}, bucket)
 
     # ----- internals ---------------------------------------------------------------------------
 
-    def _append(self, record: dict[str, object]) -> None:
+    @contextmanager
+    def _locked(self, bucket: str) -> Iterator[None]:
+        with self._guard, file_lock(self.lock_path):
+            heal_torn_tail(self.path)
+            try:
+                self._catch_up()
+            except _Unreadable:
+                raise LedgerCorrupt(bucket) from None
+            yield
+
+    def _append(self, record: dict[str, object], bucket: str) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("ab") as handle:
             handle.write((json.dumps(record) + "\n").encode())
-        self._catch_up()
+        try:
+            self._catch_up()
+        except _Unreadable:  # pragma: no cover - the line was just written by this ledger
+            raise LedgerCorrupt(bucket) from None
 
     def _catch_up(self) -> None:
-        """Count the records appended since the last read (by this ledger or any other)."""
+        """Count the records appended since the last read (by this ledger or any other). The
+        cursor and the counters move together, and only after every new record was checked."""
         if not self.path.exists():
             return
         with self.path.open("rb") as handle:
             handle.seek(self._offset)
             data = handle.read()
-        complete = data[: data.rfind(b"\n") + 1]  # a line still being written is read next time
-        self._offset += len(complete)
-        for line in complete.decode("utf-8").splitlines():
+        complete = data[: data.rfind(b"\n") + 1]
+        month: Counter[tuple[str, str]] = Counter()
+        run: Counter[tuple[str, str]] = Counter()
+        exhausted: set[tuple[str, str]] = set()
+        try:
+            lines = complete.decode("utf-8").split("\n")
+        except UnicodeDecodeError:
+            raise _Unreadable from None
+        for line in lines:
             if not line.strip():
                 continue
-            record = json.loads(line)
-            key = (record["ts"][:7], record["bucket"])
-            if record.get("exhausted"):
-                self._exhausted.add(key)
-                continue
-            self._month[key] += 1
-            if record.get("run"):
-                self._run[(record["run"], record["bucket"])] += 1
+            _count(_record(line), month, run, exhausted)
+        self._month.update(month)
+        self._run.update(run)
+        self._exhausted |= exhausted
+        self._offset += len(complete)
 
-    def _stamp(self) -> str:
-        return self.clock().strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    def _month_key(self) -> str:
-        return self.clock().strftime("%Y-%m")
+def _record(line: str) -> dict[str, object]:
+    try:
+        record = json.loads(line)
+    except ValueError:
+        raise _Unreadable from None
+    if not isinstance(record, dict):
+        raise _Unreadable
+    ts, bucket, also, run = record.get("ts"), record.get("bucket"), record.get("also"), record.get("run")
+    if not (isinstance(ts, str) and _STAMP.match(ts) and isinstance(bucket, str) and bucket):
+        raise _Unreadable
+    if also is not None and not (isinstance(also, str) and _MONTH.match(also)):
+        raise _Unreadable
+    if run is not None and not isinstance(run, str):
+        raise _Unreadable
+    return record
+
+
+def _count(
+    record: dict[str, object],
+    month: Counter[tuple[str, str]],
+    run: Counter[tuple[str, str]],
+    exhausted: set[tuple[str, str]],
+) -> None:
+    ts, bucket = str(record["ts"]), str(record["bucket"])
+    if record.get("exhausted"):
+        exhausted.add((ts[:7], bucket))
+        return
+    month[(ts[:7], bucket)] += 1
+    if record.get("also"):
+        month[(str(record["also"]), bucket)] += 1
+    if record.get("run"):
+        run[(str(record["run"]), bucket)] += 1
+
+
+def _month_of(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m")
+
+
+def _months_of(moment: datetime) -> list[str]:
+    """The month of ``moment``, and the next month too when the end of this one is near."""
+    this, soon = _month_of(moment), _month_of(moment + MONTH_END_MARGIN)
+    return [this] if soon == this else [this, soon]
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

@@ -24,12 +24,15 @@ def is_pii_key(key: str) -> bool:
 
 
 def scrub(value: Any, secrets: Sequence[str] = ()) -> Any:
-    """A copy of ``value`` without account identifiers: PII keys are replaced, and email
-    addresses and the given ``secrets`` (an API key, say) are masked inside strings. Other values
-    are left as they are."""
+    """A copy of ``value`` without account identifiers: values under PII keys are replaced, and
+    email addresses and the given ``secrets`` (an API key, say) are masked inside strings, keys
+    included. Other values are left as they are."""
     if isinstance(value, dict):
+        # Keys are scrubbed like values: a server can echo an email or a credential as a key.
         return {
-            key: SCRUBBED if isinstance(key, str) and is_pii_key(key) else scrub(item, secrets)
+            scrub(key, secrets): SCRUBBED
+            if isinstance(key, str) and is_pii_key(key)
+            else scrub(item, secrets)
             for key, item in value.items()
         }
     if isinstance(value, list | tuple):
