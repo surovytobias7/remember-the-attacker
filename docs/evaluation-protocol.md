@@ -1,7 +1,7 @@
 # Evaluation protocol
 
 This document fixes how the headline results are computed **before** they exist. It was written
-on 10 Dec 2026 and revised the same day after five independent reviews, before the tuning freeze
+on 10 Dec 2026 and revised the same day after six independent reviews, before the tuning freeze
 commit and before any reported world has been generated. The version at the tuning freeze commit
 is binding. Every change between the merge of this version and the tuning freeze commit is listed
 under [Changes](#changes) with its date, its reason and whether any arm result (on tuning or
@@ -107,20 +107,32 @@ Two lessons from step 2 shaped the design:
   tools outside the frozen prompts. Every model call therefore runs with a dedicated
   `CLAUDE_CONFIG_DIR` that holds only the login, from a working directory outside the repository
   with no CLAUDE.md or AGENTS.md in it or above it, with `--strict-mcp-config` and an empty MCP
-  config, and with no hooks. This configuration is pinned in the tuning freeze commit, and every
-  run logs a hash of the effective system prompt and settings.
+  config, and with no hooks. Automatic updates and auto-memory are switched off, and the model
+  gets no tool that writes files. This configuration is pinned in the tuning freeze commit,
+  together with the expected hash of the effective system prompt and settings, computed with
+  the parts that change per call (such as the date) removed; the freeze commit names those
+  parts. Before every run, the configuration directory is restored to the frozen state (the login
+  and the pinned settings only) and the run gets a new empty working directory, so nothing the
+  CLI writes can carry over between runs, arms or worlds. Every run checks the CLI version and
+  the hash at its start and logs both; a mismatch is an infrastructure failure (see
+  [Runs and reruns](#runs-and-reruns)).
 - **Failed calls and usage limits.** A model or Meko call that fails with a transport error, a
   timeout or a server error (HTTP 5xx) is retried with the same input up to 3 times, with
-  increasing waits (for example 10, 60 and 300 seconds). The retry schedule is frozen in the
+  increasing waits (for example 10, 60 and 300 seconds). A Meko rate-limit refusal
+  (`PAT_RATE_LIMITED` or `RATE_LIMITED`) is retried once after 60 seconds, the Meko gateway's
+  rule; a second refusal is a call whose retries ran out. The retry schedule is frozen in the
   tuning freeze commit. Every attempt is logged, and every attempted Meko call counts against the
   world's allocation on live Meko and against the tuning runs' cost. When the model's usage limit
   stops a call, the replay pauses and the same call is retried after the limit window has reset;
   every pause is logged with its start, end and reason. Pausing keeps the run valid because the
-  replay is open-loop and a stopped call produced no output: the resumed run sees exactly the
-  events, feed items and state it would have seen without the pause. A run fails only when a
-  call's retries run out, or on a crash, a model refusal, an answer from another model, a
-  rules-only fallback, a refusal by Meko's account cap or a failed probe (see
-  [Runs and reruns](#runs-and-reruns)).
+  replay is open-loop and a stopped call produced no output: the resumed run gets the same events
+  and feed items, and the arm's own state is unchanged. Only timing differs (for example, a write
+  to live Meko becomes searchable some seconds after it is made, so a long pause can let more
+  writes become searchable), and timing already varies between runs; the number and length of
+  pauses per arm are reported next to the results. A run fails only when a call's retries run
+  out, or on a crash, a model refusal, an answer from another model, a rules-only fallback, a
+  mismatched CLI version or configuration hash, a refusal by Meko's account cap or a failed probe
+  (see [Runs and reruns](#runs-and-reruns)).
 - **No rules-only fallback.** The app falls back to its rules when the subscription's usage limit
   runs out. That fallback is disabled in every reported run and in the tuning runs that set τ and
   the cost, on both backends (so also in the FakeMeko runs of H3, H4, H6 and of a FakeMeko primary
@@ -283,10 +295,11 @@ backend of every analysis before any reported world runs:
    descriptive replication, with FakeMeko's agreement with live Meko (retrieval hit@3 and
    decision agreement on the same worlds) next to it.
 7. One analysis never mixes backends. A live run that uses up its allocation in a bucket is kept
-   as it ran: for the rest of that world, arm C keeps calling the model as before, but its gateway
-   switches to degraded mode and makes no more Meko calls in any bucket, so its searches return
-   nothing and its writes are skipped. The number of degraded worlds, and the bucket and time at
-   which each ran out, are reported. Dropping or
+   as it ran: arm C keeps calling the model as before, but each of its agents' gateways switches
+   to degraded mode when it is refused by the exhausted bucket, and then makes no more Meko calls
+   in any bucket, so its searches return nothing and its writes are skipped. The run's other
+   gateways continue until they reach that bucket themselves. The number of degraded worlds, and
+   for each gateway the bucket and time at which it degraded, are reported. Dropping or
    rerunning such worlds would let the quota select the sample.
    **Meko's account cap.** Meko's own account-level cap can refuse a call before a world's
    allocation is used up, when the portal's count is ahead of the ledger's. Before each live
@@ -431,8 +444,9 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
   calls and usage limits"). Neither is a repeat, and neither ends the run.
 - A run is repeated only after an infrastructure failure: a call whose retries ran out, a crash,
   a model refusal, an answer from another model than the pinned one or a rules-only fallback (see
-  "Model calls" and "No rules-only fallback"), a refusal by Meko's account cap before the run's
-  allocation is used, or a failed probe. A world using up its own allocation is not such a
+  "Model calls" and "No rules-only fallback"), a CLI version or configuration hash that does not
+  match the frozen one (see "Isolated CLI configuration"), a refusal by Meko's account cap before
+  the run's allocation is used, or a failed probe. A world using up its own allocation is not such a
   failure (see "How many worlds run live", step 7). A bad result is never a reason to repeat a
   run.
 - **At most one repeat** per arm, backend and world, run immediately after the failed run and
@@ -525,15 +539,22 @@ direction.
 - **10 Dec 2026, revision after the fifth review (before any reported world existed).** A failed
   model or Meko call is retried under a retry schedule frozen at the freeze, and a usage-limit
   stop pauses the replay and retries the same call after the reset instead of failing the run; a
-  run fails only when a call's retries run out or on a crash, a refusal, a wrong answering model,
-  a fallback or a failed probe. An answer from another model than the pinned one, or a
-  rules-only fallback, is now an infrastructure failure instead of only being reported. The CLI
-  runs in an isolated configuration pinned at the freeze, and each run logs a hash of its
-  effective system prompt and settings. The freeze commit records the model usage per world and confirms that the planned
-  runs fit the named month. The test is stated as a comparison of the frozen systems, each with
-  its own τ, and arm C at arm A's cutoff is added as a descriptive row. Each tuning world's Meko
-  cost is the larger of the ledger's and the portal's increase over an isolated run. A Meko
-  bucket that runs out leaves arm C calling the model without any further Meko calls (the
-  gateway's degraded mode). Runs and
-  repeats are counted per backend, and a repeat replaces the failed run. The result table gains a
-  row for a significant negative lift. No arm result informed this revision.
+  run fails only when a call's retries run out or on a crash, a model refusal, a wrong answering
+  model, a fallback, a refusal by Meko's account cap or a failed probe. An answer from another
+  model than the pinned one, or a rules-only fallback, is now an infrastructure failure instead
+  of only being reported. The CLI runs in an isolated configuration pinned at the freeze, and
+  each run logs a hash of its effective system prompt and settings. The freeze commit records
+  the model usage per world and confirms that the planned runs fit the named month. The test is
+  stated as a comparison of the frozen systems, each with its own τ, and arm C at arm A's cutoff
+  is added as a descriptive row. Each tuning world's Meko cost is the larger of the ledger's and
+  the portal's increase over an isolated run. A Meko bucket that runs out leaves arm C calling
+  the model without further Meko calls (the gateway's degraded mode). Runs and repeats are
+  counted per backend, and a repeat replaces the failed run. The result table gains a row for a
+  significant negative lift. No arm result informed this revision.
+- **10 Dec 2026, revision after the sixth review (before any reported world existed).** The CLI
+  configuration is enforced, not only logged: auto-update and auto-memory are off, the
+  configuration directory is restored and the working directory is new before every run, and a
+  CLI version or configuration hash that differs from the frozen one is an infrastructure
+  failure. Meko rate-limit refusals follow the gateway's frozen retry rule. Pauses are described
+  as changing timing only, and are reported per arm. Degraded mode is described per gateway. No
+  arm result informed this revision.
