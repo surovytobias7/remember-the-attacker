@@ -283,10 +283,10 @@ backend of every analysis before any reported world runs:
    descriptive replication, with FakeMeko's agreement with live Meko (retrieval hit@3 and
    decision agreement on the same worlds) next to it.
 7. One analysis never mixes backends. A live run that uses up its allocation in a bucket is kept
-   as it ran: for the rest of that world, arm C keeps calling the model as before, but the gateway
-   makes no more calls in that bucket, so its searches return nothing and its writes are skipped
-   (the gateway's degraded mode), while buckets with calls left keep working. The number of
-   degraded worlds, and the buckets and times at which they ran out, are reported. Dropping or
+   as it ran: for the rest of that world, arm C keeps calling the model as before, but its gateway
+   switches to degraded mode and makes no more Meko calls in any bucket, so its searches return
+   nothing and its writes are skipped. The number of degraded worlds, and the bucket and time at
+   which each ran out, are reported. Dropping or
    rerunning such worlds would let the quota select the sample.
    **Meko's account cap.** Meko's own account-level cap can refuse a call before a world's
    allocation is used up, when the portal's count is ahead of the ledger's. Before each live
@@ -533,6 +533,7 @@ direction.
   runs fit the named month. The test is stated as a comparison of the frozen systems, each with
   its own τ, and arm C at arm A's cutoff is added as a descriptive row. Each tuning world's Meko
   cost is the larger of the ledger's and the portal's increase over an isolated run. A Meko
-  bucket that runs out leaves arm C calling the model without that bucket's calls. Runs and
+  bucket that runs out leaves arm C calling the model without any further Meko calls (the
+  gateway's degraded mode). Runs and
   repeats are counted per backend, and a repeat replaces the failed run. The result table gains a
   row for a significant negative lift. No arm result informed this revision.
