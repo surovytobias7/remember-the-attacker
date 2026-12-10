@@ -1,0 +1,164 @@
+"""Typed parameters of the synthetic world, loaded from ``world.toml``."""
+
+from __future__ import annotations
+
+import tomllib
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal, get_args
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+DEFAULT_CONFIG = Path(__file__).with_name("world.toml")
+
+Playbook = Literal["A1", "A2", "A3", "A4", "A5", "A6", "A5-slow", "A2-reordered"]
+Crew = Literal["harbor", "static", "nova"]
+Lookalike = Literal[
+    "travel",
+    "new_phone",
+    "forgotten_password",
+    "new_legit_payee",
+    "salary_burst",
+    "helpdesk_mfa_reset",
+    "push_retry",
+    "vpn_geo_jump",
+    "device_upgrade",
+    "contact_update",
+    "fingerprint_drift",
+]
+PLAYBOOKS: tuple[str, ...] = get_args(Playbook)
+LOOKALIKES: tuple[str, ...] = get_args(Lookalike)
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+def _check_shares(shares: dict[str, float], what: str) -> dict[str, float]:
+    if not shares or any(value < 0 for value in shares.values()) or abs(sum(shares.values()) - 1) > 1e-9:
+        raise ValueError(f"{what} shares must be non-negative and sum to 1")
+    return shares
+
+
+class Benign(_Strict):
+    exempt_login_share: float = Field(ge=0, le=1)
+    other_number_call_share: float = Field(ge=0, le=1)
+    support_agents: int = Field(ge=2)
+    medium: dict[Literal["phone", "chat", "email"], float]
+    vpn_users: int = Field(ge=0)
+    hosting_vpn_users: int = Field(ge=0)
+    corporate_nat_users: tuple[int, int]
+    corporate_login_share: float = Field(ge=0, le=1)
+    university_login_share: float = Field(ge=0, le=1)
+
+    @field_validator("medium")
+    @classmethod
+    def _medium_sums_to_one(cls, value: dict[str, float]) -> dict[str, float]:
+        return _check_shares(value, "support medium")
+
+
+class World(_Strict):
+    start: datetime
+    days: int = Field(ge=10, le=90)
+    customers: int = Field(ge=60, le=2000)
+    warmup_days: int = Field(ge=0)
+    home_countries: dict[str, float]
+    mfa: dict[Literal["sms", "push", "passkey"], float]
+    benign: Benign
+
+    @field_validator("start")
+    @classmethod
+    def _utc(cls, value: datetime) -> datetime:
+        if value.utcoffset() is None or value.utcoffset().total_seconds() != 0:
+            raise ValueError("start must be a UTC timestamp")
+        return value.astimezone(UTC)
+
+    @field_validator("home_countries", "mfa")
+    @classmethod
+    def _shares(cls, value: dict[str, float]) -> dict[str, float]:
+        return _check_shares(value, "home country and MFA")
+
+
+class Persona(_Strict):
+    share: float = Field(gt=0, le=1)
+    logins: float = Field(ge=0)
+    resumes: float = Field(ge=0)
+    device_checks: float = Field(ge=0)
+    card: float = Field(ge=0)
+    transfers: float = Field(ge=0)
+    support: float = Field(ge=0)
+    active_hours: tuple[int, int]
+    second_device: float = Field(ge=0, le=1)
+    payees: tuple[int, int]
+    transfer_eur: int = Field(gt=0)
+    card_eur: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _ranges(self) -> Persona:
+        start, end = self.active_hours
+        if not 0 <= start < end <= 24:
+            raise ValueError("active_hours must be [start, end) within 0-24")
+        low, high = self.payees
+        if not 1 <= low <= high:
+            raise ValueError("payees must be [low, high] with 1 <= low <= high")
+        return self
+
+
+class CampaignSpec(_Strict):
+    playbook: Playbook
+    crew: Crew
+    ring: bool = False
+
+
+class Wave(_Strict):
+    wave: int = Field(ge=1, le=3)
+    days: tuple[int, int]
+    campaigns: tuple[CampaignSpec, ...]
+
+
+class Attacks(_Strict):
+    completion_threshold_eur: int = Field(gt=0)
+    confirmed_in_wave1: int = Field(ge=0)
+    confirmation_delay_hours: int = Field(ge=0)
+    reuse_prob: float = Field(ge=0, le=1)
+    stuffing_accounts: int = Field(ge=0)
+    stuffing_events: int = Field(ge=0)
+    waves: tuple[Wave, ...]
+
+    @model_validator(mode="after")
+    def _waves(self) -> Attacks:
+        numbers = [wave.wave for wave in self.waves]
+        if numbers != sorted(set(numbers)) or numbers != list(range(1, len(numbers) + 1)):
+            raise ValueError("waves must be numbered 1, 2, 3 in order")
+        wave1 = self.waves[0].campaigns if self.waves else ()
+        if self.confirmed_in_wave1 > len(wave1):
+            raise ValueError("cannot confirm more wave-1 campaigns than there are")
+        if any(spec.crew == "nova" for wave in self.waves[:2] for spec in wave.campaigns):
+            raise ValueError("crew 'nova' is reserved for the held-out wave 3")
+        return self
+
+
+class WorldConfig(_Strict):
+    world: World
+    personas: dict[str, Persona]
+    lookalikes: dict[Lookalike, int]
+    attacks: Attacks
+
+    @model_validator(mode="after")
+    def _consistent(self) -> WorldConfig:
+        _check_shares({name: p.share for name, p in self.personas.items()}, "persona")
+        days = self.world.days
+        for wave in self.attacks.waves:
+            first, last = wave.days
+            if not self.world.warmup_days <= first <= last < days:
+                raise ValueError(f"wave {wave.wave} days must lie after the warm-up and inside the world")
+        if any(count < 0 for count in self.lookalikes.values()):
+            raise ValueError("look-alike counts must be non-negative")
+        return self
+
+
+def load_config(path: Path | None = None) -> WorldConfig:
+    """Load and validate a world config; the default is the bundled ``world.toml``."""
+    with (path or DEFAULT_CONFIG).open("rb") as handle:
+        raw = tomllib.load(handle)
+    return WorldConfig.model_validate(raw)

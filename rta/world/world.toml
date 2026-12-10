@@ -1,0 +1,215 @@
+# Parameters of the synthetic world.
+#
+# Every number here is a design choice, not a measured fact. The shape follows the research spec
+# (docs/research/research_notes/Meko výskum Remember the Attacker/ato_fraud_domain.md, section 7):
+# a fictional EU neobank, 150 customers, four channels, 30 days and about 1,800 events per seed.
+# The attack share (about 17% of events) is far above real rates (Sift reports 0.39% for
+# fintech in 2025) so that there is something to measure; the README must say so.
+#
+# Changing any value changes every generated world, so the golden hashes in
+# tests/test_world.py must be updated in the same commit.
+
+[world]
+start = "2026-11-02T00:00:00Z" # a Monday; all timestamps are UTC
+days = 30
+customers = 150
+# Days 0-2 carry only benign traffic, so detectors can form per-customer baselines.
+warmup_days = 3
+
+[world.home_countries]
+SK = 0.30
+CZ = 0.20
+AT = 0.15
+DE = 0.15
+PL = 0.10
+HU = 0.10
+
+[world.mfa]
+# Second factor registered by each customer.
+sms = 0.50
+push = 0.35
+passkey = 0.15
+
+[world.benign]
+# Share of logins on a known device that skip the second factor (a trusted-device exemption).
+exempt_login_share = 0.40
+# Share of support phone calls from a number other than the registered one.
+other_number_call_share = 0.20
+support_agents = 12
+# Support contacts by medium.
+medium = { phone = 0.50, chat = 0.35, email = 0.15 }
+# Customers who use a commercial VPN for some web logins.
+vpn_users = 8
+# Customers who run their own VPN on a rented server: their logins come from a hosting provider,
+# like phishing proxies and stolen-cookie replays do.
+hosting_vpn_users = 4
+# Two corporate NAT addresses shared by commuters and small-business owners at work.
+corporate_nat_users = [10, 9]
+# Share of laptop logins from the corporate NAT on workdays, for customers assigned to one.
+corporate_login_share = 0.6
+# Share of student laptop logins from the university network.
+university_login_share = 0.4
+
+# Personas: share of customers and their monthly activity (means over 30 days).
+[personas.commuter]
+share = 0.30
+logins = 2.6
+resumes = 1.2
+device_checks = 1.0
+card = 2.4
+transfers = 1.1
+support = 0.45
+active_hours = [6, 22]
+second_device = 0.6
+payees = [2, 5]
+transfer_eur = 180
+card_eur = 35
+
+[personas.traveler]
+share = 0.12
+logins = 3.0
+resumes = 1.4
+device_checks = 1.2
+card = 3.4
+transfers = 1.2
+support = 0.6
+active_hours = [5, 23]
+second_device = 0.8
+payees = [2, 6]
+transfer_eur = 260
+card_eur = 60
+
+[personas.student]
+share = 0.15
+logins = 2.8
+resumes = 1.6
+device_checks = 1.0
+card = 2.6
+transfers = 0.8
+support = 0.35
+active_hours = [9, 24]
+second_device = 0.7
+payees = [2, 4]
+transfer_eur = 60
+card_eur = 18
+
+[personas.small_business]
+share = 0.10
+logins = 3.2
+resumes = 1.2
+device_checks = 1.2
+card = 2.2
+transfers = 2.6
+support = 0.8
+active_hours = [6, 21]
+second_device = 0.9
+payees = [4, 6]
+transfer_eur = 650
+card_eur = 70
+
+[personas.elderly]
+share = 0.13
+logins = 1.6
+resumes = 0.6
+device_checks = 0.6
+card = 1.8
+transfers = 0.9
+support = 1.0
+active_hours = [8, 19]
+second_device = 0.2
+payees = [2, 3]
+transfer_eur = 220
+card_eur = 30
+
+[personas.gig_worker]
+share = 0.10
+logins = 3.0
+resumes = 1.6
+device_checks = 1.0
+card = 2.4
+transfers = 1.4
+support = 0.5
+active_hours = [7, 24]
+second_device = 0.4
+payees = [2, 5]
+transfer_eur = 120
+card_eur = 25
+
+[personas.family]
+# Members are paired; each pair shares one laptop, so one device fingerprint spans two accounts.
+share = 0.10
+logins = 2.2
+resumes = 1.0
+device_checks = 0.8
+card = 2.6
+transfers = 1.0
+support = 0.5
+active_hours = [7, 22]
+second_device = 1.0
+payees = [2, 5]
+transfer_eur = 200
+card_eur = 40
+
+# Benign episodes that look like parts of an attack. Counts per seed.
+[lookalikes]
+travel = 6             # logins and card spend abroad, some on a new device
+new_phone = 5          # "lost my phone" call, new authenticator, SMS reset; some change number
+forgotten_password = 5 # failed logins, then a reset, then success
+new_legit_payee = 5    # new payee (rent, tradesperson) and a large first transfer
+salary_burst = 3       # 3-5 transfers within 15 minutes
+helpdesk_mfa_reset = 3 # support resets the second factor, then a login on a new device
+push_retry = 2         # one or two denied push prompts, then success
+vpn_geo_jump = 2       # VPN exits in several countries on one day
+device_upgrade = 3     # a new laptop or phone, sometimes followed by an email change
+contact_update = 8     # a genuine email or phone change, in the app or through support
+fingerprint_drift = 3  # a browser update changes the fingerprint inside a running session
+
+[attacks]
+# A transfer of at least this amount to an attacker payee completes a campaign.
+completion_threshold_eur = 500
+# How many wave-1 campaigns the analyst confirms; only these become known patterns.
+confirmed_in_wave1 = 3
+# Confirmation lands this many hours after a campaign's last event.
+confirmation_delay_hours = 24
+# Chance that a wave-2 campaign reuses each piece of its crew's wave-1 infrastructure.
+reuse_prob = 0.5
+# Credential stuffing noise: failed logins on non-victim accounts during A1 campaigns.
+stuffing_accounts = 40
+stuffing_events = 120
+
+# Crews: "harbor" runs social engineering (A4, A5), "static" runs credential attacks (A1, A2),
+# "nova" runs the held-out wave 3 with fresh infrastructure. Ring campaigns cash out to the
+# shared mule pool (M1, M2) and share a device fingerprint or the proxy pool.
+[[attacks.waves]]
+wave = 1
+days = [3, 10]
+campaigns = [
+  { playbook = "A1", crew = "static", ring = true },
+  { playbook = "A2", crew = "static" },
+  { playbook = "A4", crew = "harbor" },
+  { playbook = "A5", crew = "harbor", ring = true },
+  { playbook = "A5", crew = "harbor" },
+]
+
+[[attacks.waves]]
+wave = 2
+days = [12, 20]
+campaigns = [
+  { playbook = "A5", crew = "harbor", ring = true },
+  { playbook = "A1", crew = "static", ring = true },
+  { playbook = "A5", crew = "harbor", ring = true },
+  { playbook = "A4", crew = "harbor" },
+  { playbook = "A2", crew = "static" },
+  { playbook = "A5", crew = "harbor" },
+]
+
+[[attacks.waves]]
+wave = 3
+days = [22, 28]
+campaigns = [
+  { playbook = "A3", crew = "nova" },
+  { playbook = "A3", crew = "nova" },
+  { playbook = "A6", crew = "nova" },
+  { playbook = "A5-slow", crew = "nova" },
+  { playbook = "A2-reordered", crew = "nova" },
+]

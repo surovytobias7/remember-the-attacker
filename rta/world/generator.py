@@ -1,0 +1,1034 @@
+"""Seeded generator of the synthetic bank: customers, benign activity and look-alike episodes.
+
+Attack campaigns come from :mod:`rta.world.attacks`. :func:`generate` puts both together, sorts
+the events by time and assigns ids after sorting, so an id never reveals how an event was made.
+
+Ground truth (``labels``, ``campaigns``) is kept apart from what detectors may read (``accounts``,
+``events``). Event payloads carry no label, campaign or risk field.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import random
+from dataclasses import dataclass, field
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from rta.world.config import Persona, WorldConfig, load_config
+from rta.world.infra import (
+    CITIES,
+    HOSTING_COUNTRIES,
+    TRAVEL_COUNTRIES,
+    VPN_COUNTRIES,
+    Asn,
+    Device,
+    Ids,
+    Network,
+    Place,
+    amount,
+    binomial,
+    new_device,
+)
+from rta.world.transcripts import ROUTINE_INTENTS, SENSITIVE_INTENTS, TRANSCRIPTS
+
+GENERATOR_VERSION = "world-v0"
+
+# Seeds 0 and 1 are for tuning. Seeds 2-6 are the reported seeds: they must not be generated,
+# examined or used for tuning before the tuning freeze commit (research report, evaluation
+# section), so the generator refuses them until that commit unlocks them.
+TUNING_SEEDS = (0, 1)
+REPORTED_SEEDS = tuple(range(2, 7))
+
+DAY = 86_400
+HOUR = 3_600
+MINUTE = 60
+
+MERCHANTS = (
+    "grocery",
+    "restaurant",
+    "fuel",
+    "pharmacy",
+    "online_retail",
+    "transport",
+    "clothing",
+    "electronics",
+)
+
+
+class SeedNotAllowedError(ValueError):
+    """Raised for the reported seeds before the tuning freeze commit."""
+
+
+def check_seed(seed: int) -> None:
+    if seed < 0:
+        raise SeedNotAllowedError("seeds are non-negative integers")
+    if seed in REPORTED_SEEDS:
+        raise SeedNotAllowedError(
+            f"seed {seed} is a reported seed (2-6); it may only be generated after the tuning "
+            "freeze commit. Use the tuning seeds 0 and 1."
+        )
+
+
+@dataclass(slots=True)
+class Session:
+    t: int
+    session_id: str
+    device: Device
+    place: Place
+
+
+@dataclass(slots=True)
+class Customer:
+    account_id: str
+    persona: str
+    profile: Persona
+    home_country: str
+    home_city: str
+    home: Place
+    mobile_asn: Asn
+    mobile_subnet: int
+    devices: list[Device]
+    mfa: str
+    phone: str
+    email: str
+    payees: list[str]
+    corporate: Place | None = None
+    student: bool = False
+    vpn: bool = False
+    hosting_vpn: Place | None = None
+    sessions: list[Session] = field(default_factory=list)
+
+    @property
+    def phone_device(self) -> Device:
+        return self.devices[0]
+
+
+@dataclass(slots=True)
+class Draft:
+    """An event before sorting. Ground-truth fields stay out of the published event."""
+
+    t: int
+    tiebreak: float
+    channel: str
+    event_type: str
+    account_id: str
+    session_id: str | None
+    device: Device | None
+    place: Place | None
+    payload: dict[str, Any]
+    campaign_id: str | None = None
+    playbook: str | None = None
+    wave: int | None = None
+    step_idx: int | None = None
+    ring_id: str | None = None
+    lookalike: str | None = None
+    geo_override: tuple[str, str] | None = None  # card purchases: merchant country and city
+
+    @property
+    def is_attack(self) -> bool:
+        return self.campaign_id is not None
+
+
+@dataclass
+class WorldData:
+    seed: int
+    accounts: list[dict[str, Any]]
+    events: list[dict[str, Any]]
+    labels: list[dict[str, Any]]
+    campaigns: list[dict[str, Any]]
+    manifest: dict[str, Any]
+
+
+class Builder:
+    """Mutable state shared by the benign and attack parts of one seed."""
+
+    def __init__(self, config: WorldConfig, seed: int) -> None:
+        self.config = config
+        self.seed = seed
+        # Independent streams, so a change in one part (say, attacks) leaves the others intact.
+        self.rng = random.Random(f"rta-world:{seed}:customers")
+        self.benign_rng = random.Random(f"rta-world:{seed}:benign")
+        self.lookalike_rng = random.Random(f"rta-world:{seed}:lookalikes")
+        self.attack_rng = random.Random(f"rta-world:{seed}:attacks")
+        self._tie_rng = random.Random(f"rta-world:{seed}:tiebreak")
+        self.ids = Ids(random.Random(f"rta-world:{seed}:ids"))
+        self.network = Network(random.Random(f"rta-world:{seed}:network"), tuple(config.world.home_countries))
+        self.end = config.world.days * DAY
+        self.drafts: list[Draft] = []
+        self.customers: list[Customer] = []
+        self.agents = tuple(f"agent-{i:02d}" for i in range(1, config.world.benign.support_agents + 1))
+
+    # ----- emitting ---------------------------------------------------------------------------
+
+    def emit(
+        self,
+        t: int,
+        channel: str,
+        event_type: str,
+        customer: Customer,
+        payload: dict[str, Any],
+        *,
+        session: Session | None = None,
+        device: Device | None = None,
+        place: Place | None = None,
+        lookalike: str | None = None,
+    ) -> Draft:
+        if session is not None:
+            device = device or session.device
+            place = place or session.place
+        draft = Draft(
+            t=min(t, self.end - 1),  # benign episodes near the end; attack steps are checked before
+            tiebreak=self._tie_rng.random(),
+            channel=channel,
+            event_type=event_type,
+            account_id=customer.account_id,
+            session_id=session.session_id if session else None,
+            device=device,
+            place=place,
+            payload=payload,
+            lookalike=lookalike,
+        )
+        self.drafts.append(draft)
+        return draft
+
+    def login(
+        self,
+        rng: random.Random,
+        customer: Customer,
+        t: int,
+        device: Device,
+        place: Place,
+        *,
+        result: str = "success",
+        auth: str | None = None,
+        prompts: int | None = None,
+        session: Session | None = None,
+        lookalike: str | None = None,
+        record: bool = True,
+    ) -> tuple[Session, Draft]:
+        """A login attempt. A successful fresh login opens a session that later events can reuse."""
+        if auth is None:
+            known = device in customer.devices
+            exempt = known and rng.random() < self.config.world.benign.exempt_login_share
+            auth = "password" if exempt else mfa_auth(customer.mfa)
+        if prompts is None:
+            prompts = 1 if auth == "password+push" else 0
+        session = session or Session(t, self.ids.new("s"), device, place)
+        draft = self.emit(
+            t,
+            "login",
+            "login",
+            customer,
+            {
+                "result": result,
+                "auth_method": auth,
+                "mfa_prompts_count": prompts,
+                "failed_attempts_last_hour": 0,  # filled in after sorting
+                "rtt_ms": rng.randint(40, 260) if device.mobile else rng.randint(15, 120),
+            },
+            session=session,
+            device=device,
+            place=place,
+            lookalike=lookalike,
+        )
+        if record and result == "success" and auth != "session_cookie":
+            customer.sessions.append(session)
+        return session, draft
+
+    def device_event(
+        self,
+        t: int,
+        customer: Customer,
+        action: str,
+        *,
+        via: str,
+        session: Session | None = None,
+        device: Device | None = None,
+        place: Place | None = None,
+        lookalike: str | None = None,
+    ) -> Draft:
+        changes = action in ("mfa_enroll", "mfa_remove", "phone_change", "email_change", "password_change")
+        return self.emit(
+            t,
+            "device",
+            action,
+            customer,
+            {
+                "action": action,
+                "old_value_hash": self.ids.new("h") if changes else None,
+                "new_value_hash": self.ids.new("h") if changes else None,
+                "initiated_via": via,
+            },
+            session=session,
+            device=device,
+            place=place,
+            lookalike=lookalike,
+        )
+
+    def transaction(
+        self,
+        t: int,
+        customer: Customer,
+        kind: str,
+        *,
+        amount_eur: float | None,
+        payee_id: str | None = None,
+        payee_is_new: bool = False,
+        merchant: str | None = None,
+        country: str | None = None,
+        session: Session | None = None,
+        lookalike: str | None = None,
+    ) -> Draft:
+        return self.emit(
+            t,
+            "transaction",
+            kind,
+            customer,
+            {
+                "type": kind,
+                "amount_eur": amount_eur,
+                "payee_id": payee_id,
+                "payee_is_new": payee_is_new,
+                "merchant_category": merchant,
+                "country": country or customer.home_country,
+            },
+            session=session,
+            lookalike=lookalike,
+        )
+
+    def support(
+        self,
+        rng: random.Random,
+        t: int,
+        customer: Customer,
+        intent: str,
+        *,
+        medium: str,
+        kba_passed: bool | None,
+        caller: str | None,
+        script: int | None = None,
+        agent: str | None = None,
+        lookalike: str | None = None,
+    ) -> Draft:
+        pool = TRANSCRIPTS[intent]
+        lines = pool[script if script is not None else rng.randrange(len(pool))]
+        return self.emit(
+            t,
+            "support",
+            "support_contact",
+            customer,
+            {
+                "medium": medium,
+                "intent": intent,
+                "kba_passed": kba_passed if medium == "phone" else None,
+                "caller_number_hash": caller if medium == "phone" else None,
+                "agent_id": agent or rng.choice(self.agents),
+                "transcript": list(lines),
+            },
+            lookalike=lookalike,
+        )
+
+    # ----- places and times ---------------------------------------------------------------------
+
+    def mobile_place(self, customer: Customer) -> Place:
+        return self.network.place(
+            customer.mobile_asn,
+            customer.home_country,
+            self.network.address(customer.mobile_asn, customer.mobile_subnet),
+        )
+
+    def session_place(self, rng: random.Random, customer: Customer, device: Device, t: int) -> Place:
+        benign = self.config.world.benign
+        day, hour = t // DAY, (t % DAY) // HOUR
+        at_work = customer.corporate is not None and day % 7 < 5 and 8 <= hour < 18
+        office_share = benign.corporate_login_share / 2 if device.mobile else benign.corporate_login_share
+        if at_work and rng.random() < office_share:
+            return customer.corporate  # type: ignore[return-value]  # office wifi or the office laptop
+        if device.mobile:
+            return self.mobile_place(customer) if rng.random() < 0.55 else customer.home
+        if customer.student and rng.random() < benign.university_login_share:
+            return self.network.place(self.network.university, customer.home_country)
+        if customer.hosting_vpn and rng.random() < 0.7:
+            return customer.hosting_vpn
+        if customer.vpn and rng.random() < 0.5:
+            return self.network.place(self.network.vpn, rng.choice(VPN_COUNTRIES))
+        return customer.home
+
+    def active_time(self, rng: random.Random, customer: Customer, day: int) -> int:
+        start, end = customer.profile.active_hours
+        return day * DAY + rng.randrange(start * HOUR, end * HOUR)
+
+    def clamp(self, t: int) -> int:
+        return min(t, self.end - 1)
+
+
+def mfa_auth(mfa: str) -> str:
+    return {"sms": "password+sms", "push": "password+push", "passkey": "passkey"}[mfa]
+
+
+# ----- customers ---------------------------------------------------------------------------------
+
+
+def _persona_counts(config: WorldConfig) -> dict[str, int]:
+    """Largest-remainder split of the customers across personas; family members come in pairs."""
+    total = config.world.customers
+    raw = {name: persona.share * total for name, persona in config.personas.items()}
+    counts = {name: int(value) for name, value in raw.items()}
+    for name in sorted(raw, key=lambda n: (-(raw[n] - counts[n]), n))[: total - sum(counts.values())]:
+        counts[name] += 1
+    if counts.get("family", 0) % 2:
+        counts["family"] -= 1
+        counts["commuter" if "commuter" in counts else next(iter(counts))] += 1
+    return counts
+
+
+def build_customers(b: Builder) -> None:
+    config, rng, ids, net = b.config, b.rng, b.ids, b.network
+    personas = [name for name, count in _persona_counts(config).items() for _ in range(count)]
+    rng.shuffle(personas)
+    countries = list(config.world.home_countries)
+    weights = list(config.world.home_countries.values())
+    mfa_names = list(config.world.mfa)
+    mfa_weights = list(config.world.mfa.values())
+
+    # Family members come in pairs: the second joins the first's laptop and home network.
+    pending: tuple[Device, Place] | None = None
+    for index, persona in enumerate(personas, start=1):
+        profile = config.personas[persona]
+        country = rng.choices(countries, weights)[0]
+        devices = [new_device(rng, ids, mobile=True)]
+        home = net.place(net.residential[country], country)
+        if persona == "family":
+            if pending is None:
+                pending = (new_device(rng, ids, mobile=False), home)
+                laptop = pending[0]
+            else:
+                laptop, home = pending
+                country, pending = home.country, None
+            devices.append(laptop)
+        elif rng.random() < profile.second_device:
+            devices.append(new_device(rng, ids, mobile=False))
+        low, high = profile.payees
+        b.customers.append(
+            Customer(
+                account_id=f"C{index:04d}",
+                persona=persona,
+                profile=profile,
+                home_country=country,
+                home_city=home.city,
+                home=home,
+                mobile_asn=rng.choice(net.mobile),
+                mobile_subnet=rng.randrange(1, 40),
+                devices=devices,
+                mfa=rng.choices(mfa_names, mfa_weights)[0],
+                phone=ids.new("ph"),
+                email=ids.new("em"),
+                payees=[ids.new("py") for _ in range(rng.randint(low, high))],
+                student=persona == "student",
+            )
+        )
+
+    benign = config.world.benign
+    # Corporate NAT: one address per company, shared by colleagues from the company's country.
+    by_country = sorted(countries, key=lambda c: -config.world.home_countries[c])
+    taken: set[str] = set()
+    for size, asn, country in zip(benign.corporate_nat_users, net.corporate, by_country, strict=False):
+        nat = net.place(asn, country)
+        local = [c for c in b.customers if c.home_country == country and c.account_id not in taken]
+        office = [c for c in local if c.persona in ("commuter", "small_business")]
+        pool = office + [c for c in local if c.persona not in ("commuter", "small_business")]
+        for customer in pool[: max(size, 0)] if len(office) < size else rng.sample(office, size):
+            customer.corporate = nat
+            taken.add(customer.account_id)
+    with_laptop = [c for c in b.customers if len(c.devices) > 1]
+    for customer in rng.sample(with_laptop, min(benign.vpn_users, len(with_laptop))):
+        customer.vpn = True
+    rest = [c for c in with_laptop if not c.vpn]
+    for customer in rng.sample(rest, min(benign.hosting_vpn_users, len(rest))):
+        customer.hosting_vpn = net.place(rng.choice(net.hosting), rng.choice(HOSTING_COUNTRIES))
+
+
+# ----- benign activity ---------------------------------------------------------------------------
+
+
+def build_benign(b: Builder) -> None:
+    rng = b.benign_rng
+    days = b.config.world.days
+    scale = days / 30
+    medium_names = list(b.config.world.benign.medium)
+    medium_weights = list(b.config.world.benign.medium.values())
+    for customer in b.customers:
+        p = customer.profile
+        for _ in range(binomial(rng, p.logins * scale)):
+            laptop_share = 0.6 if customer.hosting_vpn else 0.35
+            others = customer.devices[1:]
+            device = rng.choice(others) if others and rng.random() < laptop_share else customer.phone_device
+            t = b.active_time(rng, customer, rng.randrange(days))
+            b.login(rng, customer, t, device, b.session_place(rng, customer, device, t))
+        customer.sessions.sort(key=lambda s: s.t)
+        sessions = list(customer.sessions)
+        if customer.hosting_vpn:
+            # The app re-checks devices that connect through an unusual network.
+            for s in sessions:
+                if s.place == customer.hosting_vpn and rng.random() < 0.5:
+                    b.device_event(
+                        b.clamp(s.t + rng.randrange(30, 900)), customer, "session_seen", via="web", session=s
+                    )
+
+        resumed: list[Session] = []
+        for _ in range(binomial(rng, p.resumes * scale)):
+            if not sessions:
+                break
+            origin = rng.choice(sessions)
+            t = origin.t + rng.randrange(HOUR, 10 * DAY)
+            if t >= b.end:
+                continue
+            place = b.session_place(rng, customer, origin.device, t)
+            b.login(rng, customer, t, origin.device, place, auth="session_cookie", session=origin)
+            resumed.append(Session(t, origin.session_id, origin.device, place))
+        active = sessions + resumed
+
+        for _ in range(binomial(rng, p.device_checks * scale)):
+            if not active:
+                break
+            s = rng.choice(active)
+            via = "app" if s.device.mobile else "web"
+            b.device_event(
+                b.clamp(s.t + rng.randrange(30, 900)), customer, "session_seen", via=via, session=s
+            )
+
+        for _ in range(binomial(rng, p.transfers * scale)):
+            if not active:
+                break
+            s = rng.choice(active)
+            b.transaction(
+                b.clamp(s.t + rng.randrange(MINUTE, 15 * MINUTE)),
+                customer,
+                "instant_transfer" if rng.random() < 0.3 else "sepa_transfer",
+                amount_eur=amount(rng, p.transfer_eur),
+                payee_id=rng.choice(customer.payees),
+                session=s,
+            )
+
+        # A few customers raise their transfer limit (attackers do it too, before cashing out).
+        if active and rng.random() < 0.08:
+            s = rng.choice(active)
+            b.transaction(
+                b.clamp(s.t + rng.randrange(MINUTE, 10 * MINUTE)),
+                customer,
+                "limit_change",
+                amount_eur=float(rng.choice((2000, 5000, 10000))),
+                session=s,
+            )
+
+        for _ in range(binomial(rng, p.card * scale)):
+            t = b.active_time(rng, customer, rng.randrange(days))
+            card_purchase(b, rng, customer, t, customer.home_country)
+
+        for _ in range(binomial(rng, p.support * scale)):
+            t = rng.randrange(days) * DAY + rng.randrange(8 * HOUR, 20 * HOUR)
+            medium = rng.choices(medium_names, medium_weights)[0]
+            # Most contacts are routine; some ask about second factors or contact details
+            # without changing anything.
+            intent = rng.choice(SENSITIVE_INTENTS) if rng.random() < 0.1 else rng.choice(ROUTINE_INTENTS)
+            b.support(
+                rng,
+                t,
+                customer,
+                intent,
+                medium=medium,
+                kba_passed=rng.random() < 0.95,
+                caller=benign_caller(b, rng, customer),
+            )
+
+
+def card_purchase(b: Builder, rng: random.Random, customer: Customer, t: int, country: str) -> Draft:
+    draft = b.transaction(
+        t,
+        customer,
+        "card_purchase",
+        amount_eur=amount(rng, customer.profile.card_eur),
+        merchant=rng.choice(MERCHANTS),
+        country=country,
+    )
+    city = customer.home_city if country == customer.home_country else rng.choice(CITIES[country])
+    draft.geo_override = (country, city)
+    return draft
+
+
+def benign_caller(
+    b: Builder, rng: random.Random, customer: Customer, other_share: float | None = None
+) -> str:
+    share = b.config.world.benign.other_number_call_share if other_share is None else other_share
+    return b.ids.new("ph") if rng.random() < share else customer.phone
+
+
+# ----- look-alike episodes -----------------------------------------------------------------------
+
+
+def build_lookalikes(b: Builder, excluded: set[str]) -> None:
+    """Benign episodes shaped like parts of an attack, on customers who are never victims."""
+    rng = b.lookalike_rng
+    pool = [c for c in b.customers if c.account_id not in excluded]
+    rng.shuffle(pool)
+    episodes = {
+        "travel": _travel,
+        "new_phone": _new_phone,
+        "forgotten_password": _forgotten_password,
+        "new_legit_payee": _new_legit_payee,
+        "salary_burst": _salary_burst,
+        "helpdesk_mfa_reset": _helpdesk_mfa_reset,
+        "push_retry": _push_retry,
+        "vpn_geo_jump": _vpn_geo_jump,
+        "device_upgrade": _device_upgrade,
+        "contact_update": _contact_update,
+        "fingerprint_drift": _fingerprint_drift,
+    }
+    for name, episode in episodes.items():
+        for _ in range(b.config.lookalikes.get(name, 0)):
+            candidates = [c for c in pool if name != "push_retry" or c.mfa == "push"] or pool
+            customer = candidates[0]
+            pool.remove(customer)
+            day = rng.randrange(1, b.config.world.days - 1)  # look-alikes run through all three waves
+            episode(b, rng, customer, day)
+
+
+def _session_login(
+    b: Builder, rng: random.Random, c: Customer, t: int, device: Device, name: str, **kw: Any
+) -> Session:
+    place = kw.pop("place", None) or b.session_place(rng, c, device, t)
+    session, _ = b.login(rng, c, t, device, place, lookalike=name, **kw)
+    return session
+
+
+def _later_payee(b: Builder, rng: random.Random, c: Customer, t: int, device: Device, name: str) -> None:
+    """A genuine new payee some days after a credential change: a hard negative."""
+    t = b.clamp(t + rng.randrange(1 * DAY, 4 * DAY))
+    s = _session_login(b, rng, c, t, device, name)
+    payee = b.ids.new("py")
+    c.payees.append(payee)
+    b.transaction(
+        t + rng.randrange(2, 15) * MINUTE,
+        c,
+        "payee_add",
+        amount_eur=None,
+        payee_id=payee,
+        payee_is_new=True,
+        session=s,
+        lookalike=name,
+    )
+    b.transaction(
+        t + rng.randrange(16, 40) * MINUTE,
+        c,
+        "sepa_transfer",
+        amount_eur=amount(rng, 900, low=300),
+        payee_id=payee,
+        session=s,
+        lookalike=name,
+    )
+
+
+def _travel(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    country = rng.choice(TRAVEL_COUNTRIES)
+    length = max(1, min(rng.randint(3, 7), b.config.world.days - day))
+    new = new_device(rng, b.ids, mobile=False) if rng.random() < 0.3 else None
+    for _ in range(rng.randint(2, 4)):
+        t = b.active_time(rng, c, day + rng.randrange(length))
+        place = b.network.place(b.network.foreign, country)
+        _session_login(b, rng, c, t, c.phone_device, "travel", place=place)
+    for _ in range(rng.randint(3, 6)):
+        draft = card_purchase(b, rng, c, b.active_time(rng, c, day + rng.randrange(length)), country)
+        draft.lookalike = "travel"
+    if new is not None:
+        t = b.active_time(rng, c, day + rng.randrange(length))
+        place = b.network.place(b.network.foreign, country)
+        b.login(rng, c, t, new, place, auth=mfa_auth(c.mfa), lookalike="travel")
+        b.device_event(
+            t + rng.randrange(5, 60),
+            c,
+            "new_device_seen",
+            via="web",
+            device=new,
+            place=place,
+            lookalike="travel",
+        )
+        c.devices.append(new)
+
+
+def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    name = "new_phone"
+    t = day * DAY + rng.randrange(8 * HOUR, 19 * HOUR)
+    change_number = rng.random() < 0.3
+    intent = "phone_change" if change_number else "mfa_reset"
+    b.support(
+        rng,
+        t,
+        c,
+        intent,
+        medium="phone",
+        kba_passed=True,
+        caller=benign_caller(b, rng, c, 0.5),
+        lookalike=name,
+    )
+    if rng.random() < 0.4:
+        t += rng.randrange(20, 120) * MINUTE
+        b.support(rng, t, c, intent, medium="chat", kba_passed=None, caller=None, lookalike=name)
+    phone = new_device(rng, b.ids, mobile=True)
+    place = b.mobile_place(c) if rng.random() < 0.5 else c.home
+    t += rng.randrange(10, 60) * MINUTE
+    if change_number:
+        b.device_event(t, c, "phone_change", via="support", lookalike=name)
+        c.phone = b.ids.new("ph")
+        t += rng.randrange(2, 20) * MINUTE
+    b.device_event(t, c, "password_reset", via="app", device=phone, place=place, lookalike=name)
+    b.device_event(
+        t + rng.randrange(20, 120), c, "new_device_seen", via="app", device=phone, place=place, lookalike=name
+    )
+    t += rng.randrange(3, 12) * MINUTE
+    b.login(rng, c, t, phone, place, auth="password+sms", lookalike=name)
+    b.device_event(
+        t + rng.randrange(30, 300), c, "mfa_enroll", via="app", device=phone, place=place, lookalike=name
+    )
+    c.devices[0] = phone
+    if rng.random() < 0.2:
+        _later_payee(b, rng, c, t, phone, name)
+
+
+def _forgotten_password(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    name = "forgotten_password"
+    device = rng.choice(c.devices)
+    t = b.active_time(rng, c, day)
+    place = b.session_place(rng, c, device, t)
+    for _ in range(rng.randint(2, 4)):
+        b.login(rng, c, t, device, place, result="fail_password", auth="password", lookalike=name)
+        t += rng.randrange(20, 180)
+    b.device_event(
+        t,
+        c,
+        "password_reset",
+        via="app" if device.mobile else "web",
+        device=device,
+        place=place,
+        lookalike=name,
+    )
+    b.login(rng, c, t + rng.randrange(60, 400), device, place, auth=mfa_auth(c.mfa), lookalike=name)
+
+
+def _new_legit_payee(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    name = "new_legit_payee"
+    t = b.active_time(rng, c, day)
+    s = _session_login(b, rng, c, t, rng.choice(c.devices), name)
+    payee = b.ids.new("py")
+    c.payees.append(payee)
+    t += rng.randrange(2, 10) * MINUTE
+    b.transaction(
+        t, c, "payee_add", amount_eur=None, payee_id=payee, payee_is_new=True, session=s, lookalike=name
+    )
+    b.transaction(
+        t + rng.randrange(1, 20) * MINUTE,
+        c,
+        rng.choice(("sepa_transfer", "instant_transfer")),
+        amount_eur=amount(rng, 1100, low=600),
+        payee_id=payee,
+        session=s,
+        lookalike=name,
+    )
+
+
+def _salary_burst(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    name = "salary_burst"
+    t = b.active_time(rng, c, day)
+    s = _session_login(b, rng, c, t, rng.choice(c.devices), name)
+    for _ in range(rng.randint(3, 5)):
+        t += rng.randrange(60, 4 * MINUTE)
+        b.transaction(
+            t,
+            c,
+            "sepa_transfer",
+            amount_eur=amount(rng, c.profile.transfer_eur),
+            payee_id=rng.choice(c.payees),
+            session=s,
+            lookalike=name,
+        )
+
+
+def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    name = "helpdesk_mfa_reset"
+    t = day * DAY + rng.randrange(8 * HOUR, 19 * HOUR)
+    b.support(
+        rng,
+        t,
+        c,
+        "mfa_reset",
+        medium="phone",
+        kba_passed=True,
+        caller=benign_caller(b, rng, c, 0.3),
+        lookalike=name,
+    )
+    if rng.random() < 0.5:
+        t += rng.randrange(20, 120) * MINUTE
+        b.support(rng, t, c, "mfa_reset", medium="chat", kba_passed=None, caller=None, lookalike=name)
+    device = new_device(rng, b.ids, mobile=True)
+    place = b.mobile_place(c)
+    t += rng.randrange(15, 90) * MINUTE
+    b.device_event(t, c, "mfa_enroll", via="support", device=device, place=place, lookalike=name)
+    b.device_event(
+        t + rng.randrange(20, 120),
+        c,
+        "new_device_seen",
+        via="app",
+        device=device,
+        place=place,
+        lookalike=name,
+    )
+    t += rng.randrange(3, 12) * MINUTE
+    b.login(rng, c, t, device, place, auth="password+push", lookalike=name)
+    c.devices.append(device)
+    if rng.random() < 0.3:
+        _later_payee(b, rng, c, t, device, name)
+
+
+def _push_retry(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    name = "push_retry"
+    device = rng.choice(c.devices)
+    t = b.active_time(rng, c, day)
+    place = b.session_place(rng, c, device, t)
+    denied = rng.randint(1, 2)
+    for i in range(denied):
+        b.login(
+            rng, c, t, device, place, result="fail_mfa", auth="password+push", prompts=i + 1, lookalike=name
+        )
+        t += rng.randrange(15, 60)
+    b.login(rng, c, t, device, place, auth="password+push", prompts=denied + 1, lookalike=name)
+
+
+def _vpn_geo_jump(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    name = "vpn_geo_jump"
+    device = c.devices[-1]
+    t = b.active_time(rng, c, day)
+    for country in rng.sample(VPN_COUNTRIES, rng.randint(2, 3)):
+        _session_login(b, rng, c, t, device, name, place=b.network.place(b.network.vpn, country))
+        t += rng.randrange(20, 180) * MINUTE
+
+
+def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    name = "device_upgrade"
+    device = new_device(rng, b.ids, mobile=rng.random() < 0.5)
+    t = b.active_time(rng, c, day)
+    place = c.home
+    via = "app" if device.mobile else "web"
+    b.login(rng, c, t, device, place, auth=mfa_auth(c.mfa), lookalike=name)
+    b.device_event(
+        t + rng.randrange(5, 60), c, "new_device_seen", via=via, device=device, place=place, lookalike=name
+    )
+    c.devices.append(device)
+    if rng.random() < 0.3:
+        t = b.clamp(t + rng.randrange(1 * DAY, 3 * DAY))
+        _session_login(b, rng, c, t, device, name, place=place)
+        b.device_event(
+            b.clamp(t + rng.randrange(60, 600)),
+            c,
+            "email_change",
+            via=via,
+            device=device,
+            place=place,
+            lookalike=name,
+        )
+
+
+def _contact_update(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    """A genuine change of email or phone: self-service in the app, or through support."""
+    name = "contact_update"
+    action = "email_change" if rng.random() < 0.6 else "phone_change"
+    t = b.active_time(rng, c, day)
+    if rng.random() < 0.6:
+        device = rng.choice(c.devices)
+        _session_login(b, rng, c, t, device, name)
+        place = c.home
+        b.device_event(
+            b.clamp(t + rng.randrange(60, 600)),
+            c,
+            action,
+            via="app" if device.mobile else "web",
+            device=device,
+            place=place,
+            lookalike=name,
+        )
+    else:
+        medium = rng.choice(("phone", "chat", "email"))
+        b.support(
+            rng, t, c, action, medium=medium, kba_passed=True, caller=benign_caller(b, rng, c), lookalike=name
+        )
+        b.device_event(b.clamp(t + rng.randrange(5, 90) * MINUTE), c, action, via="support", lookalike=name)
+    if action == "phone_change":
+        c.phone = b.ids.new("ph")
+
+
+def _fingerprint_drift(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+    """A browser or app update changes the fingerprint of a device inside a running session."""
+    name = "fingerprint_drift"
+    old = rng.choice(c.devices)
+    t = b.active_time(rng, c, day)
+    session = _session_login(b, rng, c, t, old, name)
+    updated = Device(b.ids.new("fp"), old.ua_family, old.os, old.mobile)
+    later = Session(session.t, session.session_id, updated, session.place)
+    b.device_event(
+        b.clamp(t + rng.randrange(1 * HOUR, 6 * HOUR)),
+        c,
+        "session_seen",
+        via="app" if old.mobile else "web",
+        session=later,
+        lookalike=name,
+    )
+    c.devices[c.devices.index(old)] = updated
+
+
+# ----- assembly ----------------------------------------------------------------------------------
+
+
+def generate(seed: int, config: WorldConfig | None = None) -> WorldData:
+    """Build one world. Refuses the reported seeds (see :data:`REPORTED_SEEDS`)."""
+    check_seed(seed)
+    from rta.world import attacks  # local import: attacks builds on the classes above
+
+    config = config or load_config()
+    b = Builder(config, seed)
+    build_customers(b)
+    # Day-0 snapshot: what the bank knows before the event stream starts.
+    accounts = [
+        {
+            "account_id": c.account_id,
+            "home_country": c.home_country,
+            "home_city": c.home_city,
+            "mfa_method": c.mfa,
+            "registered_phone_hash": c.phone,
+            "email_hash": c.email,
+            "known_devices": [d.fp for d in c.devices],
+            "payees": list(c.payees),
+        }
+        for c in b.customers
+    ]
+    plan = attacks.plan(b)
+    build_benign(b)
+    build_lookalikes(b, excluded=plan.reserved_accounts)
+    attacks.emit(b, plan)
+    return _finish(b, config, accounts, plan)
+
+
+def _finish(b: Builder, config: WorldConfig, accounts: list[dict[str, Any]], plan: Any) -> WorldData:
+    from rta.world import attacks
+
+    drafts = sorted(b.drafts, key=lambda d: (d.t, d.tiebreak))
+    start = config.world.start
+    events: list[dict[str, Any]] = []
+    labels: list[dict[str, Any]] = []
+    fails: dict[str, list[int]] = {}
+    for index, d in enumerate(drafts, start=1):
+        event_id = f"ev-{index:05d}"
+        if d.channel == "login":
+            recent = [t for t in fails.get(d.account_id, []) if d.t - t < HOUR]
+            d.payload["failed_attempts_last_hour"] = len(recent)
+            if d.payload["result"] != "success":
+                fails.setdefault(d.account_id, []).append(d.t)
+        place, device = d.place, d.device
+        country, city = d.geo_override or ((place.country, place.city) if place else (None, None))
+        events.append(
+            {
+                "event_id": event_id,
+                "ts": (start + timedelta(seconds=d.t)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "channel": d.channel,
+                "event_type": d.event_type,
+                "account_id": d.account_id,
+                "session_id": d.session_id,
+                "device_fp": device.fp if device else None,
+                "ip": place.ip if place else None,
+                "asn": place.asn if place else None,
+                "asn_type": place.asn_type if place else None,
+                "geo_country": country,
+                "geo_city": city,
+                "ua_family": device.ua_family if device else None,
+                "os": device.os if device else None,
+                "payload": d.payload,
+            }
+        )
+        labels.append(
+            {
+                "event_id": event_id,
+                "is_attack": d.is_attack,
+                "campaign_id": d.campaign_id,
+                "playbook": d.playbook,
+                "wave": d.wave,
+                "step_idx": d.step_idx,
+                "is_completion_event": False,
+                "ring_id": d.ring_id,
+                "benign_lookalike_type": d.lookalike,
+            }
+        )
+    campaigns = attacks.ground_truth(b, plan, drafts, events, labels)
+    manifest = _manifest(b, config, accounts, events, labels, campaigns)
+    return WorldData(b.seed, accounts, events, labels, campaigns, manifest)
+
+
+def write_world(world: WorldData, directory: Path) -> list[Path]:
+    """Write the five files of one world. ``labels`` and ``campaigns`` are ground truth:
+    detectors read only ``accounts.jsonl`` and ``events.jsonl``."""
+    directory.mkdir(parents=True, exist_ok=True)
+    files = {
+        "accounts.jsonl": dumps_jsonl(world.accounts),
+        "events.jsonl": dumps_jsonl(world.events),
+        "labels.jsonl": dumps_jsonl(world.labels),
+        "campaigns.json": dumps_json(world.campaigns),
+        "manifest.json": dumps_json(world.manifest),
+    }
+    paths = []
+    for name, data in files.items():
+        path = directory / name
+        path.write_bytes(data)
+        paths.append(path)
+    return paths
+
+
+def dumps_jsonl(rows: list[dict[str, Any]]) -> bytes:
+    return "".join(json.dumps(row, separators=(",", ":"), ensure_ascii=True) + "\n" for row in rows).encode()
+
+
+def dumps_json(value: Any) -> bytes:
+    return (json.dumps(value, indent=2, ensure_ascii=True) + "\n").encode()
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _manifest(
+    b: Builder,
+    config: WorldConfig,
+    accounts: list[dict[str, Any]],
+    events: list[dict[str, Any]],
+    labels: list[dict[str, Any]],
+    campaigns: list[dict[str, Any]],
+) -> dict[str, Any]:
+    channels: dict[str, int] = {}
+    for event in events:
+        channels[event["channel"]] = channels.get(event["channel"], 0) + 1
+    return {
+        "generator_version": GENERATOR_VERSION,
+        "seed": b.seed,
+        "config_sha256": _sha(config.model_dump_json().encode()),
+        "start": config.world.start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "days": config.world.days,
+        "customers": len(accounts),
+        "events": len(events),
+        "events_by_channel": dict(sorted(channels.items())),
+        "attack_events": sum(1 for label in labels if label["is_attack"]),
+        "campaigns": len(campaigns),
+        "sha256": {
+            "accounts.jsonl": _sha(dumps_jsonl(accounts)),
+            "events.jsonl": _sha(dumps_jsonl(events)),
+            "labels.jsonl": _sha(dumps_jsonl(labels)),
+            "campaigns.json": _sha(dumps_json(campaigns)),
+        },
+    }

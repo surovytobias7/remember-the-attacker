@@ -58,6 +58,117 @@ def _config(_: argparse.Namespace) -> int:
     return 0
 
 
+def _seeds(text: str) -> list[int]:
+    """``0,1`` or ``100-119`` or a mix; the reported seeds are refused later, with a reason."""
+    seeds: list[int] = []
+    try:
+        for part in text.split(","):
+            low, dash, high = part.strip().partition("-")
+            seeds.extend(range(int(low), int(high) + 1) if dash else [int(low)])
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a seed list: {text!r} (examples: 0,1 or 100-119)") from None
+    if not seeds:
+        raise argparse.ArgumentTypeError("no seeds given")
+    return list(dict.fromkeys(seeds))
+
+
+def _budget(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        value = -1.0
+    if not 0 <= value <= 1:
+        raise argparse.ArgumentTypeError(f"budget must be a share between 0 and 1, got {text!r}")
+    return value
+
+
+def _refused(seeds: list[int]) -> bool:
+    """Check every seed before any work, so a refused seed leaves no partial output."""
+    from rta.world import SeedNotAllowedError, check_seed
+
+    try:
+        for seed in seeds:
+            check_seed(seed)
+    except SeedNotAllowedError as exc:
+        print(exc)
+        return True
+    return False
+
+
+def _world_generate(args: argparse.Namespace) -> int:
+    from rta.world import generate, write_world
+
+    if _refused(args.seeds):
+        return 2
+    for seed in args.seeds:
+        world = generate(seed)
+        directory = args.out / f"seed-{seed}"
+        write_world(world, directory)
+        manifest = world.manifest
+        print(
+            f"seed {seed}: {manifest['events']} events ({manifest['attack_events']} attack), "
+            f"{manifest['campaigns']} campaigns -> {directory}"
+        )
+    return 0
+
+
+def _world_oracle(args: argparse.Namespace) -> int:
+    import json
+
+    from rta.world import generate
+    from rta.world.oracle import check_seed, gate, prepare, rules_budget_to_match, sweep
+
+    if _refused(args.seeds):
+        return 2
+    prepared = [prepare(generate(seed)) for seed in args.seeds]
+    reports = [check_seed(p, args.fp_budget) for p in prepared]
+    result = gate(reports)
+    rows = sweep(prepared)
+    match = rules_budget_to_match(rows, args.fp_budget)
+
+    print(f"Oracle check, false-positive budget {args.fp_budget:.0%} of customers")
+    print("seed  threshold  benign FP (rules/oracle)  caught before completion by wave, rules -> oracle")
+    for report in reports:
+        data = report.as_dict()
+        waves = "  ".join(
+            f"W{w}: {data['rules']['caught_before_by_wave'][w]}->{data['oracle']['caught_before_by_wave'][w]}"
+            f"/{n}"
+            for w, n in data["campaigns_by_wave"].items()
+        )
+        fp = f"{data['rules']['benign_fp_customers']}/{data['oracle']['benign_fp_customers']}"
+        print(f"{report.seed:<5} {report.threshold:<10} {fp:<25} {waves}")
+    verdict = "PASSED" if result["passed"] else "FAILED"
+    print(
+        f"Gate (wave 2, {result['campaigns']} campaigns): rules {result['rules_caught_before']}, "
+        f"oracle {result['oracle_caught_before']}, needs {result['required_oracle']} -> {verdict}"
+    )
+    print(
+        "Budget sweep (wave 2 caught before completion): "
+        + ", ".join(
+            f"{row['fp_budget']:.0%} {row['rules_caught_before']}->{row['oracle_caught_before']}"
+            for row in rows[:10]
+        )
+    )
+    if match is None:
+        print("Rules never catch as many wave-2 campaigns early as the oracle within a 20% budget.")
+    else:
+        print(
+            f"Rules need a {match:.0%} budget to catch as many wave-2 campaigns early as the oracle does at "
+            f"{args.fp_budget:.0%}."
+        )
+    if args.json:
+        payload = {
+            "fp_budget": args.fp_budget,
+            "seeds": [r.as_dict() for r in reports],
+            "gate": result,
+            "sweep": rows,
+            "rules_budget_to_match": match,
+        }
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        args.json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return 0 if result["passed"] else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="rta", description="Remember the Attacker")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -65,5 +176,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("config", help="show which settings are present (never their values)").set_defaults(
         handler=_config
     )
+
+    world = commands.add_parser("world", help="generate the synthetic bank and check it").add_subparsers(
+        dest="world_command", required=True
+    )
+    generate = world.add_parser("generate", help="write accounts, events and ground truth for seeds")
+    generate.add_argument("--seeds", type=_seeds, default=[0, 1], help="seed list, e.g. 0,1 (default)")
+    generate.add_argument("--out", type=Path, default=Path("data/generated"), help="output directory")
+    generate.set_defaults(handler=_world_generate)
+    oracle = world.add_parser("oracle", help="does remembering confirmed attackers catch wave 2 earlier?")
+    oracle.add_argument("--seeds", type=_seeds, default=[0, 1], help="seed list, e.g. 0,1 (default)")
+    oracle.add_argument(
+        "--fp-budget",
+        type=_budget,
+        default=0.05,
+        help="share of customers allowed a false flag (default 0.05)",
+    )
+    oracle.add_argument("--json", type=Path, help="also write the full report as JSON")
+    oracle.set_defaults(handler=_world_oracle)
+
     args = parser.parse_args(argv)
     return args.handler(args)

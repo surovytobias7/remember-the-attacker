@@ -1,0 +1,330 @@
+"""Oracle check: does the world give memory something to find?
+
+This is the test gate of build sub-problem 2 (research report, "Thirteen sub-problems"): on the
+tuning seeds 0 and 1, an oracle that knows the infrastructure of the confirmed wave-1 campaigns
+must catch at least 40% more wave-2 campaigns before completion than rules alone.
+
+Two detectors read the same events in time order:
+
+* **rules**: account-local rules with no memory of earlier campaigns. Each event adds signals
+  (new device, credential change, new payee, ...) and an account is flagged while the weighted
+  signals of its last 48 hours reach a threshold.
+* **oracle**: the same rules, plus exact knowledge of the payees, device fingerprints, IP
+  addresses and caller numbers of the wave-1 campaigns the analyst confirmed, from the moment
+  each confirmation lands.
+
+Both use the same threshold: the lowest at which the rules flag at most ``fp_budget`` of the
+customers on a benign event. The oracle reads ground truth, so it is an upper bound on what
+remembering confirmed attackers can add, not a detector to report. Support scripts are left out
+of its knowledge because benign callers use the same script pool.
+
+A campaign is caught *before completion* when one of its events earlier than the completion
+event is flagged. A flag on the completion event itself counts as *at completion*.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from rta.world.generator import WorldData
+
+WINDOW_SECONDS = 48 * 3600
+LARGE_TRANSFER_EUR = 500
+NEW_PAYEE_DAYS = 7
+REQUIRED_LIFT = 0.40
+
+# Signal weights: fixed priors, not fitted. Changing them changes the gate's meaning.
+WEIGHTS: dict[str, int] = {
+    "new_device": 2,
+    "password_only_new_device": 2,
+    "hosting_ip": 2,
+    "foreign_geo": 1,
+    "failed_logins": 1,
+    "mfa_burst": 3,
+    "session_anomaly": 3,
+    "credential_change": 2,
+    "contact_change": 2,
+    "sensitive_support": 2,
+    "unregistered_caller": 1,
+    "new_payee": 1,
+    "large_transfer_new_payee": 2,
+    "limit_change": 1,
+}
+SENSITIVE_INTENTS = ("mfa_reset", "phone_change", "email_change")
+CREDENTIAL_ACTIONS = ("password_reset", "password_change", "mfa_enroll", "mfa_remove")
+CONTACT_ACTIONS = ("phone_change", "email_change")
+TRANSFERS = ("sepa_transfer", "instant_transfer")
+ORACLE_KINDS = {"payee_ids": "payee", "device_fps": "device", "ips": "ip", "caller_numbers": "caller"}
+
+
+def _seconds(ts: str) -> int:
+    return int(datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).timestamp())
+
+
+@dataclass
+class _Account:
+    home_country: str
+    phone: str
+    devices: set[str]
+    sessions: dict[str, str] = field(default_factory=dict)  # session id -> fingerprint at login
+    payees_added: dict[str, int] = field(default_factory=dict)
+    fails: list[int] = field(default_factory=list)
+    denials: list[int] = field(default_factory=list)
+    recent: dict[str, int] = field(default_factory=dict)  # signal -> last time seen
+
+
+def rule_scores(world: WorldData) -> list[int]:
+    """Rule score of the account at each event (same order as ``world.events``)."""
+    accounts = {
+        a["account_id"]: _Account(a["home_country"], a["registered_phone_hash"], set(a["known_devices"]))
+        for a in world.accounts
+    }
+    scores = []
+    for event in world.events:
+        account = accounts[event["account_id"]]
+        t = _seconds(event["ts"])
+        for signal in _signals(event, account, t):
+            account.recent[signal] = t
+        scores.append(sum(WEIGHTS[s] for s, seen in account.recent.items() if t - seen <= WINDOW_SECONDS))
+    return scores
+
+
+def _signals(event: dict[str, Any], a: _Account, t: int) -> list[str]:
+    signals: list[str] = []
+    payload, channel = event["payload"], event["channel"]
+    fp = event["device_fp"]
+    if event["asn_type"] == "hosting":
+        signals.append("hosting_ip")
+    country = event["geo_country"]
+    if (
+        channel in ("login", "device")
+        and country
+        and country != a.home_country
+        and event["asn_type"] != "vpn"
+    ):
+        signals.append("foreign_geo")
+
+    if channel == "login":
+        result = payload["result"]
+        if result == "fail_password":
+            a.fails = [x for x in a.fails if t - x < 3600] + [t]
+            if len(a.fails) >= 3:
+                signals.append("failed_logins")
+        elif result == "fail_mfa":
+            a.denials = [x for x in a.denials if t - x < 600] + [t]
+            if len(a.denials) >= 3:
+                signals.append("mfa_burst")
+        elif result == "success":
+            if payload["mfa_prompts_count"] >= 5:
+                signals.append("mfa_burst")
+            if payload["auth_method"] == "session_cookie":
+                origin = a.sessions.get(event["session_id"])
+                if origin is not None and origin != fp:
+                    signals.append("session_anomaly")
+            else:
+                if fp not in a.devices:
+                    signals.append("new_device")
+                    if payload["auth_method"] == "password":
+                        signals.append("password_only_new_device")
+                a.sessions[event["session_id"]] = fp
+                a.devices.add(fp)
+    elif channel == "device":
+        action = payload["action"]
+        if action == "session_seen":
+            origin = a.sessions.get(event["session_id"])
+            if origin is not None and origin != fp:
+                signals.append("session_anomaly")
+        elif action == "new_device_seen":
+            if fp not in a.devices:
+                signals.append("new_device")
+            a.devices.add(fp)
+        elif action in CREDENTIAL_ACTIONS:
+            signals.append("credential_change")
+            if fp is not None and fp not in a.devices:
+                signals.append("new_device")
+                a.devices.add(fp)
+        elif action in CONTACT_ACTIONS:
+            signals.append("contact_change")
+    elif channel == "transaction":
+        kind = payload["type"]
+        if kind == "payee_add":
+            signals.append("new_payee")
+            a.payees_added[payload["payee_id"]] = t
+        elif kind in TRANSFERS:
+            added = a.payees_added.get(payload["payee_id"])
+            recent = added is not None and t - added <= NEW_PAYEE_DAYS * 86400
+            if recent and payload["amount_eur"] >= LARGE_TRANSFER_EUR:
+                signals.append("large_transfer_new_payee")
+        elif kind == "limit_change":
+            signals.append("limit_change")
+    elif channel == "support" and payload["intent"] in SENSITIVE_INTENTS:
+        signals.append("sensitive_support")
+        if payload["medium"] == "phone" and payload["caller_number_hash"] != a.phone:
+            signals.append("unregistered_caller")
+    return signals
+
+
+def oracle_hits(world: WorldData) -> list[bool]:
+    """True where an event touches infrastructure of a campaign confirmed before that event."""
+    known: dict[tuple[str, str], int] = {}
+    for campaign in world.campaigns:
+        if not campaign["analyst_confirmed"]:
+            continue
+        since = _seconds(campaign["confirmed_at"])
+        for kind, values in campaign["indicators"].items():
+            if kind in ORACLE_KINDS:
+                for value in values:
+                    key = (ORACLE_KINDS[kind], value)
+                    known[key] = min(since, known.get(key, since))
+    hits = []
+    for event in world.events:
+        t = _seconds(event["ts"])
+        payload = event["payload"]
+        keys = [
+            ("payee", payload.get("payee_id")),
+            ("device", event["device_fp"]),
+            ("ip", event["ip"]),
+            ("caller", payload.get("caller_number_hash")),
+        ]
+        hits.append(
+            any(value is not None and known.get((kind, value), math.inf) <= t for kind, value in keys)
+        )
+    return hits
+
+
+@dataclass
+class ArmResult:
+    outcomes: dict[str, str]  # campaign id -> before / at / missed
+    fp_customers: int
+    fp_events: int
+
+    def caught_before(self, world: WorldData, wave: int) -> int:
+        return sum(
+            1 for c in world.campaigns if c["wave"] == wave and self.outcomes[c["campaign_id"]] == "before"
+        )
+
+
+def evaluate(world: WorldData, flags: list[bool]) -> ArmResult:
+    flagged = {e["event_id"] for e, f in zip(world.events, flags, strict=True) if f}
+    outcomes = {}
+    for campaign in world.campaigns:
+        ids = campaign["event_ids"]
+        stop = ids.index(campaign["completion"]["event_id"])
+        if any(event_id in flagged for event_id in ids[:stop]):
+            outcomes[campaign["campaign_id"]] = "before"
+        elif ids[stop] in flagged:
+            outcomes[campaign["campaign_id"]] = "at"
+        else:
+            outcomes[campaign["campaign_id"]] = "missed"
+    benign = [
+        e
+        for e, label, f in zip(world.events, world.labels, flags, strict=True)
+        if f and not label["is_attack"]
+    ]
+    return ArmResult(outcomes, len({e["account_id"] for e in benign}), len(benign))
+
+
+@dataclass
+class SeedReport:
+    seed: int
+    threshold: int
+    customers: int
+    rules: ArmResult
+    oracle: ArmResult
+    world: WorldData
+
+    def as_dict(self) -> dict[str, Any]:
+        waves = sorted({c["wave"] for c in self.world.campaigns})
+        totals = {w: sum(1 for c in self.world.campaigns if c["wave"] == w) for w in waves}
+
+        def arm(result: ArmResult) -> dict[str, Any]:
+            return {
+                "caught_before_by_wave": {str(w): result.caught_before(self.world, w) for w in waves},
+                "benign_fp_customers": result.fp_customers,
+                "benign_fp_rate": round(result.fp_customers / self.customers, 4),
+                "benign_fp_events": result.fp_events,
+                "outcomes": result.outcomes,
+            }
+
+        return {
+            "seed": self.seed,
+            "threshold": self.threshold,
+            "campaigns_by_wave": {str(w): n for w, n in totals.items()},
+            "rules": arm(self.rules),
+            "oracle": arm(self.oracle),
+        }
+
+
+@dataclass
+class Prepared:
+    """Rule scores and oracle hits of one world; independent of the false-positive budget."""
+
+    world: WorldData
+    scores: list[int]
+    hits: list[bool]
+
+
+def prepare(world: WorldData) -> Prepared:
+    return Prepared(world, rule_scores(world), oracle_hits(world))
+
+
+def check_seed(world: WorldData | Prepared, fp_budget: float) -> SeedReport:
+    prepared = world if isinstance(world, Prepared) else prepare(world)
+    world, scores, hits = prepared.world, prepared.scores, prepared.hits
+    customers = len(world.accounts)
+    for threshold in range(1, sum(WEIGHTS.values()) + 2):
+        rules = evaluate(world, [s >= threshold for s in scores])
+        if rules.fp_customers <= fp_budget * customers:
+            break
+    oracle = evaluate(world, [s >= threshold or h for s, h in zip(scores, hits, strict=True)])
+    return SeedReport(world.seed, threshold, customers, rules, oracle, world)
+
+
+def gate(reports: list[SeedReport], wave: int = 2) -> dict[str, Any]:
+    rules = sum(r.rules.caught_before(r.world, wave) for r in reports)
+    oracle = sum(r.oracle.caught_before(r.world, wave) for r in reports)
+    total = sum(1 for r in reports for c in r.world.campaigns if c["wave"] == wave)
+    needed = max(rules + 1, math.ceil(rules * (1 + REQUIRED_LIFT)))
+    return {
+        "wave": wave,
+        "campaigns": total,
+        "rules_caught_before": rules,
+        "oracle_caught_before": oracle,
+        "required_oracle": needed,
+        "lift": round((oracle - rules) / rules, 4) if rules else None,
+        "passed": oracle >= needed,
+    }
+
+
+BUDGET_SWEEP = tuple(i / 100 for i in range(1, 21))
+
+
+def sweep(
+    prepared: list[Prepared], budgets: tuple[float, ...] = BUDGET_SWEEP, wave: int = 2
+) -> list[dict[str, Any]]:
+    """Wave-``wave`` campaigns caught before completion by both arms at each budget."""
+    rows = []
+    for budget in budgets:
+        reports = [check_seed(p, budget) for p in prepared]
+        result = gate(reports, wave)
+        rows.append(
+            {
+                "fp_budget": budget,
+                "rules_caught_before": result["rules_caught_before"],
+                "oracle_caught_before": result["oracle_caught_before"],
+                "rules_fp_customers": sum(r.rules.fp_customers for r in reports),
+            }
+        )
+    return rows
+
+
+def rules_budget_to_match(rows: list[dict[str, Any]], base_budget: float) -> float | None:
+    """The smallest budget at which rules catch as many campaigns early as the oracle at ``base_budget``."""
+    base = next((row for row in rows if math.isclose(row["fp_budget"], base_budget)), None)
+    if base is None:
+        return None
+    target = base["oracle_caught_before"]
+    return next((row["fp_budget"] for row in rows if row["rules_caught_before"] >= target), None)

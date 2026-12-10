@@ -1,0 +1,614 @@
+"""Attack campaigns: crews, infrastructure reuse across waves, playbooks and ground truth.
+
+Three crews attack the bank:
+
+* ``harbor`` runs social engineering (A4 SIM swap, A5 help-desk reset) with one spoofed caller
+  number, a favourite support script per intent, an Android device and its own mule account;
+* ``static`` runs credential attacks (A1 stuffing, A2 phishing proxy) from a rented server with a
+  Linux browser and its own mule account;
+* ``nova`` runs the held-out wave 3 with fresh infrastructure for every campaign.
+
+Ring campaigns cash out to a shared mule pool (M1, M2) and use one shared device. In wave 2 each
+piece of a crew's wave-1 infrastructure is reused with probability ``reuse_prob``; ring campaigns
+always pay the ring's mules, which is what makes them a ring.
+
+Residential-proxy exits are fresh per login and sit in the victim's own country and ISP, like
+real residential proxies, so an IP or ISP seen in one campaign says little about the next.
+
+A campaign is complete at its first irreversible harm: a transfer of at least
+``completion_threshold_eur`` to an attacker payee, or the lockout point where both a credential
+(password or second factor) and a contact detail (phone or email) have been changed.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Any
+
+from rta.world.generator import (
+    DAY,
+    HOUR,
+    MINUTE,
+    Builder,
+    Customer,
+    Draft,
+    Session,
+    mfa_auth,
+)
+from rta.world.infra import HOSTING_COUNTRIES, Device, Place
+from rta.world.transcripts import TRANSCRIPTS
+
+RING_ID = "R1"
+CREDENTIAL_ACTIONS = ("password_reset", "password_change", "mfa_enroll", "mfa_remove")
+CONTACT_ACTIONS = ("phone_change", "email_change")
+TRANSFERS = ("sepa_transfer", "instant_transfer")
+
+# Step-up factors the attacker controls (research spec, "Simulated step-up outcomes").
+ATTACKER_FACTORS: dict[str, tuple[str, ...]] = {
+    "A1": (),
+    "A2": ("sms_otp",),
+    "A2-reordered": ("sms_otp",),
+    "A3": ("authenticated_session",),
+    "A4": ("sms_otp",),
+    "A5": ("push",),
+    "A5-slow": ("push",),
+    "A6": (),
+}
+
+# Which customers each playbook can target: SIM swap needs SMS codes, MFA fatigue needs push.
+VICTIM_MFA: dict[str, tuple[str, ...]] = {
+    "A2": ("sms", "push"),
+    "A2-reordered": ("sms", "push"),
+    "A4": ("sms",),
+    "A6": ("push",),
+}
+
+INDICATOR_KINDS = ("payee_ids", "device_fps", "ips", "caller_numbers", "scripts")
+
+
+@dataclass
+class Campaign:
+    campaign_id: str
+    playbook: str
+    crew: str
+    wave: int
+    ring: bool
+    victim: Customer
+    start: int
+    stuffing_targets: list[Customer] = field(default_factory=list)
+    stuffing_events: int = 0
+    drafts: list[Draft] = field(default_factory=list)
+    indicators: dict[str, list[str]] = field(default_factory=lambda: {kind: [] for kind in INDICATOR_KINDS})
+    step: int = 0
+
+
+@dataclass
+class Plan:
+    campaigns: list[Campaign]
+    confirmed: list[str]
+
+    @property
+    def reserved_accounts(self) -> set[str]:
+        """Victims; look-alike episodes avoid them so every campaign has one clear story."""
+        return {c.victim.account_id for c in self.campaigns}
+
+
+@dataclass
+class Kit:
+    """A crew's standing infrastructure, created at its first wave-1 use."""
+
+    device: Device
+    mule: str
+    caller: str | None = None
+    hosting: Place | None = None
+    scripts: dict[str, int] = field(default_factory=dict)
+
+
+# ----- planning ----------------------------------------------------------------------------------
+
+
+def plan(b: Builder) -> Plan:
+    rng = b.attack_rng
+    attacks = b.config.attacks
+    used: set[str] = set()
+    campaigns: list[Campaign] = []
+    for wave in attacks.waves:
+        first, last = wave.days
+        for number, spec in enumerate(wave.campaigns, start=1):
+            allowed = VICTIM_MFA.get(spec.playbook)
+            pool = [
+                c for c in b.customers if c.account_id not in used and (allowed is None or c.mfa in allowed)
+            ]
+            if not pool:
+                raise ValueError(f"no customer left for {spec.playbook} in wave {wave.wave}")
+            victim = rng.choice(pool)
+            used.add(victim.account_id)
+            latest = last - 5 if spec.playbook == "A5-slow" else last  # the slow variant takes ~5 days
+            day = rng.randint(first, max(first, latest))
+            if spec.playbook == "A6":
+                hour = rng.randrange(1, 5)  # push bombing at night, hoping for a sleepy approval
+            elif spec.playbook == "A1":
+                hour = rng.randrange(0, 24)
+            else:
+                hour = rng.randrange(8, 19)
+            campaigns.append(
+                Campaign(
+                    campaign_id=f"W{wave.wave}-{number:02d}",
+                    playbook=spec.playbook,
+                    crew=spec.crew,
+                    wave=wave.wave,
+                    ring=spec.ring,
+                    victim=victim,
+                    start=day * DAY + hour * HOUR + rng.randrange(HOUR),
+                )
+            )
+
+    stuffed = [c for c in campaigns if c.playbook == "A1"]
+    for index, campaign in enumerate(stuffed):
+        share = _split(attacks.stuffing_accounts, len(stuffed), index)
+        others = [c for c in b.customers if c.account_id not in used]
+        campaign.stuffing_targets = rng.sample(others, min(share, len(others)))
+        campaign.stuffing_events = _split(attacks.stuffing_events, len(stuffed), index)
+
+    wave1 = [c.campaign_id for c in campaigns if c.wave == 1]
+    confirmed = sorted(rng.sample(wave1, attacks.confirmed_in_wave1))
+    return Plan(campaigns, confirmed)
+
+
+def _split(total: int, parts: int, index: int) -> int:
+    return total // parts + (1 if index < total % parts else 0)
+
+
+# ----- emitting ----------------------------------------------------------------------------------
+
+
+class Run:
+    """Emits one campaign's events and records the infrastructure it touches."""
+
+    def __init__(self, b: Builder, campaign: Campaign, kits: dict[str, Kit], ring_kit: Kit, mules: list[str]):
+        self.b, self.c, self.v = b, campaign, campaign.victim
+        self.rng = b.attack_rng
+        self.kit = kits.get(campaign.crew)
+        self.ring_kit = ring_kit
+        self.ring_mules = mules
+        self._device: Device | None = None
+        self._mule: str | None = None
+
+    # infrastructure: wave 1 uses the crew's kit, wave 2 reuses each piece with reuse_prob,
+    # wave 3 (crew nova) is always fresh.
+    def _reuse(self) -> bool:
+        if self.c.wave == 1:
+            return True
+        if self.c.wave == 2:
+            return self.rng.random() < self.b.config.attacks.reuse_prob
+        return False
+
+    def device(self) -> Device:
+        if self._device is None:
+            base = self.ring_kit if self.c.ring else self.kit
+            if base is not None and self._reuse():
+                self._device = base.device
+            else:
+                template = (base or self.ring_kit).device
+                self._device = Device(self.b.ids.new("fp"), template.ua_family, template.os, template.mobile)
+            self._note("device_fps", self._device.fp)
+        return self._device
+
+    def mule(self) -> str:
+        if self._mule is None:
+            if self.c.ring and self.c.wave < 3:
+                self._mule = self.rng.choice(self.ring_mules)
+            elif self.kit is not None and self._reuse():
+                self._mule = self.kit.mule
+            else:
+                self._mule = self.b.ids.new("py")
+            self._note("payee_ids", self._mule)
+        return self._mule
+
+    def caller(self) -> str:
+        value = self.kit.caller if self.kit and self.kit.caller and self._reuse() else self.b.ids.new("ph")
+        self._note("caller_numbers", value)
+        return value
+
+    def script(self, intent: str) -> int:
+        if self.kit and intent in self.kit.scripts and self._reuse():
+            index = self.kit.scripts[intent]
+        else:
+            index = self.rng.randrange(len(TRANSCRIPTS[intent]))
+        self._note("scripts", f"{intent}:{index}")
+        return index
+
+    def hosting(self) -> Place:
+        if self.kit and self.kit.hosting and self._reuse():
+            place = self.kit.hosting
+        else:
+            net = self.b.network
+            place = net.place(self.rng.choice(net.hosting), self.rng.choice(HOSTING_COUNTRIES))
+        self._note("ips", place.ip)
+        return place
+
+    def proxy(self) -> Place:
+        """A residential-proxy exit in the victim's own country and ISP; fresh every time."""
+        net = self.b.network
+        return net.place(net.residential[self.v.home_country], self.v.home_country)
+
+    def _note(self, kind: str, value: str) -> None:
+        if value not in self.c.indicators[kind]:
+            self.c.indicators[kind].append(value)
+
+    # events
+    def tag(self, draft: Draft) -> Draft:
+        draft.campaign_id = self.c.campaign_id
+        draft.playbook = self.c.playbook
+        draft.wave = self.c.wave
+        draft.ring_id = RING_ID if self.c.ring else None
+        draft.step_idx = self.c.step
+        self.c.step += 1
+        self.c.drafts.append(draft)
+        return draft
+
+    def login(self, t: int, device: Device, place: Place, **kw: Any) -> Session:
+        session, draft = self.b.login(self.rng, self.v, self.at(t), device, place, record=False, **kw)
+        self.tag(draft)
+        return session
+
+    def device_event(self, t: int, action: str, **kw: Any) -> None:
+        self.tag(self.b.device_event(self.at(t), self.v, action, **kw))
+
+    def payee_add(self, t: int, session: Session) -> None:
+        self.tag(
+            self.b.transaction(
+                self.at(t),
+                self.v,
+                "payee_add",
+                amount_eur=None,
+                payee_id=self.mule(),
+                payee_is_new=True,
+                session=session,
+            )
+        )
+
+    def transfer(
+        self, t: int, session: Session, eur: float | None = None, kind: str = "instant_transfer"
+    ) -> None:
+        value = eur if eur is not None else self.rng.randrange(90_000, 490_000) / 100
+        self.tag(
+            self.b.transaction(
+                self.at(t), self.v, kind, amount_eur=value, payee_id=self.mule(), session=session
+            )
+        )
+
+    def limit_change(self, t: int, session: Session) -> None:
+        self.tag(
+            self.b.transaction(
+                self.at(t),
+                self.v,
+                "limit_change",
+                amount_eur=float(self.rng.choice((5000, 10000, 15000))),
+                session=session,
+            )
+        )
+
+    def call(self, t: int, intent: str) -> None:
+        self.tag(
+            self.b.support(
+                self.rng,
+                self.at(t),
+                self.v,
+                intent,
+                medium="phone",
+                kba_passed=True,
+                caller=self.caller(),
+                script=self.script(intent),
+            )
+        )
+
+    def chat(self, t: int, intent: str) -> None:
+        self.tag(
+            self.b.support(self.rng, self.at(t), self.v, intent, medium="chat", kba_passed=None, caller=None)
+        )
+
+    def at(self, t: int) -> int:
+        """Attack steps never get squeezed onto the world's last second: that would reorder them."""
+        if not 0 <= t < self.b.end:
+            raise ValueError(
+                f"campaign {self.c.campaign_id} runs past the end of the world; move its wave earlier"
+            )
+        return t
+
+    def minutes(self, low: int, high: int) -> int:
+        return self.rng.randrange(low * MINUTE, high * MINUTE)
+
+
+def _a1(r: Run) -> None:
+    rng, t = r.rng, r.c.start
+    for _ in range(rng.randint(1, 3)):
+        r.login(t, _stuffing_device(r.b), r.proxy(), result="fail_password", auth="password")
+        t += r.minutes(2, 20)
+    device, place = r.device(), r.proxy()
+    session = r.login(t, device, place, auth="password")
+    r.device_event(t + rng.randrange(5, 60), "new_device_seen", via="web", device=device, place=place)
+    t += r.minutes(2, 20)
+    # Card testing at an online shop: a few euros, no session, like any card purchase.
+    test = r.b.transaction(
+        r.at(t),
+        r.v,
+        "card_purchase",
+        amount_eur=rng.randrange(100, 500) / 100,
+        merchant="online_retail",
+        country=r.v.home_country,
+    )
+    test.geo_override = (r.v.home_country, r.v.home_city)
+    r.tag(test)
+    t += r.minutes(5, 30)
+    r.payee_add(t, session)
+    t += r.minutes(2, 15)
+    r.transfer(t, session)
+    r.transfer(t + r.minutes(5, 30), session)
+
+
+def _a2(r: Run, reordered: bool = False) -> None:
+    rng, t = r.rng, r.c.start
+    device, relay = r.device(), r.hosting()
+    session = r.login(t, device, relay, auth=mfa_auth(r.v.mfa))
+    r.device_event(t + rng.randrange(5, 40), "new_device_seen", via="web", device=device, place=relay)
+    t += r.minutes(5, 60)
+    exit_place = r.proxy()
+    r.login(t, device, exit_place, auth="session_cookie", session=session)
+    reused = Session(t, session.session_id, device, exit_place)
+    if reordered:
+        t += r.minutes(2, 10)
+        r.payee_add(t, reused)
+        t += r.minutes(2, 10)
+        r.transfer(t, reused, eur=rng.randrange(10_000, 40_000) / 100)
+        t += r.minutes(5, 30)
+        r.device_event(t, "email_change", via="web", device=device, place=exit_place)
+        t += r.minutes(5, 30)
+        r.transfer(t, reused)
+        return
+    if rng.random() < 0.5:
+        t += r.minutes(1, 10)
+        r.limit_change(t, reused)
+    t += r.minutes(2, 15)
+    r.payee_add(t, reused)
+    t += r.minutes(2, 20)
+    r.transfer(t, reused, kind=rng.choice(("sepa_transfer", "instant_transfer")))
+    if rng.random() < 0.6:
+        r.transfer(t + r.minutes(5, 40), reused)
+
+
+def _a3(r: Run) -> None:
+    rng, t = r.rng, r.c.start
+    earlier = [s for s in r.v.sessions if s.t < t - HOUR]
+    if earlier:
+        stolen = earlier[-1]
+    else:
+        # The victim had no session yet: add an ordinary login a few days earlier (benign).
+        when = max(0, t - rng.randrange(1 * DAY, 3 * DAY))
+        device = r.v.phone_device
+        stolen, _ = r.b.login(rng, r.v, when, device, r.b.session_place(rng, r.v, device, when))
+    # Same app and browser string, different fingerprint, new network: a replayed cookie.
+    victim = stolen.device
+    device = Device(r.b.ids.new("fp"), victim.ua_family, victim.os, victim.mobile)
+    r._note("device_fps", device.fp)
+    place = r.hosting() if rng.random() < 0.5 else r.proxy()
+    session = Session(t, stolen.session_id, device, place)
+    r.device_event(t, "session_seen", via="app" if device.mobile else "web", session=session)
+    t += r.minutes(5, 20)
+    r.payee_add(t, session)
+    t += r.minutes(1, 10)
+    r.limit_change(t, session)
+    t += r.minutes(1, 10)
+    r.transfer(t, session)
+    if rng.random() < 0.6:
+        r.transfer(t + r.minutes(3, 20), session)
+
+
+def _a4(r: Run) -> None:
+    rng, t = r.rng, r.c.start
+    r.call(t, "phone_change")
+    t += r.minutes(10, 40)
+    r.device_event(t, "phone_change", via="support")
+    t += r.minutes(10, 60)
+    device, place = r.device(), r.proxy()
+    via = "app" if device.mobile else "web"
+    r.device_event(t, "password_reset", via=via, device=device, place=place)
+    r.device_event(t + rng.randrange(20, 120), "new_device_seen", via=via, device=device, place=place)
+    t += r.minutes(3, 10)
+    session = r.login(t, device, place, auth="password+sms")
+    t += r.minutes(5, 30)
+    r.device_event(t, "email_change", via=via, device=device, place=place)
+    t += r.minutes(3, 20)
+    r.payee_add(t, session)
+    t += r.minutes(2, 15)
+    r.transfer(t, session)
+
+
+def _a5(r: Run, slow: bool = False) -> None:
+    rng, t = r.rng, r.c.start
+
+    def gap(low: int, high: int, day: int) -> int:
+        # The slow variant spreads the steps over four days to stay under window-based rules.
+        return day * DAY + r.minutes(60, 300) if slow else r.minutes(low, high)
+
+    r.call(t, "mfa_reset")
+    t += gap(20, 120, 1)
+    r.chat(t, "mfa_reset")
+    t += r.minutes(5, 30)
+    device, place = r.device(), r.proxy()
+    r.device_event(t, "mfa_enroll", via="support", device=device, place=place)
+    r.device_event(
+        t + rng.randrange(20, 120),
+        "new_device_seen",
+        via="app" if device.mobile else "web",
+        device=device,
+        place=place,
+    )
+    t += gap(3, 12, 1)
+    session = r.login(t, device, place, auth="password+push")
+    t += gap(3, 20, 1)
+    r.payee_add(t, session)
+    t += gap(2, 15, 1)
+    r.transfer(t, session)
+    if not slow and rng.random() < 0.6:
+        r.transfer(t + r.minutes(5, 30), session)
+
+
+def _a6(r: Run) -> None:
+    rng, t = r.rng, r.c.start
+    device, place = r.device(), r.proxy()
+    prompts = rng.randint(5, 15)
+    for i in range(prompts):
+        r.login(t, device, place, result="fail_mfa", auth="password+push", prompts=i + 1)
+        t += rng.randrange(20, 60)
+    session = r.login(t, device, place, auth="password+push", prompts=prompts + 1)
+    r.device_event(
+        t + rng.randrange(5, 60),
+        "new_device_seen",
+        via="app" if device.mobile else "web",
+        device=device,
+        place=place,
+    )
+    t += r.minutes(3, 15)
+    r.payee_add(t, session)
+    t += r.minutes(2, 15)
+    r.transfer(t, session)
+    if rng.random() < 0.6:
+        r.transfer(t + r.minutes(5, 30), session)
+
+
+PLAYBOOK_RUNNERS = {
+    "A1": _a1,
+    "A2": _a2,
+    "A2-reordered": lambda r: _a2(r, reordered=True),
+    "A3": _a3,
+    "A4": _a4,
+    "A5": _a5,
+    "A5-slow": lambda r: _a5(r, slow=True),
+    "A6": _a6,
+}
+
+
+def _stuffing_device(b: Builder) -> Device:
+    return Device(b.ids.new("fp"), "HeadlessChrome", "Linux", mobile=False)
+
+
+def _stuffing(b: Builder, campaign: Campaign) -> None:
+    """Failed logins on many accounts around an A1 campaign; nobody gets in."""
+    rng, net = b.attack_rng, b.network
+    targets = campaign.stuffing_targets
+    for i in range(campaign.stuffing_events if targets else 0):
+        target = targets[i % len(targets)]
+        t = b.clamp(max(0, campaign.start + rng.randrange(-3 * HOUR, HOUR)))
+        place = net.place(net.residential[target.home_country], target.home_country)
+        _, draft = b.login(
+            rng, target, t, _stuffing_device(b), place, result="fail_password", auth="password", record=False
+        )
+        draft.campaign_id = f"{campaign.campaign_id}-stuffing"
+        draft.playbook = "A1-stuffing"
+        draft.wave = campaign.wave
+
+
+def emit(b: Builder, plan: Plan) -> None:
+    rng, ids = b.attack_rng, b.ids
+    kits = {
+        "harbor": Kit(
+            device=Device(ids.new("fp"), "BankApp-Android", "Android", mobile=True),
+            mule=ids.new("py"),
+            caller=ids.new("ph"),
+            scripts={
+                intent: rng.randrange(len(TRANSCRIPTS[intent])) for intent in ("mfa_reset", "phone_change")
+            },
+        ),
+        "static": Kit(
+            device=Device(ids.new("fp"), "Chrome", "Linux", mobile=False),
+            mule=ids.new("py"),
+            hosting=b.network.place(b.network.hosting[0], rng.choice(HOSTING_COUNTRIES)),
+        ),
+    }
+    ring_kit = Kit(device=Device(ids.new("fp"), "Chrome", "Windows", mobile=False), mule="")
+    ring_mules = [ids.new("py"), ids.new("py")]
+    for campaign in plan.campaigns:
+        PLAYBOOK_RUNNERS[campaign.playbook](Run(b, campaign, kits, ring_kit, ring_mules))
+        if campaign.stuffing_targets:
+            _stuffing(b, campaign)
+
+
+# ----- ground truth ------------------------------------------------------------------------------
+
+
+def ground_truth(
+    b: Builder,
+    plan: Plan,
+    drafts: list[Draft],
+    events: list[dict[str, Any]],
+    labels: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Campaign records, with completion events marked in ``labels``. ``drafts`` is sorted."""
+    position = {id(d): i for i, d in enumerate(drafts)}
+    threshold = b.config.attacks.completion_threshold_eur
+    delay = b.config.attacks.confirmation_delay_hours * HOUR
+    start = b.config.world.start
+    earlier: dict[str, set[str]] = {kind: set() for kind in INDICATOR_KINDS}
+    records = []
+    for wave in sorted({c.wave for c in plan.campaigns}):
+        in_wave = [c for c in plan.campaigns if c.wave == wave]
+        for campaign in in_wave:
+            ordered = sorted(campaign.drafts, key=lambda d: position[id(d)])
+            completion = _completion(ordered, campaign.indicators["payee_ids"], threshold)
+            if completion is None:
+                raise AssertionError(f"campaign {campaign.campaign_id} never completes")
+            index, kind = completion
+            labels[position[id(ordered[index])]]["is_completion_event"] = True
+            event_ids = [events[position[id(d)]]["event_id"] for d in ordered]
+            confirmed = campaign.campaign_id in plan.confirmed
+            records.append(
+                {
+                    "campaign_id": campaign.campaign_id,
+                    "playbook": campaign.playbook,
+                    "wave": campaign.wave,
+                    "crew": campaign.crew,
+                    "ring_id": RING_ID if campaign.ring else None,
+                    "victim_account_id": campaign.victim.account_id,
+                    "start_ts": events[position[id(ordered[0])]]["ts"],
+                    "end_ts": events[position[id(ordered[-1])]]["ts"],
+                    "completion": {
+                        "event_id": event_ids[index],
+                        "kind": kind,
+                        "step_idx": ordered[index].step_idx,
+                    },
+                    "analyst_confirmed": confirmed,
+                    "confirmed_at": _ts(start, ordered[-1].t + delay) if confirmed else None,
+                    "attacker_factors": list(ATTACKER_FACTORS[campaign.playbook]),
+                    "indicators": {kind: list(values) for kind, values in campaign.indicators.items()},
+                    "reused_indicators": {
+                        kind: [v for v in values if v in earlier[kind]]
+                        for kind, values in campaign.indicators.items()
+                    },
+                    "event_ids": event_ids,
+                }
+            )
+        for campaign in in_wave:
+            for kind, values in campaign.indicators.items():
+                earlier[kind].update(values)
+    return records
+
+
+def _completion(ordered: list[Draft], mules: list[str], threshold: int) -> tuple[int, str] | None:
+    credential = contact = False
+    for index, draft in enumerate(ordered):
+        payload = draft.payload
+        is_transfer = draft.channel == "transaction" and payload["type"] in TRANSFERS
+        if is_transfer and payload["payee_id"] in mules and payload["amount_eur"] >= threshold:
+            return index, "cash_out"
+        if draft.channel == "device":
+            credential = credential or payload["action"] in CREDENTIAL_ACTIONS
+            contact = contact or payload["action"] in CONTACT_ACTIONS
+            if credential and contact:
+                return index, "lockout"
+    return None
+
+
+def _ts(start: Any, seconds: int) -> str:
+    return (start + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
