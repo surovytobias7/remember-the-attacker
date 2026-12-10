@@ -125,8 +125,8 @@ class Attacks(_Strict):
     confirmed_in_wave1: int = Field(ge=0)
     confirmation_delay_hours: int = Field(ge=0)
     reuse_prob: float = Field(ge=0, le=1)
-    stuffing_accounts: int = Field(ge=0)
-    stuffing_events: int = Field(ge=0)
+    stuffing_accounts_per_campaign: int = Field(ge=0)
+    stuffing_events_per_campaign: int = Field(ge=0)
     waves: tuple[Wave, ...]
 
     @model_validator(mode="after")

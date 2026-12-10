@@ -15,7 +15,7 @@ from rta.world.config import WorldConfig, load_config
 from rta.world.oracle import rule_scores
 from rta.world.transcripts import TRANSCRIPTS
 
-# Only the tuning seeds are generated here: the reported seeds 2-6 stay unseen until the tuning
+# Only the tuning seeds are generated here: the reported seeds 2-21 stay unseen until the tuning
 # freeze commit.
 SEEDS = (0, 1)
 
@@ -23,8 +23,8 @@ SEEDS = (0, 1)
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "e60cb938467bafbedf6b6c5e4089dd9e4c68b45b8c08536f81aee148fa064bce",
-    1: "33ed677a6f466243362d8e5dfe77492e08bbd24ab3b286b6732136d01f4b3602",
+    0: "d8876a3fe82871e8c5558bf9f698f6b663677ba5a2dbfea0848babb4dfe1c833",
+    1: "7f7c2c1177c68ccd808a794909f5817ccce62a8465f3c2d49b8ad4f4fa815143",
 }
 
 ENVELOPE = (
@@ -324,13 +324,16 @@ def test_genuine_traffic_does_not_depend_on_the_attacks(seed: int) -> None:
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_nothing_before_wave_2_depends_on_its_plan(seed: int) -> None:
+@pytest.mark.parametrize("dropped", range(len(load_config().attacks.waves[1].campaigns)))
+def test_nothing_before_wave_2_depends_on_its_plan(seed: int, dropped: int) -> None:
     """Everything a detector or the calibration sees before wave 2 (attack events, stuffing,
-    failed-login counts, rule scores, the confirmed wave-1 campaigns) is the same when wave 2
-    changes."""
+    failed-login counts, rule scores, the confirmed wave-1 campaigns) is the same when any one
+    wave-2 campaign is removed, whatever its playbook (the fifth review found that removing the
+    wave-2 A1 doubled wave-1 stuffing)."""
     config = load_config()
     data = config.model_dump()
-    data["attacks"]["waves"][1]["campaigns"] = data["attacks"]["waves"][1]["campaigns"][1:]
+    wave_2 = data["attacks"]["waves"][1]
+    wave_2["campaigns"] = tuple(c for i, c in enumerate(wave_2["campaigns"]) if i != dropped)
     base, other = world(seed), generate(seed, WorldConfig.model_validate(data))
     boundary = (config.world.start + timedelta(days=config.attacks.waves[1].days[0])).strftime(
         "%Y-%m-%dT%H:%M:%SZ"
@@ -362,8 +365,8 @@ def _epoch(ts: str) -> float:
 
 
 def test_attack_joins_have_genuine_counterparts() -> None:
-    """Simple joins over events that once matched attacks only (fourth review of PR #12). Each
-    must also match genuine activity on the tuning seeds."""
+    """Simple joins over events that once matched attacks only (fourth and fifth reviews of
+    PR #12). Each must also match genuine activity on the tuning seeds."""
     found: Counter[str] = Counter()
     for seed in SEEDS:
         w = world(seed)
@@ -371,16 +374,23 @@ def test_attack_joins_have_genuine_counterparts() -> None:
         opened: dict[str, tuple[float, str]] = {}
         resumed_on_new_device: set[str] = set()
         denied: dict[tuple[str, str | None], list[float]] = {}
+        recent: dict[str, list[dict]] = {}  # account -> its genuine events, oldest first
+        added_in: dict[tuple[str, str], str] = {}  # (account, payee) -> session it was added in
+        paid: dict[tuple[str, str, str], list[float]] = {}
         for event, label in zip(w.events, w.labels, strict=True):
             if label["is_attack"]:
                 continue
             a, p, t = accounts[event["account_id"]], event["payload"], _epoch(event["ts"])
+            history = recent.setdefault(event["account_id"], [])
+            last_hour = [e for e in history if t - _epoch(e["ts"]) <= 3600]
             if (
                 event["asn_type"] == "residential"
                 and event["geo_country"] == a["home_country"]
                 and event["geo_city"] != a["home_city"]
             ):
                 found["residential exit elsewhere in the home country"] += 1
+                if event["event_type"] == "mfa_enroll" and p["initiated_via"] == "support":
+                    found["help-desk enrolment on a residential exit elsewhere in the country"] += 1
             if event["channel"] == "login":
                 if p["result"] == "success" and p["auth_method"] != "session_cookie":
                     opened.setdefault(event["session_id"], (t, event["device_fp"]))
@@ -394,16 +404,88 @@ def test_attack_joins_have_genuine_counterparts() -> None:
                 fails = denied.get((event["account_id"], event["device_fp"]), [])
                 if any(0 <= t - f <= 3600 for f in fails):
                     found["payee added within an hour of a denied push"] += 1
+                if any(
+                    e["event_type"] == "mfa_enroll" and e["device_fp"] == event["device_fp"]
+                    for e in last_hour
+                ):
+                    found["payee added within an hour of an enrolment on the same device"] += 1
+                if any(e["event_type"] == "email_change" for e in last_hour):
+                    found["payee added within an hour of an email change"] += 1
+                if any(
+                    e["event_type"] == "card_purchase"
+                    and e["payload"]["merchant_category"] == "online_retail"
+                    and e["payload"]["amount_eur"] < 5
+                    for e in last_hour
+                ):
+                    found["payee added within an hour of an online card purchase under 5 euros"] += 1
+                added_in[(event["account_id"], p["payee_id"])] = event["session_id"]
+            elif event["event_type"] in ("sepa_transfer", "instant_transfer"):
+                if added_in.get((event["account_id"], p["payee_id"])) == event["session_id"]:
+                    key = (event["account_id"], p["payee_id"], event["session_id"])
+                    if any(t - x <= 3600 for x in paid.get(key, [])):
+                        found["second payment within an hour to a payee added in the session"] += 1
+                    paid.setdefault(key, []).append(t)
             elif event["event_type"] == "session_seen" and event["session_id"] in opened:
                 start, fp = opened[event["session_id"]]
                 if event["device_fp"] != fp and t - start > 6 * 3600:
                     found["fingerprint change in a session older than six hours"] += 1
+            history.append(event)
     assert set(found) == {
         "residential exit elsewhere in the home country",
+        "help-desk enrolment on a residential exit elsewhere in the country",
         "payee added after a cookie resume on a new device",
         "payee added within an hour of a denied push",
+        "payee added within an hour of an enrolment on the same device",
+        "payee added within an hour of an email change",
+        "payee added within an hour of an online card purchase under 5 euros",
+        "second payment within an hour to a payee added in the session",
         "fingerprint change in a session older than six hours",
     }, found
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> None:
+    """After an attacker changes a victim's number or password, the victim's own fresh logins
+    fail, the victim calls support, and no genuine session activity follows (fifth review)."""
+    w = world(seed)
+    labels = {label["event_id"]: label for label in w.labels}
+    checked = 0
+    for campaign in w.campaigns:
+        taken = [
+            e
+            for e in w.events
+            if e["event_id"] in campaign["event_ids"]
+            and e["event_type"] in ("phone_change", "password_reset", "password_change")
+        ]
+        if not taken:
+            continue
+        since = min(e["ts"] for e in taken)
+        own = [
+            e
+            for e in w.events
+            if e["account_id"] == campaign["victim_account_id"]
+            and e["ts"] > since
+            and not labels[e["event_id"]]["is_attack"]
+        ]
+        fresh = [
+            e for e in own if e["channel"] == "login" and e["payload"]["auth_method"] != "session_cookie"
+        ]
+        assert all(e["payload"]["result"] != "success" for e in fresh), campaign["campaign_id"]
+        resets = [e["ts"] for e in taken if e["event_type"] != "phone_change"]
+        if resets:  # a password reset ends every open session
+            assert not [
+                e
+                for e in own
+                if e["ts"] > min(resets) and e["payload"].get("auth_method") == "session_cookie"
+            ]
+        if fresh:
+            calls = [
+                e for e in own if e["channel"] == "support" and e["payload"]["intent"] == "account_access"
+            ]
+            assert calls, campaign["campaign_id"]
+            assert not [e for e in own if e["session_id"] is not None and e["ts"] > calls[0]["ts"]]
+        checked += 1
+    assert checked > 0
 
 
 @pytest.mark.parametrize("seed", SEEDS)

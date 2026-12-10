@@ -191,9 +191,10 @@ confirmed_in_wave1 = 3
 confirmation_delay_hours = 24
 # Chance that a wave-2 campaign reuses each piece of its crew's wave-1 infrastructure.
 reuse_prob = 0.5
-# Credential stuffing noise: failed logins on non-victim accounts during A1 campaigns.
-stuffing_accounts = 40
-stuffing_events = 120
+# Credential stuffing noise: failed logins on non-victim accounts, per A1 campaign. Fixed per
+# campaign, so the stuffing of one wave never depends on how many A1 campaigns later waves run.
+stuffing_accounts_per_campaign = 20
+stuffing_events_per_campaign = 60
 
 # Crews: "harbor" runs social engineering (A4, A5), "static" runs credential attacks (A1, A2),
 # "nova" runs the held-out wave 3 with fresh infrastructure. Ring campaigns cash out to the

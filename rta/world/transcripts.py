@@ -98,6 +98,26 @@ TRANSCRIPTS: dict[str, tuple[tuple[str, ...], ...]] = {
             "Asks for an urgent update.",
         ),
     ),
+    # Genuine customers who cannot get in: a forgotten password, codes that do not arrive. Also
+    # what a takeover victim says when the attacker has changed their password or number.
+    "account_access": (
+        (
+            "Customer cannot log in; the password is no longer accepted.",
+            "Agent verifies identity and explains the reset steps.",
+        ),
+        (
+            "Customer says the SMS codes stopped arriving.",
+            "Agent checks the registered number.",
+        ),
+        (
+            "Caller is locked out of online banking after several attempts.",
+            "Agent books a callback from the security team.",
+        ),
+        (
+            "Customer's phone shows no signal and the app will not let them in.",
+            "Agent asks when it started and checks the account.",
+        ),
+    ),
     "general": (
         (
             "Customer asks how to download a statement for a mortgage application.",
@@ -123,4 +143,4 @@ TRANSCRIPTS: dict[str, tuple[tuple[str, ...], ...]] = {
 }
 
 SENSITIVE_INTENTS = ("mfa_reset", "phone_change", "email_change")
-ROUTINE_INTENTS = ("card_issue", "dispute", "general")
+ROUTINE_INTENTS = ("card_issue", "dispute", "general", "account_access")

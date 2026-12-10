@@ -157,6 +157,9 @@ def _signals(event: dict[str, Any], a: _Account, t: int) -> list[str]:
                 a.devices.add(fp)
         elif action in CONTACT_ACTIONS:
             signals.append("contact_change")
+            if action == "phone_change":
+                # Later calls are checked against the number registered now, not on day 0.
+                a.phone = payload["new_value_hash"]
     elif channel == "transaction":
         kind = payload["type"]
         if kind == "payee_add":

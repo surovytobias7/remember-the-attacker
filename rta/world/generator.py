@@ -37,11 +37,11 @@ from rta.world.transcripts import ROUTINE_INTENTS, SENSITIVE_INTENTS, TRANSCRIPT
 
 GENERATOR_VERSION = "world-v0"
 
-# Seeds 0 and 1 are for tuning. Seeds 2-6 are the reported seeds: they must not be generated,
-# examined or used for tuning before the tuning freeze commit (research report, evaluation
-# section), so the generator refuses them until that commit unlocks them.
+# Seeds 0 and 1 are for tuning. Seeds 2-21 are the reported seeds: they must not be generated,
+# examined or used for tuning before the tuning freeze commit (docs/evaluation-protocol.md), so
+# the generator refuses them until that commit unlocks them.
 TUNING_SEEDS = (0, 1)
-REPORTED_SEEDS = tuple(range(2, 7))
+REPORTED_SEEDS = tuple(range(2, 22))
 
 DAY = 86_400
 HOUR = 3_600
@@ -70,7 +70,7 @@ def check_seed(seed: int) -> None:
         raise SeedNotAllowedError("seeds are non-negative integers")
     if seed in REPORTED_SEEDS:
         raise SeedNotAllowedError(
-            f"seed {seed} is a reported seed (2-6); it may only be generated after the tuning "
+            f"seed {seed} is a reported seed (2-21); it may only be generated after the tuning "
             "freeze commit. Use the tuning seeds 0 and 1."
         )
 
@@ -397,12 +397,15 @@ def pick_payee(rng: random.Random, c: Customer, t: int) -> str:
     return rng.choice([p for p in c.payees if c.payee_since.get(p, 0) < t])
 
 
-def residential_exit(b: Builder, rng: random.Random, customer: Customer) -> Place:
+def residential_exit(
+    b: Builder, rng: random.Random, customer: Customer, *, home_city: bool | None = None
+) -> Place:
     """A fresh address on the home country's residential ISP; in the customer's own city 60% of
-    the time, elsewhere in the country otherwise."""
+    the time, elsewhere in the country otherwise. ``home_city`` fixes the choice."""
     net = b.network
     place = net.place(net.residential[customer.home_country], customer.home_country)
-    return replace(place, city=customer.home_city) if rng.random() < 0.6 else place
+    in_city = rng.random() < 0.6 if home_city is None else home_city
+    return replace(place, city=customer.home_city) if in_city else place
 
 
 def mfa_auth(mfa: str) -> str:
@@ -656,7 +659,8 @@ def choose_lookalikes(b: Builder) -> list[Episode]:
     """Who gets which benign episode shaped like part of an attack, and on which day.
 
     Chosen before the attack plan, which then avoids these customers: every campaign keeps one
-    clear story, and genuine traffic never depends on whom the attackers pick.
+    clear story, and the genuine traffic of customers who are never victims does not depend on
+    whom the attackers pick (a victim's own traffic reacts to the attack: attacks._victim_reacts).
     """
     rng = b.lookalike_rng
     pool = list(b.customers)
@@ -764,15 +768,17 @@ def _later_resume(
             _pay_new_payee(b, rng, c, t + rng.randrange(2, 20) * MINUTE, resumed, name)
 
 
-def _pay_new_payee(b: Builder, rng: random.Random, c: Customer, t: int, session: Session, name: str) -> int:
-    """A genuine new payee added in ``session`` at ``t``, usually paid straight away. Returns the
-    time of the last event."""
+def _pay_new_payee(
+    b: Builder, rng: random.Random, c: Customer, t: int, session: Session, name: str, *, pay: bool = False
+) -> int:
+    """A genuine new payee added in ``session`` at ``t``, usually paid straight away (always if
+    ``pay``). Returns the time of the last event."""
     payee = b.ids.new("py")
     add_payee(c, payee, t)
     b.transaction(
         t, c, "payee_add", amount_eur=None, payee_id=payee, payee_is_new=True, session=session, lookalike=name
     )
-    if rng.random() < 0.7:
+    if pay or rng.random() < 0.7:
         t += rng.randrange(2, 20) * MINUTE
         b.transaction(
             t,
@@ -919,6 +925,20 @@ def _forgotten_password(b: Builder, rng: random.Random, c: Customer, day: int, i
 def _new_legit_payee(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "new_legit_payee"
     t = b.active_time(rng, c, day)
+    if index == 0 or rng.random() < 0.2:
+        # A small online purchase first (an app, a parking ticket), then a payee: the same
+        # sequence as a card test before an account takeover.
+        small = b.transaction(
+            t,
+            c,
+            "card_purchase",
+            amount_eur=rng.randrange(100, 500) / 100,
+            merchant="online_retail",
+            country=c.home_country,
+            lookalike=name,
+        )
+        small.geo_override = (c.home_country, c.home_city)
+        t += rng.randrange(5, 40) * MINUTE
     device = c.devices[-1] if c.hosting_vpn else rng.choice(c.devices)  # VPN users bank on the laptop
     s = _session_login(b, rng, c, t, device, name)
     payee = b.ids.new("py")
@@ -927,15 +947,19 @@ def _new_legit_payee(b: Builder, rng: random.Random, c: Customer, day: int, inde
     b.transaction(
         t, c, "payee_add", amount_eur=None, payee_id=payee, payee_is_new=True, session=s, lookalike=name
     )
-    b.transaction(
-        t + rng.randrange(1, 20) * MINUTE,
-        c,
-        rng.choice(("sepa_transfer", "instant_transfer")),
-        amount_eur=amount(rng, 1100, low=600),
-        payee_id=payee,
-        session=s,
-        lookalike=name,
-    )
+    # Usually one payment; sometimes a deposit and then the rest (the first two episodes split).
+    parts = 2 if index == 1 or rng.random() < 0.25 else 1
+    for _ in range(parts):
+        t += rng.randrange(1, 20) * MINUTE
+        b.transaction(
+            t,
+            c,
+            rng.choice(("sepa_transfer", "instant_transfer")),
+            amount_eur=amount(rng, 1100 // parts, low=600 // parts),
+            payee_id=payee,
+            session=s,
+            lookalike=name,
+        )
 
 
 def _salary_burst(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
@@ -973,9 +997,14 @@ def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int, i
         t += rng.randrange(20, 120) * MINUTE
         b.support(rng, t, c, "mfa_reset", medium="chat", kba_passed=None, caller=None, lookalike=name)
     device = new_device(rng, b.ids, mobile=True)
-    # Mobile data or home wifi; the first two episodes cover one each.
-    on_mobile = index == 0 or (index > 1 and rng.random() < 0.5)
-    place = b.mobile_place(c) if on_mobile else c.home
+    # Mobile data, home wifi, or the wifi of family elsewhere in the country (the customer is
+    # visiting when the phone breaks); the first three episodes cover one each.
+    if index == 2 or (index > 2 and rng.random() < 0.2):
+        place = residential_exit(b, rng, c, home_city=False if index == 2 else None)
+    elif index == 0 or (index > 2 and rng.random() < 0.5):
+        place = b.mobile_place(c)
+    else:
+        place = c.home
     t += rng.randrange(15, 90) * MINUTE
     b.device_event(t, c, "mfa_enroll", via="support", device=device, place=place, lookalike=name)
     b.device_event(
@@ -988,9 +1017,13 @@ def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int, i
         lookalike=name,
     )
     t += rng.randrange(3, 12) * MINUTE
-    b.login(rng, c, t, device, place, auth="password+push", lookalike=name)
+    session, _ = b.login(rng, c, t, device, place, auth="password+push", lookalike=name)
     c.devices.append(device)
-    if rng.random() < 0.3:
+    # Back in, the customer does what they called about: often paying someone new. The first
+    # episode does so straight away, on the newly enrolled phone.
+    if index == 0 or rng.random() < 0.2:
+        _pay_new_payee(b, rng, c, t + rng.randrange(3, 40) * MINUTE, session, name, pay=True)
+    elif rng.random() < 0.3:
         _later_payee(b, rng, c, t, device, name)
 
 
@@ -1097,15 +1130,13 @@ def _contact_update(b: Builder, rng: random.Random, c: Customer, day: int, index
             device = rng.choice(c.devices)
             session = _session_login(b, rng, c, t, device, name)
         place = session.place
+        t += rng.randrange(60, 600)
         b.device_event(
-            t + rng.randrange(60, 600),
-            c,
-            action,
-            via="app" if device.mobile else "web",
-            device=device,
-            place=place,
-            lookalike=name,
+            t, c, action, via="app" if device.mobile else "web", device=device, place=place, lookalike=name
         )
+        # Moving house: a new email and a new landlord in one sitting (always in the first episode).
+        if index == 0 or rng.random() < 0.2:
+            _pay_new_payee(b, rng, c, t + rng.randrange(3, 40) * MINUTE, session, name, pay=True)
     else:
         medium = rng.choice(("phone", "chat", "email"))
         b.support(

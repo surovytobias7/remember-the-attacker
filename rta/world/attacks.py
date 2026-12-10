@@ -167,14 +167,11 @@ def plan(b: Builder, avoid: set[str] | frozenset[str] = frozenset()) -> Plan:
         # Stuffing bots spray a bought credential list: any account not yet taken over may be on
         # it, including one a later wave targets (a realistic precursor, not a plan leak).
         stuffing_rng = random.Random(f"rta-world:{b.seed}:stuffing:wave-{wave.wave}")
-        stuffed = [c for c in wave_campaigns if c.playbook == "A1"]
-        total = sum(1 for w in attacks.waves for spec in w.campaigns if spec.playbook == "A1")
-        for campaign in stuffed:
-            index = sum(1 for c in campaigns if c.playbook == "A1") + stuffed.index(campaign)
-            share = _split(attacks.stuffing_accounts, total, index)
+        for campaign in (c for c in wave_campaigns if c.playbook == "A1"):
             others = [c for c in b.customers if c.account_id not in used]
+            share = attacks.stuffing_accounts_per_campaign
             campaign.stuffing_targets = stuffing_rng.sample(others, min(share, len(others)))
-            campaign.stuffing_events = _split(attacks.stuffing_events, total, index)
+            campaign.stuffing_events = attacks.stuffing_events_per_campaign
         campaigns.extend(wave_campaigns)
 
     wave1 = [c.campaign_id for c in campaigns if c.wave == 1]
@@ -186,10 +183,6 @@ def plan(b: Builder, avoid: set[str] | frozenset[str] = frozenset()) -> Plan:
 def wave_start(b: Builder, wave: int) -> int:
     """The first second of ``wave``."""
     return next(w.days[0] for w in b.config.attacks.waves if w.wave == wave) * DAY
-
-
-def _split(total: int, parts: int, index: int) -> int:
-    return total // parts + (1 if index < total % parts else 0)
 
 
 # ----- emitting ----------------------------------------------------------------------------------
@@ -617,6 +610,75 @@ def emit(b: Builder, plan: Plan) -> None:
         PLAYBOOK_RUNNERS[campaign.playbook](Run(b, campaign, kits, ring_kit, ring_mules))
         if campaign.stuffing_targets:
             _stuffing(b, campaign)
+        _victim_reacts(b, campaign)
+
+
+def _victim_reacts(b: Builder, campaign: Campaign) -> None:
+    """The victim's own activity once the attacker has changed their phone number or password.
+
+    The victim's genuine traffic was built before the attack. After a SIM swap the SMS codes go to
+    the attacker, and after a password reset the old password fails and open sessions end. So
+    from then on the victim's fresh logins fail, and their sessions and what happens in them are
+    gone. The victim calls support after the first failure (from their own, now unregistered
+    number), and the bank freezes online banking: no session activity follows. Card purchases,
+    which need no login, go on. Only a takeover victim's own events change; nobody else's do.
+    """
+    changed: dict[str, int] = {}
+    old_phone: str | None = None
+    for draft in campaign.drafts:
+        action = draft.payload.get("action") if draft.channel == "device" else None
+        if action == "phone_change" and "phone" not in changed:
+            changed["phone"] = draft.t
+            old_phone = draft.payload["old_value_hash"]
+        elif action in ("password_reset", "password_change") and "password" not in changed:
+            changed["password"] = draft.t
+    if not changed:
+        return
+    phone_at, password_at = changed.get("phone", b.end), changed.get("password", b.end)
+    victim = campaign.victim
+    own = sorted(
+        (
+            d
+            for d in b.drafts
+            if d.account_id == victim.account_id and d.campaign_id is None and d.t > min(changed.values())
+        ),
+        key=lambda d: (d.t, d.tiebreak),
+    )
+    rng = random.Random(f"rta-world:{b.seed}:victim:{campaign.campaign_id}")
+    dead: set[str] = set()  # sessions that failed to open or were ended by the password reset
+    frozen_at: int | None = None
+    dropped: set[int] = set()
+    for d in own:
+        if d.session_id is None:
+            continue  # card purchases and support contacts need no login
+        if frozen_at is not None and d.t >= frozen_at:
+            dropped.add(id(d))
+            continue
+        fresh_login = d.channel == "login" and d.payload["auth_method"] != "session_cookie"
+        if fresh_login and d.payload["result"] == "success":
+            if d.t > password_at:
+                d.payload["result"], d.payload["mfa_prompts_count"] = "fail_password", 0
+            elif d.t > phone_at and d.payload["auth_method"] == "password+sms":
+                d.payload["result"] = "fail_mfa"  # the code went to the attacker's SIM
+            else:
+                continue
+            dead.add(d.session_id)
+            if frozen_at is None:
+                frozen_at = d.t + rng.randrange(10, 60) * MINUTE
+                b.support(
+                    rng,
+                    frozen_at,
+                    victim,
+                    "account_access",
+                    medium="phone",
+                    kba_passed=True,
+                    caller=old_phone or victim.phone,
+                )
+        elif d.session_id in dead or (d.t > password_at and not fresh_login):
+            dropped.add(id(d))
+            dead.add(d.session_id)
+    if dropped:
+        b.drafts = [d for d in b.drafts if id(d) not in dropped]
 
 
 # ----- ground truth ------------------------------------------------------------------------------
