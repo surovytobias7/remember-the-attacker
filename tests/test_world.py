@@ -23,8 +23,8 @@ SEEDS = (0, 1)
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "d8876a3fe82871e8c5558bf9f698f6b663677ba5a2dbfea0848babb4dfe1c833",
-    1: "7f7c2c1177c68ccd808a794909f5817ccce62a8465f3c2d49b8ad4f4fa815143",
+    0: "0a94f791ba03313a0e7706ffe7a52f066038777be6235270090803ff45ee0b3f",
+    1: "be4555bf53c1c152b710aa9cffabd9a6a5fd1badb962824fd69357917ee82cac",
 }
 
 ENVELOPE = (
@@ -323,7 +323,9 @@ def test_genuine_traffic_does_not_depend_on_the_attacks(seed: int) -> None:
     assert _benign_view(other, victims, wave_2) == _benign_view(base, victims, wave_2)
 
 
-@pytest.mark.parametrize("seed", SEEDS)
+# 121: a development seed where removing the wave-2 A1 once changed which customers got look-alike
+# episodes (the second-factor reserve counted later campaigns).
+@pytest.mark.parametrize("seed", [*SEEDS, 121])
 @pytest.mark.parametrize("dropped", range(len(load_config().attacks.waves[1].campaigns)))
 def test_nothing_before_wave_2_depends_on_its_plan(seed: int, dropped: int) -> None:
     """Everything a detector or the calibration sees before wave 2 (attack events, stuffing,
@@ -418,6 +420,15 @@ def test_attack_joins_have_genuine_counterparts() -> None:
                     for e in last_hour
                 ):
                     found["payee added within an hour of an online card purchase under 5 euros"] += 1
+                session_start = opened.get(event["session_id"], (None,))[0]
+                if session_start is not None and any(
+                    e["event_type"] == "card_purchase"
+                    and e["payload"]["merchant_category"] == "online_retail"
+                    and e["payload"]["amount_eur"] < 5
+                    and _epoch(e["ts"]) >= session_start
+                    for e in last_hour
+                ):
+                    found["payee added after an online card purchase under 5 euros in the open session"] += 1
                 added_in[(event["account_id"], p["payee_id"])] = event["session_id"]
             elif event["event_type"] in ("sepa_transfer", "instant_transfer"):
                 if added_in.get((event["account_id"], p["payee_id"])) == event["session_id"]:
@@ -438,15 +449,18 @@ def test_attack_joins_have_genuine_counterparts() -> None:
         "payee added within an hour of an enrolment on the same device",
         "payee added within an hour of an email change",
         "payee added within an hour of an online card purchase under 5 euros",
+        "payee added after an online card purchase under 5 euros in the open session",
         "second payment within an hour to a payee added in the session",
         "fingerprint change in a session older than six hours",
     }, found
 
 
-@pytest.mark.parametrize("seed", SEEDS)
+# 209: a development seed where the attacker once went on after the freeze.
+@pytest.mark.parametrize("seed", [*SEEDS, 209])
 def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> None:
     """After an attacker changes a victim's number or password, the victim's own fresh logins
-    fail, the victim calls support, and no genuine session activity follows (fifth review)."""
+    fail, the victim calls support, and once the bank freezes online banking no session activity
+    follows (fifth and sixth review)."""
     w = world(seed)
     labels = {label["event_id"]: label for label in w.labels}
     checked = 0
@@ -483,7 +497,21 @@ def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> N
                 e for e in own if e["channel"] == "support" and e["payload"]["intent"] == "account_access"
             ]
             assert calls, campaign["campaign_id"]
-            assert not [e for e in own if e["session_id"] is not None and e["ts"] > calls[0]["ts"]]
+            # The freeze follows the call and the attacker's last step; from then on nobody's
+            # session activity follows on the account (sixth review: the attacker went on after it).
+            frozen = campaign["online_banking_frozen_at"]
+            assert frozen is not None
+            assert frozen > calls[0]["ts"]
+            assert frozen > max(e["ts"] for e in w.events if e["event_id"] in campaign["event_ids"])
+            assert not [
+                e
+                for e in w.events
+                if e["account_id"] == campaign["victim_account_id"]
+                and e["session_id"] is not None
+                and e["ts"] >= frozen
+            ], campaign["campaign_id"]
+        else:
+            assert campaign["online_banking_frozen_at"] is None
         checked += 1
     assert checked > 0
 
@@ -583,3 +611,28 @@ def test_write_world_matches_the_manifest(tmp_path: Path) -> None:
     for name, expected in w.manifest["sha256"].items():
         assert hashlib.sha256((tmp_path / "seed-0" / name).read_bytes()).hexdigest() == expected
     assert b"\r\n" not in (tmp_path / "seed-0" / "events.jsonl").read_bytes()
+
+
+def test_a_reserve_smaller_than_the_campaigns_need_is_refused() -> None:
+    data = load_config().model_dump()
+    data["attacks"]["victim_reserve"] = {"none": 1, "sms": 2, "push": 1}  # two A1 campaigns need two
+    with pytest.raises(ValueError, match="victim_reserve keeps 1 customers with second factor 'none'"):
+        generate(0, WorldConfig.model_validate(data))
+
+
+@pytest.mark.parametrize("seed", [*SEEDS, *range(100, 120)])  # 100-119: development seeds
+def test_every_world_has_an_out_of_town_help_desk_enrolment(seed: int) -> None:
+    """The third help-desk episode enrols the new phone on a residential address in another city of
+    the home country, in every world (sixth review: it sometimes landed in the home city)."""
+    w = world(seed)
+    accounts = {a["account_id"]: a for a in w.accounts}
+    labels = {label["event_id"]: label for label in w.labels}
+    assert any(
+        e["event_type"] == "mfa_enroll"
+        and e["payload"]["initiated_via"] == "support"
+        and labels[e["event_id"]]["benign_lookalike_type"] == "helpdesk_mfa_reset"
+        and e["asn_type"] == "residential"
+        and e["geo_country"] == accounts[e["account_id"]]["home_country"]
+        and e["geo_city"] != accounts[e["account_id"]]["home_city"]
+        for e in w.events
+    )

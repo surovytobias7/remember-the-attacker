@@ -127,6 +127,7 @@ class Attacks(_Strict):
     reuse_prob: float = Field(ge=0, le=1)
     stuffing_accounts_per_campaign: int = Field(ge=0)
     stuffing_events_per_campaign: int = Field(ge=0)
+    victim_reserve: dict[Literal["none", "sms", "push", "passkey"], int] = Field(default_factory=dict)
     waves: tuple[Wave, ...]
 
     @model_validator(mode="after")
@@ -139,6 +140,8 @@ class Attacks(_Strict):
             raise ValueError("cannot confirm more wave-1 campaigns than there are")
         if any(spec.crew == "nova" for wave in self.waves[:2] for spec in wave.campaigns):
             raise ValueError("crew 'nova' is reserved for the held-out wave 3")
+        if any(count < 0 for count in self.victim_reserve.values()):
+            raise ValueError("victim_reserve counts must be non-negative")
         return self
 
 

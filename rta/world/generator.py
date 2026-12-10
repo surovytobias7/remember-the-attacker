@@ -401,11 +401,16 @@ def residential_exit(
     b: Builder, rng: random.Random, customer: Customer, *, home_city: bool | None = None
 ) -> Place:
     """A fresh address on the home country's residential ISP; in the customer's own city 60% of
-    the time, elsewhere in the country otherwise. ``home_city`` fixes the choice."""
+    the time, in another city of the country otherwise. ``home_city`` fixes the choice."""
     net = b.network
     place = net.place(net.residential[customer.home_country], customer.home_country)
     in_city = rng.random() < 0.6 if home_city is None else home_city
-    return replace(place, city=customer.home_city) if in_city else place
+    if in_city:
+        return replace(place, city=customer.home_city)
+    if place.city == customer.home_city:  # the network drew the home city: pick another one
+        others = [city for city in CITIES[customer.home_country] if city != customer.home_city]
+        return replace(place, city=rng.choice(others))
+    return place
 
 
 def mfa_auth(mfa: str) -> str:
@@ -682,7 +687,13 @@ def choose_lookalikes(b: Builder) -> list[Episode]:
     # Keep enough customers of each second-factor kind that some playbook needs exclusively
     # (password-only for stuffing, SMS for SIM swap, push for MFA fatigue): a look-alike episode
     # takes one of them only when it needs that kind itself.
-    reserve = _victims_needed(b)
+    reserve = dict(b.config.attacks.victim_reserve)
+    for kind, needed in _victims_needed(b).items():
+        if needed > reserve.get(kind, 0):
+            raise ValueError(
+                f"attacks.victim_reserve keeps {reserve.get(kind, 0)} customers with second factor "
+                f"'{kind}', but {needed} campaigns can only target such customers"
+            )
     left = {kind: sum(1 for c in pool if c.mfa == kind) for kind in reserve}
 
     def spare(candidates: list[Customer]) -> list[Customer]:
@@ -925,9 +936,13 @@ def _forgotten_password(b: Builder, rng: random.Random, c: Customer, day: int, i
 def _new_legit_payee(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "new_legit_payee"
     t = b.active_time(rng, c, day)
-    if index == 0 or rng.random() < 0.2:
-        # A small online purchase first (an app, a parking ticket), then a payee: the same
-        # sequence as a card test before an account takeover.
+    # A small online purchase (an app, a parking ticket), then a payee: the same sequence as a card
+    # test before an account takeover. Sometimes the purchase comes before the banking session;
+    # sometimes, as in a takeover, while the session is already open (always in the first episode).
+    purchase = index == 0 or rng.random() < 0.2
+    in_session = purchase and (index == 0 or rng.random() < 0.5)
+
+    def small_purchase() -> None:
         small = b.transaction(
             t,
             c,
@@ -938,9 +953,15 @@ def _new_legit_payee(b: Builder, rng: random.Random, c: Customer, day: int, inde
             lookalike=name,
         )
         small.geo_override = (c.home_country, c.home_city)
+
+    if purchase and not in_session:
+        small_purchase()
         t += rng.randrange(5, 40) * MINUTE
     device = c.devices[-1] if c.hosting_vpn else rng.choice(c.devices)  # VPN users bank on the laptop
     s = _session_login(b, rng, c, t, device, name)
+    if in_session:
+        t += rng.randrange(1, 8) * MINUTE
+        small_purchase()
     payee = b.ids.new("py")
     t += rng.randrange(2, 10) * MINUTE
     add_payee(c, payee, t)
@@ -1115,6 +1136,13 @@ def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int, index
 def _contact_update(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     """A genuine change of email or phone: self-service in the app, or through support."""
     name = "contact_update"
+    if index == 3:
+        # The fourth: a new phone number through support, called in after work (SIM-swap calls
+        # come at any hour, genuine ones too).
+        t = day * DAY + rng.randrange(18 * HOUR, 21 * HOUR)
+        b.support(rng, t, c, "phone_change", medium="phone", kba_passed=True, caller=c.phone, lookalike=name)
+        b.device_event(t + rng.randrange(5, 90) * MINUTE, c, "phone_change", via="support", lookalike=name)
+        return
     action = "email_change" if index < 3 or rng.random() < 0.6 else "phone_change"
     t = b.active_time(rng, c, day)
     if index < 3 or rng.random() < 0.6:

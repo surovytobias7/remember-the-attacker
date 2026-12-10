@@ -195,6 +195,10 @@ reuse_prob = 0.5
 # campaign, so the stuffing of one wave never depends on how many A1 campaigns later waves run.
 stuffing_accounts_per_campaign = 20
 stuffing_events_per_campaign = 60
+# Customers kept free for playbooks that need one second-factor kind (A1 password-only, A4 SMS,
+# A6 push): look-alike episodes take them only when they need that kind themselves. A fixed number,
+# not the count of such campaigns, so whom the look-alikes pick never depends on later waves.
+victim_reserve = { none = 2, sms = 2, push = 1 }
 
 # Crews: "harbor" runs social engineering (A4, A5), "static" runs credential attacks (A1, A2),
 # "nova" runs the held-out wave 3 with fresh infrastructure. Ring campaigns cash out to the

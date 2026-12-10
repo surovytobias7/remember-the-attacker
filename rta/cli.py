@@ -177,8 +177,9 @@ def _world_oracle(args: argparse.Namespace) -> int:
     else:
         row = next(r for r in rows if r["fp_budget"] == match)
         print(
-            f"On the sweep, rules first catch {target} wave-2 campaigns early (the oracle's count at "
-            f"{_pct(args.fp_budget)}) at a {_pct(match)} calibration budget, where they actually flag "
+            f"On the sweep, rules first reach the oracle's {target} wave-2 campaigns caught early (at "
+            f"{_pct(args.fp_budget)}) at a {_pct(match)} calibration budget, where they catch "
+            f"{row['rules_caught_before']} and actually flag "
             f"{_share(row['rules_fp_customers'], row['cohort'])} of the benign cohort."
         )
     if args.json:

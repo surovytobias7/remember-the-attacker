@@ -97,6 +97,7 @@ class Campaign:
     drafts: list[Draft] = field(default_factory=list)
     indicators: dict[str, list[str]] = field(default_factory=lambda: {kind: [] for kind in INDICATOR_KINDS})
     step: int = 0
+    frozen_at: int | None = None  # when the bank froze the victim's online banking, if it did
 
 
 @dataclass
@@ -620,8 +621,11 @@ def _victim_reacts(b: Builder, campaign: Campaign) -> None:
     the attacker, and after a password reset the old password fails and open sessions end. So
     from then on the victim's fresh logins fail, and their sessions and what happens in them are
     gone. The victim calls support after the first failure (from their own, now unregistered
-    number), and the bank freezes online banking: no session activity follows. Card purchases,
-    which need no login, go on. Only a takeover victim's own events change; nobody else's do.
+    number). The call opens a fraud case; the bank freezes online banking once its fraud team has
+    acted, which is after both the call and the attacker's last step (banks act in hours, and an
+    attacker who already holds the account finishes first). From the freeze on, nobody's session
+    activity follows on the account; card purchases, which need no login, go on. Only a takeover
+    victim's own events change; nobody else's do.
     """
     changed: dict[str, int] = {}
     old_phone: str | None = None
@@ -645,6 +649,7 @@ def _victim_reacts(b: Builder, campaign: Campaign) -> None:
         key=lambda d: (d.t, d.tiebreak),
     )
     rng = random.Random(f"rta-world:{b.seed}:victim:{campaign.campaign_id}")
+    last_attack = max(d.t for d in campaign.drafts)
     dead: set[str] = set()  # sessions that failed to open or were ended by the password reset
     frozen_at: int | None = None
     dropped: set[int] = set()
@@ -664,16 +669,20 @@ def _victim_reacts(b: Builder, campaign: Campaign) -> None:
                 continue
             dead.add(d.session_id)
             if frozen_at is None:
-                frozen_at = d.t + rng.randrange(10, 60) * MINUTE
+                called = d.t + rng.randrange(10, 60) * MINUTE
                 b.support(
                     rng,
-                    frozen_at,
+                    called,
                     victim,
                     "account_access",
                     medium="phone",
                     kba_passed=True,
                     caller=old_phone or victim.phone,
                 )
+                frozen_at = max(
+                    called + rng.randrange(30, 120) * MINUTE, last_attack + rng.randrange(30, 240) * MINUTE
+                )
+                campaign.frozen_at = frozen_at
         elif d.session_id in dead or (d.t > password_at and not fresh_login):
             dropped.add(id(d))
             dead.add(d.session_id)
@@ -726,6 +735,9 @@ def ground_truth(
                     },
                     "analyst_confirmed": confirmed,
                     "confirmed_at": _ts(start, ordered[-1].t + delay) if confirmed else None,
+                    "online_banking_frozen_at": (
+                        _ts(start, campaign.frozen_at) if campaign.frozen_at is not None else None
+                    ),
                     "attacker_factors": list(ATTACKER_FACTORS[campaign.playbook]),
                     "indicators": {kind: list(values) for kind, values in campaign.indicators.items()},
                     "reused_indicators": {
