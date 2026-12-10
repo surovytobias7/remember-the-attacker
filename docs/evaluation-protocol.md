@@ -106,14 +106,18 @@ Two lessons from step 2 shaped the design:
   CLAUDE.md and AGENTS.md, auto-memory, settings, hooks and MCP servers, which would add text and
   tools outside the frozen prompts. Every model call therefore runs with a dedicated
   `CLAUDE_CONFIG_DIR` that holds only the login, from a working directory outside the repository
-  with no CLAUDE.md or AGENTS.md in it or above it, with `--strict-mcp-config` and an empty MCP
-  config, and with no hooks. Automatic updates and auto-memory are switched off, and the model
-  gets no tool that writes files. This configuration is pinned in the tuning freeze commit,
-  together with the expected hash of the effective system prompt and settings, computed with
-  the parts that change per call (such as the date) removed; the freeze commit names those
-  parts. Before every run, the configuration directory is restored to the frozen state (the login
-  and the pinned settings only) and the run gets a new empty working directory, so nothing the
-  CLI writes can carry over between runs, arms or worlds. Every run checks the CLI version and
+  with no CLAUDE.md or AGENTS.md in it or above it, and with no hooks. The model gets no built-in
+  tools (`--tools ""`: no file, shell or web tools), so it cannot read a world's labels or later
+  events from disk. Its only tools are the arm's frozen memory tools, served by one MCP server
+  that calls Meko through the gateway, given with `--strict-mcp-config` and an MCP config that
+  holds only that server (an empty config for arms without memory). Automatic updates and
+  auto-memory are switched off. This configuration is pinned in the tuning freeze commit,
+  together with one expected hash per arm and agent of the effective system prompt and
+  settings, computed with the parts that change per call removed: at least the date and the
+  working directory's path; the freeze commit names them all. Before every run, the
+  configuration directory is restored to the frozen state (the login and the pinned settings
+  only) and the run gets a new empty working directory with a neutral name that encodes no arm,
+  world or seed, so nothing the CLI writes can carry over between runs, arms or worlds. Every run checks the CLI version and
   the hash at its start and logs both; a mismatch is an infrastructure failure (see
   [Runs and reruns](#runs-and-reruns)).
 - **Failed calls and usage limits.** A model or Meko call that fails with a transport error, a
@@ -552,9 +556,10 @@ direction.
   counted per backend, and a repeat replaces the failed run. The result table gains a row for a
   significant negative lift. No arm result informed this revision.
 - **10 Dec 2026, revision after the sixth review (before any reported world existed).** The CLI
-  configuration is enforced, not only logged: auto-update and auto-memory are off, the
-  configuration directory is restored and the working directory is new before every run, and a
-  CLI version or configuration hash that differs from the frozen one is an infrastructure
-  failure. Meko rate-limit refusals follow the gateway's frozen retry rule. Pauses are described
+  configuration is enforced, not only logged: auto-update and auto-memory are off, the model has
+  no built-in tools and only the arm's memory-tool server, the configuration directory is
+  restored and the working directory is new (with a neutral name) before every run, and a CLI
+  version or configuration hash (one per arm and agent) that differs from the frozen one is an
+  infrastructure failure. Meko rate-limit refusals follow the gateway's frozen retry rule. Pauses are described
   as changing timing only, and are reported per arm. Degraded mode is described per gateway. No
   arm result informed this revision.
