@@ -50,6 +50,8 @@ class Benign(_Strict):
     corporate_nat_users: tuple[int, int]
     corporate_login_share: float = Field(ge=0, le=1)
     university_login_share: float = Field(ge=0, le=1)
+    night_share: float = Field(ge=0, le=1)
+    typo_share: float = Field(ge=0, le=1)
 
     @field_validator("medium")
     @classmethod

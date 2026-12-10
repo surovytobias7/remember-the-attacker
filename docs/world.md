@@ -51,27 +51,35 @@ money moves.
 
 ## Keeping the label out of the data
 
-- Benign traffic has look-alike episodes on non-victims throughout all three waves: travel, new
-  phone (sometimes with a new number), forgotten password, new payee with a large first
-  transfer, salary bursts, genuine help-desk resets with chat follow-ups, push retries, VPN
-  hops, new devices, genuine contact changes and browser fingerprint drift.
+- Benign traffic has look-alike episodes throughout all three waves: travel, new phone
+  (sometimes with a new number), forgotten password, new payee with a large first transfer,
+  salary bursts, genuine help-desk resets with chat follow-ups, push retries, VPN hops, new
+  devices, genuine contact changes and browser fingerprint drift. Their customers are chosen
+  before the attack plan, which then avoids them, so every campaign has one clear story and
+  genuine traffic never depends on whom the attackers pick (a test changes the plan and checks
+  that genuine events stay the same).
 - Family members share a laptop, colleagues share an office NAT address, some customers use
   VPNs or run their own VPN on a rented server, and some raise their transfer limit.
 - Genuine customers add new payees in ordinary sessions and usually pay them straight away. With
-  the look-alike episodes, seeds 0 and 1 have 58 and 76 genuine new payees against 16 attack
+  the look-alike episodes, seeds 0 and 1 have 47 and 63 genuine new payees against 16 attack
   payees each.
 - Support notes for benign and attack contacts come from one pool. A crew reuses a favourite
   script, which is a weak signal because benign callers draw from the same pool.
 - Benign customers also log in from hosting providers, use Chrome on Linux, change their email
   in the app, enrol a phone through support, raise their limit to €15,000, add a payee after
-  their browser fingerprint changes, resume sessions on devices added during the month, and
-  sometimes retry a push approval five times before it goes through. The look-alike episodes
-  guarantee each of these shapes rather than leaving them to chance.
+  their browser fingerprint changes, resume sessions minutes or days later (also on devices
+  added during the month), sometimes retry a push approval five times before it goes through,
+  mistype their password (6% of logins), and are sometimes active at night (4% of activity, plus
+  a forgotten password and a push retry on a new phone between midnight and 5 a.m.). The
+  look-alike episodes guarantee each of these shapes rather than leaving them to chance.
 - A test (`test_no_event_shape_reveals_the_label`) checks, pooled over seeds 0 and 1, that every
   shape an attack event has also occurs in benign traffic: every categorical payload field, and
   the joints of fields a detector sees on one event (channel and network type, authentication
   method with result and whether the device was known on day 0 or since, support medium with
-  intent and caller number, the limit amount, and whether the session's fingerprint changed).
+  intent and caller number, the limit amount, whether the session's fingerprint changed, how
+  old a resumed session is, and the time of day). Pooled over the 20 development seeds 100-119
+  the same check finds no attack-only shape either; single development seeds show occasional
+  gaps in rare combinations, such as a phone change in a given time band.
   Identifiers, hashes, free text and amounts are left out. There are two exceptions:
   - the bot user agent of the stuffing bots: real bots give themselves away like this too;
   - counts of push prompts and failed logins are one shape from five upwards. Genuine retries
@@ -101,8 +109,9 @@ The oracle reads ground truth, so it shows what remembering confirmed attackers 
 what a detector achieves.
 
 - **Benign cohort**: every customer who is never a campaign victim (134 of 150 per seed). A
-  false positive is a cohort customer with at least one flagged event. Flags on the ordinary
-  activity of victims are reported separately.
+  false positive is a cohort customer with at least one flag on their own, genuine activity; a
+  flag on a credential-stuffing attempt against them is a correct flag, not a false one. Flags
+  on the ordinary activity of victims are reported separately.
 - **Threshold**: one for both arms, calibrated without looking ahead. It is the lowest at which
   the rules flag at most the false-positive budget during the days before wave 2, with the budget
   scaled to the length of that slice. Calibration uses only what is known by then: customers
@@ -117,34 +126,36 @@ oracle flags the same benign customers in every row.
 
 | Calibration budget | Seeds 0-1 (12 campaigns): rules → oracle | actual FP | Seeds 100-119 (120 campaigns): rules → oracle | actual FP |
 |---|---|---|---|---|
-| 1% | 6 → 10 | 3.7% | 25 → 99 | 0.9% |
-| 2% | 10 → 11 | 4.5% | 67 → 108 | 2.9% |
-| 4% | 12 → 12 | 9.0% | 90 → 113 | 4.3% |
-| 5% (default) | 12 → 12 | 9.0% | 90 → 113 | 4.3% |
-| 6% | 12 → 12 | 13.8% | 96 → 115 | 6.0% |
-| 8% | 12 → 12 | 13.8% | 103 → 116 | 8.6% |
-| 10% | 12 → 12 | 13.8% | 110 → 116 | 10.6% |
+| 1% | 0 → 11 | 0.0% | 23 → 102 | 0.7% |
+| 2% | 1 → 11 | 0.7% | 59 → 107 | 2.3% |
+| 4% | 8 → 11 | 2.2% | 78 → 112 | 3.3% |
+| 5% (default) | 8 → 11 | 2.2% | 78 → 112 | 3.3% |
+| 6% | 11 → 12 | 6.7% | 93 → 115 | 5.1% |
+| 8% | 11 → 12 | 8.2% | 98 → 117 | 6.6% |
+| 10% | 12 → 12 | 10.4% | 105 → 118 | 9.1% |
 
-**The gate fails at the default budget of 5%, on both seed sets**, for two reasons:
+**The gate fails at the default budget of 5%, on both seed sets**, each time narrowly:
 
-1. **Budget.** The days before wave 2 have few false positives, so the threshold they give is
-   coarse, and it does not hold on every seed over the whole month. At 5% (6 of 134 customers),
-   seeds 0 and 1 have 14 and 10 false positives, and 8 of the 20 development seeds have 7-13.
-   Pooled over the development seeds the calibration roughly holds (4.3%). The oracle never adds
-   a false positive: both arms flag the same benign customers.
-2. **Ceiling.** On seeds 0-1 the rules catch all 12 wave-2 campaigns at that threshold, so the
-   oracle cannot add anything. On seeds 100-119 the rules catch 90 of 120 and the oracle 113,
-   short of the 126 a 40% lift needs. The oracle can only help with campaigns that reuse
-   infrastructure of a wave-1 campaign the analyst confirmed.
+1. **Seeds 0-1: one campaign short.** Both arms stay within the budget (3 of 134 false
+   positives on each seed). The rules catch 8 wave-2 campaigns early and the oracle 11; a 40%
+   lift needs 12. Twelve campaigns is a small sample.
+2. **Seeds 100-119: over budget on some seeds.** The lift is there (78 → 112, 110 needed), but
+   the days before wave 2 have few false positives, so the threshold they give is coarse and does
+   not hold the budget on every seed: 4 of the 20 seeds have 7-10 false positives where 6 are
+   allowed. Pooled, the rules flag 3.3% of the benign cohort.
 
-What the numbers do show: on the 20 development seeds, at a strict setting the oracle catches
-four times as many wave-2 campaigns early (25 → 99 at 0.9% actual false positives). The rules
-need an 11% calibration budget, where they actually flag 11.9% of the benign cohort, to catch
-as many as the oracle does at 5% (4.3% actual). Remembering confirmed attackers catches the same
-attacks with about a third of the false alarms. Earlier versions of this world passed the gate,
-but partly through shortcuts that let a single event shape give away an attack. Those are fixed
-(see above), and the gate result is reported as it is. The headline metric for the reported
-seeds 2-6 will be fixed before the tuning freeze and before those seeds are generated.
+The oracle never adds a false positive: both arms flag the same benign customers. It can only
+help with campaigns that reuse infrastructure of a wave-1 campaign the analyst confirmed.
+
+What the numbers do show: at a strict setting the oracle catches most wave-2 campaigns early
+while the rules catch few (0 → 11 on seeds 0-1; 23 → 102 on seeds 100-119, at 0.7% actual false
+positives). On the development seeds the rules need an 11% calibration budget, where they
+actually flag 10.9% of the benign cohort, to catch as many as the oracle does at 5% (3.3%
+actual): remembering confirmed attackers catches the same attacks with about a third of the
+false alarms. Earlier versions of this world gave other numbers, partly through shortcuts that
+let a single event shape give away an attack. Those are fixed (see above), and the gate result is
+reported as it is. The headline metric for the reported seeds 2-6 will be fixed before the tuning
+freeze and before those seeds are generated.
 
 The oracle adds nothing on wave 3 (fresh infrastructure), as expected: exact recall cannot
 generalise. That gap is what behaviour-level recall in Meko is meant to close, and the wave-3

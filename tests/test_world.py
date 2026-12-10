@@ -11,7 +11,7 @@ import pytest
 
 from rta.world import REPORTED_SEEDS, SeedNotAllowedError, WorldData, generate, write_world
 from rta.world.attacks import CONTACT_ACTIONS, CREDENTIAL_ACTIONS
-from rta.world.config import load_config
+from rta.world.config import WorldConfig, load_config
 from rta.world.transcripts import TRANSCRIPTS
 
 # Only the tuning seeds are generated here: the reported seeds 2-6 stay unseen until the tuning
@@ -22,8 +22,8 @@ SEEDS = (0, 1)
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "b03ff7f9084c543185a580d650119a28edfdfc6055786db0c9ab4c44f1dc8d07",
-    1: "21dc6a731edc1096314806c396c7b9abf409960b57a4fd4e212dfcc93fc83fb9",
+    0: "3910e938bc19913a27777d9b8217a29f5b24e241d6fb2b5798a0d91d2dd5c79c",
+    1: "cd78c86925bd41f074f0589f8940ac99626e9d2b2acd4cbfb60e6d33e8b3e65d",
 }
 
 ENVELOPE = (
@@ -67,6 +67,9 @@ NOT_CATEGORICAL = {
 # bombing sends 5-15 prompts) is how banks detect push bombing, and the rules use it too.
 COUNTS = {"mfa_prompts_count", "failed_attempts_last_hour"}
 COUNT_CAP = 5
+# Time of day (UTC) and the age of a session when it is resumed, as a detector would bucket them.
+HOUR_BANDS = (("night", 5), ("morning", 9), ("day", 18), ("evening", 24))
+SESSION_AGE = (("minutes", timedelta(hours=1)), ("hours", timedelta(days=1)), ("days", timedelta.max))
 
 
 @cache
@@ -165,11 +168,13 @@ def _ua_class(ua: str | None) -> str | None:
 
 def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
     """Per event: single fields and the joint fields a detector can see on that one event, plus
-    whether the device was known on day 0 or since, and whether the session's fingerprint changed
-    since it was opened. Counts are capped at ``COUNT_CAP``: five or more is one shape."""
+    whether the device was known on day 0 or since, whether the session's fingerprint changed
+    since it was opened, how old a resumed session is, and the time of day. Counts are capped at
+    ``COUNT_CAP``: five or more is one shape."""
     accounts = {a["account_id"]: a for a in w.accounts}
     seen: dict[str, set[str]] = {}
     session_fp: dict[str, str] = {}
+    session_start: dict[str, datetime] = {}
     rows = []
     for event, label in zip(w.events, w.labels, strict=True):
         p, a = event["payload"], accounts[event["account_id"]]
@@ -180,6 +185,14 @@ def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
         if event["session_id"] is not None and event["device_fp"] is not None:
             changed = session_fp.setdefault(event["session_id"], event["device_fp"]) != event["device_fp"]
         day0 = event["device_fp"] in a["known_devices"]
+        ts = datetime.fromisoformat(event["ts"].replace("Z", "+00:00"))
+        age = None
+        if event["session_id"] is not None:
+            opened = session_start.setdefault(event["session_id"], ts)
+            if p.get("auth_method") == "session_cookie":
+                age = next(band for band, limit in SESSION_AGE if ts - opened < limit)
+        hour = next(band for band, end in HOUR_BANDS if ts.hour < end)
+        what = p.get("result") or p.get("action") or p.get("type") or p.get("intent")
         caller = p.get("caller_number_hash")
         ua = _ua_class(event["ua_family"])
         shapes: list[tuple[object, ...]] = [
@@ -197,6 +210,8 @@ def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
             ),
             ("limit", p.get("amount_eur") if event["event_type"] == "limit_change" else None),
             ("session", event["channel"], event["event_type"], event["session_id"] is not None, changed),
+            ("resume", p.get("auth_method"), age, event["asn_type"], day0),
+            ("hour", event["event_type"], what, hour),
         ]
         shapes += [
             ("field", event["event_type"], key, min(value, COUNT_CAP) if key in COUNTS else value)
@@ -247,7 +262,8 @@ def test_no_attack_during_the_warm_up(seed: int) -> None:
     assert datetime.fromisoformat(first.replace("Z", "+00:00")) >= warm_up_end
 
 
-@pytest.mark.parametrize("seed", SEEDS)
+# 100, 101, 103: development seeds where a salary burst once paid a payee added later.
+@pytest.mark.parametrize("seed", [*SEEDS, 100, 101, 103])
 def test_events_follow_their_causes(seed: int) -> None:
     """A session is opened by a login before anything else uses it, and money goes to a new payee
     only after that payee was added."""
@@ -265,6 +281,45 @@ def test_events_follow_their_causes(seed: int) -> None:
             payees[event["account_id"]].add(p["payee_id"])
         elif event["event_type"] in ("sepa_transfer", "instant_transfer"):
             assert p["payee_id"] in payees[event["account_id"]], event["event_id"]
+
+
+def _benign_view(w: WorldData, victims: set[str], wave_2: str) -> list[tuple[object, ...]]:
+    """Genuine events as a detector sees them, minus what depends on neighbouring attack events:
+    the event id (assigned after sorting) and the failed-login count of the last hour. From wave 2
+    on, victims are left out: an A3 victim without a session makes an ordinary login shortly
+    before the cookie theft, as part of that campaign's story."""
+    rows = []
+    for event, label in zip(w.events, w.labels, strict=True):
+        if label["is_attack"] or (event["account_id"] in victims and event["ts"] >= wave_2):
+            continue
+        payload = {k: v for k, v in event["payload"].items() if k != "failed_attempts_last_hour"}
+        rest = {k: v for k, v in event.items() if k not in ("event_id", "payload")}
+        rows.append(
+            (
+                json.dumps(rest, sort_keys=True),
+                json.dumps(payload, sort_keys=True),
+                label["benign_lookalike_type"],
+            )
+        )
+    return rows
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_genuine_traffic_does_not_depend_on_the_attacks(seed: int) -> None:
+    """Changing the attack plan (here: dropping the first wave-2 campaign, which moves every later
+    victim) must leave genuine traffic as it was, so nothing before wave 2 hints at whom later
+    campaigns target."""
+    config = load_config()
+    data = config.model_dump()
+    data["attacks"]["waves"][1]["campaigns"] = data["attacks"]["waves"][1]["campaigns"][1:]
+    base, other = world(seed), generate(seed, WorldConfig.model_validate(data))
+    victims = {c["victim_account_id"] for c in base.campaigns}
+    assert victims != {c["victim_account_id"] for c in other.campaigns}
+    victims |= {c["victim_account_id"] for c in other.campaigns}
+    wave_2 = (config.world.start + timedelta(days=config.attacks.waves[1].days[0])).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+    assert _benign_view(other, victims, wave_2) == _benign_view(base, victims, wave_2)
 
 
 @pytest.mark.parametrize("seed", SEEDS)

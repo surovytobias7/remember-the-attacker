@@ -51,6 +51,11 @@ corporate_nat_users = [10, 9]
 corporate_login_share = 0.6
 # Share of student laptop logins from the university network.
 university_login_share = 0.4
+# Share of activity outside a customer's usual hours, between midnight and their first active
+# hour: night shifts, insomnia, a phone checked after a night out.
+night_share = 0.04
+# Share of logins preceded by a mistyped password.
+typo_share = 0.06
 
 # Personas: share of customers and their monthly activity (means over 30 days). new_payees: genuine
 # new payees, each added in an ordinary session and usually paid straight away.

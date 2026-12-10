@@ -102,11 +102,6 @@ class Plan:
     campaigns: list[Campaign]
     confirmed: list[str]
 
-    @property
-    def reserved_accounts(self) -> set[str]:
-        """Victims; look-alike episodes avoid them so every campaign has one clear story."""
-        return {c.victim.account_id for c in self.campaigns}
-
 
 @dataclass
 class Kit:
@@ -122,10 +117,13 @@ class Kit:
 # ----- planning ----------------------------------------------------------------------------------
 
 
-def plan(b: Builder) -> Plan:
+def plan(b: Builder, avoid: set[str] | frozenset[str] = frozenset()) -> Plan:
+    """Victims, days and stuffing targets of every campaign. ``avoid`` holds the customers of the
+    benign look-alike episodes: they are never victims or stuffing targets, so every campaign has
+    one clear story."""
     rng = b.attack_rng
     attacks = b.config.attacks
-    used: set[str] = set()
+    used: set[str] = set(avoid)
     campaigns: list[Campaign] = []
     for wave in attacks.waves:
         first, last = wave.days
