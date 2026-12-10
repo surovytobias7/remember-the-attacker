@@ -20,6 +20,7 @@ FAKE_DATAPACKS = Datapacks(
     patterns=UUID("00000000-0000-4000-8000-0000000000fa"),
 )
 MANIFEST = "manifest.json"
+WRITE_INDEX = "meko-writes.jsonl"  # next to the ledger
 # One token bucket per API key: Meko's rate limit is per key, so every gateway of a process that
 # uses the same key draws from the same bucket.
 _THROTTLES: dict[str, TokenBucket] = {}
@@ -51,8 +52,10 @@ def open_gateway(
       key; ``record`` also writes the cassette and its manifest.
 
     A recording is never extended: recording a run whose cassette exists is refused (use a new
-    run id), and a recording starts with an empty write index, as its replay does, so the replay
-    makes exactly the calls the recording made. Live runs keep their write index across restarts.
+    run id). ``record`` and ``live`` both send real writes, so both claim them in the persistent
+    write index next to the ledger, shared by every gateway and process: two agents of one run
+    never send the same key. A recording keeps each claim's outcome in the cassette, and its
+    replay takes them from there instead of from an index.
     """
     mode = settings.meko_mode
     run = run_id or "session"
@@ -78,15 +81,13 @@ def open_gateway(
     if datapacks is None or settings.meko_api_key is None:  # pragma: no cover - missing_for_mode checks
         raise ValueError(f"Meko mode {mode.value!r} needs both datapacks and an API key")
     key = settings.meko_api_key.get_secret_value()
+    if mode is MekoMode.RECORD and cassette_path.exists():
+        raise FileExistsError(f"run {run!r} already has a recording for {agent_id}; use a new run id")
     transport = McpTransport(settings.meko_mcp_url, key, client_name=agent_id)
-    writes = WriteIndex()
     if mode is MekoMode.RECORD:
-        if cassette_path.exists():
-            raise FileExistsError(f"run {run!r} already has a recording for {agent_id}; use a new run id")
         _write_manifest(folder / MANIFEST, datapacks)
         transport = RecordingTransport(transport, Cassette(cassette_path))
-    else:
-        writes = WriteIndex(settings.ledger_file.with_name("meko-writes.jsonl"))
+    writes = WriteIndex(settings.ledger_file.with_name(WRITE_INDEX))
     ledger = QuotaLedger(settings.ledger_file, run_id=run_id)
     return MemoryGateway(
         transport,

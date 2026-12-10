@@ -20,7 +20,6 @@ from uuid import UUID
 
 from rta.memory.errors import (
     REJECTED_CODES,
-    BudgetExceeded,
     CassetteMiss,
     MekoError,
     MissingDatapack,
@@ -51,8 +50,12 @@ DATAPACK_TOOLS = frozenset(
 )
 SUPPORTED_TOOLS = DATAPACK_TOOLS
 # Loggers that see raw MCP traffic: whole requests and SSE messages at DEBUG, and response bodies in
-# the tracebacks of parse errors at ERROR (``logger.exception``), all before scrubbing.
-WIRE_LOGGERS = ("mcp", "httpx", "httpcore", "httpx2", "httpcore2")
+# the tracebacks of parse errors at ERROR (``logger.exception``), all before scrubbing. The MCP
+# session logs under the bare name ``client`` (for example a notification that fails validation),
+# so the project must not use that name for its own logs.
+WIRE_LOGGERS = ("mcp", "client", "httpx", "httpcore", "httpx2", "httpcore2")
+# A pseudo-tool under which a recording keeps each write's idempotency claim (never sent to Meko).
+WRITE_CLAIM = "rta.write_claim"
 
 
 class Transport(Protocol):
@@ -61,19 +64,6 @@ class Transport(Protocol):
     async def call(self, tool: str, args: Mapping[str, Any]) -> Any: ...
 
     async def aclose(self) -> None: ...
-
-
-class SlottedTransport(Transport, Protocol):
-    """A transport that records or replays: each invocation gets an ordinal before it can suspend,
-    so the same call made twice is matched by invocation order, not completion order."""
-
-    def claim_slot(self, tool: str, args: Mapping[str, Any]) -> int: ...
-
-    async def call(self, tool: str, args: Mapping[str, Any], *, slot: int | None = None) -> Any: ...
-
-    def record_refusal(
-        self, tool: str, args: Mapping[str, Any], refusal: BudgetExceeded, *, slot: int | None = None
-    ) -> None: ...
 
 
 def require_datapack(tool: str, args: Mapping[str, Any]) -> None:
@@ -195,10 +185,17 @@ class McpTransport:
 
     async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
         require_datapack(tool, args)
+        from mcp import types
+
         if self._session is None:
             await self._open()
+        # The tools/call request alone, not ``ClientSession.call_tool``: that one may send
+        # tools/list after the answer (to validate it against an output schema), and an error
+        # there would look like the tool's own (a rate limit, say) although the tool has acted.
+        # The answer is checked by ``decode`` instead, so nothing is sent after it.
+        request = types.CallToolRequest(params=types.CallToolRequestParams(name=tool, arguments=dict(args)))
         try:
-            result = await self._session.call_tool(tool, dict(args))
+            result = await self._session.send_request(request, types.CallToolResult)
         except Exception as exc:
             # A JSON-RPC error may carry a quota or rate-limit code; anything else is reported by
             # type only, because the error may quote the request.
@@ -226,28 +223,82 @@ def _retrieve(task: asyncio.Future[None]) -> None:
         task.exception()
 
 
+_WITHHELD = "%s message withheld: it may quote MCP traffic"
+
+
+def _is_wire(name: str) -> bool:
+    return any(name == top or name.startswith(f"{top}.") for top in WIRE_LOGGERS)
+
+
+class _WithholdWireText(logging.Filter):
+    """Replaces a wire logger's record text in place, before any handler sees it: also handlers
+    attached directly to an SDK logger, and every handler the record propagates to."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = _WITHHELD
+        record.args = (record.levelname,)
+        record.exc_info = None
+        record.exc_text = None
+        record.stack_info = None
+        return True
+
+
+_WITHHOLD = _WithholdWireText()
+
+
 class _WithheldWireRecord(logging.Handler):
     """Passes on a wire logger's records as fixed text: the original message and traceback can
     quote requests, responses, account identifiers or the API key."""
 
     def emit(self, record: logging.LogRecord) -> None:
         safe = logging.LogRecord(
-            record.name,
-            record.levelno,
-            record.pathname,
-            record.lineno,
-            "%s message withheld: it may quote MCP traffic",
-            (record.levelname,),
-            None,
+            record.name, record.levelno, record.pathname, record.lineno, _WITHHELD, (record.levelname,), None
         )
         logging.getLogger().handle(safe)
+
+
+def _withhold_at_creation() -> None:
+    """Wrap the log record factory, once: a record of a wire logger (or of any logger below one,
+    whenever it was created) is made with fixed text and without traceback or stack."""
+    current = logging.getLogRecordFactory()
+    if getattr(current, "withholds_wire_text", False):
+        return
+
+    def factory(
+        name: str,
+        level: int,
+        fn: str,
+        lno: int,
+        msg: object,
+        args: Any,
+        exc_info: Any,
+        func: str | None = None,
+        sinfo: str | None = None,
+        **kwargs: Any,
+    ) -> logging.LogRecord:
+        if _is_wire(name):
+            msg, args, exc_info, sinfo = _WITHHELD, (logging.getLevelName(level),), None, None
+        return current(name, level, fn, lno, msg, args, exc_info, func, sinfo, **kwargs)
+
+    factory.withholds_wire_text = True  # type: ignore[attr-defined]
+    logging.setLogRecordFactory(factory)
 
 
 def guard_wire_loggers() -> None:
     """Keep the SDK's wire loggers at INFO or above (at DEBUG they log whole requests and
     responses), and pass their records on without message or traceback: parse errors log the
-    raw response body with ``logger.exception``. Their records reach the application's handlers
-    only through this guard, which replaces their text."""
+    raw response body with ``logger.exception``, and the MCP session (logger ``client``) logs
+    a notification that fails validation with the validation error, which quotes the server's
+    values.
+
+    Three layers, each enough on its own for the cases it covers. The log record factory makes
+    every wire logger's record with fixed text, so every handler anywhere sees only that. Every
+    wire logger that exists now, and each of its handlers, also gets a filter that replaces the
+    text before any handler sees it, in case the application replaces the record factory. And
+    the top-level wire loggers do not propagate: a record reaches the application's handlers only
+    through their withholding handler. Called again once the SDK is imported, when its loggers
+    exist."""
+    _withhold_at_creation()
     for name in WIRE_LOGGERS:
         logger = logging.getLogger(name)
         if logger.getEffectiveLevel() < logging.INFO:
@@ -255,6 +306,14 @@ def guard_wire_loggers() -> None:
         if not any(isinstance(handler, _WithheldWireRecord) for handler in logger.handlers):
             logger.addHandler(_WithheldWireRecord())
         logger.propagate = False
+    existing = [name for name in list(logging.root.manager.loggerDict) if isinstance(name, str)]
+    for name in {*WIRE_LOGGERS, *filter(_is_wire, existing)}:
+        logger = logging.getLogger(name)
+        if _WITHHOLD not in logger.filters:
+            logger.addFilter(_WITHHOLD)
+        for handler in logger.handlers:
+            if _WITHHOLD not in handler.filters:
+                handler.addFilter(_WITHHOLD)
 
 
 def _protocol_error(tool: str, exc: Exception) -> MekoError:
@@ -286,22 +345,25 @@ def cassette_key(tool: str, args: Mapping[str, Any]) -> str:
 
 
 class Cassette:
-    """Recorded answers in a JSONL file, keyed by :func:`cassette_key` and an ordinal: the n-th
-    invocation of the same call gets the n-th answer, whatever order the answers arrived in, so a
-    replayed run sees exactly what the live run saw."""
+    """Recorded outcomes in a JSONL file, keyed by :func:`cassette_key` and an ordinal: the n-th
+    invocation of the same call gets the n-th outcome, whatever order the outcomes arrived in.
+
+    The gateway records one outcome per logical invocation, numbered when the invocation starts
+    and before anything can suspend: Meko's answer or error, ``skipped`` (with the reason) when the
+    call was not sent because the gateway was degraded or the quota ledger refused it, or Meko's
+    quota error degraded the gateway, and each write's idempotency claim (:data:`WRITE_CLAIM`). A
+    replay takes every invocation's outcome from here, so overlapping calls get what they got live,
+    even when one of them degraded the gateway while another was still in flight."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
         self._answers: dict[tuple[str, int], dict[str, Any]] = {}
         self._issued: dict[str, int] = defaultdict(int)
         if path.exists():
-            seen: dict[str, int] = defaultdict(int)
             for line in path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
                     entry = json.loads(line)
-                    ordinal = entry.get("ordinal", seen[entry["key"]])
-                    seen[entry["key"]] += 1
-                    self._answers[(entry["key"], int(ordinal))] = entry
+                    self._answers[(entry["key"], int(entry["ordinal"]))] = entry
 
     def claim(self, tool: str, args: Mapping[str, Any]) -> int:
         """The ordinal of a new invocation of this call."""
@@ -317,26 +379,32 @@ class Cassette:
         ordinal: int,
         *,
         response: Any = None,
-        error: MekoError | BudgetExceeded | None = None,
+        error: MekoError | None = None,
+        sent: bool = True,
+        skipped: str | None = None,
     ) -> None:
+        """Record one invocation's outcome: ``response``, ``error`` (with ``sent``: whether its last
+        attempt left the gateway, so a write's outcome is in doubt) or ``skipped``."""
         entry: dict[str, Any] = {
             "key": cassette_key(tool, args),
             "ordinal": ordinal,
             "tool": tool,
             "datapack_id": args.get("datapack_id"),
         }
-        if isinstance(error, BudgetExceeded):
-            # The ledger refused the call before it was sent. Recorded so the replay degrades at the
-            # same call instead of missing the answers the live run never got.
-            entry["error"] = {
-                "type": "BudgetExceeded",
-                "bucket": error.bucket,
-                "scope": error.scope,
-                "cap": error.cap,
-            }
+        if skipped is not None:
+            # Not sent, or refused by Meko's quota: the gateway is degraded. The reason is fixed
+            # text (a bucket, a scope, a known code), never server text.
+            entry["skipped"] = skipped
         elif error is not None:
             # Errors carry fixed text and a known code only (errors.classify), never server text.
-            entry["error"] = {"type": type(error).__name__, "code": error.code, "message": str(error)}
+            # The error's own tool is kept: a call fails with its conversation's error, say.
+            entry["error"] = {
+                "type": type(error).__name__,
+                "tool": error.tool,
+                "code": error.code,
+                "message": str(error),
+            }
+            entry["sent"] = sent
         else:
             entry["response"] = scrub(response)
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -352,73 +420,56 @@ class Cassette:
 
 
 class RecordingTransport:
-    """Live calls through ``inner``, each answer (or error) also written to a cassette."""
+    """Live calls through ``inner``. The gateway writes each invocation's outcome to
+    ``cassette`` (see :class:`Cassette`)."""
+
+    replays = False
 
     def __init__(self, inner: Transport, cassette: Cassette) -> None:
         self.inner = inner
         self.cassette = cassette
         self.spends_quota = inner.spends_quota
 
-    def claim_slot(self, tool: str, args: Mapping[str, Any]) -> int:
-        return self.cassette.claim(tool, args)
-
-    async def call(self, tool: str, args: Mapping[str, Any], *, slot: int | None = None) -> Any:
-        ordinal = self.cassette.claim(tool, args) if slot is None else slot
-        try:
-            response = await self.inner.call(tool, args)
-        except MekoError as error:
-            self.cassette.append(tool, args, ordinal, error=error)
-            raise
-        self.cassette.append(tool, args, ordinal, response=response)
-        return scrub(response)
-
-    def record_refusal(
-        self, tool: str, args: Mapping[str, Any], refusal: BudgetExceeded, *, slot: int | None = None
-    ) -> None:
-        """Note a call the quota ledger refused, so a replay refuses it too."""
-        ordinal = self.cassette.claim(tool, args) if slot is None else slot
-        self.cassette.append(tool, args, ordinal, error=refusal)
+    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+        return await self.inner.call(tool, args)
 
     async def aclose(self) -> None:
         await self.inner.aclose()
 
 
 class ReplayTransport:
-    """Answers from a cassette; never touches the network or spends quota."""
+    """Outcomes from a cassette; never touches the network or spends quota. The gateway takes
+    each invocation's recorded outcome itself (see :class:`Cassette`)."""
 
     spends_quota = False
+    replays = True
 
     def __init__(self, cassette: Cassette) -> None:
         self.cassette = cassette
 
-    def claim_slot(self, tool: str, args: Mapping[str, Any]) -> int:
-        return self.cassette.claim(tool, args)
-
-    async def call(self, tool: str, args: Mapping[str, Any], *, slot: int | None = None) -> Any:
+    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+        """A direct call outside the gateway: the next recorded outcome of this call."""
         require_datapack(tool, args)
-        ordinal = self.cassette.claim(tool, args) if slot is None else slot
-        entry = self.cassette.take(tool, args, ordinal)
+        entry = self.cassette.take(tool, args, self.cassette.claim(tool, args))
+        if "skipped" in entry:
+            raise CassetteMiss(f"{tool} was not sent in the recording")
         if "error" in entry:
-            raise _rebuild(tool, entry["error"])
+            raise rebuild(tool, entry["error"])
         return entry["response"]
-
-    def record_refusal(
-        self, tool: str, args: Mapping[str, Any], refusal: BudgetExceeded, *, slot: int | None = None
-    ) -> None:
-        return None
 
     async def aclose(self) -> None:
         return None
 
 
-def _rebuild(tool: str, error: Mapping[str, Any]) -> MekoError | BudgetExceeded:
+def rebuild(tool: str, error: Mapping[str, Any]) -> MekoError:
+    """A recorded error as the exception the live call raised (``tool`` unless the error names
+    its own)."""
     from rta.memory import errors
 
-    if error.get("type") == "BudgetExceeded":
-        return BudgetExceeded(str(error.get("bucket")), str(error.get("scope")), int(error.get("cap", 0)))
     kind = getattr(errors, str(error.get("type")), MekoError)
     if not (isinstance(kind, type) and issubclass(kind, MekoError)):
         kind = MekoError
+    tool = str(error.get("tool") or tool)
     message = str(error.get("message", ""))
     prefix = f"{tool} failed: "
     return kind(tool, message.removeprefix(prefix), error.get("code"))

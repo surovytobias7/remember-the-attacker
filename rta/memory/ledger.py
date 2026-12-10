@@ -3,13 +3,17 @@
 On the Standard plan Meko does not block MCP conversation turns at the allowance, and overage
 must stay off, so this ledger is the only guaranteed stop (research report, "Quotas, rate limits
 and latency"). Every metered attempt is written **before** the call is sent and counts whatever
-its outcome. Counters are per calendar month in UTC, like Meko's, and optionally per run. An
-attempt reserved in the last minutes of a month counts in the next month too, because it may
-reach Meko after midnight (or Meko's clock may be a little ahead of ours).
+its outcome, and is synced to disk before the call is sent, so a crash or power loss cannot lose an
+attempt Meko may already have accepted. Counters are per calendar month in UTC, like Meko's, and
+optionally per run. An attempt reserved within minutes of midnight at the end of a month counts in
+both months, because the clocks of Meko and of this machine may disagree in either direction.
 
 The file is append-only JSONL. Every read and write happens under one lock, and a record is only
 counted once the whole batch it arrived in has been read and checked. A record that cannot be read
-makes the ledger refuse every metered call until the file is repaired (fail closed).
+makes the ledger refuse every metered call until the file is repaired (fail closed). So does a file
+that disappears, shrinks, is replaced or is rewritten below its cursor after this ledger counted
+records from it: its counts are no longer the file's, and records appended after such a change
+could otherwise be skipped or miscounted. A fresh ledger reads a repaired file.
 
 The ledger sees only the gateway's own calls. The Meko portal and the research spikes use the same
 allowance without passing through it, which is why the monthly caps sit below the allowance.
@@ -18,6 +22,7 @@ allowance without passing through it, which is why the monthly caps sit below th
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import threading
@@ -58,7 +63,7 @@ MONTHLY_CAPS: Mapping[str, int] = MappingProxyType(
 )
 
 
-# An attempt reserved this close to the end of a month also counts in the next one.
+# An attempt reserved this close to midnight at a month boundary counts in both months.
 MONTH_END_MARGIN = timedelta(minutes=10)
 _STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 _MONTH = re.compile(r"^\d{4}-\d{2}$")
@@ -141,6 +146,9 @@ class QuotaLedger:
     _run: Counter[tuple[str, str]] = field(default_factory=Counter, init=False, repr=False)
     _exhausted: set[tuple[str, str]] = field(default_factory=set, init=False, repr=False)
     _offset: int = field(default=0, init=False, repr=False)
+    # The file counted (device, inode) and its last record counted, ending at ``_offset``.
+    _identity: tuple[int, int] | None = field(default=None, init=False, repr=False)
+    _tail: bytes = field(default=b"", init=False, repr=False)
     _guard: threading.RLock = field(default_factory=threading.RLock, init=False, repr=False)
 
     @property
@@ -211,6 +219,8 @@ class QuotaLedger:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("ab") as handle:
             handle.write((json.dumps(record) + "\n").encode())
+            handle.flush()
+            os.fsync(handle.fileno())  # on disk before the call is sent
         try:
             self._catch_up()
         except _Unreadable:  # pragma: no cover - the line was just written by this ledger
@@ -220,10 +230,23 @@ class QuotaLedger:
         """Count the records appended since the last read (by this ledger or any other). The
         cursor and the counters move together, and only after every new record was checked."""
         if not self.path.exists():
+            if self._offset:
+                raise _Unreadable  # the file this ledger counted is gone
             return
         with self.path.open("rb") as handle:
-            handle.seek(self._offset)
+            info = os.fstat(handle.fileno())
+            identity = (info.st_dev, info.st_ino)
+            # Once records were counted, the file must be the same one, still holding the last
+            # record counted where it was: a file replaced, shrunk or rewritten below the cursor
+            # (even if it grew back past it) no longer holds these counts.
+            if self._offset and identity != self._identity:
+                raise _Unreadable
+            self._identity = identity
+            handle.seek(self._offset - len(self._tail))
             data = handle.read()
+        if not data.startswith(self._tail):
+            raise _Unreadable
+        data = data[len(self._tail) :]
         complete = data[: data.rfind(b"\n") + 1]
         month: Counter[tuple[str, str]] = Counter()
         run: Counter[tuple[str, str]] = Counter()
@@ -240,6 +263,8 @@ class QuotaLedger:
         self._run.update(run)
         self._exhausted |= exhausted
         self._offset += len(complete)
+        if complete:
+            self._tail = complete[complete.rfind(b"\n", 0, len(complete) - 1) + 1 :]
 
 
 def _record(line: str) -> dict[str, object]:
@@ -281,9 +306,13 @@ def _month_of(moment: datetime) -> str:
 
 
 def _months_of(moment: datetime) -> list[str]:
-    """The month of ``moment``, and the next month too when the end of this one is near."""
-    this, soon = _month_of(moment), _month_of(moment + MONTH_END_MARGIN)
-    return [this] if soon == this else [this, soon]
+    """The month of ``moment``, and the neighbouring month too within ``MONTH_END_MARGIN`` of the
+    midnight between them: the next one at the end of a month, the previous one at its start."""
+    this = _month_of(moment)
+    for other in (_month_of(moment + MONTH_END_MARGIN), _month_of(moment - MONTH_END_MARGIN)):
+        if other != this:
+            return [this, other]
+    return [this]
 
 
 def _stamp(moment: datetime) -> str:

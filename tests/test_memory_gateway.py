@@ -304,8 +304,9 @@ def test_monthly_cap_counts_per_utc_month(tmp_path: Path) -> None:
     with pytest.raises(BudgetExceeded) as refused:
         ledger.reserve("conversation_add_message")
     assert (refused.value.bucket, refused.value.scope, refused.value.cap) == ("turns", "monthly", 1)
-    now[0] = datetime(2027, 1, 1, 0, 0, tzinfo=UTC)
-    ledger.reserve("conversation_add_message")  # a new month, a new allowance
+    # A new month, a new allowance, once midnight is further away than the margin (see below).
+    now[0] = datetime(2027, 1, 1, 1, 0, tzinfo=UTC)
+    ledger.reserve("conversation_add_message")
     assert ledger.used("turns") == 1
     ledger.reserve("conversation_create")  # unmetered tools are never refused
     assert len((tmp_path / "l.jsonl").read_text().splitlines()) == 2
@@ -348,6 +349,8 @@ def test_an_unreadable_ledger_refuses_every_call_until_repaired(tmp_path: Path) 
     with pytest.raises(LedgerCorrupt):
         ledger.used("turns")
     path.write_text(good + "\n", encoding="utf-8")  # repaired
+    # A fresh ledger reads the repaired file. (A ledger that had counted records from the old file
+    # would refuse a file rewritten below its cursor or replaced: its counts are not the file's.)
     repaired = QuotaLedger(path, monthly_caps={"turns": 1}, clock=lambda: datetime(2026, 12, 2, tzinfo=UTC))
     with pytest.raises(BudgetExceeded) as refused:
         repaired.reserve("conversation_add_message")
@@ -926,7 +929,8 @@ def test_record_never_extends_an_existing_recording(tmp_path: Path) -> None:
         RTA_DATAPACK_PATTERNS=PACKS.patterns,
     )
     recorder = open_gateway(live, agent_id="arm-c", run_id="r1")
-    assert recorder.writes.path is None  # a recording starts with an empty index, like its replay
+    # A recording sends real writes, so it claims them in the shared index, as a live run does.
+    assert recorder.writes.path == tmp_path / "ledger" / "meko-writes.jsonl"
     cassette = tmp_path / "cassettes" / "r1" / "arm-c.jsonl"
     cassette.parent.mkdir(parents=True, exist_ok=True)
     cassette.write_text("")
@@ -945,22 +949,33 @@ class _Result:
 
 
 class _Session:
-    def __init__(self, answers: list[Any]) -> None:
-        self.answers = answers
+    """Answers each tools/call request from a list (noting the tool in ``called``); any other
+    request fails the test."""
 
-    async def call_tool(self, tool: str, args: dict[str, Any]) -> Any:
+    def __init__(self, answers: list[Any], called: list[str] | None = None) -> None:
+        self.answers = answers
+        self.called = called if called is not None else []
+
+    async def send_request(self, request: Any, result_type: Any) -> Any:
+        from mcp import types
+
+        assert isinstance(request, types.CallToolRequest)
+        assert result_type is types.CallToolResult
+        self.called.append(request.params.name)
         answer = self.answers.pop(0)
         if isinstance(answer, BaseException):
             raise answer
         return answer
 
 
-def live_transport(monkeypatch: pytest.MonkeyPatch, answers: list[Any]) -> tuple[McpTransport, list[int]]:
+def live_transport(
+    monkeypatch: pytest.MonkeyPatch, answers: list[Any], called: list[str] | None = None
+) -> tuple[McpTransport, list[int]]:
     opened: list[int] = []
 
     async def own(self: McpTransport, ready: asyncio.Event, closing: asyncio.Event, failure: list) -> None:
         opened.append(1)
-        self._session = _Session(answers)
+        self._session = _Session(answers, called)
         ready.set()
         await closing.wait()
         self._session = None
@@ -989,7 +1004,8 @@ def live_transport_answers(answers: list[Any]) -> tuple[McpTransport, list[int]]
 
 
 def test_mcp_error_flag_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    transport, _ = live_transport(monkeypatch, [_Result("PAT_RATE_LIMITED", is_error=True)])
+    called: list[str] = []
+    transport, _ = live_transport(monkeypatch, [_Result("PAT_RATE_LIMITED", is_error=True)], called)
 
     async def scenario() -> None:
         try:
@@ -999,6 +1015,7 @@ def test_mcp_error_flag_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(RateLimited):
         run(scenario())
+    assert called == ["memory_search"]  # one tools/call request for the tool, nothing else
 
 
 def test_json_rpc_errors_keep_known_codes_only(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1187,3 +1204,389 @@ def test_marker_expressions_never_select_live_tests() -> None:
         )
         assert "1 skipped" in result.stdout, (expression, result.stdout)
         assert "run with --live" in result.stdout, (expression, result.stdout)
+
+
+# ----- review 3 of PR #14 ------------------------------------------------------------------------
+
+
+def sdk_transport(serve: Any) -> tuple[McpTransport, list[str]]:
+    """A live transport whose session is the MCP SDK's own ``ClientSession``, talking over memory
+    streams to a scripted server: ``serve`` turns each request after ``initialize`` into the
+    messages the server sends back. Also returns the methods the server received."""
+    import anyio
+    from mcp import ClientSession, types
+    from mcp.shared.memory import create_client_server_memory_streams
+    from mcp.shared.message import SessionMessage
+
+    transport = McpTransport("https://meko.example/mcp", "mko_tkn_secret", "arm-c")
+    received: list[str] = []
+
+    async def server(read: Any, write: Any) -> None:
+        async for message in read:
+            request = getattr(message, "message", None)
+            if not isinstance(request, types.JSONRPCRequest):
+                continue
+            received.append(request.method)
+            if request.method == "initialize":
+                info = {
+                    "protocolVersion": (request.params or {})["protocolVersion"],
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "scripted", "version": "1"},
+                }
+                replies = [types.JSONRPCResponse(jsonrpc="2.0", id=request.id, result=info)]
+            else:
+                replies = serve(request)
+            for reply in replies:
+                await write.send(SessionMessage(reply))
+
+    async def own(ready: asyncio.Event, closing: asyncio.Event, failure: list) -> None:
+        guard_wire_loggers()
+        try:
+            async with (
+                create_client_server_memory_streams() as (client, server_side),
+                anyio.create_task_group() as group,
+            ):
+                group.start_soon(server, *server_side)
+                async with ClientSession(*client) as session:
+                    await session.initialize()
+                    transport._session = session
+                    ready.set()
+                    await closing.wait()
+                group.cancel_scope.cancel()
+        finally:
+            transport._session = None
+            ready.set()
+
+    transport._own_session = own  # type: ignore[method-assign]
+    return transport, received
+
+
+def tool_answer(request: Any, payload: Any) -> Any:
+    from mcp import types
+
+    text = [{"type": "text", "text": json.dumps(payload)}]
+    return types.JSONRPCResponse(jsonrpc="2.0", id=request.id, result={"content": text})
+
+
+def rpc_error(request: Any, data: Any = None) -> Any:
+    from mcp import types
+
+    error = types.ErrorData(code=-32000, message="refused", data=data)
+    return types.JSONRPCError(jsonrpc="2.0", id=request.id, error=error)
+
+
+def test_a_tool_answer_is_never_followed_by_a_request_that_could_fail_it(tmp_path: Path) -> None:
+    # The SDK's ClientSession.call_tool lists the tools after an answer, to check it against an
+    # output schema. A rate limit on that tools/list looked like Meko refusing memory_add, which
+    # was then sent again although Meko had stored it.
+    adds: list[str] = []
+    listings: list[int] = []
+
+    def serve(request: Any) -> list[Any]:
+        if request.method == "tools/call" and request.params["name"] == "memory_add":
+            adds.append(request.params["arguments"]["text"])
+            return [tool_answer(request, {"results": [{"id": f"m{len(adds)}"}]})]
+        if request.method == "tools/call":
+            return [tool_answer(request, {"id": "c" * 32})]
+        if request.method == "tools/list":
+            listings.append(1)
+            if len(listings) == 1:  # the conversation's check passes, the write's is rate-limited
+                tools = [{"name": "conversation_create", "inputSchema": {"type": "object"}}]
+                from mcp import types
+
+                return [types.JSONRPCResponse(jsonrpc="2.0", id=request.id, result={"tools": tools})]
+            return [rpc_error(request, "PAT_RATE_LIMITED")]
+        return [rpc_error(request)]
+
+    transport, received = sdk_transport(serve)
+    transport.spends_quota = False
+    path = tmp_path / "writes.jsonl"
+
+    async def scenario() -> Any:
+        try:
+            return await gateway(transport, writes=WriteIndex(path), sleep=no_sleep).write_signal("k", "x")
+        except MekoError as error:
+            return error
+        finally:
+            await transport.aclose()
+
+    outcome = run(scenario())
+    assert adds == ["x"]  # stored once, never sent again
+    assert outcome == "m1"
+    assert WriteIndex(path).get(str(PACKS.signals), "seed-0/k") == "m1"
+    assert WriteIndex(path).unresolved() == []
+    assert received == ["initialize", "tools/call", "tools/call"]  # no tools/list after an answer
+
+
+class _Formatted(logging.Handler):
+    """Keeps each record as a handler would write it, traceback and stack included."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.DEBUG)
+        self.setFormatter(logging.Formatter("%(name)s %(levelname)s %(message)s"))
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(self.format(record))
+
+
+def test_the_mcp_session_never_logs_wire_data(
+    caplog: pytest.LogCaptureFixture, capsys: pytest.CaptureFixture
+) -> None:
+    # The SDK's session logs under the bare name "client". A server notification that fails
+    # validation is logged with the validation error, which quotes the server's values.
+    from mcp import types
+
+    def serve(request: Any) -> list[Any]:
+        if request.method == "tools/list":
+            return [types.JSONRPCResponse(jsonrpc="2.0", id=request.id, result={"tools": []})]
+        malformed = types.JSONRPCNotification(
+            jsonrpc="2.0",
+            method="notifications/message",
+            params={"level": "owner@corp.example", "data": "owner@corp.example"},
+        )
+        return [malformed, tool_answer(request, {"results": []})]
+
+    transport, received = sdk_transport(serve)
+    direct = _Formatted()
+    session_logger = logging.getLogger("client")
+    session_logger.addHandler(direct)  # attached directly to the SDK's own logger
+
+    async def scenario() -> Any:
+        try:
+            return await transport.call("memory_search", ARGS)
+        finally:
+            await transport.aclose()
+
+    try:
+        with caplog.at_level(logging.DEBUG):
+            assert run(scenario()) == {"results": []}
+    finally:
+        session_logger.removeHandler(direct)
+    assert direct.lines  # the SDK did log the notification, as withheld text
+    assert "owner@corp.example" not in " ".join(direct.lines)
+    assert all("withheld" in line for line in direct.lines)
+    assert "owner@corp.example" not in caplog.text
+    assert "owner@corp.example" not in capsys.readouterr().err
+    assert received == ["initialize", "tools/call"]
+
+
+def test_a_wire_logger_created_after_the_guard_is_withheld_too() -> None:
+    from uuid import uuid4
+
+    guard_wire_loggers()
+    logger = logging.getLogger(f"mcp.created_later_{uuid4().hex}")
+    direct = _Formatted()
+    logger.addHandler(direct)
+    try:
+        try:
+            raise ValueError("answer from owner@corp.example")
+        except ValueError:
+            logger.exception("could not parse %s", "owner@corp.example")
+        logger.warning("at %s", "owner@corp.example", stack_info=True)
+    finally:
+        logger.removeHandler(direct)
+    assert len(direct.lines) == 2
+    text = " ".join(direct.lines)
+    assert "owner@corp.example" not in text
+    assert "Traceback" not in text
+    assert "Stack (most recent call last)" not in text
+
+
+def test_overlapping_calls_replay_as_recorded(tmp_path: Path) -> None:
+    # Recall "a" gets Meko's quota error late; recall "b" is answered while "a" is in flight, and
+    # recall "c" comes after the gateway degraded. A replay must give each what it got live.
+    path = tmp_path / "c.jsonl"
+
+    class Delayed(FakeMeko):
+        release: asyncio.Event | None = None
+
+        async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+            if tool == "memory_search" and args["query"] == "a" and self.release is not None:
+                self.calls.append((tool, dict(args)))
+                await self.release.wait()
+                raise QuotaExhausted(tool, "Meko error free_tier_limit_reached", "free_tier_limit_reached")
+            return await super().call(tool, args)
+
+    async def scenario(gw: MemoryGateway, meko: Delayed | None) -> list[Any]:
+        if meko is not None:
+            meko.release = asyncio.Event()
+        written = await gw.write_signal("s", "b signal at night")
+        first = asyncio.create_task(gw.recall_behavior("a"))
+        second = asyncio.create_task(gw.recall_behavior("b signal"))
+        answered = await second  # while "a" waits
+        if meko is not None:
+            meko.release.set()
+        late = await first
+        after = await gw.recall_behavior("c")
+        return [written, late, answered, after, gw.degraded]
+
+    meko = Delayed()
+    recorded = run(scenario(gateway(RecordingTransport(meko, Cassette(path))), meko))
+    written, late, answered, after, reason = recorded
+    assert written is not None
+    assert late.degraded
+    assert not answered.degraded
+    assert [hit.metadata["rta_key"] for hit in answered.hits] == ["s"]
+    assert after.degraded
+    assert reason == "meko: free_tier_limit_reached"
+    assert sum(tool == "memory_search" for tool, _ in meko.calls) == 2  # "c" was never sent
+    assert run(scenario(gateway(ReplayTransport(Cassette(path))), None)) == recorded
+
+
+class _Gated(Metered):
+    """Metered FakeMeko whose first memory_add waits for ``gate``, when set."""
+
+    gate: asyncio.Event | None = None
+
+    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+        if tool == "memory_add" and self.gate is not None:
+            gate, self.gate = self.gate, None
+            await gate.wait()
+        return await super().call(tool, args)
+
+
+def test_agents_of_one_recorded_run_send_a_key_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from rta.memory import factory
+
+    meko = _Gated()
+    monkeypatch.setattr(factory, "McpTransport", lambda url, key, client_name: meko)
+    record = settings(
+        tmp_path,
+        MekoMode.RECORD,
+        MEKO_API_KEY=KEY,
+        RTA_DATAPACK_SIGNALS=PACKS.signals,
+        RTA_DATAPACK_PATTERNS=PACKS.patterns,
+    )
+    replay = settings(tmp_path, MekoMode.REPLAY)
+
+    async def one_after_another(config: Settings) -> list[str | None]:
+        out = []
+        for agent in ("arm-a", "arm-b"):
+            async with open_gateway(config, agent_id=agent, run_id="r1") as gw:
+                out.append(await gw.write_signal("evt-1", "login from a new device"))
+        return out
+
+    async def together(config: Settings) -> list[str | None]:
+        gate = asyncio.Event()
+        if config.meko_mode is MekoMode.RECORD:
+            meko.gate = gate
+        first = open_gateway(config, agent_id="arm-a", run_id="r2")
+        second = open_gateway(config, agent_id="arm-b", run_id="r2")
+        writing = asyncio.create_task(first.write_signal("evt-1", "login from a new device"))
+        await asyncio.sleep(0.01)  # the first agent's write is in flight
+        skipped = await asyncio.wait_for(second.write_signal("evt-1", "login from a new device"), 10)
+        gate.set()
+        out = [await asyncio.wait_for(writing, 10), skipped]
+        await first.aclose()
+        await second.aclose()
+        return out
+
+    done = run(one_after_another(record))
+    assert done[0] is not None
+    assert done == [done[0], done[0]]  # the second agent found the first one's write
+    pending = run(together(record))
+    assert pending[0] is not None
+    assert pending[1] is None  # in flight in the other agent: not sent again
+    assert sum(tool == "memory_add" for tool, _ in meko.calls) == 2  # once per run
+    assert run(one_after_another(replay)) == done
+    assert run(together(replay)) == pending
+
+
+@pytest.mark.parametrize("change", ["truncated", "deleted", "replaced", "rewritten"])
+def test_a_ledger_whose_file_changed_under_it_refuses_calls(tmp_path: Path, change: str) -> None:
+    import os
+
+    path = tmp_path / "l.jsonl"
+
+    def ledger(run_id: str) -> QuotaLedger:
+        return QuotaLedger(
+            path, monthly_caps={"turns": 9}, run_id=run_id, clock=lambda: datetime(2026, 12, 2, tzinfo=UTC)
+        )
+
+    counted = ledger("run-a")
+    counted.reserve("conversation_add_message")
+    counted.reserve("conversation_add_message")
+    if change == "truncated":
+        path.write_bytes(path.read_bytes().splitlines(keepends=True)[0])
+    elif change == "deleted":
+        path.unlink()
+    elif change == "replaced":
+        copy = tmp_path / "copy.jsonl"
+        copy.write_bytes(path.read_bytes())
+        os.replace(copy, path)
+    else:  # emptied, then grown past the cursor again by another run
+        path.write_bytes(b"")
+        other = ledger("run-b")
+        for _ in range(3):
+            other.reserve("conversation_add_message")
+    with pytest.raises(LedgerCorrupt):
+        counted.reserve("conversation_add_message")
+    with pytest.raises(LedgerCorrupt):
+        counted.used("turns")
+
+
+def test_a_reservation_is_on_disk_before_the_call_is_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    synced: list[int] = []
+    real_fsync = os.fsync
+
+    def fsync(fd: int) -> None:
+        synced.append(fd)
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+
+    class Checked(Metered):
+        async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+            if tool == "memory_search":
+                assert synced, "sent before the reservation was synced"
+            return await super().call(tool, args)
+
+    ledger = QuotaLedger(tmp_path / "l.jsonl")
+    gw = gateway(Checked(), ledger=ledger, throttle=TokenBucket(per_minute=6000, burst=100))
+    assert not run(gw.recall_behavior("x")).degraded
+    assert len(synced) == 1
+
+
+def test_the_first_minutes_of_a_month_count_against_the_last_one(tmp_path: Path) -> None:
+    # Meko's clock may still say December when ours says January.
+    path = tmp_path / "l.jsonl"
+
+    def at(moment: datetime) -> QuotaLedger:
+        return QuotaLedger(path, monthly_caps={"turns": 1}, clock=lambda: moment)
+
+    at(datetime(2026, 12, 15, tzinfo=UTC)).reserve("conversation_add_message")  # December at its cap
+    with pytest.raises(BudgetExceeded):
+        at(datetime(2027, 1, 1, 0, 5, tzinfo=UTC)).reserve("conversation_add_message")
+    at(datetime(2027, 1, 1, 0, 11, tzinfo=UTC)).reserve("conversation_add_message")  # past the margin
+    assert len(path.read_text().splitlines()) == 2
+
+
+def test_cancelling_the_retry_wait_after_a_refusal_releases_the_write() -> None:
+    # Meko refused the first attempt and the second never left: the write is not in doubt.
+    limited = RateLimited("memory_add", "Meko error PAT_RATE_LIMITED", "PAT_RATE_LIMITED")
+    transport = Scripted({"memory_add": [limited, {"results": [{"id": "m2"}]}]})
+
+    async def scenario() -> tuple[Any, Any]:
+        waiting = asyncio.Event()
+
+        async def sleep(seconds: float) -> None:
+            waiting.set()
+            await asyncio.Event().wait()  # until cancelled
+
+        gw = gateway(transport, sleep=sleep)
+        first = asyncio.create_task(gw.write_signal("k", "x"))
+        await waiting.wait()
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        return gw.unresolved_writes(), await gw.write_signal("k", "x")
+
+    unresolved, again = run(scenario())
+    assert unresolved == []
+    assert again == "m2"
+    assert sum(tool == "memory_add" for tool, _ in transport.calls) == 2

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -30,14 +31,14 @@ from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, NoReturn
 from uuid import UUID
 
-from rta.memory.errors import BudgetExceeded, QuotaExhausted, RateLimited, rejected
+from rta.memory.errors import BudgetExceeded, MekoError, QuotaExhausted, RateLimited, rejected
 from rta.memory.ledger import QuotaLedger, file_lock, heal_torn_tail
 from rta.memory.scrub import scrub
 from rta.memory.throttle import TokenBucket
-from rta.memory.transport import Transport, require_datapack
+from rta.memory.transport import WRITE_CLAIM, Cassette, Transport, rebuild, require_datapack
 
 Pack = Literal["signals", "patterns"]
 RETRY_AFTER_SECONDS = 60.0
@@ -205,6 +206,14 @@ class _Degraded(Exception):
     pass
 
 
+@dataclass
+class _Attempt:
+    """Whether the current attempt of a call left the gateway with its outcome still unknown: set
+    when it is sent, cleared when Meko refuses it and the gateway waits to retry."""
+
+    in_doubt: bool = False
+
+
 class MemoryGateway:
     def __init__(
         self,
@@ -360,30 +369,39 @@ class MemoryGateway:
         datapack_id = self.datapacks.id(pack)
         # Scoped by run: a restarted run skips its own writes, another run with the same keys does not.
         scoped = f"{self.run_id or 'session'}/{key}"
+        tape: Cassette | None = getattr(self.transport, "cassette", None)
+        claim = {"datapack_id": datapack_id, "key": scoped}
+        # Numbered before anything can suspend, like every call (see _call).
+        slot = tape.claim(WRITE_CLAIM, claim) if tape is not None else 0
         # The lock lets concurrent callers of this gateway wait for the id; the claim in the shared
         # index keeps every other gateway (and process) from sending the same key.
         async with self._write_locks.setdefault((datapack_id, scoped), asyncio.Lock()):
-            state, existing = self.writes.claim(datapack_id, scoped)
+            if tape is not None and self._replays:
+                # The claim's outcome as recorded: it depended on other gateways sharing the index.
+                state, existing = tape.take(WRITE_CLAIM, claim, slot)["response"]
+                if state == "claimed":
+                    self.writes.claim(datapack_id, scoped)  # so this index ends as the recording's did
+            else:
+                state, existing = self.writes.claim(datapack_id, scoped)
+                if tape is not None:
+                    tape.append(WRITE_CLAIM, claim, slot, response=[state, existing])
             if state == "done":
                 return existing or None
             if state == "pending":
                 return None  # in flight elsewhere, or an earlier attempt may have been stored
             payload = {"text": text, "metadata": _json({**(metadata or {}), "rta_key": key})}
-            sent = False
-
-            def on_send() -> None:
-                nonlocal sent
-                sent = True
-
+            attempt = _Attempt()
             try:
-                data = await self._call("memory_add", pack, payload, with_conversation=True, on_send=on_send)
+                data = await self._call("memory_add", pack, payload, with_conversation=True, attempt=attempt)
             except _Degraded:
                 self.writes.abandon(datapack_id, scoped)  # refused before sending, or Meko's quota
                 return None
             except BaseException as exc:
-                # Abandoned only when the write never left or Meko's answer says it refused it;
-                # otherwise (lost connection, an unknown error) it may be stored: it stays pending.
-                if not sent or rejected(exc):
+                # Abandoned only when no attempt is in doubt (none was sent, or Meko refused the
+                # last one and the retry never left, as when cancelled while waiting for it) or
+                # Meko's answer says it refused the write. Otherwise (lost connection, an unknown
+                # error, a cancellation in flight) it may be stored: it stays pending.
+                if not attempt.in_doubt or rejected(exc):
                     self.writes.abandon(datapack_id, scoped)
                 raise
             results = (data or {}).get("results") or []
@@ -414,6 +432,10 @@ class MemoryGateway:
                 self._conversations[pack] = str(cid)
             return self._conversations[pack]
 
+    @property
+    def _replays(self) -> bool:
+        return bool(getattr(self.transport, "replays", False))
+
     async def _call(
         self,
         tool: str,
@@ -421,18 +443,55 @@ class MemoryGateway:
         args: Mapping[str, Any],
         *,
         with_conversation: bool,
-        on_send: Callable[[], None] | None = None,
+        attempt: _Attempt | None = None,
+    ) -> Any:
+        """One logical invocation of ``tool``: its outcome is Meko's answer, a Meko error, or
+        ``_Degraded`` when it was not sent (or Meko's quota refused it).
+
+        A recording numbers the invocation before anything can suspend and records exactly one
+        outcome for it; a replay returns that outcome without suspending. So overlapping calls
+        replay as they ran, including one that was still in flight when another degraded the
+        gateway, and one skipped because the gateway already was."""
+        attempt = attempt if attempt is not None else _Attempt()
+        # The conversation is not part of the key: a replay never creates one.
+        key_args = {**args, "datapack_id": self.datapacks.id(pack), "agent_id": self.agent_id}
+        require_datapack(tool, key_args)
+        tape: Cassette | None = getattr(self.transport, "cassette", None)
+        if tape is None:
+            return await self._live(tool, pack, key_args, with_conversation, attempt)
+        slot = tape.claim(tool, key_args)
+        if self._replays:
+            return self._replayed(tool, tape.take(tool, key_args, slot), attempt)
+        try:
+            response = await self._live(tool, pack, key_args, with_conversation, attempt)
+        except _Degraded:
+            tape.append(tool, key_args, slot, skipped=self.degraded or "degraded")
+            raise
+        except MekoError as error:
+            tape.append(tool, key_args, slot, error=error, sent=attempt.in_doubt)
+            raise
+        # Anything else (a cancellation, a bug) is not recorded: a replay cannot reproduce it.
+        tape.append(tool, key_args, slot, response=response)
+        return response
+
+    def _replayed(self, tool: str, entry: Mapping[str, Any], attempt: _Attempt) -> Any:
+        if "skipped" in entry:
+            if self.degraded is None:
+                self.degraded = str(entry["skipped"])
+            raise _Degraded
+        attempt.in_doubt = bool(entry.get("sent", True))
+        if "error" in entry:
+            raise rebuild(tool, entry["error"])
+        return entry["response"]
+
+    async def _live(
+        self, tool: str, pack: Pack, key_args: Mapping[str, Any], with_conversation: bool, attempt: _Attempt
     ) -> Any:
         self._check_degraded()
-        full = {**args, "datapack_id": self.datapacks.id(pack), "agent_id": self.agent_id}
+        full = dict(key_args)
         if with_conversation:
             full["conversation_id"] = await self._conversation(pack)
-        require_datapack(tool, full)
-        claim_slot = getattr(self.transport, "claim_slot", None)
-        for attempt in (1, 2):
-            # A recording or replay numbers the invocation now, before anything can suspend, so
-            # the same call made twice is matched in the order it was made.
-            slot = claim_slot(tool, full) if claim_slot is not None else None
+        for retry in (False, True):
             try:
                 if self.transport.spends_quota:
                     if self.throttle is not None:
@@ -441,28 +500,30 @@ class MemoryGateway:
                     self._check_degraded()
                     assert self.ledger is not None  # noqa: S101 - checked in __init__
                     self.ledger.reserve(tool)  # immediately before sending
-                if on_send is not None:
-                    on_send()
-                if slot is None:
-                    return scrub(await self.transport.call(tool, full))
-                return scrub(await self.transport.call(tool, full, slot=slot))  # type: ignore[call-arg]
+                attempt.in_doubt = True
+                return scrub(await self.transport.call(tool, full))
             except BudgetExceeded as exc:
-                record_refusal = getattr(self.transport, "record_refusal", None)
-                if record_refusal is not None:
-                    record_refusal(tool, full, exc, slot=slot)
-                self.degraded = f"ledger: {exc}"
-                raise _Degraded from None
+                self._degrade(f"ledger: {exc}")
             except QuotaExhausted as exc:
                 if self.ledger is not None:
-                    self.ledger.mark_exhausted(tool)  # stop every other gateway on this ledger too
-                self.degraded = f"meko: {exc.code}"
-                raise _Degraded from None
+                    # Stops every other gateway on this ledger too. An unreadable ledger refuses
+                    # every metered call anyway, so its error does not replace Meko's.
+                    with contextlib.suppress(BudgetExceeded):
+                        self.ledger.mark_exhausted(tool)
+                self._degrade(f"meko: {exc.code}")
             except RateLimited:
-                if attempt == 2:
+                if retry:
                     raise
+                attempt.in_doubt = False  # Meko refused it; the retry has not left yet
                 await self._sleep(self._retry_after)
                 self._check_degraded()
         raise AssertionError("unreachable")  # pragma: no cover
+
+    def _degrade(self, reason: str) -> NoReturn:
+        # The first reason stays: it is why the gateway stopped, and what every later skip records.
+        if self.degraded is None:
+            self.degraded = reason
+        raise _Degraded from None
 
     def _check_degraded(self) -> None:
         if self.degraded is not None:
