@@ -5,6 +5,7 @@ description = "Remember the Attacker: multi-agent account-takeover detection wit
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "mcp>=2.3",
     "psycopg[binary]>=3.2",
     "pydantic>=2.10",
     "pydantic-settings>=2.9",

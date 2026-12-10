@@ -1,0 +1,547 @@
+"""MemoryGateway: the only way the project talks to Meko.
+
+Promoted from the research spike's ``meko_client.py``. The rules it enforces come from the hands-on
+tests (research report, "Meko gateway"):
+
+1. every result is unwrapped and in-band errors are raised (the transports do this);
+2. a conversation exists before anything else, one per datapack, reconnected after a restart;
+3. calls without a valid ``datapack_id`` are refused, because Meko would silently use the
+   account's default datapack;
+4. ``free_tier_limit_reached`` is never retried; ``PAT_RATE_LIMITED`` is retried once after 60 s;
+5. account identifiers are scrubbed from everything returned.
+
+On top of that it meters every live call in the quota ledger before sending it, keeps live calls
+under the rate limit, and makes signal and pattern writes idempotent by the caller's key (Meko's
+``memory_add`` is not). When a quota runs out, from Meko or from the ledger, the gateway switches
+to **degraded mode**: searches return empty results marked ``degraded`` and writes are skipped,
+so an arm falls back to its rules instead of failing mid-run. Persistence is decided by code, not
+by a model ("persistence is control flow, not reasoning").
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import contextlib
+import hashlib
+import json
+import os
+import threading
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal, NoReturn
+from uuid import UUID
+
+from rta.memory.errors import BudgetExceeded, MekoError, QuotaExhausted, RateLimited, rejected
+from rta.memory.ledger import QuotaLedger, file_lock, heal_torn_tail
+from rta.memory.scrub import scrub
+from rta.memory.throttle import TokenBucket
+from rta.memory.transport import WRITE_CLAIM, Cassette, Transport, rebuild, require_datapack
+
+Pack = Literal["signals", "patterns"]
+RETRY_AFTER_SECONDS = 60.0
+
+
+@dataclass(frozen=True)
+class Datapacks:
+    """The two datapacks: raw channel signals and confirmed patterns, kept apart as the challenge
+    asks."""
+
+    signals: UUID
+    patterns: UUID
+
+    def __post_init__(self) -> None:
+        if self.signals == self.patterns:
+            raise ValueError("signals and patterns must be different datapacks")
+
+    def id(self, pack: Pack) -> str:
+        return str(self.signals if pack == "signals" else self.patterns)
+
+
+@dataclass(frozen=True)
+class MemoryHit:
+    id: str
+    text: str
+    score: float | None
+    metadata: Mapping[str, Any]
+    source: str  # "memory", "knowledge_base" or "conversation"
+
+
+@dataclass(frozen=True)
+class Recall:
+    hits: tuple[MemoryHit, ...] = ()
+    degraded: bool = False
+
+
+@dataclass(frozen=True)
+class CaseFile:
+    sha256: str
+    artifact_id: str | None
+
+
+Claim = Literal["claimed", "done", "pending"]
+
+
+@dataclass
+class WriteIndex:
+    """Keys already written, per datapack, so a rerun or a repeated call never writes twice.
+
+    A key is claimed (marked *pending*) before its write is sent and marked *done* (with the
+    memory id) when the answer arrives. A write whose outcome is unknown stays pending: Meko may
+    have stored it, so it is never sent again until someone checks (see :meth:`unresolved`).
+
+    With a ``path`` the index survives restarts (one JSONL line per change) and can be shared by
+    any number of gateways, in one process or many: every claim, completion and :meth:`forget`
+    takes an exclusive lock on ``<file>.lock``, rereads the file and only then decides, so two
+    gateways can never both claim one key. The lock is the ledger's (also held by the OS)."""
+
+    path: Path | None = None
+    _ids: dict[tuple[str, str], str] = field(default_factory=dict, init=False)
+    _pending: set[tuple[str, str]] = field(default_factory=set, init=False)
+    _guard: threading.RLock = field(default_factory=threading.RLock, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        with self._locked():
+            pass
+
+    @property
+    def lock_path(self) -> Path | None:
+        return None if self.path is None else self.path.with_name(self.path.name + ".lock")
+
+    def get(self, datapack_id: str, key: str) -> str | None:
+        with self._locked():
+            return self._ids.get((datapack_id, key))
+
+    def is_pending(self, datapack_id: str, key: str) -> bool:
+        with self._locked():
+            return (datapack_id, key) in self._pending
+
+    def unresolved(self) -> list[tuple[str, str]]:
+        """Writes whose outcome is unknown: check Meko for their ``rta_key`` before resolving."""
+        with self._locked():
+            return sorted(self._pending)
+
+    def claim(self, datapack_id: str, key: str) -> tuple[Claim, str | None]:
+        """Atomically: ``("done", memory id)`` if the key was written, ``("pending", None)`` if a
+        write of it is in flight or unresolved, else mark it pending and return ``("claimed",
+        None)``: the caller then owns the write."""
+        with self._locked():
+            if (datapack_id, key) in self._ids:
+                return "done", self._ids[(datapack_id, key)]
+            if (datapack_id, key) in self._pending:
+                return "pending", None
+            self._record({"datapack_id": datapack_id, "key": key, "state": "pending"})
+            return "claimed", None
+
+    def add(self, datapack_id: str, key: str, memory_id: str) -> None:
+        with self._locked():
+            self._record({"datapack_id": datapack_id, "key": key, "state": "done", "memory_id": memory_id})
+
+    def abandon(self, datapack_id: str, key: str) -> None:
+        """The write was not sent, or Meko refused it before acting: it may be sent again later."""
+        with self._locked():
+            self._record({"datapack_id": datapack_id, "key": key, "state": "abandoned"})
+
+    def forget(self, datapack_id: str) -> None:
+        """Drop a datapack's keys, after its memories were cleared between seeds."""
+        with self._locked():
+            self._ids = {k: v for k, v in self._ids.items() if k[0] != datapack_id}
+            self._pending = {k for k in self._pending if k[0] != datapack_id}
+            if self.path is not None and self.path.exists():
+                kept = [
+                    line
+                    for line in self.path.read_text(encoding="utf-8").splitlines()
+                    if line.strip() and json.loads(line)["datapack_id"] != datapack_id
+                ]
+                fresh = self.path.with_name(self.path.name + ".new")
+                fresh.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8", newline="\n")
+                os.replace(fresh, self.path)
+
+    @contextmanager
+    def _locked(self) -> Iterator[None]:
+        with self._guard:
+            if self.path is None or self.lock_path is None:
+                yield
+                return
+            with file_lock(self.lock_path):
+                heal_torn_tail(self.path)
+                self._reload()
+                yield
+
+    def _reload(self) -> None:
+        # The whole file each time: it is small (one line per write), and forget() rewrites it.
+        ids: dict[tuple[str, str], str] = {}
+        pending: set[tuple[str, str]] = set()
+        if self.path is not None and self.path.exists():
+            for line in self.path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    _apply(json.loads(line), ids, pending)
+        self._ids, self._pending = ids, pending
+
+    def _record(self, entry: dict[str, str]) -> None:
+        if self.path is not None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8", newline="\n") as handle:
+                handle.write(json.dumps(entry) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+        _apply(entry, self._ids, self._pending)
+
+
+def _apply(entry: Mapping[str, str], ids: dict[tuple[str, str], str], pending: set[tuple[str, str]]) -> None:
+    key = (entry["datapack_id"], entry["key"])
+    state = entry.get("state", "done")
+    if state == "pending":
+        pending.add(key)
+    elif state == "done":
+        pending.discard(key)
+        ids[key] = entry["memory_id"]
+    else:
+        pending.discard(key)
+
+
+class _Degraded(Exception):
+    pass
+
+
+@dataclass
+class _Attempt:
+    """Whether the current attempt of a call left the gateway with its outcome still unknown: set
+    when it is sent, cleared when Meko refuses it and the gateway waits to retry."""
+
+    in_doubt: bool = False
+
+
+class MemoryGateway:
+    def __init__(
+        self,
+        transport: Transport,
+        datapacks: Datapacks,
+        *,
+        agent_id: str,
+        run_id: str | None = None,
+        ledger: QuotaLedger | None = None,
+        throttle: TokenBucket | None = None,
+        writes: WriteIndex | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        retry_after: float = RETRY_AFTER_SECONDS,
+    ) -> None:
+        if transport.spends_quota and ledger is None:
+            raise ValueError("a transport that spends Meko quota needs a quota ledger")
+        self.transport = transport
+        self.datapacks = datapacks
+        self.agent_id = agent_id
+        self.run_id = run_id
+        self.ledger = ledger
+        self.throttle = (
+            throttle if throttle is not None else (TokenBucket() if transport.spends_quota else None)
+        )
+        self.writes = writes if writes is not None else WriteIndex()
+        self.degraded: str | None = None  # why the gateway stopped calling Meko, if it did
+        self._sleep = sleep
+        self._retry_after = retry_after
+        self._conversations: dict[Pack, str] = {}
+        self._conversation_locks: dict[Pack, asyncio.Lock] = {}
+        self._write_locks: dict[tuple[str, str], asyncio.Lock] = {}
+
+    # ----- public API ----------------------------------------------------------------------------
+
+    async def write_signal(
+        self, key: str, text: str, metadata: Mapping[str, Any] | None = None
+    ) -> str | None:
+        """Store one channel signal in the signals datapack. Returns the memory id, or ``None`` in
+        degraded mode. A key this run wrote before is not written again."""
+        return await self._write("signals", key, text, metadata)
+
+    async def write_pattern(
+        self, key: str, text: str, metadata: Mapping[str, Any] | None = None
+    ) -> str | None:
+        """Store one confirmed pattern in the patterns datapack (idempotent by key)."""
+        return await self._write("patterns", key, text, metadata)
+
+    async def recall_behavior(self, query: str, limit: int = 5) -> Recall:
+        """Similar past signals (``memory_search`` in the signals datapack). Optional per case."""
+        try:
+            data = await self._call(
+                "memory_search", "signals", {"query": query, "limit": limit}, with_conversation=True
+            )
+        except _Degraded:
+            return Recall(degraded=True)
+        return Recall(tuple(_hit(row, "memory") for row in (data or {}).get("results", [])))
+
+    async def recall_pattern_candidates(self, query: str, limit: int = 5) -> Recall:
+        """Candidate confirmed patterns and playbook passages (``context_search`` in the patterns
+        datapack). Candidates only: a verification step accepts or rejects them, because scores
+        did not separate matches from non-matches (research phase 2)."""
+        try:
+            data = await self._call(
+                "context_search", "patterns", {"query": query, "limit": limit}, with_conversation=True
+            )
+        except _Degraded:
+            return Recall(degraded=True)
+        buckets = (data or {}).get("results", {})
+        hits = [
+            _hit(row, source)
+            for source in ("memory", "knowledge_base")
+            for row in (buckets.get(source) or [] if isinstance(buckets, dict) else [])
+        ]
+        return Recall(tuple(hits))
+
+    async def log_turn(
+        self,
+        input: str,
+        output: str,
+        *,
+        seed: str,
+        reasoning: str | None = None,
+        plan: Sequence[str] | None = None,
+        metadata: Mapping[str, Any] | None = None,
+        pack: Pack = "signals",
+    ) -> str | None:
+        """Append one decision turn to the run's conversation. ``seed`` makes the message id
+        deterministic, so a repeated turn is not stored twice. Pass ids and structured facts, not
+        raw transcripts: Meko extracts durable memories from a turn's text (poisoning risk)."""
+        args: dict[str, Any] = {"input": input, "output": output, "seed": seed}
+        if reasoning:
+            args["reasoning"] = reasoning
+        if plan:
+            args["plan"] = list(plan)
+        if metadata:
+            args["metadata"] = _json(metadata)
+        try:
+            data = await self._call("conversation_add_message", pack, args, with_conversation=True)
+        except _Degraded:
+            return None
+        return (data or {}).get("message_id")
+
+    async def put_case_file(self, filename: str, case: Mapping[str, Any]) -> CaseFile | None:
+        """Store a case as canonical JSON. The sha256 identifies it and can go into a decision
+        turn's metadata; storing the same case again returns the same artifact."""
+        content = (
+            json.dumps(case, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n"
+        ).encode()
+        digest = hashlib.sha256(content).hexdigest()
+        args = {
+            "filename": filename,
+            "content_base64": base64.b64encode(content).decode(),
+            "content_type": "application/json",
+        }
+        try:
+            data = await self._call("artifact_put", "signals", args, with_conversation=True)
+        except _Degraded:
+            return None
+        return CaseFile(digest, (data or {}).get("artifact_id"))
+
+    async def track_tokens(
+        self,
+        name: str,
+        input_tokens: int,
+        output_tokens: int,
+        *,
+        model: str | None = None,
+        message_id: str | None = None,
+    ) -> None:
+        """Attribute LLM token spend to the run's conversation."""
+        args: dict[str, Any] = {"name": name, "input_tokens": input_tokens, "output_tokens": output_tokens}
+        if model:
+            args["model"] = model
+        if message_id:
+            args["message_id"] = message_id
+        try:
+            await self._call("track_token_usage", "signals", args, with_conversation=True)
+        except _Degraded:
+            return
+
+    async def aclose(self) -> None:
+        await self.transport.aclose()
+
+    async def __aenter__(self) -> MemoryGateway:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self.aclose()
+
+    # ----- internals -----------------------------------------------------------------------------
+
+    async def _write(self, pack: Pack, key: str, text: str, metadata: Mapping[str, Any] | None) -> str | None:
+        datapack_id = self.datapacks.id(pack)
+        # Scoped by run: a restarted run skips its own writes, another run with the same keys does not.
+        scoped = f"{self.run_id or 'session'}/{key}"
+        tape: Cassette | None = getattr(self.transport, "cassette", None)
+        claim = {"datapack_id": datapack_id, "key": scoped}
+        # Numbered before anything can suspend, like every call (see _call).
+        slot = tape.claim(WRITE_CLAIM, claim) if tape is not None else 0
+        # The lock lets concurrent callers of this gateway wait for the id; the claim in the shared
+        # index keeps every other gateway (and process) from sending the same key.
+        async with self._write_locks.setdefault((datapack_id, scoped), asyncio.Lock()):
+            if tape is not None and self._replays:
+                # The claim's outcome as recorded: it depended on other gateways sharing the index.
+                state, existing = tape.take(WRITE_CLAIM, claim, slot)["response"]
+                if state == "claimed":
+                    self.writes.claim(datapack_id, scoped)  # so this index ends as the recording's did
+            else:
+                state, existing = self.writes.claim(datapack_id, scoped)
+                if tape is not None:
+                    tape.append(WRITE_CLAIM, claim, slot, response=[state, existing])
+            if state == "done":
+                return existing or None
+            if state == "pending":
+                return None  # in flight elsewhere, or an earlier attempt may have been stored
+            payload = {"text": text, "metadata": _json({**(metadata or {}), "rta_key": key})}
+            attempt = _Attempt()
+            try:
+                data = await self._call("memory_add", pack, payload, with_conversation=True, attempt=attempt)
+            except _Degraded:
+                self.writes.abandon(datapack_id, scoped)  # refused before sending, or Meko's quota
+                return None
+            except BaseException as exc:
+                # Abandoned only when no attempt is in doubt (none was sent, or Meko refused the
+                # last one and the retry never left, as when cancelled while waiting for it) or
+                # Meko's answer says it refused the write. Otherwise (lost connection, an unknown
+                # error, a cancellation in flight) it may be stored: it stays pending.
+                if not attempt.in_doubt or rejected(exc):
+                    self.writes.abandon(datapack_id, scoped)
+                raise
+            results = (data or {}).get("results") or []
+            memory_id = str(results[0]["id"]) if results and results[0].get("id") else ""
+            # Recorded even when Meko stored nothing, so the same key never spends another add.
+            self.writes.add(datapack_id, scoped, memory_id)
+            return memory_id or None
+
+    def unresolved_writes(self) -> list[tuple[str, str]]:
+        """Writes that failed in transit and are not sent again until checked."""
+        return self.writes.unresolved()
+
+    async def _conversation(self, pack: Pack) -> str:
+        async with self._conversation_locks.setdefault(pack, asyncio.Lock()):
+            if pack not in self._conversations:
+                args: dict[str, Any] = {
+                    "agent_id": self.agent_id,
+                    "title": f"{self.agent_id} {self.run_id or 'session'}",
+                    # Stable, so a restarted run reconnects to its conversation instead of a new one.
+                    "session_id": f"rta:{self.agent_id}:{self.run_id or 'session'}:{pack}",
+                }
+                if self.run_id:
+                    args["run_id"] = self.run_id
+                data = await self._call("conversation_create", pack, args, with_conversation=False)
+                cid = (data or {}).get("id") or (data or {}).get("conversation_id")
+                if not cid:
+                    raise RuntimeError("conversation_create returned no id")
+                self._conversations[pack] = str(cid)
+            return self._conversations[pack]
+
+    @property
+    def _replays(self) -> bool:
+        return bool(getattr(self.transport, "replays", False))
+
+    async def _call(
+        self,
+        tool: str,
+        pack: Pack,
+        args: Mapping[str, Any],
+        *,
+        with_conversation: bool,
+        attempt: _Attempt | None = None,
+    ) -> Any:
+        """One logical invocation of ``tool``: its outcome is Meko's answer, a Meko error, or
+        ``_Degraded`` when it was not sent (or Meko's quota refused it).
+
+        A recording numbers the invocation before anything can suspend and records exactly one
+        outcome for it; a replay returns that outcome without suspending. So overlapping calls
+        replay as they ran, including one that was still in flight when another degraded the
+        gateway, and one skipped because the gateway already was."""
+        attempt = attempt if attempt is not None else _Attempt()
+        # The conversation is not part of the key: a replay never creates one.
+        key_args = {**args, "datapack_id": self.datapacks.id(pack), "agent_id": self.agent_id}
+        require_datapack(tool, key_args)
+        tape: Cassette | None = getattr(self.transport, "cassette", None)
+        if tape is None:
+            return await self._live(tool, pack, key_args, with_conversation, attempt)
+        slot = tape.claim(tool, key_args)
+        if self._replays:
+            return self._replayed(tool, tape.take(tool, key_args, slot), attempt)
+        try:
+            response = await self._live(tool, pack, key_args, with_conversation, attempt)
+        except _Degraded:
+            tape.append(tool, key_args, slot, skipped=self.degraded or "degraded")
+            raise
+        except MekoError as error:
+            tape.append(tool, key_args, slot, error=error, sent=attempt.in_doubt)
+            raise
+        # Anything else (a cancellation, a bug) is not recorded: a replay cannot reproduce it.
+        tape.append(tool, key_args, slot, response=response)
+        return response
+
+    def _replayed(self, tool: str, entry: Mapping[str, Any], attempt: _Attempt) -> Any:
+        if "skipped" in entry:
+            if self.degraded is None:
+                self.degraded = str(entry["skipped"])
+            raise _Degraded
+        attempt.in_doubt = bool(entry.get("sent", True))
+        if "error" in entry:
+            raise rebuild(tool, entry["error"])
+        return entry["response"]
+
+    async def _live(
+        self, tool: str, pack: Pack, key_args: Mapping[str, Any], with_conversation: bool, attempt: _Attempt
+    ) -> Any:
+        self._check_degraded()
+        full = dict(key_args)
+        if with_conversation:
+            full["conversation_id"] = await self._conversation(pack)
+        for retry in (False, True):
+            try:
+                if self.transport.spends_quota:
+                    if self.throttle is not None:
+                        await self.throttle.acquire()
+                    # Another call may have hit the quota while this one waited.
+                    self._check_degraded()
+                    assert self.ledger is not None  # noqa: S101 - checked in __init__
+                    self.ledger.reserve(tool)  # immediately before sending
+                attempt.in_doubt = True
+                return scrub(await self.transport.call(tool, full))
+            except BudgetExceeded as exc:
+                self._degrade(f"ledger: {exc}")
+            except QuotaExhausted as exc:
+                if self.ledger is not None:
+                    # Stops every other gateway on this ledger too. An unreadable ledger refuses
+                    # every metered call anyway, so its error does not replace Meko's.
+                    with contextlib.suppress(BudgetExceeded):
+                        self.ledger.mark_exhausted(tool)
+                self._degrade(f"meko: {exc.code}")
+            except RateLimited:
+                if retry:
+                    raise
+                attempt.in_doubt = False  # Meko refused it; the retry has not left yet
+                await self._sleep(self._retry_after)
+                self._check_degraded()
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def _degrade(self, reason: str) -> NoReturn:
+        # The first reason stays: it is why the gateway stopped, and what every later skip records.
+        if self.degraded is None:
+            self.degraded = reason
+        raise _Degraded from None
+
+    def _check_degraded(self) -> None:
+        if self.degraded is not None:
+            raise _Degraded
+
+
+def _json(value: Mapping[str, Any]) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, default=str)
+
+
+def _hit(row: Mapping[str, Any], source: str) -> MemoryHit:
+    metadata = row.get("metadata")
+    text = row.get("memory") or row.get("text") or row.get("content") or ""
+    score = row.get("score")
+    return MemoryHit(
+        id=str(row.get("id", "")),
+        text=str(text),
+        score=float(score) if isinstance(score, int | float) else None,
+        metadata=metadata if isinstance(metadata, Mapping) else {},
+        source=source,
+    )

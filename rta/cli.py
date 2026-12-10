@@ -13,6 +13,8 @@ from pydantic import ValidationError
 
 from rta import __version__
 from rta.config import DEFAULT_MCP_URL, DatabaseTarget, Settings, env_files, load_settings, secrets_file
+from rta.memory.errors import LedgerCorrupt
+from rta.memory.ledger import MONTHLY_CAPS, QuotaLedger
 
 
 def _url_summary(url: str) -> str:
@@ -20,7 +22,9 @@ def _url_summary(url: str) -> str:
 
     Settings already rejected URLs without a scheme and host."""
     parts = urlsplit(url)
-    host = f"{parts.scheme}://{parts.hostname}"
+    hostname = parts.hostname or ""
+    # An IPv6 literal needs its brackets back, or it reads as host:port.
+    host = f"{parts.scheme}://{f'[{hostname}]' if ':' in hostname else hostname}"
     return host if url == DEFAULT_MCP_URL else f"{host} (custom)"
 
 
@@ -29,7 +33,8 @@ def _settings() -> Settings | None:
     try:
         return load_settings()
     except ValidationError as exc:
-        # Report only the setting names; values never appear (see Settings.model_config).
+        # Report only the setting names. exc.errors() still holds the input values (a secret,
+        # possibly), so nothing but each error's ``loc`` may be printed.
         names = sorted({str(err["loc"][0]) for err in exc.errors() if err.get("loc")})
         # Errors without a location come from cross-field checks, whose messages name settings
         # only; pydantic leaves the input out (hide_input_in_errors).
@@ -73,6 +78,25 @@ def _config(_: argparse.Namespace) -> int:
     if missing:
         print(f"Mode '{settings.meko_mode.value}' needs: {', '.join(missing)}")
         return 2
+    return 0
+
+
+def _usage(_: argparse.Namespace) -> int:
+    """Meko quota used this month according to the ledger, against the budgeted caps."""
+    settings = _settings()
+    if settings is None:
+        return 2
+    ledger = QuotaLedger(settings.ledger_file)
+    print(f"Ledger: {settings.ledger_file}{'' if settings.ledger_file.exists() else ' (no calls yet)'}")
+    try:
+        used = {bucket: ledger.used(bucket) for bucket in MONTHLY_CAPS}
+    except LedgerCorrupt:
+        print("The ledger has a record it cannot read; every metered call is refused until it is repaired.")
+        return 2
+    print(f"{'Bucket':<16}{'Used':>8}{'Cap':>8}")
+    for bucket, cap in MONTHLY_CAPS.items():
+        print(f"{bucket:<16}{used[bucket]:>8}{cap:>8}")
+    print("Counts only calls made through the gateway; the Meko portal shows the account total.")
     return 0
 
 
@@ -172,6 +196,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("config", help="show which settings are present (never their values)").set_defaults(
         handler=_config
+    )
+    commands.add_parser("usage", help="show this month's Meko quota use from the ledger").set_defaults(
+        handler=_usage
     )
     store_parser = commands.add_parser("store", help="event store in PostgreSQL (local, CI or AMP)")
     store_parser.set_defaults(handler=_store)
