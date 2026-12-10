@@ -52,7 +52,10 @@ CREDENTIAL_ACTIONS = ("password_reset", "password_change", "mfa_enroll", "mfa_re
 CONTACT_ACTIONS = ("phone_change", "email_change")
 TRANSFERS = ("sepa_transfer", "instant_transfer")
 
-# Step-up factors the attacker controls (research spec, "Simulated step-up outcomes").
+# Step-up factors the attacker controls (research spec, "Simulated step-up outcomes"). The phishing
+# proxy (A2) relays whatever the victim uses: SMS codes it can keep relaying, but a push victim's
+# login approval is a one-off, so a later push step-up reaches the real customer (see
+# attacker_factors()).
 ATTACKER_FACTORS: dict[str, tuple[str, ...]] = {
     "A1": (),
     "A2": ("sms_otp",),
@@ -651,7 +654,7 @@ def _victim_reacts(b: Builder, campaign: Campaign) -> None:
     rng = random.Random(f"rta-world:{b.seed}:victim:{campaign.campaign_id}")
     last_attack = max(d.t for d in campaign.drafts)
     dead: set[str] = set()  # sessions that failed to open or were ended by the password reset
-    frozen_at: int | None = None
+    frozen_at: int | None = None  # set at the first failure; the world's end if nothing happens
     dropped: set[int] = set()
     for d in own:
         if d.session_id is None:
@@ -670,19 +673,26 @@ def _victim_reacts(b: Builder, campaign: Campaign) -> None:
             dead.add(d.session_id)
             if frozen_at is None:
                 called = d.t + rng.randrange(10, 60) * MINUTE
-                b.support(
-                    rng,
-                    called,
-                    victim,
-                    "account_access",
-                    medium="phone",
-                    kba_passed=True,
-                    caller=old_phone or victim.phone,
-                )
-                frozen_at = max(
-                    called + rng.randrange(30, 120) * MINUTE, last_attack + rng.randrange(30, 240) * MINUTE
-                )
-                campaign.frozen_at = frozen_at
+                frozen_at = b.end  # a call after the world's end freezes nothing inside it
+                if called < b.end:
+                    b.support(
+                        rng,
+                        called,
+                        victim,
+                        "account_access",
+                        medium="phone",
+                        kba_passed=True,
+                        caller=old_phone or victim.phone,
+                    )
+                    frozen_at = min(
+                        b.end,
+                        max(
+                            called + rng.randrange(30, 120) * MINUTE,
+                            last_attack + rng.randrange(30, 240) * MINUTE,
+                        ),
+                    )
+                    if frozen_at < b.end:  # only a freeze inside the world is published
+                        campaign.frozen_at = frozen_at
         elif d.session_id in dead or (d.t > password_at and not fresh_login):
             dropped.add(id(d))
             dead.add(d.session_id)
@@ -738,7 +748,7 @@ def ground_truth(
                     "online_banking_frozen_at": (
                         _ts(start, campaign.frozen_at) if campaign.frozen_at is not None else None
                     ),
-                    "attacker_factors": list(ATTACKER_FACTORS[campaign.playbook]),
+                    "attacker_factors": attacker_factors(campaign),
                     "indicators": {kind: list(values) for kind, values in campaign.indicators.items()},
                     "reused_indicators": {
                         kind: [v for v in values if v in earlier[kind]]
@@ -751,6 +761,14 @@ def ground_truth(
             for kind, values in campaign.indicators.items():
                 earlier[kind].update(values)
     return records
+
+
+def attacker_factors(campaign: Campaign) -> list[str]:
+    """The step-up factors this campaign's attacker controls. A phishing proxy against a push
+    customer relayed one login approval and holds no reusable factor."""
+    if campaign.playbook in ("A2", "A2-reordered") and campaign.victim.mfa != "sms":
+        return []
+    return list(ATTACKER_FACTORS[campaign.playbook])
 
 
 def _completion(ordered: list[Draft], mules: list[str], threshold: int) -> tuple[int, str] | None:

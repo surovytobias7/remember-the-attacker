@@ -23,8 +23,8 @@ SEEDS = (0, 1)
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "0a94f791ba03313a0e7706ffe7a52f066038777be6235270090803ff45ee0b3f",
-    1: "be4555bf53c1c152b710aa9cffabd9a6a5fd1badb962824fd69357917ee82cac",
+    0: "1d2e5e4927e149c3f891bc93d4d1387d781f8c45e473864856e36018e7c0e456",
+    1: "68030a55dce2aef7207b8c4f09113e73bd12341193192aa91b8859b32e47c17a",
 }
 
 ENVELOPE = (
@@ -213,6 +213,14 @@ def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
             ("session", event["channel"], event["event_type"], event["session_id"] is not None, changed),
             ("resume", p.get("auth_method"), age, event["asn_type"], day0),
             ("hour", event["event_type"], what, hour),
+            (
+                # Against the day-0 home; a hosting provider's city is wherever its data centre is.
+                "where",
+                event["event_type"],
+                event["asn_type"],
+                event["geo_country"] == a["home_country"],
+                event["geo_city"] == a["home_city"] if event["asn_type"] != "hosting" else None,
+            ),
         ]
         shapes += [
             ("field", event["event_type"], key, min(value, COUNT_CAP) if key in COUNTS else value)
@@ -374,6 +382,7 @@ def test_attack_joins_have_genuine_counterparts() -> None:
         w = world(seed)
         accounts = {a["account_id"]: a for a in w.accounts}
         opened: dict[str, tuple[float, str]] = {}
+        opened_on: dict[str, tuple[str, bool]] = {}  # session -> (network type, device known on day 0)
         resumed_on_new_device: set[str] = set()
         denied: dict[tuple[str, str | None], list[float]] = {}
         recent: dict[str, list[dict]] = {}  # account -> its genuine events, oldest first
@@ -396,6 +405,9 @@ def test_attack_joins_have_genuine_counterparts() -> None:
             if event["channel"] == "login":
                 if p["result"] == "success" and p["auth_method"] != "session_cookie":
                     opened.setdefault(event["session_id"], (t, event["device_fp"]))
+                    opened_on.setdefault(
+                        event["session_id"], (event["asn_type"], event["device_fp"] in a["known_devices"])
+                    )
                 if p["auth_method"] == "session_cookie" and event["device_fp"] not in a["known_devices"]:
                     resumed_on_new_device.add(event["session_id"])
                 if p["result"] == "fail_mfa":
@@ -429,8 +441,21 @@ def test_attack_joins_have_genuine_counterparts() -> None:
                     for e in last_hour
                 ):
                     found["payee added after an online card purchase under 5 euros in the open session"] += 1
+                    if not opened_on[event["session_id"]][1]:
+                        found[
+                            "payee added after an online card purchase under 5 euros in a session opened "
+                            "on a device unknown on day 0"
+                        ] += 1
                 added_in[(event["account_id"], p["payee_id"])] = event["session_id"]
             elif event["event_type"] in ("sepa_transfer", "instant_transfer"):
+                if (
+                    event["event_type"] == "instant_transfer"
+                    and event["asn_type"] == "residential"
+                    and opened_on.get(event["session_id"], ("",))[0] == "hosting"
+                ):
+                    found[
+                        "instant transfer on a residential address in a session opened on a hosting one"
+                    ] += 1
                 if added_in.get((event["account_id"], p["payee_id"])) == event["session_id"]:
                     key = (event["account_id"], p["payee_id"], event["session_id"])
                     if any(t - x <= 3600 for x in paid.get(key, [])):
@@ -450,19 +475,25 @@ def test_attack_joins_have_genuine_counterparts() -> None:
         "payee added within an hour of an email change",
         "payee added within an hour of an online card purchase under 5 euros",
         "payee added after an online card purchase under 5 euros in the open session",
+        "payee added after an online card purchase under 5 euros in a session opened on a device unknown "
+        "on day 0",
+        "instant transfer on a residential address in a session opened on a hosting one",
         "second payment within an hour to a payee added in the session",
         "fingerprint change in a session older than six hours",
     }, found
 
 
-# 209: a development seed where the attacker once went on after the freeze.
-@pytest.mark.parametrize("seed", [*SEEDS, 209])
+# Development seeds: 209, where the attacker once went on after the freeze; 376, where the call
+# comes before the attacker's last step; 555, where the call falls after the world's end.
+@pytest.mark.parametrize("seed", [*SEEDS, 209, 376, 555])
 def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> None:
     """After an attacker changes a victim's number or password, the victim's own fresh logins
     fail, the victim calls support, and once the bank freezes online banking no session activity
     follows (fifth and sixth review)."""
     w = world(seed)
     labels = {label["event_id"]: label for label in w.labels}
+    config = load_config()
+    end = (config.world.start + timedelta(days=config.world.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     checked = 0
     for campaign in w.campaigns:
         taken = [
@@ -492,15 +523,20 @@ def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> N
                 for e in own
                 if e["ts"] > min(resets) and e["payload"].get("auth_method") == "session_cookie"
             ]
-        if fresh:
-            calls = [
-                e for e in own if e["channel"] == "support" and e["payload"]["intent"] == "account_access"
-            ]
-            assert calls, campaign["campaign_id"]
+        calls = [e for e in own if e["channel"] == "support" and e["payload"]["intent"] == "account_access"]
+        frozen = campaign["online_banking_frozen_at"]
+        if fresh and not calls:
+            # The first failure came so late that the call falls after the world's end (seed 555):
+            # then no freeze is published either (seventh review).
+            assert frozen is None, campaign["campaign_id"]
+            assert _epoch(end) - _epoch(fresh[0]["ts"]) <= 3600
+        elif fresh and frozen is None:  # the freeze would land after the world's end
+            last = max(e["ts"] for e in w.events if e["event_id"] in campaign["event_ids"])
+            assert _epoch(end) - max(_epoch(calls[0]["ts"]), _epoch(last)) <= 4 * 3600
+        elif fresh:
             # The freeze follows the call and the attacker's last step; from then on nobody's
             # session activity follows on the account (sixth review: the attacker went on after it).
-            frozen = campaign["online_banking_frozen_at"]
-            assert frozen is not None
+            assert frozen < end
             assert frozen > calls[0]["ts"]
             assert frozen > max(e["ts"] for e in w.events if e["event_id"] in campaign["event_ids"])
             assert not [
@@ -511,7 +547,7 @@ def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> N
                 and e["ts"] >= frozen
             ], campaign["campaign_id"]
         else:
-            assert campaign["online_banking_frozen_at"] is None
+            assert frozen is None
         checked += 1
     assert checked > 0
 
@@ -636,3 +672,33 @@ def test_every_world_has_an_out_of_town_help_desk_enrolment(seed: int) -> None:
         and e["geo_city"] != accounts[e["account_id"]]["home_city"]
         for e in w.events
     )
+
+
+def test_a_payee_several_accounts_add_can_be_genuine() -> None:
+    """Genuine customers share recipients (a letting agency, a school), so a payee that another
+    account added earlier is not attack infrastructure by itself (seventh review)."""
+    shared = 0
+    for seed in SEEDS:
+        w = world(seed)
+        labels = {label["event_id"]: label for label in w.labels}
+        added_by: dict[str, str] = {}
+        for event in w.events:
+            if event["event_type"] != "payee_add":
+                continue
+            payee, account = event["payload"]["payee_id"], event["account_id"]
+            first = added_by.setdefault(payee, account)
+            if first != account and not labels[event["event_id"]]["is_attack"]:
+                shared += 1
+    assert shared > 0
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_attacker_factors_match_what_the_attacker_holds(seed: int) -> None:
+    """A phishing proxy keeps relaying SMS codes but holds no factor after relaying a push
+    approval (seventh review: a push victim's campaign advertised sms_otp)."""
+    w = world(seed)
+    mfa = {a["account_id"]: a["mfa_method"] for a in w.accounts}
+    for campaign in w.campaigns:
+        if campaign["playbook"] in ("A2", "A2-reordered"):
+            expected = ["sms_otp"] if mfa[campaign["victim_account_id"]] == "sms" else []
+            assert campaign["attacker_factors"] == expected, campaign["campaign_id"]

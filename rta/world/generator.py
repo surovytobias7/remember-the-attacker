@@ -46,6 +46,9 @@ REPORTED_SEEDS = tuple(range(2, 22))
 DAY = 86_400
 HOUR = 3_600
 MINUTE = 60
+# Recipients many genuine customers pay, and the share of routine new payees that are one of them.
+SHARED_PAYEES = 6
+SHARED_PAYEE_SHARE = 0.15
 
 # New transfer limits; benign customers and attackers pick from the same values.
 LIMITS_EUR = (2000, 5000, 10000, 15000)
@@ -165,6 +168,9 @@ class Builder:
         self.drafts: list[Draft] = []
         self.customers: list[Customer] = []
         self.agents = tuple(f"agent-{i:02d}" for i in range(1, config.world.benign.support_agents + 1))
+        # Recipients many customers pay: a letting agency, a school, a sports club, a utility. A
+        # payee several accounts add is therefore not attack infrastructure by itself.
+        self.shared_payees = [self.ids.new("py") for _ in range(SHARED_PAYEES)]
 
     # ----- emitting ---------------------------------------------------------------------------
 
@@ -517,6 +523,7 @@ def build_benign(b: Builder) -> None:
     medium_weights = list(b.config.world.benign.medium.values())
     for customer in b.customers:
         p = customer.profile
+        shared_added: set[str] = set()
         for _ in range(binomial(rng, p.logins * scale)):
             laptop_share = 0.6 if customer.hosting_vpn else 0.35
             others = customer.devices[1:]
@@ -586,7 +593,12 @@ def build_benign(b: Builder) -> None:
                 break
             s = rng.choice(active)
             t = s.t + rng.randrange(MINUTE, 15 * MINUTE)
-            payee = b.ids.new("py")
+            fresh = [py for py in b.shared_payees if py not in customer.payees and py not in shared_added]
+            if fresh and rng.random() < SHARED_PAYEE_SHARE:
+                payee = rng.choice(fresh)
+                shared_added.add(payee)  # a customer adds each shared recipient once
+            else:
+                payee = b.ids.new("py")
             b.transaction(
                 t, customer, "payee_add", amount_eur=None, payee_id=payee, payee_is_new=True, session=s
             )
@@ -765,25 +777,45 @@ def _later_resume(
     soon: bool,
     place: Place | None = None,
     payee: bool = False,
+    transfer: str | None = None,
 ) -> None:
     """The customer comes back to a session opened on a device added during the world, so a
     resumed session on a device the bank did not know on day 0 is not an attack by itself.
     ``soon``: minutes later, from wherever the phone or laptop is by then. ``payee``: the
-    customer adds a new payee in the resumed session (the new device is often why they logged in)."""
+    customer adds a new payee in the resumed session (the new device is often why they logged in);
+    ``transfer`` fixes how it is paid."""
     t = session.t + (rng.randrange(5 * MINUTE, HOUR) if soon else rng.randrange(HOUR, 3 * DAY))
     if t < b.end:
         place = place or b.session_place(rng, c, session.device, t)
         b.login(rng, c, t, session.device, place, auth="session_cookie", session=session, lookalike=name)
         if payee:
             resumed = Session(t, session.session_id, session.device, place)
-            _pay_new_payee(b, rng, c, t + rng.randrange(2, 20) * MINUTE, resumed, name)
+            _pay_new_payee(
+                b,
+                rng,
+                c,
+                t + rng.randrange(2, 20) * MINUTE,
+                resumed,
+                name,
+                pay=transfer is not None,
+                transfer=transfer,
+            )
 
 
 def _pay_new_payee(
-    b: Builder, rng: random.Random, c: Customer, t: int, session: Session, name: str, *, pay: bool = False
+    b: Builder,
+    rng: random.Random,
+    c: Customer,
+    t: int,
+    session: Session,
+    name: str,
+    *,
+    pay: bool = False,
+    transfer: str | None = None,
 ) -> int:
     """A genuine new payee added in ``session`` at ``t``, usually paid straight away (always if
-    ``pay``). Returns the time of the last event."""
+    ``pay``), by SEPA or, a quarter of the time or if ``transfer`` says so, instantly. Returns the
+    time of the last event."""
     payee = b.ids.new("py")
     add_payee(c, payee, t)
     b.transaction(
@@ -791,10 +823,11 @@ def _pay_new_payee(
     )
     if pay or rng.random() < 0.7:
         t += rng.randrange(2, 20) * MINUTE
+        kind = transfer or ("instant_transfer" if rng.random() < 0.25 else "sepa_transfer")
         b.transaction(
             t,
             c,
-            "sepa_transfer",
+            kind,
             amount_eur=amount(rng, 400, low=50),
             payee_id=payee,
             session=session,
@@ -902,9 +935,13 @@ def _forgotten_password(b: Builder, rng: random.Random, c: Customer, day: int, i
     # Sometimes on a new phone or laptop, where the saved password is missing.
     fresh = index == 0 or rng.random() < 0.3
     device = new_device(rng, b.ids, mobile=rng.random() < 0.5) if fresh else rng.choice(c.devices)
-    # The second episode is in the middle of the night, at home.
+    # The second episode is in the middle of the night, at home; the third away from home, on the
+    # home internet of family in another city (attackers' residential proxies sit there too).
     t = day * DAY + rng.randrange(0, 5 * HOUR) if index == 1 else b.active_time(rng, c, day)
-    place = c.home if index < 2 else b.session_place(rng, c, device, t)
+    if index == 2:
+        place = residential_exit(b, rng, c, home_city=False)
+    else:
+        place = c.home if index < 2 else b.session_place(rng, c, device, t)
     for _ in range(rng.randint(2, 4)):
         b.login(rng, c, t, device, place, result="fail_password", auth="password", lookalike=name)
         t += rng.randrange(20, 180)
@@ -957,12 +994,30 @@ def _new_legit_payee(b: Builder, rng: random.Random, c: Customer, day: int, inde
     if purchase and not in_session:
         small_purchase()
         t += rng.randrange(5, 40) * MINUTE
-    device = c.devices[-1] if c.hosting_vpn else rng.choice(c.devices)  # VPN users bank on the laptop
-    s = _session_login(b, rng, c, t, device, name)
+    if index == 0:
+        # The first one banks on a laptop bought this month, unknown on day 0: a new device, a card
+        # test and a payee is what a takeover looks like, and a genuine customer's day too.
+        device = new_device(rng, b.ids, mobile=False)
+        s = _session_login(b, rng, c, t, device, name, auth=mfa_auth(c.mfa))
+        b.device_event(
+            t + rng.randrange(5, 60),
+            c,
+            "new_device_seen",
+            via="web",
+            device=device,
+            place=s.place,
+            lookalike=name,
+        )
+        c.devices.append(device)
+    else:
+        device = c.devices[-1] if c.hosting_vpn else rng.choice(c.devices)  # VPN users bank on the laptop
+        s = _session_login(b, rng, c, t, device, name)
     if in_session:
         t += rng.randrange(1, 8) * MINUTE
         small_purchase()
-    payee = b.ids.new("py")
+    # The second one pays a recipient other customers pay too (a new flat from a letting agency).
+    shared = [py for py in b.shared_payees if py not in c.payees]
+    payee = rng.choice(shared) if index == 1 and shared else b.ids.new("py")
     t += rng.randrange(2, 10) * MINUTE
     add_payee(c, payee, t)
     b.transaction(
@@ -1115,8 +1170,19 @@ def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int, index
     # address and is resumed minutes later from elsewhere once the VPN drops, as a relayed
     # phishing session would be.
     if index < 2:
-        # The second one also adds a payee in the resumed session, as a relayed session would.
-        _later_resume(b, rng, c, session, name, soon=True, place=c.home, payee=index == 1)
+        # The second one also adds a payee in the resumed session and pays it instantly, as a
+        # relayed session would.
+        _later_resume(
+            b,
+            rng,
+            c,
+            session,
+            name,
+            soon=True,
+            place=c.home,
+            payee=index == 1,
+            transfer="instant_transfer" if index == 1 else None,
+        )
     elif rng.random() < 0.5:
         _later_resume(b, rng, c, session, name, soon=rng.random() < 0.3, payee=rng.random() < 0.4)
     if rng.random() < 0.3:
@@ -1142,6 +1208,24 @@ def _contact_update(b: Builder, rng: random.Random, c: Customer, day: int, index
         t = day * DAY + rng.randrange(18 * HOUR, 21 * HOUR)
         b.support(rng, t, c, "phone_change", medium="phone", kba_passed=True, caller=c.phone, lookalike=name)
         b.device_event(t + rng.randrange(5, 90) * MINUTE, c, "phone_change", via="support", lookalike=name)
+        return
+    if index == 4:
+        # The fifth: an email change in the app while visiting family in another city, on their
+        # home internet (attackers' residential proxies also sit in the victim's country).
+        t = b.active_time(rng, c, day)
+        place = residential_exit(b, rng, c, home_city=False)
+        session = _session_login(b, rng, c, t, c.phone_device, name, place=place)
+        b.device_event(
+            t + rng.randrange(60, 600),
+            c,
+            "email_change",
+            via="app",
+            device=c.phone_device,
+            place=place,
+            lookalike=name,
+        )
+        if rng.random() < 0.5:
+            _pay_new_payee(b, rng, c, t + rng.randrange(10, 40) * MINUTE, session, name)
         return
     action = "email_change" if index < 3 or rng.random() < 0.6 else "phone_change"
     t = b.active_time(rng, c, day)
