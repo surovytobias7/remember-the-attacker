@@ -11,13 +11,14 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from psycopg.conninfo import conninfo_to_dict
 
 from rta.cli import main
 from rta.config import DatabaseTarget, load_settings
 from rta.store import StoreError, StoreNotConfigured, read_world
 from rta.store.db import advisory_key, conninfo, describe, migrations
 from rta.store.loader import LABEL_FIELDS
-from tests.dbguard import explicit_settings, is_local_url
+from tests.dbguard import explicit_settings, is_local_url, local_conninfo
 from tests.worlds import account, dumps_jsonl, event, synthetic, write_world
 
 PASSWORD = "amp-test-password-not-real"
@@ -65,6 +66,9 @@ def test_amp_target_reads_the_spike_entries(tmp_path: Path, monkeypatch: pytest.
         ("AMP_SSLMODE", "prefer"),
         ("AMP_ADDRESS", "no-port.example.test"),
         ("AMP_ADDRESS", "host:99999"),
+        ("AMP_ADDRESS", "amp.example.test,:5432"),  # a host list with an empty (socket) host
+        ("AMP_ADDRESS", "/var/run/postgresql:5432"),  # a socket directory
+        ("AMP_ADDRESS", ":5432"),
         ("RTA_DATABASE_SCHEMA", "rta; drop table x"),
         ("RTA_DATABASE_SCHEMA", "1rta"),
         ("RTA_DATABASE", "sqlite"),
@@ -119,19 +123,30 @@ def test_connection_failure_names_no_host_or_password(
 ) -> None:
     # No real connection: the driver is stubbed to fail with a message naming a host, an address
     # and the password, as libpq's messages do.
-    def refuse(*args: object, **kwargs: object) -> None:
-        raise psycopg.OperationalError(
-            f'connection to server at "db.example.test" (192.0.2.7), port 5432 failed: {PASSWORD}'
-        )
+    # The stub also logs through psycopg's logger, as the driver does at debug and warning level.
+    driver = logging.getLogger("psycopg")
 
-    monkeypatch.setattr(psycopg, "connect", refuse)
-    monkeypatch.setenv("RTA_DATABASE_URL", f"postgresql://rta:{PASSWORD}@db.example.test:5432/rta")
-    caplog.set_level(logging.DEBUG)
-    assert main(["store", "status"]) == 2
-    out = capsys.readouterr().out
+    def refuse(*args: object, **kwargs: object) -> None:
+        detail = f'connection to server at "db.example.test" (192.0.2.7), port 5432 failed: {PASSWORD}'
+        driver.debug("connection attempt: %s", detail)
+        driver.warning("error ignored in cleanup: %s", detail)
+        raise psycopg.OperationalError(detail)
+
+    level = driver.level
+    driver.setLevel(logging.NOTSET)  # as before any store command ran: the store must quiet it
+    try:
+        monkeypatch.setattr(psycopg, "connect", refuse)
+        monkeypatch.setenv("RTA_DATABASE_URL", f"postgresql://rta:{PASSWORD}@db.example.test:5432/rta")
+        caplog.set_level(logging.DEBUG)
+        assert main(["store", "status"]) == 2
+    finally:
+        driver.setLevel(level)
+    out, err = capsys.readouterr()
     assert "could not connect" in out
     for secret in (PASSWORD, "db.example.test", "192.0.2.7"):
         assert secret not in out
+        assert secret not in err
+        assert secret not in caplog.text
         assert not [r for r in caplog.records if secret in r.getMessage()]
 
 
@@ -250,6 +265,42 @@ def test_payload_types_are_checked(tmp_path: Path, channel: str, field: str, val
     events = [event("ev-00001", 0, "C0001", channel, "x", {field: value})]
     with pytest.raises(StoreError, match=f"payload field {field} must be"):
         read_world(write_world(tmp_path / "w", [account("C0001")], events))
+
+
+def test_numbers_are_checked_before_rounding(tmp_path: Path) -> None:
+    # 2**53 + 1 as a decimal token: it rounds to 2**53, inside the range, if checked after parsing.
+    directory = write_world(
+        tmp_path / "w", [account("C0001")], [event("ev-00001", 0, "C0001", "transaction", "x")]
+    )
+    events = directory / "events.jsonl"
+    row = json.loads(events.read_text(encoding="utf-8"))
+    row["payload"]["amount_eur"] = 1.5
+    text = json.dumps(row, separators=(",", ":")).replace("1.5", "9007199254740993.0") + "\n"
+    events.write_text(text, encoding="utf-8", newline="\n")
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    manifest["sha256"]["events.jsonl"] = hashlib.sha256(text.encode()).hexdigest()
+    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(StoreError, match="payload field amount_eur must be"):
+        read_world(directory)
+
+
+def test_an_unreadable_file_is_reported_without_its_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    directory = write_world(tmp_path / f"secret-{PASSWORD}", [account("C0001")], [])
+
+    real = Path.is_file
+
+    def denied(self: Path) -> bool:  # as for a link into a directory this user cannot read
+        if self.name == "events.jsonl":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self)
+
+    monkeypatch.setattr(Path, "is_file", denied)
+    assert main(["store", "load", str(directory)]) == 2
+    out, err = capsys.readouterr()
+    assert "cannot be read" in out
+    assert PASSWORD not in out + err
 
 
 def test_input_values_are_not_echoed(tmp_path: Path) -> None:
@@ -411,6 +462,10 @@ def test_line_separators_inside_strings_are_kept(tmp_path: Path) -> None:
         ("postgresql://rta@localhost/rta?hostaddr=127.0.0.1", {}, True),  # pinned to loopback
         ("postgresql://rta@localhost/rta", {"PGHOSTADDR": "192.0.2.10"}, False),
         ("postgresql:///rta", {"PGHOST": "db.example.test"}, False),
+        # An explicit empty value is not filled from the environment, as in libpq.
+        ("host=db.example.test hostaddr=''", {"PGHOSTADDR": "127.0.0.1"}, False),
+        ("postgresql://rta@db.example.test/rta?hostaddr=", {"PGHOSTADDR": "127.0.0.1"}, False),
+        ("postgresql:///rta?host=", {"PGHOST": "db.example.test"}, sys.platform != "win32"),
         ("postgresql://rta@localhost/rta?service=prod", {}, False),
         ("postgresql://rta@localhost/rta", {"PGSERVICE": "prod"}, False),
         ("not a url at all ===", {}, False),
@@ -418,6 +473,17 @@ def test_line_separators_inside_strings_are_kept(tmp_path: Path) -> None:
 )
 def test_database_tests_run_only_on_this_machine(url: str, env: dict[str, str], local: bool) -> None:
     assert is_local_url(url, env) is local
+
+
+def test_the_checked_route_is_pinned() -> None:
+    pinned = local_conninfo("postgresql://rta@127.0.0.1:5432/rta", {})
+    assert pinned is not None
+    params = conninfo_to_dict(pinned)
+    assert (params["host"], params["hostaddr"]) == ("127.0.0.1", "")  # PGHOSTADDR cannot fill it in
+    by_address = conninfo_to_dict(
+        local_conninfo("postgresql://rta@localhost/rta?hostaddr=127.0.0.1", {}) or ""
+    )
+    assert (by_address["host"], by_address["hostaddr"]) == ("127.0.0.1", "127.0.0.1")
 
 
 def test_database_test_settings_ignore_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:

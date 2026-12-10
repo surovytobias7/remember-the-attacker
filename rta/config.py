@@ -17,6 +17,7 @@ that needs Meko is chosen on purpose.
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 from collections.abc import Mapping
@@ -222,11 +223,30 @@ class Settings(BaseSettings):
         return [name for name, present in required.items() if not present]
 
 
+# One DNS name: dot-separated labels of letters, digits and inner hyphens.
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_DNS_NAME = re.compile(rf"(?=.{{1,253}}\.?$){_LABEL}(?:\.{_LABEL})*\.?")
+
+
 def amp_host_port(address: str) -> tuple[str, int] | None:
-    """``host:port`` split, or None if it is not one."""
+    """``host:port`` split, or None if it is not one. The host must be one DNS name or one IP
+    address (IPv6 in brackets): libpq would read a comma as a list of hosts and a slash or an
+    empty host as a local socket, where ``sslmode`` enforces no TLS."""
     host, sep, port = address.strip().rpartition(":")
-    if not sep or not host or not port.isdigit() or not 0 < int(port) < 65536:
+    if not sep or not port.isdigit() or not 0 < int(port) < 65536:
         return None
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+        try:
+            ipaddress.IPv6Address(host)
+        except ValueError:
+            return None
+        return host, int(port)
+    try:
+        ipaddress.IPv4Address(host)
+    except ValueError:
+        if not _DNS_NAME.fullmatch(host) or host.replace(".", "").isdigit():
+            return None
     return host, int(port)
 
 

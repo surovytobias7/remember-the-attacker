@@ -10,6 +10,8 @@ transaction: it is either fully there or not at all.
 
 from __future__ import annotations
 
+import dataclasses
+import decimal
 import hashlib
 import json
 import math
@@ -182,6 +184,18 @@ class LoadReport:
     loaded: bool  # False when the same world was already in the store
 
 
+def _bounded_float(token: str) -> float:
+    """A JSON number with a fraction or exponent, checked on its exact decimal value before it is
+    rounded to a double: a value beyond the exact range becomes infinity, which every payload
+    check refuses (``9007199254740993.0`` would otherwise round into range)."""
+    exact = decimal.Decimal(token)
+    return float(token) if exact.is_finite() and abs(exact) <= SAFE_INT else math.inf
+
+
+def _loads(text: str) -> Any:
+    return json.loads(text, parse_float=_bounded_float)
+
+
 def _bad(directory: Path, why: str) -> StoreError:
     # The directory argument is not repeated: a mistyped argument could be a URL with a password.
     return StoreError(f"World directory: {why}")
@@ -190,9 +204,9 @@ def _bad(directory: Path, why: str) -> StoreError:
 def _read_checked(directory: Path, name: str, digest: str) -> str:
     """The file's text, read once: the bytes that match the manifest digest are the bytes parsed."""
     path = directory / name
-    if not path.is_file():
-        raise _bad(directory, f"{name} is missing")
-    try:
+    try:  # the metadata check can fail too (a link into a directory this user cannot read)
+        if not path.is_file():
+            raise _bad(directory, f"{name} is missing")
         data = path.read_bytes()
     except OSError:
         raise _bad(directory, f"{name} cannot be read") from None
@@ -210,7 +224,7 @@ def _rows(directory: Path, name: str, text: str) -> list[dict[str, Any]]:
     # a raw U+2028 or a form feed.
     for number, line in enumerate(text.removesuffix("\n").split("\n") if text else [], start=1):
         try:
-            row = json.loads(line)
+            row = _loads(line)
         except (ValueError, RecursionError):
             # ValueError also covers integers beyond Python's digit limit; RecursionError, deep nesting.
             raise _bad(directory, f"{name} line {number} is not JSON") from None
@@ -385,6 +399,7 @@ def _snapshot(world: WorldFiles) -> _Rows:
         events=tuple(tuple(row) for row in world.event_rows),
     )
     channel = ENVELOPE.index("channel")
+    events: list[tuple[Any, ...]] = []
     for number, row in enumerate(rows.events, start=1):
         where = f"event row {number}"
         if len(row) != len(ENVELOPE) + 1 or not isinstance(row[-1], str):
@@ -394,7 +409,7 @@ def _snapshot(world: WorldFiles) -> _Rows:
         if not isinstance(row[channel], str) or row[channel] not in CHANNELS:
             raise StoreError(f"{where}: unknown channel; refusing to load")
         try:
-            payload = json.loads(row[-1])
+            payload = _loads(row[-1])
         except (ValueError, RecursionError):
             raise StoreError(f"{where}: payload is not JSON; refusing to load") from None
         if not isinstance(payload, dict):
@@ -405,6 +420,8 @@ def _snapshot(world: WorldFiles) -> _Rows:
         for name, kind in schema.items():
             if not _type_ok(payload[name], kind):
                 raise StoreError(f"{where}: payload field {name} must be {kind}; refusing to load")
+        # The values that passed are the values written, not the text they were read from.
+        events.append((*row[:-1], json.dumps(payload, separators=(",", ":"))))
     if any(len(row) != len(ACCOUNT_COLUMNS) for row in rows.accounts) or any(
         len(row) != 2 for row in (*rows.devices, *rows.payees)
     ):
@@ -412,7 +429,7 @@ def _snapshot(world: WorldFiles) -> _Rows:
     scalar = (*rows.accounts, *rows.devices, *rows.payees)
     if not all(value is None or isinstance(value, str | int) for row in scalar for value in row):
         raise StoreError("a snapshot row has a non-scalar value; refusing to load")
-    return rows
+    return dataclasses.replace(rows, events=tuple(events))
 
 
 def _copy(

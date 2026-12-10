@@ -42,13 +42,17 @@ from rta.store import (
     time_account_windows,
     time_gate,
 )
+from rta.store import bench as bench_module
 from rta.store import loader as loader_module
 from rta.store.loader import LABEL_FIELDS
 from rta.store.queries import CREDENTIAL_CHANGES, TRANSFER_TYPES
-from tests.dbguard import explicit_settings, is_local_url
+from tests.dbguard import explicit_settings, local_conninfo
 from tests.worlds import START, account, event, synthetic, write_world
 
 DB_URL = os.environ.get("RTA_TEST_DATABASE_URL")
+# The URL with the checked host and address pinned, so no environment variable can redirect any
+# connection of these tests (set-up and teardown alike); None if it does not name this machine.
+LOCAL_DB = local_conninfo(DB_URL) if DB_URL else None
 
 
 pytestmark = [
@@ -56,7 +60,7 @@ pytestmark = [
         not DB_URL, reason="set RTA_TEST_DATABASE_URL to run the event store tests against PostgreSQL"
     ),
     pytest.mark.skipif(
-        bool(DB_URL) and not is_local_url(DB_URL or ""),
+        bool(DB_URL) and LOCAL_DB is None,
         reason=(
             "RTA_TEST_DATABASE_URL must name a server on this machine (127.0.0.1, ::1 or a socket), "
             "with no service and no PGHOST, PGHOSTADDR or PGSERVICE pointing elsewhere"
@@ -69,7 +73,7 @@ def _settings(schema: str) -> Settings:
     # Built from these values only: no environment, secrets file or ./.env can redirect the tests
     # or make them fail (an AMP target or a bad RTA_MEKO_MODE, say).
     return explicit_settings(
-        {"RTA_DATABASE": "url", "RTA_DATABASE_URL": DB_URL, "RTA_DATABASE_SCHEMA": schema}
+        {"RTA_DATABASE": "url", "RTA_DATABASE_URL": LOCAL_DB, "RTA_DATABASE_SCHEMA": schema}
     )
 
 
@@ -416,6 +420,21 @@ def test_load_and_first_query_meet_the_gate(conn: psycopg.Connection, big_world)
     assert gate.events == 2000
     assert gate.passed, f"load {gate.load_seconds:.3f} s + first query {gate.query_seconds:.3f} s"
     assert conn.execute("SELECT count(*) FROM worlds").fetchone()[0] == before  # cleaned up
+
+
+def test_the_gate_never_touches_a_loaded_world(
+    conn: psycopg.Connection, tmp_path: Path, big_world, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The benchmark draws the id of a world that is already loaded: it must refuse, not delete it.
+    world = one_login_world(tmp_path)
+    load_world(conn, world, world_id="bench-000000000000")
+    monkeypatch.setattr(bench_module.secrets, "token_hex", lambda n: "0" * (2 * n))
+    with pytest.raises(StoreError, match="drew the id"):
+        time_gate(conn, big_world)
+    assert (
+        conn.execute("SELECT count(*) FROM events WHERE world_id = 'bench-000000000000'").fetchone()[0] == 1
+    )
+    delete_world(conn, "bench-000000000000")
 
 
 def test_repeated_window_queries_are_timed(conn: psycopg.Connection, big_world) -> None:

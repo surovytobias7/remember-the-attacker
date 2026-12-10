@@ -50,9 +50,10 @@ hashed are the bytes that are parsed, and both must match the SHA-256 digests in
 `manifest.json`, so a world in the store is exactly the world the generator wrote. The checked
 rows are kept as immutable tuples (payloads as JSON text), so changing the dictionaries that
 `accounts` or `events` hand out cannot change what is loaded, and the loader checks every
-payload against `PAYLOADS` once more right before it writes, whatever built the rows. Numbers
-must fit a double exactly (at most 2**53 in magnitude) and seeds must fit the `bigint` column
-(0 to 2**63 - 1). A world loads in one transaction: all of it or none.
+payload against `PAYLOADS` once more right before it writes, whatever built the rows, and writes
+the values it checked rather than the text it read. Numbers must fit a double exactly (at most
+2**53 in magnitude, checked on the exact decimal value before it is rounded) and seeds must fit
+the `bigint` column (0 to 2**63 - 1). A world loads in one transaction: all of it or none.
 
 ## Features without look-ahead
 
@@ -79,8 +80,9 @@ uv run rta store bench seed-0                # window query over a loaded world 
 uv run rta store drop seed-0                 # delete a world and its runs
 ```
 
-`bench --load` loads the directory under a temporary id, times the load and the first window
-query in one span, and deletes it again; worlds already in the store are not touched.
+`bench --load` loads the directory under a temporary id and times the load and the first window
+query in one span, inside a transaction that is always rolled back: nothing is deleted
+afterwards, and an id that is already taken is refused, so worlds in the store are never touched.
 `load` keeps a world under `seed-<seed>` unless `--world-id` says otherwise. Loading the same
 files again does nothing. Loading different files under an existing id needs `--replace`.
 
@@ -90,7 +92,10 @@ password, so none of them is printed, and the driver's own log messages are sile
 is checked before connecting and never repeated, since a mistyped argument could be a URL.
 
 `RTA_DATABASE` picks the target: `url` (default, `RTA_DATABASE_URL`) or `amp` (`AMP_ADDRESS`,
-`AMP_PASSWORD`, `AMP_SSLMODE` = `require`, `verify-ca` or `verify-full`). The AMP entries are
+`AMP_PASSWORD`, `AMP_SSLMODE` = `require`, `verify-ca` or `verify-full`). `AMP_ADDRESS` is one
+`host:port`, with one DNS name or IP address (IPv6 in brackets): no host list and no socket path,
+where libpq would not enforce TLS. `PGHOSTADDR` and `PGSERVICE` are refused for AMP, because
+libpq would let them redirect the connection. The AMP entries are
 only checked when `RTA_DATABASE=amp`, so an older entry in the secrets file does not block local
 work.
 
@@ -114,9 +119,11 @@ machine and for synthetic data only. `stop` stops it.
 `tests/test_store_db.py` runs when `RTA_TEST_DATABASE_URL` is set and names a server on this
 machine (a numeric loopback address or a socket; the tests create and drop schemas, so they
 skip a remote URL). The check follows libpq: a `hostaddr` (or `PGHOSTADDR`) must be a loopback
-address, `PGHOST` counts when the URL names no host, a name such as `localhost` is refused
-because the resolver decides where it points (use `127.0.0.1`), and a service (in the URL or `PGSERVICE`)
-is refused because it could name any server. The tests build their settings only from that URL
+address, `PGHOST` counts when the URL names no host (a value the URL gives, even an empty one,
+is never filled from the environment), a name such as `localhost` is refused because the resolver
+decides where it points (use `127.0.0.1`), and a service (in the URL or `PGSERVICE`) is refused
+because it could name any server. The checked host and address are then pinned in the URL every
+test connection uses, set-up and teardown alike. The tests build their settings only from that URL
 and a schema name, never from the environment or the secrets files, and each run uses a
 throwaway schema that the same settings drop afterwards. CI
 runs both against a `postgres:16` container and fails if any database test was skipped.

@@ -8,7 +8,8 @@ from dataclasses import dataclass
 
 import psycopg
 
-from rta.store.loader import WorldFiles, delete_world, load_world
+from rta.store.db import StoreError
+from rta.store.loader import WorldFiles, load_world, world_exists
 from rta.store.queries import account_windows
 
 GATE_LIMIT_S = 1.0
@@ -30,15 +31,18 @@ class GateTiming:
 
 
 def time_gate(conn: psycopg.Connection, world: WorldFiles) -> GateTiming:
-    """Load ``world`` under a fresh temporary id, time the load and the first window query in one
-    span, then delete it again. Worlds already in the store are never touched."""
-    world_id = f"bench-{secrets.token_hex(6)}"
-    try:
+    """Load ``world`` under a fresh temporary id and time the load and the first window query in
+    one span, inside a transaction that is always rolled back. Nothing is deleted afterwards, so
+    a world already in the store is never touched, even if its id were drawn."""
+    with conn.transaction(force_rollback=True):
+        world_id = f"bench-{secrets.token_hex(6)}"
+        if world_exists(conn, world_id):
+            raise StoreError("The benchmark drew the id of a loaded world; run it again.")
         started = time.perf_counter()
-        load_world(conn, world, world_id=world_id)
+        report = load_world(conn, world, world_id=world_id)
         loaded = time.perf_counter()
+        if not report.loaded:  # pragma: no cover - the id was free inside this transaction
+            raise StoreError("The benchmark world was not loaded.")
         rows = len(account_windows(conn, world_id))
         done = time.perf_counter()
-    finally:
-        delete_world(conn, world_id)
     return GateTiming(rows, loaded - started, done - loaded)

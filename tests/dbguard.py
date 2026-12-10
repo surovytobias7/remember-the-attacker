@@ -11,8 +11,7 @@ import sys
 from collections.abc import Mapping
 from typing import Any
 
-import psycopg
-from psycopg.conninfo import conninfo_to_dict
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
 from rta.config import Settings
@@ -23,6 +22,10 @@ LOCAL_ADDRESSES = frozenset({"127.0.0.1", "::1"})
 
 
 def is_local_url(url: str, env: Mapping[str, str] | None = None) -> bool:
+    return local_conninfo(url, env) is not None
+
+
+def local_conninfo(url: str, env: Mapping[str, str] | None = None) -> str | None:
     """Whether libpq would connect to this machine for ``url``, given the environment ``env``.
 
     libpq fills a parameter the URL leaves out from PGHOST, PGHOSTADDR or a service file. A
@@ -30,19 +33,27 @@ def is_local_url(url: str, env: Mapping[str, str] | None = None) -> bool:
     authentication), so it must be a numeric loopback address. Otherwise every host must be one,
     or a socket directory; no host at all means a socket on POSIX but ``localhost`` on Windows,
     which is refused like any name. A service (named in the URL or in PGSERVICE) can name any
-    server, so it is refused rather than read."""
+    server, so it is refused rather than read.
+
+    A parameter the URL gives, even as an empty string, is not filled from the environment (as in
+    libpq). The result pins the checked ``host`` and ``hostaddr`` explicitly, so the connection
+    uses exactly what was checked whatever the environment says later; None if not local."""
     env = os.environ if env is None else env
     try:
         params = conninfo_to_dict(url)
-    except psycopg.ProgrammingError:
-        return False
-    if params.get("service") or env.get("PGSERVICE"):
-        return False
-    addresses = str(params.get("hostaddr") or env.get("PGHOSTADDR") or "")
+    except Exception:
+        return None
+    if "service" in params or env.get("PGSERVICE"):
+        return None
+    addresses = str(params["hostaddr"]) if "hostaddr" in params else env.get("PGHOSTADDR", "")
     if addresses:
-        return all(a.strip() in LOCAL_ADDRESSES for a in addresses.split(","))
-    hosts = str(params.get("host") or env.get("PGHOST") or "")
-    return all(_local_host(h.strip()) for h in hosts.split(","))
+        if not all(a.strip() in LOCAL_ADDRESSES for a in addresses.split(",")):
+            return None
+        return make_conninfo(url, host=addresses, hostaddr=addresses)
+    hosts = str(params["host"]) if "host" in params else env.get("PGHOST", "")
+    if not all(_local_host(h.strip()) for h in hosts.split(",")):
+        return None
+    return make_conninfo(url, host=hosts, hostaddr="")
 
 
 def _local_host(host: str) -> bool:
