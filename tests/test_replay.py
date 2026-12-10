@@ -9,7 +9,18 @@ from pathlib import Path
 
 import pytest
 
-from rta.replay import END, Bus, Delivery, Replayer, ReplayError, WorldClock, order, read_events
+from rta.replay import (
+    END,
+    Bus,
+    BusClosed,
+    Delivery,
+    Replayer,
+    ReplayError,
+    Subscription,
+    WorldClock,
+    order,
+    read_events,
+)
 
 START = datetime(2026, 11, 2, tzinfo=UTC)
 CHANNELS = ("login", "device", "transaction", "support")
@@ -33,7 +44,53 @@ def make_events(n: int, *, seed: int = 0, step_s: int = 600) -> list[dict]:
     return events
 
 
-async def drain(queue: asyncio.Queue) -> list[Delivery]:
+class ManualTimer:
+    """Real time that moves only when a test says so, for exact pacing tests."""
+
+    def __init__(self) -> None:
+        self.t = 0.0
+        self._sleepers: list[tuple[float, asyncio.Event]] = []
+
+    def now(self) -> float:
+        return self.t
+
+    async def wait(self, wake: asyncio.Event, delay: float) -> None:
+        mine = (self.t + delay, asyncio.Event())
+        self._sleepers.append(mine)
+        waiters = {asyncio.ensure_future(wake.wait()), asyncio.ensure_future(mine[1].wait())}
+        try:
+            await asyncio.wait(waiters, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for waiter in waiters:
+                waiter.cancel()
+            self._sleepers.remove(mine)
+
+    async def advance(self, seconds: float) -> None:
+        self.t += seconds
+        for deadline, event in self._sleepers:
+            if deadline <= self.t + 1e-9:
+                event.set()
+        await settle()
+
+
+async def settle() -> None:
+    """Let every runnable task run until all of them wait again."""
+    for _ in range(50):
+        await asyncio.sleep(0)
+
+
+def minute_events(n: int, *, minutes: int = 1) -> list[dict]:
+    return [
+        {
+            "event_id": f"e{i}",
+            "ts": (START + timedelta(minutes=i * minutes)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "channel": "login",
+        }
+        for i in range(n)
+    ]
+
+
+async def drain(queue: Subscription) -> list[Delivery]:
     got = []
     while (item := await queue.get()) is not END:
         got.append(item)
@@ -77,28 +134,37 @@ def test_order_is_by_time_then_id_and_the_same_every_run() -> None:
         assert deliveries == [d for d in first if d.channel == channel]  # same relative order
 
 
-def test_the_clock_follows_the_delivered_event() -> None:
+def test_the_clock_reports_progress_and_consumers_use_the_delivery_time() -> None:
     events = make_events(200)
-    clock = WorldClock()
-    seen: list[tuple[datetime, datetime]] = []
 
-    async def main() -> None:
+    async def features(speed: float | None) -> tuple[list[tuple[int, int]], list[bool]]:
+        # A consumer that lags (it yields on every delivery) computes a 1-hour count from the
+        # delivery's own time. At full speed the clock runs ahead of it; the counts never change.
+        clock = WorldClock()
         bus = Bus()
-        queue = bus.subscribe("watcher")
-        replayer = Replayer(events, clock=clock)
+        stream = bus.subscribe("feature")
+        replayer = Replayer(events, clock=clock, speed=speed)
+        seen: list[Delivery] = []
+        counts: list[tuple[int, int]] = []
+        ahead: list[bool] = []
 
-        async def watch() -> None:
-            while (item := await queue.get()) is not END:
-                seen.append((item.ts, clock.now()))
+        async def consume() -> None:
+            async for d in stream:
+                await asyncio.sleep(0)
+                ahead.append(clock.now() > d.ts)
+                counts.append((d.seq, sum(1 for e in seen if d.ts - timedelta(hours=1) <= e.ts < d.ts)))
+                seen.append(d)
 
-        await asyncio.gather(replayer.run(bus), watch())
+        await asyncio.gather(replayer.run(bus), consume())
+        return counts, ahead
 
+    full, ahead = asyncio.run(features(None))
+    paced, _ = asyncio.run(features(10**9))
+    assert full == paced
+    assert any(ahead)  # the clock is replay progress, not the consumer's now
+    clock = WorldClock()
     with pytest.raises(ReplayError, match="not started"):
         clock.now()
-    asyncio.run(main())
-    # With the default queue size the clock may run ahead of a consumer, never behind it.
-    assert all(now >= ts for ts, now in seen)
-    assert clock.now() == max(ts for ts, _ in seen)
 
 
 def test_world_time_never_moves_backwards() -> None:
@@ -108,52 +174,130 @@ def test_world_time_never_moves_backwards() -> None:
         clock.advance(START)
 
 
-def test_speed_spaces_events_by_world_time() -> None:
-    events = [
-        {"event_id": "a", "ts": "2026-11-02T00:00:00Z", "channel": "login"},
-        {"event_id": "b", "ts": "2026-11-02T00:00:30Z", "channel": "login"},
-        {"event_id": "c", "ts": "2026-11-02T00:01:00Z", "channel": "login"},
-    ]
-    # 60 world seconds at 200 world seconds per real second: about 0.3 s.
-    got, _, elapsed = asyncio.run(replay_with_subscribers(events, speed=200))
-    assert [d.event["event_id"] for d in got] == ["a", "b", "c"]
-    assert 0.25 <= elapsed < 1.0
+def paced(events: list[dict], speed: float | None) -> tuple[Replayer, Bus, Subscription, ManualTimer]:
+    timer = ManualTimer()
+    bus = Bus()
+    stream = bus.subscribe("all")
+    return Replayer(events, speed=speed, timer=timer), bus, stream, timer
 
 
-def test_speed_can_change_and_the_replay_can_pause() -> None:
-    events = [
-        {
-            "event_id": f"e{i}",
-            "ts": (START + timedelta(minutes=i)).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "channel": "login",
-        }
-        for i in range(4)
-    ]
+def test_speed_spaces_each_event_by_world_time() -> None:
+    async def main() -> None:
+        replayer, bus, _, timer = paced(minute_events(4), speed=2)  # one world minute: 30 s
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()
+        assert replayer.published == 1  # the first event starts the replay
+        for expected in (2, 3, 4):
+            await timer.advance(29.9)
+            assert replayer.published == expected - 1  # not early
+            await timer.advance(0.1)
+            assert replayer.published == expected  # and on time
+        assert await task == 4
 
-    async def main() -> tuple[float, list[str]]:
-        bus = Bus()
-        queue = bus.subscribe("all")
-        # One world minute per 10 real seconds: far too slow unless the speed changes.
-        replayer = Replayer(events, speed=6)
-        received: list[str] = []
+    asyncio.run(main())
 
-        async def consume() -> None:
-            while (item := await queue.get()) is not END:
-                received.append(item.event["event_id"])
-                if item.event["event_id"] == "e0":
-                    replayer.pause()
-                    await asyncio.sleep(0.2)
-                    assert received == ["e0"]  # nothing is delivered while paused
-                    replayer.speed = None
-                    replayer.resume()
 
-        started = time.perf_counter()
-        await asyncio.gather(replayer.run(bus), consume())
-        return time.perf_counter() - started, received
+def test_real_time_pacing_keeps_its_order() -> None:
+    # One real-time run with the default timer: 60 world seconds at 600 per second.
+    got, _, elapsed = asyncio.run(replay_with_subscribers(minute_events(2), speed=600))
+    assert [d.event["event_id"] for d in got] == ["e0", "e1"]
+    assert elapsed >= 0.09
 
-    elapsed, received = asyncio.run(main())
-    assert received == ["e0", "e1", "e2", "e3"]
-    assert elapsed < 2.0
+
+def test_a_speed_change_keeps_the_progress_made() -> None:
+    async def main() -> None:
+        replayer, bus, _, timer = paced(minute_events(2), speed=1)
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()
+        await timer.advance(50)
+        for _ in range(5):
+            replayer.speed = 1  # the same speed again restarts nothing
+            await timer.advance(1)
+        assert replayer.published == 1
+        await timer.advance(5)
+        assert replayer.published == 2
+        await task
+
+        replayer, bus, _, timer = paced(minute_events(2), speed=1)
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()
+        await timer.advance(50)
+        replayer.speed = 10  # the remaining 10 world seconds take 1 s
+        await timer.advance(0.9)
+        assert replayer.published == 1
+        await timer.advance(0.1)
+        assert replayer.published == 2
+        await task
+
+    asyncio.run(main())
+
+
+def test_a_pause_freezes_the_position() -> None:
+    async def main() -> None:
+        replayer, bus, stream, timer = paced(minute_events(3), speed=1)
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()
+        await timer.advance(50)
+        replayer.pause()
+        await timer.advance(1000)
+        assert (replayer.published, stream.qsize()) == (1, 1)  # nothing is published while paused
+        replayer.speed = 2  # changed while paused: applies from the frozen position
+        await timer.advance(1000)
+        assert replayer.published == 1
+        replayer.resume()
+        await timer.advance(4.9)
+        assert replayer.published == 1
+        await timer.advance(0.1)
+        assert replayer.published == 2
+        replayer.speed = None
+        await settle()
+        assert await task == 3
+
+    asyncio.run(main())
+
+
+def test_resume_then_pause_publishes_nothing() -> None:
+    async def main() -> None:
+        replayer, bus, _, _ = paced(minute_events(2), speed=None)
+        replayer.pause()
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()  # parked in the pause
+        replayer.resume()
+        replayer.pause()
+        await settle()
+        assert replayer.published == 0
+        replayer.resume()
+        assert await task == 2
+
+    asyncio.run(main())
+
+
+def test_a_pause_lets_the_started_delivery_finish_and_starts_no_other() -> None:
+    async def main() -> None:
+        bus = Bus(maxsize=1)
+        first, second = bus.subscribe("first"), bus.subscribe("second")
+        replayer = Replayer(minute_events(3))
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()  # e0 in both streams; e1 waits for room in "first"
+        assert (replayer.published, first.qsize(), second.qsize()) == (1, 1, 1)
+        assert (await first.get()).event["event_id"] == "e0"
+        await settle()  # e1 went into "first" and now waits for room in "second"
+        replayer.pause()
+        assert (await second.get()).event["event_id"] == "e0"
+        await settle()
+        # e1's fan-out had started, so it completes for every subscriber; e2 does not start.
+        assert replayer.published == 2
+        assert (await first.get()).event["event_id"] == "e1"
+        await settle()
+        assert (replayer.published, first.qsize()) == (2, 0)
+        replayer.resume()
+        rest = asyncio.gather(drain(first), drain(second))
+        assert await task == 3
+        got_first, got_second = await rest
+        assert [d.event["event_id"] for d in got_first] == ["e2"]
+        assert [d.event["event_id"] for d in got_second] == ["e1", "e2"]
+
+    asyncio.run(main())
 
 
 def test_a_slow_consumer_holds_the_replay_back() -> None:
@@ -170,9 +314,56 @@ def test_a_slow_consumer_holds_the_replay_back() -> None:
         with pytest.raises(asyncio.CancelledError):
             await task
         assert await queue.get() is END  # aborting still ends the stream for consumers
+        assert await queue.get() is END  # and it stays ended
         return published
 
     assert asyncio.run(main()) <= 3
+
+
+def test_cancelling_at_the_last_event_still_ends_every_stream() -> None:
+    async def main() -> None:
+        bus = Bus(maxsize=1)
+        streams = [bus.subscribe("a"), bus.subscribe("b")]
+        replayer = Replayer(minute_events(2))
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()  # e1 waits for room behind e0
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        for stream in streams:
+            assert await stream.get() is END
+
+    asyncio.run(main())
+
+
+def test_closing_never_waits_for_slow_consumers() -> None:
+    async def main() -> None:
+        bus = Bus(maxsize=1)
+        streams = [bus.subscribe("a"), bus.subscribe("b")]
+        replayer = Replayer(minute_events(1))
+        assert await asyncio.wait_for(replayer.run(bus), 1) == 1  # both streams are full
+        for stream in streams:
+            assert [d.event["event_id"] for d in await drain(stream)] == ["e0"]
+
+    asyncio.run(main())
+
+
+def test_nothing_follows_the_end_after_an_abort() -> None:
+    async def main() -> None:
+        bus = Bus(maxsize=1)
+        stream = bus.subscribe("a")
+        delivered = order(minute_events(2))
+        await bus.publish(delivered[0])
+        blocked = asyncio.create_task(bus.publish(delivered[1]))
+        await settle()
+        bus.abort()
+        assert await stream.get() is END
+        with pytest.raises(BusClosed):
+            await blocked
+        assert await stream.get() is END
+        assert stream.qsize() == 0
+
+    asyncio.run(main())
 
 
 def test_bad_input_is_refused() -> None:
@@ -186,6 +377,8 @@ def test_bad_input_is_refused() -> None:
         order([{"event_id": "a", "ts": "2026-11-02T00:00:00Z"}])
     with pytest.raises(ReplayError, match="positive"):
         Replayer([], speed=0)
+    with pytest.raises(ReplayError, match="at least one"):
+        Bus(maxsize=0)
 
 
 def test_bus_rules() -> None:
@@ -194,7 +387,7 @@ def test_bus_rules() -> None:
         bus.subscribe("a")
         with pytest.raises(ReplayError, match="already exists"):
             bus.subscribe("a")
-        await bus.close()
+        bus.close()
         with pytest.raises(ReplayError, match="closed"):
             bus.subscribe("b")
         with pytest.raises(ReplayError, match="closed"):

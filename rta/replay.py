@@ -1,8 +1,10 @@
 """Replay a world's events in time order onto an in-process bus.
 
-The detection pipeline never reads the wall clock. A :class:`WorldClock` holds the world time
-of the event being delivered, and every component asks it instead. A run is then the same at
-any replay speed: as fast as possible for evaluation, or slowed down for the demo.
+The detection pipeline never reads the wall clock. Each :class:`Delivery` carries the world
+time of its event (``ts``) and its place in the replay (``seq``); a component that needs "now"
+uses the delivery it is handling. A run is then the same at any replay speed: as fast as
+possible for evaluation, or slowed down for the demo. :class:`WorldClock` only reports how far
+the replay has got, which consumers with queued deliveries have not reached yet.
 
 Order is deterministic: events are delivered by timestamp, ties broken by event id (the
 generator assigns ids in time order), and every subscriber sees the same sequence.
@@ -13,11 +15,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import time
+from collections import deque
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 # Yield to other tasks at least this often at full speed, so consumers keep up.
 YIELD_EVERY = 64
@@ -27,9 +31,16 @@ class ReplayError(ValueError):
     pass
 
 
+class BusClosed(ReplayError):
+    """The bus was closed or aborted while a delivery was being published."""
+
+
 @dataclass(frozen=True, slots=True)
 class Delivery:
-    """One event as delivered: its position in the replay, its world time and the event."""
+    """One event as delivered: its position in the replay, its world time and the event.
+
+    ``ts`` is the consumer's "now" while it handles this delivery: a feature window ends at
+    ``ts``, and ``seq`` orders events within the same second."""
 
     seq: int
     ts: datetime
@@ -51,7 +62,10 @@ END = _End()
 
 
 class WorldClock:
-    """World time as of the last delivered event. Never moves backwards."""
+    """Replay progress: the world time of the latest event the replayer has started to publish.
+
+    It never moves backwards. Consumers can be behind it by the deliveries in their queues, so
+    it is not a consumer's "now": that is the ``ts`` of the delivery being handled."""
 
     def __init__(self) -> None:
         self._now: datetime | None = None
@@ -104,72 +118,146 @@ def read_events(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in text.split("\n") if line.strip()]
 
 
-@dataclass
-class _Subscriber:
-    name: str
-    channels: frozenset[str] | None
-    queue: asyncio.Queue[Delivery | _End]
+class Timer(Protocol):
+    """Real time for pacing: ``now`` in seconds, and a wait that ends early when ``wake`` is set."""
+
+    def now(self) -> float: ...
+
+    async def wait(self, wake: asyncio.Event, delay: float) -> None: ...
 
 
-@dataclass
+class MonotonicTimer:
+    """The default timer: the monotonic clock that asyncio's own scheduling uses."""
+
+    def now(self) -> float:
+        return time.monotonic()
+
+    async def wait(self, wake: asyncio.Event, delay: float) -> None:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(wake.wait(), delay)
+
+
+class Subscription:
+    """One subscriber's bounded stream: deliveries in publish order, then :data:`END` for good.
+
+    The end is a state, not a queued item, so ending never waits for room and is never lost or
+    repeated. After the bus closes, the deliveries already queued come first; after an abort
+    they are dropped. A publisher waiting for room when the bus ends is refused, so nothing can
+    follow :data:`END`."""
+
+    def __init__(self, name: str, channels: frozenset[str] | None, maxsize: int) -> None:
+        self.name = name
+        self.channels = channels
+        self._maxsize = maxsize
+        self._items: deque[Delivery] = deque()
+        self._ended = False
+        self._wake = asyncio.Event()
+
+    def _notify(self) -> None:
+        # Wakes every task waiting now; later waiters wait on a fresh event.
+        self._wake.set()
+        self._wake = asyncio.Event()
+
+    def qsize(self) -> int:
+        return len(self._items)
+
+    def wants(self, delivery: Delivery) -> bool:
+        return self.channels is None or delivery.channel in self.channels
+
+    async def get(self) -> Delivery | _End:
+        while not self._items and not self._ended:
+            await self._wake.wait()
+        if not self._items:
+            return END
+        item = self._items.popleft()
+        self._notify()
+        return item
+
+    def __aiter__(self) -> Subscription:
+        return self
+
+    async def __anext__(self) -> Delivery:
+        item = await self.get()
+        if isinstance(item, _End):
+            raise StopAsyncIteration
+        return item
+
+    async def _put(self, delivery: Delivery) -> None:
+        while not self._ended and len(self._items) >= self._maxsize:
+            await self._wake.wait()
+        if self._ended:
+            raise BusClosed("The bus was closed while a delivery waited for room.")
+        self._items.append(delivery)
+        self._notify()
+
+    def _end(self, *, drop: bool) -> None:
+        if drop:
+            self._items.clear()
+        self._ended = True
+        self._notify()
+
+
 class Bus:
-    """Fan-out of deliveries to named subscribers, each with its own bounded queue.
+    """Fan-out of deliveries to named subscribers, each with its own bounded stream.
 
-    A full queue makes the publisher wait, so a slow consumer slows the replay down instead of
+    A full stream makes the publisher wait, so a slow consumer slows the replay down instead of
     letting memory grow. Subscribers receive deliveries in publish order."""
 
-    maxsize: int = 1000
-    _subscribers: list[_Subscriber] = field(default_factory=list)
-    _closed: bool = False
+    def __init__(self, maxsize: int = 1000) -> None:
+        if maxsize < 1:
+            raise ReplayError("A subscriber stream must hold at least one delivery.")
+        self.maxsize = maxsize
+        self._subscribers: list[Subscription] = []
+        self._closed = False
 
-    def subscribe(
-        self, name: str, *, channels: Collection[str] | None = None
-    ) -> asyncio.Queue[Delivery | _End]:
-        """A queue that receives the deliveries of ``channels`` (all if None), then :data:`END`."""
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def subscribe(self, name: str, *, channels: Collection[str] | None = None) -> Subscription:
+        """A stream of the deliveries of ``channels`` (all if None), then :data:`END`."""
         if self._closed:
             raise ReplayError("The bus is closed.")
         if any(s.name == name for s in self._subscribers):
             raise ReplayError(f"A subscriber named {name!r} already exists.")
-        queue: asyncio.Queue[Delivery | _End] = asyncio.Queue(self.maxsize)
-        self._subscribers.append(
-            _Subscriber(name, frozenset(channels) if channels is not None else None, queue)
-        )
-        return queue
+        subscription = Subscription(name, frozenset(channels) if channels is not None else None, self.maxsize)
+        self._subscribers.append(subscription)
+        return subscription
 
     async def publish(self, delivery: Delivery) -> None:
+        """Hand ``delivery`` to every interested subscriber, waiting for room where needed.
+        Raises :class:`BusClosed` if the bus is closed, before or while this runs."""
         if self._closed:
-            raise ReplayError("The bus is closed.")
+            raise BusClosed("The bus is closed.")
         for subscriber in self._subscribers:
-            if subscriber.channels is None or delivery.channel in subscriber.channels:
-                await subscriber.queue.put(delivery)
+            if subscriber.wants(delivery):
+                await subscriber._put(delivery)
 
-    async def close(self) -> None:
-        """Send :data:`END` to every subscriber. Publishing afterwards is an error."""
-        if self._closed:
-            return
-        self._closed = True
-        for subscriber in self._subscribers:
-            await subscriber.queue.put(END)
+    def close(self) -> None:
+        """End every stream after the deliveries already queued. Never waits; idempotent."""
+        self._end(drop=False)
 
     def abort(self) -> None:
-        """Close at once, without waiting for slow consumers: queues that are full lose their
-        pending deliveries so that :data:`END` fits. Used when a replay fails or is cancelled."""
-        if self._closed:
-            return
+        """End every stream at once, dropping queued deliveries; a publisher waiting for room is
+        refused. Used when a replay fails or is cancelled. Idempotent."""
+        self._end(drop=True)
+
+    def _end(self, *, drop: bool) -> None:
         self._closed = True
         for subscriber in self._subscribers:
-            if subscriber.queue.full():
-                while not subscriber.queue.empty():
-                    subscriber.queue.get_nowait()
-            subscriber.queue.put_nowait(END)
+            if not subscriber._ended or drop:
+                subscriber._end(drop=drop)
 
 
 class Replayer:
     """Publishes deliveries to a bus in order, at a chosen speed.
 
     ``speed`` is world seconds per real second (3600: one world hour per second). ``None``
-    replays as fast as the consumers allow. Speed can change, and the replay can pause and
-    resume, while it runs; the next event is then rescheduled from the current position."""
+    replays as fast as the consumers allow. The replay keeps a position in world time that moves
+    at ``speed``; an event is published when the position reaches it. Changing the speed keeps
+    the position reached, a pause freezes it and resume continues from it. A pause stops the
+    next delivery from starting; one whose fan-out has already started completes, so every
+    subscriber still sees the same sequence."""
 
     def __init__(
         self,
@@ -177,14 +265,16 @@ class Replayer:
         *,
         clock: WorldClock | None = None,
         speed: float | None = None,
+        timer: Timer | None = None,
     ) -> None:
         self.deliveries = order(events)
         self.clock = clock or WorldClock()
+        self._timer = timer or MonotonicTimer()
         self._speed = self._checked(speed)
-        self._running = asyncio.Event()
-        self._running.set()
-        self._changed = asyncio.Event()
-        self._anchor: tuple[float, datetime] | None = None  # (loop time, world time)
+        self._paused = False
+        self._frozen: datetime | None = None  # the position while paused
+        self._anchor: tuple[float, datetime] | None = None  # (real time, position) when paced
+        self._wake = asyncio.Event()
         self.published = 0
 
     @staticmethod
@@ -193,50 +283,75 @@ class Replayer:
             raise ReplayError("Speed must be positive, or None for full speed.")
         return speed
 
+    def _notify(self) -> None:
+        self._wake.set()
+        self._wake = asyncio.Event()
+
+    def position(self) -> datetime | None:
+        """How far the replay has got in world time; None before the first event."""
+        if self._paused:
+            return self._frozen
+        if self._anchor is not None and self._speed is not None:
+            real, world = self._anchor
+            return world + timedelta(seconds=(self._timer.now() - real) * self._speed)
+        return self.clock.now() if self.clock.started else None
+
+    def _anchor_at(self, position: datetime | None) -> None:
+        self._anchor = (
+            (self._timer.now(), position) if position is not None and self._speed is not None else None
+        )
+
     @property
     def speed(self) -> float | None:
         return self._speed
 
     @speed.setter
     def speed(self, value: float | None) -> None:
-        self._speed = self._checked(value)
-        self._reanchor()
+        checked = self._checked(value)
+        position = self.position()  # reached under the old speed
+        self._speed = checked
+        if not self._paused:
+            self._anchor_at(position)
+        self._notify()
 
     @property
     def paused(self) -> bool:
-        return not self._running.is_set()
+        return self._paused
 
     def pause(self) -> None:
-        self._running.clear()
-        self._changed.set()
+        if self._paused:
+            return
+        self._frozen = self.position()
+        self._paused = True
+        self._anchor = None
+        self._notify()
 
     def resume(self) -> None:
-        self._reanchor()
-        self._running.set()
+        if not self._paused:
+            return
+        position, self._frozen = self._frozen, None
+        self._paused = False
+        self._anchor_at(position)
+        self._notify()
 
-    def _reanchor(self) -> None:
-        try:
-            now = asyncio.get_running_loop().time()
-        except RuntimeError:  # changed outside a running replay: the next run anchors itself
-            self._anchor = None
-        else:
-            self._anchor = (now, self.clock.now()) if self.clock.started else None
-        self._changed.set()
+    def _delay(self, ts: datetime) -> float:
+        if self._speed is None or self._anchor is None:
+            return 0.0
+        real, world = self._anchor
+        return real + (ts - world).total_seconds() / self._speed - self._timer.now()
 
     async def _wait_until_due(self, ts: datetime) -> None:
-        loop = asyncio.get_running_loop()
+        # The state is read and the wake event taken without an await in between, so a change
+        # (pause, resume, speed) is never missed; every wake-up checks the state again.
         while True:
-            await self._running.wait()
-            if self._speed is None or self._anchor is None:
-                return
-            real, world = self._anchor
-            delay = real + (ts - world).total_seconds() / self._speed - loop.time()
+            wake = self._wake
+            if self._paused:
+                await wake.wait()
+                continue
+            delay = self._delay(ts)
             if delay <= 0:
                 return
-            self._changed.clear()
-            # On timeout the event is due; the loop checks once more in case of a pause.
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self._changed.wait(), delay)
+            await self._timer.wait(wake, delay)
 
     async def run(self, bus: Bus) -> int:
         """Publish every delivery, then close the bus. Returns the number published.
@@ -244,9 +359,10 @@ class Replayer:
         try:
             for delivery in self.deliveries:
                 await self._wait_until_due(delivery.ts)
+                # From here to the first await nothing else runs: the delivery starts unpaused.
                 self.clock.advance(delivery.ts)
-                if self._anchor is None:
-                    self._anchor = (asyncio.get_running_loop().time(), delivery.ts)
+                if self._anchor is None and self._speed is not None:
+                    self._anchor_at(delivery.ts)
                 await bus.publish(delivery)
                 self.published += 1
                 if self._speed is None and self.published % YIELD_EVERY == 0:
@@ -254,5 +370,5 @@ class Replayer:
         except BaseException:
             bus.abort()
             raise
-        await bus.close()
+        bus.close()
         return self.published
