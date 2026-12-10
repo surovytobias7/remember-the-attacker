@@ -61,14 +61,18 @@ money moves.
 - Family members share a laptop, colleagues share an office NAT address, some customers use
   VPNs or run their own VPN on a rented server, and some raise their transfer limit.
 - Genuine customers add new payees in ordinary sessions and usually pay them straight away. With
-  the look-alike episodes, seeds 0 and 1 have 47 and 63 genuine new payees against 16 attack
+  the look-alike episodes, seeds 0 and 1 have 73 and 56 genuine new payees against 16 attack
   payees each.
 - Support notes for benign and attack contacts come from one pool. A crew reuses a favourite
   script, which is a weak signal because benign callers draw from the same pool.
 - Benign customers also log in from hosting providers, use Chrome on Linux, change their email
   in the app, enrol a phone through support, raise their limit to €15,000, add a payee after
-  their browser fingerprint changes, resume sessions minutes or days later (also on devices
-  added during the month), sometimes retry a push approval five times before it goes through,
+  their browser fingerprint changes (also in sessions days old), resume sessions minutes or days
+  later (also on devices added during the month, sometimes adding a payee in the resumed
+  session), log in from residential addresses the bank has not seen, in their own city or
+  elsewhere in their country (5% of sessions: at family or friends, or on a new home
+  connection, just like rented residential proxies), add a payee minutes after missed push
+  approvals, sometimes retry a push approval five times before it goes through,
   mistype their password (6% of logins), and are sometimes active at night (4% of activity, plus
   a forgotten password and a push retry on a new phone between midnight and 5 a.m.). The
   look-alike episodes guarantee each of these shapes rather than leaving them to chance.
@@ -85,8 +89,20 @@ money moves.
   - counts of push prompts and failed logins are one shape from five upwards. Genuine retries
     reach five or six prompts, push bombing sends 5-15. A longer burst is how push bombing is
     detected in practice, and the rules use five or more as a signal.
+- A second test (`test_attack_joins_have_genuine_counterparts`) checks simple joins across
+  events that once matched attacks only: a residential address elsewhere in the home country, a
+  payee added after a cookie resume on a device unknown on day 0, a fingerprint change in a
+  session older than six hours, and a payee added within an hour of a denied push on the same
+  device. Each also matches genuine activity.
 - Events follow their causes: nothing is moved or clamped to fit the 30 days, so a payee always
-  comes before the transfer to it.
+  comes before the transfer to it. Phone and email changes start from the value the account has
+  at that moment.
+- Nothing before wave 2 depends on the plan of wave 2: each wave's victims, stuffing targets and
+  start days come from its own random stream, and so does the choice of confirmed wave-1
+  campaigns. A test removes a wave-2 campaign and checks that every event, label and rule score
+  before wave 2 stays the same. Customers whose second factor some playbook needs exclusively
+  (password-only for stuffing, SMS for SIM swap, push for MFA fatigue) are kept back from the
+  look-alike episodes, so every development seed finds a victim for every campaign.
 
 ## Seeds
 
@@ -126,33 +142,33 @@ oracle flags the same benign customers in every row.
 
 | Calibration budget | Seeds 0-1 (12 campaigns): rules → oracle | actual FP | Seeds 100-119 (120 campaigns): rules → oracle | actual FP |
 |---|---|---|---|---|
-| 1% | 0 → 11 | 0.0% | 23 → 102 | 0.7% |
-| 2% | 1 → 11 | 0.7% | 59 → 107 | 2.3% |
-| 4% | 8 → 11 | 2.2% | 78 → 112 | 3.3% |
-| 5% (default) | 8 → 11 | 2.2% | 78 → 112 | 3.3% |
-| 6% | 11 → 12 | 6.7% | 93 → 115 | 5.1% |
-| 8% | 11 → 12 | 8.2% | 98 → 117 | 6.6% |
-| 10% | 12 → 12 | 10.4% | 105 → 118 | 9.1% |
+| 1% | 0 → 10 | 0.4% | 10 → 97 | 0.5% |
+| 2% | 3 → 11 | 2.6% | 46 → 102 | 2.2% |
+| 4% | 8 → 11 | 4.5% | 72 → 106 | 3.8% |
+| 5% (default) | 8 → 11 | 4.5% | 72 → 106 | 3.8% |
+| 6% | 9 → 12 | 6.0% | 88 → 112 | 5.0% |
+| 8% | 10 → 12 | 7.1% | 96 → 113 | 6.7% |
+| 10% | 10 → 12 | 8.6% | 104 → 113 | 8.8% |
 
 **The gate fails at the default budget of 5%, on both seed sets**, each time narrowly:
 
-1. **Seeds 0-1: one campaign short.** Both arms stay within the budget (3 of 134 false
+1. **Seeds 0-1: one campaign short.** Both arms stay within the budget (6 of 134 false
    positives on each seed). The rules catch 8 wave-2 campaigns early and the oracle 11; a 40%
    lift needs 12. Twelve campaigns is a small sample.
-2. **Seeds 100-119: over budget on some seeds.** The lift is there (78 → 112, 110 needed), but
+2. **Seeds 100-119: over budget on some seeds.** The lift is there (72 → 106, 101 needed), but
    the days before wave 2 have few false positives, so the threshold they give is coarse and does
-   not hold the budget on every seed: 4 of the 20 seeds have 7-10 false positives where 6 are
-   allowed. Pooled, the rules flag 3.3% of the benign cohort.
+   not hold the budget on every seed: 7 of the 20 seeds have 7-10 false positives where 6 are
+   allowed. Pooled, the rules flag 3.8% of the benign cohort.
 
 The oracle never adds a false positive: both arms flag the same benign customers. It can only
 help with campaigns that reuse infrastructure of a wave-1 campaign the analyst confirmed.
 
 What the numbers do show: at a strict setting the oracle catches most wave-2 campaigns early
-while the rules catch few (0 → 11 on seeds 0-1; 23 → 102 on seeds 100-119, at 0.7% actual false
-positives). On the development seeds the rules need an 11% calibration budget, where they
-actually flag 10.9% of the benign cohort, to catch as many as the oracle does at 5% (3.3%
-actual): remembering confirmed attackers catches the same attacks with about a third of the
-false alarms. Earlier versions of this world gave other numbers, partly through shortcuts that
+while the rules catch few (0 → 10 on seeds 0-1 at 0.4% actual false positives; 10 → 97 on
+seeds 100-119 at 0.5%). On the development seeds the rules need an 11% calibration budget,
+where they actually flag 10.7% of the benign cohort, to catch as many as the oracle does at 5%
+(3.8% actual); on seeds 0-1 they need 13% (11.9% actual). Remembering confirmed attackers
+catches the same attacks with about a third of the false alarms. Earlier versions of this world gave other numbers, partly through shortcuts that
 let a single event shape give away an attack. Those are fixed (see above), and the gate result is
 reported as it is. The headline metric for the reported seeds 2-6 will be fixed before the tuning
 freeze and before those seeds are generated.

@@ -56,6 +56,9 @@ university_login_share = 0.4
 night_share = 0.04
 # Share of logins preceded by a mistyped password.
 typo_share = 0.06
+# Share of sessions from a residential address the bank has not seen in the home country: at
+# family or friends, or on a new home connection. Rented residential proxies look the same.
+visit_share = 0.05
 
 # Personas: share of customers and their monthly activity (means over 30 days). new_payees: genuine
 # new payees, each added in an ordinary session and usually paid straight away.

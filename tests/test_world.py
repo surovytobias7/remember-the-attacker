@@ -12,6 +12,7 @@ import pytest
 from rta.world import REPORTED_SEEDS, SeedNotAllowedError, WorldData, generate, write_world
 from rta.world.attacks import CONTACT_ACTIONS, CREDENTIAL_ACTIONS
 from rta.world.config import WorldConfig, load_config
+from rta.world.oracle import rule_scores
 from rta.world.transcripts import TRANSCRIPTS
 
 # Only the tuning seeds are generated here: the reported seeds 2-6 stay unseen until the tuning
@@ -22,8 +23,8 @@ SEEDS = (0, 1)
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "3910e938bc19913a27777d9b8217a29f5b24e241d6fb2b5798a0d91d2dd5c79c",
-    1: "cd78c86925bd41f074f0589f8940ac99626e9d2b2acd4cbfb60e6d33e8b3e65d",
+    0: "e60cb938467bafbedf6b6c5e4089dd9e4c68b45b8c08536f81aee148fa064bce",
+    1: "33ed677a6f466243362d8e5dfe77492e08bbd24ab3b286b6732136d01f4b3602",
 }
 
 ENVELOPE = (
@@ -320,6 +321,116 @@ def test_genuine_traffic_does_not_depend_on_the_attacks(seed: int) -> None:
         "%Y-%m-%dT%H:%M:%SZ"
     )
     assert _benign_view(other, victims, wave_2) == _benign_view(base, victims, wave_2)
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_nothing_before_wave_2_depends_on_its_plan(seed: int) -> None:
+    """Everything a detector or the calibration sees before wave 2 (attack events, stuffing,
+    failed-login counts, rule scores, the confirmed wave-1 campaigns) is the same when wave 2
+    changes."""
+    config = load_config()
+    data = config.model_dump()
+    data["attacks"]["waves"][1]["campaigns"] = data["attacks"]["waves"][1]["campaigns"][1:]
+    base, other = world(seed), generate(seed, WorldConfig.model_validate(data))
+    boundary = (config.world.start + timedelta(days=config.attacks.waves[1].days[0])).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+
+    def before(w: WorldData) -> list[tuple[str, str]]:
+        return [
+            (json.dumps(event, sort_keys=True), json.dumps(label, sort_keys=True))
+            for event, label in zip(w.events, w.labels, strict=True)
+            if event["ts"] < boundary
+        ]
+
+    assert before(other) == before(base)
+    n = len(before(base))
+    assert rule_scores(other)[:n] == rule_scores(base)[:n]
+    confirmed = [c["campaign_id"] for c in base.campaigns if c["analyst_confirmed"]]
+    assert confirmed == [c["campaign_id"] for c in other.campaigns if c["analyst_confirmed"]]
+
+
+@pytest.mark.parametrize("seed", [*SEEDS, 121])  # 121: a development seed that once ran out of victims
+def test_every_campaign_finds_a_victim(seed: int) -> None:
+    w = world(seed) if seed in SEEDS else generate(seed)
+    config = load_config()
+    assert len(w.campaigns) == sum(len(wave.campaigns) for wave in config.attacks.waves)
+
+
+def _epoch(ts: str) -> float:
+    return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+
+
+def test_attack_joins_have_genuine_counterparts() -> None:
+    """Simple joins over events that once matched attacks only (fourth review of PR #12). Each
+    must also match genuine activity on the tuning seeds."""
+    found: Counter[str] = Counter()
+    for seed in SEEDS:
+        w = world(seed)
+        accounts = {a["account_id"]: a for a in w.accounts}
+        opened: dict[str, tuple[float, str]] = {}
+        resumed_on_new_device: set[str] = set()
+        denied: dict[tuple[str, str | None], list[float]] = {}
+        for event, label in zip(w.events, w.labels, strict=True):
+            if label["is_attack"]:
+                continue
+            a, p, t = accounts[event["account_id"]], event["payload"], _epoch(event["ts"])
+            if (
+                event["asn_type"] == "residential"
+                and event["geo_country"] == a["home_country"]
+                and event["geo_city"] != a["home_city"]
+            ):
+                found["residential exit elsewhere in the home country"] += 1
+            if event["channel"] == "login":
+                if p["result"] == "success" and p["auth_method"] != "session_cookie":
+                    opened.setdefault(event["session_id"], (t, event["device_fp"]))
+                if p["auth_method"] == "session_cookie" and event["device_fp"] not in a["known_devices"]:
+                    resumed_on_new_device.add(event["session_id"])
+                if p["result"] == "fail_mfa":
+                    denied.setdefault((event["account_id"], event["device_fp"]), []).append(t)
+            elif event["event_type"] == "payee_add":
+                if event["session_id"] in resumed_on_new_device:
+                    found["payee added after a cookie resume on a new device"] += 1
+                fails = denied.get((event["account_id"], event["device_fp"]), [])
+                if any(0 <= t - f <= 3600 for f in fails):
+                    found["payee added within an hour of a denied push"] += 1
+            elif event["event_type"] == "session_seen" and event["session_id"] in opened:
+                start, fp = opened[event["session_id"]]
+                if event["device_fp"] != fp and t - start > 6 * 3600:
+                    found["fingerprint change in a session older than six hours"] += 1
+    assert set(found) == {
+        "residential exit elsewhere in the home country",
+        "payee added after a cookie resume on a new device",
+        "payee added within an hour of a denied push",
+        "fingerprint change in a session older than six hours",
+    }, found
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_phone_and_email_changes_follow_the_account(seed: int) -> None:
+    w = world(seed)
+    phone = {a["account_id"]: a["registered_phone_hash"] for a in w.accounts}
+    email = {a["account_id"]: a["email_hash"] for a in w.accounts}
+    changes = 0
+    for event in w.events:
+        p = event["payload"]
+        current = {"phone_change": phone, "email_change": email}.get(event["event_type"])
+        if current is not None:
+            assert p["old_value_hash"] == current[event["account_id"]], event["event_id"]
+            current[event["account_id"]] = p["new_value_hash"]
+            changes += 1
+    assert changes > 0
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_social_engineers_retry_with_another_agent(seed: int) -> None:
+    w = world(seed)
+    agents: dict[str, list[str]] = {}
+    for event, label in zip(w.events, w.labels, strict=True):
+        if label["is_attack"] and event["channel"] == "support":
+            agents.setdefault(label["campaign_id"], []).append(event["payload"]["agent_id"])
+    assert agents
+    assert all(len(set(names)) == len(names) for names in agents.values()), agents
 
 
 @pytest.mark.parametrize("seed", SEEDS)

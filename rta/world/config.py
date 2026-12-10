@@ -52,6 +52,7 @@ class Benign(_Strict):
     university_login_share: float = Field(ge=0, le=1)
     night_share: float = Field(ge=0, le=1)
     typo_share: float = Field(ge=0, le=1)
+    visit_share: float = Field(ge=0, le=1)
 
     @field_validator("medium")
     @classmethod

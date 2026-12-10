@@ -27,6 +27,7 @@ reset") would leave the owner a working recovery channel.
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
@@ -41,6 +42,7 @@ from rta.world.generator import (
     Draft,
     Session,
     mfa_auth,
+    residential_exit,
 )
 from rta.world.infra import HOSTING_COUNTRIES, Device, Place
 from rta.world.transcripts import TRANSCRIPTS
@@ -120,13 +122,18 @@ class Kit:
 def plan(b: Builder, avoid: set[str] | frozenset[str] = frozenset()) -> Plan:
     """Victims, days and stuffing targets of every campaign. ``avoid`` holds the customers of the
     benign look-alike episodes: they are never victims or stuffing targets, so every campaign has
-    one clear story."""
-    rng = b.attack_rng
+    one clear story.
+
+    Each wave is planned in turn from its own random streams, so nothing in an earlier wave (its
+    victims, its stuffing targets, which campaigns get confirmed) depends on a later wave's plan.
+    """
     attacks = b.config.attacks
     used: set[str] = set(avoid)
     campaigns: list[Campaign] = []
     for wave in attacks.waves:
+        rng = random.Random(f"rta-world:{b.seed}:plan:wave-{wave.wave}")
         first, last = wave.days
+        wave_campaigns: list[Campaign] = []
         for number, spec in enumerate(wave.campaigns, start=1):
             allowed = VICTIM_MFA.get(spec.playbook)
             pool = [
@@ -137,14 +144,16 @@ def plan(b: Builder, avoid: set[str] | frozenset[str] = frozenset()) -> Plan:
             victim = rng.choice(pool)
             used.add(victim.account_id)
             latest = last - 5 if spec.playbook == "A5-slow" else last  # the slow variant takes ~5 days
-            day = rng.randint(first, max(first, latest))
+            # A stolen cookie needs a session at least a day old that the wave itself may create.
+            earliest = first + 1 if spec.playbook == "A3" else first
+            day = rng.randint(earliest, max(earliest, latest))
             if spec.playbook == "A6":
                 hour = rng.randrange(1, 5)  # push bombing at night, hoping for a sleepy approval
             elif spec.playbook == "A1":
                 hour = rng.randrange(0, 24)
             else:
                 hour = rng.randrange(8, 19)
-            campaigns.append(
+            wave_campaigns.append(
                 Campaign(
                     campaign_id=f"W{wave.wave}-{number:02d}",
                     playbook=spec.playbook,
@@ -155,17 +164,28 @@ def plan(b: Builder, avoid: set[str] | frozenset[str] = frozenset()) -> Plan:
                     start=day * DAY + hour * HOUR + rng.randrange(HOUR),
                 )
             )
-
-    stuffed = [c for c in campaigns if c.playbook == "A1"]
-    for index, campaign in enumerate(stuffed):
-        share = _split(attacks.stuffing_accounts, len(stuffed), index)
-        others = [c for c in b.customers if c.account_id not in used]
-        campaign.stuffing_targets = rng.sample(others, min(share, len(others)))
-        campaign.stuffing_events = _split(attacks.stuffing_events, len(stuffed), index)
+        # Stuffing bots spray a bought credential list: any account not yet taken over may be on
+        # it, including one a later wave targets (a realistic precursor, not a plan leak).
+        stuffing_rng = random.Random(f"rta-world:{b.seed}:stuffing:wave-{wave.wave}")
+        stuffed = [c for c in wave_campaigns if c.playbook == "A1"]
+        total = sum(1 for w in attacks.waves for spec in w.campaigns if spec.playbook == "A1")
+        for campaign in stuffed:
+            index = sum(1 for c in campaigns if c.playbook == "A1") + stuffed.index(campaign)
+            share = _split(attacks.stuffing_accounts, total, index)
+            others = [c for c in b.customers if c.account_id not in used]
+            campaign.stuffing_targets = stuffing_rng.sample(others, min(share, len(others)))
+            campaign.stuffing_events = _split(attacks.stuffing_events, total, index)
+        campaigns.extend(wave_campaigns)
 
     wave1 = [c.campaign_id for c in campaigns if c.wave == 1]
-    confirmed = sorted(rng.sample(wave1, attacks.confirmed_in_wave1))
+    confirmed_rng = random.Random(f"rta-world:{b.seed}:confirmed")
+    confirmed = sorted(confirmed_rng.sample(wave1, attacks.confirmed_in_wave1))
     return Plan(campaigns, confirmed)
+
+
+def wave_start(b: Builder, wave: int) -> int:
+    """The first second of ``wave``."""
+    return next(w.days[0] for w in b.config.attacks.waves if w.wave == wave) * DAY
 
 
 def _split(total: int, parts: int, index: int) -> int:
@@ -186,6 +206,7 @@ class Run:
         self.ring_mules = mules
         self._device: Device | None = None
         self._mule: str | None = None
+        self._agents: list[str] = []
 
     # infrastructure: wave 1 uses the crew's kit, wave 2 reuses each piece with reuse_prob,
     # wave 3 (crew nova) is always fresh.
@@ -247,9 +268,9 @@ class Run:
         return place
 
     def proxy(self) -> Place:
-        """A residential-proxy exit in the victim's own country and ISP; fresh every time."""
-        net = self.b.network
-        return net.place(net.residential[self.v.home_country], self.v.home_country)
+        """A residential-proxy exit in the victim's own country and ISP; fresh every time. Proxy
+        services sell exits by city, so it is usually the victim's own city."""
+        return residential_exit(self.b, self.rng, self.v)
 
     def handset(self) -> Place:
         """Where a phone-based attacker connects: a home-ISP proxy or a mobile network in the
@@ -328,13 +349,31 @@ class Run:
                 kba_passed=True,
                 caller=self.caller(),
                 script=self.script(intent),
+                agent=self.agent(),
             )
         )
 
     def chat(self, t: int, intent: str) -> None:
         self.tag(
-            self.b.support(self.rng, self.at(t), self.v, intent, medium="chat", kba_passed=None, caller=None)
+            self.b.support(
+                self.rng,
+                self.at(t),
+                self.v,
+                intent,
+                medium="chat",
+                kba_passed=None,
+                caller=None,
+                agent=self.agent(),
+            )
         )
+
+    def agent(self) -> str:
+        """A support agent this campaign has not talked to yet: social engineers retry with
+        someone new rather than with the agent who already heard the story."""
+        fresh = [a for a in self.b.agents if a not in self._agents]
+        chosen = self.rng.choice(fresh or list(self.b.agents))
+        self._agents.append(chosen)
+        return chosen
 
     def at(self, t: int) -> int:
         """Attack steps never get squeezed onto the world's last second: that would reorder them."""
@@ -417,8 +456,10 @@ def _a3(r: Run) -> None:
     if earlier:
         stolen = earlier[-1]
     else:
-        # The victim had no session yet: add an ordinary login a few days earlier (benign).
-        when = max(0, t - rng.randrange(1 * DAY, 3 * DAY))
+        # The victim had no session yet: add an ordinary login a few days earlier (benign), but
+        # inside the wave, so that nothing before the wave depends on its plan. The plan starts
+        # A3 at least a day into its wave.
+        when = max(wave_start(r.b, r.c.wave), t - rng.randrange(1 * DAY, 3 * DAY))
         device = r.v.phone_device
         stolen, _ = r.b.login(rng, r.v, when, device, r.b.session_place(rng, r.v, device, when))
     # Same app and browser string, different fingerprint, new network: a replayed cookie.
@@ -533,8 +574,9 @@ def _stuffing(b: Builder, campaign: Campaign) -> None:
     """Failed logins on many accounts around an A1 campaign; nobody gets in."""
     rng, net = b.attack_rng, b.network
     targets = campaign.stuffing_targets
-    # The bots start up to three hours before the takeover, but never during the warm-up days.
-    earliest = max(campaign.start - 3 * HOUR, b.config.world.warmup_days * DAY)
+    # The bots start up to three hours before the takeover, but never during the warm-up days
+    # and never before the campaign's wave (the calibration window ends where wave 2 begins).
+    earliest = max(campaign.start - 3 * HOUR, b.config.world.warmup_days * DAY, wave_start(b, campaign.wave))
     for i in range(campaign.stuffing_events if targets else 0):
         target = targets[i % len(targets)]
         t = rng.randrange(earliest, campaign.start + HOUR)
