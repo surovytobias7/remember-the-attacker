@@ -187,13 +187,41 @@ class LoadReport:
 def _bounded_float(token: str) -> float:
     """A JSON number with a fraction or exponent, checked on its exact decimal value before it is
     rounded to a double: a value beyond the exact range becomes infinity, which every payload
-    check refuses (``9007199254740993.0`` would otherwise round into range)."""
-    exact = decimal.Decimal(token)
-    return float(token) if exact.is_finite() and abs(exact) <= SAFE_INT else math.inf
+    check refuses (``9007199254740993.0`` would otherwise round into range).
+
+    Only comparisons are used: they are exact, while arithmetic such as ``abs`` would round to the
+    context's 28 digits (``2**53`` plus a tiny fraction would pass) or trap on a huge exponent."""
+    try:
+        exact = decimal.Decimal(token)
+    except ArithmeticError:  # an exponent beyond what Decimal can hold: far outside the range
+        return math.inf
+    return float(token) if exact.is_finite() and -SAFE_INT <= exact <= SAFE_INT else math.inf
 
 
 def _loads(text: str) -> Any:
     return json.loads(text, parse_float=_bounded_float)
+
+
+def _storable(value: Any) -> bool:
+    """Whether every string in ``value`` (a scalar, or a list or object of them) can be stored as
+    PostgreSQL text: encodable as UTF-8 (no lone surrogate such as ``"\\ud800"``) and without NUL,
+    which neither text nor JSONB columns accept."""
+    if isinstance(value, str):
+        if "\x00" in value:
+            return False
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
+        return True
+    if isinstance(value, list | tuple):
+        return all(_storable(item) for item in value)
+    if isinstance(value, dict):
+        return all(_storable(item) for item in value.values())
+    return True
+
+
+UNSTORABLE = "holds text that cannot be stored (a NUL character or invalid Unicode); refusing to load"
 
 
 def _bad(directory: Path, why: str) -> StoreError:
@@ -225,8 +253,9 @@ def _rows(directory: Path, name: str, text: str) -> list[dict[str, Any]]:
     for number, line in enumerate(text.removesuffix("\n").split("\n") if text else [], start=1):
         try:
             row = _loads(line)
-        except (ValueError, RecursionError):
-            # ValueError also covers integers beyond Python's digit limit; RecursionError, deep nesting.
+        except (ValueError, RecursionError, ArithmeticError):
+            # ValueError also covers integers beyond Python's digit limit; RecursionError, deep nesting;
+            # ArithmeticError is a safety net for the decimal checks of numbers.
             raise _bad(directory, f"{name} line {number} is not JSON") from None
         if not isinstance(row, dict):
             raise _bad(directory, f"{name} line {number} is not an object")
@@ -290,6 +319,9 @@ def _check_account(directory: Path, number: int, row: dict[str, Any]) -> None:
         values = row[name]
         if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
             raise _bad(directory, f"{where}: {name} must be a list of strings")
+    for name in sorted(ACCOUNT_FIELDS):
+        if not _storable(row[name]):
+            raise _bad(directory, f"{where}: {name} {UNSTORABLE}")
 
 
 def _check_event(directory: Path, number: int, row: dict[str, Any], accounts: set[str]) -> None:
@@ -319,6 +351,12 @@ def _check_event(directory: Path, number: int, row: dict[str, Any], accounts: se
     for name, kind in schema.items():
         if not _type_ok(payload[name], kind):
             raise _bad(directory, f"{where}: payload field {name} must be {kind}")
+    for name in ENVELOPE:
+        if not _storable(row[name]):
+            raise _bad(directory, f"{where}: {name} {UNSTORABLE}")
+    for name in schema:
+        if not _storable(payload[name]):
+            raise _bad(directory, f"{where}: payload field {name} {UNSTORABLE}")
 
 
 def read_world(directory: Path) -> WorldFiles:
@@ -342,6 +380,8 @@ def read_world(directory: Path) -> WorldFiles:
         raise _bad(directory, "manifest.json lacks seed, generator_version, start, days or sha256") from None
     if not isinstance(seed, int) or isinstance(seed, bool) or not isinstance(version, str) or not version:
         raise _bad(directory, "manifest.json has an invalid seed or generator_version")
+    if not _storable(version):
+        raise _bad(directory, f"manifest.json: generator_version {UNSTORABLE}")
     if seed not in SEED_RANGE:
         raise _bad(directory, "manifest.json has a seed outside 0 to 2**63 - 1")
     if start is None or not isinstance(days, int) or isinstance(days, bool) or days <= 0:
@@ -408,9 +448,11 @@ def _snapshot(world: WorldFiles) -> _Rows:
             raise StoreError(f"{where} has a non-scalar envelope value; refusing to load")
         if not isinstance(row[channel], str) or row[channel] not in CHANNELS:
             raise StoreError(f"{where}: unknown channel; refusing to load")
+        if not _storable(row[:-1]):
+            raise StoreError(f"{where}: an envelope value {UNSTORABLE}")
         try:
             payload = _loads(row[-1])
-        except (ValueError, RecursionError):
+        except (ValueError, RecursionError, ArithmeticError):
             raise StoreError(f"{where}: payload is not JSON; refusing to load") from None
         if not isinstance(payload, dict):
             raise StoreError(f"{where}: payload must be an object; refusing to load")
@@ -420,6 +462,8 @@ def _snapshot(world: WorldFiles) -> _Rows:
         for name, kind in schema.items():
             if not _type_ok(payload[name], kind):
                 raise StoreError(f"{where}: payload field {name} must be {kind}; refusing to load")
+            if not _storable(payload[name]):
+                raise StoreError(f"{where}: payload field {name} {UNSTORABLE}")
         # The values that passed are the values written, not the text they were read from.
         events.append((*row[:-1], json.dumps(payload, separators=(",", ":"))))
     if any(len(row) != len(ACCOUNT_COLUMNS) for row in rows.accounts) or any(
@@ -429,6 +473,10 @@ def _snapshot(world: WorldFiles) -> _Rows:
     scalar = (*rows.accounts, *rows.devices, *rows.payees)
     if not all(value is None or isinstance(value, str | int) for row in scalar for value in row):
         raise StoreError("a snapshot row has a non-scalar value; refusing to load")
+    if not _storable(scalar):
+        raise StoreError(f"an account, device or payee row {UNSTORABLE}")
+    if not _storable((world.generator_version, world.accounts_sha256, world.events_sha256)):
+        raise StoreError(f"the world's generator_version or digests {UNSTORABLE}")
     return dataclasses.replace(rows, events=tuple(events))
 
 

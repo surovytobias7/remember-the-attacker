@@ -340,6 +340,33 @@ def test_hand_built_rows_are_checked_again_before_loading(conn: psycopg.Connecti
         load_world(conn, wrong_channel, world_id=_fresh_id("forged"))
 
 
+def test_unstorable_text_is_refused_before_anything_is_written(
+    conn: psycopg.Connection, tmp_path: Path
+) -> None:
+    # COPY would fail on a lone surrogate with an encoding error, and the server would refuse a NUL
+    # only after the rows before it were sent; the snapshot check refuses both up front.
+    world = read_world(
+        write_world(
+            tmp_path,
+            [account("C0001")],
+            [event("ev-1", 0, "C0001", "support", "support_contact")],
+        )
+    )
+    row = world.event_rows[0]
+    payload = json.loads(row[-1])
+    forged = [
+        dataclasses.replace(world, device_rows=(("C0001", "fp-\ud800"),)),
+        dataclasses.replace(
+            world, event_rows=((*row[:-1], json.dumps({**payload, "transcript": ["a\x00b"]})),)
+        ),
+    ]
+    for world_rows in forged:
+        wid = _fresh_id("unstorable")
+        with pytest.raises(StoreError, match=r"cannot be stored.*refusing to load"):
+            load_world(conn, world_rows, world_id=wid)
+        assert not loader_module.world_exists(conn, wid)
+
+
 # ----- window features ------------------------------------------------------------------------
 
 

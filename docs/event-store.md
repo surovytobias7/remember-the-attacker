@@ -52,8 +52,11 @@ rows are kept as immutable tuples (payloads as JSON text), so changing the dicti
 `accounts` or `events` hand out cannot change what is loaded, and the loader checks every
 payload against `PAYLOADS` once more right before it writes, whatever built the rows, and writes
 the values it checked rather than the text it read. Numbers must fit a double exactly (at most
-2**53 in magnitude, checked on the exact decimal value before it is rounded) and seeds must fit
-the `bigint` column (0 to 2**63 - 1). A world loads in one transaction: all of it or none.
+2**53 in magnitude, compared exactly on the decimal value before it is rounded) and seeds must fit
+the `bigint` column (0 to 2**63 - 1). Every string must be storable as PostgreSQL text: valid
+UTF-8 (no lone surrogate such as `"\ud800"`) without a NUL character (`"\u0000"`); a string
+that is not is refused before anything is written, and its value is never repeated. A world
+loads in one transaction: all of it or none.
 
 ## Features without look-ahead
 
@@ -83,6 +86,8 @@ uv run rta store drop seed-0                 # delete a world and its runs
 `bench --load` loads the directory under a temporary id and times the load and the first window
 query in one span, inside a transaction that is always rolled back: nothing is deleted
 afterwards, and an id that is already taken is refused, so worlds in the store are never touched.
+Because nothing is committed, the timing excludes the commit (the WAL flush to disk) that a real
+`rta store load` pays on top.
 `load` keeps a world under `seed-<seed>` unless `--world-id` says otherwise. Loading the same
 files again does nothing. Loading different files under an existing id needs `--replace`.
 

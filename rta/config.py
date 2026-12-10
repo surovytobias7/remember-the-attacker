@@ -233,7 +233,8 @@ def amp_host_port(address: str) -> tuple[str, int] | None:
     address (IPv6 in brackets): libpq would read a comma as a list of hosts and a slash or an
     empty host as a local socket, where ``sslmode`` enforces no TLS."""
     host, sep, port = address.strip().rpartition(":")
-    if not sep or not port.isdigit() or not 0 < int(port) < 65536:
+    # ASCII digits only: isdigit() also accepts "²", which int() refuses, and int() reads full-width digits.
+    if not sep or not (port.isascii() and port.isdecimal()) or not 0 < int(port) < 65536:
         return None
     if host.startswith("[") and host.endswith("]"):
         host = host[1:-1]

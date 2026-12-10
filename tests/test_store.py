@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import logging
@@ -14,10 +15,10 @@ import pytest
 from psycopg.conninfo import conninfo_to_dict
 
 from rta.cli import main
-from rta.config import DatabaseTarget, load_settings
+from rta.config import DatabaseTarget, amp_host_port, load_settings
 from rta.store import StoreError, StoreNotConfigured, read_world
 from rta.store.db import advisory_key, conninfo, describe, migrations
-from rta.store.loader import LABEL_FIELDS
+from rta.store.loader import ENVELOPE, LABEL_FIELDS, _snapshot
 from tests.dbguard import explicit_settings, is_local_url, local_conninfo
 from tests.worlds import account, dumps_jsonl, event, synthetic, write_world
 
@@ -69,6 +70,8 @@ def test_amp_target_reads_the_spike_entries(tmp_path: Path, monkeypatch: pytest.
         ("AMP_ADDRESS", "amp.example.test,:5432"),  # a host list with an empty (socket) host
         ("AMP_ADDRESS", "/var/run/postgresql:5432"),  # a socket directory
         ("AMP_ADDRESS", ":5432"),
+        ("AMP_ADDRESS", "db.example.test:\u00b2"),  # a superscript two: isdigit(), but not for int()
+        ("AMP_ADDRESS", "db.example.test:\uff15\uff14\uff13\uff12"),  # full-width 5432
         ("RTA_DATABASE_SCHEMA", "rta; drop table x"),
         ("RTA_DATABASE_SCHEMA", "1rta"),
         ("RTA_DATABASE", "sqlite"),
@@ -84,6 +87,12 @@ def test_unsafe_database_settings_are_refused(
     out = capsys.readouterr().out
     assert name in out
     assert value not in out
+
+
+def test_amp_ports_are_ascii_digits() -> None:
+    assert amp_host_port("db.example.test:5432") == ("db.example.test", 5432)
+    assert amp_host_port("db.example.test:\u00b2") is None
+    assert amp_host_port("db.example.test:\uff15\uff14\uff13\uff12") is None
 
 
 def test_old_amp_entries_do_not_block_other_commands(
@@ -282,6 +291,126 @@ def test_numbers_are_checked_before_rounding(tmp_path: Path) -> None:
     (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(StoreError, match="payload field amount_eur must be"):
         read_world(directory)
+
+
+def _replace_events(directory: Path, text: str) -> None:
+    """Write ``text`` as events.jsonl and update the manifest digest to match."""
+    data = text.encode("utf-8")
+    (directory / "events.jsonl").write_bytes(data)
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    manifest["sha256"]["events.jsonl"] = hashlib.sha256(data).hexdigest()
+    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+# A huge exponent, 2**53 plus a fraction too small for 28 significant digits, and an exponent
+# beyond what Decimal can hold. None may pass, and none may escape as a decimal exception.
+EXTREME_NUMBERS = [
+    "1e1000000",
+    "-1e1000000",
+    "9007199254740992.00000000000000000000001",
+    "1e999999999999999999999",
+]
+
+
+@pytest.mark.parametrize("token", EXTREME_NUMBERS)
+def test_extreme_numbers_in_a_file_are_refused(
+    tmp_path: Path, token: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    events = [event("ev-00001", 0, "C0001", "transaction", "x", {"amount_eur": 1.5})]
+    directory = write_world(tmp_path / "w", [account("C0001")], events)
+    text = (directory / "events.jsonl").read_text(encoding="utf-8")
+    _replace_events(directory, text.replace('"amount_eur":1.5', f'"amount_eur":{token}'))
+    with pytest.raises(StoreError, match="payload field amount_eur must be"):
+        read_world(directory)
+    assert main(["store", "load", str(directory)]) == 2  # reported, not a traceback
+    assert "must be num" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("token", EXTREME_NUMBERS)
+def test_extreme_numbers_in_hand_built_rows_are_refused(tmp_path: Path, token: str) -> None:
+    events = [event("ev-00001", 0, "C0001", "transaction", "x", {"amount_eur": 1.5})]
+    world = read_world(write_world(tmp_path / "w", [account("C0001")], events))
+    row = world.event_rows[0]
+    assert '"amount_eur":1.5' in row[-1]
+    forged = dataclasses.replace(world, event_rows=((*row[:-1], row[-1].replace("1.5", token)),))
+    with pytest.raises(StoreError, match=r"payload field amount_eur must be num\?; refusing to load"):
+        _snapshot(forged)
+
+
+SURROGATE, NUL = "\ud800", "a\x00b"  # neither can be stored as PostgreSQL text
+
+
+@pytest.mark.parametrize(
+    ("part", "field", "value"),
+    [
+        ("account", "home_city", NUL),
+        ("account", "email_hash", SURROGATE),
+        ("account", "known_devices", ["fp-1", SURROGATE]),
+        ("account", "payees", [NUL]),
+        ("envelope", "ua_family", SURROGATE),
+        ("envelope", "session_id", NUL),
+        ("payload", "agent_id", NUL),
+        ("payload", "transcript", ["Customer: hello", SURROGATE]),
+        ("payload", "caller_number_hash", SURROGATE),
+    ],
+)
+def test_unstorable_text_in_a_file_is_refused(
+    tmp_path: Path, part: str, field: str, value: object, capsys: pytest.CaptureFixture[str]
+) -> None:
+    owner = account("C0001")
+    row = event("ev-00001", 0, "C0001", "support", "support_contact")
+    {"account": owner, "envelope": row, "payload": row["payload"]}[part][field] = value
+    directory = write_world(tmp_path / "w", [owner], [row])  # JSON escapes: \ud800 and \u0000
+    with pytest.raises(StoreError, match=f"{field} holds text that cannot be stored") as error:
+        read_world(directory)
+    assert "refusing to load" in str(error.value)
+    assert main(["store", "load", str(directory)]) == 2  # reported, not a traceback
+    out = capsys.readouterr().out
+    assert "cannot be stored" in out
+    assert "\x00" not in out
+    assert SURROGATE not in out
+    assert "ud800" not in out
+
+
+def test_unstorable_generator_version_is_refused(tmp_path: Path) -> None:
+    directory = small_world(tmp_path)
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    manifest["generator_version"] = SURROGATE
+    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(StoreError, match="generator_version holds text that cannot be stored"):
+        read_world(directory)
+
+
+def _forge(world, part: str, value: str):
+    """A hand-built copy of ``world`` with ``value`` in one place the file checks never saw."""
+    if part == "account":
+        account_id, _, *rest = world.account_rows[0]  # home_country
+        return dataclasses.replace(world, account_rows=((account_id, value, *rest),))
+    if part == "device":
+        return dataclasses.replace(world, device_rows=((world.device_rows[0][0], value),))
+    if part == "payee":
+        return dataclasses.replace(world, payee_rows=((world.account_rows[0][0], value),))
+    row = world.event_rows[0]
+    if part == "envelope":
+        at = ENVELOPE.index("ua_family")
+        return dataclasses.replace(world, event_rows=((*row[:at], value, *row[at + 1 :]),))
+    payload = json.loads(row[-1])
+    payload["transcript"] = ["Customer: hello", value]
+    return dataclasses.replace(world, event_rows=((*row[:-1], json.dumps(payload)),))
+
+
+@pytest.mark.parametrize("part", ["account", "device", "payee", "envelope", "transcript"])
+@pytest.mark.parametrize("value", [SURROGATE, NUL])
+def test_unstorable_text_in_hand_built_rows_is_refused(tmp_path: Path, part: str, value: str) -> None:
+    owner = account("C0001")
+    row = event("ev-00001", 0, "C0001", "support", "support_contact")
+    world = read_world(write_world(tmp_path / "w", [owner], [row]))
+    with pytest.raises(StoreError, match="cannot be stored") as error:
+        _snapshot(_forge(world, part, value))
+    message = str(error.value)
+    assert "refusing to load" in message
+    assert "\x00" not in message
+    assert value not in message
 
 
 def test_an_unreadable_file_is_reported_without_its_path(
