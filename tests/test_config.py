@@ -191,6 +191,14 @@ def test_blank_mode_passed_directly_means_fake() -> None:
     assert Settings.model_validate({"RTA_MEKO_MODE": "  "}).meko_mode is MekoMode.FAKE
 
 
+def test_blank_lower_cased_settings_passed_directly_mean_their_defaults() -> None:
+    settings = Settings.model_validate({"RTA_DATABASE": " ", "RTA_DATABASE_SCHEMA": "", "AMP_SSLMODE": "\t"})
+    defaults = Settings()
+    assert settings.database is defaults.database
+    assert settings.database_schema == defaults.database_schema
+    assert settings.amp_sslmode == defaults.amp_sslmode
+
+
 def test_ledger_and_cassette_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RTA_LEDGER_FILE", "~/quota/ledger.jsonl")
     monkeypatch.setenv("RTA_CASSETTE_DIR", str(tmp_path / "tapes"))

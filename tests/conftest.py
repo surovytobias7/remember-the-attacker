@@ -15,6 +15,14 @@ SETTINGS_ENV = (
     "RTA_DATAPACK_PATTERNS",
     "RTA_LEDGER_FILE",
     "RTA_CASSETTE_DIR",
+    "RTA_DATABASE",
+    "RTA_DATABASE_URL",
+    "RTA_DATABASE_SCHEMA",
+    "AMP_ADDRESS",
+    "AMP_USER",
+    "AMP_PASSWORD",
+    "AMP_SSLMODE",
+    "AMP_SSLROOTCERT",
 )
 
 # The developer's own values, for live tests only (they restore them on purpose).

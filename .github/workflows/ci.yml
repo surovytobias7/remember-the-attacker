@@ -41,3 +41,52 @@ jobs:
         run: uv run pytest -m "not live"
       - name: Command-line smoke test
         run: uv run rta config
+
+  store:
+    # The event store tests need PostgreSQL. Service containers run on Linux runners only;
+    # the Windows job above skips these tests.
+    name: Event store on PostgreSQL 16
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        # postgres:16, pinned by digest like the actions above.
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+        env:
+          # A throwaway container that only this job can reach; the password is not a secret.
+          POSTGRES_PASSWORD: rta-ci
+          POSTGRES_DB: rta
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      RTA_TEST_DATABASE_URL: postgresql://postgres:rta-ci@127.0.0.1:5432/rta
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+          enable-cache: true
+      - name: Install (locked)
+        run: uv sync --locked
+      - name: Store tests (none may be skipped)
+        # `shell: bash` adds pipefail, so a failing pytest fails the step despite the pipe.
+        shell: bash
+        run: |
+          uv run pytest -m "not live" -rs tests/test_store.py tests/test_store_db.py | tee store.log
+          ! grep -q SKIPPED store.log
+      - name: Load and time a world from the command line
+        shell: bash
+        env:
+          RTA_DATABASE_URL: ${{ env.RTA_TEST_DATABASE_URL }}
+        run: |
+          uv run python -c "from pathlib import Path; from tests.worlds import synthetic, write_world; write_world(Path('ci-world'), *synthetic(2000))"
+          uv run rta store bench --load ci-world
+          uv run rta store load ci-world
+          uv run rta store bench seed-0
