@@ -119,7 +119,7 @@ def connect(settings: Settings, *, schema: str | None = None) -> psycopg.Connect
     The connection is in autocommit mode, so every ``conn.transaction()`` block is a real
     transaction rather than a savepoint inside an implicit one."""
     name = schema or settings.database_schema
-    if not SCHEMA_NAME.match(name):
+    if not SCHEMA_NAME.fullmatch(name):
         raise StoreError("The schema name must be a lower-case SQL identifier.")
     params = conninfo(settings)
     quiet_driver_logs()
@@ -152,7 +152,7 @@ def session(settings: Settings, *, schema: str | None = None) -> Iterator[psycop
 def current_schema(conn: psycopg.Connection) -> str:
     row = conn.execute("SELECT current_setting('search_path')").fetchone()
     name = str(row[0]).strip().strip('"') if row else ""
-    if not SCHEMA_NAME.match(name):
+    if not SCHEMA_NAME.fullmatch(name):
         raise StoreError("The connection's search_path is not a single store schema.")
     return name
 

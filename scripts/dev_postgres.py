@@ -10,8 +10,10 @@ runs outside the project environment:
 --data) and prints the connection URL for RTA_DATABASE_URL or RTA_TEST_DATABASE_URL. The port
 is picked anew on each start, so take the URL from the output.
 
-The server listens on 127.0.0.1 only and trusts every local connection (no password), like a
-default developer install. Use it on a single-user machine for synthetic data only.
+On Windows the server listens on a loopback TCP port (127.0.0.1); on Linux and macOS pgserver
+uses a Unix socket in the data directory. Either way, use the printed URL. The server trusts
+every local connection (no password), like a default developer install. Use it on a
+single-user machine for synthetic data only.
 """
 
 from __future__ import annotations

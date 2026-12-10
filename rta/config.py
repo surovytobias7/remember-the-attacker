@@ -165,7 +165,7 @@ class Settings(BaseSettings):
     @field_validator("database_schema")
     @classmethod
     def _schema_is_an_identifier(cls, value: str) -> str:
-        if not SCHEMA_NAME.match(value):
+        if not SCHEMA_NAME.fullmatch(value):
             raise ValueError("must be a lower-case SQL identifier (letters, digits, underscore)")
         return value
 

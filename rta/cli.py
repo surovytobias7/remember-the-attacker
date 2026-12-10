@@ -89,7 +89,7 @@ def _store(args: argparse.Namespace) -> int:
     if args.store_command == "bench" and (world_id is None) == (args.load is None):
         print("Give either a loaded world id or --load DIRECTORY.")
         return 2
-    if world_id is not None and not store.WORLD_ID.match(world_id):
+    if world_id is not None and not store.WORLD_ID.fullmatch(world_id):
         # Checked before connecting, and never echoed: a mistyped argument could be a URL.
         print("A world id may use letters, digits, '.', '_' and '-' (at most 64 characters).")
         return 2

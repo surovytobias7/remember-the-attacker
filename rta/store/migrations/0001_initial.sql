@@ -8,7 +8,7 @@
 -- One generated world: a seed of the generator, identified by the digests of its two files.
 CREATE TABLE worlds (
     world_id          text PRIMARY KEY CHECK (world_id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'),
-    seed              integer NOT NULL,
+    seed              bigint NOT NULL CHECK (seed >= 0),
     generator_version text NOT NULL,
     start_ts          timestamptz NOT NULL,
     days              integer NOT NULL CHECK (days > 0),
@@ -177,3 +177,6 @@ CREATE TABLE pattern_registry (
     CHECK (status <> 'confirmed' OR confirmed_at IS NOT NULL),
     CHECK ((status = 'revoked') = (revoked_at IS NOT NULL))
 );
+-- Deleting a case finds the patterns it proposed without scanning the registry.
+CREATE INDEX pattern_registry_by_source_case ON pattern_registry (run_id, source_case_id)
+    WHERE source_case_id IS NOT NULL;

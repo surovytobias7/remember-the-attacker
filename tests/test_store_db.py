@@ -9,6 +9,8 @@ real store.
 
 from __future__ import annotations
 
+import dataclasses
+import json
 import os
 import secrets
 import threading
@@ -20,8 +22,8 @@ from pathlib import Path
 import psycopg
 import pytest
 from psycopg import sql
-from psycopg.conninfo import conninfo_to_dict
 
+from rta import cli
 from rta.cli import main
 from rta.config import Settings
 from rta.store import (
@@ -43,18 +45,10 @@ from rta.store import (
 from rta.store import loader as loader_module
 from rta.store.loader import LABEL_FIELDS
 from rta.store.queries import CREDENTIAL_CHANGES, TRANSFER_TYPES
+from tests.dbguard import explicit_settings, is_local_url
 from tests.worlds import START, account, event, synthetic, write_world
 
 DB_URL = os.environ.get("RTA_TEST_DATABASE_URL")
-LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1"}
-
-
-def _is_local(url: str) -> bool:
-    try:
-        hosts = (conninfo_to_dict(url).get("host") or "").split(",")
-    except psycopg.ProgrammingError:
-        return False
-    return all(host in LOCAL_HOSTS or host.startswith("/") for host in hosts)
 
 
 pytestmark = [
@@ -62,18 +56,26 @@ pytestmark = [
         not DB_URL, reason="set RTA_TEST_DATABASE_URL to run the event store tests against PostgreSQL"
     ),
     pytest.mark.skipif(
-        bool(DB_URL) and not _is_local(DB_URL or ""),
-        reason="RTA_TEST_DATABASE_URL must name a server on this machine (localhost or a socket)",
+        bool(DB_URL) and not is_local_url(DB_URL or ""),
+        reason=(
+            "RTA_TEST_DATABASE_URL must name a server on this machine (localhost or a socket), "
+            "with no service and no PGHOST, PGHOSTADDR or PGSERVICE pointing elsewhere"
+        ),
     ),
 ]
 
 
 def _settings(schema: str) -> Settings:
-    # model_validate reads no environment or files, so the developer's settings (an AMP target,
-    # say) never leak in; the target is named explicitly.
-    return Settings.model_validate(
+    # Built from these values only: no environment, secrets file or ./.env can redirect the tests
+    # or make them fail (an AMP target or a bad RTA_MEKO_MODE, say).
+    return explicit_settings(
         {"RTA_DATABASE": "url", "RTA_DATABASE_URL": DB_URL, "RTA_DATABASE_SCHEMA": schema}
     )
+
+
+def _use_in_cli(monkeypatch: pytest.MonkeyPatch, schema: str) -> None:
+    # The command line reads the same explicit settings instead of the developer's files.
+    monkeypatch.setattr(cli, "load_settings", lambda: _settings(schema))
 
 
 def _drop_schema(settings: Settings) -> None:
@@ -158,6 +160,33 @@ def test_no_column_can_hold_ground_truth(conn: psycopg.Connection, settings: Set
     assert not columns & (LABEL_FIELDS - {"confirmed_at"})
 
 
+def test_every_foreign_key_has_an_index(conn: psycopg.Connection, settings: Settings) -> None:
+    # A cascade from the referenced table (deleting a world, run or case) scans the referencing
+    # table unless an index starts with the columns that match the referenced primary key; the
+    # other key columns (world_id next to run_id, say) are determined by those.
+    keys = conn.execute(
+        """
+        SELECT c.conrelid, c.conrelid::regclass::text, c.conname, c.conkey, c.confkey, p.conkey
+        FROM pg_constraint c
+        JOIN pg_constraint p ON p.conrelid = c.confrelid AND p.contype = 'p'
+        WHERE c.contype = 'f' AND c.connamespace = %s::regnamespace
+        """,
+        (settings.database_schema,),
+    ).fetchall()
+    indexes = defaultdict(list)
+    for table, columns in conn.execute(
+        "SELECT indrelid, indkey::int2[] FROM pg_index WHERE indrelid = ANY(%s)", ([k[0] for k in keys],)
+    ):
+        indexes[table].append(list(columns))
+    assert keys
+    unindexed = []
+    for table, name, constraint, local, remote, primary in keys:
+        needed = {local[remote.index(column)] for column in primary}
+        if not any(set(columns[: len(needed)]) == needed for columns in indexes[table]):
+            unindexed.append((name, constraint))
+    assert unindexed == []
+
+
 def test_schema_version_of_an_empty_schema_is_zero() -> None:
     empty = _settings("rta_test_never_created")
     with session(empty) as c:
@@ -210,15 +239,18 @@ def test_a_failed_load_leaves_nothing_behind(
     conn: psycopg.Connection, big_world, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     wid = _fresh_id("atomic")
-    real = loader_module._event_rows
+    real = loader_module._copy
 
-    def broken(world_id, events):
-        for index, row in enumerate(real(world_id, events)):
-            if index == 1000:
-                raise RuntimeError("disk full halfway through")
-            yield row
+    def broken(cursor, table, columns, rows):
+        def failing():
+            for index, row in enumerate(rows):
+                if table == "events" and index == 1000:
+                    raise RuntimeError("disk full halfway through")
+                yield row
 
-    monkeypatch.setattr(loader_module, "_event_rows", broken)
+        real(cursor, table, columns, failing())
+
+    monkeypatch.setattr(loader_module, "_copy", broken)
     with pytest.raises(RuntimeError):
         load_world(conn, big_world, world_id=wid)
     assert conn.execute("SELECT count(*) FROM worlds WHERE world_id = %s", (wid,)).fetchone()[0] == 0
@@ -226,8 +258,50 @@ def test_a_failed_load_leaves_nothing_behind(
 
 
 def test_invalid_world_ids_are_refused(conn: psycopg.Connection, big_world) -> None:
-    with pytest.raises(StoreError, match="world id"):
-        load_world(conn, big_world, world_id="seed 0; drop")
+    for bad in ("seed 0; drop", "seed-0\n"):
+        with pytest.raises(StoreError, match="world id"):
+            load_world(conn, big_world, world_id=bad)
+
+
+def test_a_seed_beyond_32_bits_is_stored(conn: psycopg.Connection, tmp_path: Path) -> None:
+    world = read_world(
+        write_world(tmp_path, [account("C0001")], [event("ev-1", 0, "C0001", "login", "login")], seed=2**31)
+    )
+    wid = _fresh_id("bigseed")
+    assert load_world(conn, world, world_id=wid).loaded
+    assert conn.execute("SELECT seed FROM worlds WHERE world_id = %s", (wid,)).fetchone()[0] == 2**31
+
+
+def test_changing_the_checked_rows_cannot_change_what_is_loaded(
+    conn: psycopg.Connection, tmp_path: Path
+) -> None:
+    world = one_login_world(tmp_path)
+    events, accounts = world.events, world.accounts
+    events[0]["payload"]["is_attack"] = True
+    events[0]["account_id"] = "C9999"
+    accounts[0]["known_devices"].append("fp-planted")
+    wid = _fresh_id("frozen")
+    assert load_world(conn, world, world_id=wid).loaded
+    row = conn.execute("SELECT account_id, payload FROM events WHERE world_id = %s", (wid,)).fetchone()
+    assert row[0] == "C0001"
+    assert "is_attack" not in row[1]
+    planted = conn.execute(
+        "SELECT count(*) FROM devices WHERE world_id = %s AND device_fp = 'fp-planted'", (wid,)
+    ).fetchone()[0]
+    assert planted == 0
+
+
+def test_hand_built_rows_are_checked_again_before_loading(conn: psycopg.Connection, tmp_path: Path) -> None:
+    world = one_login_world(tmp_path)
+    row = world.event_rows[0]
+    payload = json.loads(row[-1])
+    for changed in ({**payload, "is_attack": True}, {k: v for k, v in payload.items() if k != "result"}):
+        forged = dataclasses.replace(world, event_rows=((*row[:-1], json.dumps(changed)),))
+        with pytest.raises(StoreError, match="refusing to load"):
+            load_world(conn, forged, world_id=_fresh_id("forged"))
+    wrong_channel = dataclasses.replace(world, event_rows=((*row[:2], "oracle", *row[3:]),))
+    with pytest.raises(StoreError, match="refusing to load"):
+        load_world(conn, wrong_channel, world_id=_fresh_id("forged"))
 
 
 # ----- window features ------------------------------------------------------------------------
@@ -509,10 +583,7 @@ def test_command_line_round_trip(
 ) -> None:
     accounts, events = synthetic(300, accounts=20, seed=5)
     directory = write_world(tmp_path / "w", accounts, events, seed=5)
-    monkeypatch.setenv("RTA_DATABASE", "url")
-    monkeypatch.setenv("RTA_DATABASE_URL", DB_URL)
-    monkeypatch.setenv("RTA_DATABASE_SCHEMA", settings.database_schema)
-    monkeypatch.setenv("AMP_SSLMODE", "prefer")  # an old AMP entry must not affect the url target
+    _use_in_cli(monkeypatch, settings.database_schema)
     wid = _fresh_id("cli")
     assert main(["store", "migrate"]) == 0
     assert main(["store", "bench", "--load", str(directory)]) == 0
@@ -542,9 +613,7 @@ def test_query_errors_are_reported_by_category(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     schema = f"rta_test_{secrets.token_hex(4)}"  # never migrated: the events table is missing
-    monkeypatch.setenv("RTA_DATABASE", "url")
-    monkeypatch.setenv("RTA_DATABASE_URL", DB_URL)
-    monkeypatch.setenv("RTA_DATABASE_SCHEMA", schema)
+    _use_in_cli(monkeypatch, schema)
     assert main(["store", "bench", "seed-0"]) == 2
     out = capsys.readouterr().out
     assert "database error 42P01" in out

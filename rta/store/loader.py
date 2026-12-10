@@ -14,7 +14,7 @@ import hashlib
 import json
 import math
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -111,9 +111,27 @@ LABEL_FIELDS = frozenset(
 TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 
+ACCOUNT_COLUMNS = (
+    "account_id",
+    "home_country",
+    "home_city",
+    "mfa_method",
+    "registered_phone_hash",
+    "email_hash",
+)
+# Seeds are stored as bigint.
+SEED_RANGE = range(0, 2**63)
+# JSON integers a payload may hold: exactly representable as a double, like any JSON consumer.
+SAFE_INT = 2**53
+
+
 @dataclass(frozen=True)
 class WorldFiles:
-    """A world directory whose detector files have been checked against its manifest."""
+    """A world directory whose detector files have been checked against its manifest.
+
+    The rows are kept as immutable tuples of scalars and payload JSON text, prepared when they
+    were checked; ``accounts`` and ``events`` hand out fresh copies. Changing a copy cannot change
+    what is loaded, and the loader checks every payload again before it is written."""
 
     directory: Path
     seed: int
@@ -122,12 +140,38 @@ class WorldFiles:
     days: int
     accounts_sha256: str
     events_sha256: str
-    accounts: list[dict[str, Any]]
-    events: list[dict[str, Any]]
+    account_rows: tuple[tuple[Any, ...], ...]  # ACCOUNT_COLUMNS
+    device_rows: tuple[tuple[str, str], ...]  # (account_id, device_fp)
+    payee_rows: tuple[tuple[str, str], ...]  # (account_id, payee_id)
+    event_rows: tuple[tuple[Any, ...], ...]  # ENVELOPE, then the payload as JSON text
 
     @property
     def default_world_id(self) -> str:
         return f"seed-{self.seed}"
+
+    @property
+    def accounts(self) -> list[dict[str, Any]]:
+        devices: dict[str, list[str]] = {}
+        payees: dict[str, list[str]] = {}
+        for account, fp in self.device_rows:
+            devices.setdefault(account, []).append(fp)
+        for account, payee in self.payee_rows:
+            payees.setdefault(account, []).append(payee)
+        return [
+            {
+                **dict(zip(ACCOUNT_COLUMNS, row, strict=True)),
+                "known_devices": devices.get(row[0], []),
+                "payees": payees.get(row[0], []),
+            }
+            for row in self.account_rows
+        ]
+
+    @property
+    def events(self) -> list[dict[str, Any]]:
+        return [
+            {**dict(zip(ENVELOPE, row[:-1], strict=True)), "payload": json.loads(row[-1])}
+            for row in self.event_rows
+        ]
 
 
 @dataclass(frozen=True)
@@ -163,7 +207,8 @@ def _rows(directory: Path, name: str, text: str) -> list[dict[str, Any]]:
     for number, line in enumerate(text.removesuffix("\n").split("\n") if text else [], start=1):
         try:
             row = json.loads(line)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
+            # ValueError also covers integers beyond Python's digit limit; RecursionError, deep nesting.
             raise _bad(directory, f"{name} line {number} is not JSON") from None
         if not isinstance(row, dict):
             raise _bad(directory, f"{name} line {number} is not an object")
@@ -201,9 +246,13 @@ def _type_ok(value: Any, kind: str) -> bool:
     if kind == "bool":
         return isinstance(value, bool)
     if kind == "int":
-        return isinstance(value, int) and not isinstance(value, bool)
+        return isinstance(value, int) and not isinstance(value, bool) and -SAFE_INT <= value <= SAFE_INT
     if kind == "num":
-        return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+        if isinstance(value, bool):
+            return False
+        if isinstance(value, int):
+            return -SAFE_INT <= value <= SAFE_INT  # math.isfinite overflows on a huge int
+        return isinstance(value, float) and math.isfinite(value)
     if kind == "strs":
         return isinstance(value, list) and all(isinstance(item, str) for item in value)
     raise ValueError(kind)
@@ -261,7 +310,7 @@ def read_world(directory: Path) -> WorldFiles:
         manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise _bad(directory, "manifest.json is missing; is this a world directory?") from None
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except (ValueError, RecursionError):  # also covers UnicodeDecodeError
         raise _bad(directory, "manifest.json is not valid JSON") from None
     try:
         seed = manifest["seed"]
@@ -273,6 +322,8 @@ def read_world(directory: Path) -> WorldFiles:
         raise _bad(directory, "manifest.json lacks seed, generator_version, start, days or sha256") from None
     if not isinstance(seed, int) or isinstance(seed, bool) or not isinstance(version, str) or not version:
         raise _bad(directory, "manifest.json has an invalid seed or generator_version")
+    if seed not in SEED_RANGE:
+        raise _bad(directory, "manifest.json has a seed outside 0 to 2**63 - 1")
     if start is None or not isinstance(days, int) or isinstance(days, bool) or days <= 0:
         raise _bad(directory, "manifest.json has an invalid start or days")
     texts = {name: _read_checked(directory, name, digests[name]) for name in DETECTOR_FILES}
@@ -297,27 +348,41 @@ def read_world(directory: Path) -> WorldFiles:
         days=days,
         accounts_sha256=digests["accounts.jsonl"],
         events_sha256=digests["events.jsonl"],
-        accounts=accounts,
-        events=events,
+        account_rows=tuple(tuple(a[name] for name in ACCOUNT_COLUMNS) for a in accounts),
+        device_rows=tuple(
+            (a["account_id"], fp) for a in accounts for fp in dict.fromkeys(a["known_devices"])
+        ),
+        payee_rows=tuple((a["account_id"], p) for a in accounts for p in dict.fromkeys(a["payees"])),
+        event_rows=tuple(
+            (*(e[name] for name in ENVELOPE), json.dumps(e["payload"], separators=(",", ":"))) for e in events
+        ),
     )
 
 
-def _account_rows(world_id: str, accounts: Iterable[dict[str, Any]]) -> Iterator[tuple[Any, ...]]:
-    for a in accounts:
-        yield (
-            world_id,
-            a["account_id"],
-            a["home_country"],
-            a["home_city"],
-            a["mfa_method"],
-            a["registered_phone_hash"],
-            a["email_hash"],
-        )
-
-
-def _event_rows(world_id: str, events: Iterable[dict[str, Any]]) -> Iterator[tuple[Any, ...]]:
-    for e in events:
-        yield (world_id, *(e[name] for name in ENVELOPE), json.dumps(e["payload"], separators=(",", ":")))
+def _recheck(world: WorldFiles) -> None:
+    """Check the rows about to be loaded once more, whatever built the WorldFiles: every event's
+    channel and payload must have the published shape, so no other field can reach the store."""
+    channel = ENVELOPE.index("channel")
+    for number, row in enumerate(world.event_rows, start=1):
+        where = f"event row {number}"
+        if len(row) != len(ENVELOPE) + 1 or not isinstance(row[-1], str):
+            raise StoreError(f"{where} does not have the published columns; refusing to load")
+        if not isinstance(row[channel], str) or row[channel] not in CHANNELS:
+            raise StoreError(f"{where}: unknown channel; refusing to load")
+        try:
+            payload = json.loads(row[-1])
+        except (ValueError, RecursionError):
+            raise StoreError(f"{where}: payload is not JSON; refusing to load") from None
+        if not isinstance(payload, dict):
+            raise StoreError(f"{where}: payload must be an object; refusing to load")
+        schema = PAYLOADS[row[channel]]
+        if why := _fields(where, payload, set(schema)):
+            raise StoreError(f"{why}; refusing to load")
+        for name, kind in schema.items():
+            if not _type_ok(payload[name], kind):
+                raise StoreError(f"{where}: payload field {name} must be {kind}; refusing to load")
+    if any(len(row) != len(ACCOUNT_COLUMNS) for row in world.account_rows):
+        raise StoreError("an account row does not have the published columns; refusing to load")
 
 
 def _copy(
@@ -336,9 +401,10 @@ def load_world(
     """Load a checked world. Loading the same files again under the same id is a no-op; other
     files under an existing id are refused unless ``replace`` is set."""
     wid = world_id or world.default_world_id
-    if not WORLD_ID.match(wid):
+    if not WORLD_ID.fullmatch(wid):
         raise StoreError("A world id may use letters, digits, '.', '_' and '-' (at most 64 characters).")
-    report = LoadReport(wid, len(world.accounts), len(world.events), loaded=True)
+    _recheck(world)
+    report = LoadReport(wid, len(world.account_rows), len(world.event_rows), loaded=True)
     try:
         with conn.transaction():
             # Two loaders of the same id wait for each other instead of failing on the key.
@@ -348,7 +414,7 @@ def load_world(
             ).fetchone()
             if existing is not None:
                 if tuple(existing) == (world.accounts_sha256, world.events_sha256):
-                    return LoadReport(wid, len(world.accounts), len(world.events), loaded=False)
+                    return LoadReport(wid, len(world.account_rows), len(world.event_rows), loaded=False)
                 if not replace:
                     raise StoreError(
                         f"World '{wid}' is already loaded from different files; "
@@ -375,34 +441,27 @@ def load_world(
                 _copy(
                     cursor,
                     "accounts",
-                    (
-                        "world_id",
-                        "account_id",
-                        "home_country",
-                        "home_city",
-                        "mfa_method",
-                        "registered_phone_hash",
-                        "email_hash",
-                    ),
-                    _account_rows(wid, world.accounts),
+                    ("world_id", *ACCOUNT_COLUMNS),
+                    ((wid, *row) for row in world.account_rows),
                 )
                 _copy(
                     cursor,
                     "devices",
                     ("world_id", "account_id", "device_fp"),
-                    (
-                        (wid, a["account_id"], fp)
-                        for a in world.accounts
-                        for fp in dict.fromkeys(a["known_devices"])
-                    ),
+                    ((wid, *r) for r in world.device_rows),
                 )
                 _copy(
                     cursor,
                     "payees",
                     ("world_id", "account_id", "payee_id"),
-                    ((wid, a["account_id"], p) for a in world.accounts for p in dict.fromkeys(a["payees"])),
+                    ((wid, *r) for r in world.payee_rows),
                 )
-                _copy(cursor, "events", ("world_id", *ENVELOPE, "payload"), _event_rows(wid, world.events))
+                _copy(
+                    cursor,
+                    "events",
+                    ("world_id", *ENVELOPE, "payload"),
+                    ((wid, *row) for row in world.event_rows),
+                )
     except psycopg.Error as exc:
         raise StoreError(f"Loading world '{wid}' failed: {describe(exc)}.") from None
     return report

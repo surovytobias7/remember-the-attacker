@@ -47,8 +47,12 @@ the published fields with the published types (`PAYLOADS` in
 appears, and no table has a column for one. Error messages count unexpected fields instead of
 naming them and never repeat an input value. Each data file is read once: the bytes that are
 hashed are the bytes that are parsed, and both must match the SHA-256 digests in
-`manifest.json`, so a world in the store is exactly the world the generator wrote. A world loads
-in one transaction: all of it or none.
+`manifest.json`, so a world in the store is exactly the world the generator wrote. The checked
+rows are kept as immutable tuples (payloads as JSON text), so changing the dictionaries that
+`accounts` or `events` hand out cannot change what is loaded, and the loader checks every
+payload against `PAYLOADS` once more right before it writes, whatever built the rows. Numbers
+must fit a double exactly (at most 2**53 in magnitude) and seeds must fit the `bigint` column
+(0 to 2**63 - 1). A world loads in one transaction: all of it or none.
 
 ## Features without look-ahead
 
@@ -98,16 +102,22 @@ uv run --no-project --python 3.12 --with pgserver python scripts/dev_postgres.py
 
 This starts PostgreSQL 16 from the `pgserver` wheel, with data in `~/.rta/pgdata`, and prints a
 URL for `RTA_DATABASE_URL` (or `RTA_TEST_DATABASE_URL` for the tests). `pgserver` has wheels for
-Python 3.12 only, hence `--python 3.12` outside the project environment. The server listens on
-127.0.0.1 only and trusts local connections without a password, like a default developer
-install: use it on a single-user machine and for synthetic data only. `stop` stops it.
+Python 3.12 only, hence `--python 3.12` outside the project environment. On Windows the server
+listens on a loopback TCP port (127.0.0.1); on Linux and macOS `pgserver` uses a Unix socket in
+the data directory instead. Either way, use the URL the script prints. The server trusts local
+connections without a password, like a default developer install: use it on a single-user
+machine and for synthetic data only. `stop` stops it.
 
 ## Tests and the gate
 
 `tests/test_store.py` needs no database (settings, file checks, migrations, error messages).
 `tests/test_store_db.py` runs when `RTA_TEST_DATABASE_URL` is set and names a server on this
 machine (`localhost`, a loopback address or a socket; the tests create and drop schemas, so they
-skip a remote URL), each time in a throwaway schema that the same settings drop afterwards. CI
+skip a remote URL). The check follows libpq: a `hostaddr` (or `PGHOSTADDR`) must be a loopback
+address, `PGHOST` counts when the URL names no host, and a service (in the URL or `PGSERVICE`)
+is refused because it could name any server. The tests build their settings only from that URL
+and a schema name, never from the environment or the secrets files, and each run uses a
+throwaway schema that the same settings drop afterwards. CI
 runs both against a `postgres:16` container and fails if any database test was skipped.
 
 Gate of build sub-problem 3: load 2,000 events and run the first window query in under a
@@ -118,10 +128,11 @@ Three runs each:
 |---|---|---|---|---|
 | Local PostgreSQL 16.2 (pgserver, Windows laptop) | 2,000 synthetic | 253-310 ms | 62-70 ms | 324-372 ms |
 | Local PostgreSQL 16.2 (pgserver, Windows laptop) | 1,952 (generator seed 0) | 416-589 ms | 69-162 ms | 485-700 ms |
-| CI `postgres:16` (GitHub Actions, Ubuntu) | 2,000 synthetic | see the `store` job log | | |
+| CI `postgres:16` (GitHub Actions, Ubuntu) | 2,000 synthetic | 61 ms | 20 ms | 81 ms |
 | Meko AMP | not measured yet | | | |
 
-The local load times vary with the laptop's load: the same code measured 60-112 ms in an
+The CI row is one `rta store bench --load` run (CI run for commit 4e35d9b); each CI run prints
+its own timing in the `store` job log. The local load times vary with the laptop's load: the same code measured 60-112 ms in an
 earlier session. The checks added for exact payloads and world-bound results cost about 15%
 in a side-by-side run.
 

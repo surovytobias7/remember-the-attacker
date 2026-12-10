@@ -16,6 +16,7 @@ from rta.config import DatabaseTarget, load_settings
 from rta.store import StoreError, StoreNotConfigured, read_world
 from rta.store.db import advisory_key, conninfo, describe, migrations
 from rta.store.loader import LABEL_FIELDS
+from tests.dbguard import explicit_settings, is_local_url
 from tests.worlds import account, dumps_jsonl, event, synthetic, write_world
 
 PASSWORD = "amp-test-password-not-real"
@@ -128,7 +129,11 @@ def test_connection_failure_names_no_host_or_password(
 
 def test_world_ids_are_checked_and_never_echoed(capsys: pytest.CaptureFixture[str]) -> None:
     pasted = f"postgresql://rta:{PASSWORD}@db.example.test/rta"
-    for command in (["store", "bench", pasted], ["store", "drop", pasted]):
+    for command in (
+        ["store", "bench", pasted],
+        ["store", "drop", pasted],
+        ["store", "drop", "seed-0\n"],  # the pattern must match the whole id, not a prefix
+    ):
         assert main(command) == 2
         out = capsys.readouterr().out
         assert "world id" in out
@@ -206,6 +211,8 @@ def test_payload_fields_outside_the_published_shape_are_refused(
         ("login", "mfa_prompts_count", 1.5),
         ("support", "transcript", [{"is_attack": True}]),
         ("device", "action", None),
+        ("transaction", "amount_eur", 10**400),  # too large for a double
+        ("login", "mfa_prompts_count", 2**60),
     ],
 )
 def test_payload_types_are_checked(tmp_path: Path, channel: str, field: str, value: object) -> None:
@@ -284,6 +291,41 @@ def test_manifest_must_name_both_digests(tmp_path: Path) -> None:
         read_world(directory)
 
 
+@pytest.mark.parametrize("digits", [400, 5000])  # 5000 digits passes Python's int parsing limit
+def test_a_huge_number_is_reported_without_a_traceback(
+    tmp_path: Path, digits: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    events = [event("ev-00001", 0, "C0001", "transaction", "x", {"amount_eur": 0})]
+    directory = write_world(tmp_path / "w", [account("C0001")], events)
+    text = (directory / "events.jsonl").read_text(encoding="utf-8")
+    data = text.replace('"amount_eur":0', '"amount_eur":' + "9" * digits).encode()
+    (directory / "events.jsonl").write_bytes(data)
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    manifest["sha256"]["events.jsonl"] = hashlib.sha256(data).hexdigest()
+    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    assert main(["store", "load", str(directory)]) == 2
+    out = capsys.readouterr().out
+    assert "must be num" in out or "is not JSON" in out
+    assert "9" * 50 not in out
+
+
+def test_deeply_nested_json_is_reported_without_a_traceback(tmp_path: Path) -> None:
+    directory = small_world(tmp_path)
+    data = ("[" * 100_000 + "]" * 100_000 + "\n").encode()
+    (directory / "events.jsonl").write_bytes(data)
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    manifest["sha256"]["events.jsonl"] = hashlib.sha256(data).hexdigest()
+    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(StoreError, match="is not JSON"):
+        read_world(directory)
+
+
+@pytest.mark.parametrize("seed", [-1, 2**63])
+def test_seeds_outside_the_stored_range_are_refused(tmp_path: Path, seed: int) -> None:
+    with pytest.raises(StoreError, match="seed outside"):
+        read_world(small_world(tmp_path, seed=seed))
+
+
 def test_load_checks_files_before_connecting(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     # No database is configured: a broken world is reported as such, not as a settings problem.
     assert main(["store", "load", str(tmp_path)]) == 2
@@ -319,3 +361,44 @@ def test_line_separators_inside_strings_are_kept(tmp_path: Path) -> None:
     manifest["sha256"]["events.jsonl"] = hashlib.sha256(data).hexdigest()
     (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     assert read_world(directory).events[0]["payload"]["transcript"] == [note]
+
+
+# ----- test database safety -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("url", "env", "local"),
+    [
+        ("postgresql://rta@localhost:5432/rta", {}, True),
+        ("postgresql://rta@127.0.0.1/rta", {}, True),
+        ("postgresql://rta@[::1]/rta", {}, True),
+        ("postgresql:///rta?host=/tmp/pg", {}, True),
+        ("postgresql:///rta", {}, True),
+        ("postgresql://rta@db.example.test/rta", {}, False),
+        ("postgresql://rta@localhost,db.example.test/rta", {}, False),
+        ("postgresql://rta@localhost/rta?hostaddr=192.0.2.10", {}, False),
+        ("postgresql://rta@localhost/rta?hostaddr=127.0.0.1", {}, True),
+        ("postgresql://rta@localhost/rta", {"PGHOSTADDR": "192.0.2.10"}, False),
+        ("postgresql:///rta", {"PGHOST": "db.example.test"}, False),
+        ("postgresql://rta@localhost/rta?service=prod", {}, False),
+        ("postgresql://rta@localhost/rta", {"PGSERVICE": "prod"}, False),
+        ("not a url at all ===", {}, False),
+    ],
+)
+def test_database_tests_run_only_on_this_machine(url: str, env: dict[str, str], local: bool) -> None:
+    assert is_local_url(url, env) is local
+
+
+def test_database_test_settings_ignore_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_MEKO_MODE", "not-a-mode")
+    monkeypatch.setenv("RTA_DATABASE", "amp")
+    monkeypatch.setenv("RTA_DATABASE_SCHEMA", "from_environment")
+    settings = explicit_settings(
+        {
+            "RTA_DATABASE": "url",
+            "RTA_DATABASE_URL": "postgresql://localhost/x",
+            "RTA_DATABASE_SCHEMA": "named",
+        }
+    )
+    assert settings.database is DatabaseTarget.URL
+    assert settings.database_schema == "named"
