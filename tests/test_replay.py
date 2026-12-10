@@ -387,26 +387,152 @@ def test_concurrent_publishers_give_every_subscriber_one_order() -> None:
             ]
         )
         await bus.publish(order([{"event_id": "x", "ts": "2026-11-02T00:00:00Z", "channel": "login"}])[0])
-        await logins.get()  # "logins" is empty again; "first" and "last" hold x
-        await first.get()
+        await first.get()  # "first" and "last" are empty again; "logins" still holds x
         await last.get()
-        await logins._put(login)  # fill "logins" so the login delivery stalls there
-        one = asyncio.create_task(bus.publish(login))
+        one = asyncio.create_task(bus.publish(login))  # stalls on "logins"
         await settle()
-        two = asyncio.create_task(bus.publish(support))
+        two = asyncio.create_task(bus.publish(support))  # needs no room in "logins", but waits its turn
         await settle()
-        got_first = [(await first.get()).seq]
+        assert first.qsize() == last.qsize() == 0  # nobody has seen half of a delivery
         await logins.get()
         await settle()
-        got_first.append((await first.get()).seq)
+        got_first = [(await first.get()).seq]
         got_last = [(await last.get()).seq]
         await settle()
+        got_first.append((await first.get()).seq)
         got_last.append((await last.get()).seq)
         await asyncio.gather(one, two)
         return got_first, got_last
 
     got_first, got_last = asyncio.run(main())
     assert got_first == got_last == [1, 2]
+
+
+def _two_one_slot_streams_with_one_behind() -> tuple[Bus, Subscription, Subscription, list[Delivery]]:
+    """Both streams got the first delivery; only ``a`` has handed it on, so ``b`` is full."""
+    bus = Bus(maxsize=1)
+    a, b = bus.subscribe("a"), bus.subscribe("b")
+    return bus, a, b, order(minute_events(3))
+
+
+@pytest.mark.parametrize("how", ["cancel", "close"])
+def test_a_waiting_publish_gives_its_delivery_to_all_streams_or_none(how: str) -> None:
+    async def main() -> tuple[list[str], list[str]]:
+        bus, a, b, (e0, e1, e2) = _two_one_slot_streams_with_one_behind()
+        await bus.publish(e0)
+        seen_a = [(await a.get()).event["event_id"]]
+        waiting = asyncio.create_task(bus.publish(e1))  # "a" has room, "b" does not
+        await settle()
+        assert a.qsize() == 0  # nothing handed to "a" while "b" is full
+        if how == "cancel":
+            waiting.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await waiting
+            assert not bus.closed
+            seen_b = [(await b.get()).event["event_id"]]
+            await bus.publish(e2)
+            bus.close()
+        else:
+            bus.close()
+            with pytest.raises(BusClosed):
+                await waiting
+            seen_b = []
+        return seen_a + [d.event["event_id"] for d in await drain(a)], seen_b + [
+            d.event["event_id"] for d in await drain(b)
+        ]
+
+    seen_a, seen_b = asyncio.run(main())
+    assert seen_a == seen_b == (["e0", "e2"] if how == "cancel" else ["e0"])
+
+
+def test_a_pause_stops_a_delivery_waiting_for_another_publisher() -> None:
+    async def main() -> None:
+        bus = Bus(maxsize=1)
+        other = bus.subscribe("other", channels=["support"])
+        logins = bus.subscribe("logins", channels=["login"])
+        unrelated = order(
+            [
+                {"event_id": "s1", "ts": "2026-11-02T00:00:00Z", "channel": "support"},
+                {"event_id": "s2", "ts": "2026-11-02T00:00:01Z", "channel": "support"},
+            ]
+        )
+        await bus.publish(unrelated[0])
+        holder = asyncio.create_task(bus.publish(unrelated[1]))  # holds the fan-out: "other" is full
+        replayer = Replayer(minute_events(1))
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()  # the replay's delivery is due and waits for the fan-out
+        replayer.pause()
+        await other.get()  # the holder finishes and lets go of the fan-out
+        await settle()
+        await holder
+        assert replayer.published == 0
+        assert logins.qsize() == 0
+        assert not replayer.clock.started
+        replayer.resume()
+        await settle()
+        assert await task == 1
+        assert [d.event["event_id"] for d in await drain(logins)] == ["e0"]
+
+    asyncio.run(main())
+
+
+def test_cancelling_after_someone_closed_the_bus_keeps_their_close() -> None:
+    async def main() -> None:
+        bus = Bus(maxsize=1)
+        stream = bus.subscribe("a")
+        replayer = Replayer(minute_events(2))
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()  # e0 queued, e1 waits for room
+        bus.close()
+        task.cancel()  # before the replay runs again
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert [d.event["event_id"] for d in await drain(stream)] == ["e0"]  # not aborted
+
+    asyncio.run(main())
+
+
+def test_controls_work_at_a_high_finite_speed_under_backpressure() -> None:
+    async def main() -> None:
+        events = [{"event_id": f"e{i}", "ts": "2026-11-02T00:00:00Z", "channel": "login"} for i in range(2)]
+        timer = ManualTimer()
+        bus = Bus(maxsize=1)
+        stream = bus.subscribe("all")
+        replayer = Replayer(events, speed=1e12, timer=timer)
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()  # e0 queued, e1 waits for room
+        await timer.advance(1)  # 10**12 world seconds, more than a timedelta holds
+        assert replayer.position() == START  # never past the last event
+        replayer.pause()
+        replayer.speed = 1e12
+        replayer.resume()
+        assert replayer.position() == START
+        assert [d.event["event_id"] for d in await drain(stream)] == ["e0", "e1"]
+        assert await task == 2
+
+    asyncio.run(main())
+
+
+def test_a_failing_end_listener_does_not_keep_the_replay_asleep() -> None:
+    async def main() -> None:
+        replayer, bus, stream, _ = paced(minute_events(3), speed=1)
+
+        def broken() -> None:
+            raise RuntimeError("listener failed")
+
+        bus.on_end(broken)  # registered before the replay's own listener
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()
+        replayer.pause()
+        await settle()  # asleep until something wakes it
+        with pytest.raises(RuntimeError, match="listener failed"):
+            bus.close()
+        await settle()
+        assert task.done()
+        assert task.result() == 1
+        assert [d.event["event_id"] for d in await drain(stream)] == ["e0"]
+
+    asyncio.run(main())
 
 
 def test_cancelling_at_the_last_event_still_ends_every_stream() -> None:

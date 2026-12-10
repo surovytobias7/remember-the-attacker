@@ -20,17 +20,22 @@ order. It is build sub-problem 4.
   `close()` (after the last event) never waits: consumers first get what is already queued.
   If the replay fails or is cancelled, the bus is aborted: queued deliveries are dropped and a
   publisher still waiting for room is refused with `BusClosed`, so nothing can follow `END`.
-  Publishing is serialized, so even several publishing tasks give every subscriber one order. If
-  someone else closes or aborts the bus, a paused or waiting replay wakes and stops at once,
-  without changing how the bus was ended (a close still delivers what is queued), and `run()`
-  returns the number published.
+  Publishing is serialized, so even several publishing tasks give every subscriber one order.
+  A delivery is handed to all interested subscribers at once, after every one of them has room:
+  a publish cancelled or refused while waiting has given it to none, so all subscribers always
+  hold the same prefix. If someone else closes or aborts the bus, a paused or waiting replay
+  wakes and stops at once, without changing how the bus was ended (a close still delivers what
+  is queued; cancelling the replay afterwards does not turn it into an abort), and `run()`
+  returns the number published. `on_end()` listeners all run even if one raises.
 - **Speed.** `speed` is in world seconds per real second; for example, 3600 replays one world
   hour per second; it must be finite and positive. `None` replays as fast as the consumers
   allow. The replay keeps a position in world time that moves at `speed`, and an event is
   published when the position reaches it. A speed change keeps the position reached (also
   through full speed), `pause()` freezes it and `resume()` continues from
-  it. A pause stops the next delivery from starting; a delivery whose fan-out has started
-  completes, so every subscriber still sees the same sequence. Pacing uses a `Timer`
+  it; the position never runs past the last event, so a very high speed cannot overflow. A
+  pause stops the next delivery from starting, also one already waiting for another publisher
+  (the replay checks its state again once the fan-out is free); a delivery whose fan-out has
+  started completes, so every subscriber still sees the same sequence. Pacing uses a `Timer`
   (monotonic by default); the tests use a manual one to check every event's due time exactly.
 
 ```python
@@ -59,4 +64,7 @@ tests check:
   cancellation (also at the last event), a close that never waits, and that nothing follows
   `END`;
 - a bus closed or aborted by someone else while the replay is paused, waiting or blocked;
-- the position kept through full speed, one order for concurrent publishers, and invalid speeds.
+- the position kept through full speed, one order for concurrent publishers, and invalid speeds;
+- all-or-none fan-out when a waiting publish is cancelled or the bus closes, a pause while the
+  replay waits for another publisher, a cancel after someone else's close, the controls at a
+  speed of 10^12 under backpressure, and a failing `on_end` listener.
