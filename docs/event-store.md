@@ -99,7 +99,7 @@ Gate of build sub-problem 3: load 2,000 events and run a window query in under a
 |---|---|---|---|
 | Local PostgreSQL 16.2 (pgserver, Windows) | 2,000 synthetic | 60-64 ms | 16-18 ms |
 | Local PostgreSQL 16.2 (pgserver, Windows) | 1,940 (generator seed 0) | 73-112 ms | 16-30 ms |
-| CI `postgres:16` | 2,000 synthetic | see the `store` job log | see the `store` job log |
+| CI `postgres:16` (GitHub Actions, Ubuntu) | 2,000 synthetic | not timed | 13 ms (first CI run) |
 | Meko AMP | not measured yet | | |
 
 The AMP row is open because the AMP endpoint only accepts the address it was created for, and
