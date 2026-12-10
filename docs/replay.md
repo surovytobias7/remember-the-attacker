@@ -20,10 +20,15 @@ order. It is build sub-problem 4.
   `close()` (after the last event) never waits: consumers first get what is already queued.
   If the replay fails or is cancelled, the bus is aborted: queued deliveries are dropped and a
   publisher still waiting for room is refused with `BusClosed`, so nothing can follow `END`.
+  Publishing is serialized, so even several publishing tasks give every subscriber one order. If
+  someone else closes or aborts the bus, a paused or waiting replay wakes and stops at once,
+  without changing how the bus was ended (a close still delivers what is queued), and `run()`
+  returns the number published.
 - **Speed.** `speed` is in world seconds per real second; for example, 3600 replays one world
-  hour per second. `None` replays as fast as the consumers allow. The replay keeps a position
-  in world time that moves at `speed`, and an event is published when the position reaches it.
-  A speed change keeps the position reached, `pause()` freezes it and `resume()` continues from
+  hour per second; it must be finite and positive. `None` replays as fast as the consumers
+  allow. The replay keeps a position in world time that moves at `speed`, and an event is
+  published when the position reaches it. A speed change keeps the position reached (also
+  through full speed), `pause()` freezes it and `resume()` continues from
   it. A pause stops the next delivery from starting; a delivery whose fan-out has started
   completes, so every subscriber still sees the same sequence. Pacing uses a `Timer`
   (monotonic by default); the tests use a manual one to check every event's due time exactly.
@@ -50,5 +55,8 @@ tests check:
 - each event's due time, a speed change that keeps progress, a pause that freezes the
   position, and resume-then-pause, all with a manual timer instead of real time;
 - that a pause lets a started fan-out finish and starts no other delivery;
-- backpressure, abort on cancellation (also at the last event), a close that never waits, and
-  that nothing follows `END`.
+- backpressure (exactly two queued in a two-slot stream, the third publish waiting), abort on
+  cancellation (also at the last event), a close that never waits, and that nothing follows
+  `END`;
+- a bus closed or aborted by someone else while the replay is paused, waiting or blocked;
+- the position kept through full speed, one order for concurrent publishers, and invalid speeds.

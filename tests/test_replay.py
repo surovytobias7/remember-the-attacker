@@ -301,23 +301,112 @@ def test_a_pause_lets_the_started_delivery_finish_and_starts_no_other() -> None:
 
 
 def test_a_slow_consumer_holds_the_replay_back() -> None:
-    events = make_events(50)
-
-    async def main() -> int:
+    async def main() -> None:
         bus = Bus(maxsize=2)
         queue = bus.subscribe("slow")
-        replayer = Replayer(events)
+        replayer = Replayer(make_events(50))
         task = asyncio.create_task(replayer.run(bus))
-        await asyncio.sleep(0.05)
-        published = replayer.published  # the queue holds 2; the publisher waits on the third
+        await settle()
+        # The stream holds exactly two; the third publish has started and waits for room.
+        assert (replayer.published, queue.qsize(), task.done()) == (2, 2, False)
+        await queue.get()
+        await settle()
+        assert (replayer.published, queue.qsize()) == (3, 2)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
         assert await queue.get() is END  # aborting still ends the stream for consumers
         assert await queue.get() is END  # and it stays ended
-        return published
 
-    assert asyncio.run(main()) <= 3
+    asyncio.run(main())
+
+
+@pytest.mark.parametrize("how", ["close", "abort"])
+@pytest.mark.parametrize("state", ["paused", "waiting"])
+def test_ending_the_bus_stops_a_paused_or_waiting_replay(how: str, state: str) -> None:
+    async def main() -> None:
+        replayer, bus, stream, timer = paced(minute_events(3), speed=1)
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()
+        assert replayer.published == 1
+        if state == "paused":
+            replayer.pause()
+        await timer.advance(10)  # waiting: 50 world seconds still to go
+        getattr(bus, how)()
+        await settle()
+        assert task.done()
+        assert task.result() == 1
+        assert replayer.clock.now() == START  # no later event was started
+        expected = ["e0"] if how == "close" else []
+        assert [d.event["event_id"] for d in await drain(stream)] == expected
+
+    asyncio.run(main())
+
+
+def test_closing_the_bus_under_a_blocked_publisher_keeps_what_is_queued() -> None:
+    async def main() -> None:
+        bus = Bus(maxsize=1)
+        stream = bus.subscribe("a")
+        replayer = Replayer(minute_events(3))
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()  # e0 queued, e1 waits for room
+        bus.close()
+        assert await task == 1  # the replay stops quietly and does not abort the bus
+        assert [d.event["event_id"] for d in await drain(stream)] == ["e0"]
+
+    asyncio.run(main())
+
+
+def test_full_speed_in_between_keeps_the_progress_made() -> None:
+    async def main() -> None:
+        replayer, bus, _, timer = paced(minute_events(2), speed=1)
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()
+        await timer.advance(50)
+        replayer.speed = None
+        replayer.speed = 1  # before the publisher runs
+        await timer.advance(9.9)
+        assert replayer.published == 1
+        await timer.advance(0.1)
+        assert replayer.published == 2
+        await task
+
+    asyncio.run(main())
+
+
+def test_concurrent_publishers_give_every_subscriber_one_order() -> None:
+    async def main() -> tuple[list[int], list[int]]:
+        bus = Bus(maxsize=1)
+        first = bus.subscribe("first")
+        logins = bus.subscribe("logins", channels=["login"])
+        last = bus.subscribe("last")
+        login, support = order(
+            [
+                {"event_id": "a", "ts": "2026-11-02T00:00:00Z", "channel": "login"},
+                {"event_id": "b", "ts": "2026-11-02T00:00:01Z", "channel": "support"},
+            ]
+        )
+        await bus.publish(order([{"event_id": "x", "ts": "2026-11-02T00:00:00Z", "channel": "login"}])[0])
+        await logins.get()  # "logins" is empty again; "first" and "last" hold x
+        await first.get()
+        await last.get()
+        await logins._put(login)  # fill "logins" so the login delivery stalls there
+        one = asyncio.create_task(bus.publish(login))
+        await settle()
+        two = asyncio.create_task(bus.publish(support))
+        await settle()
+        got_first = [(await first.get()).seq]
+        await logins.get()
+        await settle()
+        got_first.append((await first.get()).seq)
+        got_last = [(await last.get()).seq]
+        await settle()
+        got_last.append((await last.get()).seq)
+        await asyncio.gather(one, two)
+        return got_first, got_last
+
+    got_first, got_last = asyncio.run(main())
+    assert got_first == got_last == [1, 2]
 
 
 def test_cancelling_at_the_last_event_still_ends_every_stream() -> None:
@@ -375,8 +464,11 @@ def test_bad_input_is_refused() -> None:
         order([{"ts": "2026-11-02T00:00:00Z", "channel": "login"}])
     with pytest.raises(ReplayError, match="channel"):
         order([{"event_id": "a", "ts": "2026-11-02T00:00:00Z"}])
-    with pytest.raises(ReplayError, match="positive"):
-        Replayer([], speed=0)
+    for bad in (0, -1, float("inf"), float("nan"), True, "fast"):
+        with pytest.raises(ReplayError, match="finite positive"):
+            Replayer([], speed=bad)  # type: ignore[arg-type]
+        with pytest.raises(ReplayError, match="finite positive"):
+            Replayer([]).speed = bad  # type: ignore[assignment]
     with pytest.raises(ReplayError, match="at least one"):
         Bus(maxsize=0)
 

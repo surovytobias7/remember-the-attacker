@@ -15,9 +15,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import math
 import time
 from collections import deque
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -201,7 +202,9 @@ class Bus:
     """Fan-out of deliveries to named subscribers, each with its own bounded stream.
 
     A full stream makes the publisher wait, so a slow consumer slows the replay down instead of
-    letting memory grow. Subscribers receive deliveries in publish order."""
+    letting memory grow. Publishing is serialized: one delivery's fan-out finishes before the
+    next one starts, so every subscriber receives deliveries in the same order, even when several
+    tasks publish."""
 
     def __init__(self, maxsize: int = 1000) -> None:
         if maxsize < 1:
@@ -209,6 +212,8 @@ class Bus:
         self.maxsize = maxsize
         self._subscribers: list[Subscription] = []
         self._closed = False
+        self._fanout = asyncio.Lock()
+        self._end_listeners: list[Callable[[], None]] = []
 
     @property
     def closed(self) -> bool:
@@ -227,11 +232,19 @@ class Bus:
     async def publish(self, delivery: Delivery) -> None:
         """Hand ``delivery`` to every interested subscriber, waiting for room where needed.
         Raises :class:`BusClosed` if the bus is closed, before or while this runs."""
+        async with self._fanout:
+            if self._closed:
+                raise BusClosed("The bus is closed.")
+            for subscriber in self._subscribers:
+                if subscriber.wants(delivery):
+                    await subscriber._put(delivery)
+
+    def on_end(self, callback: Callable[[], None]) -> None:
+        """Call ``callback`` when the bus is closed or aborted (at once if it already is)."""
         if self._closed:
-            raise BusClosed("The bus is closed.")
-        for subscriber in self._subscribers:
-            if subscriber.wants(delivery):
-                await subscriber._put(delivery)
+            callback()
+        else:
+            self._end_listeners.append(callback)
 
     def close(self) -> None:
         """End every stream after the deliveries already queued. Never waits; idempotent."""
@@ -247,6 +260,9 @@ class Bus:
         for subscriber in self._subscribers:
             if not subscriber._ended or drop:
                 subscriber._end(drop=drop)
+        listeners, self._end_listeners = self._end_listeners, []
+        for callback in listeners:
+            callback()
 
 
 class Replayer:
@@ -257,7 +273,8 @@ class Replayer:
     at ``speed``; an event is published when the position reaches it. Changing the speed keeps
     the position reached, a pause freezes it and resume continues from it. A pause stops the
     next delivery from starting; one whose fan-out has already started completes, so every
-    subscriber still sees the same sequence."""
+    subscriber still sees the same sequence. If someone else closes or aborts the bus, the replay
+    stops there, without changing how the bus was ended, and returns the number published."""
 
     def __init__(
         self,
@@ -273,15 +290,23 @@ class Replayer:
         self._speed = self._checked(speed)
         self._paused = False
         self._frozen: datetime | None = None  # the position while paused
+        self._reached: datetime | None = None  # the position kept while not paced
         self._anchor: tuple[float, datetime] | None = None  # (real time, position) when paced
         self._wake = asyncio.Event()
         self.published = 0
 
     @staticmethod
     def _checked(speed: float | None) -> float | None:
-        if speed is not None and not speed > 0:
-            raise ReplayError("Speed must be positive, or None for full speed.")
-        return speed
+        if speed is None:
+            return None
+        if (
+            isinstance(speed, bool)
+            or not isinstance(speed, int | float)
+            or not math.isfinite(speed)
+            or speed <= 0
+        ):
+            raise ReplayError("Speed must be a finite positive number, or None for full speed.")
+        return float(speed)
 
     def _notify(self) -> None:
         self._wake.set()
@@ -294,9 +319,13 @@ class Replayer:
         if self._anchor is not None and self._speed is not None:
             real, world = self._anchor
             return world + timedelta(seconds=(self._timer.now() - real) * self._speed)
-        return self.clock.now() if self.clock.started else None
+        # Not paced: the position reached before (kept across full speed) or the last delivery.
+        known = [t for t in (self._reached, self.clock.now() if self.clock.started else None) if t]
+        return max(known) if known else None
 
     def _anchor_at(self, position: datetime | None) -> None:
+        if position is not None:
+            self._reached = position if self._reached is None else max(self._reached, position)
         self._anchor = (
             (self._timer.now(), position) if position is not None and self._speed is not None else None
         )
@@ -340,11 +369,13 @@ class Replayer:
         real, world = self._anchor
         return real + (ts - world).total_seconds() / self._speed - self._timer.now()
 
-    async def _wait_until_due(self, ts: datetime) -> None:
+    async def _wait_until_due(self, ts: datetime, bus: Bus) -> None:
         # The state is read and the wake event taken without an await in between, so a change
-        # (pause, resume, speed) is never missed; every wake-up checks the state again.
+        # (pause, resume, speed, the bus ending) is never missed; every wake-up checks again.
         while True:
             wake = self._wake
+            if bus.closed:
+                return
             if self._paused:
                 await wake.wait()
                 continue
@@ -356,9 +387,12 @@ class Replayer:
     async def run(self, bus: Bus) -> int:
         """Publish every delivery, then close the bus. Returns the number published.
         If the replay fails or is cancelled, the bus is aborted so consumers still see END."""
+        bus.on_end(self._notify)  # an ending bus wakes a paused or waiting replay
         try:
             for delivery in self.deliveries:
-                await self._wait_until_due(delivery.ts)
+                await self._wait_until_due(delivery.ts, bus)
+                if bus.closed:
+                    return self.published  # ended by someone else: leave it as they ended it
                 # From here to the first await nothing else runs: the delivery starts unpaused.
                 self.clock.advance(delivery.ts)
                 if self._anchor is None and self._speed is not None:
@@ -367,6 +401,8 @@ class Replayer:
                 self.published += 1
                 if self._speed is None and self.published % YIELD_EVERY == 0:
                     await asyncio.sleep(0)
+        except BusClosed:
+            return self.published  # closed or aborted by someone else while publishing
         except BaseException:
             bus.abort()
             raise
