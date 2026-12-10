@@ -23,8 +23,8 @@ SEEDS = (0, 1)
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "583155fdb7248773fb2d441b518d5562951ce1ca71706c875d50cbc66561f88a",
-    1: "2c06c008a055ab0dc5c89ddf1c414d5b2c1eb920511aa5be21ae6a40e6388954",
+    0: "839379ee94730f431706d5aa680ef8ed641e986e06c4185b13600412767827d4",
+    1: "799c4318421f0ecaa5d04daab395927c10e477c7e81e4dccf2beb9a25ef193c0",
 }
 
 ENVELOPE = (
@@ -213,6 +213,8 @@ def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
             ("session", event["channel"], event["event_type"], event["session_id"] is not None, changed),
             ("resume", p.get("auth_method"), age, event["asn_type"], day0),
             ("hour", event["event_type"], what, hour),
+            ("client", event["event_type"], event["asn_type"], event["ua_family"], event["os"], ua),
+            ("factor", p.get("auth_method"), p.get("result"), a["mfa_method"]),
             (
                 # Against the day-0 home; a hosting provider's city is wherever its data centre is.
                 "where",
@@ -757,19 +759,42 @@ def test_freezes_at_the_end_of_the_world(seed: int, case: str) -> None:
 
 @pytest.mark.parametrize("seed", [*SEEDS, 100, 101])
 def test_genuine_logins_use_the_factor_the_account_has(seed: int) -> None:
-    """A genuine fresh login uses the account's second factor, or the password alone on a trusted
-    device; a new phone gets its push or passkey enrolled before it is used (eighth review)."""
+    """A genuine fresh login uses the account's current second factor (the day-0 one, or push after
+    support enrolled a push app), or the password alone on a device the bank already trusts (known
+    on day 0 or seen since). After support resets the second factor, no push or passkey login
+    succeeds until a new device is enrolled (eighth and ninth review)."""
     w = world(seed)
     labels = {label["event_id"]: label for label in w.labels}
-    factor = {a["account_id"]: a["mfa_method"] for a in w.accounts}
+    accounts = {a["account_id"]: a for a in w.accounts}
     expected = {"sms": "password+sms", "push": "password+push", "passkey": "passkey", "none": "password"}
+    factor = {account: expected[a["mfa_method"]] for account, a in accounts.items()}
+    trusted = {account: set(a["known_devices"]) for account, a in accounts.items()}
+    waiting: set[str] = set()  # accounts whose factor support reset and nothing is enrolled yet
+    enrolled = {}  # account -> times of genuine enrolments: a reset call is one if one follows
     for e in w.events:
-        p = e["payload"]
-        if e["channel"] != "login" or labels[e["event_id"]]["is_attack"] or p["result"] != "success":
+        if e["event_type"] == "mfa_enroll" and not labels[e["event_id"]]["is_attack"]:
+            enrolled.setdefault(e["account_id"], []).append(_epoch(e["ts"]))
+    for e in w.events:
+        if labels[e["event_id"]]["is_attack"]:
             continue
-        assert p["auth_method"] in ("session_cookie", "password", expected[factor[e["account_id"]]]), e[
-            "event_id"
-        ]
+        account, p = e["account_id"], e["payload"]
+        if e["event_type"] == "support_contact" and p["intent"] == "mfa_reset":
+            t = _epoch(e["ts"])
+            if any(0 <= x - t <= 86400 for x in enrolled.get(account, [])):
+                waiting.add(account)  # a real reset, not a question about one
+        elif e["event_type"] == "mfa_enroll":
+            waiting.discard(account)
+            if p["initiated_via"] == "support":
+                factor[account] = "password+push"  # support enrols the push app
+        elif e["event_type"] == "new_device_seen":
+            trusted[account].add(e["device_fp"])
+        elif e["channel"] == "login" and p["result"] == "success":
+            auth = p["auth_method"]
+            if auth == "password":
+                assert factor[account] == "password" or e["device_fp"] in trusted[account], e["event_id"]
+            elif auth != "session_cookie":
+                assert auth == factor[account], e["event_id"]
+                assert not (auth in ("password+push", "passkey") and account in waiting), e["event_id"]
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -806,6 +831,12 @@ def test_no_transfer_exceeds_the_limit_last_set(seed: int) -> None:
     [
         (lambda waves: waves[2].update(days=(4, 10)), "must start after wave 2 ends"),
         (lambda waves: waves[2].update(days=(22, 25)), "too short for the five-day A5-slow"),
+        (
+            lambda waves: waves[2].update(
+                days=(29, 29), campaigns=[c for c in waves[2]["campaigns"] if c["playbook"] == "A3"]
+            ),
+            "too short for A3",
+        ),
     ],
 )
 def test_wave_windows_are_checked(change, message: str) -> None:
@@ -834,3 +865,12 @@ def test_world_invariants_hold_on_many_seeds(seed: int) -> None:
         test_every_world_has_an_out_of_town_help_desk_enrolment(seed)
     finally:
         world.cache_clear()
+
+
+def test_a_completion_threshold_above_the_lowest_limit_is_refused() -> None:
+    """Every transfer stays within the limit last set, so a cash-out above the lowest limit could
+    never complete (ninth review: a 2,100 euro threshold broke seed 100)."""
+    data = load_config().model_dump()
+    data["attacks"]["completion_threshold_eur"] = 2100
+    with pytest.raises(ValueError, match="completion_threshold_eur"):
+        WorldConfig.model_validate(data)

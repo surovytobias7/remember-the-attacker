@@ -108,6 +108,12 @@ class Persona(_Strict):
         return self
 
 
+# The transfer limits customers (and attackers, before a cash-out) can set. Every transfer stays
+# within the limit last set, so a completion threshold above the lowest one could make a cash-out
+# impossible.
+TRANSFER_LIMITS_EUR = (2000, 5000, 10000, 15000)
+
+
 class CampaignSpec(_Strict):
     playbook: Playbook
     crew: Crew
@@ -121,7 +127,7 @@ class Wave(_Strict):
 
 
 class Attacks(_Strict):
-    completion_threshold_eur: int = Field(gt=0)
+    completion_threshold_eur: int = Field(gt=0, le=min(TRANSFER_LIMITS_EUR))
     confirmed_in_wave1: int = Field(ge=0)
     confirmation_delay_hours: int = Field(ge=0)
     reuse_prob: float = Field(ge=0, le=1)
@@ -167,6 +173,9 @@ class WorldConfig(_Strict):
             previous_last = last
             if any(spec.playbook == "A5-slow" for spec in wave.campaigns) and last - 5 < first:
                 raise ValueError(f"wave {wave.wave} is too short for the five-day A5-slow campaign")
+            # A stolen cookie needs a session at least a day old, so A3 starts a day into its wave.
+            if any(spec.playbook == "A3" for spec in wave.campaigns) and last < first + 1:
+                raise ValueError(f"wave {wave.wave} is too short for A3, which starts on its second day")
         if any(count < 0 for count in self.lookalikes.values()):
             raise ValueError("look-alike counts must be non-negative")
         return self

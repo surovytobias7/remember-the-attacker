@@ -18,7 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from rta.world.config import Persona, WorldConfig, load_config
+from rta.world.config import TRANSFER_LIMITS_EUR, Persona, WorldConfig, load_config
 from rta.world.infra import (
     CITIES,
     HOSTING_COUNTRIES,
@@ -51,7 +51,7 @@ SHARED_PAYEES = 6
 SHARED_PAYEE_SHARE = 0.15
 
 # New transfer limits; benign customers and attackers pick from the same values.
-LIMITS_EUR = (2000, 5000, 10000, 15000)
+LIMITS_EUR = TRANSFER_LIMITS_EUR
 MERCHANTS = (
     "grocery",
     "restaurant",
@@ -171,6 +171,11 @@ class Builder:
         # Recipients many customers pay: a letting agency, a school, a sports club, a utility. A
         # payee several accounts add is therefore not attack infrastructure by itself.
         self.shared_payees = [self.ids.new("py") for _ in range(SHARED_PAYEES)]
+        # Accounts whose owner switched second factor during the world: account -> (time, factor).
+        self.factor_switches: dict[str, tuple[int, str]] = {}
+        # Accounts whose phone was lost: account -> (support call, new device enrolled). In between,
+        # no login that needs the old phone (push or passkey) succeeds.
+        self.factor_gaps: dict[str, tuple[int, int]] = {}
 
     # ----- emitting ---------------------------------------------------------------------------
 
@@ -750,6 +755,8 @@ def _suits(name: str, c: Customer, index: int) -> bool:
     seen from a hosting provider is attack-only."""
     if name == "push_retry":
         return c.mfa == "push"
+    if name == "helpdesk_mfa_reset" and index < 3:
+        return c.mfa == ("sms", "none", "passkey")[index]  # switches to push, as a takeover does
     if name == "new_legit_payee" and index == 0:
         return c.hosting_vpn is not None
     # New devices first seen from a hosting provider with SMS and with push, and a password-only
@@ -896,6 +903,7 @@ def _travel(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -
 def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "new_phone"
     t = day * DAY + rng.randrange(8 * HOUR, 19 * HOUR)
+    called = t
     # The first episode is the full SIM-swap look-alike: a new number, requested from another phone.
     change_number = index == 0 or rng.random() < 0.3
     intent = "phone_change" if change_number else "mfa_reset"
@@ -930,9 +938,12 @@ def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int, index: int
             t + rng.randrange(30, 300), c, "mfa_enroll", via="app", device=phone, place=place, lookalike=name
         )
     else:
-        # Push or passkey lived on the lost phone: support enrols the new one before the login.
+        # Push or passkey lived on the lost phone: support enrols the push app on the new one
+        # before the login.
         b.device_event(t, c, "mfa_enroll", via="support", device=phone, place=place, lookalike=name)
+        b.factor_gaps[c.account_id] = (called, t)
         t += rng.randrange(2, 10) * MINUTE
+        _switch_to_push(b, c, t)
         b.login(rng, c, t, phone, place, auth=mfa_auth(c.mfa), lookalike=name)
     c.devices[0] = phone
     if rng.random() < 0.2:
@@ -1068,6 +1079,7 @@ def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int, i
     name = "helpdesk_mfa_reset"
     # The third caller rings as the line opens at eight.
     t = day * DAY + (rng.randrange(8 * HOUR, 9 * HOUR) if index == 2 else rng.randrange(8 * HOUR, 19 * HOUR))
+    called = t
     b.support(
         rng,
         t,
@@ -1094,6 +1106,7 @@ def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int, i
         place = c.home
     t += rng.randrange(15, 90) * MINUTE
     b.device_event(t, c, "mfa_enroll", via="support", device=device, place=place, lookalike=name)
+    b.factor_gaps[c.account_id] = (called, t)
     b.device_event(
         t + rng.randrange(20, 120),
         c,
@@ -1104,6 +1117,7 @@ def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int, i
         lookalike=name,
     )
     t += rng.randrange(3, 12) * MINUTE
+    _switch_to_push(b, c, t)
     session, _ = b.login(rng, c, t, device, place, auth=mfa_auth(c.mfa), lookalike=name)
     c.devices.append(device)
     # Back in, the customer does what they called about: often paying someone new. The first
@@ -1169,6 +1183,10 @@ def _vpn_geo_jump(b: Builder, rng: random.Random, c: Customer, day: int, index: 
 def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "device_upgrade"
     device = new_device(rng, b.ids, mobile=c.hosting_vpn is None and rng.random() < 0.5)
+    if index == 0:
+        # A Linux laptop behind the customer's own VPN: Chrome on Linux from a hosting provider is
+        # what the attackers' kit looks like too.
+        device = Device(b.ids.new("fp"), "Chrome", "Linux", mobile=False)
     t = b.active_time(rng, c, day)
     place = c.hosting_vpn or (c.home if index == 2 else b.session_place(rng, c, device, t))
     via = "app" if device.mobile else "web"
@@ -1227,7 +1245,7 @@ def _contact_update(b: Builder, rng: random.Random, c: Customer, day: int, index
         t = b.active_time(rng, c, day)
         place = residential_exit(b, rng, c, home_city=False)
         if index == 4:
-            device = new_device(rng, b.ids, mobile=False)
+            device = Device(b.ids.new("fp"), "Chrome", "Windows", mobile=False)  # the relative's PC
             session = _session_login(b, rng, c, t, device, name, place=place, auth=mfa_auth(c.mfa))
             b.device_event(
                 t + rng.randrange(5, 60),
@@ -1371,6 +1389,7 @@ def generate(seed: int, config: WorldConfig | None = None) -> WorldData:
     build_benign(b)
     build_lookalikes(b, episodes)
     _end_sessions_at_resets(b)
+    _apply_factor_switches(b)
     attacks.emit(b, plan)
     _respect_limits(b)  # attackers' transfers too: a cash-out stays within the account's limit
     return _finish(b, config, accounts, plan)
@@ -1394,6 +1413,44 @@ def _end_sessions_at_resets(b: Builder) -> None:
         )
 
     b.drafts = [d for d in b.drafts if not ended(d)]
+
+
+def _switch_to_push(b: Builder, c: Customer, t: int) -> None:
+    """Support enrolled the push app: from ``t`` on the customer approves logins with a push, from
+    whatever they used before (SMS codes, a passkey or the password alone). Their later routine
+    logins are rewritten by _apply_factor_switches."""
+    if c.mfa != "push":
+        c.mfa = "push"
+        b.factor_switches[c.account_id] = (t, "push")
+
+
+def _apply_factor_switches(b: Builder) -> None:
+    """After a customer switches second factor, their later logins use the new one, and while a
+    lost phone is being replaced no push or passkey login succeeds (the sessions it would have
+    opened do not happen). Routine traffic is built before the look-alike episodes, so it is
+    rewritten here."""
+    lost: set[str] = set()
+    for d in b.drafts:
+        gap = b.factor_gaps.get(d.account_id)
+        if (
+            gap is not None
+            and d.lookalike is None
+            and d.channel == "login"
+            and d.payload["auth_method"] in ("password+push", "passkey")
+            and gap[0] <= d.t <= gap[1]
+            and d.session_id is not None
+        ):
+            lost.add(d.session_id)
+    if lost:
+        b.drafts = [d for d in b.drafts if d.session_id not in lost]
+    for d in b.drafts:
+        switch = b.factor_switches.get(d.account_id)
+        if switch is None or d.channel != "login" or d.t <= switch[0]:
+            continue
+        if d.payload["auth_method"] in ("password+sms", "password+push", "passkey"):
+            d.payload["auth_method"] = mfa_auth(switch[1])
+            if d.payload["auth_method"] == "password+push":
+                d.payload["mfa_prompts_count"] = max(1, d.payload["mfa_prompts_count"])
 
 
 def _respect_limits(b: Builder) -> None:
