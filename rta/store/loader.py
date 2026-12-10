@@ -110,7 +110,9 @@ LABEL_FIELDS = frozenset(
         "attacker_factors",
     }
 )
-TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+# ASCII digits only: a str pattern's \d (and strptime) also accept other scripts' digits, which
+# the timestamptz column refuses.
+TIMESTAMP = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
 
 
 ACCOUNT_COLUMNS = (
@@ -196,6 +198,14 @@ def _bounded_float(token: str) -> float:
     except ArithmeticError:  # an exponent beyond what Decimal can hold: far outside the range
         return math.inf
     return float(token) if exact.is_finite() and -SAFE_INT <= exact <= SAFE_INT else math.inf
+
+
+# The events.asn column is a PostgreSQL integer.
+MAX_ASN = 2**31 - 1
+
+
+def _asn_ok(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= MAX_ASN
 
 
 def _loads(text: str) -> Any:
@@ -337,8 +347,8 @@ def _check_event(directory: Path, number: int, row: dict[str, Any], accounts: se
         raise _bad(directory, f"{where}: ts must be an ISO 8601 UTC time like 2026-11-02T00:08:03Z")
     if row["account_id"] not in accounts:
         raise _bad(directory, f"{where}: account_id is not in accounts.jsonl")
-    if row["asn"] is not None and (not isinstance(row["asn"], int) or isinstance(row["asn"], bool)):
-        raise _bad(directory, f"{where}: asn must be an integer or null")
+    if row["asn"] is not None and not _asn_ok(row["asn"]):
+        raise _bad(directory, f"{where}: asn must be an integer from 0 to {MAX_ASN} or null")
     for name in ENVELOPE:
         if name not in ("asn", "ts") and row[name] is not None and not isinstance(row[name], str):
             raise _bad(directory, f"{where}: {name} must be a string or null")
@@ -444,8 +454,14 @@ def _snapshot(world: WorldFiles) -> _Rows:
         where = f"event row {number}"
         if len(row) != len(ENVELOPE) + 1 or not isinstance(row[-1], str):
             raise StoreError(f"{where} does not have the published columns; refusing to load")
-        if not all(value is None or isinstance(value, str | int) for value in row[:-1]):
+        if not all(
+            value is None or (isinstance(value, str | int) and not isinstance(value, bool))
+            for value in row[:-1]
+        ):
             raise StoreError(f"{where} has a non-scalar envelope value; refusing to load")
+        asn = row[ENVELOPE.index("asn")]
+        if asn is not None and not _asn_ok(asn):
+            raise StoreError(f"{where}: asn must be an integer from 0 to {MAX_ASN}; refusing to load")
         if not isinstance(row[channel], str) or row[channel] not in CHANNELS:
             raise StoreError(f"{where}: unknown channel; refusing to load")
         if not _storable(row[:-1]):

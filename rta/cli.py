@@ -189,7 +189,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     bench.add_argument(
         "--load",
         metavar="DIRECTORY",
-        help="load this world under a temporary id, time load plus first query, then delete it",
+        help="load this world under a temporary id and time load plus first query, rolled back afterwards",
     )
     drop = store_commands.add_parser("drop", help="delete a world and every run derived from it")
     drop.add_argument("world_id")

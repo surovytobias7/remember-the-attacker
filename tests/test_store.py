@@ -337,6 +337,16 @@ def test_extreme_numbers_in_hand_built_rows_are_refused(tmp_path: Path, token: s
         _snapshot(forged)
 
 
+@pytest.mark.parametrize("asn", [True, -1, 2**31, 4_200_000_000])
+def test_asns_the_column_cannot_hold_are_refused_in_hand_built_rows(tmp_path: Path, asn: object) -> None:
+    events = [event("ev-00001", 0, "C0001", "login", "login")]
+    world = read_world(write_world(tmp_path / "w", [account("C0001")], events))
+    row = list(world.event_rows[0])
+    row[ENVELOPE.index("asn")] = asn
+    with pytest.raises(StoreError, match="refusing to load"):
+        _snapshot(dataclasses.replace(world, event_rows=(tuple(row),)))
+
+
 SURROGATE, NUL = "\ud800", "a\x00b"  # neither can be stored as PostgreSQL text
 
 
@@ -468,6 +478,9 @@ def test_files_must_match_the_manifest(tmp_path: Path) -> None:
         ({"account_id": "C9999"}, "not in accounts"),
         ({"asn": "64500"}, "asn must be"),
         ({"asn": True}, "asn must be"),
+        ({"asn": 4_200_000_000}, "asn must be"),  # beyond the integer column
+        ({"asn": -1}, "asn must be"),
+        ({"ts": "\u0662\u0660\u0662\u0666-11-02T00:08:03Z"}, "ts must be"),  # Arabic-Indic digits
         ({"ip": 12}, "ip must be"),
         ({"payload": []}, "payload must be"),
     ],

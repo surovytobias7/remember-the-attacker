@@ -28,7 +28,7 @@ CHANNELS = ("login", "device", "transaction", "support")
 
 def make_events(n: int, *, seed: int = 0, step_s: int = 600) -> list[dict]:
     """``n`` events on a coarse grid (many share a second), shuffled so order() has work to do."""
-    rng = random.Random(seed)  # noqa: S311  # test data, not secrets
+    rng = random.Random(seed)  # test data, not secrets
     events = []
     for index in range(1, n + 1):
         ts = START + timedelta(seconds=rng.randrange(0, 30 * 24 * 3600 // step_s) * step_s)
