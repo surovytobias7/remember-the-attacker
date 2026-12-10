@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 from pathlib import Path
 
@@ -70,11 +71,26 @@ def test_amp_target_reads_the_spike_entries(tmp_path: Path, monkeypatch: pytest.
 def test_unsafe_database_settings_are_refused(
     name: str, value: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    if name.startswith("AMP_"):
+        monkeypatch.setenv("RTA_DATABASE", "amp")  # AMP entries are checked when AMP is used
     monkeypatch.setenv(name, value)
     assert main(["config"]) == 2
     out = capsys.readouterr().out
     assert name in out
     assert value not in out
+
+
+def test_old_amp_entries_do_not_block_other_commands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The AMP spike accepts any sslmode; such an entry must not stop commands that do not use AMP.
+    secrets = tmp_path / "spike.env"
+    secrets.write_text("AMP_ADDRESS=db.example.test:5433\nAMP_SSLMODE=prefer\n", encoding="utf-8")
+    monkeypatch.setenv("RTA_ENV_FILE", str(secrets))
+    assert main(["config"]) == 0
+    monkeypatch.setenv("RTA_DATABASE", "amp")
+    assert main(["config"]) == 2
+    assert "AMP_SSLMODE" in capsys.readouterr().out
 
 
 def test_config_shows_the_database_without_values(
@@ -97,15 +113,26 @@ def test_store_commands_explain_a_missing_database(capsys: pytest.CaptureFixture
 
 
 def test_connection_failure_names_no_host_or_password(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
 ) -> None:
     # Port 9 on the loopback address: nothing listens there, so the connection is refused fast.
     monkeypatch.setenv("RTA_DATABASE_URL", f"postgresql://rta:{PASSWORD}@127.0.0.1:9/rta?connect_timeout=3")
+    caplog.set_level(logging.DEBUG)  # psycopg logs hosts at debug level; none may get through
     assert main(["store", "status"]) == 2
     out = capsys.readouterr().out
     assert "could not connect" in out
     assert PASSWORD not in out
     assert "127.0.0.1" not in out
+    assert not [r for r in caplog.records if "127.0.0.1" in r.getMessage() or PASSWORD in r.getMessage()]
+
+
+def test_world_ids_are_checked_and_never_echoed(capsys: pytest.CaptureFixture[str]) -> None:
+    pasted = f"postgresql://rta:{PASSWORD}@db.example.test/rta"
+    for command in (["store", "bench", pasted], ["store", "drop", pasted]):
+        assert main(command) == 2
+        out = capsys.readouterr().out
+        assert "world id" in out
+        assert PASSWORD not in out
 
 
 def test_describe_reports_categories_only() -> None:
@@ -125,8 +152,10 @@ def test_migrations_are_numbered_without_gaps() -> None:
 
 def test_no_table_has_a_place_for_ground_truth() -> None:
     code = "\n".join(line.split("--")[0] for m in migrations() for line in m.sql.lower().splitlines())
-    for name in LABEL_FIELDS:
+    # pattern_registry.confirmed_at records when a run confirmed a pattern; that is agent output.
+    for name in LABEL_FIELDS - {"confirmed_at"}:
         assert not re.search(rf"\b{name}\b", code), name
+    assert len(re.findall(r"\bconfirmed_at\b", code)) == 2  # the column and its CHECK only
 
 
 def test_advisory_keys_are_stable_signed_64_bit() -> None:
@@ -151,17 +180,55 @@ def test_ground_truth_files_are_never_opened(tmp_path: Path) -> None:
     assert len(read_world(directory).events) == 2
 
 
-def test_a_label_in_a_payload_is_refused(tmp_path: Path) -> None:
-    accounts = [account("C0001")]
-    events = [event("ev-00001", 0, "C0001", "login", "login", {"result": "success", "is_attack": True})]
-    with pytest.raises(StoreError, match="ground-truth"):
-        read_world(write_world(tmp_path / "w", accounts, events))
+@pytest.mark.parametrize(
+    ("channel", "payload"),
+    [
+        ("login", {"is_attack": True}),
+        ("support", {"analyst_confirmed": True}),
+        ("support", {"metadata": {"is_attack": True}}),  # nested
+        ("transaction", {"note": "campaign W1-01"}),
+    ],
+)
+def test_payload_fields_outside_the_published_shape_are_refused(
+    tmp_path: Path, channel: str, payload: dict
+) -> None:
+    events = [event("ev-00001", 0, "C0001", channel, "x", payload)]
+    with pytest.raises(StoreError, match="refusing to load") as error:
+        read_world(write_world(tmp_path / "w", [account("C0001")], events))
+    assert "is_attack" not in str(error.value)  # unexpected names are counted, not echoed
+
+
+@pytest.mark.parametrize(
+    ("channel", "field", "value"),
+    [
+        ("transaction", "amount_eur", "unknown"),
+        ("transaction", "amount_eur", True),
+        ("login", "mfa_prompts_count", 1.5),
+        ("support", "transcript", [{"is_attack": True}]),
+        ("device", "action", None),
+    ],
+)
+def test_payload_types_are_checked(tmp_path: Path, channel: str, field: str, value: object) -> None:
+    events = [event("ev-00001", 0, "C0001", channel, "x", {field: value})]
+    with pytest.raises(StoreError, match=f"payload field {field} must be"):
+        read_world(write_world(tmp_path / "w", [account("C0001")], events))
+
+
+def test_input_values_are_not_echoed(tmp_path: Path) -> None:
+    secret = "postgresql://u:hunter2@db.example.test"
+    extra = event("ev-00001", 0, "C0001", "login", "login")
+    extra[secret] = 1
+    stranger = event("ev-00001", 0, secret, "login", "login")
+    for number, row in enumerate((extra, stranger)):
+        with pytest.raises(StoreError) as error:
+            read_world(write_world(tmp_path / f"w{number}", [account("C0001")], [row]))
+        assert "hunter2" not in str(error.value)
 
 
 def test_an_extra_envelope_field_is_refused(tmp_path: Path) -> None:
     accounts = [account("C0001")]
     events = [event("ev-00001", 0, "C0001", "login", "login", campaign_id="K1")]
-    with pytest.raises(StoreError, match="unexpected fields"):
+    with pytest.raises(StoreError, match=r"unexpected field\(s\)"):
         read_world(write_world(tmp_path / "w", accounts, events))
 
 
@@ -177,6 +244,7 @@ def test_files_must_match_the_manifest(tmp_path: Path) -> None:
     ("change", "message"),
     [
         ({"channel": "fax"}, "unknown channel"),
+        ({"channel": ["login"]}, "unknown channel"),
         ({"ts": "2026-11-02 00:00:00"}, "ts must be"),
         ({"ts": "2026-02-30T00:00:00Z"}, "ts must be"),
         ({"account_id": "C9999"}, "not in accounts"),

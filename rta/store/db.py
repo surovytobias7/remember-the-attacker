@@ -11,6 +11,8 @@ client address, and a URL can carry a password, so neither is ever printed.
 from __future__ import annotations
 
 import hashlib
+import logging
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -20,9 +22,12 @@ from typing import Any
 import psycopg
 from psycopg import sql
 
-from rta.config import SCHEMA_NAME, DatabaseTarget, Settings
+from rta.config import AMP_SSL_MODES, SCHEMA_NAME, DatabaseTarget, Settings, amp_host_port
 
 CONNECT_TIMEOUT_S = 20
+# A world or run id: letters, digits, '.', '_' and '-', at most 64 characters (matches the CHECK
+# constraints of migration 0001).
+WORLD_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
 class StoreError(Exception):
@@ -69,10 +74,12 @@ def conninfo(settings: Settings) -> dict[str, Any]:
         return {"conninfo": settings.database_url.get_secret_value()}
     if settings.amp_address is None or settings.amp_password is None:  # unreachable: checked above
         raise StoreNotConfigured("AMP_ADDRESS and AMP_PASSWORD are needed.")
-    host, _, port = settings.amp_address.rpartition(":")
+    host_port = amp_host_port(settings.amp_address)
+    if host_port is None or settings.amp_sslmode not in AMP_SSL_MODES:  # Settings checked both
+        raise StoreNotConfigured("AMP_ADDRESS must be host:port and AMP_SSLMODE must require TLS.")
     params: dict[str, Any] = {
-        "host": host,
-        "port": int(port),
+        "host": host_port[0],
+        "port": host_port[1],
         "dbname": "postgres",
         "user": settings.amp_user,
         "password": settings.amp_password.get_secret_value(),
@@ -81,6 +88,16 @@ def conninfo(settings: Settings) -> dict[str, Any]:
     if settings.amp_sslrootcert is not None:
         params["sslrootcert"] = str(settings.amp_sslrootcert.expanduser())
     return params
+
+
+def quiet_driver_logs() -> None:
+    """Keep psycopg's own log records out of the logs. With debug logging on, psycopg logs the
+    host and resolved address of each connection attempt, and its cleanup paths log raw driver
+    errors at warning level. Every failure still reaches the caller as an exception, which the
+    store reports by category (:func:`describe`)."""
+    logger = logging.getLogger("psycopg")
+    if logger.level < logging.CRITICAL:
+        logger.setLevel(logging.CRITICAL)
 
 
 def describe(exc: BaseException) -> str:
@@ -105,6 +122,7 @@ def connect(settings: Settings, *, schema: str | None = None) -> psycopg.Connect
     if not SCHEMA_NAME.match(name):
         raise StoreError("The schema name must be a lower-case SQL identifier.")
     params = conninfo(settings)
+    quiet_driver_logs()
     try:
         conn = psycopg.connect(
             **params, connect_timeout=CONNECT_TIMEOUT_S, application_name="rta-store", autocommit=True

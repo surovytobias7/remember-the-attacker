@@ -150,28 +150,36 @@ def sightings(
     Accounts that had it in their day-0 snapshot come first, by id; the others follow in the order
     they first used it."""
     params = {"world": world_id, "value": value, "before": before, "exclude": exclude_account}
-    seen: dict[str, Sighting] = {}
     if kind in _SNAPSHOT:
         table, column = _SNAPSHOT[kind]
-        rows = conn.execute(
+        snapshot = (
             f"SELECT account_id FROM {table} WHERE world_id = %(world)s AND {column} = %(value)s "  # noqa: S608
-            "AND (%(exclude)s::text IS NULL OR account_id <> %(exclude)s::text)",
-            params,
-        ).fetchall()
-        for (account,) in rows:
-            seen[account] = Sighting(account, True, None, None, 0)
+            "AND (%(exclude)s::text IS NULL OR account_id <> %(exclude)s::text)"
+        )
+    else:
+        snapshot = "SELECT NULL::text AS account_id WHERE false"
+    # One statement, so the snapshot and the event history come from the same database state
+    # even while a world is being reloaded.
     rows = conn.execute(
-        "SELECT account_id, min(ts), max(ts), count(*) FROM events "  # noqa: S608  # constant SQL
-        f"WHERE world_id = %(world)s AND {_ENTITY_MATCH[kind]} AND ts < %(before)s "
-        "AND (%(exclude)s::text IS NULL OR account_id <> %(exclude)s::text) "
-        "GROUP BY account_id",
+        f"""
+        WITH day0 AS ({snapshot}),
+        used AS (
+            SELECT account_id, min(ts) AS first_seen, max(ts) AS last_seen, count(*) AS events
+            FROM events
+            WHERE world_id = %(world)s AND {_ENTITY_MATCH[kind]} AND ts < %(before)s
+              AND (%(exclude)s::text IS NULL OR account_id <> %(exclude)s::text)
+            GROUP BY account_id
+        )
+        SELECT coalesce(used.account_id, day0.account_id), day0.account_id IS NOT NULL,
+               used.first_seen, used.last_seen, coalesce(used.events, 0)
+        FROM used FULL JOIN day0 ON day0.account_id = used.account_id
+        """,  # noqa: S608  # constant SQL per kind; values are bound
         params,
     ).fetchall()
-    for account, first, last, count in rows:
-        seen[account] = Sighting(account, account in seen, first, last, int(count))
+    seen = [Sighting(account, bool(day0), first, last, int(n)) for account, day0, first, last, n in rows]
     never = datetime.min.replace(tzinfo=before.tzinfo)
     return sorted(
-        seen.values(),
+        seen,
         key=lambda s: (not s.on_day0, never if s.on_day0 else (s.first_seen or never), s.account_id),
     )
 

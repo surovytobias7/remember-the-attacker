@@ -1,6 +1,8 @@
 """The event store: worlds, events and run results in PostgreSQL (local, CI or Meko AMP)."""
 
+from rta.store.bench import GATE_LIMIT_S, GateTiming, time_gate
 from rta.store.db import (
+    WORLD_ID,
     StoreError,
     StoreNotConfigured,
     connect,
@@ -20,8 +22,11 @@ from rta.store.queries import (
 )
 
 __all__ = [
+    "GATE_LIMIT_S",
+    "WORLD_ID",
     "AccountWindow",
     "Entity",
+    "GateTiming",
     "LoadReport",
     "Sighting",
     "StoreError",
@@ -38,4 +43,5 @@ __all__ = [
     "session",
     "sightings",
     "time_account_windows",
+    "time_gate",
 ]

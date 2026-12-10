@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from dotenv import dotenv_values
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     DotEnvSettingsSource,
@@ -169,23 +169,21 @@ class Settings(BaseSettings):
             raise ValueError("must be a lower-case SQL identifier (letters, digits, underscore)")
         return value
 
-    @field_validator("amp_sslmode")
-    @classmethod
-    def _amp_needs_tls(cls, value: str) -> str:
+    @model_validator(mode="after")
+    def _amp_settings_when_used(self) -> Settings:
+        # Checked only when AMP is the target: the secrets file may hold older AMP entries (the
+        # AMP spike accepts any sslmode) that must not stop commands that never touch AMP.
+        if self.database is not DatabaseTarget.AMP:
+            return self
+        bad = []
         # AMP is reached over the internet: never allow a mode that can fall back to plain text.
-        if value not in AMP_SSL_MODES:
-            raise ValueError(f"must be one of {', '.join(AMP_SSL_MODES)}")
-        return value
-
-    @field_validator("amp_address")
-    @classmethod
-    def _amp_address_is_host_and_port(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        host, sep, port = value.strip().rpartition(":")
-        if not sep or not host or not port.isdigit() or not 0 < int(port) < 65536:
-            raise ValueError("must be host:port")
-        return value.strip()
+        if self.amp_sslmode not in AMP_SSL_MODES:
+            bad.append("AMP_SSLMODE")
+        if self.amp_address is not None and amp_host_port(self.amp_address) is None:
+            bad.append("AMP_ADDRESS")
+        if bad:
+            raise ValueError(f"invalid for RTA_DATABASE=amp: {', '.join(bad)}")
+        return self
 
     @classmethod
     def settings_customise_sources(
@@ -222,6 +220,14 @@ class Settings(BaseSettings):
             "AMP_PASSWORD": self.amp_password is not None,
         }
         return [name for name, present in required.items() if not present]
+
+
+def amp_host_port(address: str) -> tuple[str, int] | None:
+    """``host:port`` split, or None if it is not one."""
+    host, sep, port = address.strip().rpartition(":")
+    if not sep or not host or not port.isdigit() or not 0 < int(port) < 65536:
+        return None
+    return host, int(port)
 
 
 def secrets_file() -> Path:

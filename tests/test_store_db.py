@@ -1,8 +1,10 @@
 """Event store tests against a real PostgreSQL.
 
 They run when RTA_TEST_DATABASE_URL is set (CI sets it for a postgres:16 service container;
-locally, `scripts/dev_postgres.py start` prints a URL). Each module run uses its own throwaway
-schema, dropped at the end, so the tests never touch the `rta` schema of a real store.
+locally, `scripts/dev_postgres.py start` prints a URL) and names a server on this machine: the
+tests create and drop schemas, so they refuse to run against a remote database. Each module run
+uses its own throwaway schema, dropped at the end, so the tests never touch the `rta` schema of a
+real store.
 """
 
 from __future__ import annotations
@@ -18,10 +20,12 @@ from pathlib import Path
 import psycopg
 import pytest
 from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict
 
 from rta.cli import main
 from rta.config import Settings
 from rta.store import (
+    GATE_LIMIT_S,
     Entity,
     StoreError,
     account_windows,
@@ -34,6 +38,7 @@ from rta.store import (
     session,
     sightings,
     time_account_windows,
+    time_gate,
 )
 from rta.store import loader as loader_module
 from rta.store.loader import LABEL_FIELDS
@@ -41,18 +46,49 @@ from rta.store.queries import CREDENTIAL_CHANGES, TRANSFER_TYPES
 from tests.worlds import START, account, event, synthetic, write_world
 
 DB_URL = os.environ.get("RTA_TEST_DATABASE_URL")
-pytestmark = pytest.mark.skipif(
-    not DB_URL, reason="set RTA_TEST_DATABASE_URL to run the event store tests against PostgreSQL"
-)
+LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1"}
+
+
+def _is_local(url: str) -> bool:
+    try:
+        hosts = (conninfo_to_dict(url).get("host") or "").split(",")
+    except psycopg.ProgrammingError:
+        return False
+    return all(host in LOCAL_HOSTS or host.startswith("/") for host in hosts)
+
+
+pytestmark = [
+    pytest.mark.skipif(
+        not DB_URL, reason="set RTA_TEST_DATABASE_URL to run the event store tests against PostgreSQL"
+    ),
+    pytest.mark.skipif(
+        bool(DB_URL) and not _is_local(DB_URL or ""),
+        reason="RTA_TEST_DATABASE_URL must name a server on this machine (localhost or a socket)",
+    ),
+]
+
+
+def _settings(schema: str) -> Settings:
+    # model_validate reads no environment or files, so the developer's settings (an AMP target,
+    # say) never leak in; the target is named explicitly.
+    return Settings.model_validate(
+        {"RTA_DATABASE": "url", "RTA_DATABASE_URL": DB_URL, "RTA_DATABASE_SCHEMA": schema}
+    )
+
+
+def _drop_schema(settings: Settings) -> None:
+    # The same settings that created the schema drop it: never a different server or schema.
+    with session(settings) as conn:
+        conn.execute(
+            sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(settings.database_schema))
+        )
 
 
 @pytest.fixture(scope="module")
 def settings() -> Settings:
-    schema = f"rta_test_{secrets.token_hex(4)}"
-    # model_validate reads no environment or files, so the developer's settings never leak in.
-    yield Settings.model_validate({"RTA_DATABASE_URL": DB_URL, "RTA_DATABASE_SCHEMA": schema})
-    with psycopg.connect(DB_URL, autocommit=True) as conn:
-        conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(schema)))
+    settings = _settings(f"rta_test_{secrets.token_hex(4)}")
+    yield settings
+    _drop_schema(settings)
 
 
 @pytest.fixture
@@ -83,7 +119,7 @@ def _fresh_id(prefix: str) -> str:
 
 def test_migrate_is_idempotent_and_safe_in_parallel(settings: Settings) -> None:
     schema = f"rta_test_{secrets.token_hex(4)}"
-    parallel = Settings.model_validate({"RTA_DATABASE_URL": DB_URL, "RTA_DATABASE_SCHEMA": schema})
+    parallel = _settings(schema)
     applied: list[int] = []
     errors: list[BaseException] = []
 
@@ -106,8 +142,7 @@ def test_migrate_is_idempotent_and_safe_in_parallel(settings: Settings) -> None:
             assert migrate(c) == []
             assert schema_version(c) == 1
     finally:
-        with psycopg.connect(DB_URL, autocommit=True) as c:
-            c.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(schema)))
+        _drop_schema(parallel)
 
 
 def test_no_column_can_hold_ground_truth(conn: psycopg.Connection, settings: Settings) -> None:
@@ -119,13 +154,12 @@ def test_no_column_can_hold_ground_truth(conn: psycopg.Connection, settings: Set
         )
     }
     assert columns  # the query saw the store's tables
-    assert not columns & LABEL_FIELDS
+    # pattern_registry.confirmed_at records when a run confirmed a pattern; that is agent output.
+    assert not columns & (LABEL_FIELDS - {"confirmed_at"})
 
 
 def test_schema_version_of_an_empty_schema_is_zero() -> None:
-    empty = Settings.model_validate(
-        {"RTA_DATABASE_URL": DB_URL, "RTA_DATABASE_SCHEMA": "rta_test_never_created"}
-    )
+    empty = _settings("rta_test_never_created")
     with session(empty) as c:
         assert schema_version(c) == 0
 
@@ -270,12 +304,20 @@ def test_a_cut_off_never_changes_a_value(conn: psycopg.Connection, big_world) ->
     assert 0 < len(cut) < len(full)
 
 
-def test_the_window_query_meets_the_gate(conn: psycopg.Connection, big_world) -> None:
-    wid = _fresh_id("gate")
+def test_load_and_first_query_meet_the_gate(conn: psycopg.Connection, big_world) -> None:
+    before = conn.execute("SELECT count(*) FROM worlds").fetchone()[0]
+    gate = time_gate(conn, big_world)
+    assert gate.events == 2000
+    assert gate.passed, f"load {gate.load_seconds:.3f} s + first query {gate.query_seconds:.3f} s"
+    assert conn.execute("SELECT count(*) FROM worlds").fetchone()[0] == before  # cleaned up
+
+
+def test_repeated_window_queries_are_timed(conn: psycopg.Connection, big_world) -> None:
+    wid = _fresh_id("timing")
     load_world(conn, big_world, world_id=wid)
     timing = time_account_windows(conn, wid)
     assert timing.rows == 2000
-    assert timing.seconds < 1.0, f"window query took {timing.seconds:.3f} s"
+    assert timing.seconds < GATE_LIMIT_S
 
 
 # ----- entity sightings -----------------------------------------------------------------------
@@ -347,15 +389,19 @@ def _run_with_results(conn: psycopg.Connection, wid: str) -> str:
             "INSERT INTO runs (run_id, world_id, arm, meko_mode) VALUES (%s, %s, 'C', 'fake')", (run_id, wid)
         )
         conn.execute(
-            "INSERT INTO cases (run_id, case_id, account_id, trigger_event_id, opened_at) "
-            "VALUES (%s, 'case-1', 'C0001', 'ev-1', %s)",
-            (run_id, START),
+            "INSERT INTO cases (run_id, world_id, case_id, account_id, trigger_event_id, opened_at) "
+            "VALUES (%s, %s, 'case-1', 'C0001', 'ev-1', %s)",
+            (run_id, wid, START),
         )
-        conn.execute("INSERT INTO case_events VALUES (%s, 'case-1', 'ev-1')", (run_id,))
         conn.execute(
-            "INSERT INTO decisions (run_id, decision_id, event_id, case_id, decided_at, action, risk_score) "
-            "VALUES (%s, 'd-1', 'ev-1', 'case-1', %s, 'hold', 0.7)",
-            (run_id, START),
+            "INSERT INTO case_events (run_id, world_id, case_id, event_id) VALUES (%s, %s, 'case-1', 'ev-1')",
+            (run_id, wid),
+        )
+        conn.execute(
+            "INSERT INTO decisions "
+            "(run_id, world_id, decision_id, event_id, case_id, decided_at, action, risk_score) "
+            "VALUES (%s, %s, 'd-1', 'ev-1', 'case-1', %s, 'hold', 0.7)",
+            (run_id, wid, START),
         )
         conn.execute(
             "INSERT INTO pattern_registry (run_id, pattern_id, status, summary, source_case_id, created_at) "
@@ -403,6 +449,58 @@ def test_constraints_keep_results_consistent(
         conn.execute(statement, (run_id,))
 
 
+def _two_worlds(conn: psycopg.Connection, tmp_path: Path) -> tuple[str, str, str]:
+    """World A (accounts C0001, C0002; ev-1 by C0001) with a run, and world B with its own ev-9."""
+    a, b = _fresh_id("fk-a"), _fresh_id("fk-b")
+    events = [event("ev-1", 0, "C0001", "login", "login"), event("ev-2", 5, "C0002", "login", "login")]
+    load_world(
+        conn,
+        read_world(write_world(tmp_path / "a", [account("C0001"), account("C0002")], events)),
+        world_id=a,
+    )
+    other = [event("ev-9", 0, "C0001", "login", "login")]
+    load_world(conn, read_world(write_world(tmp_path / "b", [account("C0001")], other, seed=9)), world_id=b)
+    return a, b, _run_with_results(conn, a)
+
+
+@pytest.mark.parametrize(
+    ("statement", "why"),
+    [
+        (
+            "INSERT INTO cases (run_id, world_id, case_id, account_id, trigger_event_id, opened_at) "
+            "VALUES (%(run)s, %(a)s, 'case-2', 'C0002', 'ev-1', now())",
+            "the trigger event belongs to another account",
+        ),
+        (
+            "INSERT INTO cases (run_id, world_id, case_id, account_id, trigger_event_id, opened_at) "
+            "VALUES (%(run)s, %(a)s, 'case-2', 'C0001', 'ev-9', now())",
+            "the trigger event is in another world",
+        ),
+        (
+            "INSERT INTO cases (run_id, world_id, case_id, account_id, trigger_event_id, opened_at) "
+            "VALUES (%(run)s, %(b)s, 'case-2', 'C0001', 'ev-9', now())",
+            "the run replays another world",
+        ),
+        (
+            "INSERT INTO case_events (run_id, world_id, case_id, event_id) "
+            "VALUES (%(run)s, %(a)s, 'case-1', 'ev-9')",
+            "the case event is in another world",
+        ),
+        (
+            "INSERT INTO decisions (run_id, world_id, decision_id, event_id, case_id, decided_at, action, "
+            "risk_score) VALUES (%(run)s, %(b)s, 'd-2', 'ev-9', NULL, now(), 'allow', 0.1)",
+            "the decision is about an event of another world",
+        ),
+    ],
+)
+def test_results_cannot_point_into_another_world_or_account(
+    conn: psycopg.Connection, tmp_path: Path, statement: str, why: str
+) -> None:
+    a, b, run_id = _two_worlds(conn, tmp_path)
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        conn.execute(statement, {"run": run_id, "a": a, "b": b})
+
+
 # ----- command line ---------------------------------------------------------------------------
 
 
@@ -411,10 +509,13 @@ def test_command_line_round_trip(
 ) -> None:
     accounts, events = synthetic(300, accounts=20, seed=5)
     directory = write_world(tmp_path / "w", accounts, events, seed=5)
+    monkeypatch.setenv("RTA_DATABASE", "url")
     monkeypatch.setenv("RTA_DATABASE_URL", DB_URL)
     monkeypatch.setenv("RTA_DATABASE_SCHEMA", settings.database_schema)
+    monkeypatch.setenv("AMP_SSLMODE", "prefer")  # an old AMP entry must not affect the url target
     wid = _fresh_id("cli")
     assert main(["store", "migrate"]) == 0
+    assert main(["store", "bench", "--load", str(directory)]) == 0
     assert main(["store", "load", str(directory), "--world-id", wid]) == 0
     assert main(["store", "load", str(directory), "--world-id", wid]) == 0
     assert main(["store", "status"]) == 0
@@ -422,7 +523,8 @@ def test_command_line_round_trip(
     assert main(["store", "drop", wid]) == 0
     assert main(["store", "bench", wid]) == 2
     out = capsys.readouterr().out
-    assert "300 events loaded" in out
+    assert "300 events loaded in" in out
+    assert "first window query over 300 events" in out
     assert "already loaded (same files)" in out
     assert f"{wid}: seed 5" in out
     assert "pass" in out
@@ -431,7 +533,7 @@ def test_command_line_round_trip(
 
 
 def test_connect_reports_a_wrong_schema_name() -> None:
-    bad = Settings.model_validate({"RTA_DATABASE_URL": DB_URL})
+    bad = _settings("rta")
     with pytest.raises(StoreError, match="identifier"):
         connect(bad, schema="Robert'); DROP")
 
@@ -440,6 +542,7 @@ def test_query_errors_are_reported_by_category(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     schema = f"rta_test_{secrets.token_hex(4)}"  # never migrated: the events table is missing
+    monkeypatch.setenv("RTA_DATABASE", "url")
     monkeypatch.setenv("RTA_DATABASE_URL", DB_URL)
     monkeypatch.setenv("RTA_DATABASE_SCHEMA", schema)
     assert main(["store", "bench", "seed-0"]) == 2

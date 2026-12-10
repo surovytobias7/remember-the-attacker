@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -21,7 +22,7 @@ from typing import Any
 
 import psycopg
 
-from rta.store.db import StoreError, advisory_key, describe
+from rta.store.db import WORLD_ID, StoreError, advisory_key, describe
 
 DETECTOR_FILES = ("accounts.jsonl", "events.jsonl")
 ACCOUNT_FIELDS = frozenset(
@@ -54,7 +55,37 @@ ENVELOPE = (
 )
 EVENT_FIELDS = frozenset((*ENVELOPE, "payload"))
 CHANNELS = frozenset({"login", "device", "transaction", "support"})
-# Ground-truth fields of labels.jsonl and campaigns.json. None may appear in a payload.
+# The published payload of each channel (docs/world.md): exactly these fields, with these types.
+# Anything else is refused, so a ground-truth field cannot reach the store under any name or at
+# any depth. Types: str, int, num (int or float), bool, strs (list of strings); "?" allows null.
+PAYLOADS: dict[str, dict[str, str]] = {
+    "login": {
+        "result": "str",
+        "auth_method": "str",
+        "mfa_prompts_count": "int",
+        "failed_attempts_last_hour": "int",
+        "rtt_ms": "int",
+    },
+    "device": {"action": "str", "old_value_hash": "str?", "new_value_hash": "str?", "initiated_via": "str"},
+    "transaction": {
+        "type": "str",
+        "amount_eur": "num?",
+        "payee_id": "str?",
+        "payee_is_new": "bool",
+        "merchant_category": "str?",
+        "country": "str",
+    },
+    "support": {
+        "medium": "str",
+        "intent": "str",
+        "kba_passed": "bool?",
+        "caller_number_hash": "str?",
+        "agent_id": "str",
+        "transcript": "strs",
+    },
+}
+# Ground-truth fields of labels.jsonl and campaigns.json. No table has a column for one (a test
+# checks the schema); the payload whitelist above keeps them out of the JSONB.
 LABEL_FIELDS = frozenset(
     {
         "is_attack",
@@ -67,10 +98,16 @@ LABEL_FIELDS = frozenset(
         "benign_lookalike_type",
         "crew",
         "victim",
+        "victim_account_id",
         "label",
+        "analyst_confirmed",
+        "confirmed_at",
+        "completion",
+        "indicators",
+        "reused_indicators",
+        "attacker_factors",
     }
 )
-WORLD_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 
@@ -105,16 +142,22 @@ def _bad(directory: Path, why: str) -> StoreError:
     return StoreError(f"{directory}: {why}")
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _rows(directory: Path, name: str) -> list[dict[str, Any]]:
-    rows = []
+def _read_checked(directory: Path, name: str, digest: str) -> str:
+    """The file's text, read once: the bytes that match the manifest digest are the bytes parsed."""
+    path = directory / name
+    if not path.is_file():
+        raise _bad(directory, f"{name} is missing")
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise _bad(directory, f"{name} does not match the SHA-256 in manifest.json")
     try:
-        text = (directory / name).read_text(encoding="utf-8")
+        return data.decode("utf-8")
     except UnicodeDecodeError:
         raise _bad(directory, f"{name} is not UTF-8 text") from None
+
+
+def _rows(directory: Path, name: str, text: str) -> list[dict[str, Any]]:
+    rows = []
     # Split on newlines only: str.splitlines() would also split inside a JSON string that holds
     # a raw U+2028 or a form feed.
     for number, line in enumerate(text.removesuffix("\n").split("\n") if text else [], start=1):
@@ -137,14 +180,45 @@ def _parse_ts(value: Any) -> datetime | None:
         return None
 
 
+def _fields(where: str, row: dict[str, Any], expected: frozenset[str] | set[str]) -> str | None:
+    """Why ``row`` does not have exactly ``expected``. Unexpected field names are input and could
+    hold anything, so only their number is reported."""
+    extra, missing = set(row) - set(expected), sorted(set(expected) - set(row))
+    if not extra and not missing:
+        return None
+    parts = [f"{len(extra)} unexpected field(s)"] if extra else []
+    parts += [f"missing {', '.join(missing)}"] if missing else []
+    return f"{where}: {'; '.join(parts)}"
+
+
+def _type_ok(value: Any, kind: str) -> bool:
+    if kind.endswith("?"):
+        if value is None:
+            return True
+        kind = kind[:-1]
+    if kind == "str":
+        return isinstance(value, str)
+    if kind == "bool":
+        return isinstance(value, bool)
+    if kind == "int":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if kind == "num":
+        return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+    if kind == "strs":
+        return isinstance(value, list) and all(isinstance(item, str) for item in value)
+    raise ValueError(kind)
+
+
 def _check_account(directory: Path, number: int, row: dict[str, Any]) -> None:
     where = f"accounts.jsonl line {number}"
-    if set(row) != ACCOUNT_FIELDS:
-        extra, missing = sorted(set(row) - ACCOUNT_FIELDS), sorted(ACCOUNT_FIELDS - set(row))
-        raise _bad(directory, f"{where} has unexpected fields {extra} or lacks {missing}")
+    if why := _fields(where, row, ACCOUNT_FIELDS):
+        raise _bad(directory, why)
     for name in ("account_id", "home_country", "home_city", "mfa_method"):
         if not isinstance(row[name], str) or not row[name]:
             raise _bad(directory, f"{where}: {name} must be a non-empty string")
+    for name in ("registered_phone_hash", "email_hash"):
+        if not _type_ok(row[name], "str?"):
+            raise _bad(directory, f"{where}: {name} must be a string or null")
     for name in ("known_devices", "payees"):
         values = row[name]
         if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
@@ -153,18 +227,17 @@ def _check_account(directory: Path, number: int, row: dict[str, Any]) -> None:
 
 def _check_event(directory: Path, number: int, row: dict[str, Any], accounts: set[str]) -> None:
     where = f"events.jsonl line {number}"
-    if set(row) != EVENT_FIELDS:
-        extra, missing = sorted(set(row) - EVENT_FIELDS), sorted(EVENT_FIELDS - set(row))
-        raise _bad(directory, f"{where} has unexpected fields {extra} or lacks {missing}")
+    if why := _fields(where, row, EVENT_FIELDS):
+        raise _bad(directory, why)
     for name in ("event_id", "event_type", "account_id"):
         if not isinstance(row[name], str) or not row[name]:
             raise _bad(directory, f"{where}: {name} must be a non-empty string")
-    if row["channel"] not in CHANNELS:
+    if not isinstance(row["channel"], str) or row["channel"] not in CHANNELS:
         raise _bad(directory, f"{where}: unknown channel")
     if _parse_ts(row["ts"]) is None:
         raise _bad(directory, f"{where}: ts must be an ISO 8601 UTC time like 2026-11-02T00:08:03Z")
     if row["account_id"] not in accounts:
-        raise _bad(directory, f"{where}: account {row['account_id']} is not in accounts.jsonl")
+        raise _bad(directory, f"{where}: account_id is not in accounts.jsonl")
     if row["asn"] is not None and (not isinstance(row["asn"], int) or isinstance(row["asn"], bool)):
         raise _bad(directory, f"{where}: asn must be an integer or null")
     for name in ENVELOPE:
@@ -173,9 +246,12 @@ def _check_event(directory: Path, number: int, row: dict[str, Any], accounts: se
     payload = row["payload"]
     if not isinstance(payload, dict):
         raise _bad(directory, f"{where}: payload must be an object")
-    leaked = sorted(LABEL_FIELDS & set(payload))
-    if leaked:
-        raise _bad(directory, f"{where}: payload carries ground-truth fields {leaked}; refusing to load")
+    schema = PAYLOADS[row["channel"]]
+    if why := _fields(f"{where} ({row['channel']} payload)", payload, set(schema)):
+        raise _bad(directory, f"{why}; refusing to load")
+    for name, kind in schema.items():
+        if not _type_ok(payload[name], kind):
+            raise _bad(directory, f"{where}: payload field {name} must be {kind}")
 
 
 def read_world(directory: Path) -> WorldFiles:
@@ -199,20 +275,14 @@ def read_world(directory: Path) -> WorldFiles:
         raise _bad(directory, "manifest.json has an invalid seed or generator_version")
     if start is None or not isinstance(days, int) or isinstance(days, bool) or days <= 0:
         raise _bad(directory, "manifest.json has an invalid start or days")
-    for name in DETECTOR_FILES:
-        path = directory / name
-        if not path.is_file():
-            raise _bad(directory, f"{name} is missing")
-        if _sha256(path) != digests[name]:
-            raise _bad(directory, f"{name} does not match the SHA-256 in manifest.json")
-
-    accounts = _rows(directory, "accounts.jsonl")
+    texts = {name: _read_checked(directory, name, digests[name]) for name in DETECTOR_FILES}
+    accounts = _rows(directory, "accounts.jsonl", texts["accounts.jsonl"])
     for number, row in enumerate(accounts, start=1):
         _check_account(directory, number, row)
     ids = [row["account_id"] for row in accounts]
     if len(set(ids)) != len(ids):
         raise _bad(directory, "accounts.jsonl repeats an account_id")
-    events = _rows(directory, "events.jsonl")
+    events = _rows(directory, "events.jsonl", texts["events.jsonl"])
     known = set(ids)
     for number, row in enumerate(events, start=1):
         _check_event(directory, number, row, known)

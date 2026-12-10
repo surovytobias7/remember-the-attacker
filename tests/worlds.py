@@ -76,6 +76,40 @@ def account(account_id: str, *, devices: list[str] | None = None, payees: list[s
     }
 
 
+# A complete payload per channel (the published shape); tests override single fields.
+DEFAULT_PAYLOADS: dict[str, dict[str, Any]] = {
+    "login": {
+        "result": "success",
+        "auth_method": "password+sms",
+        "mfa_prompts_count": 0,
+        "failed_attempts_last_hour": 0,
+        "rtt_ms": 80,
+    },
+    "device": {
+        "action": "session_seen",
+        "old_value_hash": None,
+        "new_value_hash": None,
+        "initiated_via": "app",
+    },
+    "transaction": {
+        "type": "card_purchase",
+        "amount_eur": None,
+        "payee_id": None,
+        "payee_is_new": False,
+        "merchant_category": None,
+        "country": "AT",
+    },
+    "support": {
+        "medium": "phone",
+        "intent": "general",
+        "kba_passed": True,
+        "caller_number_hash": None,
+        "agent_id": "agent-01",
+        "transcript": [],
+    },
+}
+
+
 def event(
     event_id: str,
     minutes: int,
@@ -100,7 +134,8 @@ def event(
         "geo_city": "Vienna",
         "ua_family": None,
         "os": None,
-        "payload": payload if payload is not None else {},
+        # Unknown channels get the payload as given, so tests can build invalid rows.
+        "payload": {**DEFAULT_PAYLOADS.get(channel, {}), **(payload or {})},
     }
     row.update(envelope)
     return row

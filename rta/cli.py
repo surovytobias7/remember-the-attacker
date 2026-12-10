@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -12,9 +13,6 @@ from pydantic import ValidationError
 
 from rta import __version__
 from rta.config import DEFAULT_MCP_URL, DatabaseTarget, Settings, env_files, load_settings, secrets_file
-
-# The store's test gate: the full window query over a 2,000-event world in under a second.
-BENCH_LIMIT_S = 1.0
 
 
 def _url_summary(url: str) -> str:
@@ -33,6 +31,9 @@ def _settings() -> Settings | None:
     except ValidationError as exc:
         # Report only the setting names; values never appear (see Settings.model_config).
         names = sorted({str(err["loc"][0]) for err in exc.errors() if err.get("loc")})
+        # Errors without a location come from cross-field checks, whose messages name settings
+        # only; pydantic leaves the input out (hide_input_in_errors).
+        names += [str(err["msg"]).removeprefix("Value error, ") for err in exc.errors() if not err.get("loc")]
         print(f"Invalid settings: {', '.join(names) if names else 'see the settings files'}")
     except (OSError, UnicodeDecodeError):
         files = ", ".join(str(path) for path in env_files() if path.exists())
@@ -84,15 +85,36 @@ def _store(args: argparse.Namespace) -> int:
     settings = _settings()
     if settings is None:
         return 2
+    world_id = getattr(args, "world_id", None)
+    if args.store_command == "bench" and (world_id is None) == (args.load is None):
+        print("Give either a loaded world id or --load DIRECTORY.")
+        return 2
+    if world_id is not None and not store.WORLD_ID.match(world_id):
+        # Checked before connecting, and never echoed: a mistyped argument could be a URL.
+        print("A world id may use letters, digits, '.', '_' and '-' (at most 64 characters).")
+        return 2
     try:
         if args.store_command == "load":
             world = store.read_world(Path(args.directory))  # checked before any connection
             with store.session(settings) as conn:
                 store.migrate(conn)
+                started = time.perf_counter()
                 report = store.load_world(conn, world, world_id=args.world_id, replace=args.replace)
-            state = "loaded" if report.loaded else "already loaded (same files)"
+                seconds = time.perf_counter() - started
+            state = f"loaded in {seconds * 1000:.0f} ms" if report.loaded else "already loaded (same files)"
             print(f"World {report.world_id}: {report.accounts} accounts, {report.events} events {state}.")
             return 0
+        if args.store_command == "bench" and args.load is not None:
+            world = store.read_world(Path(args.load))
+            with store.session(settings) as conn:
+                store.migrate(conn)
+                gate = store.time_gate(conn, world)
+            print(
+                f"Load {gate.load_seconds * 1000:.0f} ms + first window query over {gate.events} events "
+                f"{gate.query_seconds * 1000:.0f} ms = {gate.seconds * 1000:.0f} ms "
+                f"(gate {store.GATE_LIMIT_S * 1000:.0f} ms: {'pass' if gate.passed else 'FAIL'})."
+            )
+            return 0 if gate.passed else 1
         with store.session(settings) as conn:
             if args.store_command == "migrate":
                 applied = store.migrate(conn)
@@ -106,12 +128,9 @@ def _store(args: argparse.Namespace) -> int:
                 if timing.rows == 0:
                     print(f"World {args.world_id} is not loaded.")
                     return 2
-                ok = timing.seconds < BENCH_LIMIT_S
-                print(
-                    f"Window query over {timing.rows} events: {timing.seconds * 1000:.0f} ms "
-                    f"(gate {BENCH_LIMIT_S * 1000:.0f} ms: {'pass' if ok else 'FAIL'})."
-                )
-                return 0 if ok else 1
+                # Query only, best of three; `--load` times the whole gate.
+                print(f"Window query over {timing.rows} events: {timing.seconds * 1000:.0f} ms (best of 3).")
+                return 0
             if args.store_command == "drop":
                 gone = store.delete_world(conn, args.world_id)
                 print(f"World {args.world_id} {'deleted' if gone else 'was not loaded'}.")
@@ -163,8 +182,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     load.add_argument("directory", help="a directory written by `rta world generate`")
     load.add_argument("--world-id", help="id to store it under (default: seed-<seed>)")
     load.add_argument("--replace", action="store_true", help="reload a world id that holds other files")
-    bench = store_commands.add_parser("bench", help="time the window query over a loaded world")
-    bench.add_argument("world_id")
+    bench = store_commands.add_parser(
+        "bench", help="time the window query over a loaded world, or the whole gate with --load"
+    )
+    bench.add_argument("world_id", nargs="?", help="a loaded world: time its window query")
+    bench.add_argument(
+        "--load",
+        metavar="DIRECTORY",
+        help="load this world under a temporary id, time load plus first query, then delete it",
+    )
     drop = store_commands.add_parser("drop", help="delete a world and every run derived from it")
     drop.add_argument("world_id")
     args = parser.parse_args(argv)

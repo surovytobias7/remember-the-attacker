@@ -33,15 +33,22 @@ the applied migrations ([`rta/store/migrations/`](../rta/store/migrations/)).
 
 Deleting a world deletes everything derived from it. Constraints keep results consistent: a
 closed case has a closing time, a revoked pattern a revocation time, and only a step-up names a
-step-up method. Times in events and results are world (simulated) time.
+step-up method. Cases, case events and decisions carry their run's `world_id`, and foreign keys
+tie every event they name to an event of that world; a case's trigger event must also belong to
+the case's account. Times in events and results are world (simulated) time.
 
 ## Ground truth stays out
 
 `labels.jsonl` and `campaigns.json` are never opened. The loader checks every row against the
-published shape before it connects: an unknown envelope field or a ground-truth field in a
-payload (`is_attack`, `campaign_id`, `playbook`, ...) is refused, and no table has a column for
-one. Both data files must match the SHA-256 digests in `manifest.json`, so a world in the store
-is exactly the world the generator wrote. A world loads in one transaction: all of it or none.
+published shape before it connects. The envelope and each channel's payload must have exactly
+the published fields with the published types (`PAYLOADS` in
+[`rta/store/loader.py`](../rta/store/loader.py)), so a ground-truth field (`is_attack`,
+`campaign_id`, `analyst_confirmed`, ...), a nested object or a stray field is refused wherever it
+appears, and no table has a column for one. Error messages count unexpected fields instead of
+naming them and never repeat an input value. Each data file is read once: the bytes that are
+hashed are the bytes that are parsed, and both must match the SHA-256 digests in
+`manifest.json`, so a world in the store is exactly the world the generator wrote. A world loads
+in one transaction: all of it or none.
 
 ## Features without look-ahead
 
@@ -63,16 +70,25 @@ is exactly the world the generator wrote. A world loads in one transaction: all 
 uv run rta store migrate                     # create the schema or bring it up to date
 uv run rta store load out/seed-0             # load a world (accounts and events only)
 uv run rta store status                      # schema version and loaded worlds
-uv run rta store bench seed-0                # time the window query (gate: under 1 s)
+uv run rta store bench --load out/seed-0     # the gate: load plus first window query under 1 s
+uv run rta store bench seed-0                # window query over a loaded world (best of 3)
 uv run rta store drop seed-0                 # delete a world and its runs
 ```
 
+`bench --load` loads the directory under a temporary id, times the load and the first window
+query in one span, and deletes it again; worlds already in the store are not touched.
 `load` keeps a world under `seed-<seed>` unless `--world-id` says otherwise. Loading the same
 files again does nothing. Loading different files under an existing id needs `--replace`.
 
 Errors are reported by category only ("could not connect", "authentication failed", an SQL
 state). A driver message can name the host or the client address, and a URL can carry a
-password, so none of them is printed.
+password, so none of them is printed, and the driver's own log messages are silenced. A world id
+is checked before connecting and never repeated, since a mistyped argument could be a URL.
+
+`RTA_DATABASE` picks the target: `url` (default, `RTA_DATABASE_URL`) or `amp` (`AMP_ADDRESS`,
+`AMP_PASSWORD`, `AMP_SSLMODE` = `require`, `verify-ca` or `verify-full`). The AMP entries are
+only checked when `RTA_DATABASE=amp`, so an older entry in the secrets file does not block local
+work.
 
 ## Local PostgreSQL
 
@@ -89,18 +105,25 @@ install: use it on a single-user machine and for synthetic data only. `stop` sto
 ## Tests and the gate
 
 `tests/test_store.py` needs no database (settings, file checks, migrations, error messages).
-`tests/test_store_db.py` runs when `RTA_TEST_DATABASE_URL` is set, each time in a throwaway
-schema that it drops afterwards. CI runs both against a `postgres:16` container and fails if
-any database test was skipped.
+`tests/test_store_db.py` runs when `RTA_TEST_DATABASE_URL` is set and names a server on this
+machine (`localhost`, a loopback address or a socket; the tests create and drop schemas, so they
+skip a remote URL), each time in a throwaway schema that the same settings drop afterwards. CI
+runs both against a `postgres:16` container and fails if any database test was skipped.
 
-Gate of build sub-problem 3: load 2,000 events and run a window query in under a second.
+Gate of build sub-problem 3: load 2,000 events and run the first window query in under a
+second, timed in one span (`rta store bench --load` and `test_load_and_first_query_meet_the_gate`).
+Three runs each:
 
-| Where | Events | Load (COPY) | Window query |
-|---|---|---|---|
-| Local PostgreSQL 16.2 (pgserver, Windows) | 2,000 synthetic | 60-64 ms | 16-18 ms |
-| Local PostgreSQL 16.2 (pgserver, Windows) | 1,940 (generator seed 0) | 73-112 ms | 16-30 ms |
-| CI `postgres:16` (GitHub Actions, Ubuntu) | 2,000 synthetic | not timed | 13 ms (first CI run) |
-| Meko AMP | not measured yet | | |
+| Where | Events | Load (COPY) | First window query | Total |
+|---|---|---|---|---|
+| Local PostgreSQL 16.2 (pgserver, Windows laptop) | 2,000 synthetic | 253-310 ms | 62-70 ms | 324-372 ms |
+| Local PostgreSQL 16.2 (pgserver, Windows laptop) | 1,952 (generator seed 0) | 416-589 ms | 69-162 ms | 485-700 ms |
+| CI `postgres:16` (GitHub Actions, Ubuntu) | 2,000 synthetic | see the `store` job log | | |
+| Meko AMP | not measured yet | | | |
+
+The local load times vary with the laptop's load: the same code measured 60-112 ms in an
+earlier session. The checks added for exact payloads and world-bound results cost about 15%
+in a side-by-side run.
 
 The AMP row is open because the AMP endpoint only accepts the address it was created for, and
 that address changed. `spikes/meko/test_10_amp.py --recreate-endpoint` moves the endpoint to
