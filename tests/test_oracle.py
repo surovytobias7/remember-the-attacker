@@ -11,6 +11,7 @@ from rta.world.oracle import (
     WEIGHTS,
     ArmResult,
     SeedReport,
+    calibration_false_positives,
     check_seed,
     epoch_seconds,
     evaluate,
@@ -352,13 +353,30 @@ def test_calibration_never_looks_past_wave_2() -> None:
     assert check_seed(noisy, 0.05).threshold == before
 
 
+@pytest.mark.parametrize("budget", [0.05, 0.15])
+def test_calibration_ignores_whom_later_campaigns_target(budget: float) -> None:
+    """Moving a wave-2 campaign to another victim changes nothing before wave 2, so the threshold
+    must not move: the calibration cohort may not depend on future labels."""
+    prepared = prepare(generate(0))
+    before = check_seed(prepared, budget).threshold
+    victims = {c["victim_account_id"] for c in prepared.world.campaigns}
+    others = [a["account_id"] for a in prepared.world.accounts if a["account_id"] not in victims]
+    later = [c for c in prepared.world.campaigns if c["wave"] >= 2]
+    for campaign, account_id in zip(later, others[:: len(others) // len(later)], strict=False):
+        campaigns = [
+            {**c, "victim_account_id": account_id} if c is campaign else c for c in prepared.world.campaigns
+        ]
+        moved = replace(prepared, world=replace(prepared.world, campaigns=campaigns))
+        assert check_seed(moved, budget).threshold == before
+
+
 def test_threshold_respects_the_scaled_budget_on_the_calibration_slice() -> None:
     prepared = prepare(generate(0))
     report = check_seed(prepared, 0.05)
-    slice_result = evaluate(
-        prepared.world, [s >= report.threshold for s in prepared.scores], until=prepared.calibration_end
+    flagged, cohort = calibration_false_positives(
+        prepared.world, [s >= report.threshold for s in prepared.scores], prepared.calibration_end
     )
-    assert slice_result.fp_customers <= 0.05 * prepared.calibration_share * slice_result.cohort
+    assert flagged <= 0.05 * prepared.calibration_share * cohort
     # The oracle only adds flags, so it never catches fewer campaigns.
     for wave in (1, 2, 3):
         assert report.oracle.caught_before(prepared.world, wave) >= report.rules.caught_before(

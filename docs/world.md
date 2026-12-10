@@ -57,18 +57,26 @@ money moves.
   hops, new devices, genuine contact changes and browser fingerprint drift.
 - Family members share a laptop, colleagues share an office NAT address, some customers use
   VPNs or run their own VPN on a rented server, and some raise their transfer limit.
+- Genuine customers add new payees in ordinary sessions and usually pay them straight away. With
+  the look-alike episodes, seeds 0 and 1 have 58 and 76 genuine new payees against 16 attack
+  payees each.
 - Support notes for benign and attack contacts come from one pool. A crew reuses a favourite
   script, which is a weak signal because benign callers draw from the same pool.
 - Benign customers also log in from hosting providers, use Chrome on Linux, change their email
-  in the app, enrol a phone through support, raise their limit to €15,000 and add a payee after
-  their browser fingerprint changes. The look-alike episodes guarantee each of these shapes
-  rather than leaving them to chance.
+  in the app, enrol a phone through support, raise their limit to €15,000, add a payee after
+  their browser fingerprint changes, resume sessions on devices added during the month, and
+  sometimes retry a push approval five times before it goes through. The look-alike episodes
+  guarantee each of these shapes rather than leaving them to chance.
 - A test (`test_no_event_shape_reveals_the_label`) checks, pooled over seeds 0 and 1, that every
-  shape an attack event has also occurs in benign traffic: single fields, and the joints of fields
-  a detector sees on one event (channel and network type, authentication method with result and
-  whether the device is known, support medium with intent and caller number, the limit amount,
-  and whether the session's fingerprint changed). The only exception is the bot user agent of
-  the stuffing bots: real bots give themselves away like this too.
+  shape an attack event has also occurs in benign traffic: every categorical payload field, and
+  the joints of fields a detector sees on one event (channel and network type, authentication
+  method with result and whether the device was known on day 0 or since, support medium with
+  intent and caller number, the limit amount, and whether the session's fingerprint changed).
+  Identifiers, hashes, free text and amounts are left out. There are two exceptions:
+  - the bot user agent of the stuffing bots: real bots give themselves away like this too;
+  - counts of push prompts and failed logins are one shape from five upwards. Genuine retries
+    reach five or six prompts, push bombing sends 5-15. A longer burst is how push bombing is
+    detected in practice, and the rules use five or more as a signal.
 - Events follow their causes: nothing is moved or clamped to fit the 30 days, so a payee always
   comes before the transfer to it.
 
@@ -96,41 +104,47 @@ what a detector achieves.
   false positive is a cohort customer with at least one flagged event. Flags on the ordinary
   activity of victims are reported separately.
 - **Threshold**: one for both arms, calibrated without looking ahead. It is the lowest at which
-  the rules flag at most the false-positive budget of the cohort during the days before wave 2,
-  with the budget scaled to the length of that slice.
+  the rules flag at most the false-positive budget during the days before wave 2, with the budget
+  scaled to the length of that slice. Calibration uses only what is known by then: customers
+  attacked before wave 2 are left out, and whom later campaigns target changes nothing.
 - **Gate**: the oracle must catch at least 40% more wave-2 campaigns before completion (at least
   one more), and on every seed *both* arms must stay within the budget over the whole 30 days.
   An oracle that buys catches with false alarms fails.
 
-Wave-2 campaigns caught before completion (world-v0, threshold calibrated at each budget):
+Wave-2 campaigns caught before completion (world-v0, threshold calibrated at each budget), and
+the share of the benign cohort the rules actually flag over the whole month at that setting. The
+oracle flags the same benign customers in every row.
 
-| False-positive budget | Seeds 0-1 (12 campaigns): rules → oracle | Seeds 100-119 (120 campaigns): rules → oracle |
-|---|---|---|
-| 1% | 0 → 8 | 25 → 104 |
-| 2% | 8 → 10 | 63 → 108 |
-| 4% | 8 → 10 | 90 → 111 |
-| 5% (default) | 8 → 10 | 90 → 111 |
-| 6% | 12 → 12 | 97 → 112 |
-| 8% | 12 → 12 | 100 → 113 |
-| 10% | 12 → 12 | 109 → 116 |
+| Calibration budget | Seeds 0-1 (12 campaigns): rules → oracle | actual FP | Seeds 100-119 (120 campaigns): rules → oracle | actual FP |
+|---|---|---|---|---|
+| 1% | 6 → 10 | 3.7% | 25 → 99 | 0.9% |
+| 2% | 10 → 11 | 4.5% | 67 → 108 | 2.9% |
+| 4% | 12 → 12 | 9.0% | 90 → 113 | 4.3% |
+| 5% (default) | 12 → 12 | 9.0% | 90 → 113 | 4.3% |
+| 6% | 12 → 12 | 13.8% | 96 → 115 | 6.0% |
+| 8% | 12 → 12 | 13.8% | 103 → 116 | 8.6% |
+| 10% | 12 → 12 | 13.8% | 110 → 116 | 10.6% |
 
 **The gate fails at the default budget of 5%, on both seed sets**, for two reasons:
 
-1. **Ceiling.** The rules already catch 8 of 12 wave-2 campaigns on seeds 0-1, so a 40% lift
-   needs all 12; the oracle catches 10. On seeds 100-119 the rules catch 90 of 120 and the oracle
-   111, short of the 126 needed. The campaigns the oracle misses are mostly repeat attackers whose
-   wave-1 campaign the analyst never confirmed, so there is nothing to remember yet.
-2. **Budget.** A threshold calibrated on the days before wave 2 does not always hold over the
-   whole world. At 5% (6 of 134 customers), seed 1 has 7 false positives and 6 of the 20
-   development seeds have 10-15. The oracle never adds a false positive in these runs: both arms
-   flag the same benign customers.
+1. **Budget.** The days before wave 2 have few false positives, so the threshold they give is
+   coarse, and it does not hold on every seed over the whole month. At 5% (6 of 134 customers),
+   seeds 0 and 1 have 14 and 10 false positives, and 8 of the 20 development seeds have 7-13.
+   Pooled over the development seeds the calibration roughly holds (4.3%). The oracle never adds
+   a false positive: both arms flag the same benign customers.
+2. **Ceiling.** On seeds 0-1 the rules catch all 12 wave-2 campaigns at that threshold, so the
+   oracle cannot add anything. On seeds 100-119 the rules catch 90 of 120 and the oracle 113,
+   short of the 126 a 40% lift needs. The oracle can only help with campaigns that reuse
+   infrastructure of a wave-1 campaign the analyst confirmed.
 
-What the numbers do show: at a 1% budget, where rules catch almost nothing early, the oracle
-catches most wave-2 campaigns (0 → 8, 25 → 104). On seeds 100-119, rules alone need a 12% budget
-to match what the oracle catches at 5%. Earlier versions of this world passed the gate, but
-partly through shortcuts that let a single event shape give away an attack. Those are fixed (see
-above), and the gate result is reported as it is. The headline metric for the reported seeds 2-6
-will be fixed before the tuning freeze and before those seeds are generated.
+What the numbers do show: on the 20 development seeds, at a strict setting the oracle catches
+four times as many wave-2 campaigns early (25 → 99 at 0.9% actual false positives). The rules
+need an 11% calibration budget, where they actually flag 11.9% of the benign cohort, to catch
+as many as the oracle does at 5% (4.3% actual). Remembering confirmed attackers catches the same
+attacks with about a third of the false alarms. Earlier versions of this world passed the gate,
+but partly through shortcuts that let a single event shape give away an attack. Those are fixed
+(see above), and the gate result is reported as it is. The headline metric for the reported
+seeds 2-6 will be fixed before the tuning freeze and before those seeds are generated.
 
 The oracle adds nothing on wave 3 (fresh infrastructure), as expected: exact recall cannot
 generalise. That gap is what behaviour-level recall in Meko is meant to close, and the wave-3

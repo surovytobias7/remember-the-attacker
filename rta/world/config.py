@@ -86,6 +86,7 @@ class Persona(_Strict):
     device_checks: float = Field(ge=0)
     card: float = Field(ge=0)
     transfers: float = Field(ge=0)
+    new_payees: float = Field(ge=0)
     support: float = Field(ge=0)
     active_hours: tuple[int, int]
     second_device: float = Field(ge=0, le=1)

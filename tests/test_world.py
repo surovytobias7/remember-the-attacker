@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
+from datetime import datetime, timedelta
 from functools import cache
 from pathlib import Path
 
@@ -21,8 +22,8 @@ SEEDS = (0, 1)
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "ecb67a328c27fb5b9b7aa650da32b6306ff41ceb4ce1ca9f90abc6d5722c95ae",
-    1: "abe709308c484509b457c11eee64490618ffdc8ae9cf802d0dc09bbefd90f002",
+    0: "b03ff7f9084c543185a580d650119a28edfdfc6055786db0c9ab4c44f1dc8d07",
+    1: "21dc6a731edc1096314806c396c7b9abf409960b57a4fd4e212dfcc93fc83fb9",
 }
 
 ENVELOPE = (
@@ -51,6 +52,21 @@ PAYLOAD_KEYS = {
 # Bots really do announce themselves; every other event shape an attack uses must also occur in
 # benign traffic, or a detector could learn the label from the shape alone.
 ALLOWED_ATTACK_ONLY = {("ua", "HeadlessChrome", "Linux")}
+# Payload fields that are identifiers, free text or continuous measurements, not categories.
+NOT_CATEGORICAL = {
+    "agent_id",
+    "amount_eur",
+    "caller_number_hash",
+    "new_value_hash",
+    "old_value_hash",
+    "payee_id",
+    "rtt_ms",
+    "transcript",
+}
+# Counts above the cap are one shape. A push burst longer than genuine retries reach (push
+# bombing sends 5-15 prompts) is how banks detect push bombing, and the rules use it too.
+COUNTS = {"mfa_prompts_count", "failed_attempts_last_hour"}
+COUNT_CAP = 5
 
 
 @cache
@@ -149,7 +165,8 @@ def _ua_class(ua: str | None) -> str | None:
 
 def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
     """Per event: single fields and the joint fields a detector can see on that one event, plus
-    whether the session's fingerprint changed since it was opened."""
+    whether the device was known on day 0 or since, and whether the session's fingerprint changed
+    since it was opened. Counts are capped at ``COUNT_CAP``: five or more is one shape."""
     accounts = {a["account_id"]: a for a in w.accounts}
     seen: dict[str, set[str]] = {}
     session_fp: dict[str, str] = {}
@@ -162,6 +179,7 @@ def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
         changed = None
         if event["session_id"] is not None and event["device_fp"] is not None:
             changed = session_fp.setdefault(event["session_id"], event["device_fp"]) != event["device_fp"]
+        day0 = event["device_fp"] in a["known_devices"]
         caller = p.get("caller_number_hash")
         ua = _ua_class(event["ua_family"])
         shapes: list[tuple[object, ...]] = [
@@ -169,7 +187,7 @@ def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
             ("ua", event["ua_family"], event["os"]),
             ("network", event["channel"], event["event_type"], event["asn_type"], ua),
             ("device", event["event_type"], p.get("initiated_via"), event["asn_type"], ua),
-            ("auth", p.get("auth_method"), p.get("result"), event["asn_type"], known),
+            ("auth", p.get("auth_method"), p.get("result"), event["asn_type"], known, day0),
             (
                 "support",
                 p.get("medium"),
@@ -179,6 +197,11 @@ def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
             ),
             ("limit", p.get("amount_eur") if event["event_type"] == "limit_change" else None),
             ("session", event["channel"], event["event_type"], event["session_id"] is not None, changed),
+        ]
+        shapes += [
+            ("field", event["event_type"], key, min(value, COUNT_CAP) if key in COUNTS else value)
+            for key, value in p.items()
+            if key not in NOT_CATEGORICAL
         ]
         if event["event_type"] == "new_device_seen":
             seen.setdefault(a["account_id"], set()).add(event["device_fp"])
@@ -212,6 +235,16 @@ def test_sim_swap_completes_when_no_recovery_channel_is_left(seed: int) -> None:
         completion = events[campaign["completion"]["event_id"]]
         assert campaign["completion"]["kind"] == "lockout"
         assert completion["event_type"] == "email_change"
+
+
+@pytest.mark.parametrize("seed", [*SEEDS, 115])  # 115: a development seed whose stuffing once started early
+def test_no_attack_during_the_warm_up(seed: int) -> None:
+    config = load_config()
+    warm_up_end = config.world.start + timedelta(days=config.world.warmup_days)
+    first = next(
+        e["ts"] for e, label in zip(world(seed).events, world(seed).labels, strict=True) if label["is_attack"]
+    )
+    assert datetime.fromisoformat(first.replace("Z", "+00:00")) >= warm_up_end
 
 
 @pytest.mark.parametrize("seed", SEEDS)

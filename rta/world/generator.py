@@ -522,6 +522,27 @@ def build_benign(b: Builder) -> None:
                 session=s,
             )
 
+        # Genuine new payees: a landlord, a friend, a new supplier. Most are paid straight away.
+        for _ in range(binomial(rng, p.new_payees * scale)):
+            if not active:
+                break
+            s = rng.choice(active)
+            t = s.t + rng.randrange(MINUTE, 15 * MINUTE)
+            payee = b.ids.new("py")
+            b.transaction(
+                t, customer, "payee_add", amount_eur=None, payee_id=payee, payee_is_new=True, session=s
+            )
+            if rng.random() < 0.7:
+                b.transaction(
+                    t + rng.randrange(MINUTE, 20 * MINUTE),
+                    customer,
+                    "instant_transfer" if rng.random() < 0.4 else "sepa_transfer",
+                    amount_eur=amount(rng, p.transfer_eur),
+                    payee_id=payee,
+                    session=s,
+                )
+            customer.payees.append(payee)
+
         # A few customers raise their transfer limit (attackers do it too, before cashing out).
         if active and rng.random() < 0.15:
             s = rng.choice(active)
@@ -629,6 +650,15 @@ def _session_login(
     place = kw.pop("place", None) or b.session_place(rng, c, device, t)
     session, _ = b.login(rng, c, t, device, place, lookalike=name, **kw)
     return session
+
+
+def _later_resume(b: Builder, rng: random.Random, c: Customer, session: Session, name: str) -> None:
+    """The customer comes back to a session opened on a device added during the world, so a
+    resumed session on a device the bank did not know on day 0 is not an attack by itself."""
+    t = session.t + rng.randrange(HOUR, 3 * DAY)
+    if t < b.end:
+        place = b.session_place(rng, c, session.device, t)
+        b.login(rng, c, t, session.device, place, auth="session_cookie", session=session, lookalike=name)
 
 
 def _later_payee(b: Builder, rng: random.Random, c: Customer, t: int, device: Device, name: str) -> None:
@@ -844,13 +874,22 @@ def _push_retry(b: Builder, rng: random.Random, c: Customer, day: int, index: in
     device = new_device(rng, b.ids, mobile=rng.random() < 0.5) if fresh else rng.choice(c.devices)
     t = b.active_time(rng, c, day)
     place = c.home if index == 0 else b.session_place(rng, c, device, t)
-    denied = rng.randint(1, 2)
+    # Usually one or two missed approvals; when notifications arrive late, the customer keeps
+    # retrying. The first episode is such a run, long enough to look like a short push burst.
+    if index == 0:
+        denied = 5
+    elif rng.random() < 0.3:
+        denied = rng.randint(3, 5)
+    else:
+        denied = rng.randint(1, 2)
     for i in range(denied):
         b.login(
             rng, c, t, device, place, result="fail_mfa", auth="password+push", prompts=i + 1, lookalike=name
         )
         t += rng.randrange(15, 60)
-    b.login(rng, c, t, device, place, auth="password+push", prompts=denied + 1, lookalike=name)
+    session, _ = b.login(rng, c, t, device, place, auth="password+push", prompts=denied + 1, lookalike=name)
+    if fresh and rng.random() < 0.4:
+        _later_resume(b, rng, c, session, name)
     if fresh:
         via = "app" if device.mobile else "web"
         b.device_event(
@@ -880,11 +919,15 @@ def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int, index
     t = b.active_time(rng, c, day)
     place = c.hosting_vpn or (c.home if index == 2 else b.session_place(rng, c, device, t))
     via = "app" if device.mobile else "web"
-    b.login(rng, c, t, device, place, auth=mfa_auth(c.mfa), lookalike=name)
+    session, _ = b.login(rng, c, t, device, place, auth=mfa_auth(c.mfa), lookalike=name)
     b.device_event(
         t + rng.randrange(5, 60), c, "new_device_seen", via=via, device=device, place=place, lookalike=name
     )
     c.devices.append(device)
+    # The first two upgrades belong to self-hosted VPN users: the session opens on a hosting
+    # address and is resumed later from elsewhere, as a relayed phishing session would be.
+    if index < 2 or rng.random() < 0.5:
+        _later_resume(b, rng, c, session, name)
     if rng.random() < 0.3:
         t = t + rng.randrange(1 * DAY, 3 * DAY)
         _session_login(b, rng, c, t, device, name, place=place)

@@ -52,7 +52,8 @@ corporate_login_share = 0.6
 # Share of student laptop logins from the university network.
 university_login_share = 0.4
 
-# Personas: share of customers and their monthly activity (means over 30 days).
+# Personas: share of customers and their monthly activity (means over 30 days). new_payees: genuine
+# new payees, each added in an ordinary session and usually paid straight away.
 [personas.commuter]
 share = 0.30
 logins = 2.6
@@ -60,6 +61,7 @@ resumes = 1.2
 device_checks = 1.0
 card = 2.4
 transfers = 1.1
+new_payees = 0.30
 support = 0.45
 active_hours = [6, 22]
 second_device = 0.6
@@ -74,6 +76,7 @@ resumes = 1.4
 device_checks = 1.2
 card = 3.4
 transfers = 1.2
+new_payees = 0.35
 support = 0.6
 active_hours = [5, 23]
 second_device = 0.8
@@ -88,6 +91,7 @@ resumes = 1.6
 device_checks = 1.0
 card = 2.6
 transfers = 0.8
+new_payees = 0.40
 support = 0.35
 active_hours = [9, 24]
 second_device = 0.7
@@ -102,6 +106,7 @@ resumes = 1.2
 device_checks = 1.2
 card = 2.2
 transfers = 2.6
+new_payees = 0.80
 support = 0.8
 active_hours = [6, 21]
 second_device = 0.9
@@ -116,6 +121,7 @@ resumes = 0.6
 device_checks = 0.6
 card = 1.8
 transfers = 0.9
+new_payees = 0.10
 support = 1.0
 active_hours = [8, 19]
 second_device = 0.2
@@ -130,6 +136,7 @@ resumes = 1.6
 device_checks = 1.0
 card = 2.4
 transfers = 1.4
+new_payees = 0.50
 support = 0.5
 active_hours = [7, 24]
 second_device = 0.4
@@ -145,6 +152,7 @@ resumes = 1.0
 device_checks = 0.8
 card = 2.6
 transfers = 1.0
+new_payees = 0.30
 support = 0.5
 active_hours = [7, 22]
 second_device = 1.0

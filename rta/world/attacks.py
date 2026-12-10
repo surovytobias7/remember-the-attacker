@@ -535,9 +535,11 @@ def _stuffing(b: Builder, campaign: Campaign) -> None:
     """Failed logins on many accounts around an A1 campaign; nobody gets in."""
     rng, net = b.attack_rng, b.network
     targets = campaign.stuffing_targets
+    # The bots start up to three hours before the takeover, but never during the warm-up days.
+    earliest = max(campaign.start - 3 * HOUR, b.config.world.warmup_days * DAY)
     for i in range(campaign.stuffing_events if targets else 0):
         target = targets[i % len(targets)]
-        t = max(0, campaign.start + rng.randrange(-3 * HOUR, HOUR))
+        t = rng.randrange(earliest, campaign.start + HOUR)
         place = net.place(net.residential[target.home_country], target.home_country)
         _, draft = b.login(
             rng, target, t, _stuffing_device(b), place, result="fail_password", auth="password", record=False

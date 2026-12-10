@@ -14,8 +14,9 @@ Two detectors read the same events in time order:
   each confirmation lands.
 
 Both use one threshold, calibrated without looking ahead: the lowest at which the rules raise a
-false flag on at most ``fp_budget`` of the benign cohort during the calibration slice (the days
-before wave 2), with the budget scaled to the slice's length. The oracle reads ground truth, so
+false flag on at most ``fp_budget`` of the customers not yet attacked during the calibration
+slice (the days before wave 2), with the budget scaled to the slice's length. Whom later
+campaigns target does not affect it. The oracle reads ground truth, so
 it shows what remembering confirmed attackers *can* add, not what a detector achieves. Support
 scripts are left out of its knowledge because benign callers use the same script pool.
 
@@ -61,6 +62,7 @@ WEIGHTS: dict[str, int] = {
     "limit_change": 1,
 }
 SENSITIVE_INTENTS = ("mfa_reset", "phone_change", "email_change")
+STUFFING = "A1-stuffing"  # playbook label of credential-stuffing noise on non-victims
 CREDENTIAL_ACTIONS = ("password_reset", "password_change", "mfa_enroll", "mfa_remove")
 CONTACT_ACTIONS = ("phone_change", "email_change")
 TRANSFERS = ("sepa_transfer", "instant_transfer")
@@ -220,8 +222,29 @@ class ArmResult:
         )
 
 
-def evaluate(world: WorldData, flags: list[bool], until: int | None = None) -> ArmResult:
-    """Score ``flags``; with ``until`` (epoch seconds) only false positives before it count."""
+def calibration_false_positives(world: WorldData, flags: list[bool], until: int) -> tuple[int, int]:
+    """False positives before ``until`` (epoch seconds), using only what is known by then.
+
+    Returns ``(flagged, cohort)``: the cohort is every customer who has not been the victim of a
+    campaign with an event before ``until``, and ``flagged`` counts cohort customers with a
+    flagged event before ``until`` that is not part of an attack. Whom later campaigns target
+    does not change either number.
+    """
+    seen_victims: set[str] = set()
+    flagged: set[str] = set()
+    for event, label, flag in zip(world.events, world.labels, flags, strict=True):
+        if epoch_seconds(event["ts"]) >= until:
+            break  # events are in time order
+        if label["is_attack"] and label["playbook"] != STUFFING:
+            seen_victims.add(event["account_id"])
+        elif flag and not label["is_attack"]:
+            flagged.add(event["account_id"])
+    cohort = len([a for a in world.accounts if a["account_id"] not in seen_victims])
+    return len(flagged - seen_victims), cohort
+
+
+def evaluate(world: WorldData, flags: list[bool]) -> ArmResult:
+    """Score ``flags`` over the whole world against the labels."""
     flagged = {e["event_id"] for e, f in zip(world.events, flags, strict=True) if f}
     outcomes = {}
     for campaign in world.campaigns:
@@ -238,7 +261,7 @@ def evaluate(world: WorldData, flags: list[bool], until: int | None = None) -> A
     benign = [
         e
         for e, label, f in zip(world.events, world.labels, flags, strict=True)
-        if f and not label["is_attack"] and (until is None or epoch_seconds(e["ts"]) < until)
+        if f and not label["is_attack"]
     ]
     in_cohort = [e for e in benign if e["account_id"] not in victims]
     return ArmResult(
@@ -312,8 +335,10 @@ def check_seed(world: WorldData | Prepared, fp_budget: float) -> SeedReport:
     # Calibrate on the days before wave 2 only, with the monthly budget scaled to that slice.
     allowed = fp_budget * prepared.calibration_share
     for threshold in range(1, sum(WEIGHTS.values()) + 2):
-        calibration = evaluate(world, [s >= threshold for s in scores], until=prepared.calibration_end)
-        if calibration.fp_customers <= allowed * calibration.cohort:
+        flagged, cohort = calibration_false_positives(
+            world, [s >= threshold for s in scores], prepared.calibration_end
+        )
+        if flagged <= allowed * cohort:
             break
     rules = evaluate(world, [s >= threshold for s in scores])
     oracle = evaluate(world, [s >= threshold or h for s, h in zip(scores, hits, strict=True)])
@@ -347,7 +372,8 @@ BUDGET_SWEEP = tuple(i / 100 for i in range(1, 21))
 def sweep(
     prepared: list[Prepared], budgets: tuple[float, ...] = BUDGET_SWEEP, wave: int = 2
 ) -> list[dict[str, Any]]:
-    """Wave-``wave`` campaigns caught before completion by both arms at each budget."""
+    """Wave-``wave`` campaigns caught before completion by both arms at each calibration budget,
+    with the false positives the arms actually reach over the whole world at that setting."""
     rows = []
     for budget in budgets:
         reports = [check_seed(p, budget) for p in prepared]
@@ -359,6 +385,7 @@ def sweep(
                 "oracle_caught_before": result["oracle_caught_before"],
                 "rules_fp_customers": sum(r.rules.fp_customers for r in reports),
                 "oracle_fp_customers": sum(r.oracle.fp_customers for r in reports),
+                "cohort": sum(r.rules.cohort for r in reports),
             }
         )
     return rows

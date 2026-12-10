@@ -116,6 +116,10 @@ def _pct(share: float) -> str:
     return f"{share * 100:.4g}%"
 
 
+def _share(part: int, whole: int) -> str:
+    return f"{part / whole * 100:.1f}%" if whole else "n/a"
+
+
 def _world_oracle(args: argparse.Namespace) -> int:
     from rta.world import generate
     from rta.world.generator import dumps_json
@@ -157,19 +161,25 @@ def _world_oracle(args: argparse.Namespace) -> int:
         f"oracle {result['oracle_caught_before']}, needs {result['required_oracle']}, {budget} -> {verdict}"
     )
     print(
-        "Budget sweep (wave 2 caught before completion): "
-        + ", ".join(
-            f"{_pct(row['fp_budget'])} {row['rules_caught_before']}->{row['oracle_caught_before']}"
-            for row in rows[:10]
-        )
+        "Budget sweep (calibration budget: wave 2 caught before completion rules->oracle, "
+        "false positives actually reached rules/oracle):"
     )
+    for row in rows[:10]:
+        rules_fp = _share(row["rules_fp_customers"], row["cohort"])
+        oracle_fp = _share(row["oracle_fp_customers"], row["cohort"])
+        print(
+            f"  {_pct(row['fp_budget']):<4} {row['rules_caught_before']}->{row['oracle_caught_before']}  "
+            f"{rules_fp}/{oracle_fp}"
+        )
     target = result["oracle_caught_before"]
     if match is None:
         print(f"On the sweep (up to 20%), rules never catch {target} wave-2 campaigns early.")
     else:
+        row = next(r for r in rows if r["fp_budget"] == match)
         print(
             f"On the sweep, rules first catch {target} wave-2 campaigns early (the oracle's count at "
-            f"{_pct(args.fp_budget)}) at a {_pct(match)} budget."
+            f"{_pct(args.fp_budget)}) at a {_pct(match)} calibration budget, where they actually flag "
+            f"{_share(row['rules_fp_customers'], row['cohort'])} of the benign cohort."
         )
     if args.json:
         payload = {
