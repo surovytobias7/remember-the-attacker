@@ -1,0 +1,345 @@
+"""Load a generated world into the event store.
+
+Only ``manifest.json``, ``accounts.jsonl`` and ``events.jsonl`` are opened. The ground-truth
+files (``labels.jsonl``, ``campaigns.json``) are never read, and every row is checked against
+the published shape, so a label that slipped into an event is refused instead of stored.
+
+Both data files must match the SHA-256 digests in the manifest. A world loads in one
+transaction: it is either fully there or not at all.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import psycopg
+
+from rta.store.db import StoreError, advisory_key, describe
+
+DETECTOR_FILES = ("accounts.jsonl", "events.jsonl")
+ACCOUNT_FIELDS = frozenset(
+    {
+        "account_id",
+        "home_country",
+        "home_city",
+        "mfa_method",
+        "registered_phone_hash",
+        "email_hash",
+        "known_devices",
+        "payees",
+    }
+)
+ENVELOPE = (
+    "event_id",
+    "ts",
+    "channel",
+    "event_type",
+    "account_id",
+    "session_id",
+    "device_fp",
+    "ip",
+    "asn",
+    "asn_type",
+    "geo_country",
+    "geo_city",
+    "ua_family",
+    "os",
+)
+EVENT_FIELDS = frozenset((*ENVELOPE, "payload"))
+CHANNELS = frozenset({"login", "device", "transaction", "support"})
+# Ground-truth fields of labels.jsonl and campaigns.json. None may appear in a payload.
+LABEL_FIELDS = frozenset(
+    {
+        "is_attack",
+        "campaign_id",
+        "playbook",
+        "wave",
+        "step_idx",
+        "is_completion_event",
+        "ring_id",
+        "benign_lookalike_type",
+        "crew",
+        "victim",
+        "label",
+    }
+)
+WORLD_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+@dataclass(frozen=True)
+class WorldFiles:
+    """A world directory whose detector files have been checked against its manifest."""
+
+    directory: Path
+    seed: int
+    generator_version: str
+    start: datetime
+    days: int
+    accounts_sha256: str
+    events_sha256: str
+    accounts: list[dict[str, Any]]
+    events: list[dict[str, Any]]
+
+    @property
+    def default_world_id(self) -> str:
+        return f"seed-{self.seed}"
+
+
+@dataclass(frozen=True)
+class LoadReport:
+    world_id: str
+    accounts: int
+    events: int
+    loaded: bool  # False when the same world was already in the store
+
+
+def _bad(directory: Path, why: str) -> StoreError:
+    return StoreError(f"{directory}: {why}")
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _rows(directory: Path, name: str) -> list[dict[str, Any]]:
+    rows = []
+    try:
+        text = (directory / name).read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise _bad(directory, f"{name} is not UTF-8 text") from None
+    # Split on newlines only: str.splitlines() would also split inside a JSON string that holds
+    # a raw U+2028 or a form feed.
+    for number, line in enumerate(text.removesuffix("\n").split("\n") if text else [], start=1):
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            raise _bad(directory, f"{name} line {number} is not JSON") from None
+        if not isinstance(row, dict):
+            raise _bad(directory, f"{name} line {number} is not an object")
+        rows.append(row)
+    return rows
+
+
+def _parse_ts(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not TIMESTAMP.match(value):
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
+def _check_account(directory: Path, number: int, row: dict[str, Any]) -> None:
+    where = f"accounts.jsonl line {number}"
+    if set(row) != ACCOUNT_FIELDS:
+        extra, missing = sorted(set(row) - ACCOUNT_FIELDS), sorted(ACCOUNT_FIELDS - set(row))
+        raise _bad(directory, f"{where} has unexpected fields {extra} or lacks {missing}")
+    for name in ("account_id", "home_country", "home_city", "mfa_method"):
+        if not isinstance(row[name], str) or not row[name]:
+            raise _bad(directory, f"{where}: {name} must be a non-empty string")
+    for name in ("known_devices", "payees"):
+        values = row[name]
+        if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
+            raise _bad(directory, f"{where}: {name} must be a list of strings")
+
+
+def _check_event(directory: Path, number: int, row: dict[str, Any], accounts: set[str]) -> None:
+    where = f"events.jsonl line {number}"
+    if set(row) != EVENT_FIELDS:
+        extra, missing = sorted(set(row) - EVENT_FIELDS), sorted(EVENT_FIELDS - set(row))
+        raise _bad(directory, f"{where} has unexpected fields {extra} or lacks {missing}")
+    for name in ("event_id", "event_type", "account_id"):
+        if not isinstance(row[name], str) or not row[name]:
+            raise _bad(directory, f"{where}: {name} must be a non-empty string")
+    if row["channel"] not in CHANNELS:
+        raise _bad(directory, f"{where}: unknown channel")
+    if _parse_ts(row["ts"]) is None:
+        raise _bad(directory, f"{where}: ts must be an ISO 8601 UTC time like 2026-11-02T00:08:03Z")
+    if row["account_id"] not in accounts:
+        raise _bad(directory, f"{where}: account {row['account_id']} is not in accounts.jsonl")
+    if row["asn"] is not None and (not isinstance(row["asn"], int) or isinstance(row["asn"], bool)):
+        raise _bad(directory, f"{where}: asn must be an integer or null")
+    for name in ENVELOPE:
+        if name not in ("asn", "ts") and row[name] is not None and not isinstance(row[name], str):
+            raise _bad(directory, f"{where}: {name} must be a string or null")
+    payload = row["payload"]
+    if not isinstance(payload, dict):
+        raise _bad(directory, f"{where}: payload must be an object")
+    leaked = sorted(LABEL_FIELDS & set(payload))
+    if leaked:
+        raise _bad(directory, f"{where}: payload carries ground-truth fields {leaked}; refusing to load")
+
+
+def read_world(directory: Path) -> WorldFiles:
+    """Read and check the detector files of one world directory. No database needed."""
+    directory = Path(directory)
+    try:
+        manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise _bad(directory, "manifest.json is missing; is this a world directory?") from None
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise _bad(directory, "manifest.json is not valid JSON") from None
+    try:
+        seed = manifest["seed"]
+        version = manifest["generator_version"]
+        start = _parse_ts(manifest["start"])
+        days = manifest["days"]
+        digests = {name: manifest["sha256"][name] for name in DETECTOR_FILES}
+    except (KeyError, TypeError):
+        raise _bad(directory, "manifest.json lacks seed, generator_version, start, days or sha256") from None
+    if not isinstance(seed, int) or isinstance(seed, bool) or not isinstance(version, str) or not version:
+        raise _bad(directory, "manifest.json has an invalid seed or generator_version")
+    if start is None or not isinstance(days, int) or isinstance(days, bool) or days <= 0:
+        raise _bad(directory, "manifest.json has an invalid start or days")
+    for name in DETECTOR_FILES:
+        path = directory / name
+        if not path.is_file():
+            raise _bad(directory, f"{name} is missing")
+        if _sha256(path) != digests[name]:
+            raise _bad(directory, f"{name} does not match the SHA-256 in manifest.json")
+
+    accounts = _rows(directory, "accounts.jsonl")
+    for number, row in enumerate(accounts, start=1):
+        _check_account(directory, number, row)
+    ids = [row["account_id"] for row in accounts]
+    if len(set(ids)) != len(ids):
+        raise _bad(directory, "accounts.jsonl repeats an account_id")
+    events = _rows(directory, "events.jsonl")
+    known = set(ids)
+    for number, row in enumerate(events, start=1):
+        _check_event(directory, number, row, known)
+    event_ids = [row["event_id"] for row in events]
+    if len(set(event_ids)) != len(event_ids):
+        raise _bad(directory, "events.jsonl repeats an event_id")
+    return WorldFiles(
+        directory=directory,
+        seed=seed,
+        generator_version=version,
+        start=start,
+        days=days,
+        accounts_sha256=digests["accounts.jsonl"],
+        events_sha256=digests["events.jsonl"],
+        accounts=accounts,
+        events=events,
+    )
+
+
+def _account_rows(world_id: str, accounts: Iterable[dict[str, Any]]) -> Iterator[tuple[Any, ...]]:
+    for a in accounts:
+        yield (
+            world_id,
+            a["account_id"],
+            a["home_country"],
+            a["home_city"],
+            a["mfa_method"],
+            a["registered_phone_hash"],
+            a["email_hash"],
+        )
+
+
+def _event_rows(world_id: str, events: Iterable[dict[str, Any]]) -> Iterator[tuple[Any, ...]]:
+    for e in events:
+        yield (world_id, *(e[name] for name in ENVELOPE), json.dumps(e["payload"], separators=(",", ":")))
+
+
+def _copy(
+    cursor: psycopg.Cursor, table: str, columns: tuple[str, ...], rows: Iterable[tuple[Any, ...]]
+) -> None:
+    # Table and column names are constants of this module, never input.
+    statement = f"COPY {table} ({', '.join(columns)}) FROM STDIN"
+    with cursor.copy(statement) as copy:  # type: ignore[arg-type]
+        for row in rows:
+            copy.write_row(row)
+
+
+def load_world(
+    conn: psycopg.Connection, world: WorldFiles, *, world_id: str | None = None, replace: bool = False
+) -> LoadReport:
+    """Load a checked world. Loading the same files again under the same id is a no-op; other
+    files under an existing id are refused unless ``replace`` is set."""
+    wid = world_id or world.default_world_id
+    if not WORLD_ID.match(wid):
+        raise StoreError("A world id may use letters, digits, '.', '_' and '-' (at most 64 characters).")
+    report = LoadReport(wid, len(world.accounts), len(world.events), loaded=True)
+    try:
+        with conn.transaction():
+            # Two loaders of the same id wait for each other instead of failing on the key.
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (advisory_key(f"world:{wid}"),))
+            existing = conn.execute(
+                "SELECT accounts_sha256, events_sha256 FROM worlds WHERE world_id = %s", (wid,)
+            ).fetchone()
+            if existing is not None:
+                if tuple(existing) == (world.accounts_sha256, world.events_sha256):
+                    return LoadReport(wid, len(world.accounts), len(world.events), loaded=False)
+                if not replace:
+                    raise StoreError(
+                        f"World '{wid}' is already loaded from different files; "
+                        "use --replace to reload it or --world-id to keep both."
+                    )
+                conn.execute("DELETE FROM worlds WHERE world_id = %s", (wid,))
+            conn.execute(
+                """
+                INSERT INTO worlds
+                    (world_id, seed, generator_version, start_ts, days, accounts_sha256, events_sha256)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    wid,
+                    world.seed,
+                    world.generator_version,
+                    world.start,
+                    world.days,
+                    world.accounts_sha256,
+                    world.events_sha256,
+                ),
+            )
+            with conn.cursor() as cursor:
+                _copy(
+                    cursor,
+                    "accounts",
+                    (
+                        "world_id",
+                        "account_id",
+                        "home_country",
+                        "home_city",
+                        "mfa_method",
+                        "registered_phone_hash",
+                        "email_hash",
+                    ),
+                    _account_rows(wid, world.accounts),
+                )
+                _copy(
+                    cursor,
+                    "devices",
+                    ("world_id", "account_id", "device_fp"),
+                    (
+                        (wid, a["account_id"], fp)
+                        for a in world.accounts
+                        for fp in dict.fromkeys(a["known_devices"])
+                    ),
+                )
+                _copy(
+                    cursor,
+                    "payees",
+                    ("world_id", "account_id", "payee_id"),
+                    ((wid, a["account_id"], p) for a in world.accounts for p in dict.fromkeys(a["payees"])),
+                )
+                _copy(cursor, "events", ("world_id", *ENVELOPE, "payload"), _event_rows(wid, world.events))
+    except psycopg.Error as exc:
+        raise StoreError(f"Loading world '{wid}' failed: {describe(exc)}.") from None
+    return report
+
+
+def delete_world(conn: psycopg.Connection, world_id: str) -> bool:
+    """Remove a world with everything derived from it (runs, cases, decisions, patterns)."""
+    with conn.transaction():
+        deleted = conn.execute("DELETE FROM worlds WHERE world_id = %s", (world_id,)).rowcount
+    return deleted > 0

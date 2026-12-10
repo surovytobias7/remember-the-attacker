@@ -1,0 +1,448 @@
+"""Event store tests against a real PostgreSQL.
+
+They run when RTA_TEST_DATABASE_URL is set (CI sets it for a postgres:16 service container;
+locally, `scripts/dev_postgres.py start` prints a URL). Each module run uses its own throwaway
+schema, dropped at the end, so the tests never touch the `rta` schema of a real store.
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+import threading
+from collections import defaultdict
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import psycopg
+import pytest
+from psycopg import sql
+
+from rta.cli import main
+from rta.config import Settings
+from rta.store import (
+    Entity,
+    StoreError,
+    account_windows,
+    connect,
+    delete_world,
+    load_world,
+    migrate,
+    read_world,
+    schema_version,
+    session,
+    sightings,
+    time_account_windows,
+)
+from rta.store import loader as loader_module
+from rta.store.loader import LABEL_FIELDS
+from rta.store.queries import CREDENTIAL_CHANGES, TRANSFER_TYPES
+from tests.worlds import START, account, event, synthetic, write_world
+
+DB_URL = os.environ.get("RTA_TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(
+    not DB_URL, reason="set RTA_TEST_DATABASE_URL to run the event store tests against PostgreSQL"
+)
+
+
+@pytest.fixture(scope="module")
+def settings() -> Settings:
+    schema = f"rta_test_{secrets.token_hex(4)}"
+    # model_validate reads no environment or files, so the developer's settings never leak in.
+    yield Settings.model_validate({"RTA_DATABASE_URL": DB_URL, "RTA_DATABASE_SCHEMA": schema})
+    with psycopg.connect(DB_URL, autocommit=True) as conn:
+        conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(schema)))
+
+
+@pytest.fixture
+def conn(settings: Settings):
+    with session(settings) as connection:
+        migrate(connection)
+        yield connection
+
+
+@pytest.fixture(scope="module")
+def big_world(tmp_path_factory: pytest.TempPathFactory):
+    accounts, events = synthetic(2000)
+    return read_world(write_world(tmp_path_factory.mktemp("big"), accounts, events))
+
+
+def one_login_world(directory: Path, minutes: int = 0):
+    return read_world(
+        write_world(directory, [account("C0001")], [event("ev-1", minutes, "C0001", "login", "login")])
+    )
+
+
+def _fresh_id(prefix: str) -> str:
+    return f"{prefix}-{secrets.token_hex(3)}"
+
+
+# ----- schema ---------------------------------------------------------------------------------
+
+
+def test_migrate_is_idempotent_and_safe_in_parallel(settings: Settings) -> None:
+    schema = f"rta_test_{secrets.token_hex(4)}"
+    parallel = Settings.model_validate({"RTA_DATABASE_URL": DB_URL, "RTA_DATABASE_SCHEMA": schema})
+    applied: list[int] = []
+    errors: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            with session(parallel) as c:
+                applied.append(len(migrate(c)))
+        except BaseException as exc:  # reported below
+            errors.append(exc)
+
+    try:
+        threads = [threading.Thread(target=run) for _ in range(3)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert errors == []
+        assert sorted(applied) == [0, 0, 1]  # exactly one process applied the migration
+        with session(parallel) as c:
+            assert migrate(c) == []
+            assert schema_version(c) == 1
+    finally:
+        with psycopg.connect(DB_URL, autocommit=True) as c:
+            c.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(schema)))
+
+
+def test_no_column_can_hold_ground_truth(conn: psycopg.Connection, settings: Settings) -> None:
+    columns = {
+        row[0]
+        for row in conn.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema = %s",
+            (settings.database_schema,),
+        )
+    }
+    assert columns  # the query saw the store's tables
+    assert not columns & LABEL_FIELDS
+
+
+def test_schema_version_of_an_empty_schema_is_zero() -> None:
+    empty = Settings.model_validate(
+        {"RTA_DATABASE_URL": DB_URL, "RTA_DATABASE_SCHEMA": "rta_test_never_created"}
+    )
+    with session(empty) as c:
+        assert schema_version(c) == 0
+
+
+# ----- loading --------------------------------------------------------------------------------
+
+
+def test_load_stores_every_row(conn: psycopg.Connection, big_world) -> None:
+    wid = _fresh_id("load")
+    report = load_world(conn, big_world, world_id=wid)
+    assert (report.accounts, report.events, report.loaded) == (150, 2000, True)
+
+    def count(table: str) -> int:
+        query = sql.SQL("SELECT count(*) FROM {} WHERE world_id = %s").format(sql.Identifier(table))
+        return conn.execute(query, (wid,)).fetchone()[0]
+
+    assert count("accounts") == 150
+    assert count("events") == 2000
+    assert count("devices") == sum(len(a["known_devices"]) for a in big_world.accounts)
+    assert count("payees") == sum(len(a["payees"]) for a in big_world.accounts)
+    first = big_world.events[0]
+    row = conn.execute(
+        "SELECT ts, payload, asn FROM events WHERE world_id = %s AND event_id = %s", (wid, first["event_id"])
+    ).fetchone()
+    assert row[0] == datetime.strptime(first["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    assert row[1] == first["payload"]
+    assert row[2] == first["asn"]
+
+
+def test_reloading_is_a_no_op_and_other_files_need_replace(conn: psycopg.Connection, tmp_path: Path) -> None:
+    wid = _fresh_id("reload")
+    one = read_world(
+        write_world(tmp_path / "one", [account("C0001")], [event("ev-1", 0, "C0001", "login", "login")])
+    )
+    two = read_world(
+        write_world(tmp_path / "two", [account("C0001")], [event("ev-1", 9, "C0001", "login", "login")])
+    )
+    assert load_world(conn, one, world_id=wid).loaded
+    assert not load_world(conn, one, world_id=wid).loaded
+    with pytest.raises(StoreError, match="--replace"):
+        load_world(conn, two, world_id=wid)
+    assert load_world(conn, two, world_id=wid, replace=True).loaded
+    ts = conn.execute("SELECT ts FROM events WHERE world_id = %s", (wid,)).fetchone()[0]
+    assert ts == START + timedelta(minutes=9)
+
+
+def test_a_failed_load_leaves_nothing_behind(
+    conn: psycopg.Connection, big_world, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wid = _fresh_id("atomic")
+    real = loader_module._event_rows
+
+    def broken(world_id, events):
+        for index, row in enumerate(real(world_id, events)):
+            if index == 1000:
+                raise RuntimeError("disk full halfway through")
+            yield row
+
+    monkeypatch.setattr(loader_module, "_event_rows", broken)
+    with pytest.raises(RuntimeError):
+        load_world(conn, big_world, world_id=wid)
+    assert conn.execute("SELECT count(*) FROM worlds WHERE world_id = %s", (wid,)).fetchone()[0] == 0
+    assert conn.execute("SELECT count(*) FROM accounts WHERE world_id = %s", (wid,)).fetchone()[0] == 0
+
+
+def test_invalid_world_ids_are_refused(conn: psycopg.Connection, big_world) -> None:
+    with pytest.raises(StoreError, match="world id"):
+        load_world(conn, big_world, world_id="seed 0; drop")
+
+
+# ----- window features ------------------------------------------------------------------------
+
+
+def _parse(ts: str) -> datetime:
+    return datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+
+
+def reference_windows(world) -> dict[str, tuple]:
+    """The window features computed the slow, obvious way: only strictly earlier events count."""
+    known = {(a["account_id"], fp) for a in world.accounts for fp in a["known_devices"]}
+    history: dict[str, list[tuple[datetime, dict]]] = defaultdict(list)
+    expected = {}
+    for e in world.events:
+        t = _parse(e["ts"])
+        prior = [(pt, p) for pt, p in history[e["account_id"]] if pt < t]
+
+        def within(span: timedelta, prior=prior, t=t):
+            return [p for pt, p in prior if t - pt <= span]
+
+        hour, day, week = within(timedelta(hours=1)), within(timedelta(hours=24)), within(timedelta(days=7))
+        expected[e["event_id"]] = (
+            len(hour),
+            sum(1 for p in hour if p["channel"] == "login" and p["payload"]["result"] != "success"),
+            sum(1 for p in day if p["channel"] == "login"),
+            sum(
+                (Decimal(str(p["payload"]["amount_eur"])) for p in day if p["event_type"] in TRANSFER_TYPES),
+                Decimal(0),
+            ),
+            sum(1 for p in day if p["event_type"] == "payee_add"),
+            sum(1 for p in week if p["channel"] == "device" and p["event_type"] in CREDENTIAL_CHANGES),
+            e["device_fp"] is not None and (e["account_id"], e["device_fp"]) not in known,
+        )
+        history[e["account_id"]].append((t, e))
+    return expected
+
+
+def test_window_features_match_the_reference(conn: psycopg.Connection, big_world) -> None:
+    wid = _fresh_id("windows")
+    load_world(conn, big_world, world_id=wid)
+    rows = account_windows(conn, wid)
+    assert [r.event_id for r in rows] == [e["event_id"] for e in big_world.events]
+    expected = reference_windows(big_world)
+    got = {
+        r.event_id: (
+            r.events_1h,
+            r.failed_logins_1h,
+            r.logins_24h,
+            r.transfer_eur_24h,
+            r.payees_added_24h,
+            r.credential_changes_7d,
+            r.device_unknown_day0,
+        )
+        for r in rows
+    }
+    mismatches = [eid for eid in expected if expected[eid] != got[eid]]
+    assert mismatches == []
+    # The fixture must actually exercise the windows, not just agree on zeros.
+    assert sum(v[0] for v in expected.values()) > 0
+    assert sum(v[1] for v in expected.values()) > 0
+    assert any(v[3] > 0 for v in expected.values())
+    assert any(v[6] for v in expected.values())
+    assert not all(v[6] for v in expected.values())
+
+
+def test_a_cut_off_never_changes_a_value(conn: psycopg.Connection, big_world) -> None:
+    wid = _fresh_id("cutoff")
+    load_world(conn, big_world, world_id=wid)
+    full = account_windows(conn, wid)
+    until = START + timedelta(days=12)
+    cut = account_windows(conn, wid, until=until)
+    assert cut == [r for r in full if r.ts < until]
+    assert 0 < len(cut) < len(full)
+
+
+def test_the_window_query_meets_the_gate(conn: psycopg.Connection, big_world) -> None:
+    wid = _fresh_id("gate")
+    load_world(conn, big_world, world_id=wid)
+    timing = time_account_windows(conn, wid)
+    assert timing.rows == 2000
+    assert timing.seconds < 1.0, f"window query took {timing.seconds:.3f} s"
+
+
+# ----- entity sightings -----------------------------------------------------------------------
+
+
+def test_sightings_find_other_accounts_before_a_time(conn: psycopg.Connection, tmp_path: Path) -> None:
+    accounts = [
+        account("C0001", devices=["fp-family"], payees=["py-landlord"]),
+        account("C0002", devices=["fp-family"]),
+        account("C0003", devices=[]),
+    ]
+    events = [
+        event(
+            "ev-1",
+            0,
+            "C0001",
+            "login",
+            "login",
+            {"result": "success"},
+            device_fp="fp-family",
+            ip="2001:db8::1",
+        ),
+        event(
+            "ev-2",
+            10,
+            "C0003",
+            "login",
+            "login",
+            {"result": "success"},
+            device_fp="fp-family",
+            ip="2001:db8::1",
+        ),
+        event("ev-3", 20, "C0003", "transaction", "payee_add", {"payee_id": "py-mule"}),
+        event(
+            "ev-4", 30, "C0002", "transaction", "sepa_transfer", {"payee_id": "py-mule", "amount_eur": 900.0}
+        ),
+        event("ev-5", 40, "C0001", "support", "support_contact", {"caller_number_hash": "cn-9"}),
+        event("ev-6", 50, "C0003", "support", "support_contact", {"caller_number_hash": "cn-9"}),
+    ]
+    wid = _fresh_id("sight")
+    load_world(conn, read_world(write_world(tmp_path / "w", accounts, events)), world_id=wid)
+    at = START + timedelta(minutes=10)  # ev-2 itself is not before this
+
+    device = sightings(conn, wid, Entity.DEVICE, "fp-family", before=at)
+    assert [(s.account_id, s.on_day0, s.events) for s in device] == [("C0001", True, 1), ("C0002", True, 0)]
+    later = sightings(
+        conn, wid, Entity.DEVICE, "fp-family", before=at + timedelta(seconds=1), exclude_account="C0001"
+    )
+    assert [(s.account_id, s.on_day0, s.events) for s in later] == [("C0002", True, 0), ("C0003", False, 1)]
+    assert later[1].first_seen == at
+
+    ip = sightings(conn, wid, Entity.IP, "2001:db8::1", before=START + timedelta(hours=1))
+    assert [s.account_id for s in ip] == ["C0001", "C0003"]
+    payee = sightings(conn, wid, Entity.PAYEE, "py-mule", before=START + timedelta(hours=1))
+    assert [(s.account_id, s.on_day0) for s in payee] == [("C0003", False), ("C0002", False)]
+    landlord = sightings(conn, wid, Entity.PAYEE, "py-landlord", before=START)
+    assert [(s.account_id, s.on_day0, s.first_seen) for s in landlord] == [("C0001", True, None)]
+    caller = sightings(conn, wid, Entity.CALLER, "cn-9", before=START + timedelta(minutes=50))
+    assert [s.account_id for s in caller] == ["C0001"]
+
+
+# ----- runs and cascades ----------------------------------------------------------------------
+
+
+def _run_with_results(conn: psycopg.Connection, wid: str) -> str:
+    run_id = _fresh_id("run")
+    with conn.transaction():
+        conn.execute(
+            "INSERT INTO runs (run_id, world_id, arm, meko_mode) VALUES (%s, %s, 'C', 'fake')", (run_id, wid)
+        )
+        conn.execute(
+            "INSERT INTO cases (run_id, case_id, account_id, trigger_event_id, opened_at) "
+            "VALUES (%s, 'case-1', 'C0001', 'ev-1', %s)",
+            (run_id, START),
+        )
+        conn.execute("INSERT INTO case_events VALUES (%s, 'case-1', 'ev-1')", (run_id,))
+        conn.execute(
+            "INSERT INTO decisions (run_id, decision_id, event_id, case_id, decided_at, action, risk_score) "
+            "VALUES (%s, 'd-1', 'ev-1', 'case-1', %s, 'hold', 0.7)",
+            (run_id, START),
+        )
+        conn.execute(
+            "INSERT INTO pattern_registry (run_id, pattern_id, status, summary, source_case_id, created_at) "
+            "VALUES (%s, 'p-1', 'candidate', 'new device then new payee', 'case-1', %s)",
+            (run_id, START),
+        )
+    return run_id
+
+
+def test_deleting_a_world_removes_its_runs(conn: psycopg.Connection, tmp_path: Path) -> None:
+    wid = _fresh_id("cascade")
+    world = read_world(
+        write_world(tmp_path / "w", [account("C0001")], [event("ev-1", 0, "C0001", "login", "login")])
+    )
+    load_world(conn, world, world_id=wid)
+    run_id = _run_with_results(conn, wid)
+    assert delete_world(conn, wid)
+    assert not delete_world(conn, wid)
+    for table in ("runs", "cases", "case_events", "decisions", "pattern_registry"):
+        query = sql.SQL("SELECT count(*) FROM {} WHERE run_id = %s").format(sql.Identifier(table))
+        assert conn.execute(query, (run_id,)).fetchone()[0] == 0, table
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE decisions SET action = 'shrug' WHERE run_id = %s",
+        "UPDATE decisions SET risk_score = 1.5 WHERE run_id = %s",
+        "UPDATE decisions SET step_up_method = 'sms' WHERE run_id = %s",  # only for step_up
+        "UPDATE pattern_registry SET status = 'revoked' WHERE run_id = %s",  # needs revoked_at
+        "UPDATE pattern_registry SET status = 'confirmed' WHERE run_id = %s",  # needs confirmed_at
+        "UPDATE cases SET status = 'closed' WHERE run_id = %s",  # needs closed_at
+    ],
+)
+def test_constraints_keep_results_consistent(
+    conn: psycopg.Connection, tmp_path: Path, statement: str
+) -> None:
+    wid = _fresh_id("check")
+    world = read_world(
+        write_world(tmp_path / "w", [account("C0001")], [event("ev-1", 0, "C0001", "login", "login")])
+    )
+    load_world(conn, world, world_id=wid)
+    run_id = _run_with_results(conn, wid)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute(statement, (run_id,))
+
+
+# ----- command line ---------------------------------------------------------------------------
+
+
+def test_command_line_round_trip(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    accounts, events = synthetic(300, accounts=20, seed=5)
+    directory = write_world(tmp_path / "w", accounts, events, seed=5)
+    monkeypatch.setenv("RTA_DATABASE_URL", DB_URL)
+    monkeypatch.setenv("RTA_DATABASE_SCHEMA", settings.database_schema)
+    wid = _fresh_id("cli")
+    assert main(["store", "migrate"]) == 0
+    assert main(["store", "load", str(directory), "--world-id", wid]) == 0
+    assert main(["store", "load", str(directory), "--world-id", wid]) == 0
+    assert main(["store", "status"]) == 0
+    assert main(["store", "bench", wid]) == 0
+    assert main(["store", "drop", wid]) == 0
+    assert main(["store", "bench", wid]) == 2
+    out = capsys.readouterr().out
+    assert "300 events loaded" in out
+    assert "already loaded (same files)" in out
+    assert f"{wid}: seed 5" in out
+    assert "pass" in out
+    assert f"World {wid} deleted" in out
+    assert DB_URL not in out
+
+
+def test_connect_reports_a_wrong_schema_name() -> None:
+    bad = Settings.model_validate({"RTA_DATABASE_URL": DB_URL})
+    with pytest.raises(StoreError, match="identifier"):
+        connect(bad, schema="Robert'); DROP")
+
+
+def test_query_errors_are_reported_by_category(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    schema = f"rta_test_{secrets.token_hex(4)}"  # never migrated: the events table is missing
+    monkeypatch.setenv("RTA_DATABASE_URL", DB_URL)
+    monkeypatch.setenv("RTA_DATABASE_SCHEMA", schema)
+    assert main(["store", "bench", "seed-0"]) == 2
+    out = capsys.readouterr().out
+    assert "database error 42P01" in out
+    assert DB_URL not in out

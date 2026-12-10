@@ -14,10 +14,13 @@ Requirements: [uv](https://docs.astral.sh/uv/) 0.13 or newer. uv installs Python
 uv sync                       # create .venv with the app and dev tools
 uv run rta config             # show which settings are present (values are never printed)
 uv run pytest -m "not live"   # tests; nothing calls Meko, AMP or the Claude CLI
+                              # (database tests run when RTA_TEST_DATABASE_URL is set)
 uv run ruff check .
 uv run ruff format --check .
 ```
 
 Settings come from environment variables, the secrets file `~/.secrets/remember-the-attacker.env` (or the file named by `RTA_ENV_FILE`) and `./.env`, in that order of precedence. [`.env.example`](.env.example) lists them. The default Meko mode is `fake`, so nothing spends Meko quota unless `RTA_MEKO_MODE` is set to `record` or `live` on purpose.
+
+The event store is PostgreSQL: a local server for development (no Docker needed), a `postgres:16` container in CI, Meko AMP for real runs. See [`docs/event-store.md`](docs/event-store.md) for the schema, the `rta store` commands and how to start a local server.
 
 Research notes and the plan are in [`docs/research/`](docs/research/); the original Meko, AMP and model experiments are in [`spikes/`](spikes/).

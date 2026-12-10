@@ -1,0 +1,108 @@
+# The event store
+
+The event store keeps the raw facts in PostgreSQL: the generated worlds that detectors read
+(the day-0 account snapshot and the event stream), and the results of detection runs (cases,
+decisions, learned patterns). Meko holds what SQL cannot: behaviour-level memory shared between
+agents. Exact-entity questions belong here instead. Examples: which other accounts used this
+device, address, payee or caller number? They are exact, cheap and spend no Meko quota (see section "Architecture keeps exact joins in SQL and semantic recall in Meko"
+of the [research report](research/reports/Meko%20výskum%20Remember%20the%20Attacker.md)).
+
+The SQL is plain PostgreSQL, so the same schema runs in three places:
+
+| Where | Used for | How |
+|---|---|---|
+| Local PostgreSQL 16 | development | `scripts/dev_postgres.py` (no Docker, no installer) |
+| CI service container (`postgres:16`) | the store tests on every push | `.github/workflows/ci.yml`, job `store` |
+| Meko AMP | production runs and the demo | `RTA_DATABASE=amp`, decision 2 of the research report |
+
+## Tables
+
+All tables live in one schema (`RTA_DATABASE_SCHEMA`, default `rta`). `schema_version` records
+the applied migrations ([`rta/store/migrations/`](../rta/store/migrations/)).
+
+| Table | Content |
+|---|---|
+| `worlds` | One generated world: seed, generator version, start, length, SHA-256 of both detector files |
+| `accounts` | Day-0 snapshot: home country and city, second factor, phone and email hashes |
+| `devices`, `payees` | Devices and payees each account had on day 0 |
+| `events` | The event stream: the common envelope as columns, the channel's fields as `payload` (JSONB) |
+| `runs` | One detection run: an evaluation arm over one world, with its Meko mode and configuration |
+| `cases`, `case_events` | Activity the prefilter escalated, grouped per account, and the events in each case |
+| `decisions` | `allow`, `step_up`, `hold` or `block` for an event, with risk score, rationale and evidence |
+| `pattern_registry` | Learned patterns: candidate, confirmed or revoked; revoked ones stay for the trace |
+
+Deleting a world deletes everything derived from it. Constraints keep results consistent: a
+closed case has a closing time, a revoked pattern a revocation time, and only a step-up names a
+step-up method. Times in events and results are world (simulated) time.
+
+## Ground truth stays out
+
+`labels.jsonl` and `campaigns.json` are never opened. The loader checks every row against the
+published shape before it connects: an unknown envelope field or a ground-truth field in a
+payload (`is_attack`, `campaign_id`, `playbook`, ...) is refused, and no table has a column for
+one. Both data files must match the SHA-256 digests in `manifest.json`, so a world in the store
+is exactly the world the generator wrote. A world loads in one transaction: all of it or none.
+
+## Features without look-ahead
+
+[`rta/store/queries.py`](../rta/store/queries.py) computes features *as of* an event:
+
+- `account_windows`: for every event, the account's events and failed logins in the hour
+  before, logins, transfer volume and added payees in the 24 hours before, credential changes
+  in the 7 days before, and whether the event's device was registered on day 0. Windows count
+  only strictly earlier timestamps, so an event never sees itself, the future, or another event
+  of the same second. A cut-off (`until`) therefore never changes a value, and a test checks
+  every value against a plain Python implementation on a 2,000-event world.
+- `sightings`: the accounts that used a device, address, payee or caller number before a point
+  in time, including day-0 devices and payees (a shared family laptop is registered to both
+  accounts).
+
+## Commands
+
+```sh
+uv run rta store migrate                     # create the schema or bring it up to date
+uv run rta store load out/seed-0             # load a world (accounts and events only)
+uv run rta store status                      # schema version and loaded worlds
+uv run rta store bench seed-0                # time the window query (gate: under 1 s)
+uv run rta store drop seed-0                 # delete a world and its runs
+```
+
+`load` keeps a world under `seed-<seed>` unless `--world-id` says otherwise. Loading the same
+files again does nothing. Loading different files under an existing id needs `--replace`.
+
+Errors are reported by category only ("could not connect", "authentication failed", an SQL
+state). A driver message can name the host or the client address, and a URL can carry a
+password, so none of them is printed.
+
+## Local PostgreSQL
+
+```sh
+uv run --no-project --python 3.12 --with pgserver python scripts/dev_postgres.py start
+```
+
+This starts PostgreSQL 16 from the `pgserver` wheel, with data in `~/.rta/pgdata`, and prints a
+URL for `RTA_DATABASE_URL` (or `RTA_TEST_DATABASE_URL` for the tests). `pgserver` has wheels for
+Python 3.12 only, hence `--python 3.12` outside the project environment. The server listens on
+127.0.0.1 only and trusts local connections without a password, like a default developer
+install: use it on a single-user machine and for synthetic data only. `stop` stops it.
+
+## Tests and the gate
+
+`tests/test_store.py` needs no database (settings, file checks, migrations, error messages).
+`tests/test_store_db.py` runs when `RTA_TEST_DATABASE_URL` is set, each time in a throwaway
+schema that it drops afterwards. CI runs both against a `postgres:16` container and fails if
+any database test was skipped.
+
+Gate of build sub-problem 3: load 2,000 events and run a window query in under a second.
+
+| Where | Events | Load (COPY) | Window query |
+|---|---|---|---|
+| Local PostgreSQL 16.2 (pgserver, Windows) | 2,000 synthetic | 60-64 ms | 16-18 ms |
+| Local PostgreSQL 16.2 (pgserver, Windows) | 1,940 (generator seed 0) | 73-112 ms | 16-30 ms |
+| CI `postgres:16` | 2,000 synthetic | see the `store` job log | see the `store` job log |
+| Meko AMP | not measured yet | | |
+
+The AMP row is open because the AMP endpoint only accepts the address it was created for, and
+that address changed. `spikes/meko/test_10_amp.py --recreate-endpoint` moves the endpoint to
+the current address; in the AMP spike, loading 2,000 events took 0.64 s and the per-customer
+window query about 0.2 s.

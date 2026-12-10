@@ -18,6 +18,7 @@ that needs Meko is chosen on purpose.
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
@@ -52,6 +53,18 @@ class MekoMode(StrEnum):
     @property
     def calls_meko(self) -> bool:
         return self in (MekoMode.RECORD, MekoMode.LIVE)
+
+
+class DatabaseTarget(StrEnum):
+    """Which PostgreSQL database the event store uses."""
+
+    URL = "url"  # RTA_DATABASE_URL: a local Postgres or the CI service container
+    AMP = "amp"  # Meko AMP, from the AMP_* entries the AMP spike saved in the secrets file
+
+
+AMP_SSL_MODES = ("require", "verify-ca", "verify-full")
+# A lower-case SQL identifier, so the schema name can be quoted safely and matches what psql shows.
+SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
 def _without_blanks(values: Mapping[str, Any]) -> dict[str, Any]:
@@ -106,7 +119,26 @@ class Settings(BaseSettings):
     datapack_signals: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_SIGNALS")
     datapack_patterns: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_PATTERNS")
 
-    @field_validator("meko_api_key", "datapack_signals", "datapack_patterns", mode="before")
+    # Event store. A URL can carry a password, so it is a secret like the AMP password.
+    database: DatabaseTarget = Field(default=DatabaseTarget.URL, validation_alias="RTA_DATABASE")
+    database_url: SecretStr | None = Field(default=None, validation_alias="RTA_DATABASE_URL")
+    database_schema: str = Field(default="rta", validation_alias="RTA_DATABASE_SCHEMA")
+    amp_address: str | None = Field(default=None, validation_alias="AMP_ADDRESS")
+    amp_user: str = Field(default="admin", validation_alias="AMP_USER")
+    amp_password: SecretStr | None = Field(default=None, validation_alias="AMP_PASSWORD")
+    amp_sslmode: str = Field(default="require", validation_alias="AMP_SSLMODE")
+    amp_sslrootcert: Path | None = Field(default=None, validation_alias="AMP_SSLROOTCERT")
+
+    @field_validator(
+        "meko_api_key",
+        "datapack_signals",
+        "datapack_patterns",
+        "database_url",
+        "amp_address",
+        "amp_password",
+        "amp_sslrootcert",
+        mode="before",
+    )
     @classmethod
     def _blank_is_unset(cls, value: Any) -> Any:
         # The sources already drop blank values; this covers values passed directly to Settings().
@@ -125,10 +157,35 @@ class Settings(BaseSettings):
             raise ValueError("must be an http(s) URL with a host")
         return value
 
-    @field_validator("meko_mode", mode="before")
+    @field_validator("meko_mode", "database", "amp_sslmode", "database_schema", mode="before")
     @classmethod
-    def _mode_ignores_case(cls, value: Any) -> Any:
+    def _lower_case(cls, value: Any) -> Any:
         return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("database_schema")
+    @classmethod
+    def _schema_is_an_identifier(cls, value: str) -> str:
+        if not SCHEMA_NAME.match(value):
+            raise ValueError("must be a lower-case SQL identifier (letters, digits, underscore)")
+        return value
+
+    @field_validator("amp_sslmode")
+    @classmethod
+    def _amp_needs_tls(cls, value: str) -> str:
+        # AMP is reached over the internet: never allow a mode that can fall back to plain text.
+        if value not in AMP_SSL_MODES:
+            raise ValueError(f"must be one of {', '.join(AMP_SSL_MODES)}")
+        return value
+
+    @field_validator("amp_address")
+    @classmethod
+    def _amp_address_is_host_and_port(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        host, sep, port = value.strip().rpartition(":")
+        if not sep or not host or not port.isdigit() or not 0 < int(port) < 65536:
+            raise ValueError("must be host:port")
+        return value.strip()
 
     @classmethod
     def settings_customise_sources(
@@ -153,6 +210,16 @@ class Settings(BaseSettings):
             "MEKO_API_KEY": self.meko_api_key is not None,
             "RTA_DATAPACK_SIGNALS": self.datapack_signals is not None,
             "RTA_DATAPACK_PATTERNS": self.datapack_patterns is not None,
+        }
+        return [name for name, present in required.items() if not present]
+
+    def missing_for_database(self) -> list[str]:
+        """Names of the settings the chosen database target needs but does not have."""
+        if self.database is DatabaseTarget.URL:
+            return [] if self.database_url is not None else ["RTA_DATABASE_URL"]
+        required = {
+            "AMP_ADDRESS": self.amp_address is not None,
+            "AMP_PASSWORD": self.amp_password is not None,
         }
         return [name for name, present in required.items() if not present]
 
