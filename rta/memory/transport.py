@@ -7,19 +7,30 @@ same interface without any network.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
+import logging
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
-from rta.memory.errors import BudgetExceeded, CassetteMiss, MekoError, MissingDatapack, classify
+from rta.memory.errors import (
+    BudgetExceeded,
+    CassetteMiss,
+    MekoError,
+    MissingDatapack,
+    TransportFailed,
+    classify,
+)
 from rta.memory.scrub import scrub
 
-# Tools that act on a datapack. Without ``datapack_id`` Meko silently uses the account's default
-# datapack, so these are refused (research report, "Meko gateway").
+# The tools the project may call. All of them act on a datapack, and without ``datapack_id`` Meko
+# silently uses the account's default datapack, so a call without one is refused (research report,
+# "Meko gateway"). Any other tool is refused outright: a new tool joins this list, with its quota
+# bucket in ``ledger.TOOL_BUCKETS`` if it is metered, before it can be used.
 DATAPACK_TOOLS = frozenset(
     {
         "artifact_put",
@@ -31,9 +42,13 @@ DATAPACK_TOOLS = frozenset(
         "memory_get_by_id",
         "memory_search",
         "memory_update",
+        "selflearning_verify",
         "track_token_usage",
     }
 )
+SUPPORTED_TOOLS = DATAPACK_TOOLS
+# Loggers that see raw MCP traffic at DEBUG (full requests and SSE messages, before scrubbing).
+WIRE_LOGGERS = ("mcp", "httpx", "httpcore", "httpx2", "httpcore2")
 
 
 class Transport(Protocol):
@@ -45,8 +60,9 @@ class Transport(Protocol):
 
 
 def require_datapack(tool: str, args: Mapping[str, Any]) -> None:
-    if tool not in DATAPACK_TOOLS:
-        return
+    """Refuse a tool outside :data:`SUPPORTED_TOOLS`, or a call without a valid datapack id."""
+    if tool not in SUPPORTED_TOOLS:
+        raise MekoError(tool, "not a supported Meko tool", "unsupported_tool")
     value = args.get("datapack_id")
     try:
         UUID(str(value))
@@ -54,7 +70,9 @@ def require_datapack(tool: str, args: Mapping[str, Any]) -> None:
         raise MissingDatapack(f"{tool} needs a valid datapack_id") from None
 
 
-def decode(tool: str, text: str, structured: Any = None, is_error: bool = False) -> Any:
+def decode(
+    tool: str, text: str, structured: Any = None, is_error: bool = False, secrets: Sequence[str] = ()
+) -> Any:
     """Decode one MCP tool result and raise its error, wherever Meko put it.
 
     Meko wraps many results as ``{"result": "<json string>"}`` and reports many errors in-band,
@@ -76,11 +94,13 @@ def decode(tool: str, text: str, structured: Any = None, is_error: bool = False)
         is_error = True
     if is_error:
         raise classify(tool, data, text if isinstance(data, str) else json.dumps(data, default=str))
-    return data
+    return scrub(data, secrets)
 
 
 class McpTransport:
-    """Live calls over Meko's MCP endpoint (streamable HTTP). One session per agent process."""
+    """Live calls over Meko's MCP endpoint (streamable HTTP). One session per transport, owned by
+    one background task from opening to closing (AnyIO requires the task that enters the
+    transport's contexts to exit them); calls from any task go through that session."""
 
     spends_quota = True
 
@@ -90,37 +110,59 @@ class McpTransport:
         self._client_name = client_name
         self._user_agent = user_agent
         self._session: Any = None
-        self._stack: Any = None
+        self._owner: asyncio.Task[None] | None = None
+        self._closing: asyncio.Event | None = None
+        self._opening = asyncio.Lock()
 
     async def _open(self) -> None:
+        async with self._opening:  # concurrent first calls share one session
+            if self._session is not None:
+                return
+            quiet_wire_loggers()
+            ready, closing = asyncio.Event(), asyncio.Event()
+            failure: list[BaseException] = []
+            self._closing = closing
+            self._owner = asyncio.create_task(self._own_session(ready, closing, failure))
+            await ready.wait()
+            if failure:
+                self._owner = None
+                raise TransportFailed("connect", f"transport error ({type(failure[0]).__name__})") from None
+
+    async def _own_session(
+        self, ready: asyncio.Event, closing: asyncio.Event, failure: list[BaseException]
+    ) -> None:
         from contextlib import AsyncExitStack
 
         from mcp import ClientSession, types
         from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
-        stack = AsyncExitStack()
         try:
-            http = await stack.enter_async_context(
-                create_mcp_http_client(
-                    headers={
-                        "Authorization": f"Bearer {self._key}",
-                        "User-Agent": f"{self._user_agent} ({self._client_name})",
-                    }
+            async with AsyncExitStack() as stack:
+                http = await stack.enter_async_context(
+                    create_mcp_http_client(
+                        headers={
+                            "Authorization": f"Bearer {self._key}",
+                            "User-Agent": f"{self._user_agent} ({self._client_name})",
+                        }
+                    )
                 )
-            )
-            read, write, *_ = await stack.enter_async_context(
-                streamable_http_client(self._url, http_client=http)
-            )
-            session = await stack.enter_async_context(
-                ClientSession(
-                    read, write, client_info=types.Implementation(name=self._client_name, version="0.1")
+                read, write, *_ = await stack.enter_async_context(
+                    streamable_http_client(self._url, http_client=http)
                 )
-            )
-            await session.initialize()
-        except BaseException:
-            await stack.aclose()
-            raise
-        self._stack, self._session = stack, session
+                session = await stack.enter_async_context(
+                    ClientSession(
+                        read, write, client_info=types.Implementation(name=self._client_name, version="0.1")
+                    )
+                )
+                await session.initialize()
+                self._session = session
+                ready.set()
+                await closing.wait()
+        except Exception as exc:  # reported by type only: the error may quote the request
+            failure.append(exc)
+        finally:
+            self._session = None
+            ready.set()
 
     async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
         require_datapack(tool, args)
@@ -129,17 +171,38 @@ class McpTransport:
         try:
             result = await self._session.call_tool(tool, dict(args))
         except Exception as exc:
-            # The transport error may quote the request; report only its type.
-            raise MekoError(tool, f"transport error ({type(exc).__name__})") from None
+            # A JSON-RPC error may carry a quota or rate-limit code; anything else is reported by
+            # type only, because the error may quote the request.
+            raise _protocol_error(tool, exc) from None
         content = getattr(result, "content", None) or []
         text = "".join(getattr(part, "text", "") for part in content)
-        structured = getattr(result, "structuredContent", None) or getattr(result, "structured_content", None)
-        return decode(tool, text, structured, bool(getattr(result, "isError", False)))
+        structured = getattr(result, "structured_content", None) or getattr(result, "structuredContent", None)
+        is_error = bool(getattr(result, "is_error", False) or getattr(result, "isError", False))
+        return decode(tool, text, structured, is_error, secrets=(self._key,))
 
     async def aclose(self) -> None:
-        if self._stack is not None:
-            await self._stack.aclose()
-            self._stack = self._session = None
+        if self._owner is not None and self._closing is not None:
+            self._closing.set()
+            await self._owner
+            self._owner = None
+
+
+def quiet_wire_loggers() -> None:
+    """Keep the SDK's wire loggers at INFO or above: at DEBUG they log whole requests (agent
+    turns) and responses (account identifiers) before the gateway can scrub them."""
+    for name in WIRE_LOGGERS:
+        logger = logging.getLogger(name)
+        if logger.getEffectiveLevel() < logging.INFO:
+            logger.setLevel(logging.INFO)
+
+
+def _protocol_error(tool: str, exc: Exception) -> MekoError:
+    error = getattr(exc, "error", None)
+    if error is not None and hasattr(error, "message"):
+        detail = {"error": {"code": getattr(error, "data", None)}}
+        text = f"{getattr(error, 'message', '')} {getattr(error, 'data', '')}"
+        return classify(tool, detail if isinstance(detail["error"]["code"], str) else {}, text)
+    return TransportFailed(tool, f"transport error ({type(exc).__name__})")
 
 
 # ----- cassettes ---------------------------------------------------------------------------------

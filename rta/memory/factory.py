@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from uuid import UUID
@@ -10,6 +11,7 @@ from rta.config import MekoMode, Settings
 from rta.memory.fake import FakeMeko
 from rta.memory.gateway import Datapacks, MemoryGateway, WriteIndex
 from rta.memory.ledger import QuotaLedger
+from rta.memory.throttle import TokenBucket
 from rta.memory.transport import Cassette, McpTransport, RecordingTransport, ReplayTransport, Transport
 
 # FakeMeko has no real datapacks; these fixed ids keep its calls valid and its cassettes stable.
@@ -18,6 +20,13 @@ FAKE_DATAPACKS = Datapacks(
     patterns=UUID("00000000-0000-4000-8000-0000000000fa"),
 )
 MANIFEST = "manifest.json"
+# One token bucket per API key: Meko's rate limit is per key, so every gateway of a process that
+# uses the same key draws from the same bucket.
+_THROTTLES: dict[str, TokenBucket] = {}
+
+
+def shared_throttle(api_key: str) -> TokenBucket:
+    return _THROTTLES.setdefault(hashlib.sha256(api_key.encode()).hexdigest(), TokenBucket())
 
 
 def datapacks_from(settings: Settings) -> Datapacks | None:
@@ -38,8 +47,12 @@ def open_gateway(
     - ``fake``: FakeMeko (pass ``fake`` to share one store between agents of a run);
     - ``replay``: answers from ``<cassette dir>/<run>/<agent>.jsonl``, with the datapack ids the
       recording used, so a replay needs neither a key nor the recorder's datapacks;
-    - ``record`` and ``live``: Meko over MCP, metered by the quota ledger; ``record`` also writes
-      the cassette and its manifest.
+    - ``record`` and ``live``: Meko over MCP, metered by the quota ledger and throttled per API
+      key; ``record`` also writes the cassette and its manifest.
+
+    A recording is never extended: recording a run whose cassette exists is refused (use a new
+    run id), and a recording starts with an empty write index, as its replay does, so the replay
+    makes exactly the calls the recording made. Live runs keep their write index across restarts.
     """
     mode = settings.meko_mode
     run = run_id or "session"
@@ -64,15 +77,26 @@ def open_gateway(
     datapacks = datapacks_from(settings)
     if datapacks is None or settings.meko_api_key is None:  # pragma: no cover - missing_for_mode checks
         raise ValueError(f"Meko mode {mode.value!r} needs both datapacks and an API key")
-    transport = McpTransport(
-        settings.meko_mcp_url, settings.meko_api_key.get_secret_value(), client_name=agent_id
-    )
+    key = settings.meko_api_key.get_secret_value()
+    transport = McpTransport(settings.meko_mcp_url, key, client_name=agent_id)
+    writes = WriteIndex()
     if mode is MekoMode.RECORD:
+        if cassette_path.exists():
+            raise FileExistsError(f"run {run!r} already has a recording for {agent_id}; use a new run id")
         _write_manifest(folder / MANIFEST, datapacks)
         transport = RecordingTransport(transport, Cassette(cassette_path))
+    else:
+        writes = WriteIndex(settings.ledger_file.with_name("meko-writes.jsonl"))
     ledger = QuotaLedger(settings.ledger_file, run_id=run_id)
-    writes = WriteIndex(settings.ledger_file.with_name("meko-writes.jsonl"))
-    return MemoryGateway(transport, datapacks, agent_id=agent_id, run_id=run_id, ledger=ledger, writes=writes)
+    return MemoryGateway(
+        transport,
+        datapacks,
+        agent_id=agent_id,
+        run_id=run_id,
+        ledger=ledger,
+        throttle=shared_throttle(key),
+        writes=writes,
+    )
 
 
 def _write_manifest(path: Path, datapacks: Datapacks) -> None:

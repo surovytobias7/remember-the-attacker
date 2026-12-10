@@ -7,6 +7,7 @@ from rta.memory.errors import (
     MissingDatapack,
     QuotaExhausted,
     RateLimited,
+    TransportFailed,
 )
 from rta.memory.factory import open_gateway
 from rta.memory.fake import FakeMeko
@@ -27,6 +28,7 @@ __all__ = [
     "QuotaLedger",
     "RateLimited",
     "Recall",
+    "TransportFailed",
     "WriteIndex",
     "open_gateway",
 ]

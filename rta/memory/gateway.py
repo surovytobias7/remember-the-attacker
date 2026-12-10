@@ -24,13 +24,14 @@ import asyncio
 import base64
 import hashlib
 import json
+import os
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
-from rta.memory.errors import BudgetExceeded, QuotaExhausted, RateLimited
+from rta.memory.errors import BudgetExceeded, MekoError, QuotaExhausted, RateLimited, TransportFailed
 from rta.memory.ledger import QuotaLedger
 from rta.memory.scrub import scrub
 from rta.memory.throttle import TokenBucket
@@ -80,32 +81,46 @@ class CaseFile:
 @dataclass
 class WriteIndex:
     """Keys already written, per datapack, so a rerun or a repeated call never writes twice.
-    With a ``path`` the index survives restarts (one JSONL line per write)."""
+
+    A key is marked *pending* before its write is sent and *done* (with the memory id) when the
+    answer arrives. A write that failed in transit stays pending: Meko may have stored it, so it
+    is never sent again until someone checks (see :meth:`unresolved`). With a ``path`` the index
+    survives restarts (one JSONL line per change)."""
 
     path: Path | None = None
     _ids: dict[tuple[str, str], str] = field(default_factory=dict, init=False)
+    _pending: set[tuple[str, str]] = field(default_factory=set, init=False)
 
     def __post_init__(self) -> None:
         if self.path is not None and self.path.exists():
             for line in self.path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
-                    entry = json.loads(line)
-                    self._ids[(entry["datapack_id"], entry["key"])] = entry["memory_id"]
+                    self._apply(json.loads(line))
 
     def get(self, datapack_id: str, key: str) -> str | None:
         return self._ids.get((datapack_id, key))
 
+    def is_pending(self, datapack_id: str, key: str) -> bool:
+        return (datapack_id, key) in self._pending
+
+    def unresolved(self) -> list[tuple[str, str]]:
+        """Writes whose outcome is unknown: check Meko for their ``rta_key`` before resolving."""
+        return sorted(self._pending)
+
+    def begin(self, datapack_id: str, key: str) -> None:
+        self._record({"datapack_id": datapack_id, "key": key, "state": "pending"})
+
     def add(self, datapack_id: str, key: str, memory_id: str) -> None:
-        self._ids[(datapack_id, key)] = memory_id
-        if self.path is not None:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a", encoding="utf-8", newline="\n") as handle:
-                entry = {"datapack_id": datapack_id, "key": key, "memory_id": memory_id}
-                handle.write(json.dumps(entry) + "\n")
+        self._record({"datapack_id": datapack_id, "key": key, "state": "done", "memory_id": memory_id})
+
+    def abandon(self, datapack_id: str, key: str) -> None:
+        """The write was refused before Meko stored anything: it may be sent again later."""
+        self._record({"datapack_id": datapack_id, "key": key, "state": "abandoned"})
 
     def forget(self, datapack_id: str) -> None:
         """Drop a datapack's keys, after its memories were cleared between seeds."""
         self._ids = {k: v for k, v in self._ids.items() if k[0] != datapack_id}
+        self._pending = {k for k in self._pending if k[0] != datapack_id}
         if self.path is not None and self.path.exists():
             kept = [
                 line
@@ -113,6 +128,26 @@ class WriteIndex:
                 if line.strip() and json.loads(line)["datapack_id"] != datapack_id
             ]
             self.path.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8", newline="\n")
+
+    def _record(self, entry: dict[str, str]) -> None:
+        if self.path is not None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8", newline="\n") as handle:
+                handle.write(json.dumps(entry) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+        self._apply(entry)
+
+    def _apply(self, entry: Mapping[str, str]) -> None:
+        key = (entry["datapack_id"], entry["key"])
+        state = entry.get("state", "done")
+        if state == "pending":
+            self._pending.add(key)
+        elif state == "done":
+            self._pending.discard(key)
+            self._ids[key] = entry["memory_id"]
+        else:
+            self._pending.discard(key)
 
 
 class _Degraded(Exception):
@@ -148,6 +183,8 @@ class MemoryGateway:
         self._sleep = sleep
         self._retry_after = retry_after
         self._conversations: dict[Pack, str] = {}
+        self._conversation_locks: dict[Pack, asyncio.Lock] = {}
+        self._write_locks: dict[tuple[str, str], asyncio.Lock] = {}
 
     # ----- public API ----------------------------------------------------------------------------
 
@@ -272,40 +309,54 @@ class MemoryGateway:
         datapack_id = self.datapacks.id(pack)
         # Scoped by run: a restarted run skips its own writes, another run with the same keys does not.
         scoped = f"{self.run_id or 'session'}/{key}"
-        existing = self.writes.get(datapack_id, scoped)
-        if existing is not None:
-            return existing or None
-        payload = {"text": text, "metadata": _json({**(metadata or {}), "rta_key": key})}
-        try:
-            data = await self._call("memory_add", pack, payload, with_conversation=True)
-        except _Degraded:
-            return None
-        results = (data or {}).get("results") or []
-        memory_id = str(results[0]["id"]) if results and results[0].get("id") else ""
-        # Recorded even when Meko stored nothing, so the same key never spends another add.
-        self.writes.add(datapack_id, scoped, memory_id)
-        return memory_id or None
+        async with self._write_locks.setdefault((datapack_id, scoped), asyncio.Lock()):
+            existing = self.writes.get(datapack_id, scoped)
+            if existing is not None:
+                return existing or None
+            if self.writes.is_pending(datapack_id, scoped):
+                return None  # an earlier attempt may have been stored: never risk a duplicate
+            payload = {"text": text, "metadata": _json({**(metadata or {}), "rta_key": key})}
+            self.writes.begin(datapack_id, scoped)
+            try:
+                data = await self._call("memory_add", pack, payload, with_conversation=True)
+            except _Degraded:
+                self.writes.abandon(datapack_id, scoped)
+                return None
+            except TransportFailed:
+                raise  # outcome unknown: the key stays pending
+            except MekoError:
+                self.writes.abandon(datapack_id, scoped)  # Meko answered, so nothing was stored
+                raise
+            results = (data or {}).get("results") or []
+            memory_id = str(results[0]["id"]) if results and results[0].get("id") else ""
+            # Recorded even when Meko stored nothing, so the same key never spends another add.
+            self.writes.add(datapack_id, scoped, memory_id)
+            return memory_id or None
+
+    def unresolved_writes(self) -> list[tuple[str, str]]:
+        """Writes that failed in transit and are not sent again until checked."""
+        return self.writes.unresolved()
 
     async def _conversation(self, pack: Pack) -> str:
-        if pack not in self._conversations:
-            args: dict[str, Any] = {
-                "agent_id": self.agent_id,
-                "title": f"{self.agent_id} {self.run_id or 'session'}",
-                # Stable, so a restarted run reconnects to its conversation instead of a new one.
-                "session_id": f"rta:{self.agent_id}:{self.run_id or 'session'}:{pack}",
-            }
-            if self.run_id:
-                args["run_id"] = self.run_id
-            data = await self._call("conversation_create", pack, args, with_conversation=False)
-            cid = (data or {}).get("id") or (data or {}).get("conversation_id")
-            if not cid:
-                raise RuntimeError("conversation_create returned no id")
-            self._conversations[pack] = str(cid)
-        return self._conversations[pack]
+        async with self._conversation_locks.setdefault(pack, asyncio.Lock()):
+            if pack not in self._conversations:
+                args: dict[str, Any] = {
+                    "agent_id": self.agent_id,
+                    "title": f"{self.agent_id} {self.run_id or 'session'}",
+                    # Stable, so a restarted run reconnects to its conversation instead of a new one.
+                    "session_id": f"rta:{self.agent_id}:{self.run_id or 'session'}:{pack}",
+                }
+                if self.run_id:
+                    args["run_id"] = self.run_id
+                data = await self._call("conversation_create", pack, args, with_conversation=False)
+                cid = (data or {}).get("id") or (data or {}).get("conversation_id")
+                if not cid:
+                    raise RuntimeError("conversation_create returned no id")
+                self._conversations[pack] = str(cid)
+            return self._conversations[pack]
 
     async def _call(self, tool: str, pack: Pack, args: Mapping[str, Any], *, with_conversation: bool) -> Any:
-        if self.degraded is not None:
-            raise _Degraded
+        self._check_degraded()
         full = {**args, "datapack_id": self.datapacks.id(pack), "agent_id": self.agent_id}
         if with_conversation:
             full["conversation_id"] = await self._conversation(pack)
@@ -313,10 +364,12 @@ class MemoryGateway:
         for attempt in (1, 2):
             try:
                 if self.transport.spends_quota:
-                    assert self.ledger is not None  # noqa: S101 - checked in __init__
-                    self.ledger.reserve(tool)
                     if self.throttle is not None:
                         await self.throttle.acquire()
+                    # Another call may have hit the quota while this one waited.
+                    self._check_degraded()
+                    assert self.ledger is not None  # noqa: S101 - checked in __init__
+                    self.ledger.reserve(tool)  # immediately before sending
                 return scrub(await self.transport.call(tool, full))
             except BudgetExceeded as exc:
                 record_refusal = getattr(self.transport, "record_refusal", None)
@@ -325,13 +378,20 @@ class MemoryGateway:
                 self.degraded = f"ledger: {exc}"
                 raise _Degraded from None
             except QuotaExhausted as exc:
+                if self.ledger is not None:
+                    self.ledger.mark_exhausted(tool)  # stop every other gateway on this ledger too
                 self.degraded = f"meko: {exc.code}"
                 raise _Degraded from None
             except RateLimited:
                 if attempt == 2:
                     raise
                 await self._sleep(self._retry_after)
+                self._check_degraded()
         raise AssertionError("unreachable")  # pragma: no cover
+
+    def _check_degraded(self) -> None:
+        if self.degraded is not None:
+            raise _Degraded
 
 
 def _json(value: Mapping[str, Any]) -> str:

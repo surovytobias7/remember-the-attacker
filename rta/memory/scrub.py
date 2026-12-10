@@ -8,6 +8,7 @@ gateway or reaches a cassette.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
 SCRUBBED = "<scrubbed>"
@@ -22,16 +23,20 @@ def is_pii_key(key: str) -> bool:
     )
 
 
-def scrub(value: Any) -> Any:
-    """A copy of ``value`` without account identifiers: PII keys are replaced and email addresses
-    inside strings are masked. Other values are left as they are."""
+def scrub(value: Any, secrets: Sequence[str] = ()) -> Any:
+    """A copy of ``value`` without account identifiers: PII keys are replaced, and email
+    addresses and the given ``secrets`` (an API key, say) are masked inside strings. Other values
+    are left as they are."""
     if isinstance(value, dict):
         return {
-            key: SCRUBBED if isinstance(key, str) and is_pii_key(key) else scrub(item)
+            key: SCRUBBED if isinstance(key, str) and is_pii_key(key) else scrub(item, secrets)
             for key, item in value.items()
         }
-    if isinstance(value, list):
-        return [scrub(item) for item in value]
+    if isinstance(value, list | tuple):
+        return [scrub(item, secrets) for item in value]
     if isinstance(value, str):
+        for secret in secrets:
+            if secret:
+                value = value.replace(secret, SCRUBBED)
         return _EMAIL.sub("<scrubbed-email>", value)
     return value

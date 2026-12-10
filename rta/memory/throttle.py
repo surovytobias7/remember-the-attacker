@@ -28,10 +28,15 @@ class TokenBucket:
         self._clock = clock
         self._sleep = sleep
         self._last = clock()
-        self._lock = asyncio.Lock()
+        self._lock: asyncio.Lock | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     async def acquire(self) -> None:
-        """Wait until a token is free and take it."""
+        """Wait until a token is free and take it. One bucket may serve every gateway that uses
+        the same API key, also across event loops run one after another."""
+        loop = asyncio.get_running_loop()
+        if self._lock is None or self._loop is not loop:
+            self._lock, self._loop = asyncio.Lock(), loop
         async with self._lock:
             self._refill()
             if self._tokens < 1:

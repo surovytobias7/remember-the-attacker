@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import re
 
-from rta.memory.scrub import scrub
-
 
 class MekoError(RuntimeError):
     """A Meko call failed. ``code`` is Meko's machine-readable error code, when there is one."""
@@ -14,6 +12,11 @@ class MekoError(RuntimeError):
         super().__init__(f"{tool} failed: {message}")
         self.tool = tool
         self.code = code
+
+
+class TransportFailed(MekoError):
+    """The call failed in transit (connection, timeout, cancellation): Meko may or may not have
+    acted on it, so a write that failed this way must not simply be sent again."""
 
 
 class QuotaExhausted(MekoError):
@@ -44,12 +47,16 @@ class CassetteMiss(LookupError):
 
 QUOTA_CODES = ("free_tier_limit_reached",)
 RATE_CODES = ("PAT_RATE_LIMITED", "RATE_LIMITED")
-_CODE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+# Codes look like words in snake case (``conversation_id_required``, ``ARTIFACT_NOT_FOUND``).
+# Anything else a server puts in the code field (an id, a sentence) is not passed on.
+_CODE = re.compile(r"^(?:[a-z]+(?:_[a-z]+)+|[A-Z]+(?:_[A-Z]+)+)$")
 
 
 def classify(tool: str, payload: object, text: str) -> MekoError:
-    """The error for an in-band or protocol error. ``text`` is the payload as text, used to find a
-    known code wherever Meko put it (the ``error`` field, a nested object or a message)."""
+    """The error for an in-band or protocol error, with a fixed message: the server's text may
+    quote the request, account identifiers or a credential, so only a known-shaped code is kept.
+    ``text`` is the payload as text, searched for the quota and rate-limit codes wherever Meko
+    put them."""
     code = None
     if isinstance(payload, dict):
         value = payload.get("error")
@@ -58,13 +65,13 @@ def classify(tool: str, payload: object, text: str) -> MekoError:
         if isinstance(value, str) and _CODE.match(value):
             code = value
     if any(known in text for known in QUOTA_CODES):
-        return QuotaExhausted(tool, _short(text), code or QUOTA_CODES[0])
+        code = QUOTA_CODES[0]
+        return QuotaExhausted(tool, _message(code), code)
     for known in RATE_CODES:
         if known in text:
-            return RateLimited(tool, _short(text), code or known)
-    return MekoError(tool, _short(text), code)
+            return RateLimited(tool, _message(known), known)
+    return MekoError(tool, _message(code), code)
 
 
-def _short(text: str) -> str:
-    text = scrub(text)  # error text can quote the account's email
-    return text if len(text) <= 300 else text[:300] + "..."
+def _message(code: str | None) -> str:
+    return f"Meko error {code}" if code else "Meko error (details withheld)"

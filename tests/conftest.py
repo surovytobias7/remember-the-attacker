@@ -33,3 +33,15 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     monkeypatch.setenv("RTA_ENV_FILE", str(tmp_path / "no-secrets.env"))
     # Never touch the developer's real quota ledger.
     monkeypatch.setenv("RTA_LEDGER_FILE", str(tmp_path / "ledger" / "meko-ledger.jsonl"))
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Live tests spend paid quota: they run only when selected by name (``-m live``), never
+    with a plain ``pytest``."""
+    expression = config.getoption("markexpr") or ""
+    if "live" in expression and "not live" not in expression:
+        return
+    skip = pytest.mark.skip(reason="spends Meko quota; run with -m live")
+    for item in items:
+        if item.get_closest_marker("live") is not None:
+            item.add_marker(skip)

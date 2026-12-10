@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import subprocess
+import sys
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,6 +27,7 @@ from rta.memory import (
     QuotaExhausted,
     QuotaLedger,
     RateLimited,
+    TransportFailed,
     WriteIndex,
     open_gateway,
 )
@@ -31,7 +35,16 @@ from rta.memory.errors import classify
 from rta.memory.factory import FAKE_DATAPACKS
 from rta.memory.scrub import scrub
 from rta.memory.throttle import TokenBucket
-from rta.memory.transport import Cassette, RecordingTransport, ReplayTransport, cassette_key, decode
+from rta.memory.transport import (
+    WIRE_LOGGERS,
+    Cassette,
+    McpTransport,
+    RecordingTransport,
+    ReplayTransport,
+    cassette_key,
+    decode,
+    quiet_wire_loggers,
+)
 
 PACKS = Datapacks(UUID("37849a1a-0000-4000-8000-000000000001"), UUID("6ee5ba35-0000-4000-8000-000000000002"))
 KEY = "mko_tkn_test-not-a-real-key"
@@ -519,3 +532,282 @@ def test_factory_record_then_replay(tmp_path: Path) -> None:
     assert replayer.datapacks == PACKS
     with pytest.raises(FileNotFoundError):
         open_gateway(settings(tmp_path, MekoMode.REPLAY), agent_id="arm-c", run_id="missing")
+
+
+# ----- review 1 of PR #14 ------------------------------------------------------------------------
+
+
+def test_ledgers_sharing_a_file_never_exceed_a_cap(tmp_path: Path) -> None:
+    path = tmp_path / "shared.jsonl"
+    first = QuotaLedger(path, monthly_caps={"turns": 1})
+    second = QuotaLedger(path, monthly_caps={"turns": 1})  # opened before either reserved
+    first.reserve("conversation_add_message")
+    with pytest.raises(BudgetExceeded):
+        second.reserve("conversation_add_message")
+    assert len(path.read_text().splitlines()) == 1
+
+
+def test_ledger_cap_holds_across_processes(tmp_path: Path) -> None:
+    path = tmp_path / "shared.jsonl"
+    script = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from rta.memory import BudgetExceeded, QuotaLedger\n"
+        "ledger = QuotaLedger(Path(sys.argv[1]), monthly_caps={'turns': 25})\n"
+        "for _ in range(20):\n"
+        "    try:\n"
+        "        ledger.reserve('conversation_add_message')\n"
+        "    except BudgetExceeded:\n"
+        "        pass\n"
+    )
+    workers = [subprocess.Popen([sys.executable, "-c", script, str(path)]) for _ in range(3)]  # noqa: S603
+    assert all(worker.wait(timeout=60) == 0 for worker in workers)
+    assert len(path.read_text().splitlines()) == 25
+
+
+def test_meko_quota_exhaustion_stops_other_gateways_on_the_ledger(tmp_path: Path) -> None:
+    path = tmp_path / "ledger.jsonl"
+    fast = TokenBucket(per_minute=6000, burst=100)
+    exhausted = Metered(quota={"memory_search": 0})
+    other = Metered()
+
+    async def scenario() -> tuple[Any, MemoryGateway]:
+        first = gateway(exhausted, ledger=QuotaLedger(path), throttle=fast)
+        second = gateway(other, ledger=QuotaLedger(path), throttle=fast)
+        assert (await first.recall_behavior("x")).degraded
+        return await second.recall_behavior("x"), second
+
+    recall, second = run(scenario())
+    assert recall.degraded
+    assert second.degraded is not None
+    assert not any(tool == "memory_search" for tool, _ in other.calls)
+
+
+def test_error_messages_never_carry_the_server_text() -> None:
+    body = {
+        "error": {"code": "user 7f3a mko_tkn_secret"},
+        "user_id": "u-7f3a",
+        "detail": "key mko_tkn_secret",
+    }
+    error = classify("memory_add", body, json.dumps(body))
+    assert "7f3a" not in str(error)
+    assert "mko_tkn_secret" not in str(error)
+    assert error.code is None
+    known = classify("artifact_get", {"error": "ARTIFACT_NOT_FOUND"}, "{}")
+    assert known.code == "ARTIFACT_NOT_FOUND"
+
+
+def test_decode_masks_an_echoed_api_key() -> None:
+    echoed = json.dumps({"results": [{"memory": "header was Bearer mko_tkn_secret"}]})
+    data = decode("memory_search", echoed, secrets=("mko_tkn_secret",))
+    assert "mko_tkn_secret" not in json.dumps(data)
+
+
+def test_unsupported_tools_are_refused() -> None:
+    with pytest.raises(MekoError, match="not a supported"):
+        run(FakeMeko().call("datapack_delete", {"datapack_id": str(PACKS.signals)}))
+    with pytest.raises(MissingDatapack):
+        run(FakeMeko().call("selflearning_verify", {"query": "x"}))
+
+
+def test_concurrent_writes_of_one_key_send_once() -> None:
+    fake = FakeMeko()
+
+    async def scenario() -> list[str | None]:
+        gw = gateway(fake)
+        return list(await asyncio.gather(*(gw.write_signal("k", "same signal") for _ in range(5))))
+
+    ids = run(scenario())
+    assert len(set(ids)) == 1
+    assert sum(tool == "memory_add" for tool, _ in fake.calls) == 1
+    assert sum(tool == "conversation_create" for tool, _ in fake.calls) == 1
+
+
+def test_a_write_lost_in_transit_is_never_resent(tmp_path: Path) -> None:
+    path = tmp_path / "writes.jsonl"
+    lost = TransportFailed("memory_add", "transport error (ReadTimeout)")
+    transport = Scripted({"memory_add": [lost, {"results": [{"id": "m2"}]}]})
+
+    async def first_run() -> None:
+        with pytest.raises(TransportFailed):
+            await gateway(transport, writes=WriteIndex(path)).write_signal("k", "x")
+
+    run(first_run())
+    restarted = gateway(transport, writes=WriteIndex(path))
+    assert run(restarted.write_signal("k", "x")) is None  # outcome unknown: not sent again
+    assert restarted.unresolved_writes() == [(str(PACKS.signals), "seed-0/k")]
+    assert sum(tool == "memory_add" for tool, _ in transport.calls) == 1
+
+
+def test_a_write_meko_refused_may_be_sent_again(tmp_path: Path) -> None:
+    refused = MekoError("memory_add", "Meko error conversation_id_required", "conversation_id_required")
+    transport = Scripted({"memory_add": [refused, {"results": [{"id": "m2"}]}]})
+    gw = gateway(transport, writes=WriteIndex(tmp_path / "writes.jsonl"))
+    with pytest.raises(MekoError):
+        run(gw.write_signal("k", "x"))
+    assert run(gw.write_signal("k", "x")) == "m2"
+    assert gw.unresolved_writes() == []
+
+
+def test_no_call_is_sent_after_another_degraded_the_gateway() -> None:
+    limited = RateLimited("memory_search", "Meko error PAT_RATE_LIMITED", "PAT_RATE_LIMITED")
+    exhausted = QuotaExhausted(
+        "context_search", "Meko error free_tier_limit_reached", "free_tier_limit_reached"
+    )
+    transport = Scripted({"memory_search": [limited, {"results": []}], "context_search": [exhausted]})
+    release = asyncio.Event()
+
+    async def sleep(seconds: float) -> None:
+        await release.wait()
+
+    async def scenario() -> tuple[Any, Any]:
+        gw = gateway(transport, sleep=sleep)
+        waiting = asyncio.create_task(gw.recall_behavior("x"))  # rate-limited, then waits
+        await asyncio.sleep(0)
+        patterns = await gw.recall_pattern_candidates("x")  # quota exhausted meanwhile
+        release.set()
+        return await waiting, patterns
+
+    behavior, patterns = run(scenario())
+    assert patterns.degraded
+    assert behavior.degraded
+    assert sum(tool == "memory_search" for tool, _ in transport.calls) == 1  # the retry was not sent
+
+
+def test_gateways_with_one_key_share_a_throttle() -> None:
+    from rta.memory.factory import shared_throttle
+
+    assert shared_throttle("key-a") is shared_throttle("key-a")
+    assert shared_throttle("key-a") is not shared_throttle("key-b")
+
+
+def test_record_never_extends_an_existing_recording(tmp_path: Path) -> None:
+    live = settings(
+        tmp_path,
+        MekoMode.RECORD,
+        MEKO_API_KEY=KEY,
+        RTA_DATAPACK_SIGNALS=PACKS.signals,
+        RTA_DATAPACK_PATTERNS=PACKS.patterns,
+    )
+    recorder = open_gateway(live, agent_id="arm-c", run_id="r1")
+    assert recorder.writes.path is None  # a recording starts with an empty index, like its replay
+    cassette = tmp_path / "cassettes" / "r1" / "arm-c.jsonl"
+    cassette.parent.mkdir(parents=True, exist_ok=True)
+    cassette.write_text("")
+    with pytest.raises(FileExistsError):
+        open_gateway(live, agent_id="arm-c", run_id="r1")
+
+
+# ----- the live MCP transport, with the SDK session faked ----------------------------------------
+
+
+class _Result:
+    def __init__(self, text: str, is_error: bool = False) -> None:
+        self.content = [type("Part", (), {"text": text})()]
+        self.structured_content = None
+        self.is_error = is_error
+
+
+class _Session:
+    def __init__(self, answers: list[Any]) -> None:
+        self.answers = answers
+
+    async def call_tool(self, tool: str, args: dict[str, Any]) -> Any:
+        answer = self.answers.pop(0)
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+
+def live_transport(monkeypatch: pytest.MonkeyPatch, answers: list[Any]) -> tuple[McpTransport, list[int]]:
+    opened: list[int] = []
+
+    async def own(self: McpTransport, ready: asyncio.Event, closing: asyncio.Event, failure: list) -> None:
+        opened.append(1)
+        self._session = _Session(answers)
+        ready.set()
+        await closing.wait()
+        self._session = None
+
+    monkeypatch.setattr(McpTransport, "_own_session", own)
+    return McpTransport("https://meko.example/mcp", "mko_tkn_secret", "arm-c"), opened
+
+
+ARGS = {"query": "x", "datapack_id": str(PACKS.signals)}
+
+
+def test_mcp_error_flag_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    transport, _ = live_transport(monkeypatch, [_Result("PAT_RATE_LIMITED", is_error=True)])
+
+    async def scenario() -> None:
+        try:
+            await transport.call("memory_search", ARGS)
+        finally:
+            await transport.aclose()
+
+    with pytest.raises(RateLimited):
+        run(scenario())
+
+
+def test_json_rpc_errors_keep_known_codes_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    from mcp.shared.exceptions import MCPError
+
+    answers = [
+        MCPError(-32000, "limit", "free_tier_limit_reached"),
+        MCPError(-32000, "bad request for owner@corp.example"),
+        ConnectionError("POST https://meko.example/mcp failed, key mko_tkn_secret"),
+    ]
+    transport, _ = live_transport(monkeypatch, answers)
+    errors: list[MekoError] = []
+
+    async def scenario() -> None:
+        for _ in range(3):  # the fake session pops from answers
+            try:
+                await transport.call("memory_search", ARGS)
+            except MekoError as error:
+                errors.append(error)
+        await transport.aclose()
+
+    run(scenario())
+    assert isinstance(errors[0], QuotaExhausted)
+    assert type(errors[1]) is MekoError
+    assert isinstance(errors[2], TransportFailed)
+    text = " ".join(str(error) for error in errors)
+    assert "owner@corp.example" not in text
+    assert "mko_tkn_secret" not in text
+
+
+def test_one_session_for_concurrent_first_calls_closed_from_another_task(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    transport, opened = live_transport(monkeypatch, [_Result("{}"), _Result("{}")])
+
+    async def scenario() -> None:
+        await asyncio.gather(
+            asyncio.create_task(transport.call("memory_search", ARGS)),
+            asyncio.create_task(transport.call("memory_search", ARGS)),
+        )
+        await transport.aclose()  # the session's own task exits its contexts
+
+    run(scenario())
+    assert opened == [1]
+
+
+def test_wire_loggers_are_kept_above_debug(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in WIRE_LOGGERS:
+        monkeypatch.setattr(logging.getLogger(name), "level", logging.DEBUG)
+    quiet_wire_loggers()
+    assert all(logging.getLogger(name).getEffectiveLevel() >= logging.INFO for name in WIRE_LOGGERS)
+
+
+def test_plain_pytest_skips_live_tests() -> None:
+    root = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "tests/test_memory_live.py", "-q", "-p", "no:cacheprovider"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert "1 skipped" in result.stdout, result.stdout
