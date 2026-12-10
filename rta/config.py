@@ -17,6 +17,7 @@ that needs Meko is chosen on purpose.
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Mapping
 from enum import StrEnum
@@ -39,6 +40,9 @@ from pydantic_settings.sources.utils import parse_env_vars
 
 DEFAULT_SECRETS_FILE = Path.home() / ".secrets" / "remember-the-attacker.env"
 DEFAULT_MCP_URL = "https://mcp.mekodata.ai/mcp"
+# Outside the repository: the ledger counts real quota use across checkouts and must not be committed.
+DEFAULT_LEDGER_FILE = Path.home() / ".rta" / "meko-ledger.jsonl"
+DEFAULT_CASSETTE_DIR = Path("cassettes")
 
 
 class MekoMode(StrEnum):
@@ -105,12 +109,27 @@ class Settings(BaseSettings):
     meko_mcp_url: str = Field(default=DEFAULT_MCP_URL, validation_alias="RTA_MEKO_MCP_URL")
     datapack_signals: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_SIGNALS")
     datapack_patterns: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_PATTERNS")
+    ledger_file: Path = Field(default=DEFAULT_LEDGER_FILE, validation_alias="RTA_LEDGER_FILE")
+    cassette_dir: Path = Field(default=DEFAULT_CASSETTE_DIR, validation_alias="RTA_CASSETTE_DIR")
 
     @field_validator("meko_api_key", "datapack_signals", "datapack_patterns", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: Any) -> Any:
         # The sources already drop blank values; this covers values passed directly to Settings().
-        return None if isinstance(value, str) and not value.strip() else value
+        # Surrounding whitespace is a copy-paste slip: a key " abc " would fail authentication later.
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @field_validator("meko_mcp_url", mode="before")
+    @classmethod
+    def _strip_url(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("ledger_file", "cassette_dir", mode="before")
+    @classmethod
+    def _expand_path(cls, value: Any) -> Any:
+        return _expand(value.strip()) if isinstance(value, str) else value
 
     @field_validator("meko_mcp_url")
     @classmethod
@@ -128,7 +147,10 @@ class Settings(BaseSettings):
     @field_validator("meko_mode", mode="before")
     @classmethod
     def _mode_ignores_case(cls, value: Any) -> Any:
-        return value.strip().lower() if isinstance(value, str) else value
+        # Blank means unset, as it does in the env and files (where the sources drop it).
+        if isinstance(value, str):
+            return value.strip().lower() or MekoMode.FAKE
+        return value
 
     @classmethod
     def settings_customise_sources(
@@ -157,14 +179,27 @@ class Settings(BaseSettings):
         return [name for name, present in required.items() if not present]
 
 
+def _expand(path: str) -> Path:
+    """``~`` expanded where possible; ``~unknown-user/...`` is kept as written instead of raising."""
+    try:
+        return Path(path).expanduser()
+    except RuntimeError:
+        return Path(path)
+
+
 def secrets_file() -> Path:
     """The secrets file to read: ``RTA_ENV_FILE`` if set, otherwise the default location."""
     configured = os.environ.get("RTA_ENV_FILE")
-    return Path(configured).expanduser() if configured else DEFAULT_SECRETS_FILE
+    return _expand(configured) if configured else DEFAULT_SECRETS_FILE
 
 
 def load_settings(env_file: Path | None = None) -> Settings:
     """Load settings. ``env_file`` overrides the secrets-file lookup (used by tests)."""
+    # With PYDANTIC_SETTINGS_DEBUG set, pydantic-settings logs the raw source values at DEBUG,
+    # including MEKO_API_KEY from the secrets file. Keep that logger at INFO or above.
+    settings_logger = logging.getLogger("pydantic_settings")
+    if settings_logger.getEffectiveLevel() < logging.INFO:
+        settings_logger.setLevel(logging.INFO)
     path = env_file if env_file is not None else secrets_file()
     # Later files win, so the secrets file overrides ./.env; environment variables win over both.
     return Settings(_env_file=[f for f in env_files(path) if f.is_file()])  # type: ignore[call-arg]

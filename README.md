@@ -13,11 +13,14 @@ Requirements: [uv](https://docs.astral.sh/uv/) 0.13 or newer. uv installs Python
 ```sh
 uv sync                       # create .venv with the app and dev tools
 uv run rta config             # show which settings are present (values are never printed)
+uv run rta usage              # this month's Meko quota use, from the gateway's ledger
 uv run pytest -m "not live"   # tests; nothing calls Meko, AMP or the Claude CLI
 uv run ruff check .
 uv run ruff format --check .
 ```
 
 Settings come from environment variables, the secrets file `~/.secrets/remember-the-attacker.env` (or the file named by `RTA_ENV_FILE`) and `./.env`, in that order of precedence. [`.env.example`](.env.example) lists them. The default Meko mode is `fake`, so nothing spends Meko quota unless `RTA_MEKO_MODE` is set to `record` or `live` on purpose.
+
+The [Meko gateway](docs/meko-gateway.md) is the only code that calls Meko. It meters every live call in a quota ledger, switches to a degraded mode when a quota runs out, and can record live answers as cassettes and replay them without a key.
 
 Research notes and the plan are in [`docs/research/`](docs/research/); the original Meko, AMP and model experiments are in [`spikes/`](spikes/).

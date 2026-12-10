@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
 
-from rta.config import MekoMode, load_settings
+from rta.config import DEFAULT_LEDGER_FILE, MekoMode, Settings, load_settings, secrets_file
 
 SIGNALS = "37849a1a-0000-4000-8000-000000000001"
 PATTERNS = "6ee5ba35-0000-4000-8000-000000000002"
@@ -173,3 +174,58 @@ def test_whitespace_values_do_not_hide_lower_sources(tmp_path: Path, monkeypatch
     assert settings.meko_api_key.get_secret_value() == FAKE_KEY
     assert settings.datapack_signals == UUID(SIGNALS)
     assert settings.meko_mode is MekoMode.FAKE
+
+
+def test_surrounding_whitespace_is_stripped(tmp_path: Path) -> None:
+    env = write_env(
+        tmp_path / "secrets.env",
+        f"MEKO_API_KEY=' {FAKE_KEY} '\nRTA_MEKO_MCP_URL=' https://mcp.mekodata.ai/mcp'\n",
+    )
+    settings = load_settings(env)
+    assert settings.meko_api_key is not None
+    assert settings.meko_api_key.get_secret_value() == FAKE_KEY
+    assert settings.meko_mcp_url == "https://mcp.mekodata.ai/mcp"
+
+
+def test_blank_mode_passed_directly_means_fake() -> None:
+    assert Settings.model_validate({"RTA_MEKO_MODE": "  "}).meko_mode is MekoMode.FAKE
+
+
+def test_ledger_and_cassette_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_LEDGER_FILE", "~/quota/ledger.jsonl")
+    monkeypatch.setenv("RTA_CASSETTE_DIR", str(tmp_path / "tapes"))
+    settings = load_settings()
+    assert settings.ledger_file == Path.home() / "quota" / "ledger.jsonl"
+    assert settings.cassette_dir == tmp_path / "tapes"
+
+
+def test_default_ledger_lives_outside_the_repository(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RTA_LEDGER_FILE")
+    assert load_settings().ledger_file == DEFAULT_LEDGER_FILE
+    assert DEFAULT_LEDGER_FILE.is_relative_to(Path.home())
+
+
+def test_unknown_user_in_a_path_does_not_crash(monkeypatch: pytest.MonkeyPatch) -> None:
+    # POSIX raises RuntimeError for an unknown user; Windows guesses a sibling profile. Force the
+    # POSIX behaviour so the test means the same everywhere.
+    def no_such_user(self: Path) -> Path:
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(Path, "expanduser", no_such_user)
+    monkeypatch.setenv("RTA_ENV_FILE", "~no-such-user-rta/x.env")
+    assert secrets_file() == Path("~no-such-user-rta/x.env")
+    assert load_settings().meko_mode is MekoMode.FAKE
+
+
+def test_settings_debug_logging_never_shows_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    env = write_env(tmp_path / "secrets.env", f"MEKO_API_KEY={FAKE_KEY}\n")
+    monkeypatch.setenv("PYDANTIC_SETTINGS_DEBUG", "1")
+    logger = logging.getLogger("pydantic_settings")
+    monkeypatch.setattr(logger, "level", logging.DEBUG)
+    with caplog.at_level(logging.DEBUG):
+        logger.setLevel(logging.DEBUG)
+        load_settings(env)
+    assert FAKE_KEY not in caplog.text
+    assert logger.getEffectiveLevel() >= logging.INFO

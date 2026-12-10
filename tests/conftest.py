@@ -13,7 +13,12 @@ SETTINGS_ENV = (
     "RTA_MEKO_MCP_URL",
     "RTA_DATAPACK_SIGNALS",
     "RTA_DATAPACK_PATTERNS",
+    "RTA_LEDGER_FILE",
+    "RTA_CASSETTE_DIR",
 )
+
+# The developer's own values, for live tests only (they restore them on purpose).
+REAL_SETTINGS_ENV = {name: value for name, value in os.environ.items() if name.upper() in SETTINGS_ENV}
 
 
 @pytest.fixture(autouse=True)
@@ -26,3 +31,5 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     # No ./.env and no real secrets file: point both at an empty temporary directory.
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("RTA_ENV_FILE", str(tmp_path / "no-secrets.env"))
+    # Never touch the developer's real quota ledger.
+    monkeypatch.setenv("RTA_LEDGER_FILE", str(tmp_path / "ledger" / "meko-ledger.jsonl"))

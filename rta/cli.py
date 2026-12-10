@@ -10,7 +10,8 @@ from urllib.parse import urlsplit
 from pydantic import ValidationError
 
 from rta import __version__
-from rta.config import DEFAULT_MCP_URL, env_files, load_settings, secrets_file
+from rta.config import DEFAULT_MCP_URL, Settings, env_files, load_settings, secrets_file
+from rta.memory.ledger import MONTHLY_CAPS, QuotaLedger
 
 
 def _url_summary(url: str) -> str:
@@ -18,16 +19,19 @@ def _url_summary(url: str) -> str:
 
     Settings already rejected URLs without a scheme and host."""
     parts = urlsplit(url)
-    host = f"{parts.scheme}://{parts.hostname}"
+    hostname = parts.hostname or ""
+    # An IPv6 literal needs its brackets back, or it reads as host:port.
+    host = f"{parts.scheme}://{f'[{hostname}]' if ':' in hostname else hostname}"
     return host if url == DEFAULT_MCP_URL else f"{host} (custom)"
 
 
-def _config(_: argparse.Namespace) -> int:
-    """Report which settings are present. Values of secrets are never printed."""
+def _load() -> Settings | int:
+    """Settings, or the exit code after reporting why they could not be loaded."""
     try:
-        settings = load_settings()
+        return load_settings()
     except ValidationError as exc:
-        # Report only the setting names; values never appear (see Settings.model_config).
+        # Report only the setting names. exc.errors() still holds the input values (a secret,
+        # possibly), so nothing but each error's ``loc`` may be printed.
         names = sorted({str(err["loc"][0]) for err in exc.errors() if err.get("loc")})
         print(f"Invalid settings: {', '.join(names) if names else 'see the settings files'}")
         return 2
@@ -35,6 +39,13 @@ def _config(_: argparse.Namespace) -> int:
         files = ", ".join(str(path) for path in env_files() if path.exists())
         print(f"Could not read a settings file ({files}); it must be readable UTF-8 text.")
         return 2
+
+
+def _config(_: argparse.Namespace) -> int:
+    """Report which settings are present. Values of secrets are never printed."""
+    settings = _load()
+    if isinstance(settings, int):
+        return settings
 
     def short(value: object | None) -> str:
         return f"{str(value)[:8]}..." if value is not None else "missing"
@@ -58,12 +69,29 @@ def _config(_: argparse.Namespace) -> int:
     return 0
 
 
+def _usage(_: argparse.Namespace) -> int:
+    """Meko quota used this month according to the ledger, against the budgeted caps."""
+    settings = _load()
+    if isinstance(settings, int):
+        return settings
+    ledger = QuotaLedger(settings.ledger_file)
+    print(f"Ledger: {settings.ledger_file}{'' if settings.ledger_file.exists() else ' (no calls yet)'}")
+    print(f"{'Bucket':<16}{'Used':>8}{'Cap':>8}")
+    for bucket, cap in MONTHLY_CAPS.items():
+        print(f"{bucket:<16}{ledger.used(bucket):>8}{cap:>8}")
+    print("Counts only calls made through the gateway; the Meko portal shows the account total.")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="rta", description="Remember the Attacker")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("config", help="show which settings are present (never their values)").set_defaults(
         handler=_config
+    )
+    commands.add_parser("usage", help="show this month's Meko quota use from the ledger").set_defaults(
+        handler=_usage
     )
     args = parser.parse_args(argv)
     return args.handler(args)

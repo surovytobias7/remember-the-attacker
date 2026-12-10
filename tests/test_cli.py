@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pytest
 
 from rta import __version__
 from rta.cli import main
+from rta.memory import QuotaLedger
 
 FAKE_KEY = "mko_tkn_test-not-a-real-key"
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -103,3 +105,23 @@ def test_whitespace_key_is_reported_missing_consistently(
     out = capsys.readouterr().out
     assert "MEKO_API_KEY           missing" in out
     assert "needs: MEKO_API_KEY," in out
+
+
+def test_ipv6_mcp_host_keeps_its_brackets(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RTA_MEKO_MCP_URL", "http://[::1]:8080/mcp")
+    assert main(["config"]) == 0
+    assert "http://[::1] (custom)" in capsys.readouterr().out
+
+
+def test_usage_reports_the_ledger(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    assert main(["usage"]) == 0
+    assert "(no calls yet)" in capsys.readouterr().out
+    ledger = QuotaLedger(Path(os.environ["RTA_LEDGER_FILE"]))
+    ledger.reserve("memory_search")
+    ledger.reserve("conversation_add_message")
+    assert main(["usage"]) == 0
+    out = capsys.readouterr().out
+    assert "memory_search          1    2500" in out
+    assert "turns                  1    9000" in out
