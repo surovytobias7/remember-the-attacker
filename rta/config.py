@@ -17,7 +17,9 @@ that needs Meko is chosen on purpose.
 
 from __future__ import annotations
 
+import ipaddress
 import os
+import re
 from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
@@ -26,7 +28,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from dotenv import dotenv_values
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     DotEnvSettingsSource,
@@ -52,6 +54,18 @@ class MekoMode(StrEnum):
     @property
     def calls_meko(self) -> bool:
         return self in (MekoMode.RECORD, MekoMode.LIVE)
+
+
+class DatabaseTarget(StrEnum):
+    """Which PostgreSQL database the event store uses."""
+
+    URL = "url"  # RTA_DATABASE_URL: a local Postgres or the CI service container
+    AMP = "amp"  # Meko AMP, from the AMP_* entries the AMP spike saved in the secrets file
+
+
+AMP_SSL_MODES = ("require", "verify-ca", "verify-full")
+# A lower-case SQL identifier, so the schema name can be quoted safely and matches what psql shows.
+SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
 def _without_blanks(values: Mapping[str, Any]) -> dict[str, Any]:
@@ -106,7 +120,26 @@ class Settings(BaseSettings):
     datapack_signals: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_SIGNALS")
     datapack_patterns: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_PATTERNS")
 
-    @field_validator("meko_api_key", "datapack_signals", "datapack_patterns", mode="before")
+    # Event store. A URL can carry a password, so it is a secret like the AMP password.
+    database: DatabaseTarget = Field(default=DatabaseTarget.URL, validation_alias="RTA_DATABASE")
+    database_url: SecretStr | None = Field(default=None, validation_alias="RTA_DATABASE_URL")
+    database_schema: str = Field(default="rta", validation_alias="RTA_DATABASE_SCHEMA")
+    amp_address: str | None = Field(default=None, validation_alias="AMP_ADDRESS")
+    amp_user: str = Field(default="admin", validation_alias="AMP_USER")
+    amp_password: SecretStr | None = Field(default=None, validation_alias="AMP_PASSWORD")
+    amp_sslmode: str = Field(default="require", validation_alias="AMP_SSLMODE")
+    amp_sslrootcert: Path | None = Field(default=None, validation_alias="AMP_SSLROOTCERT")
+
+    @field_validator(
+        "meko_api_key",
+        "datapack_signals",
+        "datapack_patterns",
+        "database_url",
+        "amp_address",
+        "amp_password",
+        "amp_sslrootcert",
+        mode="before",
+    )
     @classmethod
     def _blank_is_unset(cls, value: Any) -> Any:
         # The sources already drop blank values; this covers values passed directly to Settings().
@@ -125,10 +158,33 @@ class Settings(BaseSettings):
             raise ValueError("must be an http(s) URL with a host")
         return value
 
-    @field_validator("meko_mode", mode="before")
+    @field_validator("meko_mode", "database", "amp_sslmode", "database_schema", mode="before")
     @classmethod
-    def _mode_ignores_case(cls, value: Any) -> Any:
+    def _lower_case(cls, value: Any) -> Any:
         return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("database_schema")
+    @classmethod
+    def _schema_is_an_identifier(cls, value: str) -> str:
+        if not SCHEMA_NAME.fullmatch(value):
+            raise ValueError("must be a lower-case SQL identifier (letters, digits, underscore)")
+        return value
+
+    @model_validator(mode="after")
+    def _amp_settings_when_used(self) -> Settings:
+        # Checked only when AMP is the target: the secrets file may hold older AMP entries (the
+        # AMP spike accepts any sslmode) that must not stop commands that never touch AMP.
+        if self.database is not DatabaseTarget.AMP:
+            return self
+        bad = []
+        # AMP is reached over the internet: never allow a mode that can fall back to plain text.
+        if self.amp_sslmode not in AMP_SSL_MODES:
+            bad.append("AMP_SSLMODE")
+        if self.amp_address is not None and amp_host_port(self.amp_address) is None:
+            bad.append("AMP_ADDRESS")
+        if bad:
+            raise ValueError(f"invalid for RTA_DATABASE=amp: {', '.join(bad)}")
+        return self
 
     @classmethod
     def settings_customise_sources(
@@ -155,6 +211,44 @@ class Settings(BaseSettings):
             "RTA_DATAPACK_PATTERNS": self.datapack_patterns is not None,
         }
         return [name for name, present in required.items() if not present]
+
+    def missing_for_database(self) -> list[str]:
+        """Names of the settings the chosen database target needs but does not have."""
+        if self.database is DatabaseTarget.URL:
+            return [] if self.database_url is not None else ["RTA_DATABASE_URL"]
+        required = {
+            "AMP_ADDRESS": self.amp_address is not None,
+            "AMP_PASSWORD": self.amp_password is not None,
+        }
+        return [name for name, present in required.items() if not present]
+
+
+# One DNS name: dot-separated labels of letters, digits and inner hyphens.
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_DNS_NAME = re.compile(rf"(?=.{{1,253}}\.?$){_LABEL}(?:\.{_LABEL})*\.?")
+
+
+def amp_host_port(address: str) -> tuple[str, int] | None:
+    """``host:port`` split, or None if it is not one. The host must be one DNS name or one IP
+    address (IPv6 in brackets): libpq would read a comma as a list of hosts and a slash or an
+    empty host as a local socket, where ``sslmode`` enforces no TLS."""
+    host, sep, port = address.strip().rpartition(":")
+    # ASCII digits only: isdigit() also accepts "²", which int() refuses, and int() reads full-width digits.
+    if not sep or not (port.isascii() and port.isdecimal()) or not 0 < int(port) < 65536:
+        return None
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+        try:
+            ipaddress.IPv6Address(host)
+        except ValueError:
+            return None
+        return host, int(port)
+    try:
+        ipaddress.IPv4Address(host)
+    except ValueError:
+        if not _DNS_NAME.fullmatch(host) or host.replace(".", "").isdigit():
+            return None
+    return host, int(port)
 
 
 def secrets_file() -> Path:
