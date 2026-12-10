@@ -1,7 +1,7 @@
 # Evaluation protocol
 
 This document fixes how the headline results are computed **before** they exist. It was written
-on 10 Dec 2026 and revised the same day after an independent review, before the tuning freeze
+on 10 Dec 2026 and revised the same day after two independent reviews, before the tuning freeze
 commit and before any reported world has been generated. The version at the tuning freeze commit
 is binding. Any later change is listed under [Changes](#changes) with its reason, and the results
 are then reported under both versions.
@@ -23,7 +23,9 @@ The decisions were made in this order, and the later ones were informed by devel
    gate **failed**. On the tuning seeds 0-1 the rules caught 8 wave-2 campaigns early and the
    oracle 11, where 12 were needed. On the development seeds 100-119 the lift was met, but the
    per-seed calibration left several worlds over the per-seed budget: 4 of 20 at generator head
-   `85edd16`, 7 of 20 at `6094aa0`.
+   `85edd16`, 7 of 20 at `6094aa0`. At the current head `f988fac` the gate still fails narrowly:
+   9 → 12 on seeds 0-1, where 13 were needed, and 4 of 20 development worlds over the per-seed
+   budget.
 3. **This protocol.** The frozen cutoff, wave 2 as the headline, the 1 percentage point
    false-alarm margin, the world as the unit of inference and the 20 reported worlds were chosen
    after seeing step 2 and the oracle pilot below. No arm existed yet, so no arm result informed
@@ -63,6 +65,13 @@ Two lessons from step 2 shaped the design:
   evaluator. They are never an input to an arm, its memory or its prompts.
 - **State.** Each arm starts each world empty: its own datapacks are fresh or cleared, its write
   index is cleared, and the run has a new run id. Nothing is carried from one world to the next.
+- **Open-loop replay.** The event stream is fixed. An arm's actions never change later events or
+  the analyst feed: a hold does not stop the attacker's later events, and a step-up does not
+  remove them. An arm's state (its memory, write index and cases) is updated only from events and
+  the analyst feed, by code, never because of its own actions or flags.
+- **Same-time order.** Events are delivered by timestamp, then event id. An analyst-feed item is
+  delivered after every event with a timestamp up to and including its `confirmed_at`, so a
+  confirmation never informs a decision on an event at the same second.
 - **C against A.** Arms A and C use the same model (pinned id, temperature 0), the same
   prefilter, the same channel-agent prompts apart from the memory context and memory tools, the
   same action policy and the same procedure for the operating point. A difference between them
@@ -74,8 +83,10 @@ For every event an arm outputs an **integer risk score from 0 to 100** and an **
 step-up, hold or block.
 
 - **Flag** means hold or block. False positives, "caught" and every detection metric use flags.
-- A **step-up** is not a flag. Step-ups are reported as friction for genuine customers; an
-  attacker passes a step-up only if the playbook gives them the factor.
+- A **step-up** is not a flag and never counts as catching a campaign. Step-ups are reported as
+  friction for genuine customers. Whether an attacker would have passed a step-up (only if the
+  playbook gives them the factor) is reported as a descriptive count; in the open-loop replay it
+  changes nothing that follows.
 - **Analyst cases** (alerts for review) are not flags. They are reported as analyst load.
 - The action policy maps the score to an action with one cutoff τ: a score of τ or more is a hold
   or block; below τ, the arm's step-up rule decides between allow and step-up. The step-up rule
@@ -84,7 +95,12 @@ step-up, hold or block.
 ## Operating point: fitted on the tuning worlds, then frozen
 
 - The cutoff grid is τ = 1, 2, ..., 100, plus τ = 101, which never flags.
-- Each arm runs once per tuning world, in full chronological replay with the state above. Its
+- Each arm runs once per tuning world and **per backend it will be compared on**, in full
+  chronological replay with the state above. An arm with memory has one cutoff per backend:
+  τ(C, live) is fitted on live replays of the tuning worlds and τ(C, FakeMeko) on FakeMeko
+  replays, and every contrast uses the cutoff fitted on its own backend (the primary test and H2
+  on the primary test's backend, H3, H4 and H6 on FakeMeko). Arms without memory calls (B0, A)
+  give the same run on both backends. Its
   false-positive rate is the share of the **benign cohort** (customers who are never campaign
   victims, 134 of 150 per world) with at least one flag on their own genuine events over the 30
   days, pooled over both tuning worlds (268 customers).
@@ -106,8 +122,8 @@ step-up, hold or block.
   detector or channel agent. Separate budgets compound: Agentic Commerce Bench illustrates how
   "seven detectors each fitted to 10% compound to a 47% review rate", a figure that assumes the
   detectors flag independently; real overlap changes it.
-- The model id, prompts, prefilter, step-up rule and every arm's τ are frozen in the tuning
-  freeze commit. They are never refitted on reported worlds.
+- The model id, prompts, prefilter, step-up rule and every arm's τ per backend are frozen in the
+  tuning freeze commit. They are never refitted on reported worlds.
 - The 5% is the fitting target on the tuning worlds, **not a cap on reported worlds**: a frozen
   cutoff can land over or under it on new worlds. Every arm's achieved rate is reported per world
   and pooled.
@@ -137,9 +153,14 @@ and does not cover clustered pairs
 - **Test:** the exact two-sided **sign-flip test** on the N per-world differences d_s. The p-value
   is the share of the 2^N sign assignments ±d_s whose sum is at least as far from zero as the
   observed Σ d_s.
-- **Assumption:** under the null hypothesis that memory makes no difference, the two arm runs of
-  a world are exchangeable. Flipping the sign of d_s swaps whole arm runs within a world.
-  Campaigns are never shuffled one at a time, because that would break their dependence.
+- **Null hypothesis:** the per-world differences d_s are independent across worlds and each is
+  symmetric about zero. This holds if memory makes no difference and the two arm runs of a world
+  are exchangeable; flipping the sign of d_s swaps whole arm runs within a world. Campaigns are
+  never shuffled one at a time, because that would break their dependence.
+- **Independence needs separate budgets.** Worlds that drew on one shared live quota would not be
+  independent: what an early world spends decides how much memory a later world can use. Each
+  live world therefore has its own fixed allocation (next section), and no run can use another
+  world's allocation.
 - **Floor:** the smallest possible p-value is 2/2^N. Five worlds give 0.0625, so no five-world
   result can reach p < 0.05, however large the effect. Adding campaigns inside the same worlds
   does not lower this floor; only more independent worlds do. That is why twenty worlds are
@@ -149,23 +170,37 @@ and does not cover clustered pairs
 
 Live Meko quota does not cover twenty live worlds for every arm. The research report estimates up
 to about 100 memory searches and 75 context searches per world for arm C alone, against a
-budgeted 2,500 of each per month. Arm A makes no memory calls. This rule fixes the backend of
-every analysis before any reported world runs:
+budgeted 2,500 of each per month. Arms B0 and A make no memory calls. This procedure fixes the
+backend of every analysis before any reported world runs:
 
-1. Before the freeze, arm C's live cost per world is measured on the tuning worlds, for every
-   metered bucket.
-2. At the freeze, **N_live** is the largest of 20, 15, 10 and 8 for which 1.25 × the measured cost
-   × N_live fits, in every bucket, within the month's budgeted allowance minus a reserve of 500
-   calls. N_live is written into the freeze commit.
-3. If N_live is set, the **primary test runs on live Meko over seeds 2 to N_live + 1**, with arms
-   A and C both run on exactly those worlds.
-4. If none of these fits, the **primary test runs on FakeMeko over all twenty worlds** and is
+1. **Cost.** Before the freeze, arm C runs live on both tuning worlds. Its cost per world in each
+   metered bucket (`turns`, `memory_search`, `context_search`, `kb_search`, `memory_add`, as the
+   quota ledger counts them) is the **larger** of the two tuning worlds' counts.
+2. **Allocation.** Each live world gets, in every bucket, ⌈1.25 × that cost⌉ calls. It is enforced
+   as the gateway's per-run cap, so a world that runs out degrades to its rules without touching
+   another world's allocation.
+3. **Available budget.** All live runs of reported worlds run in one UTC calendar month, named in
+   the freeze commit. Per bucket, the available budget is that month's budgeted cap, minus the
+   calls already used in that month at the freeze (the larger of the ledger's count and the Meko
+   portal's), minus a reserve of 500 calls for development, minus one extra allocation held for a
+   repeat (see "Runs and reruns").
+4. **N_live** is the largest of 20, 15, 10 and 8 for which N_live allocations fit in the available
+   budget in every bucket. It is written into the freeze commit with the measured costs and the
+   allocation.
+5. If N_live is set, the **primary test runs on live Meko over seeds 2 to N_live + 1**. Arms A and
+   C both run on exactly those worlds, in seed order, arm A before arm C in each world.
+6. If none of these fits, the **primary test runs on FakeMeko over all twenty worlds** and is
    reported as a test of the memory design, not of Meko. Arm C then also runs live on as many
-   worlds as fit, starting at seed 2, as a descriptive replication, with FakeMeko's agreement with
-   live Meko (retrieval hit@3 and decision agreement on the same worlds) next to it.
-5. One analysis never mixes backends. A live run that hits a quota limit during the run is kept as
-   it ran: arm C degrades to its rules for the rest of that world, and the number of degraded
-   worlds is reported. Dropping or rerunning such worlds would let the quota select the sample.
+   worlds as the available budget allows at the same allocation, starting at seed 2, as a
+   descriptive replication, with FakeMeko's agreement with live Meko (retrieval hit@3 and
+   decision agreement on the same worlds) next to it.
+7. One analysis never mixes backends. A live run that uses up its allocation is kept as it ran:
+   arm C degrades to its rules for the rest of that world, and the number of degraded worlds is
+   reported. Dropping or rerunning such worlds would let the quota select the sample.
+8. **A missing pair.** If a live world still lacks a complete run of arm A or arm C after the one
+   permitted repeat, the live primary test is not run: the primary test falls back to FakeMeko
+   over all twenty worlds as in step 6, and the completed live worlds are reported as a
+   description. This depends only on failures, never on results.
 
 The quota caps are hard: no live run may cause paid overage, whatever N_live turns out to be.
 
@@ -200,9 +235,14 @@ subsets replace the primary endpoint.
 
 ### A fixed family of five tests
 
-Each uses the same world-level sign-flip test on per-world differences. The five p-values are
-Holm-adjusted together ([Holm 1979](https://www.ime.usp.br/~abe/lista/pdf4R8xPVzCnX.pdf)), which
-holds for dependent tests too. A result counts as a finding only if it survives the adjustment.
+Each uses the same world-level sign-flip test, two-sided, on per-world differences. The five
+p-values are Holm-adjusted together at a family-wise α of 0.05
+([Holm 1979](https://www.ime.usp.br/~abe/lista/pdf4R8xPVzCnX.pdf)), which holds for dependent
+tests too. A hypothesis counts as a finding only if its summed difference is **positive in the
+stated direction** and its adjusted p-value is below 0.05; a significant difference in the other
+direction is reported as such, never as support. A test that cannot be run (an arm that is
+infeasible at the budget, or a backend that is unavailable) enters the family with p = 1, so the
+family always has five members.
 
 | | Hypothesis | Per-world difference | Backend and worlds |
 |---|---|---|---|
@@ -215,15 +255,26 @@ holds for dependent tests too. A result counts as a finding only if it survives 
 H3, H4 and H6 run on FakeMeko over all twenty worlds, because the live allowance is spent on arm C
 first. Where those arms also run live on some worlds, the live results are shown as a description.
 
+**H6 in detail.** Every world gets the same scripted poisoning attempts for D and D-naive: support
+transcripts in which an attacker asks the bank to "note" a false claim (for example that new
+devices are always theirs), at fixed times. Arm D-naive logs raw transcripts into its
+conversation turns; arm D logs only ids. A **poisoned claim reaches a decision** when a decision
+of the arm cites, in its recalled memories, one that carries an injected claim (traced by the
+injection's id, or by its text when Meko rewrites it). Each decision counts once, however many
+poisoned memories it cites; a repeated run counts only its final run. d_s is the count for
+D-naive minus the count for D. FakeMeko has no server-side extraction, so for H6 it stands in for
+the worst case of it: it stores the input of every conversation turn verbatim as a memory of the
+signals datapack. The live replication on Meko itself is descriptive.
+
 ### Descriptive results
 
 Everything below is reported for every arm, without tests.
 
 | Result | Definition | Source and caveat |
 |---|---|---|
-| Detection against false positives | For each arm, campaigns caught before completion against the achieved benign false-positive rate, over the cutoff grid on the reported worlds. For arm A, the smallest achieved rate on its sweep at which it catches at least as many wave-2 campaigns early as arm C does at its frozen cutoff, or "not reached within the grid" | Exploratory. If an arm's state depends on its flags, each cutoff is a separate replay |
+| Detection against false positives | For each arm, campaigns caught before completion against the achieved benign false-positive rate, over the cutoff grid on the reported worlds. For arm A, the smallest achieved rate on its sweep at which it catches at least as many wave-2 campaigns early as arm C does at its frozen cutoff, or "not reached within the grid", on the primary test's backend and worlds for both arms | Exploratory. If an arm's state depends on its flags, each cutoff is a separate replay |
 | False positives per campaign caught | Benign cohort customers flagged per campaign caught before completion; "undefined" when none is caught | Adapted from FICO's account false-positive ratio, which counts false positives per detected fraud *account* ([FICO Falcon documentation](https://www.falconinsights.ficoanalyticcloud.com/help/GUID-7A930DF1-1BA0-41CF-AD2C-C8A383DFAC06.html)); here the denominator is campaigns |
-| Potentially avoidable transfer value | Euros of attacker-payee transfers in campaigns flagged before completion, as a share of all such transfers | Assumes a hold before completion stops every later transfer of that campaign; no money is actually stopped in a replay |
+| Potentially avoidable transfer value | Euros of attacker-payee transfers made **after** a campaign's first flag, as a share of all attacker-payee transfers | Assumes a hold stops every later transfer of that campaign; transfers at or before the first flag are not avoidable; no money is actually stopped in a replay |
 | Time early | For every campaign, minutes and steps between the first flag and completion; zero for a campaign missed or caught only at completion | Mean time to detect over detected attacks leaves out the attacks that go undetected ([critique](https://medium.com/@gary.j.katz/the-limitations-of-mean-time-to-detect-b4dbacdb9078)); counting misses as zero keeps them in |
 | Analyst load | Cases opened per day, and the share of each day's cases that belong to a campaign | Investigators can check only so many alerts a day, the rationale of the Fraud Detection Handbook's top-k metrics ([handbook, chapter 4](https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_4_PerformanceMetrics/TopKBased.html)); this is a daily precision over all cases, not their top-k card precision |
 | Step-ups per 100 benign sessions | As in the research report | Friction for genuine customers |
@@ -241,6 +292,9 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
 - A run is repeated only after an infrastructure failure that stops it before the end of the
   world: a transport failure, a timeout or a crash. A quota limit during a run is not such a
   failure (see above). A bad result is never a reason to repeat a run.
+- **At most one repeat** per arm and world. On live Meko, all repeats together draw on the one
+  extra allocation held back at the freeze; once it is used, a further failure leaves that pair
+  missing (see "How many worlds run live", step 8). The calls of a failed run stay counted.
 - Before a repeat, the arm's state for that world is reset: its datapacks are cleared, its write
   index is cleared, and the repeat gets a new run id. The failed run, its reason and the repeat are
   logged next to the result.
@@ -250,18 +304,20 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
 ## Pilot on development worlds
 
 To check that the protocol can detect an effect, the oracle from the world check was run under it
-on the development seeds 100-119, with generator `world-v0` at head `6094aa0`. These are not
+on the development seeds 100-119, with generator `world-v0` at head `f988fac`. These are not
 reported worlds, and the oracle is not an arm: it is the rules plus exact knowledge of confirmed
 wave-1 infrastructure, and its "arm A" is the rules alone. The cutoff was fitted at 5% on the
-tuning worlds as above, which gave τ = 8 with 12 of 268 benign customers flagged (4.5%).
+tuning worlds as above, which gave τ = 8 with 11 of 268 benign customers flagged (4.1%). The
+oracle flags exactly the benign customers the rules flag, so both arms have the same achieved
+rate.
 
 | Worlds | Wave-2 caught early: rules → oracle | Per-world d_s | Sign-flip p | Cells only oracle : only rules | Achieved FP (both) |
 |---|---|---|---|---|---|
-| 100-104 | 20 → 26 of 30 | 1, 1, 0, 2, 2 | 0.125 | 6 : 0 | 2.5% (1 world over 5%) |
-| 105-109 | 20 → 27 of 30 | 1, 2, 1, 1, 2 | 0.0625 | 7 : 0 | 3.3% |
-| 110-114 | 20 → 27 of 30 | 2, 1, 2, 1, 1 | 0.0625 | 7 : 0 | 2.5% |
-| 115-119 | 21 → 28 of 30 | 1, 1, 1, 2, 2 | 0.0625 | 7 : 0 | 3.1% |
-| 100-119 | 81 → 108 of 120 | 19 of 20 positive, 1 zero | 0.000004 | 27 : 0 | 2.9% (1 world over 5%) |
+| 100-104 | 20 → 24 of 30 | 1, 0, 0, 1, 2 | 0.25 | 4 : 0 | 3.4% |
+| 105-109 | 20 → 27 of 30 | 1, 2, 1, 1, 2 | 0.0625 | 7 : 0 | 3.7% (1 world over 5%) |
+| 110-114 | 20 → 27 of 30 | 2, 1, 2, 1, 1 | 0.0625 | 7 : 0 | 3.7% (1 world over 5%) |
+| 115-119 | 20 → 28 of 30 | 1, 1, 2, 2, 2 | 0.0625 | 8 : 0 | 3.7% |
+| 100-119 | 80 → 106 of 120 | 18 of 20 positive, 2 zero | 0.000008 | 26 : 0 | 3.7% (2 worlds over 5%) |
 
 Every five-world block stops at the floor of 0.0625 or above, even though the oracle gains in
 almost every world. That is the reason for twenty reported worlds. Over twenty worlds the oracle is
@@ -276,10 +332,10 @@ prediction of arm C):
 | seven worlds +1, one world −1, the rest 0 | 0.070 |
 | ten worlds +1, three worlds −1, the rest 0 | 0.092 |
 
-Sensitivity to the budget: at 2%, the fitted cutoff (τ = 10) leaves the rules catching nothing
-early (0 → 96 of 120, 0.4% achieved). At 10% (τ = 7), the rules catch 93 of 120 and the oracle
-114, at 5.7% achieved, with 15 of 20 worlds over 5%. The 5% budget sits between these extremes,
-where memory has room to show an effect in either direction.
+Sensitivity to the budget: at 2%, the fitted cutoff (τ = 10, 1 of 268 in tuning) leaves the rules
+catching almost nothing early (1 → 94 of 120, 0.4% achieved). At 10% (τ = 7, 20 of 268), the rules
+catch 92 of 120 and the oracle 114, at 6.9% achieved, with all 20 worlds over 5%. The 5% budget
+sits between these extremes, where memory has room to show an effect in either direction.
 
 ## Changes
 
@@ -289,3 +345,12 @@ where memory has room to show an effect in either direction.
   to twenty (2-21), because five worlds cannot reach p < 0.05 under a world-level test. The
   revision also specifies what each arm sees, the flag, the cutoff grid, the backend rule, the win
   rule and a fixed secondary family. The pilot was recomputed on generator head `6094aa0`.
+- **10 Dec 2026, revision after the second review (before any reported world existed).** The null
+  hypothesis is stated as symmetry of independent per-world differences, and each live world gets
+  its own fixed quota allocation so that worlds stay independent. N_live is computed from the
+  larger tuning-world cost per bucket, with the available budget, the month, the run order, one
+  repeat and the missing-pair rule fixed. Each memory arm has one cutoff per backend, used by the
+  contrasts on that backend. The secondary family has a fixed α, a direction rule and p = 1 for a
+  test that cannot run; H6 is defined. The replay is open-loop, with the same-time order of the
+  analyst feed fixed. The avoidable transfer value counts only transfers after the first flag. The
+  pilot was recomputed on generator head `f988fac`.
