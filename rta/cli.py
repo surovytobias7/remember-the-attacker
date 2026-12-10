@@ -112,22 +112,27 @@ def _world_generate(args: argparse.Namespace) -> int:
     return 0
 
 
-def _world_oracle(args: argparse.Namespace) -> int:
-    import json
+def _pct(share: float) -> str:
+    return f"{share * 100:.4g}%"
 
+
+def _world_oracle(args: argparse.Namespace) -> int:
     from rta.world import generate
+    from rta.world.generator import dumps_json
     from rta.world.oracle import check_seed, gate, prepare, rules_budget_to_match, sweep
 
     if _refused(args.seeds):
         return 2
     prepared = [prepare(generate(seed)) for seed in args.seeds]
     reports = [check_seed(p, args.fp_budget) for p in prepared]
-    result = gate(reports)
+    result = gate(reports, args.fp_budget)
     rows = sweep(prepared)
-    match = rules_budget_to_match(rows, args.fp_budget)
+    match = rules_budget_to_match(rows, result["oracle_caught_before"])
 
-    print(f"Oracle check, false-positive budget {args.fp_budget:.0%} of customers")
-    print("seed  threshold  benign FP (rules/oracle)  caught before completion by wave, rules -> oracle")
+    print(f"Oracle check, false-positive budget {_pct(args.fp_budget)} of the benign cohort")
+    print(
+        "seed  threshold  cohort FP rules/oracle  victims flagged  caught before completion, rules -> oracle"
+    )
     for report in reports:
         data = report.as_dict()
         waves = "  ".join(
@@ -135,26 +140,36 @@ def _world_oracle(args: argparse.Namespace) -> int:
             f"/{n}"
             for w, n in data["campaigns_by_wave"].items()
         )
-        fp = f"{data['rules']['benign_fp_customers']}/{data['oracle']['benign_fp_customers']}"
-        print(f"{report.seed:<5} {report.threshold:<10} {fp:<25} {waves}")
+        cohort = report.rules.cohort
+        fp = f"{report.rules.fp_customers}/{report.oracle.fp_customers} of {cohort}"
+        print(f"{report.seed:<5} {report.threshold:<10} {fp:<23} {report.oracle.victim_flags:<16} {waves}")
     verdict = "PASSED" if result["passed"] else "FAILED"
+    budget = (
+        "within budget"
+        if result["rules_within_budget"] and result["oracle_within_budget"]
+        else (
+            "OVER BUDGET: "
+            + ", ".join(arm for arm in ("rules", "oracle") if not result[f"{arm}_within_budget"])
+        )
+    )
     print(
         f"Gate (wave 2, {result['campaigns']} campaigns): rules {result['rules_caught_before']}, "
-        f"oracle {result['oracle_caught_before']}, needs {result['required_oracle']} -> {verdict}"
+        f"oracle {result['oracle_caught_before']}, needs {result['required_oracle']}, {budget} -> {verdict}"
     )
     print(
         "Budget sweep (wave 2 caught before completion): "
         + ", ".join(
-            f"{row['fp_budget']:.0%} {row['rules_caught_before']}->{row['oracle_caught_before']}"
+            f"{_pct(row['fp_budget'])} {row['rules_caught_before']}->{row['oracle_caught_before']}"
             for row in rows[:10]
         )
     )
+    target = result["oracle_caught_before"]
     if match is None:
-        print("Rules never catch as many wave-2 campaigns early as the oracle within a 20% budget.")
+        print(f"On the sweep (up to 20%), rules never catch {target} wave-2 campaigns early.")
     else:
         print(
-            f"Rules need a {match:.0%} budget to catch as many wave-2 campaigns early as the oracle does at "
-            f"{args.fp_budget:.0%}."
+            f"On the sweep, rules first catch {target} wave-2 campaigns early (the oracle's count at "
+            f"{_pct(args.fp_budget)}) at a {_pct(match)} budget."
         )
     if args.json:
         payload = {
@@ -165,7 +180,7 @@ def _world_oracle(args: argparse.Namespace) -> int:
             "rules_budget_to_match": match,
         }
         args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        args.json.write_bytes(dumps_json(payload))
     return 0 if result["passed"] else 1
 
 

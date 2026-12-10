@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -11,9 +12,11 @@ from rta.world.oracle import (
     ArmResult,
     SeedReport,
     check_seed,
+    epoch_seconds,
     evaluate,
     gate,
     oracle_hits,
+    prepare,
     rule_scores,
     rules_budget_to_match,
 )
@@ -174,6 +177,7 @@ def test_oracle_knows_infrastructure_only_after_confirmation() -> None:
     campaign = {
         "campaign_id": "W1-01",
         "wave": 1,
+        "victim_account_id": "C9",
         "analyst_confirmed": True,
         "confirmed_at": "2026-11-03T00:00:00Z",
         "indicators": {
@@ -203,6 +207,7 @@ def test_unconfirmed_campaigns_teach_the_oracle_nothing() -> None:
     campaign = {
         "campaign_id": "W1-02",
         "wave": 1,
+        "victim_account_id": "C9",
         "analyst_confirmed": False,
         "confirmed_at": None,
         "indicators": {
@@ -231,6 +236,7 @@ def test_outcomes_split_before_at_and_missed() -> None:
     campaign = {
         "campaign_id": "W2-01",
         "wave": 2,
+        "victim_account_id": "C1",
         "event_ids": ["ev-00001", "ev-00002", "ev-00003"],
         "completion": {"event_id": "ev-00002"},
     }
@@ -240,16 +246,36 @@ def test_outcomes_split_before_at_and_missed() -> None:
     assert evaluate(w, [False, False, True]).outcomes == {"W2-01": "missed"}
 
 
-def _report(rules: int, oracle: int) -> SeedReport:
+def test_false_positives_count_the_benign_cohort_and_report_victims_apart() -> None:
+    accounts = [account("C1"), account("C2"), account("C3")]
+    events = [
+        {**login(1, "2026-11-02T08:00:00Z", "fp-home", "s-1"), "account_id": "C1"},  # victim, ordinary
+        {**login(2, "2026-11-02T09:00:00Z", "fp-home", "s-2"), "account_id": "C2"},  # cohort
+        {**login(3, "2026-11-02T10:00:00Z", "fp-home", "s-3"), "account_id": "C1"},  # attack
+    ]
+    labels = [{"event_id": e["event_id"], "is_attack": e["event_id"] == "ev-00003"} for e in events]
+    campaign = {
+        "campaign_id": "W1-01",
+        "wave": 1,
+        "victim_account_id": "C1",
+        "event_ids": ["ev-00003"],
+        "completion": {"event_id": "ev-00003"},
+    }
+    result = evaluate(WorldData(0, accounts, events, labels, [campaign], {}), [True, True, True])
+    assert result.cohort == 2  # C2 and C3; the victim C1 is outside the cohort
+    assert result.fp_customers == 1
+    assert result.victim_flags == 1
+
+
+def _report(rules: int, oracle: int, rules_fp: int = 0, oracle_fp: int = 0) -> SeedReport:
     campaigns = [{"campaign_id": f"W2-{i:02d}", "wave": 2} for i in range(10)]
     w = WorldData(0, [], [], [], campaigns, {})
 
-    def arm(caught: int) -> ArmResult:
-        return ArmResult(
-            {c["campaign_id"]: "before" if i < caught else "missed" for i, c in enumerate(campaigns)}, 0, 0
-        )
+    def arm(caught: int, fp: int) -> ArmResult:
+        outcomes = {c["campaign_id"]: "before" if i < caught else "missed" for i, c in enumerate(campaigns)}
+        return ArmResult(outcomes, cohort=100, fp_customers=fp, fp_events=fp, victim_flags=0)
 
-    return SeedReport(0, 1, 150, arm(rules), arm(oracle), w)
+    return SeedReport(0, 1, arm(rules, rules_fp), arm(oracle, oracle_fp), w)
 
 
 @pytest.mark.parametrize(
@@ -257,7 +283,51 @@ def _report(rules: int, oracle: int) -> SeedReport:
     [(5, 7, True), (5, 6, False), (0, 1, True), (0, 0, False), (1, 2, True), (3, 4, False)],
 )
 def test_gate_needs_forty_percent_more_and_at_least_one(rules: int, oracle: int, passed: bool) -> None:
-    assert gate([_report(rules, oracle)])["passed"] is passed
+    assert gate([_report(rules, oracle)], 0.05)["passed"] is passed
+
+
+def test_gate_holds_both_arms_to_the_budget() -> None:
+    assert gate([_report(5, 9, rules_fp=5, oracle_fp=5)], 0.05)["passed"] is True
+    over = gate([_report(5, 9, rules_fp=5, oracle_fp=6)], 0.05)
+    assert over["passed"] is False
+    assert over["oracle_within_budget"] is False
+    assert gate([_report(5, 9, rules_fp=6, oracle_fp=6)], 0.05)["rules_within_budget"] is False
+
+
+def test_oracle_flags_on_a_benign_collision_count_as_false_positives() -> None:
+    """A genuine customer who happens to pay a remembered payee is a false alarm for the oracle."""
+    campaign = {
+        "campaign_id": "W1-01",
+        "wave": 1,
+        "victim_account_id": "C9",
+        "analyst_confirmed": True,
+        "confirmed_at": "2026-11-03T00:00:00Z",
+        "event_ids": ["ev-00002"],
+        "completion": {"event_id": "ev-00002"},
+        "indicators": {
+            "payee_ids": ["py-shared"],
+            "device_fps": [],
+            "ips": [],
+            "caller_numbers": [],
+            "scripts": [],
+        },
+    }
+    payee = {
+        "type": "payee_add",
+        "amount_eur": None,
+        "payee_id": "py-shared",
+        "payee_is_new": True,
+        "merchant_category": None,
+        "country": "SK",
+    }
+    events = [
+        event(1, "2026-11-04T12:00:00Z", "transaction", payee),  # C1, a genuine customer
+        {**event(2, "2026-11-02T12:00:00Z", "transaction", payee), "account_id": "C9"},  # the attack
+    ]
+    w = tiny_world(events, [campaign], attack_ids={"ev-00002"})
+    hits = oracle_hits(w)
+    assert hits == [True, False]  # the attack itself came before the confirmation
+    assert evaluate(w, hits).fp_customers == 1
 
 
 def test_rules_budget_to_match() -> None:
@@ -266,19 +336,34 @@ def test_rules_budget_to_match() -> None:
         {"fp_budget": 0.05, "rules_caught_before": 2, "oracle_caught_before": 6},
         {"fp_budget": 0.10, "rules_caught_before": 6, "oracle_caught_before": 8},
     ]
-    assert rules_budget_to_match(rows, 0.05) == 0.10
-    assert rules_budget_to_match(rows, 0.10) is None
-    assert rules_budget_to_match(rows, 0.02) is None
+    assert rules_budget_to_match(rows, 6) == 0.10
+    assert rules_budget_to_match(rows, 2) == 0.05
+    assert rules_budget_to_match(rows, 7) is None
 
 
-def test_threshold_respects_the_budget_on_a_real_world() -> None:
-    w = generate(0)
-    report = check_seed(w, 0.05)
-    assert report.rules.fp_customers <= 0.05 * len(w.accounts)
-    assert report.oracle.fp_customers >= report.rules.fp_customers
+def test_calibration_never_looks_past_wave_2() -> None:
+    prepared = prepare(generate(0))
+    before = check_seed(prepared, 0.05).threshold
+    # Push every score after the calibration slice to the maximum: the threshold must not move.
+    late = [epoch_seconds(e["ts"]) >= prepared.calibration_end for e in prepared.world.events]
+    noisy = replace(
+        prepared, scores=[99 if is_late else s for s, is_late in zip(prepared.scores, late, strict=True)]
+    )
+    assert check_seed(noisy, 0.05).threshold == before
+
+
+def test_threshold_respects_the_scaled_budget_on_the_calibration_slice() -> None:
+    prepared = prepare(generate(0))
+    report = check_seed(prepared, 0.05)
+    slice_result = evaluate(
+        prepared.world, [s >= report.threshold for s in prepared.scores], until=prepared.calibration_end
+    )
+    assert slice_result.fp_customers <= 0.05 * prepared.calibration_share * slice_result.cohort
     # The oracle only adds flags, so it never catches fewer campaigns.
     for wave in (1, 2, 3):
-        assert report.oracle.caught_before(w, wave) >= report.rules.caught_before(w, wave)
+        assert report.oracle.caught_before(prepared.world, wave) >= report.rules.caught_before(
+            prepared.world, wave
+        )
 
 
 def test_cli_oracle_reports_and_refuses_reported_seeds(capsys: pytest.CaptureFixture[str], tmp_path) -> None:

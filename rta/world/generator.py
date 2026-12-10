@@ -46,6 +46,8 @@ DAY = 86_400
 HOUR = 3_600
 MINUTE = 60
 
+# New transfer limits; benign customers and attackers pick from the same values.
+LIMITS_EUR = (2000, 5000, 10000, 15000)
 MERCHANTS = (
     "grocery",
     "restaurant",
@@ -140,6 +142,7 @@ class WorldData:
     labels: list[dict[str, Any]]
     campaigns: list[dict[str, Any]]
     manifest: dict[str, Any]
+    config: WorldConfig | None = None  # the parameters the world was built with
 
 
 class Builder:
@@ -180,7 +183,7 @@ class Builder:
             device = device or session.device
             place = place or session.place
         draft = Draft(
-            t=min(t, self.end - 1),  # benign episodes near the end; attack steps are checked before
+            t=t,
             tiebreak=self._tie_rng.random(),
             channel=channel,
             event_type=event_type,
@@ -191,7 +194,11 @@ class Builder:
             payload=payload,
             lookalike=lookalike,
         )
-        self.drafts.append(draft)
+        # Benign steps that would fall after the world's end are dropped, never squeezed onto its
+        # last second: that could reorder a session and its transfers. Attack steps are checked
+        # before they get here (attacks.Run.at) and never dropped.
+        if 0 <= t < self.end:
+            self.drafts.append(draft)
         return draft
 
     def login(
@@ -234,7 +241,7 @@ class Builder:
             place=place,
             lookalike=lookalike,
         )
-        if record and result == "success" and auth != "session_cookie":
+        if record and result == "success" and auth != "session_cookie" and t < self.end:
             customer.sessions.append(session)
         return session, draft
 
@@ -361,12 +368,9 @@ class Builder:
         start, end = customer.profile.active_hours
         return day * DAY + rng.randrange(start * HOUR, end * HOUR)
 
-    def clamp(self, t: int) -> int:
-        return min(t, self.end - 1)
-
 
 def mfa_auth(mfa: str) -> str:
-    return {"sms": "password+sms", "push": "password+push", "passkey": "passkey"}[mfa]
+    return {"sms": "password+sms", "push": "password+push", "passkey": "passkey", "none": "password"}[mfa]
 
 
 # ----- customers ---------------------------------------------------------------------------------
@@ -447,7 +451,14 @@ def build_customers(b: Builder) -> None:
     for customer in rng.sample(with_laptop, min(benign.vpn_users, len(with_laptop))):
         customer.vpn = True
     rest = [c for c in with_laptop if not c.vpn]
-    for customer in rng.sample(rest, min(benign.hosting_vpn_users, len(rest))):
+    # One SMS user and one push user first: phishing-proxy logins (SMS or push) from a hosting
+    # provider then have genuine counterparts.
+    chosen = [
+        next(c for c in rest if c.mfa == kind) for kind in ("sms", "push") if any(c.mfa == kind for c in rest)
+    ]
+    others = [c for c in rest if c not in chosen]
+    chosen += rng.sample(others, max(0, min(benign.hosting_vpn_users - len(chosen), len(others))))
+    for customer in chosen:
         customer.hosting_vpn = net.place(rng.choice(net.hosting), rng.choice(HOSTING_COUNTRIES))
 
 
@@ -475,7 +486,7 @@ def build_benign(b: Builder) -> None:
             for s in sessions:
                 if s.place == customer.hosting_vpn and rng.random() < 0.5:
                     b.device_event(
-                        b.clamp(s.t + rng.randrange(30, 900)), customer, "session_seen", via="web", session=s
+                        s.t + rng.randrange(30, 900), customer, "session_seen", via="web", session=s
                     )
 
         resumed: list[Session] = []
@@ -496,16 +507,14 @@ def build_benign(b: Builder) -> None:
                 break
             s = rng.choice(active)
             via = "app" if s.device.mobile else "web"
-            b.device_event(
-                b.clamp(s.t + rng.randrange(30, 900)), customer, "session_seen", via=via, session=s
-            )
+            b.device_event(s.t + rng.randrange(30, 900), customer, "session_seen", via=via, session=s)
 
         for _ in range(binomial(rng, p.transfers * scale)):
             if not active:
                 break
             s = rng.choice(active)
             b.transaction(
-                b.clamp(s.t + rng.randrange(MINUTE, 15 * MINUTE)),
+                s.t + rng.randrange(MINUTE, 15 * MINUTE),
                 customer,
                 "instant_transfer" if rng.random() < 0.3 else "sepa_transfer",
                 amount_eur=amount(rng, p.transfer_eur),
@@ -514,13 +523,13 @@ def build_benign(b: Builder) -> None:
             )
 
         # A few customers raise their transfer limit (attackers do it too, before cashing out).
-        if active and rng.random() < 0.08:
+        if active and rng.random() < 0.15:
             s = rng.choice(active)
             b.transaction(
-                b.clamp(s.t + rng.randrange(MINUTE, 10 * MINUTE)),
+                s.t + rng.randrange(MINUTE, 10 * MINUTE),
                 customer,
                 "limit_change",
-                amount_eur=float(rng.choice((2000, 5000, 10000))),
+                amount_eur=float(rng.choice(LIMITS_EUR)),
                 session=s,
             )
 
@@ -574,7 +583,9 @@ def build_lookalikes(b: Builder, excluded: set[str]) -> None:
     rng = b.lookalike_rng
     pool = [c for c in b.customers if c.account_id not in excluded]
     rng.shuffle(pool)
+    # Episodes with a preferred customer (see _suits) go first, so their customers are still free.
     episodes = {
+        "device_upgrade": _device_upgrade,
         "travel": _travel,
         "new_phone": _new_phone,
         "forgotten_password": _forgotten_password,
@@ -583,17 +594,33 @@ def build_lookalikes(b: Builder, excluded: set[str]) -> None:
         "helpdesk_mfa_reset": _helpdesk_mfa_reset,
         "push_retry": _push_retry,
         "vpn_geo_jump": _vpn_geo_jump,
-        "device_upgrade": _device_upgrade,
         "contact_update": _contact_update,
         "fingerprint_drift": _fingerprint_drift,
     }
     for name, episode in episodes.items():
-        for _ in range(b.config.lookalikes.get(name, 0)):
-            candidates = [c for c in pool if name != "push_retry" or c.mfa == "push"] or pool
+        for index in range(b.config.lookalikes.get(name, 0)):
+            candidates = [c for c in pool if _suits(name, c, index)] or pool
             customer = candidates[0]
             pool.remove(customer)
             day = rng.randrange(1, b.config.world.days - 1)  # look-alikes run through all three waves
-            episode(b, rng, customer, day)
+            episode(b, rng, customer, day, index)
+
+
+def _suits(name: str, c: Customer, index: int) -> bool:
+    """Who a look-alike episode prefers. Push retries need push. The first new-device and the first
+    new-payee episode go to a self-hosted VPN user, so neither a new device nor a new payee first
+    seen from a hosting provider is attack-only."""
+    if name == "push_retry":
+        return c.mfa == "push"
+    if name == "new_legit_payee" and index == 0:
+        return c.hosting_vpn is not None
+    # New devices first seen from a hosting provider with SMS and with push, and a password-only
+    # login on a new device: all happen to genuine users too.
+    if name == "device_upgrade" and index < 3:
+        return (
+            (c.hosting_vpn is not None and c.mfa == ("sms", "push")[index]) if index < 2 else c.mfa == "none"
+        )
+    return True
 
 
 def _session_login(
@@ -606,7 +633,7 @@ def _session_login(
 
 def _later_payee(b: Builder, rng: random.Random, c: Customer, t: int, device: Device, name: str) -> None:
     """A genuine new payee some days after a credential change: a hard negative."""
-    t = b.clamp(t + rng.randrange(1 * DAY, 4 * DAY))
+    t = t + rng.randrange(1 * DAY, 4 * DAY)
     s = _session_login(b, rng, c, t, device, name)
     payee = b.ids.new("py")
     c.payees.append(payee)
@@ -631,7 +658,7 @@ def _later_payee(b: Builder, rng: random.Random, c: Customer, t: int, device: De
     )
 
 
-def _travel(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _travel(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     country = rng.choice(TRAVEL_COUNTRIES)
     length = max(1, min(rng.randint(3, 7), b.config.world.days - day))
     new = new_device(rng, b.ids, mobile=False) if rng.random() < 0.3 else None
@@ -658,10 +685,11 @@ def _travel(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
         c.devices.append(new)
 
 
-def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "new_phone"
     t = day * DAY + rng.randrange(8 * HOUR, 19 * HOUR)
-    change_number = rng.random() < 0.3
+    # The first episode is the full SIM-swap look-alike: a new number, requested from another phone.
+    change_number = index == 0 or rng.random() < 0.3
     intent = "phone_change" if change_number else "mfa_reset"
     b.support(
         rng,
@@ -670,7 +698,7 @@ def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
         intent,
         medium="phone",
         kba_passed=True,
-        caller=benign_caller(b, rng, c, 0.5),
+        caller=benign_caller(b, rng, c, 1.0 if index == 0 else 0.5),
         lookalike=name,
     )
     if rng.random() < 0.4:
@@ -697,11 +725,13 @@ def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
         _later_payee(b, rng, c, t, phone, name)
 
 
-def _forgotten_password(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _forgotten_password(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "forgotten_password"
-    device = rng.choice(c.devices)
+    # Sometimes on a new phone or laptop, where the saved password is missing.
+    fresh = index == 0 or rng.random() < 0.3
+    device = new_device(rng, b.ids, mobile=rng.random() < 0.5) if fresh else rng.choice(c.devices)
     t = b.active_time(rng, c, day)
-    place = b.session_place(rng, c, device, t)
+    place = c.home if index == 0 else b.session_place(rng, c, device, t)
     for _ in range(rng.randint(2, 4)):
         b.login(rng, c, t, device, place, result="fail_password", auth="password", lookalike=name)
         t += rng.randrange(20, 180)
@@ -714,13 +744,27 @@ def _forgotten_password(b: Builder, rng: random.Random, c: Customer, day: int) -
         place=place,
         lookalike=name,
     )
-    b.login(rng, c, t + rng.randrange(60, 400), device, place, auth=mfa_auth(c.mfa), lookalike=name)
+    t += rng.randrange(60, 400)
+    b.login(rng, c, t, device, place, auth=mfa_auth(c.mfa), lookalike=name)
+    if fresh:
+        via = "app" if device.mobile else "web"
+        b.device_event(
+            t + rng.randrange(5, 60),
+            c,
+            "new_device_seen",
+            via=via,
+            device=device,
+            place=place,
+            lookalike=name,
+        )
+        c.devices.append(device)
 
 
-def _new_legit_payee(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _new_legit_payee(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "new_legit_payee"
     t = b.active_time(rng, c, day)
-    s = _session_login(b, rng, c, t, rng.choice(c.devices), name)
+    device = c.devices[-1] if c.hosting_vpn else rng.choice(c.devices)  # VPN users bank on the laptop
+    s = _session_login(b, rng, c, t, device, name)
     payee = b.ids.new("py")
     c.payees.append(payee)
     t += rng.randrange(2, 10) * MINUTE
@@ -738,7 +782,7 @@ def _new_legit_payee(b: Builder, rng: random.Random, c: Customer, day: int) -> N
     )
 
 
-def _salary_burst(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _salary_burst(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "salary_burst"
     t = b.active_time(rng, c, day)
     s = _session_login(b, rng, c, t, rng.choice(c.devices), name)
@@ -755,7 +799,7 @@ def _salary_burst(b: Builder, rng: random.Random, c: Customer, day: int) -> None
         )
 
 
-def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "helpdesk_mfa_reset"
     t = day * DAY + rng.randrange(8 * HOUR, 19 * HOUR)
     b.support(
@@ -772,7 +816,9 @@ def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int) -
         t += rng.randrange(20, 120) * MINUTE
         b.support(rng, t, c, "mfa_reset", medium="chat", kba_passed=None, caller=None, lookalike=name)
     device = new_device(rng, b.ids, mobile=True)
-    place = b.mobile_place(c)
+    # Mobile data or home wifi; the first two episodes cover one each.
+    on_mobile = index == 0 or (index > 1 and rng.random() < 0.5)
+    place = b.mobile_place(c) if on_mobile else c.home
     t += rng.randrange(15, 90) * MINUTE
     b.device_event(t, c, "mfa_enroll", via="support", device=device, place=place, lookalike=name)
     b.device_event(
@@ -791,11 +837,13 @@ def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int) -
         _later_payee(b, rng, c, t, device, name)
 
 
-def _push_retry(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _push_retry(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "push_retry"
-    device = rng.choice(c.devices)
+    # Sometimes while setting up a new device, when approvals are easy to miss.
+    fresh = index == 0 or rng.random() < 0.3
+    device = new_device(rng, b.ids, mobile=rng.random() < 0.5) if fresh else rng.choice(c.devices)
     t = b.active_time(rng, c, day)
-    place = b.session_place(rng, c, device, t)
+    place = c.home if index == 0 else b.session_place(rng, c, device, t)
     denied = rng.randint(1, 2)
     for i in range(denied):
         b.login(
@@ -803,9 +851,21 @@ def _push_retry(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
         )
         t += rng.randrange(15, 60)
     b.login(rng, c, t, device, place, auth="password+push", prompts=denied + 1, lookalike=name)
+    if fresh:
+        via = "app" if device.mobile else "web"
+        b.device_event(
+            t + rng.randrange(5, 60),
+            c,
+            "new_device_seen",
+            via=via,
+            device=device,
+            place=place,
+            lookalike=name,
+        )
+        c.devices.append(device)
 
 
-def _vpn_geo_jump(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _vpn_geo_jump(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "vpn_geo_jump"
     device = c.devices[-1]
     t = b.active_time(rng, c, day)
@@ -814,11 +874,11 @@ def _vpn_geo_jump(b: Builder, rng: random.Random, c: Customer, day: int) -> None
         t += rng.randrange(20, 180) * MINUTE
 
 
-def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     name = "device_upgrade"
-    device = new_device(rng, b.ids, mobile=rng.random() < 0.5)
+    device = new_device(rng, b.ids, mobile=c.hosting_vpn is None and rng.random() < 0.5)
     t = b.active_time(rng, c, day)
-    place = c.home
+    place = c.hosting_vpn or (c.home if index == 2 else b.session_place(rng, c, device, t))
     via = "app" if device.mobile else "web"
     b.login(rng, c, t, device, place, auth=mfa_auth(c.mfa), lookalike=name)
     b.device_event(
@@ -826,10 +886,10 @@ def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int) -> No
     )
     c.devices.append(device)
     if rng.random() < 0.3:
-        t = b.clamp(t + rng.randrange(1 * DAY, 3 * DAY))
+        t = t + rng.randrange(1 * DAY, 3 * DAY)
         _session_login(b, rng, c, t, device, name, place=place)
         b.device_event(
-            b.clamp(t + rng.randrange(60, 600)),
+            t + rng.randrange(60, 600),
             c,
             "email_change",
             via=via,
@@ -839,17 +899,26 @@ def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int) -> No
         )
 
 
-def _contact_update(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _contact_update(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     """A genuine change of email or phone: self-service in the app, or through support."""
     name = "contact_update"
-    action = "email_change" if rng.random() < 0.6 else "phone_change"
+    action = "email_change" if index < 3 or rng.random() < 0.6 else "phone_change"
     t = b.active_time(rng, c, day)
-    if rng.random() < 0.6:
-        device = rng.choice(c.devices)
-        _session_login(b, rng, c, t, device, name)
-        place = c.home
+    if index < 3 or rng.random() < 0.6:
+        # The first three: self-service email changes in the app at home, on the web at home, and
+        # in the app on mobile data.
+        if index < 3:
+            device = new_device(rng, b.ids, mobile=False) if index == 1 else c.phone_device
+            if device not in c.devices:
+                c.devices.append(device)
+            where = b.mobile_place(c) if index == 2 else c.home
+            session = _session_login(b, rng, c, t, device, name, place=where, auth=mfa_auth(c.mfa))
+        else:
+            device = rng.choice(c.devices)
+            session = _session_login(b, rng, c, t, device, name)
+        place = session.place
         b.device_event(
-            b.clamp(t + rng.randrange(60, 600)),
+            t + rng.randrange(60, 600),
             c,
             action,
             via="app" if device.mobile else "web",
@@ -862,21 +931,24 @@ def _contact_update(b: Builder, rng: random.Random, c: Customer, day: int) -> No
         b.support(
             rng, t, c, action, medium=medium, kba_passed=True, caller=benign_caller(b, rng, c), lookalike=name
         )
-        b.device_event(b.clamp(t + rng.randrange(5, 90) * MINUTE), c, action, via="support", lookalike=name)
+        b.device_event(t + rng.randrange(5, 90) * MINUTE, c, action, via="support", lookalike=name)
     if action == "phone_change":
         c.phone = b.ids.new("ph")
 
 
-def _fingerprint_drift(b: Builder, rng: random.Random, c: Customer, day: int) -> None:
+def _fingerprint_drift(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
     """A browser or app update changes the fingerprint of a device inside a running session."""
     name = "fingerprint_drift"
     old = rng.choice(c.devices)
     t = b.active_time(rng, c, day)
     session = _session_login(b, rng, c, t, old, name)
     updated = Device(b.ids.new("fp"), old.ua_family, old.os, old.mobile)
-    later = Session(session.t, session.session_id, updated, session.place)
+    later_t = t + rng.randrange(1 * HOUR, 6 * HOUR)
+    # The session often continues on another network too: home wifi to mobile data, or back.
+    place = b.session_place(rng, c, old, later_t) if rng.random() < 0.5 else session.place
+    later = Session(session.t, session.session_id, updated, place)
     b.device_event(
-        b.clamp(t + rng.randrange(1 * HOUR, 6 * HOUR)),
+        later_t,
         c,
         "session_seen",
         via="app" if old.mobile else "web",
@@ -884,6 +956,36 @@ def _fingerprint_drift(b: Builder, rng: random.Random, c: Customer, day: int) ->
         lookalike=name,
     )
     c.devices[c.devices.index(old)] = updated
+    if index == 0 or rng.random() < 0.6:
+        # Business as usual in the same session after the update: a new payee, sometimes a
+        # higher limit, then a first transfer. The first episode does all three.
+        payee = b.ids.new("py")
+        c.payees.append(payee)
+        t = later_t + rng.randrange(2, 20) * MINUTE
+        b.transaction(
+            t,
+            c,
+            "payee_add",
+            amount_eur=None,
+            payee_id=payee,
+            payee_is_new=True,
+            session=later,
+            lookalike=name,
+        )
+        if index == 0 or rng.random() < 0.4:
+            t += rng.randrange(1, 10) * MINUTE
+            b.transaction(
+                t, c, "limit_change", amount_eur=float(rng.choice(LIMITS_EUR)), session=later, lookalike=name
+            )
+        b.transaction(
+            t + rng.randrange(2, 20) * MINUTE,
+            c,
+            "instant_transfer" if index == 0 else rng.choice(("sepa_transfer", "instant_transfer")),
+            amount_eur=amount(rng, 700, low=200),
+            payee_id=payee,
+            session=later,
+            lookalike=name,
+        )
 
 
 # ----- assembly ----------------------------------------------------------------------------------
@@ -969,7 +1071,7 @@ def _finish(b: Builder, config: WorldConfig, accounts: list[dict[str, Any]], pla
         )
     campaigns = attacks.ground_truth(b, plan, drafts, events, labels)
     manifest = _manifest(b, config, accounts, events, labels, campaigns)
-    return WorldData(b.seed, accounts, events, labels, campaigns, manifest)
+    return WorldData(b.seed, accounts, events, labels, campaigns, manifest, config)
 
 
 def write_world(world: WorldData, directory: Path) -> list[Path]:

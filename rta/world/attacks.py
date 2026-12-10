@@ -8,16 +8,21 @@ Three crews attack the bank:
   Linux browser and its own mule account;
 * ``nova`` runs the held-out wave 3 with fresh infrastructure for every campaign.
 
-Ring campaigns cash out to a shared mule pool (M1, M2) and use one shared device. In wave 2 each
-piece of a crew's wave-1 infrastructure is reused with probability ``reuse_prob``; ring campaigns
-always pay the ring's mules, which is what makes them a ring.
+Ring campaigns cash out to a shared mule pool. Both wave-1 members pay mule M1 from the ring's
+device FP-X. In wave 2 the first member pays M1, the second introduces M2 and therefore keeps
+FP-X, and later members pay either; a member paying M1 reuses FP-X with ``reuse_prob``. So every
+ring member stays linked to wave 1 through at least one exact indicator. For the crews, each
+piece of wave-1 infrastructure is reused in wave 2 with probability ``reuse_prob``.
 
 Residential-proxy exits are fresh per login and sit in the victim's own country and ISP, like
 real residential proxies, so an IP or ISP seen in one campaign says little about the next.
 
 A campaign is complete at its first irreversible harm: a transfer of at least
-``completion_threshold_eur`` to an attacker payee, or the lockout point where both a credential
-(password or second factor) and a contact detail (phone or email) have been changed.
+``completion_threshold_eur`` to an attacker payee, or the lockout point where a credential
+(password or second factor) has been reset and both recovery channels (phone and email) have
+been changed. This follows the A4 playbook in the research spec (section 7), where the SIM swap
+completes at the email change; section 1's shorter rule ("email or phone changed and password
+reset") would leave the owner a working recovery channel.
 """
 
 from __future__ import annotations
@@ -29,6 +34,7 @@ from typing import Any
 from rta.world.generator import (
     DAY,
     HOUR,
+    LIMITS_EUR,
     MINUTE,
     Builder,
     Customer,
@@ -56,13 +62,20 @@ ATTACKER_FACTORS: dict[str, tuple[str, ...]] = {
     "A6": (),
 }
 
-# Which customers each playbook can target: SIM swap needs SMS codes, MFA fatigue needs push.
+# Which customers each playbook can target: stuffing gets in only without a second factor, the
+# phishing proxy relays SMS codes or push approvals, SIM swap needs SMS codes, MFA fatigue needs push.
 VICTIM_MFA: dict[str, tuple[str, ...]] = {
+    "A1": ("none",),
     "A2": ("sms", "push"),
     "A2-reordered": ("sms", "push"),
     "A4": ("sms",),
     "A6": ("push",),
 }
+
+# Templates for wave-3 devices: desktop browsers, and a phone where the playbook enrols an
+# authenticator.
+NOVA_DEVICE = Device("", "Chrome", "Windows", mobile=False)
+NOVA_PHONE = Device("", "BankApp-Android", "Android", mobile=True)
 
 INDICATOR_KINDS = ("payee_ids", "device_fps", "ips", "caller_numbers", "scripts")
 
@@ -76,6 +89,7 @@ class Campaign:
     ring: bool
     victim: Customer
     start: int
+    ring_slot: int = 0  # order among the ring campaigns of the same wave
     stuffing_targets: list[Customer] = field(default_factory=list)
     stuffing_events: int = 0
     drafts: list[Draft] = field(default_factory=list)
@@ -187,10 +201,13 @@ class Run:
     def device(self) -> Device:
         if self._device is None:
             base = self.ring_kit if self.c.ring else self.kit
-            if base is not None and self._reuse():
+            if self.c.ring and self.c.wave < 3 and (self.c.wave == 1 or self.mule() != self.ring_mules[0]):
+                self._device = self.ring_kit.device  # the link that a new mule cannot provide
+            elif base is not None and self._reuse():
                 self._device = base.device
             else:
-                template = (base or self.ring_kit).device
+                nova = NOVA_PHONE if self.c.playbook == "A5-slow" else NOVA_DEVICE
+                template = base.device if base is not None else nova
                 self._device = Device(self.b.ids.new("fp"), template.ua_family, template.os, template.mobile)
             self._note("device_fps", self._device.fp)
         return self._device
@@ -198,7 +215,10 @@ class Run:
     def mule(self) -> str:
         if self._mule is None:
             if self.c.ring and self.c.wave < 3:
-                self._mule = self.rng.choice(self.ring_mules)
+                slot = self.c.ring_slot if self.c.wave == 2 else 0
+                self._mule = (
+                    self.ring_mules[slot] if slot < len(self.ring_mules) else self.rng.choice(self.ring_mules)
+                )
             elif self.kit is not None and self._reuse():
                 self._mule = self.kit.mule
             else:
@@ -232,6 +252,15 @@ class Run:
         """A residential-proxy exit in the victim's own country and ISP; fresh every time."""
         net = self.b.network
         return net.place(net.residential[self.v.home_country], self.v.home_country)
+
+    def handset(self) -> Place:
+        """Where a phone-based attacker connects: a home-ISP proxy or a mobile network in the
+        victim's country, the same two kinds of network genuine phone owners use."""
+        if self.rng.random() < 0.5:
+            return self.proxy()
+        net = self.b.network
+        carrier = self.rng.choice(net.mobile)
+        return net.place(carrier, self.v.home_country, net.address(carrier, self.rng.randrange(1, 40)))
 
     def _note(self, kind: str, value: str) -> None:
         if value not in self.c.indicators[kind]:
@@ -285,7 +314,7 @@ class Run:
                 self.at(t),
                 self.v,
                 "limit_change",
-                amount_eur=float(self.rng.choice((5000, 10000, 15000))),
+                amount_eur=float(self.rng.choice(LIMITS_EUR)),
                 session=session,
             )
         )
@@ -321,6 +350,10 @@ class Run:
         return self.rng.randrange(low * MINUTE, high * MINUTE)
 
 
+def _via(device: Device) -> str:
+    return "app" if device.mobile else "web"
+
+
 def _a1(r: Run) -> None:
     rng, t = r.rng, r.c.start
     for _ in range(rng.randint(1, 3)):
@@ -328,7 +361,7 @@ def _a1(r: Run) -> None:
         t += r.minutes(2, 20)
     device, place = r.device(), r.proxy()
     session = r.login(t, device, place, auth="password")
-    r.device_event(t + rng.randrange(5, 60), "new_device_seen", via="web", device=device, place=place)
+    r.device_event(t + rng.randrange(5, 60), "new_device_seen", via=_via(device), device=device, place=place)
     t += r.minutes(2, 20)
     # Card testing at an online shop: a few euros, no session, like any card purchase.
     test = r.b.transaction(
@@ -352,7 +385,7 @@ def _a2(r: Run, reordered: bool = False) -> None:
     rng, t = r.rng, r.c.start
     device, relay = r.device(), r.hosting()
     session = r.login(t, device, relay, auth=mfa_auth(r.v.mfa))
-    r.device_event(t + rng.randrange(5, 40), "new_device_seen", via="web", device=device, place=relay)
+    r.device_event(t + rng.randrange(5, 40), "new_device_seen", via=_via(device), device=device, place=relay)
     t += r.minutes(5, 60)
     exit_place = r.proxy()
     r.login(t, device, exit_place, auth="session_cookie", session=session)
@@ -363,7 +396,7 @@ def _a2(r: Run, reordered: bool = False) -> None:
         t += r.minutes(2, 10)
         r.transfer(t, reused, eur=rng.randrange(10_000, 40_000) / 100)
         t += r.minutes(5, 30)
-        r.device_event(t, "email_change", via="web", device=device, place=exit_place)
+        r.device_event(t, "email_change", via=_via(device), device=device, place=exit_place)
         t += r.minutes(5, 30)
         r.transfer(t, reused)
         return
@@ -380,7 +413,9 @@ def _a2(r: Run, reordered: bool = False) -> None:
 
 def _a3(r: Run) -> None:
     rng, t = r.rng, r.c.start
+    # Infostealers take browser cookies, so a laptop session is the usual target.
     earlier = [s for s in r.v.sessions if s.t < t - HOUR]
+    earlier = [s for s in earlier if not s.device.mobile] or earlier
     if earlier:
         stolen = earlier[-1]
     else:
@@ -392,7 +427,9 @@ def _a3(r: Run) -> None:
     victim = stolen.device
     device = Device(r.b.ids.new("fp"), victim.ua_family, victim.os, victim.mobile)
     r._note("device_fps", device.fp)
-    place = r.hosting() if rng.random() < 0.5 else r.proxy()
+    # Stolen cookies are replayed through residential proxies in the victim's country, so the
+    # session's network looks like an ordinary home connection.
+    place = r.proxy()
     session = Session(t, stolen.session_id, device, place)
     r.device_event(t, "session_seen", via="app" if device.mobile else "web", session=session)
     t += r.minutes(5, 20)
@@ -411,7 +448,7 @@ def _a4(r: Run) -> None:
     t += r.minutes(10, 40)
     r.device_event(t, "phone_change", via="support")
     t += r.minutes(10, 60)
-    device, place = r.device(), r.proxy()
+    device, place = r.device(), r.handset()
     via = "app" if device.mobile else "web"
     r.device_event(t, "password_reset", via=via, device=device, place=place)
     r.device_event(t + rng.randrange(20, 120), "new_device_seen", via=via, device=device, place=place)
@@ -436,7 +473,7 @@ def _a5(r: Run, slow: bool = False) -> None:
     t += gap(20, 120, 1)
     r.chat(t, "mfa_reset")
     t += r.minutes(5, 30)
-    device, place = r.device(), r.proxy()
+    device, place = r.device(), r.handset()
     r.device_event(t, "mfa_enroll", via="support", device=device, place=place)
     r.device_event(
         t + rng.randrange(20, 120),
@@ -500,7 +537,7 @@ def _stuffing(b: Builder, campaign: Campaign) -> None:
     targets = campaign.stuffing_targets
     for i in range(campaign.stuffing_events if targets else 0):
         target = targets[i % len(targets)]
-        t = b.clamp(max(0, campaign.start + rng.randrange(-3 * HOUR, HOUR)))
+        t = max(0, campaign.start + rng.randrange(-3 * HOUR, HOUR))
         place = net.place(net.residential[target.home_country], target.home_country)
         _, draft = b.login(
             rng, target, t, _stuffing_device(b), place, result="fail_password", auth="password", record=False
@@ -527,9 +564,14 @@ def emit(b: Builder, plan: Plan) -> None:
             hosting=b.network.place(b.network.hosting[0], rng.choice(HOSTING_COUNTRIES)),
         ),
     }
-    ring_kit = Kit(device=Device(ids.new("fp"), "Chrome", "Windows", mobile=False), mule="")
+    # The ring's shared device is a phone: it enrols authenticators, as genuine new phones do.
+    ring_kit = Kit(device=Device(ids.new("fp"), "BankApp-Android", "Android", mobile=True), mule="")
     ring_mules = [ids.new("py"), ids.new("py")]
+    ring_slots: dict[int, int] = {}
     for campaign in plan.campaigns:
+        if campaign.ring:
+            campaign.ring_slot = ring_slots.get(campaign.wave, 0)
+            ring_slots[campaign.wave] = campaign.ring_slot + 1
         PLAYBOOK_RUNNERS[campaign.playbook](Run(b, campaign, kits, ring_kit, ring_mules))
         if campaign.stuffing_targets:
             _stuffing(b, campaign)
@@ -596,7 +638,8 @@ def ground_truth(
 
 
 def _completion(ordered: list[Draft], mules: list[str], threshold: int) -> tuple[int, str] | None:
-    credential = contact = False
+    credential = False
+    contacts: set[str] = set()
     for index, draft in enumerate(ordered):
         payload = draft.payload
         is_transfer = draft.channel == "transaction" and payload["type"] in TRANSFERS
@@ -604,8 +647,11 @@ def _completion(ordered: list[Draft], mules: list[str], threshold: int) -> tuple
             return index, "cash_out"
         if draft.channel == "device":
             credential = credential or payload["action"] in CREDENTIAL_ACTIONS
-            contact = contact or payload["action"] in CONTACT_ACTIONS
-            if credential and contact:
+            if payload["action"] in CONTACT_ACTIONS:
+                contacts.add(payload["action"])
+            # Locked out only when no recovery channel is left: while the owner still has the
+            # registered phone or email, they can reset the password and get back in.
+            if credential and contacts == set(CONTACT_ACTIONS):
                 return index, "lockout"
     return None
 

@@ -25,10 +25,12 @@ PL = 0.10
 HU = 0.10
 
 [world.mfa]
-# Second factor registered by each customer.
-sms = 0.50
-push = 0.35
-passkey = 0.15
+# Second factor registered by each customer. "none": older accounts that never set one up and
+# sign in with a password alone, on any device; credential stuffing (A1) targets them.
+sms = 0.47
+push = 0.33
+passkey = 0.12
+none = 0.08
 
 [world.benign]
 # Share of logins on a known device that skip the second factor (a trusted-device exemption).

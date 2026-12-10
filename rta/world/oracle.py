@@ -13,10 +13,16 @@ Two detectors read the same events in time order:
   addresses and caller numbers of the wave-1 campaigns the analyst confirmed, from the moment
   each confirmation lands.
 
-Both use the same threshold: the lowest at which the rules flag at most ``fp_budget`` of the
-customers on a benign event. The oracle reads ground truth, so it is an upper bound on what
-remembering confirmed attackers can add, not a detector to report. Support scripts are left out
-of its knowledge because benign callers use the same script pool.
+Both use one threshold, calibrated without looking ahead: the lowest at which the rules raise a
+false flag on at most ``fp_budget`` of the benign cohort during the calibration slice (the days
+before wave 2), with the budget scaled to the slice's length. The oracle reads ground truth, so
+it shows what remembering confirmed attackers *can* add, not what a detector achieves. Support
+scripts are left out of its knowledge because benign callers use the same script pool.
+
+The **benign cohort** is every customer who is never a campaign victim. A false positive is a
+cohort customer with at least one flagged event in the evaluated period; flags on the ordinary
+activity of victims are reported separately. The gate holds *both* arms to the budget over the
+whole world, so an oracle that buys catches with false alarms fails.
 
 A campaign is caught *before completion* when one of its events earlier than the completion
 event is flagged. A flag on the completion event itself counts as *at completion*.
@@ -29,6 +35,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from rta.world.config import load_config
 from rta.world.generator import WorldData
 
 WINDOW_SECONDS = 48 * 3600
@@ -60,7 +67,7 @@ TRANSFERS = ("sepa_transfer", "instant_transfer")
 ORACLE_KINDS = {"payee_ids": "payee", "device_fps": "device", "ips": "ip", "caller_numbers": "caller"}
 
 
-def _seconds(ts: str) -> int:
+def epoch_seconds(ts: str) -> int:
     return int(datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).timestamp())
 
 
@@ -85,7 +92,7 @@ def rule_scores(world: WorldData) -> list[int]:
     scores = []
     for event in world.events:
         account = accounts[event["account_id"]]
-        t = _seconds(event["ts"])
+        t = epoch_seconds(event["ts"])
         for signal in _signals(event, account, t):
             account.recent[signal] = t
         scores.append(sum(WEIGHTS[s] for s, seen in account.recent.items() if t - seen <= WINDOW_SECONDS))
@@ -173,7 +180,7 @@ def oracle_hits(world: WorldData) -> list[bool]:
     for campaign in world.campaigns:
         if not campaign["analyst_confirmed"]:
             continue
-        since = _seconds(campaign["confirmed_at"])
+        since = epoch_seconds(campaign["confirmed_at"])
         for kind, values in campaign["indicators"].items():
             if kind in ORACLE_KINDS:
                 for value in values:
@@ -181,7 +188,7 @@ def oracle_hits(world: WorldData) -> list[bool]:
                     known[key] = min(since, known.get(key, since))
     hits = []
     for event in world.events:
-        t = _seconds(event["ts"])
+        t = epoch_seconds(event["ts"])
         payload = event["payload"]
         keys = [
             ("payee", payload.get("payee_id")),
@@ -198,8 +205,14 @@ def oracle_hits(world: WorldData) -> list[bool]:
 @dataclass
 class ArmResult:
     outcomes: dict[str, str]  # campaign id -> before / at / missed
-    fp_customers: int
-    fp_events: int
+    cohort: int  # benign-cohort customers
+    fp_customers: int  # cohort customers with a flagged event
+    fp_events: int  # flagged events of cohort customers
+    victim_flags: int  # victims with a flag on an ordinary (benign) event
+
+    @property
+    def fp_rate(self) -> float:
+        return self.fp_customers / self.cohort if self.cohort else 0.0
 
     def caught_before(self, world: WorldData, wave: int) -> int:
         return sum(
@@ -207,7 +220,8 @@ class ArmResult:
         )
 
 
-def evaluate(world: WorldData, flags: list[bool]) -> ArmResult:
+def evaluate(world: WorldData, flags: list[bool], until: int | None = None) -> ArmResult:
+    """Score ``flags``; with ``until`` (epoch seconds) only false positives before it count."""
     flagged = {e["event_id"] for e, f in zip(world.events, flags, strict=True) if f}
     outcomes = {}
     for campaign in world.campaigns:
@@ -219,19 +233,27 @@ def evaluate(world: WorldData, flags: list[bool]) -> ArmResult:
             outcomes[campaign["campaign_id"]] = "at"
         else:
             outcomes[campaign["campaign_id"]] = "missed"
+    victims = {c["victim_account_id"] for c in world.campaigns}
+    cohort = len([a for a in world.accounts if a["account_id"] not in victims])
     benign = [
         e
         for e, label, f in zip(world.events, world.labels, flags, strict=True)
-        if f and not label["is_attack"]
+        if f and not label["is_attack"] and (until is None or epoch_seconds(e["ts"]) < until)
     ]
-    return ArmResult(outcomes, len({e["account_id"] for e in benign}), len(benign))
+    in_cohort = [e for e in benign if e["account_id"] not in victims]
+    return ArmResult(
+        outcomes=outcomes,
+        cohort=cohort,
+        fp_customers=len({e["account_id"] for e in in_cohort}),
+        fp_events=len(in_cohort),
+        victim_flags=len({e["account_id"] for e in benign if e["account_id"] in victims}),
+    )
 
 
 @dataclass
 class SeedReport:
     seed: int
     threshold: int
-    customers: int
     rules: ArmResult
     oracle: ArmResult
     world: WorldData
@@ -243,9 +265,11 @@ class SeedReport:
         def arm(result: ArmResult) -> dict[str, Any]:
             return {
                 "caught_before_by_wave": {str(w): result.caught_before(self.world, w) for w in waves},
+                "benign_cohort": result.cohort,
                 "benign_fp_customers": result.fp_customers,
-                "benign_fp_rate": round(result.fp_customers / self.customers, 4),
+                "benign_fp_rate": round(result.fp_rate, 4),
                 "benign_fp_events": result.fp_events,
+                "victims_flagged_on_ordinary_activity": result.victim_flags,
                 "outcomes": result.outcomes,
             }
 
@@ -265,37 +289,55 @@ class Prepared:
     world: WorldData
     scores: list[int]
     hits: list[bool]
+    calibration_end: int  # epoch seconds: the first day of wave 2
+    calibration_share: float  # calibration slice length / world length
 
 
 def prepare(world: WorldData) -> Prepared:
-    return Prepared(world, rule_scores(world), oracle_hits(world))
+    config = world.config or load_config()
+    start = int(config.world.start.timestamp())
+    first_day = config.attacks.waves[1].days[0] if len(config.attacks.waves) > 1 else config.world.days
+    return Prepared(
+        world,
+        rule_scores(world),
+        oracle_hits(world),
+        calibration_end=start + first_day * 86400,
+        calibration_share=first_day / config.world.days,
+    )
 
 
 def check_seed(world: WorldData | Prepared, fp_budget: float) -> SeedReport:
     prepared = world if isinstance(world, Prepared) else prepare(world)
     world, scores, hits = prepared.world, prepared.scores, prepared.hits
-    customers = len(world.accounts)
+    # Calibrate on the days before wave 2 only, with the monthly budget scaled to that slice.
+    allowed = fp_budget * prepared.calibration_share
     for threshold in range(1, sum(WEIGHTS.values()) + 2):
-        rules = evaluate(world, [s >= threshold for s in scores])
-        if rules.fp_customers <= fp_budget * customers:
+        calibration = evaluate(world, [s >= threshold for s in scores], until=prepared.calibration_end)
+        if calibration.fp_customers <= allowed * calibration.cohort:
             break
+    rules = evaluate(world, [s >= threshold for s in scores])
     oracle = evaluate(world, [s >= threshold or h for s, h in zip(scores, hits, strict=True)])
-    return SeedReport(world.seed, threshold, customers, rules, oracle, world)
+    return SeedReport(world.seed, threshold, rules, oracle, world)
 
 
-def gate(reports: list[SeedReport], wave: int = 2) -> dict[str, Any]:
+def gate(reports: list[SeedReport], fp_budget: float, wave: int = 2) -> dict[str, Any]:
     rules = sum(r.rules.caught_before(r.world, wave) for r in reports)
     oracle = sum(r.oracle.caught_before(r.world, wave) for r in reports)
     total = sum(1 for r in reports for c in r.world.campaigns if c["wave"] == wave)
     needed = max(rules + 1, math.ceil(rules * (1 + REQUIRED_LIFT)))
+    rules_ok = all(r.rules.fp_rate <= fp_budget for r in reports)
+    oracle_ok = all(r.oracle.fp_rate <= fp_budget for r in reports)
     return {
         "wave": wave,
         "campaigns": total,
+        "fp_budget": fp_budget,
         "rules_caught_before": rules,
         "oracle_caught_before": oracle,
         "required_oracle": needed,
         "lift": round((oracle - rules) / rules, 4) if rules else None,
-        "passed": oracle >= needed,
+        "rules_within_budget": rules_ok,
+        "oracle_within_budget": oracle_ok,
+        "passed": oracle >= needed and rules_ok and oracle_ok,
     }
 
 
@@ -309,22 +351,19 @@ def sweep(
     rows = []
     for budget in budgets:
         reports = [check_seed(p, budget) for p in prepared]
-        result = gate(reports, wave)
+        result = gate(reports, budget, wave)
         rows.append(
             {
                 "fp_budget": budget,
                 "rules_caught_before": result["rules_caught_before"],
                 "oracle_caught_before": result["oracle_caught_before"],
                 "rules_fp_customers": sum(r.rules.fp_customers for r in reports),
+                "oracle_fp_customers": sum(r.oracle.fp_customers for r in reports),
             }
         )
     return rows
 
 
-def rules_budget_to_match(rows: list[dict[str, Any]], base_budget: float) -> float | None:
-    """The smallest budget at which rules catch as many campaigns early as the oracle at ``base_budget``."""
-    base = next((row for row in rows if math.isclose(row["fp_budget"], base_budget)), None)
-    if base is None:
-        return None
-    target = base["oracle_caught_before"]
+def rules_budget_to_match(rows: list[dict[str, Any]], target: int) -> float | None:
+    """The first budget on the sweep at which rules catch ``target`` campaigns early, if any."""
     return next((row["fp_budget"] for row in rows if row["rules_caught_before"] >= target), None)

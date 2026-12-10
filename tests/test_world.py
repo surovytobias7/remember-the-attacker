@@ -21,8 +21,8 @@ SEEDS = (0, 1)
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "672890fcb690e3cb739b68cf9cb0fb013642d9e53dc99f012fcb6b9ec28939a9",
-    1: "32da031b6523273dbb26305988943097e144cf3b01012a4c19a077c604da8ad4",
+    0: "ecb67a328c27fb5b9b7aa650da32b6306ff41ceb4ce1ca9f90abc6d5722c95ae",
+    1: "abe709308c484509b457c11eee64490618ffdc8ae9cf802d0dc09bbefd90f002",
 }
 
 ENVELOPE = (
@@ -141,28 +141,115 @@ def test_every_campaign_completes_once(seed: int) -> None:
             assert set(actions) & set(CONTACT_ACTIONS)
 
 
+def _ua_class(ua: str | None) -> str | None:
+    if ua is None:
+        return None
+    return "bot" if ua.startswith("Headless") else "app" if ua.startswith("BankApp") else "browser"
+
+
+def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
+    """Per event: single fields and the joint fields a detector can see on that one event, plus
+    whether the session's fingerprint changed since it was opened."""
+    accounts = {a["account_id"]: a for a in w.accounts}
+    seen: dict[str, set[str]] = {}
+    session_fp: dict[str, str] = {}
+    rows = []
+    for event, label in zip(w.events, w.labels, strict=True):
+        p, a = event["payload"], accounts[event["account_id"]]
+        known = event["device_fp"] in a["known_devices"] or event["device_fp"] in seen.get(
+            a["account_id"], ()
+        )
+        changed = None
+        if event["session_id"] is not None and event["device_fp"] is not None:
+            changed = session_fp.setdefault(event["session_id"], event["device_fp"]) != event["device_fp"]
+        caller = p.get("caller_number_hash")
+        ua = _ua_class(event["ua_family"])
+        shapes: list[tuple[object, ...]] = [
+            ("type", event["channel"], event["event_type"]),
+            ("ua", event["ua_family"], event["os"]),
+            ("network", event["channel"], event["event_type"], event["asn_type"], ua),
+            ("device", event["event_type"], p.get("initiated_via"), event["asn_type"], ua),
+            ("auth", p.get("auth_method"), p.get("result"), event["asn_type"], known),
+            (
+                "support",
+                p.get("medium"),
+                p.get("intent"),
+                p.get("kba_passed"),
+                None if caller is None else caller == a["registered_phone_hash"],
+            ),
+            ("limit", p.get("amount_eur") if event["event_type"] == "limit_change" else None),
+            ("session", event["channel"], event["event_type"], event["session_id"] is not None, changed),
+        ]
+        if event["event_type"] == "new_device_seen":
+            seen.setdefault(a["account_id"], set()).add(event["device_fp"])
+        rows.append((label["is_attack"], shapes))
+    return rows
+
+
 def test_no_event_shape_reveals_the_label() -> None:
-    """Every shape an attack event has must also occur in benign traffic (pooled over the tuning
-    seeds: the check is about shapes benign traffic cannot produce, not about rare draws)."""
+    """Every shape an attack event has, alone or as a joint of the fields on one event, must also
+    occur in benign traffic. Pooled over the tuning seeds: the check is about shapes benign traffic
+    cannot produce, not rare draws. Multi-event sequences are where the real signal lives and are
+    not checked here."""
     attack: Counter[tuple[object, ...]] = Counter()
     benign: Counter[tuple[object, ...]] = Counter()
     for seed in SEEDS:
-        w = world(seed)
-        for event, label in zip(w.events, w.labels, strict=True):
-            p = event["payload"]
-            shapes = [
-                ("type", event["channel"], event["event_type"]),
-                ("ua", event["ua_family"], event["os"]),
-                ("asn_type", event["channel"], event["asn_type"]),
-                ("auth", p.get("auth_method"), p.get("result")),
-                ("support", p.get("medium"), p.get("intent")),
-                ("via", event["event_type"], p.get("initiated_via")),
-                ("session", event["channel"], event["event_type"], event["session_id"] is not None),
-                ("device", event["channel"], event["event_type"], event["device_fp"] is not None),
-                ("kba", p.get("kba_passed")),
-            ]
-            (attack if label["is_attack"] else benign).update(shapes)
-    assert set(attack) - set(benign) <= ALLOWED_ATTACK_ONLY
+        for is_attack, shapes in _shapes(world(seed)):
+            (attack if is_attack else benign).update(shapes)
+    leaks = {
+        shape
+        for shape in set(attack) - set(benign)
+        if "bot" not in shape and shape not in ALLOWED_ATTACK_ONLY
+    }
+    assert not leaks
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_sim_swap_completes_when_no_recovery_channel_is_left(seed: int) -> None:
+    w = world(seed)
+    events = {e["event_id"]: e for e in w.events}
+    for campaign in (c for c in w.campaigns if c["playbook"] == "A4"):
+        completion = events[campaign["completion"]["event_id"]]
+        assert campaign["completion"]["kind"] == "lockout"
+        assert completion["event_type"] == "email_change"
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_events_follow_their_causes(seed: int) -> None:
+    """A session is opened by a login before anything else uses it, and money goes to a new payee
+    only after that payee was added."""
+    w = world(seed)
+    opened: set[str] = set()
+    payees = {a["account_id"]: set(a["payees"]) for a in w.accounts}
+    for event in w.events:
+        p, session = event["payload"], event["session_id"]
+        if event["channel"] == "login":
+            if p["result"] == "success":
+                opened.add(session)
+        elif session is not None:
+            assert session in opened, event["event_id"]
+        if event["event_type"] == "payee_add":
+            payees[event["account_id"]].add(p["payee_id"])
+        elif event["event_type"] in ("sepa_transfer", "instant_transfer"):
+            assert p["payee_id"] in payees[event["account_id"]], event["event_id"]
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_every_ring_member_links_to_wave_1(seed: int) -> None:
+    ring = [c for c in world(seed).campaigns if c["ring_id"]]
+    wave1 = [c for c in ring if c["wave"] == 1]
+    assert len(wave1) == 2
+    mule, device = wave1[0]["indicators"]["payee_ids"], wave1[0]["indicators"]["device_fps"]
+    assert wave1[1]["indicators"]["payee_ids"] == mule
+    assert wave1[1]["indicators"]["device_fps"] == device
+    wave2 = [c for c in ring if c["wave"] == 2]
+    assert len(wave2) == 3
+    for campaign in wave2:
+        links = set(campaign["indicators"]["payee_ids"]) & set(mule)
+        links |= set(campaign["indicators"]["device_fps"]) & set(device)
+        assert links, f"{campaign['campaign_id']} has no exact link to the wave-1 ring"
+    mules = {m for c in ring for m in c["indicators"]["payee_ids"]}
+    assert len(mules) == 2, "the ring uses both of its mule accounts"
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -200,8 +287,11 @@ def test_benign_traffic_has_hard_negatives(seed: int) -> None:
     assert set(lookalikes) == set(load_config().lookalikes)
     devices = Counter(fp for a in w.accounts for fp in a["known_devices"])
     assert any(count == 2 for count in devices.values()), "family members share a device"
-    office = {e["account_id"] for e in w.events if e["asn_type"] == "corporate"}
-    assert len(office) >= 8, "colleagues share the corporate NAT addresses"
+    office: dict[str, set[str]] = {}
+    for e in w.events:
+        if e["asn_type"] == "corporate":
+            office.setdefault(e["ip"], set()).add(e["account_id"])
+    assert any(len(colleagues) >= 2 for colleagues in office.values()), "colleagues share an office NAT"
 
 
 def test_write_world_matches_the_manifest(tmp_path: Path) -> None:

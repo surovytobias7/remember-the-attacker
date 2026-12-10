@@ -27,8 +27,10 @@ uv run rta world oracle            # does remembering confirmed attackers catch 
 
 A seeded generator builds a fictional bank with 150 customers, four channels, 30 days and three
 attack waves; detectors read `accounts.jsonl` and `events.jsonl`, while labels stay in separate
-files. The reported seeds 2-6 are refused until the tuning freeze commit. See
-[`docs/world.md`](docs/world.md) for the design and the oracle check results.
+files. The reported seeds 2-6 are refused until the tuning freeze commit. The oracle check
+currently fails its gate at the default 5% false-positive budget, so `rta world oracle` exits
+with status 1. See [`docs/world.md`](docs/world.md) for the design, the results and why the gate
+fails.
 
 Settings come from environment variables, the secrets file `~/.secrets/remember-the-attacker.env` (or the file named by `RTA_ENV_FILE`) and `./.env`, in that order of precedence. [`.env.example`](.env.example) lists them. The default Meko mode is `fake`, so nothing spends Meko quota unless `RTA_MEKO_MODE` is set to `record` or `live` on purpose.
 

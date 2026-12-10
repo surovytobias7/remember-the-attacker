@@ -63,7 +63,7 @@ class World(_Strict):
     customers: int = Field(ge=60, le=2000)
     warmup_days: int = Field(ge=0)
     home_countries: dict[str, float]
-    mfa: dict[Literal["sms", "push", "passkey"], float]
+    mfa: dict[Literal["sms", "push", "passkey", "none"], float]
     benign: Benign
 
     @field_validator("start")

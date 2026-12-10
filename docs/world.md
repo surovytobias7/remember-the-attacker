@@ -29,17 +29,25 @@ Three crews run 16 campaigns in three waves.
 | Wave | Days | Campaigns | Purpose |
 |---|---|---|---|
 | 1 | 3-10 | A1 stuffing (ring), A2 phishing proxy, A4 SIM swap, A5 help-desk reset (ring), A5 | Learning: the analyst confirms 3 of 5 |
-| 2 | 12-20 | A5 (ring) ×2, A1 (ring), A4, A2, A5 | Repeat attackers: each piece of a crew's wave-1 infrastructure is reused with probability 0.5; ring campaigns always pay the ring's two mule accounts |
+| 2 | 12-20 | A5 (ring) ×2, A1 (ring), A4, A2, A5 | Repeat attackers: each piece of a crew's wave-1 infrastructure is reused with probability 0.5 |
 | 3 | 22-28 | A3 stolen-cookie replay ×2, A6 push bombing, a slow A5 over five days, a reordered A2 | Held out: fresh infrastructure, no reuse |
 
-Credential stuffing adds about 120 failed logins on 40 other accounts. Residential-proxy exits
-are fresh for each login and sit in the victim's own country and ISP, as real residential
-proxies do, so an IP or ISP from one campaign says little about the next.
+The ring is one operation behind several campaigns. It cashes out through two mule accounts
+(M1, M2) and enrols one Android phone. Every wave-2 ring campaign is linked to wave 1: it either
+pays mule M1, which wave 1 used, or enrols the ring's phone. A test checks this.
 
-A campaign is **complete** at its first irreversible harm: a transfer of at least €500 to an
-attacker payee, or the lockout point where both a credential (password or second factor) and a
-contact detail (phone or email) have been changed. A SIM swap therefore completes at the
-password reset, before any money moves.
+Each playbook targets the customers it can work on: credential stuffing needs an older account
+that still logs in with a password alone (8% of customers), a SIM swap needs SMS codes, push
+bombing needs push approval. Credential stuffing also adds about 120 failed logins on 40 other
+accounts. Residential-proxy exits are fresh for each login and sit in the victim's own country
+and ISP, as real residential proxies do, so an IP or ISP from one campaign says little about the
+next. Stolen-cookie replay (A3) runs only through such proxies.
+
+A campaign is **complete** at its first irreversible harm (spec section 7): a transfer of at
+least €500 to one of the campaign's mule payees, or the lockout point where a credential
+(password or second factor) has been changed and the victim has lost both recovery channels,
+phone and email. A SIM swap therefore completes when the attacker changes the email, before any
+money moves.
 
 ## Keeping the label out of the data
 
@@ -51,9 +59,18 @@ password reset, before any money moves.
   VPNs or run their own VPN on a rented server, and some raise their transfer limit.
 - Support notes for benign and attack contacts come from one pool. A crew reuses a favourite
   script, which is a weak signal because benign callers draw from the same pool.
-- A test (`test_no_event_shape_reveals_the_label`) checks that every event shape an attack uses
-  also occurs in benign traffic. The only exception is the `HeadlessChrome` user agent of the
-  stuffing bots: real bots give themselves away like this too.
+- Benign customers also log in from hosting providers, use Chrome on Linux, change their email
+  in the app, enrol a phone through support, raise their limit to €15,000 and add a payee after
+  their browser fingerprint changes. The look-alike episodes guarantee each of these shapes
+  rather than leaving them to chance.
+- A test (`test_no_event_shape_reveals_the_label`) checks, pooled over seeds 0 and 1, that every
+  shape an attack event has also occurs in benign traffic: single fields, and the joints of fields
+  a detector sees on one event (channel and network type, authentication method with result and
+  whether the device is known, support medium with intent and caller number, the limit amount,
+  and whether the session's fingerprint changed). The only exception is the bot user agent of
+  the stuffing bots: real bots give themselves away like this too.
+- Events follow their causes: nothing is moved or clamped to fit the 30 days, so a payee always
+  comes before the transfer to it.
 
 ## Seeds
 
@@ -72,26 +89,48 @@ to find? Two detectors read the same events:
 - **oracle**: the same rules, plus exact knowledge of the payees, devices, IPs and caller numbers
   of the wave-1 campaigns the analyst confirmed, from the moment each confirmation lands.
 
-Both use the same threshold: the lowest at which the rules raise a false flag on at most a given
-share of customers (the false-positive budget). The oracle reads ground truth, so it shows what
-remembering confirmed attackers *can* add, not what a detector achieves.
+The oracle reads ground truth, so it shows what remembering confirmed attackers *can* add, not
+what a detector achieves.
 
-Wave-2 campaigns caught before completion (world-v0):
+- **Benign cohort**: every customer who is never a campaign victim (134 of 150 per seed). A
+  false positive is a cohort customer with at least one flagged event. Flags on the ordinary
+  activity of victims are reported separately.
+- **Threshold**: one for both arms, calibrated without looking ahead. It is the lowest at which
+  the rules flag at most the false-positive budget of the cohort during the days before wave 2,
+  with the budget scaled to the length of that slice.
+- **Gate**: the oracle must catch at least 40% more wave-2 campaigns before completion (at least
+  one more), and on every seed *both* arms must stay within the budget over the whole 30 days.
+  An oracle that buys catches with false alarms fails.
+
+Wave-2 campaigns caught before completion (world-v0, threshold calibrated at each budget):
 
 | False-positive budget | Seeds 0-1 (12 campaigns): rules → oracle | Seeds 100-119 (120 campaigns): rules → oracle |
 |---|---|---|
-| 1% | 0 → 6 | 0 → 77 |
-| 3% | 0 → 6 | 9 → 78 |
-| 5% | 6 → 8 | 36 → 80 |
-| 8% | 7 → 9 | 80 → 98 |
-| 10% | 11 → 11 | 102 → 110 |
+| 1% | 0 → 8 | 25 → 104 |
+| 2% | 8 → 10 | 63 → 108 |
+| 4% | 8 → 10 | 90 → 111 |
+| 5% (default) | 8 → 10 | 90 → 111 |
+| 6% | 12 → 12 | 97 → 112 |
+| 8% | 12 → 12 | 100 → 113 |
+| 10% | 12 → 12 | 109 → 116 |
 
-The gate asks for at least 40% more campaigns caught early. With the default budget of 5%, it
-**fails narrowly on the tuning seeds 0-1** (6 → 8, 9 needed), because 12 campaigns is a small
-sample. It **passes on the 20 development seeds** (36 → 80). At a budget of 3% or less it passes
-on both. At 5%, rules alone need an 8-10% budget to catch as many wave-2 campaigns early as the
-oracle does. Remembering confirmed attackers catches the same attacks with about half the false
-alarms.
+**The gate fails at the default budget of 5%, on both seed sets**, for two reasons:
+
+1. **Ceiling.** The rules already catch 8 of 12 wave-2 campaigns on seeds 0-1, so a 40% lift
+   needs all 12; the oracle catches 10. On seeds 100-119 the rules catch 90 of 120 and the oracle
+   111, short of the 126 needed. The campaigns the oracle misses are mostly repeat attackers whose
+   wave-1 campaign the analyst never confirmed, so there is nothing to remember yet.
+2. **Budget.** A threshold calibrated on the days before wave 2 does not always hold over the
+   whole world. At 5% (6 of 134 customers), seed 1 has 7 false positives and 6 of the 20
+   development seeds have 10-15. The oracle never adds a false positive in these runs: both arms
+   flag the same benign customers.
+
+What the numbers do show: at a 1% budget, where rules catch almost nothing early, the oracle
+catches most wave-2 campaigns (0 → 8, 25 → 104). On seeds 100-119, rules alone need a 12% budget
+to match what the oracle catches at 5%. Earlier versions of this world passed the gate, but
+partly through shortcuts that let a single event shape give away an attack. Those are fixed (see
+above), and the gate result is reported as it is. The headline metric for the reported seeds 2-6
+will be fixed before the tuning freeze and before those seeds are generated.
 
 The oracle adds nothing on wave 3 (fresh infrastructure), as expected: exact recall cannot
 generalise. That gap is what behaviour-level recall in Meko is meant to close, and the wave-3
