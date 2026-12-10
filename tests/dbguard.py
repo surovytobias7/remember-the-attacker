@@ -7,6 +7,7 @@ name: nothing from the developer's environment or secrets file may redirect them
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import Mapping
 from typing import Any
 
@@ -16,16 +17,20 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
 from rta.config import Settings
 
-LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+# Numeric loopback addresses only: a name such as localhost goes through the resolver, which can
+# be configured to return any address.
 LOCAL_ADDRESSES = frozenset({"127.0.0.1", "::1"})
 
 
 def is_local_url(url: str, env: Mapping[str, str] | None = None) -> bool:
     """Whether libpq would connect to this machine for ``url``, given the environment ``env``.
 
-    libpq fills a parameter the URL leaves out from PGHOST, PGHOSTADDR or a service file, and a
-    ``hostaddr`` replaces ``host`` as the network address. A service (named in the URL or in
-    PGSERVICE) can name any server, so it is refused rather than read."""
+    libpq fills a parameter the URL leaves out from PGHOST, PGHOSTADDR or a service file. A
+    ``hostaddr`` is the network address when given (``host`` then only names the server for
+    authentication), so it must be a numeric loopback address. Otherwise every host must be one,
+    or a socket directory; no host at all means a socket on POSIX but ``localhost`` on Windows,
+    which is refused like any name. A service (named in the URL or in PGSERVICE) can name any
+    server, so it is refused rather than read."""
     env = os.environ if env is None else env
     try:
         params = conninfo_to_dict(url)
@@ -34,13 +39,16 @@ def is_local_url(url: str, env: Mapping[str, str] | None = None) -> bool:
     if params.get("service") or env.get("PGSERVICE"):
         return False
     addresses = str(params.get("hostaddr") or env.get("PGHOSTADDR") or "")
-    if addresses and not all(a.strip() in LOCAL_ADDRESSES for a in addresses.split(",")):
-        return False
-    # No host at all means the default: a Unix socket, or localhost on Windows.
+    if addresses:
+        return all(a.strip() in LOCAL_ADDRESSES for a in addresses.split(","))
     hosts = str(params.get("host") or env.get("PGHOST") or "")
-    return all(
-        not h.strip() or h.strip() in LOCAL_HOSTS or h.strip().startswith("/") for h in hosts.split(",")
-    )
+    return all(_local_host(h.strip()) for h in hosts.split(","))
+
+
+def _local_host(host: str) -> bool:
+    if not host:
+        return sys.platform != "win32"  # the default: a socket on POSIX, localhost on Windows
+    return host in LOCAL_ADDRESSES or host.startswith("/")
 
 
 class ExplicitSettings(Settings):

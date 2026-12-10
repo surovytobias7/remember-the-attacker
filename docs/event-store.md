@@ -112,9 +112,10 @@ machine and for synthetic data only. `stop` stops it.
 
 `tests/test_store.py` needs no database (settings, file checks, migrations, error messages).
 `tests/test_store_db.py` runs when `RTA_TEST_DATABASE_URL` is set and names a server on this
-machine (`localhost`, a loopback address or a socket; the tests create and drop schemas, so they
+machine (a numeric loopback address or a socket; the tests create and drop schemas, so they
 skip a remote URL). The check follows libpq: a `hostaddr` (or `PGHOSTADDR`) must be a loopback
-address, `PGHOST` counts when the URL names no host, and a service (in the URL or `PGSERVICE`)
+address, `PGHOST` counts when the URL names no host, a name such as `localhost` is refused
+because the resolver decides where it points (use `127.0.0.1`), and a service (in the URL or `PGSERVICE`)
 is refused because it could name any server. The tests build their settings only from that URL
 and a schema name, never from the environment or the secrets files, and each run uses a
 throwaway schema that the same settings drop afterwards. CI

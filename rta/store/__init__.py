@@ -11,7 +11,7 @@ from rta.store.db import (
     schema_version,
     session,
 )
-from rta.store.loader import LoadReport, WorldFiles, delete_world, load_world, read_world
+from rta.store.loader import LoadReport, WorldFiles, delete_world, load_world, read_world, world_exists
 from rta.store.queries import (
     AccountWindow,
     Entity,
@@ -44,4 +44,5 @@ __all__ = [
     "sightings",
     "time_account_windows",
     "time_gate",
+    "world_exists",
 ]

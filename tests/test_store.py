@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import re
+import sys
 from pathlib import Path
 
 import psycopg
@@ -116,15 +117,44 @@ def test_store_commands_explain_a_missing_database(capsys: pytest.CaptureFixture
 def test_connection_failure_names_no_host_or_password(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Port 9 on the loopback address: nothing listens there, so the connection is refused fast.
-    monkeypatch.setenv("RTA_DATABASE_URL", f"postgresql://rta:{PASSWORD}@127.0.0.1:9/rta?connect_timeout=3")
-    caplog.set_level(logging.DEBUG)  # psycopg logs hosts at debug level; none may get through
+    # No real connection: the driver is stubbed to fail with a message naming a host, an address
+    # and the password, as libpq's messages do.
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise psycopg.OperationalError(
+            f'connection to server at "db.example.test" (192.0.2.7), port 5432 failed: {PASSWORD}'
+        )
+
+    monkeypatch.setattr(psycopg, "connect", refuse)
+    monkeypatch.setenv("RTA_DATABASE_URL", f"postgresql://rta:{PASSWORD}@db.example.test:5432/rta")
+    caplog.set_level(logging.DEBUG)
     assert main(["store", "status"]) == 2
     out = capsys.readouterr().out
     assert "could not connect" in out
-    assert PASSWORD not in out
-    assert "127.0.0.1" not in out
-    assert not [r for r in caplog.records if "127.0.0.1" in r.getMessage() or PASSWORD in r.getMessage()]
+    for secret in (PASSWORD, "db.example.test", "192.0.2.7"):
+        assert secret not in out
+        assert not [r for r in caplog.records if secret in r.getMessage()]
+
+
+def test_amp_refuses_inherited_routing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RTA_DATABASE", "amp")
+    monkeypatch.setenv("AMP_ADDRESS", "amp.example.test:5433")
+    monkeypatch.setenv("AMP_PASSWORD", PASSWORD)
+    assert conninfo(load_settings())["host"] == "amp.example.test"
+    for name in ("PGHOSTADDR", "PGSERVICE"):
+        with monkeypatch.context() as patch:
+            patch.setenv(name, "192.0.2.10" if name == "PGHOSTADDR" else "prod")
+            with pytest.raises(StoreNotConfigured, match=name):
+                conninfo(load_settings())
+
+
+def test_a_directory_argument_is_never_echoed(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pasted = f"postgresql://rta:{PASSWORD}@db.example.test/rta"
+    for command in (["store", "load", pasted], ["store", "bench", "--load", pasted]):
+        assert main(command) == 2
+        out = capsys.readouterr().out
+        assert "World directory" in out
+        assert PASSWORD not in out
+        assert "db.example.test" not in out
 
 
 def test_world_ids_are_checked_and_never_echoed(capsys: pytest.CaptureFixture[str]) -> None:
@@ -213,6 +243,7 @@ def test_payload_fields_outside_the_published_shape_are_refused(
         ("device", "action", None),
         ("transaction", "amount_eur", 10**400),  # too large for a double
         ("login", "mfa_prompts_count", 2**60),
+        ("transaction", "amount_eur", 1e300),  # finite, but beyond the exact range of a double
     ],
 )
 def test_payload_types_are_checked(tmp_path: Path, channel: str, field: str, value: object) -> None:
@@ -369,15 +400,15 @@ def test_line_separators_inside_strings_are_kept(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("url", "env", "local"),
     [
-        ("postgresql://rta@localhost:5432/rta", {}, True),
+        ("postgresql://rta@localhost:5432/rta", {}, False),  # a name: the resolver decides
         ("postgresql://rta@127.0.0.1/rta", {}, True),
         ("postgresql://rta@[::1]/rta", {}, True),
         ("postgresql:///rta?host=/tmp/pg", {}, True),
-        ("postgresql:///rta", {}, True),
+        ("postgresql:///rta", {}, sys.platform != "win32"),  # default: a socket, or localhost on Windows
         ("postgresql://rta@db.example.test/rta", {}, False),
         ("postgresql://rta@localhost,db.example.test/rta", {}, False),
         ("postgresql://rta@localhost/rta?hostaddr=192.0.2.10", {}, False),
-        ("postgresql://rta@localhost/rta?hostaddr=127.0.0.1", {}, True),
+        ("postgresql://rta@localhost/rta?hostaddr=127.0.0.1", {}, True),  # pinned to loopback
         ("postgresql://rta@localhost/rta", {"PGHOSTADDR": "192.0.2.10"}, False),
         ("postgresql:///rta", {"PGHOST": "db.example.test"}, False),
         ("postgresql://rta@localhost/rta?service=prod", {}, False),

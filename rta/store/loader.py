@@ -183,7 +183,8 @@ class LoadReport:
 
 
 def _bad(directory: Path, why: str) -> StoreError:
-    return StoreError(f"{directory}: {why}")
+    # The directory argument is not repeated: a mistyped argument could be a URL with a password.
+    return StoreError(f"World directory: {why}")
 
 
 def _read_checked(directory: Path, name: str, digest: str) -> str:
@@ -191,7 +192,10 @@ def _read_checked(directory: Path, name: str, digest: str) -> str:
     path = directory / name
     if not path.is_file():
         raise _bad(directory, f"{name} is missing")
-    data = path.read_bytes()
+    try:
+        data = path.read_bytes()
+    except OSError:
+        raise _bad(directory, f"{name} cannot be read") from None
     if hashlib.sha256(data).hexdigest() != digest:
         raise _bad(directory, f"{name} does not match the SHA-256 in manifest.json")
     try:
@@ -252,7 +256,7 @@ def _type_ok(value: Any, kind: str) -> bool:
             return False
         if isinstance(value, int):
             return -SAFE_INT <= value <= SAFE_INT  # math.isfinite overflows on a huge int
-        return isinstance(value, float) and math.isfinite(value)
+        return isinstance(value, float) and math.isfinite(value) and abs(value) <= SAFE_INT
     if kind == "strs":
         return isinstance(value, list) and all(isinstance(item, str) for item in value)
     raise ValueError(kind)
@@ -310,6 +314,8 @@ def read_world(directory: Path) -> WorldFiles:
         manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise _bad(directory, "manifest.json is missing; is this a world directory?") from None
+    except OSError:  # e.g. a pasted URL is not a valid path on Windows; the error would name it
+        raise _bad(directory, "manifest.json cannot be read; is this a world directory?") from None
     except (ValueError, RecursionError):  # also covers UnicodeDecodeError
         raise _bad(directory, "manifest.json is not valid JSON") from None
     try:
@@ -359,14 +365,32 @@ def read_world(directory: Path) -> WorldFiles:
     )
 
 
-def _recheck(world: WorldFiles) -> None:
-    """Check the rows about to be loaded once more, whatever built the WorldFiles: every event's
-    channel and payload must have the published shape, so no other field can reach the store."""
+@dataclass(frozen=True)
+class _Rows:
+    accounts: tuple[tuple[Any, ...], ...]
+    devices: tuple[tuple[Any, ...], ...]
+    payees: tuple[tuple[Any, ...], ...]
+    events: tuple[tuple[Any, ...], ...]
+
+
+def _snapshot(world: WorldFiles) -> _Rows:
+    """Copy the rows to be loaded into new tuples and check them once more, whatever built the
+    WorldFiles (a hand-built one may hold lists). Only this snapshot is written, so nothing can
+    change between the check and the COPY: every event's channel and payload must have the
+    published shape, so no other field can reach the store."""
+    rows = _Rows(
+        accounts=tuple(tuple(row) for row in world.account_rows),
+        devices=tuple(tuple(row) for row in world.device_rows),
+        payees=tuple(tuple(row) for row in world.payee_rows),
+        events=tuple(tuple(row) for row in world.event_rows),
+    )
     channel = ENVELOPE.index("channel")
-    for number, row in enumerate(world.event_rows, start=1):
+    for number, row in enumerate(rows.events, start=1):
         where = f"event row {number}"
         if len(row) != len(ENVELOPE) + 1 or not isinstance(row[-1], str):
             raise StoreError(f"{where} does not have the published columns; refusing to load")
+        if not all(value is None or isinstance(value, str | int) for value in row[:-1]):
+            raise StoreError(f"{where} has a non-scalar envelope value; refusing to load")
         if not isinstance(row[channel], str) or row[channel] not in CHANNELS:
             raise StoreError(f"{where}: unknown channel; refusing to load")
         try:
@@ -381,8 +405,14 @@ def _recheck(world: WorldFiles) -> None:
         for name, kind in schema.items():
             if not _type_ok(payload[name], kind):
                 raise StoreError(f"{where}: payload field {name} must be {kind}; refusing to load")
-    if any(len(row) != len(ACCOUNT_COLUMNS) for row in world.account_rows):
-        raise StoreError("an account row does not have the published columns; refusing to load")
+    if any(len(row) != len(ACCOUNT_COLUMNS) for row in rows.accounts) or any(
+        len(row) != 2 for row in (*rows.devices, *rows.payees)
+    ):
+        raise StoreError("a snapshot row does not have the published columns; refusing to load")
+    scalar = (*rows.accounts, *rows.devices, *rows.payees)
+    if not all(value is None or isinstance(value, str | int) for row in scalar for value in row):
+        raise StoreError("a snapshot row has a non-scalar value; refusing to load")
+    return rows
 
 
 def _copy(
@@ -403,8 +433,8 @@ def load_world(
     wid = world_id or world.default_world_id
     if not WORLD_ID.fullmatch(wid):
         raise StoreError("A world id may use letters, digits, '.', '_' and '-' (at most 64 characters).")
-    _recheck(world)
-    report = LoadReport(wid, len(world.account_rows), len(world.event_rows), loaded=True)
+    rows = _snapshot(world)
+    report = LoadReport(wid, len(rows.accounts), len(rows.events), loaded=True)
     try:
         with conn.transaction():
             # Two loaders of the same id wait for each other instead of failing on the key.
@@ -414,7 +444,7 @@ def load_world(
             ).fetchone()
             if existing is not None:
                 if tuple(existing) == (world.accounts_sha256, world.events_sha256):
-                    return LoadReport(wid, len(world.account_rows), len(world.event_rows), loaded=False)
+                    return LoadReport(wid, len(rows.accounts), len(rows.events), loaded=False)
                 if not replace:
                     raise StoreError(
                         f"World '{wid}' is already loaded from different files; "
@@ -442,29 +472,34 @@ def load_world(
                     cursor,
                     "accounts",
                     ("world_id", *ACCOUNT_COLUMNS),
-                    ((wid, *row) for row in world.account_rows),
+                    ((wid, *row) for row in rows.accounts),
                 )
                 _copy(
                     cursor,
                     "devices",
                     ("world_id", "account_id", "device_fp"),
-                    ((wid, *r) for r in world.device_rows),
+                    ((wid, *r) for r in rows.devices),
                 )
                 _copy(
                     cursor,
                     "payees",
                     ("world_id", "account_id", "payee_id"),
-                    ((wid, *r) for r in world.payee_rows),
+                    ((wid, *r) for r in rows.payees),
                 )
                 _copy(
                     cursor,
                     "events",
                     ("world_id", *ENVELOPE, "payload"),
-                    ((wid, *row) for row in world.event_rows),
+                    ((wid, *row) for row in rows.events),
                 )
     except psycopg.Error as exc:
         raise StoreError(f"Loading world '{wid}' failed: {describe(exc)}.") from None
     return report
+
+
+def world_exists(conn: psycopg.Connection, world_id: str) -> bool:
+    """Whether a world is loaded under ``world_id`` (it may have no events)."""
+    return conn.execute("SELECT 1 FROM worlds WHERE world_id = %s", (world_id,)).fetchone() is not None
 
 
 def delete_world(conn: psycopg.Connection, world_id: str) -> bool:

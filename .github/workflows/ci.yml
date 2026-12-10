@@ -64,7 +64,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      RTA_TEST_DATABASE_URL: postgresql://postgres:rta-ci@localhost:5432/rta
+      RTA_TEST_DATABASE_URL: postgresql://postgres:rta-ci@127.0.0.1:5432/rta
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

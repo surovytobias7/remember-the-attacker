@@ -58,7 +58,7 @@ pytestmark = [
     pytest.mark.skipif(
         bool(DB_URL) and not is_local_url(DB_URL or ""),
         reason=(
-            "RTA_TEST_DATABASE_URL must name a server on this machine (localhost or a socket), "
+            "RTA_TEST_DATABASE_URL must name a server on this machine (127.0.0.1, ::1 or a socket), "
             "with no service and no PGHOST, PGHOSTADDR or PGSERVICE pointing elsewhere"
         ),
     ),
@@ -289,6 +289,38 @@ def test_changing_the_checked_rows_cannot_change_what_is_loaded(
         "SELECT count(*) FROM devices WHERE world_id = %s AND device_fp = 'fp-planted'", (wid,)
     ).fetchone()[0]
     assert planted == 0
+
+
+def test_rows_changed_during_a_load_never_reach_the_store(conn: psycopg.Connection, tmp_path: Path) -> None:
+    world = one_login_world(tmp_path)
+    row = world.event_rows[0]
+    planted = (*row[:-1], json.dumps({**json.loads(row[-1]), "is_attack": True}))
+    rows = list(world.event_rows)  # a hand-built WorldFiles may hold a list
+    mutable = dataclasses.replace(world, event_rows=rows)  # type: ignore[arg-type]
+    real = loader_module._copy
+
+    def swap_then_copy(cursor, table, columns, data):
+        rows[0] = planted  # changed after the check, before the events are written
+        real(cursor, table, columns, data)
+
+    wid = _fresh_id("swapped")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(loader_module, "_copy", swap_then_copy)
+        assert load_world(conn, mutable, world_id=wid).loaded
+    payload = conn.execute("SELECT payload FROM events WHERE world_id = %s", (wid,)).fetchone()[0]
+    assert "is_attack" not in payload
+
+
+def test_bench_finds_a_world_without_events(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    directory = write_world(tmp_path / "empty", [account("C0001")], [])
+    _use_in_cli(monkeypatch, settings.database_schema)
+    wid = _fresh_id("empty")
+    assert main(["store", "migrate"]) == 0
+    assert main(["store", "load", str(directory), "--world-id", wid]) == 0
+    assert main(["store", "bench", wid]) == 0
+    assert "over 0 events" in capsys.readouterr().out
 
 
 def test_hand_built_rows_are_checked_again_before_loading(conn: psycopg.Connection, tmp_path: Path) -> None:

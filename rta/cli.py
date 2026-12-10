@@ -124,10 +124,10 @@ def _store(args: argparse.Namespace) -> int:
             if args.store_command == "status":
                 return _store_status(conn, settings)
             if args.store_command == "bench":
-                timing = store.time_account_windows(conn, args.world_id)
-                if timing.rows == 0:
+                if not store.world_exists(conn, args.world_id):
                     print(f"World {args.world_id} is not loaded.")
                     return 2
+                timing = store.time_account_windows(conn, args.world_id)
                 # Query only, best of three; `--load` times the whole gate.
                 print(f"Window query over {timing.rows} events: {timing.seconds * 1000:.0f} ms (best of 3).")
                 return 0

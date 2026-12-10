@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -74,6 +75,13 @@ def conninfo(settings: Settings) -> dict[str, Any]:
         return {"conninfo": settings.database_url.get_secret_value()}
     if settings.amp_address is None or settings.amp_password is None:  # unreachable: checked above
         raise StoreNotConfigured("AMP_ADDRESS and AMP_PASSWORD are needed.")
+    # libpq fills parameters the caller leaves out from the environment: PGHOSTADDR would replace
+    # the address AMP_ADDRESS names, and PGSERVICE could name another server. Refused, not unset.
+    inherited = [name for name in ("PGHOSTADDR", "PGSERVICE") if os.environ.get(name)]
+    if inherited:
+        raise StoreNotConfigured(
+            f"Unset {' and '.join(inherited)}: libpq would let it redirect the AMP connection."
+        )
     host_port = amp_host_port(settings.amp_address)
     if host_port is None or settings.amp_sslmode not in AMP_SSL_MODES:  # Settings checked both
         raise StoreNotConfigured("AMP_ADDRESS must be host:port and AMP_SSLMODE must require TLS.")
