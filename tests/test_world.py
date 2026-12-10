@@ -23,8 +23,8 @@ SEEDS = (0, 1)
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "1d2e5e4927e149c3f891bc93d4d1387d781f8c45e473864856e36018e7c0e456",
-    1: "68030a55dce2aef7207b8c4f09113e73bd12341193192aa91b8859b32e47c17a",
+    0: "583155fdb7248773fb2d441b518d5562951ce1ca71706c875d50cbc66561f88a",
+    1: "2c06c008a055ab0dc5c89ddf1c414d5b2c1eb920511aa5be21ae6a40e6388954",
 }
 
 ENVELOPE = (
@@ -217,6 +217,7 @@ def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
                 # Against the day-0 home; a hosting provider's city is wherever its data centre is.
                 "where",
                 event["event_type"],
+                p.get("initiated_via"),
                 event["asn_type"],
                 event["geo_country"] == a["home_country"],
                 event["geo_city"] == a["home_city"] if event["asn_type"] != "hosting" else None,
@@ -363,7 +364,8 @@ def test_nothing_before_wave_2_depends_on_its_plan(seed: int, dropped: int) -> N
     assert confirmed == [c["campaign_id"] for c in other.campaigns if c["analyst_confirmed"]]
 
 
-@pytest.mark.parametrize("seed", [*SEEDS, 121])  # 121: a development seed that once ran out of victims
+# Development seeds that once ran out of victims: 121, and 3643 (a look-alike took a reserved customer).
+@pytest.mark.parametrize("seed", [*SEEDS, 121, 3643])
 def test_every_campaign_finds_a_victim(seed: int) -> None:
     w = world(seed) if seed in SEEDS else generate(seed)
     config = load_config()
@@ -484,12 +486,13 @@ def test_attack_joins_have_genuine_counterparts() -> None:
 
 
 # Development seeds: 209, where the attacker once went on after the freeze; 376, where the call
-# comes before the attacker's last step; 555, where the call falls after the world's end.
-@pytest.mark.parametrize("seed", [*SEEDS, 209, 376, 555])
+# comes before the attacker's last step; 2351 and 2251, see test_freezes_at_the_end_of_the_world.
+@pytest.mark.parametrize("seed", [*SEEDS, 209, 376, 2351, 2251])
 def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> None:
-    """After an attacker changes a victim's number or password, the victim's own fresh logins
-    fail, the victim calls support, and once the bank freezes online banking no session activity
-    follows (fifth and sixth review)."""
+    """After an attacker changes a victim's password, the victim's own fresh logins fail; after a
+    number change, so do their SMS logins (a password-only login on a trusted device or a push
+    still works). After the first failure the victim calls support, and once the bank freezes
+    online banking no session activity follows (fifth and sixth review)."""
     w = world(seed)
     labels = {label["event_id"]: label for label in w.labels}
     config = load_config()
@@ -515,8 +518,12 @@ def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> N
         fresh = [
             e for e in own if e["channel"] == "login" and e["payload"]["auth_method"] != "session_cookie"
         ]
-        assert all(e["payload"]["result"] != "success" for e in fresh), campaign["campaign_id"]
         resets = [e["ts"] for e in taken if e["event_type"] != "phone_change"]
+        for e in fresh:
+            if e["payload"]["result"] == "success":
+                assert not resets or e["ts"] < min(resets), e["event_id"]
+                assert e["payload"]["auth_method"] != "password+sms", e["event_id"]
+        fresh = [e for e in fresh if e["payload"]["result"] != "success"]  # the failures
         if resets:  # a password reset ends every open session
             assert not [
                 e
@@ -702,3 +709,128 @@ def test_attacker_factors_match_what_the_attacker_holds(seed: int) -> None:
         if campaign["playbook"] in ("A2", "A2-reordered"):
             expected = ["sms_otp"] if mfa[campaign["victim_account_id"]] == "sms" else []
             assert campaign["attacker_factors"] == expected, campaign["campaign_id"]
+
+
+def _late_reactions(w: WorldData) -> set[str]:
+    """How takeover victims' reactions end at the world's edge: "no call" when the first failed
+    login comes too late for the call, "no freeze" when the call is made but the freeze would land
+    after the end."""
+    labels = {label["event_id"]: label for label in w.labels}
+    cases = set()
+    for campaign in w.campaigns:
+        taken = [
+            e["ts"]
+            for e in w.events
+            if e["event_id"] in campaign["event_ids"]
+            and e["event_type"] in ("phone_change", "password_reset", "password_change")
+        ]
+        if not taken:
+            continue
+        own = [
+            e
+            for e in w.events
+            if e["account_id"] == campaign["victim_account_id"]
+            and e["ts"] > min(taken)
+            and not labels[e["event_id"]]["is_attack"]
+        ]
+        failed = [
+            e
+            for e in own
+            if e["channel"] == "login"
+            and e["payload"]["auth_method"] != "session_cookie"
+            and e["payload"]["result"] != "success"
+        ]
+        called = [e for e in own if e["channel"] == "support" and e["payload"]["intent"] == "account_access"]
+        if failed and not called:
+            cases.add("no call")
+        elif failed and campaign["online_banking_frozen_at"] is None:
+            cases.add("no freeze")
+    return cases
+
+
+@pytest.mark.parametrize(("seed", "case"), [(2351, "no call"), (2251, "no freeze")])
+def test_freezes_at_the_end_of_the_world(seed: int, case: str) -> None:
+    """The edge cases test_victims_cannot_log_in_after_their_credentials_are_taken checks really
+    occur on its development seeds (eighth review: seed 555 had stopped covering one)."""
+    assert case in _late_reactions(world(seed))
+
+
+@pytest.mark.parametrize("seed", [*SEEDS, 100, 101])
+def test_genuine_logins_use_the_factor_the_account_has(seed: int) -> None:
+    """A genuine fresh login uses the account's second factor, or the password alone on a trusted
+    device; a new phone gets its push or passkey enrolled before it is used (eighth review)."""
+    w = world(seed)
+    labels = {label["event_id"]: label for label in w.labels}
+    factor = {a["account_id"]: a["mfa_method"] for a in w.accounts}
+    expected = {"sms": "password+sms", "push": "password+push", "passkey": "passkey", "none": "password"}
+    for e in w.events:
+        p = e["payload"]
+        if e["channel"] != "login" or labels[e["event_id"]]["is_attack"] or p["result"] != "success":
+            continue
+        assert p["auth_method"] in ("session_cookie", "password", expected[factor[e["account_id"]]]), e[
+            "event_id"
+        ]
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_a_password_reset_ends_older_sessions(seed: int) -> None:
+    """After a genuine password reset or change, nothing more happens in the account's sessions
+    opened before it, other than the one it was made in (eighth review)."""
+    w = world(seed)
+    labels = {label["event_id"]: label for label in w.labels}
+    opened: dict[str, str] = {}
+    resets: dict[str, list[tuple[str, str | None]]] = {}
+    for e in w.events:
+        if labels[e["event_id"]]["is_attack"]:
+            continue
+        if e["session_id"] is not None:
+            opened.setdefault(e["session_id"], e["ts"])
+            for t, session in resets.get(e["account_id"], []):
+                assert session == e["session_id"] or opened[e["session_id"]] >= t, e["event_id"]
+        if e["event_type"] in ("password_reset", "password_change"):
+            resets.setdefault(e["account_id"], []).append((e["ts"], e["session_id"]))
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_no_transfer_exceeds_the_limit_last_set(seed: int) -> None:
+    limit: dict[str, float] = {}
+    for e in world(seed).events:
+        if e["event_type"] == "limit_change":
+            limit[e["account_id"]] = e["payload"]["amount_eur"]
+        elif e["event_type"] in ("sepa_transfer", "instant_transfer") and e["account_id"] in limit:
+            assert e["payload"]["amount_eur"] <= limit[e["account_id"]], e["event_id"]
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda waves: waves[2].update(days=(4, 10)), "must start after wave 2 ends"),
+        (lambda waves: waves[2].update(days=(22, 25)), "too short for the five-day A5-slow"),
+    ],
+)
+def test_wave_windows_are_checked(change, message: str) -> None:
+    """Waves run in order without overlap, and a slow campaign fits its wave (eighth review: wave 3
+    could be moved into the calibration days before wave 2)."""
+    data = load_config().model_dump()
+    change(data["attacks"]["waves"])
+    with pytest.raises(ValueError, match=message):
+        WorldConfig.model_validate(data)
+
+
+SWEEP_SEEDS = range(100, 400)  # development seeds; never the reported seeds 2-21
+
+
+@pytest.mark.sweep
+@pytest.mark.parametrize("seed", SWEEP_SEEDS)
+def test_world_invariants_hold_on_many_seeds(seed: int) -> None:
+    """The rules every world must keep, over 300 development seeds rather than the two tuning
+    seeds, so rare draws are caught before a review finds them. Run with ``-m sweep``."""
+    try:
+        test_every_campaign_finds_a_victim(seed)
+        test_victims_cannot_log_in_after_their_credentials_are_taken(seed)
+        test_genuine_logins_use_the_factor_the_account_has(seed)
+        test_a_password_reset_ends_older_sessions(seed)
+        test_no_transfer_exceeds_the_limit_last_set(seed)
+        test_every_world_has_an_out_of_town_help_desk_enrolment(seed)
+    finally:
+        world.cache_clear()

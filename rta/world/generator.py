@@ -709,13 +709,15 @@ def choose_lookalikes(b: Builder) -> list[Episode]:
     left = {kind: sum(1 for c in pool if c.mfa == kind) for kind in reserve}
 
     def spare(candidates: list[Customer]) -> list[Customer]:
-        return [c for c in candidates if left.get(c.mfa, 1) > reserve.get(c.mfa, 0)] or candidates
+        return [c for c in candidates if left.get(c.mfa, 1) > reserve.get(c.mfa, 0)]
 
     chosen: list[Episode] = []
     for name, episode in episodes.items():
         for index in range(b.config.lookalikes.get(name, 0)):
             suited = [c for c in pool if _suits(name, c, index)]
-            customer = spare(suited)[0] if suited else spare(pool)[0]
+            # A suited customer outside the reserve, else anyone outside it: an episode never takes
+            # a reserved customer while another one is free (seed 3643 once ran out of victims).
+            customer = (spare(suited) or spare(pool) or suited or pool)[0]
             pool.remove(customer)
             if customer.mfa in left:
                 left[customer.mfa] -= 1
@@ -921,10 +923,17 @@ def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int, index: int
         t + rng.randrange(20, 120), c, "new_device_seen", via="app", device=phone, place=place, lookalike=name
     )
     t += rng.randrange(3, 12) * MINUTE
-    b.login(rng, c, t, phone, place, auth="password+sms", lookalike=name)
-    b.device_event(
-        t + rng.randrange(30, 300), c, "mfa_enroll", via="app", device=phone, place=place, lookalike=name
-    )
+    if c.mfa in ("sms", "none"):
+        # SMS codes reach the (new) SIM: log in, then bind the app on the new phone.
+        b.login(rng, c, t, phone, place, auth=mfa_auth(c.mfa), lookalike=name)
+        b.device_event(
+            t + rng.randrange(30, 300), c, "mfa_enroll", via="app", device=phone, place=place, lookalike=name
+        )
+    else:
+        # Push or passkey lived on the lost phone: support enrols the new one before the login.
+        b.device_event(t, c, "mfa_enroll", via="support", device=phone, place=place, lookalike=name)
+        t += rng.randrange(2, 10) * MINUTE
+        b.login(rng, c, t, phone, place, auth=mfa_auth(c.mfa), lookalike=name)
     c.devices[0] = phone
     if rng.random() < 0.2:
         _later_payee(b, rng, c, t, phone, name)
@@ -1077,7 +1086,9 @@ def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int, i
     # visiting when the phone breaks); the first three episodes cover one each.
     if index == 2 or (index > 2 and rng.random() < 0.2):
         place = residential_exit(b, rng, c, home_city=False if index == 2 else None)
-    elif index == 0 or (index > 2 and rng.random() < 0.5):
+    elif index == 0:
+        place = replace(b.mobile_place(c), city=c.home_city)  # mobile data, in town
+    elif index > 2 and rng.random() < 0.5:
         place = b.mobile_place(c)
     else:
         place = c.home
@@ -1093,7 +1104,7 @@ def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int, i
         lookalike=name,
     )
     t += rng.randrange(3, 12) * MINUTE
-    session, _ = b.login(rng, c, t, device, place, auth="password+push", lookalike=name)
+    session, _ = b.login(rng, c, t, device, place, auth=mfa_auth(c.mfa), lookalike=name)
     c.devices.append(device)
     # Back in, the customer does what they called about: often paying someone new. The first
     # episode does so straight away, on the newly enrolled phone.
@@ -1209,18 +1220,33 @@ def _contact_update(b: Builder, rng: random.Random, c: Customer, day: int, index
         b.support(rng, t, c, "phone_change", medium="phone", kba_passed=True, caller=c.phone, lookalike=name)
         b.device_event(t + rng.randrange(5, 90) * MINUTE, c, "phone_change", via="support", lookalike=name)
         return
-    if index == 4:
-        # The fifth: an email change in the app while visiting family in another city, on their
-        # home internet (attackers' residential proxies also sit in the victim's country).
+    if index in (4, 5):
+        # The fifth and sixth: an email change while visiting family in another city, on their home
+        # internet (attackers' residential proxies also sit in the victim's country): on the web
+        # from a relative's computer, or in the app on the customer's own phone.
         t = b.active_time(rng, c, day)
         place = residential_exit(b, rng, c, home_city=False)
-        session = _session_login(b, rng, c, t, c.phone_device, name, place=place)
+        if index == 4:
+            device = new_device(rng, b.ids, mobile=False)
+            session = _session_login(b, rng, c, t, device, name, place=place, auth=mfa_auth(c.mfa))
+            b.device_event(
+                t + rng.randrange(5, 60),
+                c,
+                "new_device_seen",
+                via="web",
+                device=device,
+                place=place,
+                lookalike=name,
+            )
+        else:
+            device = c.phone_device
+            session = _session_login(b, rng, c, t, device, name, place=place)
         b.device_event(
             t + rng.randrange(60, 600),
             c,
             "email_change",
-            via="app",
-            device=c.phone_device,
+            via="web" if index == 4 else "app",
+            device=device,
             place=place,
             lookalike=name,
         )
@@ -1298,16 +1324,17 @@ def _fingerprint_drift(b: Builder, rng: random.Random, c: Customer, day: int, in
             session=later,
             lookalike=name,
         )
+        limit = None
         if index == 0 or rng.random() < 0.4:
             t += rng.randrange(1, 10) * MINUTE
-            b.transaction(
-                t, c, "limit_change", amount_eur=float(rng.choice(LIMITS_EUR)), session=later, lookalike=name
-            )
+            limit = float(rng.choice(LIMITS_EUR))
+            b.transaction(t, c, "limit_change", amount_eur=limit, session=later, lookalike=name)
+        paid = amount(rng, 700, low=200)
         b.transaction(
             t + rng.randrange(2, 20) * MINUTE,
             c,
             "instant_transfer" if index == 0 else rng.choice(("sepa_transfer", "instant_transfer")),
-            amount_eur=amount(rng, 700, low=200),
+            amount_eur=paid if limit is None else min(paid, limit),
             payee_id=payee,
             session=later,
             lookalike=name,
@@ -1343,8 +1370,42 @@ def generate(seed: int, config: WorldConfig | None = None) -> WorldData:
     plan = attacks.plan(b, avoid={customer.account_id for _, customer, _, _ in episodes})
     build_benign(b)
     build_lookalikes(b, episodes)
+    _end_sessions_at_resets(b)
     attacks.emit(b, plan)
+    _respect_limits(b)  # attackers' transfers too: a cash-out stays within the account's limit
     return _finish(b, config, accounts, plan)
+
+
+def _end_sessions_at_resets(b: Builder) -> None:
+    """A genuine password reset or change ends the account's other open sessions: nothing more
+    happens in a session opened before it (a change made inside a session keeps that session)."""
+    opened: dict[str, int] = {}
+    resets: dict[str, list[tuple[int, str | None]]] = {}
+    for d in b.drafts:
+        if d.session_id is not None:
+            opened[d.session_id] = min(opened.get(d.session_id, d.t), d.t)
+        if d.channel == "device" and d.payload.get("action") in ("password_reset", "password_change"):
+            resets.setdefault(d.account_id, []).append((d.t, d.session_id))
+
+    def ended(d: Draft) -> bool:
+        return d.session_id is not None and any(
+            session != d.session_id and opened[d.session_id] < t <= d.t
+            for t, session in resets.get(d.account_id, ())
+        )
+
+    b.drafts = [d for d in b.drafts if not ended(d)]
+
+
+def _respect_limits(b: Builder) -> None:
+    """No transfer exceeds the transfer limit last set on the account (by the customer or, before a
+    cash-out, by the attacker). Limits are at least 2,000 euros, so no campaign loses its
+    completing transfer."""
+    limits: dict[str, float] = {}
+    for d in sorted(b.drafts, key=lambda d: (d.t, d.tiebreak)):
+        if d.event_type == "limit_change":
+            limits[d.account_id] = d.payload["amount_eur"]
+        elif d.event_type in ("sepa_transfer", "instant_transfer") and d.account_id in limits:
+            d.payload["amount_eur"] = min(d.payload["amount_eur"], limits[d.account_id])
 
 
 def _finish(b: Builder, config: WorldConfig, accounts: list[dict[str, Any]], plan: Any) -> WorldData:

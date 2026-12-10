@@ -155,10 +155,18 @@ class WorldConfig(_Strict):
     def _consistent(self) -> WorldConfig:
         _check_shares({name: p.share for name, p in self.personas.items()}, "persona")
         days = self.world.days
+        previous_last = -1
         for wave in self.attacks.waves:
             first, last = wave.days
             if not self.world.warmup_days <= first <= last < days:
                 raise ValueError(f"wave {wave.wave} days must lie after the warm-up and inside the world")
+            # Waves run in order without overlap: a later wave must not reach into the days an
+            # earlier wave is calibrated or learned on.
+            if first <= previous_last:
+                raise ValueError(f"wave {wave.wave} must start after wave {wave.wave - 1} ends")
+            previous_last = last
+            if any(spec.playbook == "A5-slow" for spec in wave.campaigns) and last - 5 < first:
+                raise ValueError(f"wave {wave.wave} is too short for the five-day A5-slow campaign")
         if any(count < 0 for count in self.lookalikes.values()):
             raise ValueError("look-alike counts must be non-negative")
         return self

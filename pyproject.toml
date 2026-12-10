@@ -46,4 +46,5 @@ testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 markers = [
     "live: calls live Meko, AMP or the Claude CLI and spends quota; never run in CI",
+    "sweep: world invariants over 300 development seeds (about 30 s; also in CI)",
 ]

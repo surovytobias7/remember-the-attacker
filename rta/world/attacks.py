@@ -134,6 +134,16 @@ def plan(b: Builder, avoid: set[str] | frozenset[str] = frozenset()) -> Plan:
     attacks = b.config.attacks
     used: set[str] = set(avoid)
     campaigns: list[Campaign] = []
+    # Campaigns that can target only one second-factor kind draw on the fixed reserve
+    # (attacks.victim_reserve); a campaign that can target several kinds leaves those customers
+    # alone while it has a choice. Only the fixed reserve and earlier waves count, never later ones.
+    reserve = attacks.victim_reserve
+    exclusive_taken: dict[str, int] = {}
+
+    def protected(kind: str) -> bool:
+        free = sum(1 for c in b.customers if c.account_id not in used and c.mfa == kind)
+        return free <= reserve.get(kind, 0) - exclusive_taken.get(kind, 0)
+
     for wave in attacks.waves:
         rng = random.Random(f"rta-world:{b.seed}:plan:wave-{wave.wave}")
         first, last = wave.days
@@ -145,8 +155,12 @@ def plan(b: Builder, avoid: set[str] | frozenset[str] = frozenset()) -> Plan:
             ]
             if not pool:
                 raise ValueError(f"no customer left for {spec.playbook} in wave {wave.wave}")
+            if allowed is None or len(allowed) > 1:
+                pool = [c for c in pool if not protected(c.mfa)] or pool
             victim = rng.choice(pool)
             used.add(victim.account_id)
+            if allowed is not None and len(allowed) == 1:
+                exclusive_taken[allowed[0]] = exclusive_taken.get(allowed[0], 0) + 1
             latest = last - 5 if spec.playbook == "A5-slow" else last  # the slow variant takes ~5 days
             # A stolen cookie needs a session at least a day old that the wave itself may create.
             earliest = first + 1 if spec.playbook == "A3" else first

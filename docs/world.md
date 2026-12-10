@@ -72,7 +72,7 @@ money moves.
 - Family members share a laptop, colleagues share an office NAT address, some customers use
   VPNs or run their own VPN on a rented server, and some raise their transfer limit.
 - Genuine customers add new payees in ordinary sessions and usually pay them straight away. With
-  the look-alike episodes, seeds 0 and 1 have 80 and 60 genuine new payees against 16 attack
+  the look-alike episodes, seeds 0 and 1 have 78 and 62 genuine new payees against 16 attack
   payees each. Some recipients are shared: six (a letting agency, a school, a sports club, a
   utility) are paid by many customers, so a payee that another account added earlier is not
   attack infrastructure by itself. Some pay a new payee in two parts within the hour (a deposit, then the rest).
@@ -124,7 +124,15 @@ money moves.
   all given genuine counterparts. A newly found sequence that matches attacks only goes into the
   list below: a detector may use it, and the results should be read with it in mind. Known
   attack-only sequences:
-  - none recorded yet (the twelve joins above were all given genuine counterparts).
+  - a phone change, then a password reset, then an email change on the same account (eighth
+    review: 4 attack and 0 genuine sequences on seeds 0-1, 40 and 0 on seeds 100-119). This is
+    the classic takeover that locks the owner out, and the rules score it on purpose.
+- Every world also keeps these rules, checked on seeds 0-1 and, by `pytest -m sweep` (in CI too),
+  on the 300 development seeds 100-399: every campaign finds a victim; a genuine fresh login uses
+  the account's second factor, or the password alone on a trusted device (a new phone gets its
+  push or passkey enrolled by support before it is used); a genuine password reset ends the
+  account's older sessions; no transfer exceeds the limit last set on the account; victims are
+  locked out as described above; every world has an out-of-town help-desk enrolment.
 - Events follow their causes: nothing is moved or clamped to fit the 30 days, so a payee always
   comes before the transfer to it. Phone and email changes start from the value the account has
   at that moment.
@@ -138,7 +146,10 @@ money moves.
   `attacks.victim_reserve`) are kept back from the look-alike episodes, so every development
   seed finds a victim for every campaign. The number is a setting, not a count of the planned
   campaigns, so it does not change when later waves change; the generator refuses a reserve
-  smaller than the campaigns need.
+  smaller than the campaigns need. A look-alike episode takes a reserved customer only when no
+  other one is free, and a campaign that can target several second-factor kinds leaves reserved
+  customers alone while it has a choice. The config check refuses overlapping or out-of-order
+  waves and a wave too short for the five-day slow help-desk campaign.
 
 ## Seeds
 
@@ -179,22 +190,23 @@ oracle flags the same benign customers in every row.
 
 | Calibration budget | Seeds 0-1 (12 campaigns): rules → oracle | actual FP | Seeds 100-119 (120 campaigns): rules → oracle | actual FP |
 |---|---|---|---|---|
-| 1% | 0 → 10 | 0.0% | 6 → 92 | 0.4% |
-| 2% | 6 → 11 | 2.2% | 23 → 95 | 1.5% |
-| 4% | 6 → 11 | 2.2% | 57 → 104 | 3.2% |
-| 5% (default) | 6 → 11 | 2.2% | 57 → 104 | 3.2% |
-| 6% | 9 → 11 | 6.0% | 67 → 109 | 4.6% |
-| 8% | 9 → 11 | 6.0% | 88 → 111 | 6.8% |
-| 10% | 10 → 12 | 7.5% | 102 → 113 | 9.2% |
+| 1% | 0 → 11 | 0.4% | 7 → 93 | 0.5% |
+| 2% | 5 → 12 | 2.2% | 16 → 94 | 1.3% |
+| 4% | 9 → 12 | 4.1% | 52 → 102 | 3.2% |
+| 5% (default) | 9 → 12 | 4.1% | 52 → 102 | 3.2% |
+| 6% | 9 → 12 | 6.0% | 73 → 108 | 5.1% |
+| 8% | 9 → 12 | 7.5% | 87 → 109 | 6.9% |
+| 10% | 10 → 12 | 9.3% | 104 → 113 | 9.4% |
 
-At the default budget of 5% **the gate passes on seeds 0-1 and fails on seeds 100-119**:
+At the default budget of 5% **the gate fails on both seed sets**, each time narrowly:
 
-1. **Seeds 0-1: passed.** Both arms stay within the budget (1 and 5 of 134 false positives).
-   The rules catch 6 wave-2 campaigns early and the oracle 11; a 40% lift needs 9. Twelve
-   campaigns is a small sample, so this pass alone proves little.
-2. **Seeds 100-119: over budget on some seeds.** The lift is there (57 → 104, 80 needed), but
+1. **Seeds 0-1: one campaign short.** Both arms stay within the budget (6 and 5 of 134 false
+   positives). The rules catch 9 wave-2 campaigns early and the oracle all 12; a 40% lift needs
+   13. Twelve campaigns is a small sample: earlier versions of this world passed or failed this
+   set by one campaign either way.
+2. **Seeds 100-119: over budget on some seeds.** The lift is there (52 → 102, 73 needed), but
    the days before wave 2 have few false positives, so the threshold they give is coarse and does
-   not hold the budget on every seed: 4 of the 20 seeds have 7-11 false positives where 6 are
+   not hold the budget on every seed: 4 of the 20 seeds have 7-9 false positives where 6 are
    allowed. Pooled, the rules flag 3.2% of the benign cohort.
 
 The oracle never adds a false positive: both arms flag the same benign customers. It can only
@@ -206,12 +218,12 @@ such collisions (a mule account that also receives genuine payments, a shared VP
 the real arms' false positives from memory have to be measured, not assumed to be zero.
 
 What the numbers do show: at a strict setting the oracle catches most wave-2 campaigns early
-while the rules catch few (0 → 10 on seeds 0-1 at no actual false positives; 6 → 92 on seeds
-100-119 at 0.4%). To catch at least as many wave-2 campaigns early as the oracle does at 5%, the
-rules need an 11% calibration budget on both seed sets: on the development seeds 111 against
-104, at 10.6% actual false positives against 3.2%, and on seeds 0-1 11 against 11, at 12.3%
-against 2.2%. This matches the counts, not the campaigns: on the development seeds the two
-sets share 98 of the oracle's 104 campaigns, on seeds 0-1 10 of 11. Remembering confirmed
+while the rules catch few (0 → 11 on seeds 0-1 at 0.4% actual false positives; 7 → 93 on seeds
+100-119 at 0.5%). To catch at least as many wave-2 campaigns early as the oracle does at 5%, the
+rules need a 9% calibration budget on the development seeds (104 against 102, at 9.4% actual
+false positives against 3.2%) and 14% on seeds 0-1 (12 against 12, at 13.4% against 4.1%). This
+matches the counts, not the campaigns: on the development seeds the two sets share 93 of the
+oracle's 102 campaigns, on seeds 0-1 all 12. Remembering confirmed
 attackers catches about as many campaigns, mostly the same ones, with about a third of the
 false alarms. Earlier versions of this world gave other numbers, partly through shortcuts that
 let a single event shape give away an attack. Those are fixed (see above), and the gate result is
