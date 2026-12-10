@@ -118,6 +118,13 @@ money moves.
   from the seventh, the same with the session opened on a device unknown on day 0, and an
   instant transfer on a residential address in a session opened on a hosting provider. Each also matches genuine activity, on
   seeds 0-1 and pooled over the development seeds 100-119.
+- **Scope of these checks.** Every single-event shape and every join listed above must also
+  occur in genuine traffic; a failure there is a bug. Longer sequences across events are where
+  the signal of a real takeover lives, and there are endlessly many of them, so they are not
+  all given genuine counterparts. A newly found sequence that matches attacks only goes into the
+  list below: a detector may use it, and the results should be read with it in mind. Known
+  attack-only sequences:
+  - none recorded yet (the twelve joins above were all given genuine counterparts).
 - Events follow their causes: nothing is moved or clamped to fit the 30 days, so a payee always
   comes before the transfer to it. Phone and email changes start from the value the account has
   at that moment.
