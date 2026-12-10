@@ -1,7 +1,7 @@
 # Evaluation protocol
 
 This document fixes how the headline results are computed **before** they exist. It was written
-on 10 Dec 2026 and revised the same day after four independent reviews, before the tuning freeze
+on 10 Dec 2026 and revised the same day after five independent reviews, before the tuning freeze
 commit and before any reported world has been generated. The version at the tuning freeze commit
 is binding. Every change between the merge of this version and the tuning freeze commit is listed
 under [Changes](#changes) with its date, its reason and whether any arm result (on tuning or
@@ -88,8 +88,10 @@ Two lessons from step 2 shaped the design:
   confirmation never informs a decision on an event at the same second.
 - **C against A.** Arms A and C use the same pinned model and CLI settings (next item), the same
   prefilter, the same channel-agent prompts apart from the memory context and memory tools, the
-  same action policy and the same procedure for the operating point. A difference between them
-  can then be attributed to shared memory and its governance.
+  same action policy and the same procedure for the operating point. The procedure is applied to
+  each arm separately, so τ(A) and τ(C) can differ (see the null hypothesis). A difference between
+  the two arms can then be attributed to shared memory and its governance, including what memory
+  does to the fitted cutoff.
 - **Model calls.** Every arm that uses the model calls it through the developer's one local Claude
   Code CLI subscription (`claude -p`, see
   [research phase 2](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/research_phase_2.md),
@@ -97,17 +99,35 @@ Two lessons from step 2 shaped the design:
   the full model id (never an alias such as `opus`), the CLI version, the system prompts and the
   tool settings. The CLI does not expose temperature, so sampling is not controlled and repeated
   runs can differ. Every call logs which model answered; the CLI may make a small extra Haiku
-  call, so the answering model is the one with the most output tokens, and a run with any answer
-  from another model than the pinned one is reported.
+  call, so the answering model is the one with the most output tokens. A run in which any answer
+  came from another model than the pinned one is an infrastructure failure (see
+  [Runs and reruns](#runs-and-reruns)).
+- **Isolated CLI configuration.** By default `claude -p` loads the user's and the project's
+  CLAUDE.md and AGENTS.md, auto-memory, settings, hooks and MCP servers, which would add text and
+  tools outside the frozen prompts. Every model call therefore runs with a dedicated
+  `CLAUDE_CONFIG_DIR` that holds only the login, from a working directory outside the repository
+  with no CLAUDE.md or AGENTS.md in it or above it, with `--strict-mcp-config` and an empty MCP
+  config, and with no hooks. This configuration is pinned in the tuning freeze commit, and every
+  run logs a hash of the effective system prompt and settings.
+- **Failed calls and usage limits.** A model or Meko call that fails with a transport error, a
+  timeout or a server error (HTTP 5xx) is retried with the same input up to 3 times, with
+  increasing waits (for example 10, 60 and 300 seconds). The retry schedule is frozen in the
+  tuning freeze commit. Every attempt is logged, and every attempted Meko call counts against the
+  world's allocation on live Meko and against the tuning runs' cost. When the model's usage limit
+  stops a call, the replay pauses and the same call is retried after the limit window has reset;
+  every pause is logged with its start, end and reason. Pausing keeps the run valid because the
+  replay is open-loop and a stopped call produced no output: the resumed run sees exactly the
+  events, feed items and state it would have seen without the pause. A run fails only when a
+  call's retries run out, or on a crash, a model refusal, an answer from another model, a
+  rules-only fallback, a refusal by Meko's account cap or a failed probe (see
+  [Runs and reruns](#runs-and-reruns)).
 - **No rules-only fallback.** The app falls back to its rules when the subscription's usage limit
   runs out. That fallback is disabled in every reported run and in the tuning runs that set τ and
   the cost, on both backends (so also in the FakeMeko runs of H3, H4, H6 and of a FakeMeko primary
-  test). A model refusal or a usage-limit stop ends the run as an infrastructure failure under
-  the one-repeat rule (see [Runs and reruns](#runs-and-reruns)), and the repeat starts after the
-  limit window has reset; a stopped tuning run is rerun the same way. Model calls are logged per
-  run, and any run in which a fallback still happened is reported as such. This is separate from
-  a live world using up its own Meko allocation, which is kept as it ran ("How many worlds run
-  live", step 7).
+  test); a usage-limit stop pauses the run instead. Model calls are logged per run, and a run in
+  which a fallback still happened is an infrastructure failure, repeated under the one-repeat
+  rule; a tuning run is rerun the same way. This is separate from a live world using up its own
+  Meko allocation, which is kept as it ran ("How many worlds run live", step 7).
 
 ## Decisions and flags
 
@@ -156,10 +176,10 @@ step-up, hold or block.
   detector or channel agent. Separate budgets compound: Agentic Commerce Bench illustrates how
   "seven detectors each fitted to 10% compound to a 47% review rate", a figure that assumes the
   detectors flag independently; real overlap changes it.
-- The model id, CLI version, prompts, prefilter, step-up rule and every arm's τ per backend are
-  frozen in the tuning freeze commit. They are never refitted on reported worlds. Every τ comes
-  from tuning runs of exactly the frozen configuration; any change to prompts, rules or code
-  before the freeze requires rerunning them.
+- The model id, CLI version, isolated CLI configuration, retry schedule, prompts, prefilter,
+  step-up rule and every arm's τ per backend are frozen in the tuning freeze commit. They are
+  never refitted on reported worlds. Every τ comes from tuning runs of exactly the frozen
+  configuration; any change to prompts, rules or code before the freeze requires rerunning them.
 - The 5% is the fitting target on the tuning worlds, **not a cap on reported worlds**: a frozen
   cutoff can land over or under it on new worlds. Every arm's achieved rate is reported per world
   and pooled.
@@ -193,6 +213,13 @@ and does not cover clustered pairs
   symmetric about zero. This holds if memory makes no difference and the two arm runs of a world
   are exchangeable; flipping the sign of d_s swaps whole arm runs within a world. Campaigns are
   never shuffled one at a time, because that would break their dependence.
+- **The frozen systems are compared, each with its own τ.** τ(A) and τ(C) are fitted separately,
+  each on one sampled run per tuning world, so they can differ, partly by chance. A difference in
+  τ is part of what is tested, not something the test removes: "memory makes no difference" means
+  that arm C at τ(C) behaves like arm A at τ(A). A lower τ(C) could catch more campaigns by
+  flagging more customers; the false-alarm guard (see "What may be called a result") is the
+  protection against that, and the descriptive row "Arm C at arm A's cutoff" shows how much of
+  the lift remains at the same cutoff.
 - **Independence needs separate budgets.** Worlds that drew on one shared live quota would not be
   independent: what an early world spends decides how much memory a later world can use. Each
   live world therefore has its own fixed allocation (next section), and no run can use another
@@ -214,9 +241,15 @@ backend of every analysis before any reported world runs:
    configuration frozen at the freeze; any later change to prompts, rules or code requires
    rerunning them, and τ(C, live) comes from the same runs. Its cost per world in each metered
    bucket (`turns`, `memory_search`, `context_search`, `kb_search`, `memory_add`, as the quota
-   ledger counts them) is the **larger** of the two tuning worlds' counts.
+   ledger counts them) is the **larger** of the two tuning worlds' counts. Each tuning world's
+   count is the larger of the ledger's and the Meko portal's increase over that run, and each of
+   the two runs is made in isolation, with no other Meko traffic on the account between the
+   readings before and after it, so the portal's increase belongs to that run. This also counts
+   extracted memories if Meko meters them, which is still open
+   ([research phase 2](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/research_phase_2.md),
+   section 5).
 2. **Allocation.** Each live world gets, in every bucket, ⌈1.25 × that cost⌉ calls. It is enforced
-   as the gateway's per-run cap, so a world that runs out degrades to its rules without touching
+   as the gateway's per-run cap, so a world that runs out continues as in step 7 without touching
    another world's allocation.
 3. **Available budget.** All live runs of reported worlds run in one UTC calendar month, named in
    the freeze commit. The named month ends no later than 31 Jan 2027, because the Standard plan's
@@ -224,7 +257,7 @@ backend of every analysis before any reported world runs:
    the calls already used in that month at the freeze (the larger of the ledger's count and the
    Meko portal's), minus a reserve of 500 calls for development, minus **two** extra allocations
    held for repeats (see "Runs and reruns"). Two are held, not one, because a live run can fail
-   for several reasons (a usage-limit stop of the model, a refusal by Meko's account cap, a failed
+   for several reasons (a call whose retries run out, a refusal by Meko's account cap, a failed
    probe, a crash), and two live tuning worlds are too few to estimate how often. The price is a
    smaller N_live: at the research report's estimate (about 100 memory searches per world, so an
    allocation of 125, and 2,000 searches left after the development reserve), the second repeat
@@ -236,7 +269,10 @@ backend of every analysis before any reported world runs:
    than its allocation.
 4. **N_live** is the largest of 20, 15, 10 and 8 for which N_live allocations fit in the available
    budget in every bucket. It is written into the freeze commit with the measured costs and the
-   allocation.
+   allocation. The freeze commit also records each model-using arm's model usage per world from
+   its tuning runs (calls, input and output tokens, and usage-limit pauses) and confirms from it
+   that all planned runs of the study, with the repeat allowance, fit the subscription's usage
+   limits within the named month.
 5. If N_live is set, the **primary test runs on live Meko over seeds 2 to N_live + 1**. Arm C runs
    live on exactly those worlds, in seed order, and arm A's run of each world comes before arm
    C's. The confirmatory backend and world list are written into the freeze commit and never
@@ -246,9 +282,12 @@ backend of every analysis before any reported world runs:
    worlds as the available budget allows at the same allocation, starting at seed 2, as a
    descriptive replication, with FakeMeko's agreement with live Meko (retrieval hit@3 and
    decision agreement on the same worlds) next to it.
-7. One analysis never mixes backends. A live run that uses up its allocation is kept as it ran:
-   arm C degrades to its rules for the rest of that world, and the number of degraded worlds is
-   reported. Dropping or rerunning such worlds would let the quota select the sample.
+7. One analysis never mixes backends. A live run that uses up its allocation in a bucket is kept
+   as it ran: for the rest of that world, arm C keeps calling the model as before, but the gateway
+   makes no more calls in that bucket, so its searches return nothing and its writes are skipped
+   (the gateway's degraded mode), while buckets with calls left keep working. The number of
+   degraded worlds, and the buckets and times at which they ran out, are reported. Dropping or
+   rerunning such worlds would let the quota select the sample.
    **Meko's account cap.** Meko's own account-level cap can refuse a call before a world's
    allocation is used up, when the portal's count is ahead of the ledger's. Before each live
    world, the ledger's and the portal's counts are reconciled (the ledger takes the larger) and
@@ -278,10 +317,10 @@ probability 1/7 have mean zero, yet all eight of eight worlds are positive about
 and then the two-sided p is 0.0078
 ([Konietschke and Pauly 2014](https://link.springer.com/article/10.1007/s11222-012-9370-4)
 discuss this limit of paired permutation tests). The claim is therefore limited to what the test
-supports: **in the reported worlds, arm C caught more wave-2 campaigns early than arm A, and the
-no-difference (symmetry) null is rejected.** The size of the effect is the observed pooled lift
-and the per-world differences; no claim is made about the expected lift on other worlds. The same
-limit applies to every secondary finding.
+supports: **in the reported worlds, arm C caught more wave-2 campaigns early than arm A, each at
+its own frozen cutoff, and the no-difference (symmetry) null is rejected.** The size of the
+effect is the observed pooled lift and the per-world differences; no claim is made about the
+expected lift on other worlds. The same limit applies to every secondary finding.
 
 The primary claim is made only if all three hold:
 
@@ -294,11 +333,12 @@ Otherwise the result is reported in these words:
 
 | Lift | p < 0.05 | Guard | Reported as |
 |---|---|---|---|
-| > 0 | yes | passes | **memory caught more wave-2 campaigns early in the reported worlds; no-difference rejected** |
+| > 0 | yes | passes | **memory (arm C at its own frozen cutoff) caught more wave-2 campaigns early in the reported worlds; no-difference rejected** |
 | > 0 | no | passes | more caught early, not statistically confirmed |
 | > 0 | either | fails | more caught early, at the price of more false alarms |
 | 0 | n/a | either | no observed difference |
-| < 0 | either | either | fewer caught early |
+| < 0 | yes | either | fewer caught early; no-difference rejected |
+| < 0 | no | either | fewer caught early |
 
 The 1 percentage point margin is a reporting rule. It was chosen when this protocol was written,
 after the oracle pilot and before any arm existed. Next to the pooled rates, the worlds where arm
@@ -323,9 +363,9 @@ infeasible at the budget, a backend that is unavailable, or a missing run of one
 arms in a world of its list) enters the family with p = 1, so the family always has five members.
 
 **The primary test and the family are controlled separately**, each at 0.05, so the chance of at
-least one false claim across both is up to about 0.10. The family is not gated on the primary
-test: H3, H4 and H6 run on FakeMeko and do not depend on live Meko, and a gate would let a live
-primary test that is unavailable for infrastructure reasons silence them.
+least one false claim across both is at most 0.10 (by the union bound). The family is not gated
+on the primary test: H3, H4 and H6 run on FakeMeko and do not depend on live Meko, and a gate
+would let a live primary test that is unavailable for infrastructure reasons silence them.
 
 | | Hypothesis | Per-world difference | Backend and worlds |
 |---|---|---|---|
@@ -364,11 +404,12 @@ replication on Meko itself is descriptive.
 
 ### Descriptive results
 
-Everything below is reported for every arm, without tests.
+Everything below is reported without tests, for every arm unless a row names one.
 
 | Result | Definition | Source and caveat |
 |---|---|---|
 | Detection against false positives | For each arm, campaigns caught before completion against the achieved benign false-positive rate, over the cutoff grid on the reported worlds. For arm A, the smallest achieved rate on its sweep at which it catches at least as many wave-2 campaigns early as arm C does at its frozen cutoff, or "not reached within the grid", on the primary test's backend and worlds for both arms | Exploratory. If an arm's state depends on τ, each cutoff is a separate replay |
+| Arm C at arm A's cutoff | Arm C's wave-2 campaigns caught before completion and achieved benign false-positive rate at τ(A), next to its results at τ(C), on the primary test's backend and worlds | Fixed in advance, not tested. Shows how much of the lift remains when both arms use the same cutoff. Read from arm C's existing replays, because one replay serves every cutoff, so no extra run |
 | False positives per campaign caught | Benign cohort customers flagged per campaign caught before completion; "undefined" when none is caught | Adapted from FICO's account false-positive ratio, which counts false positives per detected fraud *account* ([FICO Falcon documentation](https://www.falconinsights.ficoanalyticcloud.com/help/GUID-7A930DF1-1BA0-41CF-AD2C-C8A383DFAC06.html)); here the denominator is campaigns |
 | Potentially avoidable transfer value | Euros of attacker-payee transfers made **after** a campaign's first flag, as a share of all attacker-payee transfers | Assumes a hold stops every later transfer of that campaign; transfers at or before the first flag are not avoidable; no money is actually stopped in a replay |
 | Time early | For every campaign, minutes and steps between the first flag and completion; zero for a campaign missed or caught only at completion | Mean time to detect over detected attacks leaves out the attacks that go undetected ([critique](https://medium.com/@gary.j.katz/the-limitations-of-mean-time-to-detect-b4dbacdb9078)); counting misses as zero keeps them in |
@@ -384,18 +425,22 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
 
 ## Runs and reruns
 
-- One run per arm and reported world.
-- A run is repeated only after an infrastructure failure that stops it before the end of the
-  world: a transport failure, a timeout, a crash, a model refusal or usage-limit stop (see "No
-  rules-only fallback"), a refusal by Meko's account cap before the run's allocation is used, or
-  a failed probe. A world using up its own allocation is not such a failure (see "How many worlds
-  run live", step 7). A bad result is never a reason to repeat a run.
-- **At most one repeat** per arm and world, run immediately after the failed run (after the
-  usage-limit window has reset, if that was the cause) and before anything else of the study. On
-  live Meko, all repeats together draw on the two extra allocations held back at the freeze, and
-  a repeat gets a full allocation in every bucket or none: if less than one full allocation of
-  the reserve remains in any bucket, the run is not repeated and that pair is missing (see "How
-  many worlds run live", step 8). The calls of a failed run stay counted.
+- One run per arm, backend and reported world. Arms B0 and A make no memory calls, so one run
+  serves both backends.
+- Within a run, a failed call is retried and a usage-limit stop pauses the replay (see "Failed
+  calls and usage limits"). Neither is a repeat, and neither ends the run.
+- A run is repeated only after an infrastructure failure: a call whose retries ran out, a crash,
+  a model refusal, an answer from another model than the pinned one or a rules-only fallback (see
+  "Model calls" and "No rules-only fallback"), a refusal by Meko's account cap before the run's
+  allocation is used, or a failed probe. A world using up its own allocation is not such a
+  failure (see "How many worlds run live", step 7). A bad result is never a reason to repeat a
+  run.
+- **At most one repeat** per arm, backend and world, run immediately after the failed run and
+  before anything else of the study. The repeat's result replaces the failed run in every
+  analysis. On live Meko, all repeats together draw on the two extra allocations held back at the
+  freeze, and a repeat gets a full allocation in every bucket or none: if less than one full
+  allocation of the reserve remains in any bucket, the run is not repeated and that pair is
+  missing (see "How many worlds run live", step 8). The calls of a failed run stay counted.
 - Before a repeat, the arm's state for that world is reset: its datapacks are cleared (and probed
   empty on live Meko), its write index is cleared, and the repeat gets a new run id. The failed
   run, its reason and the repeat are logged next to the result.
@@ -434,9 +479,10 @@ prediction of arm C):
 | ten worlds +1, three worlds −1, the rest 0 | 0.092 |
 
 Sensitivity to the budget: at 2%, the fitted cutoff (τ = 10, 1 of 268 in tuning) leaves the rules
-catching almost nothing early (1 → 94 of 120, 0.4% achieved). At 10% (τ = 7, 20 of 268), the rules
-catch 92 of 120 and the oracle 114, at 6.9% achieved, with all 20 worlds over 5%. The 5% budget
-sits between these extremes, where memory has room to show an effect in either direction.
+catching almost nothing early (rules → oracle: 1 → 94 of 120, 0.4% achieved). At 10% (τ = 7, 20
+of 268), the rules catch 92 of 120 and the oracle 114, at 6.9% achieved, with all 20 worlds over
+5%. The 5% budget sits between these extremes, where memory has room to show an effect in either
+direction.
 
 ## Changes
 
@@ -476,3 +522,17 @@ sits between these extremes, where memory has room to show an effect in either d
   separately, and H6 matches injected claims by a canary token. An arm's state may depend on
   scores but never on τ, and τ and cost come from tuning runs of the frozen configuration. No arm
   result informed this revision.
+- **10 Dec 2026, revision after the fifth review (before any reported world existed).** A failed
+  model or Meko call is retried under a retry schedule frozen at the freeze, and a usage-limit
+  stop pauses the replay and retries the same call after the reset instead of failing the run; a
+  run fails only when a call's retries run out or on a crash, a refusal, a wrong answering model,
+  a fallback or a failed probe. An answer from another model than the pinned one, or a
+  rules-only fallback, is now an infrastructure failure instead of only being reported. The CLI
+  runs in an isolated configuration pinned at the freeze, and each run logs a hash of its
+  effective system prompt and settings. The freeze commit records the model usage per world and confirms that the planned
+  runs fit the named month. The test is stated as a comparison of the frozen systems, each with
+  its own τ, and arm C at arm A's cutoff is added as a descriptive row. Each tuning world's Meko
+  cost is the larger of the ledger's and the portal's increase over an isolated run. A Meko
+  bucket that runs out leaves arm C calling the model without that bucket's calls. Runs and
+  repeats are counted per backend, and a repeat replaces the failed run. The result table gains a
+  row for a significant negative lift. No arm result informed this revision.
