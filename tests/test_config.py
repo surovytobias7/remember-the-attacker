@@ -1,13 +1,26 @@
 from __future__ import annotations
 
+import importlib
 import logging
+import pkgutil
 from pathlib import Path
 from uuid import UUID
 
 import pytest
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
-from rta.config import DEFAULT_LEDGER_FILE, MekoMode, Settings, load_settings, secrets_file
+import rta
+from rta.config import (
+    DEFAULT_LEDGER_FILE,
+    ENV_PREFIXES,
+    MekoMode,
+    RtaSettings,
+    Settings,
+    load,
+    load_settings,
+    secrets_file,
+)
+from tests.conftest import is_settings_env
 
 SIGNALS = "37849a1a-0000-4000-8000-000000000001"
 PATTERNS = "6ee5ba35-0000-4000-8000-000000000002"
@@ -237,3 +250,48 @@ def test_settings_debug_logging_never_shows_the_key(
         load_settings(env)
     assert FAKE_KEY not in caplog.text
     assert logger.getEffectiveLevel() >= logging.INFO
+
+
+class _ComponentSettings(RtaSettings):
+    """A component's own settings class, as a new component would add in its own module."""
+
+    component_value: str = Field(default="default", validation_alias="RTA_COMPONENT_VALUE")
+
+
+def test_a_component_settings_class_reads_the_shared_sources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_env(tmp_path / ".env", "RTA_COMPONENT_VALUE=dotenv\n")
+    assert load(_ComponentSettings).component_value == "dotenv"
+    secrets = write_env(tmp_path / "secrets.env", "RTA_COMPONENT_VALUE=secrets\nUNRELATED=x\n", bom=True)
+    assert load(_ComponentSettings, secrets).component_value == "secrets"  # beats ./.env
+    monkeypatch.setenv("RTA_COMPONENT_VALUE", "   ")
+    assert load(_ComponentSettings, secrets).component_value == "secrets"  # a blank never hides a file
+    monkeypatch.setenv("RTA_COMPONENT_VALUE", "environment")
+    assert load(_ComponentSettings, secrets).component_value == "environment"  # beats both
+
+
+def _settings_classes() -> set[type[RtaSettings]]:
+    # Import every module first, so a settings class anywhere in the package is found.
+    for info in pkgutil.walk_packages(rta.__path__, "rta."):
+        if not info.name.endswith(".__main__"):  # running it would start the command line
+            importlib.import_module(info.name)
+    found: set[type[RtaSettings]] = set()
+    pending = [RtaSettings]
+    while pending:
+        for sub in pending.pop().__subclasses__():
+            found.add(sub)
+            pending.append(sub)
+    return found
+
+
+def test_every_setting_has_a_prefixed_environment_name() -> None:
+    """The tests clear settings by prefix (tests/conftest.py), so each one needs a prefixed name."""
+    classes = _settings_classes()
+    assert Settings in classes
+    for cls in classes:
+        for name, field in cls.model_fields.items():
+            alias = field.validation_alias
+            assert isinstance(alias, str), f"{cls.__name__}.{name} needs validation_alias=<env name>"
+            assert alias.upper().startswith(ENV_PREFIXES), f"{alias} must start with one of {ENV_PREFIXES}"
+            assert is_settings_env(alias), f"{alias}: RTA_TEST_* is reserved for the tests' own variables"

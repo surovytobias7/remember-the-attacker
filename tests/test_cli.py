@@ -8,6 +8,7 @@ import pytest
 
 from rta import __version__
 from rta.cli import main
+from rta.commands import command_modules
 from rta.memory import QuotaLedger
 
 FAKE_KEY = "mko_tkn_test-not-a-real-key"
@@ -19,6 +20,16 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
         main(["--version"])
     assert exit_info.value.code == 0
     assert __version__ in capsys.readouterr().out
+
+
+def test_every_command_module_is_registered(capsys: pytest.CaptureFixture[str]) -> None:
+    modules = command_modules()
+    assert {module.__name__.rsplit(".", 1)[1] for module in modules} >= {"config", "store", "usage"}
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    listed = capsys.readouterr().out
+    for module in modules:
+        assert module.__name__.rsplit(".", 1)[1] in listed
 
 
 def test_config_in_fake_mode_succeeds_without_secrets(capsys: pytest.CaptureFixture[str]) -> None:

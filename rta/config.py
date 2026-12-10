@@ -104,7 +104,19 @@ class _LiteralDotEnvSource(DotEnvSettingsSource):
         )
 
 
-class Settings(BaseSettings):
+# Every setting's environment name starts with one of these; the tests clear them all, so a
+# developer's shell or secrets file never leaks into a test (tests/test_config.py checks this).
+ENV_PREFIXES = ("RTA_", "MEKO_", "AMP_")
+
+
+class RtaSettings(BaseSettings):
+    """Shared sources and rules for every settings class: environment, then the secrets file,
+    then ./.env, with blanks treated as unset and inputs kept out of errors.
+
+    A component with settings of its own subclasses this in its own module and loads it with
+    ``load(ItsSettings)``, so parallel branches never edit the same settings class.
+    """
+
     model_config = SettingsConfigDict(
         # BOM-tolerant: the secrets file was written on Windows.
         env_file_encoding="utf-8-sig",
@@ -117,6 +129,25 @@ class Settings(BaseSettings):
         # Validation errors must never echo an input value: it could be a secret.
         hide_input_in_errors=True,
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        # Only the file list is passed on; every other option comes from model_config.
+        literal_dotenv = _LiteralDotEnvSource(
+            settings_cls, env_file=getattr(dotenv_settings, "env_file", None)
+        )
+        return init_settings, _BlankIsUnset(env_settings), literal_dotenv, file_secret_settings
+
+
+class Settings(RtaSettings):
+    """The Meko gateway's and the event store's settings."""
 
     meko_mode: MekoMode = Field(default=MekoMode.FAKE, validation_alias="RTA_MEKO_MODE")
     meko_api_key: SecretStr | None = Field(default=None, validation_alias="MEKO_API_KEY")
@@ -208,21 +239,6 @@ class Settings(BaseSettings):
             raise ValueError(f"invalid for RTA_DATABASE=amp: {', '.join(bad)}")
         return self
 
-    @classmethod
-    def settings_customise_sources(
-        cls,
-        settings_cls: type[BaseSettings],
-        init_settings: PydanticBaseSettingsSource,
-        env_settings: PydanticBaseSettingsSource,
-        dotenv_settings: PydanticBaseSettingsSource,
-        file_secret_settings: PydanticBaseSettingsSource,
-    ) -> tuple[PydanticBaseSettingsSource, ...]:
-        # Only the file list is passed on; every other option comes from model_config.
-        literal_dotenv = _LiteralDotEnvSource(
-            settings_cls, env_file=getattr(dotenv_settings, "env_file", None)
-        )
-        return init_settings, _BlankIsUnset(env_settings), literal_dotenv, file_secret_settings
-
     def missing_for_mode(self) -> list[str]:
         """Names of the settings the chosen Meko mode needs but does not have."""
         if not self.meko_mode.calls_meko:
@@ -287,8 +303,8 @@ def secrets_file() -> Path:
     return _expand(configured) if configured else DEFAULT_SECRETS_FILE
 
 
-def load_settings(env_file: Path | None = None) -> Settings:
-    """Load settings. ``env_file`` overrides the secrets-file lookup (used by tests)."""
+def load[S: RtaSettings](settings_cls: type[S], env_file: Path | None = None) -> S:
+    """Load one settings class. ``env_file`` overrides the secrets-file lookup (used by tests)."""
     # With PYDANTIC_SETTINGS_DEBUG set, pydantic-settings logs the raw source values at DEBUG,
     # including MEKO_API_KEY from the secrets file. Keep that logger at INFO or above.
     settings_logger = logging.getLogger("pydantic_settings")
@@ -296,7 +312,12 @@ def load_settings(env_file: Path | None = None) -> Settings:
         settings_logger.setLevel(logging.INFO)
     path = env_file if env_file is not None else secrets_file()
     # Later files win, so the secrets file overrides ./.env; environment variables win over both.
-    return Settings(_env_file=[f for f in env_files(path) if f.is_file()])  # type: ignore[call-arg]
+    return settings_cls(_env_file=[f for f in env_files(path) if f.is_file()])  # type: ignore[call-arg]
+
+
+def load_settings(env_file: Path | None = None) -> Settings:
+    """Load the Meko gateway's and the event store's settings."""
+    return load(Settings, env_file)
 
 
 def env_files(secrets: Path | None = None) -> list[Path]:
