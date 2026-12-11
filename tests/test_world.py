@@ -30,8 +30,8 @@ TRIPLE_SEEDS = tuple(range(100, 160))
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "9c6db16e4fc4f2eacf0d9ee16967a48100da7793c6f7aebddd4474674ecc7bd4",
-    1: "0f28546561742c16b4c9c7fd616bac7a915998a0daf9cf164fb173f3960cce1d",
+    0: "669ef3dd25c2c7715ff0fbccded2df4b90fbe1d277b4f412354dc9731ae2afce",
+    1: "8afe73393663524a7046f9596c4ecb85caa9a199212502f0be263e8df3205626",
 }
 
 ENVELOPE = (
@@ -89,6 +89,22 @@ SESSION_AGE = (("minutes", timedelta(hours=1)), ("hours", timedelta(days=1)), ("
 NUMERIC = {"amount_eur": "event_type", "rtt_ms": "ua_class"}
 TUNING_BAND = 1.5
 POOLED_BAND = 1.1
+# The same numbers joined with every other attribute (twelfth review: an instant transfer of
+# 4,000-4,800 euros from a device and to a payee both missing from the day-0 snapshot was
+# attack-only, though the amount alone was not). Each takes part in every pair and every triple
+# like any other attribute, with its context in its value ("instant_transfer", "browser"), so a pair
+# of it and one other attribute is a join of three. Joined, a number is compared within a window
+# centred on the attack value rather than in fixed bands: the attack value counts as matched by a
+# genuine event with the same context and the same other values whose number lies within a factor
+# of the window of it, either way. A band of a factor F also matches values up to F apart, but it
+# puts a value just inside an edge next to a sliver of genuine values (the browser band of 8-16 ms
+# holds only 15 ms), which a join of rare values then misses by chance. Values are compared on a
+# grid of eighth-octaves (each step a factor 2^(1/8), about 9%), so a window reaches its factor
+# plus at most one step: 4 on the two tuning seeds, 2 pooled with TRIPLE_SEEDS. Coarser than the
+# bands checked alone, since a join of three holds far fewer genuine events than a transaction type.
+JOIN_STEP = 2 ** (1 / 8)
+TUNING_JOIN_WINDOW = 16  # steps of JOIN_STEP: a factor 4 either way
+POOLED_JOIN_WINDOW = 8  # a factor 2 either way
 # Wider joins of attributes on one event, checked on top of every pair (on the tuning seeds) and
 # every triple (pooled with TRIPLE_SEEDS): the joins of four or five attributes earlier reviews
 # found attack-only, kept so that the check never covers less than the hand-listed one it replaced,
@@ -110,6 +126,8 @@ WIDER_JOINS = {
 }
 # Attributes checked only in their joins above, never combined with the rest.
 JOIN_ONLY = frozenset({"limit_eur", *(f"{field}_band" for field in NUMERIC)})
+# The numbers joined with the rest, each compared within a window (see JOIN_STEP).
+WINDOWED = frozenset(f"{field}_join" for field in NUMERIC)
 
 
 @cache
@@ -219,11 +237,15 @@ def _band_edges(factor: float) -> tuple[float, ...]:
     return tuple(edges)
 
 
+def _band_index(value: float, factor: float) -> int:
+    """The number of the band on a log scale that ``value`` falls in (-1 below 1): from one edge to
+    the next, each ``factor`` times the one below (1-1.1, 1.1-1.21, ... for a factor of 1.1)."""
+    return bisect_right(_band_edges(factor), value) - 1
+
+
 def _band(value: float, factor: float) -> str:
-    """The band on a log scale that ``value`` falls in: from one edge to the next, each ``factor``
-    times the one below (1-1.1, 1.1-1.21, ... for a factor of 1.1)."""
-    edges = _band_edges(factor)
-    index = bisect_right(edges, value) - 1
+    """The band ``value`` falls in, as its range."""
+    edges, index = _band_edges(factor), _band_index(value, factor)
     return "below 1" if index < 0 else f"{edges[index]:.2f}-{edges[index + 1]:.2f}"
 
 
@@ -243,11 +265,14 @@ def _attributes(
       and free text are left out; a limit change's new limit is kept for its own listed shape in
       ``WIDER_JOINS``, not combined with the rest);
     - numeric: each field in ``NUMERIC`` as its band on a log scale (``_band`` with ``factor``),
-      also kept only for its listed join in ``WIDER_JOINS``;
+      kept only for its listed join in ``WIDER_JOINS``, and as its context and step on the grid
+      of ``JOIN_STEP`` (``amount_eur_join``, ``rtt_ms_join``), combined with everything else;
     - derived: whether the device was known on day 0 or since (``day0``, ``known``), whether the
-      session has a fingerprint other than the one it was opened with, how old a resumed session
-      is, the time of day, whether a caller rang from the number registered on day 0, and the
-      account's day-0 second factor.
+      payee was on the account's day-0 list (``payee_day0``; whether it was known by then needs no
+      attribute: a transfer only goes to a payee added before it), whether a transaction's country
+      is the home country, whether the session has a fingerprint other than the one it was opened
+      with, how old a resumed session is, the time of day, whether a caller rang from the number
+      registered on day 0, and the account's day-0 second factor.
 
     An event without a device or a location (a support contact, a change made by support) has
     None for what depends on them.
@@ -295,12 +320,20 @@ def _attributes(
             for key, value in p.items()
             if key not in NOT_CATEGORICAL
         )
+        if p.get("country") is not None:
+            # A raw place like the event's location: compared with the home country, not named
+            # (twelfth review: a transfer's country is the account's own, so its name says who the
+            # victim is, not how the attack runs).
+            attributes["country"] = p["country"] == a["home_country"]
+        payee = p.get("payee_id")
+        attributes["payee_day0"] = None if payee is None else payee in a["payees"]
         if event["event_type"] == "limit_change":
             attributes["limit_eur"] = p["amount_eur"]
         else:
-            attributes.update(
-                (f"{field}_band", _band(p[field], factor)) for field in NUMERIC if p.get(field) is not None
-            )
+            for field, context in NUMERIC.items():
+                if p.get(field) is not None:
+                    attributes[f"{field}_band"] = _band(p[field], factor)
+                    attributes[f"{field}_join"] = (attributes[context], _band_index(p[field], JOIN_STEP))
         if event["event_type"] == "new_device_seen":
             seen.setdefault(a["account_id"], set()).add(fp)
         if (event["ua_family"], event["os"]) not in exempt:
@@ -329,10 +362,12 @@ def _attack_only(
     worlds: Iterable[WorldData],
     size: int,
     factor: float,
+    window: int,
     exempt: frozenset[tuple[str, str]] = ALLOWED_ATTACK_ONLY,
 ) -> dict[Shape, list[str]]:
     """Attack-only shapes, exhaustively: every combination of up to ``size`` attributes of an attack
-    event (see ``_attributes``; numeric bands ``factor`` wide), and its projection on each of
+    event (see ``_attributes``; numeric bands ``factor`` wide for ``WIDER_JOINS``, and joined
+    numbers matched within ``window`` steps of ``JOIN_STEP``), and its projection on each of
     ``WIDER_JOINS``, that no genuine event in ``worlds`` has with all those values together.
     Returns each with the attack events that have it; only minimal ones (a shape is not reported
     again inside a larger one)."""
@@ -353,12 +388,27 @@ def _attack_only(
         for item in (*shape, *((key, None) for key in absent)):
             having[item] = having.get(item, 0) | 1 << bit
 
+    # A joined number (see JOIN_STEP) is matched by the genuine sets whose value in the same
+    # context lies within ``window`` steps of it.
+    masks: dict[tuple[str, object], int] = {}
+
+    def mask(item: tuple[str, object]) -> int:
+        if item not in masks:
+            key, value = item
+            bits = having.get(item, 0)
+            if key in WINDOWED:
+                context, step = value  # type: ignore[misc]
+                for near in range(step - window, step + window + 1):
+                    bits |= having.get((key, (context, near)), 0)
+            masks[item] = bits
+        return masks[item]
+
     leaks: dict[Shape, list[str]] = {}
     combined: dict[Shape, list[Shape]] = {}  # attack attributes without JOIN_ONLY -> their leaks
     for shape, where in attacks.items():
         items = tuple(item for item in shape if item[0] not in JOIN_ONLY)
         if items not in combined:
-            unwitnessed = _unwitnessed([having.get(item, 0) for item in items], size)
+            unwitnessed = _unwitnessed([mask(item) for item in items], size)
             minimal = [c for c in unwitnessed if not any(o != c and set(o) < set(c) for o in unwitnessed)]
             combined[items] = [tuple(items[i] for i in combo) for combo in minimal]
         parts = list(combined[items])
@@ -375,40 +425,131 @@ def _attack_only(
     return leaks
 
 
+def _readable(shape: Shape) -> dict[str, object]:
+    """``shape`` with each joined number as its context and the grid step of the attack value."""
+    edges = _band_edges(JOIN_STEP)
+    return {
+        key: f"{value[0]} {edges[value[1]]:.2f}-{edges[value[1] + 1]:.2f}" if key in WINDOWED else value  # type: ignore[index]
+        for key, value in shape
+    }
+
+
 def _describe(leaks: dict[Shape, list[str]]) -> str:
     rows = sorted(leaks.items(), key=lambda item: (len(item[0]), -len(item[1])))
     return "\n".join(
-        f"{dict(shape)}: {len(where)} attack events, e.g. {where[:3]}" for shape, where in rows[:40]
+        f"{_readable(shape)}: {len(where)} attack events, e.g. {where[:3]}" for shape, where in rows[:40]
     )
 
 
 def test_no_event_shape_reveals_the_label() -> None:
     """Pooled over the tuning seeds, every single attribute and every pair of attributes of an
     attack event (see ``_attributes``), and its projection on each of ``WIDER_JOINS`` (with numeric
-    bands a factor 1.5 wide), also occurs together on some genuine event. The check is exhaustive
-    within that scope, so it does not depend on which joins a review happened to list (tenth
-    review)."""
-    leaks = _attack_only((world(seed) for seed in SEEDS), 2, TUNING_BAND)
+    bands a factor 1.5 wide), also occurs together on some genuine event; an amount or round-trip
+    time joined with another attribute is matched within a factor 4 either way. The check is
+    exhaustive within that scope, so it does not depend on which joins a review happened to list
+    (tenth and twelfth reviews)."""
+    leaks = _attack_only((world(seed) for seed in SEEDS), 2, TUNING_BAND, TUNING_JOIN_WINDOW)
     assert not leaks, _describe(leaks)
+
+
+# The joins of a large instant transfer with day-0 facts the twelfth review found attack-only
+# (pooled over seeds 0-1 and 100-159: 283 attack events in 263 campaigns and 34 attack events,
+# none genuine), narrower than the joined check above resolves.
+REVIEWED_DEVICE_AND_PAYEE = "instant 4,000-4,799.99 euros, device and payee both missing on day 0"
+REVIEWED_NO_SECOND_FACTOR = "instant 4,400-4,799.99 euros, no second factor on day 0"
+
+
+def _reviewed_joins(w: WorldData) -> Iterator[tuple[str, bool]]:
+    """For each event of ``w`` with one of the twelfth review's joins: the join, and whether the
+    event is an attack."""
+    accounts = {a["account_id"]: a for a in w.accounts}
+    for event, label in zip(w.events, w.labels, strict=True):
+        if event["event_type"] != "instant_transfer":
+            continue
+        a, p = accounts[event["account_id"]], event["payload"]
+        if (
+            4000 <= p["amount_eur"] < 4800
+            and event["device_fp"] not in a["known_devices"]
+            and p["payee_id"] not in a["payees"]
+        ):
+            yield REVIEWED_DEVICE_AND_PAYEE, label["is_attack"]
+        if 4400 <= p["amount_eur"] < 4800 and a["mfa_method"] == "none":
+            yield REVIEWED_NO_SECOND_FACTOR, label["is_attack"]
+
+
+@cache
+def _pooled() -> tuple[dict[Shape, list[str]], Counter[tuple[str, bool]]]:
+    """The triple check over the tuning seeds and TRIPLE_SEEDS, and the twelfth review's joins
+    counted on the way, so the development worlds are generated once for both."""
+    joins: Counter[tuple[str, bool]] = Counter()
+
+    def worlds() -> Iterator[WorldData]:
+        for seed in (*SEEDS, *TRIPLE_SEEDS):
+            w = world(seed) if seed in SEEDS else generate(seed)
+            joins.update(_reviewed_joins(w))
+            yield w
+
+    return _attack_only(worlds(), 3, POOLED_BAND, POOLED_JOIN_WINDOW), joins
 
 
 def test_no_triple_of_event_attributes_reveals_the_label() -> None:
     """Every combination of up to three attributes of an attack event, and every wider join (with
     numeric bands a factor 1.1 wide), also occurs on a genuine event, pooled over the tuning seeds
-    and the development seeds 100-159. Two seeds alone are too few for triples and narrow bands: a
-    triple of rare values (a browser, a country and a time of day, say), or an instant transfer of
-    2,048-2,253 euros, is often missing there by chance. Pooled over enough worlds, a shape benign
-    traffic cannot produce stands out from one it merely did not draw (on seeds 0-1 and 100-119
-    alone, eight triples of stolen-cookie events on Safari or macOS are missing by chance)."""
-    worlds = (world(seed) if seed in SEEDS else generate(seed) for seed in (*SEEDS, *TRIPLE_SEEDS))
-    leaks = _attack_only(worlds, 3, POOLED_BAND)
+    and the development seeds 100-159; an amount or round-trip time joined with up to two other
+    attributes is matched within a factor 2 either way. Two seeds alone are too few for triples and
+    narrow bands: a triple of rare values (a browser, a country and a time of day, say), or an
+    instant transfer of 2,048-2,253 euros, is often missing there by chance. Pooled over enough
+    worlds, a shape benign traffic cannot produce stands out from one it merely did not draw (on
+    seeds 0-1 and 100-119 alone, 14 triples of stolen-cookie events on Safari or macOS are missing
+    by chance)."""
+    leaks, _ = _pooled()
     assert not leaks, _describe(leaks)
+
+
+def test_reviewed_large_instant_transfers_occur_in_genuine_traffic() -> None:
+    """Pooled over the tuning seeds and TRIPLE_SEEDS, genuine customers also make the instant
+    transfers the twelfth review found only attackers making: 4,000-4,799.99 euros from a device
+    and to a payee that are both missing from the account's day-0 snapshot, and 4,400-4,799.99
+    euros from an account without a second factor on day 0. Attacks still make both, so the check
+    keeps its meaning."""
+    _, joins = _pooled()
+    for join in (REVIEWED_DEVICE_AND_PAYEE, REVIEWED_NO_SECOND_FACTOR):
+        assert joins[(join, True)] > 0, joins
+        assert joins[(join, False)] > 0, joins
 
 
 def test_the_shape_check_finds_attack_only_shapes() -> None:
     """The check is not vacuous: without the bot exemption it reports the stuffing bots' client."""
-    leaks = _attack_only((world(seed) for seed in SEEDS), 1, TUNING_BAND, exempt=frozenset())
+    leaks = _attack_only(
+        (world(seed) for seed in SEEDS), 1, TUNING_BAND, TUNING_JOIN_WINDOW, exempt=frozenset()
+    )
     assert {(("ua_family", "HeadlessChrome"),), (("ua_class", "bot"),)} <= set(leaks)
+
+
+def test_the_shape_check_joins_amounts_with_other_attributes() -> None:
+    """Amounts are joined with the other attributes: when no genuine instant transfer from an
+    account without a second factor exceeds 100 euros, the cash-outs of credential stuffing (which
+    targets only such accounts) are reported with that join, though other accounts make instant
+    transfers of their size (twelfth review)."""
+    worlds = []
+    for seed in SEEDS:
+        w = world(seed)
+        mfa = {a["account_id"]: a["mfa_method"] for a in w.accounts}
+        events = [{**event, "payload": dict(event["payload"])} for event in w.events]
+        for event, label in zip(events, w.labels, strict=True):
+            if (
+                not label["is_attack"]
+                and event["event_type"] == "instant_transfer"
+                and mfa[event["account_id"]] == "none"
+            ):
+                event["payload"]["amount_eur"] = min(event["payload"]["amount_eur"], 100.0)
+        worlds.append(replace(w, events=events))
+    leaks = _attack_only(worlds, 2, TUNING_BAND, TUNING_JOIN_WINDOW)
+    joined = [
+        dict(shape) for shape in leaks if {key for key, _ in shape} == {"amount_eur_join", "mfa_method"}
+    ]
+    assert joined, _describe(leaks)
+    assert all(s["mfa_method"] == "none" and s["amount_eur_join"][0] == "instant_transfer" for s in joined)
 
 
 def test_the_shape_check_finds_an_amount_genuine_traffic_never_has() -> None:
@@ -423,7 +564,7 @@ def test_the_shape_check_finds_an_amount_genuine_traffic_never_has() -> None:
         if label["is_attack"] and event["event_type"] == "instant_transfer"
     )
     cash_out["payload"]["amount_eur"] = 99_999.0
-    leaks = _attack_only([replace(w, events=events), world(1)], 1, TUNING_BAND)
+    leaks = _attack_only([replace(w, events=events), world(1)], 1, TUNING_BAND, TUNING_JOIN_WINDOW)
     band = _band(99_999.0, TUNING_BAND)
     assert (("amount_eur_band", band), ("event_type", "instant_transfer")) in leaks, _describe(leaks)
 

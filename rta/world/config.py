@@ -55,8 +55,18 @@ class Benign(_Strict):
     visit_share: float = Field(ge=0, le=1)
     updated_on_resume_share: dict[Literal["app", "browser"], float]
     large_transfer_share: float = Field(ge=0, le=1)
-    large_transfer_eur: int = Field(gt=0)
+    large_transfer_eur: tuple[int, int]
+    large_payment_share: float = Field(ge=0, le=1)
+    new_payee_large_share: float = Field(ge=0, le=1)
     small_online_share: float = Field(ge=0, le=1)
+    new_device_login_share: float = Field(ge=0, le=1)
+
+    @field_validator("large_transfer_eur")
+    @classmethod
+    def _large_range(cls, value: tuple[int, int]) -> tuple[int, int]:
+        if not 0 < value[0] < value[1]:
+            raise ValueError("large_transfer_eur must be [low, high) with 0 < low < high")
+        return value
 
     @field_validator("updated_on_resume_share")
     @classmethod
