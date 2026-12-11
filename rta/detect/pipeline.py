@@ -54,7 +54,7 @@ from rta.replay import END, Bus, Replayer
 # harness fits τ per arm and backend, and the model agents' scale differs.
 DEFAULT_CUTOFF = 72
 # The step-up rule: an open case scoring this much (below the cutoff) steps up. 50 is a case with
-# more than the evidence that opens one (weight 4 scores 34); on the tuning worlds it steps up 52
+# more than the evidence that opens one (weight 4 scores 34); on the tuning worlds it steps up 53
 # of the 268 benign customers at least once in the month (30 would step up 101).
 STEP_UP_AT = 50
 INDEPENDENT_RISK = 30

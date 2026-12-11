@@ -824,7 +824,8 @@ def build_lookalikes(b: Builder, episodes: list[Episode]) -> None:
 # customers share these things too, and a bank sees both. These episodes give the genuine side:
 # one person calling for two relatives, a household's new laptop, flatmates paying one new
 # landlord. Each takes customers of its own, chosen after the single-customer episodes from its
-# own random streams, so those episodes and the routine traffic stay as they were.
+# own random streams, so the random draws (times, amounts, choices) of those episodes and of the
+# routine traffic stay as they were. Ids come from one shared stream, so later ids can change.
 
 # Look-alike episodes that span several customers, and how many each takes.
 SHARED_LOOKALIKES = SHARED_LOOKALIKE_SIZES
@@ -860,6 +861,8 @@ def choose_shared_lookalikes(b: Builder, taken: set[str]) -> list[SharedEpisode]
             left[c.mfa] -= 1
         return c
 
+    # As in choose_lookalikes, a reserved customer is taken only when no other one is left; the
+    # attack plan then reports a shortage of a second-factor kind if one follows.
     chosen: list[SharedEpisode] = []
     for name, size in SHARED_LOOKALIKES.items():
         for index in range(b.config.lookalikes.get(name, 0)):
@@ -926,14 +929,22 @@ def _relative_calls(
 ) -> None:
     """A son or daughter who is not a customer calls support for both parents, days apart, from
     their own number: a phone that broke or got lost. The help desk hears one unregistered number
-    about two accounts, like a social engineer's. The first episode resets a second factor for
-    both, as a help-desk takeover does; the others draw a reset or a lost phone for each."""
+    about two accounts, like a social engineer's. In the first two episodes the relative has bought
+    one phone for both parents (an Android phone in the first), and support resets each parent's
+    second factor onto it, as a crew enrols its phone on several victims: one device the bank did
+    not know on day 0, running the app, then serves two accounts. The third draws a reset or a lost
+    phone for each parent."""
     name = "relative_calls"
     caller = b.ids.new("ph")
+    shared: Device | None = None
+    if index == 0:
+        shared = Device(b.ids.new("fp"), "BankApp-Android", "Android", mobile=True)
+    elif index == 1:
+        shared = new_device(rng, b.ids, mobile=True)
     for position, c in enumerate(customers):
         when = min(day + position * rng.randint(1, 6), b.config.world.days - 2)
-        if index == 0 or rng.random() < 0.6:
-            _helpdesk_mfa_reset(b, rng, c, when, UNPINNED, caller=caller, name=name)
+        if shared is not None or rng.random() < 0.6:
+            _helpdesk_mfa_reset(b, rng, c, when, UNPINNED, caller=caller, name=name, phone=shared)
         else:
             _new_phone(b, rng, c, when, UNPINNED, caller=caller, name=name)
 
@@ -942,7 +953,7 @@ def _household_device(
     b: Builder, rng: random.Random, customers: tuple[Customer, ...], day: int, index: int
 ) -> None:
     """A household's new laptop: the first sets it up, the partner signs in to their own account on
-    it a few days later, at the first one's home, and often pays someone new. One device the bank
+    it one to five days later, at the first one's home, and often pays someone new. One device the bank
     did not know on day 0 then serves two accounts, as a crew's phone does. The first episode's
     partner pays someone new right after the first login on it. The second laptop runs Edge and the
     third Safari: there the partner raises the transfer limit for a larger payment, as attackers do
@@ -958,7 +969,7 @@ def _household_device(
     home = residential_exit(b, rng, customers[0], home_city=False) if index == 1 else customers[0].home
     t = day * DAY
     for position, c in enumerate(customers):
-        t = b.active_time(rng, c, min(t // DAY + position * rng.randint(0, 5), b.config.world.days - 2))
+        t = b.active_time(rng, c, min(t // DAY + position * rng.randint(1, 5), b.config.world.days - 2))
         session = _session_login(b, rng, c, t, device, name, place=home, auth=mfa_auth(c.mfa))
         b.device_event(
             t + rng.randrange(5, 60),
@@ -1396,8 +1407,10 @@ def _helpdesk_mfa_reset(
     *,
     caller: str | None = None,
     name: str = "helpdesk_mfa_reset",
+    phone: Device | None = None,
 ) -> None:
-    """Support resets the second factor. ``caller``: as in :func:`_new_phone`."""
+    """Support resets the second factor. ``caller``: as in :func:`_new_phone`. ``phone``: the new
+    phone support enrols, when it is already chosen (a relative's phone for two parents)."""
     # The third caller rings as the line opens at eight.
     t = day * DAY + (rng.randrange(8 * HOUR, 9 * HOUR) if index == 2 else rng.randrange(8 * HOUR, 19 * HOUR))
     called = t
@@ -1414,7 +1427,7 @@ def _helpdesk_mfa_reset(
     if rng.random() < 0.5:
         t += rng.randrange(20, 120) * MINUTE
         b.support(rng, t, c, "mfa_reset", medium="chat", kba_passed=None, caller=None, lookalike=name)
-    device = new_device(rng, b.ids, mobile=True)
+    device = phone or new_device(rng, b.ids, mobile=True)
     # Mobile data, home wifi, or the wifi of family or friends in town or elsewhere in the country
     # (the customer is visiting when the phone breaks). The first four episodes cover one each, in
     # an order that changes from world to world, so no second factor goes with one kind of place.
@@ -1550,7 +1563,8 @@ def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int, index
         # someone new a larger sum instantly on it (a used car, furniture), drawn like a cash-out,
         # as a stuffing takeover cashes out from a new device (twelfth review: no genuine instant
         # transfer of 4,400-4,800 euros left an account without a second factor). From its own
-        # random stream, so the episode's other draws stay as they were.
+        # random stream, so the episode's other random draws stay as they were (ids come from the
+        # shared id stream and can change).
         pay_rng = random.Random(f"rta-world:{b.seed}:new-laptop-payment")
         paid = t + pay_rng.randrange(2, 15) * MINUTE
         payee = b.ids.new("py")
@@ -1830,7 +1844,8 @@ def _settle_new_devices(b: Builder) -> None:
             t = b.active_time(rng, c, rng.randrange(first, days))
             place = b.session_place(rng, c, device, t)
             # A mistyped password first, as on any device (the password may not be saved on a new
-            # one yet). From its own stream, so the rest of these sessions keep their draws.
+            # one yet). From its own stream, so the rest of these sessions keep their random
+            # draws; ids and the order of events at the same time can change.
             if typo_rng.random() < b.config.world.benign.typo_share:
                 b.login(
                     typo_rng,

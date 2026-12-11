@@ -38,7 +38,7 @@ Code is in [`rta/detect/`](../rta/detect/).
    Weights are fixed priors on the oracle's scale. An event with signals opens a case when the
    account's distinct signals of the last 48 hours weigh at least 4, or when it touches a confirmed
    indicator; a case closes after 48 hours without a signal. Most events raise no signal outside
-   a case: they get a low score and are allowed with no agent call (on seed 0, 218 of 2,151 events
+   a case: they get a low score and are allowed with no agent call (on seed 0, 226 of 2,159 events
    update a case).
 4. **Channel agents** (`agents.py`). Login, device, transaction and support each return one typed
    `Observation` per case update: risk 0-100, signal names, evidence event ids and a rationale.
@@ -105,24 +105,25 @@ mode is fitted separately; all three get 72.
 
 | Memory mode (arm shape) | Benign false positives | Wave 1 caught before completion | Wave 2 | Wave 3 | Benign customers stepped up |
 |---|---|---|---|---|---|
-| off (A) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | **7/12**: 4 + 3 | 0/10 | 52: 27 + 25 |
-| signals (B) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | 7/12: 4 + 3 | 0/10 | 52: 27 + 25 |
-| patterns (C) | 11 of 268 (4.1%): 7 + 4 | 6/10: 3 + 3 | **10/12**: 5 + 5 | 0/10 | 52: 27 + 25 |
+| off (A) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | **7/12**: 4 + 3 | 0/10 | 53: 26 + 27 |
+| signals (B) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | 7/12: 4 + 3 | 0/10 | 53: 26 + 27 |
+| patterns (C) | 11 of 268 (4.1%): 7 + 4 | 6/10: 3 + 3 | **10/12**: 5 + 5 | 0/10 | 53: 26 + 27 |
 
 (Seed 0 + seed 1.)
 
 - **Remembering confirmed attackers catches three more wave-2 campaigns early** at one more
   false positive. All three are ring campaigns that reuse an indicator of a confirmed wave-1
   campaign: the two credential-stuffing takeovers (one per world) come back on the ring's phone,
-  and seed 1's help-desk takeover pays the ring's mule. Without memory they peak at 68 and 71
-  before completion, just under the cutoff; the verified indicator match lifts them to 76 and 87.
+  and seed 1's help-desk takeover pays the ring's mule. Without memory they peak at 68, 68 and
+  71 before completion, just under the cutoff; the verified indicator match lifts them to 86, 86
+  and 87.
   The joins across accounts are in the prefilter of every mode, but genuine customers share
   numbers, devices and payees too (the shared look-alike episodes), so a join alone is weak.
 - **Signals mode changes nothing**: recalled signals are listed in the trace, but nothing
   verifies them, so they never change a score.
 - **Wave 3 is missed early by every mode.** Fresh infrastructure gives no indicator match, and the
   held-out playbooks (stolen-cookie replay, push bombing, a slow help-desk takeover, a reordered
-  phishing takeover) score 38-66 before completion, below the cutoff. The verified behaviour
+  phishing takeover) score 40-67 before completion, below the cutoff. The verified behaviour
   match needs every signal of a confirmed pattern, which a campaign before its cash-out does not
   show yet.
 - **The memory weights barely matter here.** With indicator weights of 6, 8 or 12 and behaviour
@@ -141,11 +142,12 @@ mode is fitted separately; all three get 72.
   schedule from the protocol.
 - **Model mode for real.** It is wired and tested with a scripted runner; it has never been run
   against the CLI. There is no isolated `CLAUDE_CONFIG_DIR`, no CLI version or prompt hash check,
-  no usage-limit pause, and a fallback does not fail the run. Seed 0 would need 490 model calls (agents
-  with a signal in their channel), about 75 minutes at the 9 s per call measured in research.
+  no usage-limit pause, and a fallback does not fail the run. Seed 0 would need 522 model calls (agents
+  with a signal in their channel), about 78 minutes at the 9 s per call measured in research.
 - **The memory tools of the protocol.** The model gets no memory tools; recall is done by code
   and passed in as verified patterns.
-- **The evaluation harness.** No pooled τ fit over both tuning worlds, no arm B0 or D, no H2-H6.
+- **The evaluation harness.** The pooled τ fit (`--fit`) covers the rules agents only; no arm
+  B0 or D, no H2-H6.
 - **Signals mode influence.** Recalled signals never change a score; arm B's use of them is open.
 - **Event store.** Exact lookups are in process, not SQL against `rta/store`.
 - **Revocation, case files and token tracking** through the gateway are not used.
