@@ -1,7 +1,7 @@
 # Evaluation protocol
 
 This document fixes how the headline results are computed **before** they exist. It was written on
-10 Dec 2026 and revised on 10 and 11 Dec 2026 after twelve independent reviews, before the tuning
+10 Dec 2026 and revised on 10 and 11 Dec 2026 after thirteen independent reviews, before the tuning
 freeze commit and before any reported world has been generated. The version at the tuning freeze
 commit is binding. Every change between the merge of this version and the tuning freeze commit is
 listed under [Changes](#changes) with its date, its reason and whether any arm result (on tuning or
@@ -139,8 +139,10 @@ Two lessons from step 2 shaped the design:
   [Runs and reruns](#runs-and-reruns)). Every pending key is logged with the run. A logged
   conversation turn whose acknowledgement is lost is different: the gateway sends it with a fixed
   seed, for which Meko returns the same message id instead of a second message, so it is retried
-  under the schedule above. If its retries run out, it counts as a write in doubt (Meko may still
-  extract memories from it): the run fails and its datapacks are retired.
+  under the schedule above. If its retries run out after an attempt whose outcome is unknown, it
+  counts as a write in doubt (Meko may still extract memories from it): the run fails and its
+  datapacks are retired. If Meko refused every attempt, the turn was never stored: the run fails,
+  but its datapacks are not retired.
 - **Usage-limit pauses.** When the model's usage limit stops a call, the replay pauses and the same
   call is retried after the limit window has reset; every pause is logged with its start, end and
   reason. The resumed run gets the same events and feed items, and the arm's own state is unchanged,
@@ -150,17 +152,30 @@ Two lessons from step 2 shaped the design:
   turns. So after every memory write and every logged turn the arm waits a fixed settle time before
   its next model or memory call. The settle time is frozen in the tuning freeze commit and is at
   least twice the longest time-to-searchable measured in the tuning runs for both sources (see
-  "Measuring time-to-searchable"; reported runs make no such searches). On FakeMeko a write is
-  searchable at once.
-- **Measuring time-to-searchable.** In the tuning runs on live Meko, after every explicit write the
-  arm searches every 5 seconds, for at most 10 minutes, until a hit carries the write's `rta_key`;
-  after every logged turn it searches the same way until a memory created after the turn appears in
-  the arm's datapack. A turn after which no memory appears within 10 minutes is logged as
-  non-extracting and does not enter the maximum. If any explicit write is not found within 10
-  minutes, the settle-time assumption has failed in tuning: live Meko is not used for the primary
-  test, which runs on FakeMeko, and this is reported. The polling searches are counted in the tuning
-  runs' logged Meko cost but left out of the per-world cost from which N_live is computed, because
-  reported runs make none.
+  "Measuring time-to-searchable"; reported runs make no such searches). The settle wait applies on
+  live Meko only: on FakeMeko a write is searchable at once, and no run on FakeMeko waits.
+- **Measuring time-to-searchable.** In the tuning runs on live Meko, the harness measures how long
+  each write takes to become searchable. The measurement is code, not the arm: the arm's next model
+  or memory call waits until it ends (in tuning this wait replaces the settle wait), and nothing it
+  returns reaches the arm's state or its model. It polls after 5, 10, 20, 40, 80, 160 and 285
+  seconds, 10 minutes in all, and stops at the first poll that finds what it waits for. After an
+  explicit write, each poll is a `memory_search` with the write's own text as the query, in the
+  arm's datapack, with the arm's frozen top-k; the write is found when a hit carries its `rta_key`.
+  After a logged turn, each poll lists the arm's datapack (`memory_get_all`, through a gateway call
+  added before the freeze), and the memories the turn produced are the ids in that listing that were
+  not in the listing taken just before the turn (the arm is blocked and no other traffic reaches its
+  datapack, so nothing else can add them). Extraction is complete when two further polls add no new
+  id; each new memory is then searched with its own text on the same schedule until a hit carries
+  its id. A turn's time-to-searchable is the time until the last of its memories is found; a turn
+  that produces no memory within 10 minutes is logged as non-extracting and does not enter the
+  maximum. A poll that Meko or the ledger refuses, or that degrades the gateway, is not a "not
+  found": the tuning run is an infrastructure failure and is rerun like any other. If an explicit
+  write, or a listed memory of a turn, is not found within 10 minutes, the settle-time assumption
+  has failed in tuning: live Meko is not used for the primary test, which runs on FakeMeko (see
+  "How many worlds run live", steps 5 and 6), and this is reported. Only the tuning runs that set τ
+  and the cost decide the maximum and the assumption; measurements from superseded tuning runs are
+  logged and reported but decide nothing. Every poll is logged as such, and the polls are taken out
+  of the per-world cost from which N_live is computed (step 1), because reported runs make none.
 - **The settle-time assumption.** Meko states no upper bound on time-to-searchable, so on live Meko
   the settle time is an assumption, and reported runs cannot check it: a hit does not show when it
   became searchable. Under the assumption, everything an arm wrote is searchable before a pause can
@@ -310,8 +325,10 @@ backend of every analysis before any reported world runs:
    ledger counts them) is the **larger** of the two tuning worlds' counts. Each tuning world's
    count is the larger of the ledger's and the Meko portal's increase over that run, and each of
    the two runs is made in isolation, with no other Meko traffic on the account between the
-   readings before and after it, so the portal's increase belongs to that run. This also counts
-   extracted memories if Meko meters them, which is still open
+   readings before and after it, so the portal's increase belongs to that run. The polls of the
+   time-to-searchable measurement are logged one by one, per bucket, and subtracted from both the
+   ledger's and the portal's increase before the larger is taken. The portal's increase also
+   counts extracted memories if Meko meters them, which is still open
    ([research phase 2](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/research_phase_2.md),
    section 5).
 2. **Allocation.** Each live world gets, in every bucket, ⌈1.25 × that cost⌉ calls. It is enforced
@@ -339,15 +356,16 @@ backend of every analysis before any reported world runs:
    its tuning runs (calls, input and output tokens, and usage-limit pauses) and confirms from it
    that all planned runs of the study, with the repeat allowance, fit the subscription's usage
    limits within the named month.
-5. If N_live is set, the **primary test runs on live Meko over seeds 2 to N_live + 1**. Arm C runs
-   live on exactly those worlds, in seed order, and arm A's run of each world comes before arm
-   C's. The confirmatory backend and world list are written into the freeze commit and never
-   change after it.
+5. If N_live is set and the settle-time assumption held in tuning, the **primary test runs on live
+   Meko over seeds 2 to N_live + 1**. Arm C runs live on exactly those worlds, in seed order, and
+   arm A's run of each world comes before arm C's. The confirmatory backend and world list are
+   written into the freeze commit and never change after it.
 6. If none of these fits, or the settle-time assumption failed in tuning (see "Measuring
    time-to-searchable"), the **primary test runs on FakeMeko over all twenty worlds** and is
    reported as a test of the memory design, not of Meko. Arm C then also runs live on as many
    worlds as the available budget allows at the same allocation, starting at seed 2, as a
-   descriptive replication, with FakeMeko's agreement with live Meko (retrieval hit@3 and
+   descriptive replication (with the frozen settle time, or 10 minutes, the longest the measurement
+   waited, if the assumption failed), with FakeMeko's agreement with live Meko (retrieval hit@3 and
    decision agreement on the same worlds) next to it.
 7. One analysis never mixes backends. A live run that uses up its allocation in a bucket is kept
    as it ran: arm C keeps calling the model as before, but each of its agents' gateways switches
@@ -658,3 +676,13 @@ direction.
   found (live Meko is then not used for the primary test), and its polls are left out of the cost
   for N_live. A logged turn with a lost acknowledgement is retried under its fixed seed and, if its
   retries run out, is treated like a write in doubt. No arm result informed this revision.
+- **11 Dec 2026, revision after the thirteenth review (before any reported world existed).** The
+  time-to-searchable measurement polls on a lengthening schedule (5 seconds to about 5 minutes,
+  10 minutes in all) while the arm waits; a write is searched with its own text and the arm's
+  top-k, and a turn's memories are found by listing the datapack before and after it and then
+  searched one by one. A refused or degraded poll fails the tuning run instead of counting as "not
+  found", only the tuning runs that set τ decide, and the polls are subtracted from both the ledger's
+  and the portal's increase. The primary test runs on live Meko only if the assumption held; the
+  descriptive live replication states its settle time; the settle wait applies on live Meko only; a
+  turn Meko refused on every attempt does not retire its datapacks. No arm result informed this
+  revision.
