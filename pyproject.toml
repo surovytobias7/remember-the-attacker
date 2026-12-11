@@ -41,10 +41,13 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "PT"]
 [tool.ruff.lint.per-file-ignores]
 # Tests build deterministic synthetic data with `random`, which is not for secrets anyway.
 "tests/**" = ["S101", "S105", "S106", "S311"]
+# The world generator needs seeded, reproducible pseudo-randomness; nothing there is a secret.
+"rta/world/**" = ["S311"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 markers = [
     "live: calls live Meko, AMP or the Claude CLI and spends quota; never run in CI",
+    "sweep: world invariants over 300 development seeds (about 30 s; also in CI)",
 ]

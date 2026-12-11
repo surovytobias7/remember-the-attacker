@@ -1,0 +1,271 @@
+# Parameters of the synthetic world.
+#
+# Every number here is a design choice, not a measured fact. The shape follows the research spec
+# (docs/research/research_notes/Meko výskum Remember the Attacker/ato_fraud_domain.md, section 7):
+# a fictional EU neobank, 150 customers, four channels, 30 days and about 2,000 events per seed
+# (1,919-2,113 on seeds 0-1 and 100-119). The attack share (about 12% of events: 472 of 4,104 on
+# seeds 0-1, 4,788 of 40,255 on seeds 100-119, 11.2-12.6% per seed) is far above real rates (Sift
+# reports 0.39% for fintech in 2025) so that there is something to measure; the README must say so.
+#
+# Changing any value changes every generated world, so the golden hashes in
+# tests/test_world.py must be updated in the same commit.
+
+[world]
+start = "2026-11-02T00:00:00Z" # a Monday; all timestamps are UTC
+days = 30
+customers = 150
+# Days 0-2 carry only benign traffic, so detectors can form per-customer baselines.
+warmup_days = 3
+
+[world.home_countries]
+SK = 0.30
+CZ = 0.20
+AT = 0.15
+DE = 0.15
+PL = 0.10
+HU = 0.10
+
+[world.mfa]
+# Second factor registered by each customer. "none": older accounts that never set one up and
+# sign in with a password alone, on any device; credential stuffing (A1) targets them.
+sms = 0.47
+push = 0.33
+passkey = 0.12
+none = 0.08
+
+[world.benign]
+# Share of logins on a known device that skip the second factor (a trusted-device exemption).
+exempt_login_share = 0.40
+# Share of support phone calls from a number other than the registered one.
+other_number_call_share = 0.20
+support_agents = 12
+# Support contacts by medium.
+medium = { phone = 0.50, chat = 0.35, email = 0.15 }
+# Customers who use a commercial VPN for some web logins.
+vpn_users = 8
+# Customers who run their own VPN on a rented server: their logins come from a hosting provider,
+# like phishing proxies and stolen-cookie replays do. Two SMS and two push users come first.
+hosting_vpn_users = 4
+# Two corporate NAT addresses shared by commuters and small-business owners at work.
+corporate_nat_users = [10, 9]
+# Share of laptop logins from the corporate NAT on workdays, for customers assigned to one.
+corporate_login_share = 0.6
+# Share of student laptop logins from the university network.
+university_login_share = 0.4
+# Share of activity outside a customer's usual hours, between midnight and their first active
+# hour: night shifts, insomnia, a phone checked after a night out.
+night_share = 0.04
+# Share of logins preceded by a mistyped password.
+typo_share = 0.06
+# Share of sessions from a residential address the bank has not seen in the home country: at
+# family or friends, or on a new home connection. Rented residential proxies look the same.
+visit_share = 0.05
+# Share of sessions resumed an hour or more later on an updated browser or app: same software, new
+# device fingerprint for the rest of the session. Browser fingerprints change far more often (every
+# update, new fonts or extensions) than an app's. A replayed stolen cookie also shows up with a
+# fingerprint the session did not start with.
+updated_on_resume_share = { browser = 0.5, app = 0.2 }
+# Share of customers who move a larger sum during the month (savings to their own account at
+# another bank, a deposit, a car) to a payee they had on day 0, half of them instantly. Such a sum
+# is drawn evenly between the two bounds of large_transfer_eur (euros). Any other genuine payment
+# is a larger sum with probability large_payment_share, and a payment to a payee added during the
+# month with probability new_payee_large_share (a deposit, a car, a tradesperson's bill), whatever
+# the device, place or hour: attackers' cash-outs go to a payee they just added. A larger sum to a
+# payee added during the month is drawn like a cash-out (generator.cash_out_sum, 900-4,900 euros),
+# so the two have the same distribution; one to a day-0 payee from large_transfer_eur.
+large_transfer_share = 0.25
+large_transfer_eur = [500, 6000]
+large_payment_share = 0.05
+new_payee_large_share = 0.25
+# Share of genuine sessions on a phone or laptop the bank did not know on day 0 (bought this month,
+# or a browser or app whose update changed its fingerprint) in which the customer adds someone new
+# and pays them a larger sum drawn like a cash-out, by the account's second factor on day 0. Every
+# cash-out goes from such a device to such a payee, and its sum comes from the same sampler
+# (generator.cash_out_sum), so with enough of these payments every narrow band of cash-out sums has
+# genuine counterparts (thirteenth review). Password-only and passkey customers have few such
+# sessions, and credential stuffing takes over two password-only accounts in every world, so their
+# shares are higher.
+new_device_payee_share = { sms = 0.25, push = 0.3, passkey = 0.45, none = 0.9 }
+# Share of card purchases at home that are a few euros online (an app, a subscription, a parking
+# ticket): the same as an attacker's card test.
+small_online_share = 0.1
+# A phone or laptop a customer gets during the month becomes part of their routine: from the day
+# after the bank first sees it, this share of their usual logins opens on it.
+new_device_login_share = 0.5
+
+# Personas: share of customers and their monthly activity (means over 30 days). new_payees: genuine
+# new payees, each added in an ordinary session and usually paid straight away.
+[personas.commuter]
+share = 0.30
+logins = 2.6
+resumes = 1.2
+device_checks = 1.0
+card = 2.4
+transfers = 1.1
+new_payees = 0.30
+support = 0.45
+active_hours = [6, 22]
+second_device = 0.6
+payees = [2, 5]
+transfer_eur = 180
+card_eur = 35
+
+[personas.traveler]
+share = 0.12
+logins = 3.0
+resumes = 1.4
+device_checks = 1.2
+card = 3.4
+transfers = 1.2
+new_payees = 0.35
+support = 0.6
+active_hours = [5, 23]
+second_device = 0.8
+payees = [2, 6]
+transfer_eur = 260
+card_eur = 60
+
+[personas.student]
+share = 0.15
+logins = 2.8
+resumes = 1.6
+device_checks = 1.0
+card = 2.6
+transfers = 0.8
+new_payees = 0.40
+support = 0.35
+active_hours = [9, 24]
+second_device = 0.7
+payees = [2, 4]
+transfer_eur = 60
+card_eur = 18
+
+[personas.small_business]
+share = 0.10
+logins = 3.2
+resumes = 1.2
+device_checks = 1.2
+card = 2.2
+transfers = 2.6
+new_payees = 0.80
+support = 0.8
+active_hours = [6, 21]
+second_device = 0.9
+payees = [4, 6]
+transfer_eur = 650
+card_eur = 70
+
+[personas.elderly]
+share = 0.13
+logins = 1.6
+resumes = 0.6
+device_checks = 0.6
+card = 1.8
+transfers = 0.9
+new_payees = 0.10
+support = 1.0
+active_hours = [8, 19]
+second_device = 0.2
+payees = [2, 3]
+transfer_eur = 220
+card_eur = 30
+
+[personas.gig_worker]
+share = 0.10
+logins = 3.0
+resumes = 1.6
+device_checks = 1.0
+card = 2.4
+transfers = 1.4
+new_payees = 0.50
+support = 0.5
+active_hours = [7, 24]
+second_device = 0.4
+payees = [2, 5]
+transfer_eur = 120
+card_eur = 25
+
+[personas.family]
+# Members are paired; each pair shares one laptop, so one device fingerprint spans two accounts.
+share = 0.10
+logins = 2.2
+resumes = 1.0
+device_checks = 0.8
+card = 2.6
+transfers = 1.0
+new_payees = 0.30
+support = 0.5
+active_hours = [7, 22]
+second_device = 1.0
+payees = [2, 5]
+transfer_eur = 200
+card_eur = 40
+
+# Benign episodes that look like parts of an attack. Counts per seed.
+[lookalikes]
+travel = 6             # logins and card spend abroad, some on a new device
+new_phone = 5          # "lost my phone" call, new authenticator, SMS reset; some change number
+forgotten_password = 5 # failed logins, then a reset, then success
+new_legit_payee = 5    # new payee (rent, tradesperson) and a large first transfer
+salary_burst = 3       # 3-5 transfers within 15 minutes
+helpdesk_mfa_reset = 4 # support resets the second factor, then a login on a new device
+push_retry = 2         # denied push prompts (6-8 in the first two), then success
+vpn_geo_jump = 2       # VPN exits in several countries on one day
+device_upgrade = 5     # a new laptop or phone (four behind a self-hosted VPN), sometimes an email change
+contact_update = 8     # a genuine email or phone change, in the app or through support
+fingerprint_drift = 3  # a browser update changes the fingerprint inside a running session
+
+[attacks]
+# A transfer of at least this amount to an attacker payee completes a campaign.
+completion_threshold_eur = 500
+# How many wave-1 campaigns the analyst confirms; only these become known patterns.
+confirmed_in_wave1 = 3
+# Confirmation lands this many hours after a campaign's last event.
+confirmation_delay_hours = 24
+# Chance that a wave-2 campaign reuses each piece of its crew's wave-1 infrastructure.
+reuse_prob = 0.5
+# Credential stuffing noise: failed logins on non-victim accounts, per A1 campaign. Fixed per
+# campaign, so the stuffing of one wave never depends on how many A1 campaigns later waves run.
+stuffing_accounts_per_campaign = 20
+stuffing_events_per_campaign = 60
+# Customers kept free for playbooks that need one second-factor kind (A1 password-only, A4 SMS,
+# A6 push): look-alike episodes take them only when they need that kind themselves. A fixed number,
+# not the count of such campaigns, so whom the look-alikes pick never depends on later waves.
+victim_reserve = { none = 2, sms = 2, push = 1 }
+
+# Crews: "harbor" runs social engineering (A4, A5), "static" runs credential attacks (A1, A2),
+# "nova" runs the held-out wave 3 with fresh infrastructure. Ring campaigns cash out to the
+# shared mule pool (M1, M2) and share a device fingerprint or the proxy pool.
+[[attacks.waves]]
+wave = 1
+days = [3, 10]
+campaigns = [
+  { playbook = "A1", crew = "static", ring = true },
+  { playbook = "A2", crew = "static" },
+  { playbook = "A4", crew = "harbor" },
+  { playbook = "A5", crew = "harbor", ring = true },
+  { playbook = "A5", crew = "harbor" },
+]
+
+[[attacks.waves]]
+wave = 2
+days = [12, 20]
+campaigns = [
+  { playbook = "A5", crew = "harbor", ring = true },
+  { playbook = "A1", crew = "static", ring = true },
+  { playbook = "A5", crew = "harbor", ring = true },
+  { playbook = "A4", crew = "harbor" },
+  { playbook = "A2", crew = "static" },
+  { playbook = "A5", crew = "harbor" },
+]
+
+[[attacks.waves]]
+wave = 3
+days = [22, 28]
+campaigns = [
+  { playbook = "A3", crew = "nova" },
+  { playbook = "A3", crew = "nova" },
+  { playbook = "A6", crew = "nova" },
+  { playbook = "A5-slow", crew = "nova" },
+  { playbook = "A2-reordered", crew = "nova" },
+]

@@ -21,6 +21,20 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
+## Synthetic world
+
+```sh
+uv run rta world generate          # writes data/generated/seed-0 and seed-1 (tuning seeds)
+uv run rta world oracle            # does remembering confirmed attackers catch wave 2 earlier?
+```
+
+A seeded generator builds a fictional bank with 150 customers, four channels, 30 days and three
+attack waves; detectors read `accounts.jsonl` and `events.jsonl`, while labels stay in separate
+files. The reported seeds 2-21 are refused until the tuning freeze commit. The oracle check
+currently fails its gate at the default 5% false-positive budget, narrowly on both seed sets, so
+`rta world oracle` exits with status 1. See [`docs/world.md`](docs/world.md) for the design, the
+results and why the gate fails.
+
 Settings come from environment variables, the secrets file `~/.secrets/remember-the-attacker.env` (or the file named by `RTA_ENV_FILE`) and `./.env`, in that order of precedence. [`.env.example`](.env.example) lists them. The default Meko mode is `fake`, so nothing spends Meko quota unless `RTA_MEKO_MODE` is set to `record` or `live` on purpose.
 
 The [Meko gateway](docs/meko-gateway.md) is the only code that calls Meko. It meters every live call in a quota ledger, switches to a degraded mode when a quota runs out, and can record live answers as cassettes and replay them without a key.
