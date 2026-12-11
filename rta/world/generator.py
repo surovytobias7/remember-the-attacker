@@ -180,6 +180,9 @@ class Builder:
         # Accounts whose phone was lost: account -> (support call, new device enrolled). In between,
         # no login that needs the old phone (push or passkey) succeeds.
         self.factor_gaps: dict[str, tuple[int, int]] = {}
+        # Phones customers lost (a new_phone episode): account, the phone's fingerprint, and when
+        # the customer called about it. Nothing genuine happens on it from then on.
+        self.lost_phones: list[tuple[str, str, int]] = []
 
     # ----- emitting ---------------------------------------------------------------------------
 
@@ -1015,6 +1018,7 @@ def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int, index: int
         _switch_to_push(b, c, t)  # the enrolment replaces the old factor at once
         t += rng.randrange(2, 10) * MINUTE
         b.login(rng, c, t, phone, place, auth=mfa_auth(c.mfa), lookalike=name)
+    b.lost_phones.append((c.account_id, c.devices[0].fp, called))
     c.devices[0] = phone
     if rng.random() < 0.2:
         _later_payee(b, rng, c, t, phone, name)
@@ -1527,6 +1531,8 @@ def generate(seed: int, config: WorldConfig | None = None) -> WorldData:
     _new_device_payees(b, accounts)
     _end_sessions_at_resets(b)
     _apply_factor_switches(b)
+    _forget_lost_phones(b)
+    _follow_number_changes(b)
     _drop_orphan_payments(b)
     _keep_updated_fingerprints(b)
     attacks.emit(b, plan)
@@ -1716,6 +1722,41 @@ def _carry_updates(resumed: list[Session], updates: list[tuple[Draft, bool]]) ->
             draft.device = device
         latest[session.session_id] = carried[i].device
     return carried
+
+
+def _forget_lost_phones(b: Builder) -> None:
+    """Routine traffic is built before the look-alike episodes, so a customer could still log in,
+    or pay, from a phone they have reported lost (eighteenth review: seed 338's C0045 logged in
+    from it minutes after the call). From the call on, nothing genuine happens on that phone."""
+    lost = {(account, fp): called for account, fp, called in b.lost_phones}
+
+    def on_lost_phone(d: Draft) -> bool:
+        if d.is_attack or d.device is None:
+            return False
+        called = lost.get((d.account_id, d.device.fp))
+        return called is not None and d.t >= called
+
+    b.drafts = [d for d in b.drafts if not on_lost_phone(d)]
+
+
+def _follow_number_changes(b: Builder) -> None:
+    """Routine support calls are drawn before the look-alike episodes, so a call from the number
+    registered on day 0 could follow a genuine number change (eighteenth review: seed 103's C0135).
+    A genuine call from a number the account has since replaced comes from the current one."""
+    changes: dict[str, list[tuple[int, str, str]]] = {}
+    for d in b.drafts:
+        if not d.is_attack and d.event_type == "phone_change":
+            changes.setdefault(d.account_id, []).append(
+                (d.t, d.payload["old_value_hash"], d.payload["new_value_hash"])
+            )
+    for d in b.drafts:
+        caller = d.payload.get("caller_number_hash") if d.event_type == "support_contact" else None
+        if d.is_attack or d.lookalike is not None or caller is None:
+            continue
+        for t, old, new in sorted(changes.get(d.account_id, ())):
+            if t < d.t and caller == old:
+                caller = new
+        d.payload["caller_number_hash"] = caller
 
 
 def _keep_updated_fingerprints(b: Builder) -> None:

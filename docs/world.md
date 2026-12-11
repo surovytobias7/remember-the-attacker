@@ -7,7 +7,7 @@ at a real network. Every number is a design choice in [`rta/world/world.toml`](.
 not a measured fact. The design follows the research spec in
 [`ato_fraud_domain.md`](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/ato_fraud_domain.md), section 7.
 
-About 12% of events belong to attacks (472 of 4,110 on seeds 0-1, 4,788 of 40,502 on the
+About 12% of events belong to attacks (472 of 4,104 on seeds 0-1, 4,788 of 40,274 on the
 development seeds 100-119; 11.2-12.5% per seed). Sift measured 0.39% for fintech in 2025, so the
 world has far more attacks than a real bank; that is on purpose, so there is something to measure.
 
@@ -276,7 +276,7 @@ generates worlds at that bound).
     (`test_reviewed_large_instant_transfers_occur_in_genuine_traffic`) keeps the twelfth review's
     two joins: pooled over seeds 0-1 and 100-159 they now hold 255 genuine (and 276 attack) and 51
     genuine (and 35 attack) instant transfers. Large transfers are no longer rare in genuine
-    traffic: transfers of €2,000 or more are 132 genuine and 35 attack on seeds 0-1, 1,332 and 336
+    traffic: transfers of €2,000 or more are 132 genuine and 35 attack on seeds 0-1, 1,329 and 336
     on seeds 100-119.
   There are two exceptions:
   - the stuffing bots' client (HeadlessChrome on Linux) and whatever only their events have: real
@@ -418,16 +418,16 @@ sixteenth review's change (a resumed session keeps an updated fingerprint for it
 resumes): at 5% the days before wave 2 now give seed 0 a threshold of 8 instead of 7, so the
 rules catch 9 instead of 10 wave-2 campaigns early on seeds 0-1 and flag 19 instead of 26 genuine
 customers there; on the development seeds the rules still catch 58 and the oracle 106, the share
-moves from 3.8% to 3.9%, and 8 seeds instead of 7 exceed the budget.
+stays at 3.8%, and 7 seeds still exceed the budget.
 
 | Calibration budget | Seeds 0-1 (12 campaigns): rules → oracle | actual FP | Seeds 100-119 (120 campaigns): rules → oracle | actual FP |
 |---|---|---|---|---|
 | 1% | 4 → 11 | 4.1% | 6 → 100 | 0.7% |
-| 2% | 8 → 12 | 4.9% | 38 → 105 | 2.6% |
-| 4% | 9 → 12 | 7.1% | 58 → 106 | 3.9% |
-| 5% (default) | 9 → 12 | 7.1% | 58 → 106 | 3.9% |
+| 2% | 8 → 12 | 4.9% | 38 → 105 | 2.5% |
+| 4% | 9 → 12 | 7.1% | 58 → 106 | 3.8% |
+| 5% (default) | 9 → 12 | 7.1% | 58 → 106 | 3.8% |
 | 6% | 10 → 12 | 9.0% | 74 → 108 | 5.3% |
-| 8% | 10 → 12 | 9.0% | 84 → 111 | 6.6% |
+| 8% | 10 → 12 | 9.0% | 84 → 111 | 6.5% |
 | 10% | 10 → 12 | 9.0% | 87 → 112 | 7.8% |
 
 At the default budget of 5% **the gate fails on both seed sets**:
@@ -449,9 +449,9 @@ At the default budget of 5% **the gate fails on both seed sets**:
    campaigns is a small sample: earlier versions of this world passed or failed this set by one
    campaign either way.
 2. **Seeds 100-119: over budget on some seeds.** The lift is there (58 → 106, 82 needed), but
-   the threshold the days before wave 2 give does not hold the budget on every seed: 8 of the 20
-   seeds have more than the 6 false positives allowed (100, 107, 110, 114 and 119 have 7, 109 and
-   111 have 8, 117 has 9). Pooled, the rules flag 3.9% of the benign cohort.
+   the threshold the days before wave 2 give does not hold the budget on every seed: 7 of the 20
+   seeds have more than the 6 false positives allowed (100, 110, 114 and 119 have 7, 109 and 111
+   have 8, 117 has 9). Pooled, the rules flag 3.8% of the benign cohort.
 
 The oracle never adds a false positive: both arms flag the same benign customers. It can only
 help with campaigns that reuse infrastructure of a wave-1 campaign the analyst confirmed. The
@@ -465,7 +465,7 @@ What the numbers do show: at a strict setting the oracle catches most wave-2 cam
 while the rules catch few (6 → 100 on seeds 100-119 at 0.7% actual false positives; on seeds 0-1
 the strictest setting gives 4 → 11, but at 4.1%, see above). To catch at least as many wave-2
 campaigns early as the oracle does at 5%, the rules need an 18% calibration budget on the
-development seeds (108 against 106, at 16.6% actual false positives against 3.9%); on seeds 0-1
+development seeds (108 against 106, at 16.6% actual false positives against 3.8%); on seeds 0-1
 they never catch 12 at any budget up to 20%, where they catch 11 and share all 11 with the
 oracle (13% at the twelfth review's changes on the development seeds and 16% on seeds 0-1). This
 matches the counts, not the campaigns: on the development seeds the two sets share 98 of the

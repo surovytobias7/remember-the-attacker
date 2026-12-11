@@ -31,7 +31,7 @@ TRIPLE_SEEDS = tuple(range(100, 160))
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "c00af48531e3e136c7a292b1ba132bf1aa5a5cab19f0c9a75c71ab9715036adc",
+    0: "9b32970a274f22507fa62408f25b37821a2acd29d36aad8a27e74baf4eec7ee1",
     1: "316e948b104e6a423a681e8d8b98b3e7fe4edbf7ff962294b462bb1353f0260b",
 }
 
@@ -1265,11 +1265,12 @@ def test_genuine_logins_use_the_factor_the_account_has(seed: int) -> None:
                 assert not (auth in ("password+push", "passkey") and account in waiting), e["event_id"]
 
 
-# Development seeds with a routine login between support's enrolment of a push app and the
+# A development seed with a routine login between support's enrolment of a push app and the
 # customer's first login with the new phone: 832 (account C0039, a help-desk reset: enrolment
-# ev-00494, routine login ev-00497, first use ev-00498) and 2079 (C0133, a lost phone: ev-00132,
-# ev-00133, ev-00138). Both had a passkey on day 0.
-@pytest.mark.parametrize(("seed", "account"), [(832, "C0039"), (2079, "C0133")])
+# ev-00494, routine login ev-00497, first use ev-00498; a passkey on day 0). Seed 2079's lost-phone
+# case (C0133) was a routine login on the lost phone itself, which no longer happens (eighteenth
+# review); no lost-phone episode on seeds 100-3999 has another routine login in that window.
+@pytest.mark.parametrize(("seed", "account"), [(832, "C0039")])
 def test_the_old_factor_ends_at_the_enrolment(seed: int, account: str) -> None:
     """The old factor is gone from the enrolment on, so a routine login before the customer's first
     login with the new phone asks for a push too. The tenth review found a passkey still used
@@ -1389,6 +1390,42 @@ def test_an_updated_fingerprint_lasts_for_the_rest_of_the_session(seed: int) -> 
 
 
 @pytest.mark.parametrize("seed", SEEDS)
+def test_nothing_genuine_happens_on_a_lost_phone(seed: int) -> None:
+    """Once a customer calls about a lost phone (the new_phone look-alike), nothing genuine happens
+    on it any more (eighteenth review: seed 338's C0045 logged in from it minutes later)."""
+    w = world(seed)
+    labels = {label["event_id"]: label for label in w.labels}
+    phones = {a["account_id"]: a["known_devices"][0] for a in w.accounts}
+    lost: dict[str, str] = {}
+    for e in w.events:
+        label = labels[e["event_id"]]
+        if label["is_attack"]:
+            continue
+        if e["event_type"] == "support_contact" and label["benign_lookalike_type"] == "new_phone":
+            lost.setdefault(e["account_id"], e["ts"])
+        elif e["account_id"] in lost and e["device_fp"] == phones[e["account_id"]]:
+            raise AssertionError(e["event_id"])
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_genuine_calls_never_come_from_a_replaced_number(seed: int) -> None:
+    """After a genuine number change, routine calls come from the new number or another one, never
+    from the number the customer gave up (eighteenth review: seed 103's C0135)."""
+    w = world(seed)
+    labels = {label["event_id"]: label for label in w.labels}
+    replaced: dict[str, set[str]] = {}
+    for e in w.events:
+        if labels[e["event_id"]]["is_attack"]:
+            continue
+        if e["event_type"] == "phone_change":
+            replaced.setdefault(e["account_id"], set()).add(e["payload"]["old_value_hash"])
+        elif e["event_type"] == "support_contact":
+            assert e["payload"]["caller_number_hash"] not in replaced.get(e["account_id"], set()), e[
+                "event_id"
+            ]
+
+
+@pytest.mark.parametrize("seed", SEEDS)
 def test_every_payment_goes_to_a_payee_the_account_has(seed: int) -> None:
     """A payment goes to a payee on the account on day 0 or added earlier in the stream: when a
     session's payee addition is removed (a password reset ended the session, a lost phone never
@@ -1464,6 +1501,8 @@ def test_world_invariants_hold_on_many_seeds(seed: int) -> None:
         test_no_login_uses_a_factor_support_replaced(seed)
         test_a_password_reset_ends_older_sessions(seed)
         test_every_payment_goes_to_a_payee_the_account_has(seed)
+        test_nothing_genuine_happens_on_a_lost_phone(seed)
+        test_genuine_calls_never_come_from_a_replaced_number(seed)
         test_an_updated_fingerprint_lasts_for_the_rest_of_the_session(seed)
         test_no_transfer_exceeds_the_limit_last_set(seed)
         test_every_world_has_an_out_of_town_help_desk_enrolment(seed)
