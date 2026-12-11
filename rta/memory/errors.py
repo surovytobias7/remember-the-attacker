@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 
 class MekoError(RuntimeError):
     """A Meko call failed. ``code`` is Meko's machine-readable error code, when there is one."""
@@ -15,6 +17,18 @@ class MekoError(RuntimeError):
 class TransportFailed(MekoError):
     """The call failed in transit (connection, timeout, cancellation): Meko may or may not have
     acted on it, so a write that failed this way must not simply be sent again."""
+
+
+class ConnectFailed(MekoError):
+    """The session to Meko could not be opened, or the session opened for the call closed (or
+    began closing) before the call was sent, so the call was never sent: a write that failed this
+    way may be sent again."""
+
+
+class ReservationExpired(ConnectFailed):
+    """The call's quota reservation no longer covered the month when the call was about to leave
+    (the process was paused after it was reserved, across a month end), so it was not sent. Its
+    reservation still counts; a new attempt takes a new one."""
 
 
 class QuotaExhausted(MekoError):
@@ -36,16 +50,38 @@ class BudgetExceeded(RuntimeError):
 
 
 class LedgerCorrupt(BudgetExceeded):
-    """The quota ledger has a record it cannot read. Every metered call is refused until the file
-    is repaired: without a trustworthy count there is no guaranteed stop."""
+    """The quota ledger has a record it cannot read, or its file cannot be read or written at all.
+    Every metered call is refused until it is repaired: without a trustworthy count there is no
+    guaranteed stop. The message is fixed: the file system's error names the path, which may hold
+    anything (an email address, say)."""
 
     def __init__(self, bucket: str) -> None:
         RuntimeError.__init__(
-            self, f"the quota ledger is unreadable; {bucket} calls are refused until it is repaired"
+            self,
+            f"the quota ledger is unreadable or cannot be written; {bucket} calls are refused until "
+            "it is repaired",
         )
         self.bucket = bucket
         self.scope = "corrupt"
         self.cap = 0
+
+
+class StorageFailed(OSError):
+    """A file the gateway keeps (a cassette, a run's manifest, the write index) could not be read
+    or written. The message is fixed and the file system's error is neither the cause nor the
+    context: it names the path, and with it the caller's run and agent ids, which may hold
+    anything (an email address, say)."""
+
+
+def guarded_io[T](action: Callable[[], T], message: str) -> T:
+    """``action()``, with a file system error replaced by :class:`StorageFailed` (``message``),
+    raised after the except block so that the original error is neither its cause nor its
+    context."""
+    try:
+        return action()
+    except OSError:
+        pass
+    raise StorageFailed(message)
 
 
 class MissingDatapack(ValueError):
@@ -97,8 +133,9 @@ def classify(tool: str, payload: object) -> MekoError:
 
 
 def rejected(error: BaseException) -> bool:
-    """Whether ``error`` establishes that Meko did not act on the call (see REJECTED_CODES)."""
-    return (
+    """Whether ``error`` establishes that Meko did not act on the call: it was never sent
+    (:class:`ConnectFailed`) or Meko refused it (see REJECTED_CODES)."""
+    return isinstance(error, ConnectFailed) or (
         isinstance(error, MekoError)
         and not isinstance(error, TransportFailed)
         and error.code in REJECTED_CODES

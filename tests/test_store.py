@@ -18,7 +18,7 @@ from rta.cli import main
 from rta.config import DatabaseTarget, amp_host_port, load_settings
 from rta.store import StoreError, StoreNotConfigured, read_world
 from rta.store.db import advisory_key, conninfo, describe, migrations
-from rta.store.loader import ENVELOPE, LABEL_FIELDS, _snapshot
+from rta.store.loader import ENVELOPE, LABEL_FIELDS, MAX_ASN, _asn_ok, _snapshot
 from tests.dbguard import explicit_settings, is_local_url, local_conninfo
 from tests.worlds import account, dumps_jsonl, event, synthetic, write_world
 
@@ -337,14 +337,32 @@ def test_extreme_numbers_in_hand_built_rows_are_refused(tmp_path: Path, token: s
         _snapshot(forged)
 
 
-@pytest.mark.parametrize("asn", [True, -1, 2**31, 4_200_000_000])
-def test_asns_the_column_cannot_hold_are_refused_in_hand_built_rows(tmp_path: Path, asn: object) -> None:
+@pytest.mark.parametrize(
+    ("asn", "message"),
+    [
+        # A boolean is not an envelope scalar, so the envelope check refuses it before the asn check.
+        (True, "non-scalar envelope value"),
+        (-1, f"asn must be an integer from 0 to {MAX_ASN}"),
+        (2**31, f"asn must be an integer from 0 to {MAX_ASN}"),
+        (4_200_000_000, f"asn must be an integer from 0 to {MAX_ASN}"),
+    ],
+)
+def test_asns_the_column_cannot_hold_are_refused_in_hand_built_rows(
+    tmp_path: Path, asn: object, message: str
+) -> None:
     events = [event("ev-00001", 0, "C0001", "login", "login")]
     world = read_world(write_world(tmp_path / "w", [account("C0001")], events))
     row = list(world.event_rows[0])
     row[ENVELOPE.index("asn")] = asn
-    with pytest.raises(StoreError, match="refusing to load"):
+    with pytest.raises(StoreError, match=f"{message}.*refusing to load"):
         _snapshot(dataclasses.replace(world, event_rows=(tuple(row),)))
+    assert not _asn_ok(asn)  # the asn check refuses it too, should the envelope check change
+
+
+def test_the_asn_check_accepts_exactly_the_integer_column() -> None:
+    assert _asn_ok(0)
+    assert _asn_ok(MAX_ASN)
+    assert MAX_ASN == 2**31 - 1
 
 
 SURROGATE, NUL = "\ud800", "a\x00b"  # neither can be stored as PostgreSQL text

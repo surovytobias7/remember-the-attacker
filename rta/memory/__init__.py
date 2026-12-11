@@ -3,10 +3,13 @@
 from rta.memory.errors import (
     BudgetExceeded,
     CassetteMiss,
+    ConnectFailed,
     MekoError,
     MissingDatapack,
     QuotaExhausted,
     RateLimited,
+    ReservationExpired,
+    StorageFailed,
     TransportFailed,
 )
 from rta.memory.factory import open_gateway
@@ -18,6 +21,7 @@ __all__ = [
     "BudgetExceeded",
     "CaseFile",
     "CassetteMiss",
+    "ConnectFailed",
     "Datapacks",
     "FakeMeko",
     "MekoError",
@@ -28,6 +32,8 @@ __all__ = [
     "QuotaLedger",
     "RateLimited",
     "Recall",
+    "ReservationExpired",
+    "StorageFailed",
     "TransportFailed",
     "WriteIndex",
     "open_gateway",
