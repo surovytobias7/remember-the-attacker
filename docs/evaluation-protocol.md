@@ -1,10 +1,10 @@
 # Evaluation protocol
 
-This document fixes how the headline results are computed **before** they exist. It was written
-on 10 Dec 2026 and revised the same day after six independent reviews, before the tuning freeze
-commit and before any reported world has been generated. The version at the tuning freeze commit
-is binding. Every change between the merge of this version and the tuning freeze commit is listed
-under [Changes](#changes) with its date, its reason and whether any arm result (on tuning or
+This document fixes how the headline results are computed **before** they exist. It was written on
+10 Dec 2026 and revised on 10 and 11 Dec 2026 after eight independent reviews, before the tuning
+freeze commit and before any reported world has been generated. The version at the tuning freeze
+commit is binding. Every change between the merge of this version and the tuning freeze commit is
+listed under [Changes](#changes) with its date, its reason and whether any arm result (on tuning or
 development worlds) informed it. Any change after the freeze is listed there too, and the results
 are then reported under both versions.
 
@@ -25,9 +25,9 @@ The decisions were made in this order, and the later ones were informed by devel
    gate **failed**. On the tuning seeds 0-1 the rules caught 8 wave-2 campaigns early and the
    oracle 11, where 12 were needed. On the development seeds 100-119 the lift was met, but the
    per-seed calibration left several worlds over the per-seed budget: 4 of 20 at generator head
-   `85edd16`, 7 of 20 at `6094aa0`. At the current head `f988fac` the gate still fails narrowly:
-   9 → 12 on seeds 0-1, where 13 were needed, and 4 of 20 development worlds over the per-seed
-   budget.
+   `85edd16`, 7 of 20 at `6094aa0`, 4 of 20 at `f988fac`. At the approved head `8e0484e` the
+   gate still fails: 9 → 12 on seeds 0-1, where 13 were needed, with seed 1 over the per-seed
+   budget, and on the development seeds 58 → 106 of 120 (lift met) with 6 of 20 worlds over it.
 3. **This protocol.** The frozen cutoff, wave 2 as the headline, the 1 percentage point
    false-alarm margin, the world as the unit of inference and the 20 reported worlds were chosen
    after seeing step 2 and the oracle pilot below. No arm existed yet, so no arm result informed
@@ -108,18 +108,20 @@ Two lessons from step 2 shaped the design:
   `CLAUDE_CONFIG_DIR` that holds only the login, from a working directory outside the repository
   with no CLAUDE.md or AGENTS.md in it or above it, and with no hooks. The model gets no built-in
   tools (`--tools ""`: no file, shell or web tools), so it cannot read a world's labels or later
-  events from disk. Its only tools are the arm's frozen memory tools, served by one MCP server
-  that calls Meko through the gateway, given with `--strict-mcp-config` and an MCP config that
-  holds only that server (an empty config for arms without memory). Automatic updates and
-  auto-memory are switched off. This configuration is pinned in the tuning freeze commit,
-  together with one expected hash per arm and agent of the effective system prompt and
-  settings, computed with the parts that change per call removed: at least the date and the
-  working directory's path; the freeze commit names them all. Before every run, the
-  configuration directory is restored to the frozen state (the login and the pinned settings
-  only) and the run gets a new empty working directory with a neutral name that encodes no arm,
-  world or seed, so nothing the CLI writes can carry over between runs, arms or worlds. Every run checks the CLI version and
-  the hash at its start and logs both; a mismatch is an infrastructure failure (see
-  [Runs and reruns](#runs-and-reruns)).
+  events from disk. Its only tools are the arm's frozen memory tools, which only search (every write
+  to memory is made by code, see open-loop replay above), served by one MCP server that calls Meko,
+  or FakeMeko in fake mode, through the gateway, given with `--strict-mcp-config` and an MCP config
+  that holds only that server (an empty config for arms without memory). Automatic updates and
+  auto-memory are switched off. This configuration is pinned in the tuning freeze commit, together
+  with one expected hash per arm and agent of the effective system prompt and settings, computed
+  with the parts that change per call or per run removed: at least the date, the working directory's
+  path and the backend values of a run (its run id, datapack ids and the backend's address); the
+  freeze commit names them all. Before every run, the configuration directory is restored to the
+  frozen state (the login and the pinned settings only) and the run gets a new empty working
+  directory with a neutral name that encodes no arm, world or seed, so nothing the CLI writes can
+  carry over between runs, arms or worlds. Every run checks the CLI version and the hash at its
+  start and logs both; a mismatch is an infrastructure failure (see [Runs and
+  reruns](#runs-and-reruns)).
 - **Failed calls and usage limits.** A model or Meko call that fails with a transport error, a
   timeout or a server error (HTTP 5xx) is retried with the same input up to 3 times, with
   increasing waits (for example 10, 60 and 300 seconds). A Meko rate-limit refusal
@@ -468,23 +470,23 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
 ## Pilot on development worlds
 
 To check that the protocol can detect an effect, the oracle from the world check was run under it
-on the development seeds 100-119, with generator `world-v0` at head `f988fac`. These are not
+on the development seeds 100-119, with generator `world-v0` at head `8e0484e`. These are not
 reported worlds, and the oracle is not an arm: it is the rules plus exact knowledge of confirmed
 wave-1 infrastructure, and its baseline is the rules alone (as in B0). The cutoff was fitted at
-5% on the tuning worlds as above, which gave τ = 8 with 11 of 268 benign customers flagged
-(4.1%). The oracle flags exactly the benign customers the rules flag, so both arms have the same
+5% on the tuning worlds as above, which gave τ = 8 with 13 of 268 benign customers flagged
+(4.9%). The oracle flags exactly the benign customers the rules flag, so both arms have the same
 achieved rate.
 
 | Worlds | Wave-2 caught early: rules → oracle | Per-world d_s | Sign-flip p | Cells only oracle : only rules | Achieved FP (both) |
 |---|---|---|---|---|---|
-| 100-104 | 20 → 24 of 30 | 1, 0, 0, 1, 2 | 0.25 | 4 : 0 | 3.4% |
-| 105-109 | 20 → 27 of 30 | 1, 2, 1, 1, 2 | 0.0625 | 7 : 0 | 3.7% (1 world over 5%) |
-| 110-114 | 20 → 27 of 30 | 2, 1, 2, 1, 1 | 0.0625 | 7 : 0 | 3.7% (1 world over 5%) |
-| 115-119 | 20 → 28 of 30 | 1, 1, 2, 2, 2 | 0.0625 | 8 : 0 | 3.7% |
-| 100-119 | 80 → 106 of 120 | 18 of 20 positive, 2 zero | 0.000008 | 26 : 0 | 3.7% (2 worlds over 5%) |
+| 100-104 | 20 → 27 of 30 | 1, 1, 1, 2, 2 | 0.0625 | 7 : 0 | 4.6% (1 world over 5%) |
+| 105-109 | 20 → 27 of 30 | 1, 2, 1, 1, 2 | 0.0625 | 7 : 0 | 4.8% (2 worlds over 5%) |
+| 110-114 | 20 → 27 of 30 | 2, 1, 2, 1, 1 | 0.0625 | 7 : 0 | 5.4% (4 worlds over 5%) |
+| 115-119 | 20 → 28 of 30 | 1, 1, 2, 2, 2 | 0.0625 | 8 : 0 | 3.9% (1 world over 5%) |
+| 100-119 | 80 → 109 of 120 | 20 of 20 positive | 0.000002 | 29 : 0 | 4.7% (8 worlds over 5%) |
 
-Every five-world block stops at the floor of 0.0625 or above, even though the oracle gains in
-almost every world. That is the reason for twenty reported worlds. Over twenty worlds the oracle is
+Every five-world block stops at the floor of 0.0625, even though the oracle gains in every
+world. That is the reason for twenty reported worlds. Over twenty worlds the oracle is
 far past the threshold.
 
 As an illustration of the test's arithmetic for weaker effects over twenty worlds (not a
@@ -496,9 +498,9 @@ prediction of arm C):
 | seven worlds +1, one world −1, the rest 0 | 0.070 |
 | ten worlds +1, three worlds −1, the rest 0 | 0.092 |
 
-Sensitivity to the budget: at 2%, the fitted cutoff (τ = 10, 1 of 268 in tuning) leaves the rules
-catching almost nothing early (rules → oracle: 1 → 94 of 120, 0.4% achieved). At 10% (τ = 7, 20
-of 268), the rules catch 92 of 120 and the oracle 114, at 6.9% achieved, with all 20 worlds over
+Sensitivity to the budget: at 2%, the fitted cutoff (τ = 10, 3 of 268 in tuning) leaves the rules
+catching almost nothing early (rules → oracle: 2 → 100 of 120, 0.4% achieved). At 10% (τ = 7, 24
+of 268), the rules catch 89 of 120 and the oracle 114, at 9.4% achieved, with all 20 worlds over
 5%. The 5% budget sits between these extremes, where memory has room to show an effect in either
 direction.
 
@@ -556,10 +558,18 @@ direction.
   counted per backend, and a repeat replaces the failed run. The result table gains a row for a
   significant negative lift. No arm result informed this revision.
 - **10 Dec 2026, revision after the sixth review (before any reported world existed).** The CLI
-  configuration is enforced, not only logged: auto-update and auto-memory are off, the model has
-  no built-in tools and only the arm's memory-tool server, the configuration directory is
-  restored and the working directory is new (with a neutral name) before every run, and a CLI
-  version or configuration hash (one per arm and agent) that differs from the frozen one is an
-  infrastructure failure. Meko rate-limit refusals follow the gateway's frozen retry rule. Pauses are described
-  as changing timing only, and are reported per arm. Degraded mode is described per gateway. No
-  arm result informed this revision.
+  configuration is enforced, not only logged: auto-update and auto-memory are off, the model has no
+  built-in tools and only the arm's memory-tool server, the configuration directory is restored and
+  the working directory is new (with a neutral name) before every run, and a CLI version or
+  configuration hash (one per arm and agent) that differs from the frozen one is an infrastructure
+  failure. Meko rate-limit refusals follow the gateway's frozen retry rule. Pauses are described as
+  changing timing only, and are reported per arm. Degraded mode is described per gateway. No arm
+  result informed this revision.
+
+- **11 Dec 2026, revision after the seventh and eighth reviews (before any reported world
+  existed).** The model gets no built-in tools (`--tools ""`) and an MCP configuration that holds
+  only the arm's memory-tool server; its memory tools only search, and every write to memory is
+  made by code. The expected configuration hash is one per arm and agent, with the date, the
+  working directory's path and a run's backend values (run id, datapack ids, backend address)
+  removed. The pilot was recomputed on generator head `8e0484e`, the head of the world
+  generator's approved pull request. No arm result informed this revision.
