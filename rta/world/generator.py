@@ -826,8 +826,8 @@ def build_lookalikes(b: Builder, episodes: list[Episode]) -> None:
 # landlord. Each takes customers of its own, chosen after the single-customer episodes from its
 # own random streams, so the random draws (times, amounts, choices) of those episodes and of the
 # routine traffic built before them stay as they were. Ids come from one shared stream, so later
-# ids can change, and later passes over all payments (_larger_sums, _new_device_payees) walk the
-# episodes' payments too, so they can redraw a few routine amounts (three on seed 0).
+# ids can change, and _larger_sums walks every payment, the episodes' too, so it can redraw a few
+# routine amounts built after them (three on seed 0).
 
 # Look-alike episodes that span several customers, and how many each takes.
 SHARED_LOOKALIKES = SHARED_LOOKALIKE_SIZES

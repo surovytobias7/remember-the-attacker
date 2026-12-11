@@ -93,9 +93,9 @@ generates worlds at that bound).
   three episodes of each kind, two customers each, chosen after the single-customer episodes from
   random streams of their own. Those episodes and the routine traffic built before them keep
   their random draws (times, amounts, choices). Ids come from one shared stream, so later ids can
-  change; later passes over all payments (larger sums, payees on new devices) also walk the
-  episodes' payments, so they can redraw a few routine amounts (three on seed 0); and whom the
-  attackers pick changes, since they avoid these customers too:
+  change; the pass that makes some payments larger walks every payment, the episodes' too, so it
+  can redraw a few routine amounts built after them (three on seed 0); and whom the attackers
+  pick changes, since they avoid these customers too:
   - `relative_calls`: a relative who is not a customer calls support for two parents (elderly
     customers first, in one country), days apart, from one number: a second-factor reset or a
     lost phone, with what follows (a new phone enrolled, a login on it, sometimes someone new
