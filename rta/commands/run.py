@@ -21,7 +21,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         help="rules (default, no cost) or model (Claude Opus through the local Claude Code CLI)",
     )  # fmt: skip
     run.add_argument(
-        "--cutoff", type=_cutoff, default=None, help="score at which to hold or block (default 70)"
+        "--cutoff", type=_cutoff, default=None, help="score at which to hold or block (default 72)"
     )
     run.add_argument(
         "--fit",
