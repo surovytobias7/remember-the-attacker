@@ -11,9 +11,11 @@ uv run rta run --seed 0 --memory signals    # arm B's shape: shared channel sign
 uv run rta run --seed 0 --memory patterns   # arm C's shape: signals plus confirmed patterns (default)
 uv run rta run --seed 0 --agents model      # channel agents through the local Claude Code CLI
 uv run rta run --memory off --fit           # both tuning worlds, then the pooled 5% cutoff
+uv run rta pilot                            # arms off and patterns on development worlds 100-119
 ```
 
-Only the tuning seeds 0 and 1 are accepted. Memory runs on FakeMeko only for now: the command
+`rta run` accepts the tuning seeds 0 and 1; the pilot also runs the development seeds 100-119.
+No run accepts the reported seeds 2-21, which must not exist before the tuning freeze. Memory runs on FakeMeko only for now: the command
 refuses any other `RTA_MEKO_MODE`, so it never spends Meko quota. Output goes to
 `data/generated/runs/seed-<n>-memory-<mode>-<agents>/` (ignored by git): the generated world,
 `decisions.jsonl`, `trace.jsonl` and `summary.json`.
@@ -134,6 +136,35 @@ mode is fitted separately; all three get 72.
   the tuning freeze; the reported worlds do not exist yet. Twelve wave-2 campaigns are a small
   sample. These are not results.
 
+## Pilot on the development worlds (rules agents, FakeMeko)
+
+`rta pilot` (`pilot.py`) runs the protocol's primary comparison on the development worlds
+100-119: it fits each arm's cutoff on the two tuning worlds as above, runs both arms on every
+development world at its own cutoff, and reports the primary endpoint's numbers: per world the
+wave-2 campaigns each arm catches before completion and d_s = k_s(C) − k_s(A), the exact
+two-sided sign-flip p-value over worlds (counted by convolution over the 2^N sign assignments),
+the four campaign cells and the false-alarm guard (arm C's pooled benign rate at most 1
+percentage point above arm A's). It writes `pilot.json` next to the runs (default
+`data/generated/pilot/`). Rules agents only: model agents over 22 worlds and two arms would take
+days of CLI calls.
+
+Off against patterns, both at the fitted cutoff 72:
+
+| | Wave 2 caught before completion | Pooled benign false positives | Worlds over 5% |
+|---|---|---|---|
+| off (A) | 80 of 120 | 93 of 2,680 (3.5%) | 1 |
+| patterns (C) | **102 of 120** | 98 of 2,680 (3.7%) | 2 |
+
+- Per world d_s: 1, 1, 0, 1, 1, 1, 0, 1, 2, 1, 2, 1, 2, 1, 2, 2, 1, 1, 1, 0 (seeds 100-119):
+  17 positive, 3 zero, none negative. Sign-flip p = 0.000015 (2 of 2^17 assignments of the
+  nonzero differences are as extreme). The lift is 18.3 percentage points.
+- Cells: both 80, only patterns 22, only off 0, neither 18. Memory never lost a campaign that
+  the arm without it caught.
+- The guard passes: 0.2 percentage points more benign false positives.
+- The tuning-world result (7 → 10 of 12) holds on twenty worlds the weights were not set on.
+  These are still development worlds, run by rules agents on FakeMeko before the tuning freeze,
+  so this is a pilot, not a result. Nothing was changed because of it.
+
 ## What this slice does not do yet
 
 - **A cutoff for the model agents.** The model's risk is its own 0-100 judgement; the cutoff of
@@ -146,8 +177,8 @@ mode is fitted separately; all three get 72.
   with a signal in their channel), about 78 minutes at the 9 s per call measured in research.
 - **The memory tools of the protocol.** The model gets no memory tools; recall is done by code
   and passed in as verified patterns.
-- **The evaluation harness.** The pooled τ fit (`--fit`) covers the rules agents only; no arm
-  B0 or D, no H2-H6.
+- **The evaluation harness.** The pooled τ fit (`--fit`) and the pilot cover the rules agents and
+  FakeMeko only; no arm B0 or D, no H2-H6, no live runs, no frozen tuning.
 - **Signals mode influence.** Recalled signals never change a score; arm B's use of them is open.
 - **Event store.** Exact lookups are in process, not SQL against `rta/store`.
 - **Revocation, case files and token tracking** through the gateway are not used.
