@@ -7,8 +7,8 @@ at a real network. Every number is a design choice in [`rta/world/world.toml`](.
 not a measured fact. The design follows the research spec in
 [`ato_fraud_domain.md`](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/ato_fraud_domain.md), section 7.
 
-About 12% of events belong to attacks (472 of 4,104 on seeds 0-1, 4,788 of 40,274 on the
-development seeds 100-119; 11.2-12.5% per seed). Sift measured 0.39% for fintech in 2025, so the
+About 12% of events belong to attacks (472 of 4,104 on seeds 0-1, 4,788 of 40,255 on the
+development seeds 100-119; 11.2-12.6% per seed). Sift measured 0.39% for fintech in 2025, so the
 world has far more attacks than a real bank; that is on purpose, so there is something to measure.
 
 ## Files
@@ -230,9 +230,9 @@ generates worlds at that bound).
     facts). Now none is empty, and the review's two bands hold 37 and 35 genuine transfers. Since
     cash-outs and genuine payments to someone new share one sampler (see above), a band can only
     be empty by chance, when a join has too few genuine transfers: pooled, instant transfers of
-    €900-4,899.99 from a device and to a payee both missing on day 0 are now 432 genuine against
-    618 attack on accounts with SMS codes, 404 against 421 with push, 395 against 307 with the
-    password alone and 177 against 84 with a passkey (59, 70, 47 and 5 genuine on the reviewed
+    €900-4,899.99 from a device and to a payee both missing on day 0 are now 431 genuine against
+    618 attack on accounts with SMS codes, 402 against 421 with push, 395 against 307 with the
+    password alone and 175 against 84 with a passkey (59, 70, 47 and 5 genuine on the reviewed
     commit). The emptiest band still holds 3 genuine transfers, and bands of €100 shifted by €25
     or €50 have none empty either. A test (`test_the_narrow_band_check_finds_a_band_without_genuine_transfers`)
     checks that the check reports a band genuine transfers avoid.
@@ -274,9 +274,9 @@ generates worlds at that bound).
     night from a browser with five or more prompts and a round-trip of 21-23 ms, though round-trip
     times are drawn alike for both). A dedicated test
     (`test_reviewed_large_instant_transfers_occur_in_genuine_traffic`) keeps the twelfth review's
-    two joins: pooled over seeds 0-1 and 100-159 they now hold 255 genuine (and 276 attack) and 51
+    two joins: pooled over seeds 0-1 and 100-159 they now hold 253 genuine (and 276 attack) and 51
     genuine (and 35 attack) instant transfers. Large transfers are no longer rare in genuine
-    traffic: transfers of €2,000 or more are 132 genuine and 35 attack on seeds 0-1, 1,329 and 336
+    traffic: transfers of €2,000 or more are 132 genuine and 35 attack on seeds 0-1, 1,325 and 336
     on seeds 100-119.
   There are two exceptions:
   - the stuffing bots' client (HeadlessChrome on Linux) and whatever only their events have: real
@@ -397,11 +397,12 @@ what a detector achieves.
   raises the threshold on seed 1 and on 16 of the seeds 100-119, never lowers it, and the rules
   then catch 8 instead of 9 wave-2 campaigns early on seeds 0-1 and 17 instead of 58 on seeds
   100-119 (the oracle 12 and 102 instead of 12 and 106), with fewer false positives (4.9% and
-  1.6% of the cohort). The retrospective calibration is thus the stricter one for the lift:
+  1.5% of the cohort). The retrospective calibration is thus the stricter one for the lift:
   with the confirmation-only one, the oracle would clear it on both seed sets (8 → 12 with 12
-  needed, 17 → 102 with 24 needed). The gate would still fail on both, since seed 1 (8 false
-  positives) and seed 100 (7) would be over budget; at the twelfth review's changes both seed sets
-  passed it this way. The gate keeps the retrospective calibration, and the results below use it.
+  needed, 17 → 102 with 24 needed). The gate would still fail on seeds 0-1, since seed 1
+  (8 false positives) would be over budget, but it would pass on seeds 100-119, where every seed
+  stays within the budget; at the twelfth review's changes both seed sets passed it this way. The
+  gate keeps the retrospective calibration, and the results below use it.
 - **Gate**: the oracle must catch at least 40% more wave-2 campaigns before completion (at least
   one more), and on every seed *both* arms must stay within the budget over the whole 30 days.
   An oracle that buys catches with false alarms fails.
@@ -418,7 +419,7 @@ sixteenth review's change (a resumed session keeps an updated fingerprint for it
 resumes): at 5% the days before wave 2 now give seed 0 a threshold of 8 instead of 7, so the
 rules catch 9 instead of 10 wave-2 campaigns early on seeds 0-1 and flag 19 instead of 26 genuine
 customers there; on the development seeds the rules still catch 58 and the oracle 106, the share
-stays at 3.8%, and 7 seeds still exceed the budget.
+stays at 3.8%, and 6 seeds instead of 7 exceed the budget.
 
 | Calibration budget | Seeds 0-1 (12 campaigns): rules → oracle | actual FP | Seeds 100-119 (120 campaigns): rules → oracle | actual FP |
 |---|---|---|---|---|
@@ -449,9 +450,9 @@ At the default budget of 5% **the gate fails on both seed sets**:
    campaigns is a small sample: earlier versions of this world passed or failed this set by one
    campaign either way.
 2. **Seeds 100-119: over budget on some seeds.** The lift is there (58 → 106, 82 needed), but
-   the threshold the days before wave 2 give does not hold the budget on every seed: 7 of the 20
-   seeds have more than the 6 false positives allowed (100, 110, 114 and 119 have 7, 109 and 111
-   have 8, 117 has 9). Pooled, the rules flag 3.8% of the benign cohort.
+   the threshold the days before wave 2 give does not hold the budget on every seed: 6 of the 20
+   seeds have more than the 6 false positives allowed (110, 114 and 119 have 7, 109 and 111 have
+   8, 117 has 9). Pooled, the rules flag 3.8% of the benign cohort.
 
 The oracle never adds a false positive: both arms flag the same benign customers. It can only
 help with campaigns that reuse infrastructure of a wave-1 campaign the analyst confirmed. The

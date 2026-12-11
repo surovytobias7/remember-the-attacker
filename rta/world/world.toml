@@ -4,7 +4,7 @@
 # (docs/research/research_notes/Meko výskum Remember the Attacker/ato_fraud_domain.md, section 7):
 # a fictional EU neobank, 150 customers, four channels, 30 days and about 2,000 events per seed
 # (1,919-2,113 on seeds 0-1 and 100-119). The attack share (about 12% of events: 472 of 4,104 on
-# seeds 0-1, 4,788 of 40,274 on seeds 100-119, 11.2-12.5% per seed) is far above real rates (Sift
+# seeds 0-1, 4,788 of 40,255 on seeds 100-119, 11.2-12.6% per seed) is far above real rates (Sift
 # reports 0.39% for fintech in 2025) so that there is something to measure; the README must say so.
 #
 # Changing any value changes every generated world, so the golden hashes in

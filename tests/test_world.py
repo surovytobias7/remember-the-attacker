@@ -709,14 +709,14 @@ def test_no_attack_during_the_warm_up(seed: int) -> None:
 # 100, 101, 103: development seeds where a salary burst once paid a payee added later.
 @pytest.mark.parametrize("seed", [*SEEDS, 100, 101, 103])
 def test_events_follow_their_causes(seed: int) -> None:
-    """A session is opened by a login before anything else uses it, and money goes to a new payee
-    only after that payee was added."""
+    """A session is opened by a fresh login before anything else uses it (a cookie resume does not
+    open one: nineteenth review), and money goes to a new payee only after that payee was added."""
     w = world(seed)
     opened: set[str] = set()
     payees = {a["account_id"]: set(a["payees"]) for a in w.accounts}
     for event in w.events:
         p, session = event["payload"], event["session_id"]
-        if event["channel"] == "login":
+        if event["channel"] == "login" and p["auth_method"] != "session_cookie":
             if p["result"] == "success":
                 opened.add(session)
         elif session is not None:
@@ -1397,14 +1397,20 @@ def test_nothing_genuine_happens_on_a_lost_phone(seed: int) -> None:
     labels = {label["event_id"]: label for label in w.labels}
     phones = {a["account_id"]: a["known_devices"][0] for a in w.accounts}
     lost: dict[str, str] = {}
+    opened_on: dict[str, str] = {}  # the fingerprint each genuine session was opened on
     for e in w.events:
         label = labels[e["event_id"]]
         if label["is_attack"]:
             continue
+        if e["session_id"] is not None and e["device_fp"] is not None:
+            opened_on.setdefault(e["session_id"], e["device_fp"])
         if e["event_type"] == "support_contact" and label["benign_lookalike_type"] == "new_phone":
             lost.setdefault(e["account_id"], e["ts"])
-        elif e["account_id"] in lost and e["device_fp"] == phones[e["account_id"]]:
-            raise AssertionError(e["event_id"])
+        elif e["account_id"] in lost:
+            # Neither on the phone itself nor in a session it opened, whatever an update did to
+            # the fingerprint of a resume (nineteenth review: seed 100's C0125).
+            fps = {e["device_fp"], opened_on.get(e["session_id"])}
+            assert phones[e["account_id"]] not in fps, e["event_id"]
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -1502,6 +1508,7 @@ def test_world_invariants_hold_on_many_seeds(seed: int) -> None:
         test_a_password_reset_ends_older_sessions(seed)
         test_every_payment_goes_to_a_payee_the_account_has(seed)
         test_nothing_genuine_happens_on_a_lost_phone(seed)
+        test_events_follow_their_causes(seed)
         test_genuine_calls_never_come_from_a_replaced_number(seed)
         test_an_updated_fingerprint_lasts_for_the_rest_of_the_session(seed)
         test_no_transfer_exceeds_the_limit_last_set(seed)

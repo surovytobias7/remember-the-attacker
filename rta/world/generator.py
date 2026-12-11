@@ -1727,14 +1727,22 @@ def _carry_updates(resumed: list[Session], updates: list[tuple[Draft, bool]]) ->
 def _forget_lost_phones(b: Builder) -> None:
     """Routine traffic is built before the look-alike episodes, so a customer could still log in,
     or pay, from a phone they have reported lost (eighteenth review: seed 338's C0045 logged in
-    from it minutes after the call). From the call on, nothing genuine happens on that phone."""
+    from it minutes after the call). From the call on, nothing genuine happens on that phone: not
+    in a session it opened, whatever fingerprint a resume of that session carries after an app
+    update (nineteenth review: seed 100's C0125), and not on the phone itself."""
     lost = {(account, fp): called for account, fp, called in b.lost_phones}
+    opened_on: dict[str, str] = {}
+    for d in sorted(b.drafts, key=lambda d: (d.t, d.tiebreak)):
+        if not d.is_attack and d.session_id is not None and d.device is not None:
+            opened_on.setdefault(d.session_id, d.device.fp)
 
     def on_lost_phone(d: Draft) -> bool:
-        if d.is_attack or d.device is None:
+        if d.is_attack:
             return False
-        called = lost.get((d.account_id, d.device.fp))
-        return called is not None and d.t >= called
+        fps = {d.device.fp} if d.device is not None else set()
+        if d.session_id in opened_on:
+            fps.add(opened_on[d.session_id])
+        return any(d.t >= lost.get((d.account_id, fp), b.end + 1) for fp in fps)
 
     b.drafts = [d for d in b.drafts if not on_lost_phone(d)]
 
