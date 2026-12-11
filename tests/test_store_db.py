@@ -23,7 +23,7 @@ import psycopg
 import pytest
 from psycopg import sql
 
-from rta import cli
+from rta import commands
 from rta.cli import main
 from rta.config import Settings
 from rta.store import (
@@ -79,7 +79,7 @@ def _settings(schema: str) -> Settings:
 
 def _use_in_cli(monkeypatch: pytest.MonkeyPatch, schema: str) -> None:
     # The command line reads the same explicit settings instead of the developer's files.
-    monkeypatch.setattr(cli, "load_settings", lambda: _settings(schema))
+    monkeypatch.setattr(commands, "load_settings", lambda: _settings(schema))
 
 
 def _drop_schema(settings: Settings) -> None:
