@@ -7,7 +7,7 @@ at a real network. Every number is a design choice in [`rta/world/world.toml`](.
 not a measured fact. The design follows the research spec in
 [`ato_fraud_domain.md`](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/ato_fraud_domain.md), section 7.
 
-About 12% of events belong to attacks (472 of 4,127 on seeds 0-1, 4,788 of 40,450 on the
+About 12% of events belong to attacks (472 of 4,110 on seeds 0-1, 4,788 of 40,502 on the
 development seeds 100-119; 11.2-12.5% per seed). Sift measured 0.39% for fintech in 2025, so the
 world has far more attacks than a real bank; that is on purpose, so there is something to measure.
 
@@ -70,21 +70,20 @@ generates worlds at that bound).
   one ordinary login in the days before, and a victim whose phone number or password the
   attacker changed is locked out step by step (see below).
 - After a SIM swap the SMS codes go to the attacker, so the victim's SMS logins fail (a
-  password-only login on a trusted device, or a push approval, still works). After support
-  enrols the attacker's push app (A5), every login of the victim that needs a second factor asks
-  for a push on the attacker's phone and fails (a password-only login on a trusted device still
-  works). After a password
-  reset the old password fails for every fresh login and the victim's older sessions end, with
-  what would have happened in them. After the first failure the victim calls support
-  (from their own number, which is no longer the registered one). The call opens a fraud case,
-  and the bank freezes online banking once its fraud team acts: after the call and after the
-  attacker's last step (`online_banking_frozen_at` in `campaigns.json`; null when the call or
-  the freeze would fall after the world's end). From then on no session activity follows on the
-  account, the attacker's included, while card purchases go on.
+  password-only login on a trusted device, or a push approval, still works). After support enrols
+  the attacker's push app (A5), every login of the victim that needs a second factor asks for a push
+  on the attacker's phone and fails (a password-only login on a trusted device still works). After a
+  password reset the old password fails for every fresh login and the victim's older sessions end,
+  with what would have happened in them. After the first failure the victim calls support (from
+  their own number, which is no longer the registered one if the attacker changed it). The call
+  opens a fraud case, and the bank freezes online banking once its fraud team acts: after the call
+  and after the attacker's last step (`online_banking_frozen_at` in `campaigns.json`; null when the
+  call or the freeze would fall after the world's end). From then on no session activity follows on
+  the account, the attacker's included, while card purchases go on.
 - Family members share a laptop, colleagues share an office NAT address, some customers use
   VPNs or run their own VPN on a rented server, and some raise their transfer limit.
 - Genuine customers add new payees in ordinary sessions and usually pay them straight away. With
-  the look-alike episodes, seeds 0 and 1 have 102 and 87 genuine new payees against 16 attack
+  the look-alike episodes, seeds 0 and 1 have 98 and 83 genuine new payees against 16 attack
   payees each. Some recipients are shared: six (a letting agency, a school, a sports club, a
   utility) are paid by many customers, so a payee that another account added earlier is not
   attack infrastructure by itself. Some pay a new payee in two parts within the hour (a deposit, then the rest).
@@ -215,7 +214,7 @@ generates worlds at that bound).
     of three holds far fewer genuine events than a transaction type: at the twelfth review's
     changes, pooled, a window of a factor 1.41 still left 4 combinations (two stolen-cookie
     cash-outs in sessions on Edge, of which the 62 worlds had 14 genuine instant transfers) and one
-    of 1.19 left 18 (now 0 and 4). On the commit the twelfth review checked, the windows find no
+    of 1.19 left 18 (now 1 and 5). On the commit the twelfth review checked, the windows find no
     pair and 2 triples (one stolen-cookie cash-out on Edge); fixed bands a factor 2 wide find 19
     pairs and 27 triples there. Both are clean after the changes above.
   - Narrow bands of transfer amounts (thirteenth review: instant transfers of €2,900-2,999.99 and
@@ -228,18 +227,18 @@ generates worlds at that bound).
     Every band with five or more attack transfers must also hold a genuine one; 648 bands have
     that many, the review's two among them. On the commit the review checked, 73 of them have no
     genuine transfer (404 attack transfers in 368 campaigns, all instant; 36 bands with all three
-    facts). Now none is empty, and the review's two bands hold 29 and 36 genuine transfers. Since
+    facts). Now none is empty, and the review's two bands hold 37 and 35 genuine transfers. Since
     cash-outs and genuine payments to someone new share one sampler (see above), a band can only
     be empty by chance, when a join has too few genuine transfers: pooled, instant transfers of
-    €900-4,899.99 from a device and to a payee both missing on day 0 are now 419 genuine against
-    618 attack on accounts with SMS codes, 372 against 421 with push, 356 against 307 with the
-    password alone and 166 against 84 with a passkey (59, 70, 47 and 5 genuine on the reviewed
+    €900-4,899.99 from a device and to a payee both missing on day 0 are now 432 genuine against
+    618 attack on accounts with SMS codes, 404 against 421 with push, 395 against 307 with the
+    password alone and 177 against 84 with a passkey (59, 70, 47 and 5 genuine on the reviewed
     commit). The emptiest band still holds 3 genuine transfers, and bands of €100 shifted by €25
     or €50 have none empty either. A test (`test_the_narrow_band_check_finds_a_band_without_genuine_transfers`)
     checks that the check reports a band genuine transfers avoid.
   - Not covered: triples on seeds 0-1 alone, combinations of four or more attributes other than
     the listed joins, and frequency (a shape genuine traffic has once and attacks have a hundred
-    times passes). On seeds 0-1 alone 132 triples are attack-only (46 attack events; 285 and 81 at
+    times passes). On seeds 0-1 alone 116 triples are attack-only (47 attack events; 285 and 81 at
     the twelfth review's changes). They combine values that two worlds of 150 customers rarely draw
     together on genuine events: push bombing at night from Chrome on Windows, a stolen-cookie
     replay from Safari, a stuffing takeover at night on an account without a second factor, or a
@@ -256,26 +255,28 @@ generates worlds at that bound).
     wide now leave none; at the twelfth review's changes one, instant transfers of €2,048-2,253
     with 3 attack events), exact values (round sums; a transfer equal to the limit occurs on both
     sides), how values spread within a band, and how often they occur. The narrow bands of
-    transfers do not cover bands narrower than €100 (with bands of €50, one band of 8 push
-    cash-outs has no genuine transfer) or other attributes joined with a band: with whether the
-    device was seen by then (a `new_device_seen` event before the transfer) added to the three
-    facts, two bands are still attack-only, an instant transfer of €2,600-2,699.99 on an account
-    without a second factor (9 attack events) and one of €3,900-3,999.99 with push (7). Credential
-    stuffing registers its device before cashing out, and genuine password-only customers rarely
-    set up a device during the month. The twelfth review's two joins are finer than the windows:
+    transfers do not cover bands narrower than €100 (with bands of €50, two bands of cash-outs
+    have no genuine transfer: instant transfers of €2,550-2,599.99 with SMS codes, 5 attack
+    events, and of €2,750-2,799.99 with push, 7) or other attributes joined with a band. With
+    whether the device was seen by then (a `new_device_seen` event before the transfer) added to
+    the three facts, no band is attack-only now; on the commit the sixteenth review checked, two
+    were, an instant transfer of €2,600-2,699.99 on an account without a second factor (9 attack
+    events) and one of €3,900-3,999.99 with push (7). Credential stuffing registers its device
+    before cashing out, and genuine password-only customers rarely set up a device during the
+    month. The twelfth review's two joins are finer than the windows:
     on its commit, genuine instant transfers from a device and to a payee both missing on day 0
     jumped from €3,905 to €4,933 (a factor 1.26), and those from accounts without a second factor
     from €4,389 to €4,904; a window of a factor 2 spans both gaps. With fixed bands about 9% wide
     and no window, the review's resolution, the triple check finds 853 attack-only combinations on
     that commit (146 of them shared by ten or more attack events), 428 at the twelfth review's
-    changes (9 shared by ten or more) and 124 now (2). Most are a few attack events in a narrow band
+    changes (9 shared by ten or more) and 112 now (2). Most are a few attack events in a narrow band
     of a rare join that genuine traffic of this size misses by chance (11 push-bombing logins at
     night from a browser with five or more prompts and a round-trip of 21-23 ms, though round-trip
     times are drawn alike for both). A dedicated test
     (`test_reviewed_large_instant_transfers_occur_in_genuine_traffic`) keeps the twelfth review's
-    two joins: pooled over seeds 0-1 and 100-159 they now hold 235 genuine (and 276 attack) and 44
+    two joins: pooled over seeds 0-1 and 100-159 they now hold 255 genuine (and 276 attack) and 51
     genuine (and 35 attack) instant transfers. Large transfers are no longer rare in genuine
-    traffic: transfers of €2,000 or more are 145 genuine and 35 attack on seeds 0-1, 1,310 and 336
+    traffic: transfers of €2,000 or more are 132 genuine and 35 attack on seeds 0-1, 1,332 and 336
     on seeds 100-119.
   There are two exceptions:
   - the stuffing bots' client (HeadlessChrome on Linux) and whatever only their events have: real
@@ -315,6 +316,10 @@ generates worlds at that bound).
     hour on one account (eleventh review: 2 attack and 0 genuine on seeds 0-1, 60 and 0 on seeds
     100-159). This is the reordered phishing-proxy takeover (A2-reordered in wave 3), which tests
     the payee with a small sum and changes the email before cashing out.
+  - one caller number on support calls about different accounts (sixteenth review: on seeds 0-1
+    every caller number heard about more than one account belongs to an attacker). An attacker's
+    phone calls about each victim, and the oracle knows confirmed campaigns' caller numbers; this
+    cross-account link is the kind of signal shared memory is meant to find.
 - Every world also keeps these rules, checked on seeds 0-1 and, by `pytest -m sweep` (in CI too),
   on the 300 development seeds 100-399: every campaign finds a victim; a genuine fresh login uses
   the account's current second factor, or the password alone on a device the bank already
@@ -388,10 +393,10 @@ what a detector achieves.
   count the flags on the two unconfirmed victims of each seed as false alarms, so it would set the
   same threshold or a higher one, and the rules would catch fewer campaigns early or as many.
   Measured at the default 5% budget (with what the analyst has confirmed when wave 2 starts), it
-  raises the threshold on both seeds 0-1 and on 16 of the seeds 100-119, never lowers it, and the
-  rules then catch 8 instead of 10 wave-2 campaigns early on seeds 0-1 and 17 instead of 58 on
-  seeds 100-119 (the oracle 12 and 102 instead of 12 and 106), with fewer false positives (5.2%
-  and 1.5% of the cohort). The retrospective calibration is thus the stricter one for the lift:
+  raises the threshold on seed 1 and on 16 of the seeds 100-119, never lowers it, and the rules
+  then catch 8 instead of 9 wave-2 campaigns early on seeds 0-1 and 17 instead of 58 on seeds
+  100-119 (the oracle 12 and 102 instead of 12 and 106), with fewer false positives (4.9% and
+  1.6% of the cohort). The retrospective calibration is thus the stricter one for the lift:
   with the confirmation-only one, the oracle would clear it on both seed sets (8 → 12 with 12
   needed, 17 → 102 with 24 needed). The gate would still fail on both, since seed 1 (8 false
   positives) and seed 100 (7) would be over budget; at the twelfth review's changes both seed sets
@@ -407,39 +412,45 @@ changes: genuine customers now pay someone new cash-out-sized sums from phones a
 did not know on day 0 far more often, as cash-outs do, so at 5% the rules catch fewer wave-2
 campaigns early on the development seeds (58 instead of 63) and flag more genuine customers on
 seeds 0-1 (26 instead of 22; on the development seeds the share stays at 3.8%, but 7 seeds
-instead of 4 exceed the budget); the oracle's counts moved by at most one.
+instead of 4 exceed the budget); the oracle's counts moved by at most one. Rerun again after the
+sixteenth review's change (a resumed session keeps an updated fingerprint for its later
+resumes): at 5% the days before wave 2 now give seed 0 a threshold of 8 instead of 7, so the
+rules catch 9 instead of 10 wave-2 campaigns early on seeds 0-1 and flag 19 instead of 26 genuine
+customers there; on the development seeds the rules still catch 58 and the oracle 106, the share
+moves from 3.8% to 3.9%, and 8 seeds instead of 7 exceed the budget.
 
 | Calibration budget | Seeds 0-1 (12 campaigns): rules → oracle | actual FP | Seeds 100-119 (120 campaigns): rules → oracle | actual FP |
 |---|---|---|---|---|
-| 1% | 8 → 12 | 5.2% | 6 → 100 | 0.7% |
-| 2% | 8 → 12 | 5.2% | 38 → 105 | 2.6% |
-| 4% | 10 → 12 | 9.7% | 58 → 106 | 3.8% |
-| 5% (default) | 10 → 12 | 9.7% | 58 → 106 | 3.8% |
-| 6% | 10 → 12 | 9.7% | 75 → 109 | 5.6% |
-| 8% | 10 → 12 | 9.7% | 82 → 110 | 6.9% |
-| 10% | 10 → 12 | 9.7% | 87 → 112 | 8.5% |
+| 1% | 4 → 11 | 4.1% | 6 → 100 | 0.7% |
+| 2% | 8 → 12 | 4.9% | 38 → 105 | 2.6% |
+| 4% | 9 → 12 | 7.1% | 58 → 106 | 3.9% |
+| 5% (default) | 9 → 12 | 7.1% | 58 → 106 | 3.9% |
+| 6% | 10 → 12 | 9.0% | 74 → 108 | 5.3% |
+| 8% | 10 → 12 | 9.0% | 84 → 111 | 6.6% |
+| 10% | 10 → 12 | 9.0% | 87 → 112 | 7.8% |
 
 At the default budget of 5% **the gate fails on both seed sets**:
 
-1. **Seeds 0-1: the lift is short and both seeds are over budget.** The rules catch 10 wave-2
-   campaigns early and the oracle all 12; a 40% lift needs 14, more than there are. Seed 0 has 12
-   false positives and seed 1 has 14 where 6 are allowed. Even the strictest calibration leaves
-   5.2% actual false positives here: the days before wave 2 have too few false alarms to set the
-   threshold for the month. Most of the month's false positives are look-alike episodes the rules
-   are meant to find hard. Of the 26 (22 at the twelfth review, 20 at the eleventh, 14 at the
-   ninth), eleven are lost phones and help-desk resets (a call, often from another number, then a
-   new device), three self-hosted VPN laptops and three fingerprint updates followed by a new payee
-   and a higher limit; the tenth review's look-alikes add a long push retry and two routine
-   sessions resumed on an updated browser, the twelfth review's changes add, on each seed, the
-   password-only customer who pays someone new a larger sum minutes after setting up a new laptop,
-   and the thirteenth review's add four customers who pay someone new cash-out-sized sums from a
-   device the bank did not know on day 0: three travellers who do so within two days of a login
-   abroad, and one who does so the day after a long push retry. Twelve campaigns is a small
-   sample: earlier versions of this world passed or failed this set by one campaign either way.
+1. **Seeds 0-1: the lift is short and seed 1 is over budget.** The rules catch 9 wave-2
+   campaigns early and the oracle all 12; a 40% lift needs 13, more than there are. Seed 0 has 5
+   false positives, within the 6 allowed, and seed 1 has 14. Even the strictest calibration
+   leaves 4.1% actual false positives here, 8 on seed 1: the days before wave 2 have too few false
+   alarms to set the threshold for the month. Most of the month's false positives are look-alike
+   episodes the rules are meant to find hard. Of the 19 (26 at the thirteenth review, 22 at the
+   twelfth, 20 at the eleventh, 14 at the ninth), nine are lost phones and help-desk resets (a
+   call, often from another number, then a new device), three self-hosted VPN laptops and one a
+   fingerprint update followed by a new payee and a higher limit; the tenth review's look-alikes
+   add a long push retry and two routine sessions resumed on an updated browser, the twelfth
+   review's changes add seed 1's password-only customer who pays someone new a larger sum minutes
+   after setting up a new laptop, and the thirteenth review's add two travellers who pay someone
+   new cash-out-sized sums from a device the bank did not know on day 0 within two days of a login
+   abroad. Seven of seed 0's twelve at the thirteenth review are no longer flagged. Twelve
+   campaigns is a small sample: earlier versions of this world passed or failed this set by one
+   campaign either way.
 2. **Seeds 100-119: over budget on some seeds.** The lift is there (58 → 106, 82 needed), but
-   the threshold the days before wave 2 give does not hold the budget on every seed: 7 of the 20
-   seeds have more than the 6 false positives allowed (100, 110, 111, 114 and 119 have 7, 107 and
-   109 have 8). Pooled, the rules flag 3.8% of the benign cohort.
+   the threshold the days before wave 2 give does not hold the budget on every seed: 8 of the 20
+   seeds have more than the 6 false positives allowed (100, 107, 110, 114 and 119 have 7, 109 and
+   111 have 8, 117 has 9). Pooled, the rules flag 3.9% of the benign cohort.
 
 The oracle never adds a false positive: both arms flag the same benign customers. It can only
 help with campaigns that reuse infrastructure of a wave-1 campaign the analyst confirmed. The
@@ -450,19 +461,19 @@ such collisions (a mule account that also receives genuine payments, a shared VP
 the real arms' false positives from memory have to be measured, not assumed to be zero.
 
 What the numbers do show: at a strict setting the oracle catches most wave-2 campaigns early
-while the rules catch few (6 → 100 on seeds 100-119 at 0.7% actual false positives; seeds 0-1
-have no such strict setting, see above). To catch at least as many wave-2 campaigns early as the
-oracle does at 5%, the rules need an 18% calibration budget on the development seeds (111 against
-106, at 17.9% actual false positives against 3.8%); on seeds 0-1 they never catch 12 at any
-budget up to 20%, where they catch 10 and share all 10 with the oracle (13% at the twelfth
-review's changes on the development seeds and 16% on seeds 0-1). This matches the counts, not the
-campaigns: on the development seeds the two sets share 98 of the oracle's 106 campaigns.
-Remembering confirmed attackers catches about as many campaigns, mostly the same ones, with about
-a fifth of the false alarms on the development seeds. Earlier versions of this world gave other numbers, partly through shortcuts that
-let a single event shape give away an attack. Those are fixed (see above), and the gate result is
-reported as it is. The headline metric for the reported seeds 2-21 is fixed in the
-evaluation protocol (PR #13), before the tuning freeze and before those seeds
-are generated.
+while the rules catch few (6 → 100 on seeds 100-119 at 0.7% actual false positives; on seeds 0-1
+the strictest setting gives 4 → 11, but at 4.1%, see above). To catch at least as many wave-2
+campaigns early as the oracle does at 5%, the rules need an 18% calibration budget on the
+development seeds (108 against 106, at 16.6% actual false positives against 3.9%); on seeds 0-1
+they never catch 12 at any budget up to 20%, where they catch 11 and share all 11 with the
+oracle (13% at the twelfth review's changes on the development seeds and 16% on seeds 0-1). This
+matches the counts, not the campaigns: on the development seeds the two sets share 98 of the
+oracle's 106 campaigns. Remembering confirmed attackers catches about as many campaigns, mostly
+the same ones, with under a quarter of the false alarms on the development seeds. Earlier
+versions of this world gave other numbers, partly through shortcuts that let a single event shape
+give away an attack. Those are fixed (see above), and the gate result is reported as it is. The
+headline metric for the reported seeds 2-21 is fixed in the evaluation protocol (PR #13), before
+the tuning freeze and before those seeds are generated.
 
 The oracle adds nothing on wave 3 (fresh infrastructure), as expected: exact recall cannot
 generalise. That gap is what behaviour-level recall in Meko is meant to close, and the wave-3

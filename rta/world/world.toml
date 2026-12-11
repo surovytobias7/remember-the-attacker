@@ -3,8 +3,8 @@
 # Every number here is a design choice, not a measured fact. The shape follows the research spec
 # (docs/research/research_notes/Meko výskum Remember the Attacker/ato_fraud_domain.md, section 7):
 # a fictional EU neobank, 150 customers, four channels, 30 days and about 2,000 events per seed
-# (1,927-2,119 on seeds 0-1 and 100-119). The attack share (about 12% of events: 472 of 4,127 on
-# seeds 0-1, 4,788 of 40,450 on seeds 100-119, 11.2-12.5% per seed) is far above real rates (Sift
+# (1,924-2,128 on seeds 0-1 and 100-119). The attack share (about 12% of events: 472 of 4,110 on
+# seeds 0-1, 4,788 of 40,502 on seeds 100-119, 11.2-12.5% per seed) is far above real rates (Sift
 # reports 0.39% for fintech in 2025) so that there is something to measure; the README must say so.
 #
 # Changing any value changes every generated world, so the golden hashes in

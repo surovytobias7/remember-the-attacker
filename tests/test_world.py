@@ -31,8 +31,8 @@ TRIPLE_SEEDS = tuple(range(100, 160))
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "32b7f1616bea06ab2c270ae1c403cf51f4ebdcd9607fab15f8dfefafa5d38593",
-    1: "ee4d31aafd30f7545d28e25f2fd557b7f5f1a5c0aa979233c868aeab3427c20c",
+    0: "c00af48531e3e136c7a292b1ba132bf1aa5a5cab19f0c9a75c71ab9715036adc",
+    1: "316e948b104e6a423a681e8d8b98b3e7fe4edbf7ff962294b462bb1353f0260b",
 }
 
 ENVELOPE = (
@@ -568,7 +568,7 @@ def test_no_triple_of_event_attributes_reveals_the_label() -> None:
     narrow bands: a triple of rare values (a browser, a country and a time of day, say), or an
     instant transfer of 2,048-2,253 euros, is often missing there by chance. Pooled over enough
     worlds, a shape benign traffic cannot produce stands out from one it merely did not draw (on
-    seeds 0-1 and 100-119 alone, 14 triples of stolen-cookie events on Safari or macOS are missing
+    seeds 0-1 and 100-119 alone, 5 triples of stolen-cookie events on Safari or macOS are missing
     by chance)."""
     leaks, _, _ = _pooled()
     assert not leaks, _describe(leaks)
@@ -1366,6 +1366,27 @@ def test_a_password_reset_ends_older_sessions(seed: int) -> None:
 
 
 @pytest.mark.parametrize("seed", SEEDS)
+def test_an_updated_fingerprint_lasts_for_the_rest_of_the_session(seed: int) -> None:
+    """Once a genuine session resumes with a new fingerprint (an app or browser update), no later
+    login in it goes back to one the session used before (sixteenth review: seed 0's C0027
+    resumed with its original fingerprint days after the update)."""
+    w = world(seed)
+    labels = {label["event_id"]: label for label in w.labels}
+    used: dict[str, list[str]] = {}
+    for e in w.events:
+        if labels[e["event_id"]]["is_attack"] or e["event_type"] != "login" or e["session_id"] is None:
+            continue
+        if e["payload"]["result"] != "success":
+            continue
+        seen = used.setdefault(e["session_id"], [])
+        fp = e["device_fp"]
+        if seen and fp != seen[-1]:
+            assert fp not in seen, e["event_id"]
+        if not seen or fp != seen[-1]:
+            seen.append(fp)
+
+
+@pytest.mark.parametrize("seed", SEEDS)
 def test_every_payment_goes_to_a_payee_the_account_has(seed: int) -> None:
     """A payment goes to a payee on the account on day 0 or added earlier in the stream: when a
     session's payee addition is removed (a password reset ended the session, a lost phone never
@@ -1441,6 +1462,7 @@ def test_world_invariants_hold_on_many_seeds(seed: int) -> None:
         test_no_login_uses_a_factor_support_replaced(seed)
         test_a_password_reset_ends_older_sessions(seed)
         test_every_payment_goes_to_a_payee_the_account_has(seed)
+        test_an_updated_fingerprint_lasts_for_the_rest_of_the_session(seed)
         test_no_transfer_exceeds_the_limit_last_set(seed)
         test_every_world_has_an_out_of_town_help_desk_enrolment(seed)
     finally:

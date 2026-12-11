@@ -593,6 +593,7 @@ def build_benign(b: Builder) -> None:
                     )
 
         resumed: list[Session] = []
+        updates: list[tuple[Draft, bool]] = []
         for _ in range(binomial(rng, p.resumes * scale)):
             if not sessions:
                 break
@@ -605,12 +606,15 @@ def build_benign(b: Builder) -> None:
             place = b.session_place(rng, customer, origin.device, t)
             device = origin.device
             share = b.config.world.benign.updated_on_resume_share["app" if device.mobile else "browser"]
-            if gap >= HOUR and update_rng.random() < share:
+            updated = gap >= HOUR and update_rng.random() < share
+            if updated:
                 # The app or browser updated since: same software, new fingerprint, and the rest of
                 # what happens in the resumed session carries it.
                 device = Device(b.ids.new("fp"), device.ua_family, device.os, device.mobile)
-            b.login(rng, customer, t, device, place, auth="session_cookie", session=origin)
+            _, draft = b.login(rng, customer, t, device, place, auth="session_cookie", session=origin)
             resumed.append(Session(t, origin.session_id, device, place))
+            updates.append((draft, updated))
+        resumed = _carry_updates(resumed, updates)
         active = sessions + resumed
 
         for _ in range(binomial(rng, p.device_checks * scale)):
@@ -1693,6 +1697,24 @@ def _drop_orphan_payments(b: Builder) -> None:
     b.drafts = [d for d in b.drafts if not orphan(d)]
     for c in b.customers:
         c.payee_since = {p: t for p, t in c.payee_since.items() if (c.account_id, p) in added}
+
+
+def _carry_updates(resumed: list[Session], updates: list[tuple[Draft, bool]]) -> list[Session]:
+    """Resumes are drawn in no particular order, so a resume drawn before an update but later in
+    time would go back to the fingerprint the session started with. An updated fingerprint lasts
+    for the rest of the session (sixteenth review): in time order, a resume that is not itself
+    an update carries the session's latest fingerprint, in its login and in what follows it."""
+    order = sorted(range(len(resumed)), key=lambda i: (resumed[i].t, i))
+    latest: dict[str, Device] = {}
+    carried = list(resumed)
+    for i in order:
+        session, (draft, updated) = resumed[i], updates[i]
+        if not updated and session.session_id in latest:
+            device = latest[session.session_id]
+            carried[i] = Session(session.t, session.session_id, device, session.place)
+            draft.device = device
+        latest[session.session_id] = carried[i].device
+    return carried
 
 
 def _switch_to_push(b: Builder, c: Customer, t: int) -> None:
