@@ -22,14 +22,14 @@ Keep branches current, so conflicts stay small:
 
 - Draft PRs: the agent that owns the branch merges `main` into it in the branch's worktree, at the start of each session on that branch and before each push. Run `git fetch origin`, then `git merge origin/main`. Never rebase. Run `git config rerere.enabled true` once, so Git reuses a resolution it has seen.
 - Ready PRs: merge `main` only when GitHub reports a conflict or a required check fails on the current `main`, and follow the draft rules above. Review fixes and requested changes follow those rules too.
-- When a PR merges into `main`, the agent that coordinates the PRs tells the owners of the other open PRs. As the one exception to the first point, it may merge `main` into a branch itself, in that branch's existing worktree, only when `git status` there is clean and, after `git fetch origin`, the local head equals `origin/<branch>`.
+- When a PR merges into `main`, the agent that coordinates the PRs tells the owners of the other open PRs. As the one exception to the first point, it may merge `main` into a branch itself, in that branch's existing worktree, only when no running task or session uses that worktree, `git status` there is clean and, after `git fetch origin`, the local head equals `origin/<branch>`. If the merge conflicts, it runs `git merge --abort` and leaves the merge to the owner.
 - Keep PRs small and short-lived. Split a large feature into PRs that can merge on their own.
 
 A merge of `main` into an approved head is accepted, and needs no full review, only when all of these hold:
 
 1. It has exactly two parents, and its first parent is the approved head: the reviewed SHA, or an earlier accepted merge.
 2. Its second parent is on `main`: after `git fetch origin`, `git merge-base --is-ancestor <merge-sha>^2 origin/main` succeeds.
-3. `git show --remerge-diff <merge-sha>` prints no diff, so the merge is exactly Git's automatic merge. If it prints a diff, the merge resolved a conflict, even one that rerere resolved: an independent reviewer must approve that resolution before the merge is accepted.
-4. The required checks pass on it.
+3. `git --attr-source=<merge-sha> show --remerge-diff --format= <merge-sha>` prints nothing, so the merge is exactly Git's automatic merge under the committed `.gitattributes`. Neither `.git/info/attributes` nor `core.attributesFile` may set a `merge` attribute, since they would change that check. If it prints anything, the merge resolved a conflict, even one that rerere resolved: an independent reviewer must approve that resolution before the merge is accepted.
+4. All CI checks on the PR pass on it (`gh pr checks`).
 
 Record each accepted merge in the PR body with its SHA, the `main` SHA it merged and, after a conflict, the review of its resolution. A merge that fails a condition is a normal change and needs a fresh review of the full diff.
