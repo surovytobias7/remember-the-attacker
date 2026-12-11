@@ -14,8 +14,10 @@ FP-X, and later members pay either; a member paying M1 reuses FP-X with ``reuse_
 ring member stays linked to wave 1 through at least one exact indicator. For the crews, each
 piece of wave-1 infrastructure is reused in wave 2 with probability ``reuse_prob``.
 
-Residential-proxy exits are fresh per login and sit in the victim's own country and ISP, like
-real residential proxies, so an IP or ISP seen in one campaign says little about the next.
+Residential-proxy exits sit in the victim's own country and ISP, like real residential proxies.
+A campaign draws its own (a hand-made session keeps one throughout) and none is carried over to
+another campaign, so an IP or ISP seen in one campaign says little about the next. They are not
+recorded as indicators.
 
 A campaign is complete at its first irreversible harm: a transfer of at least
 ``completion_threshold_eur`` to an attacker payee, or the lockout point where a credential

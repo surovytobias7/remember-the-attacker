@@ -406,7 +406,7 @@ def test_cli_generate_refuses_before_writing_anything(tmp_path) -> None:
     assert not any(tmp_path.iterdir())
 
 
-@pytest.mark.parametrize("bad", ["x", "1-", ""])
+@pytest.mark.parametrize("bad", ["x", "1-", "", "119-100", "0,119-100"])
 def test_cli_rejects_bad_seed_lists(bad: str) -> None:
     with pytest.raises(SystemExit) as exit_info:
         main(["world", "oracle", "--seeds", bad])

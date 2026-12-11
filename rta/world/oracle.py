@@ -9,9 +9,9 @@ Two detectors read the same events in time order:
 * **rules**: account-local rules with no memory of earlier campaigns. Each event adds signals
   (new device, credential change, new payee, ...) and an account is flagged while the weighted
   signals of its last 48 hours reach a threshold.
-* **oracle**: the same rules, plus exact knowledge of the payees, device fingerprints, IP
-  addresses and caller numbers of the wave-1 campaigns the analyst confirmed, from the moment
-  each confirmation lands.
+* **oracle**: the same rules, plus exact knowledge of the payees, device fingerprints, hosting
+  IP addresses and caller numbers of the wave-1 campaigns the analyst confirmed, from the moment
+  each confirmation lands. Residential-proxy and mobile exits are not recorded as indicators.
 
 Both use one threshold, calibrated on the days before wave 2 (the calibration slice): the lowest
 at which the rules raise a false flag on at most ``fp_budget`` of the customers not attacked in

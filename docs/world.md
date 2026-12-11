@@ -34,17 +34,19 @@ Three crews run 16 campaigns in three waves.
 | 3 | 22-28 | A3 stolen-cookie replay ×2, A6 push bombing, a slow A5 over five days, a reordered A2 | Held out: fresh infrastructure, no reuse |
 
 The ring is one operation behind several campaigns. It cashes out through two mule accounts
-(M1, M2) and enrols one Android phone. Every wave-2 ring campaign is linked to wave 1: it either
-pays mule M1, which wave 1 used, or enrols the ring's phone. A test checks this.
+(M1, M2) and works from one Android phone (device FP-X; its help-desk campaigns enrol it). Every
+wave-2 ring campaign is linked to wave 1: it either pays mule M1, which wave 1 used, or uses the
+ring's phone, with or without an enrolment. A test checks this.
 
 Each playbook targets the customers it can work on: credential stuffing needs an older account
 that still logs in with a password alone (8% of customers), a SIM swap needs SMS codes, push
 bombing needs push approval. The stuffing bots try the victim's password a few times; once it
 works, the attacker comes back by hand one to five hours later. Each credential-stuffing campaign
 also adds 60 failed logins on 20 other accounts (two such campaigns per seed). The slow help-desk
-campaign takes one step a day, in working hours. Residential-proxy exits are fresh for each login and sit in the victim's own country
-and ISP, as real residential proxies do, so an IP or ISP from one campaign says little about the
-next. Stolen-cookie replay (A3) runs only through such proxies.
+campaign takes one step a day, in working hours. Residential-proxy exits sit in the victim's own country
+and ISP, as real residential proxies do. Each campaign draws its own (each failed attempt of the
+stuffing bots draws a new one; a campaign's hand-made session keeps one exit throughout), and an
+exit is never carried over to another campaign, so an IP or ISP from one campaign says little about the next. Stolen-cookie replay (A3) runs only through such proxies.
 
 A campaign is **complete** at its first irreversible harm (spec section 7): a transfer of at
 least €500 to one of the campaign's mule payees, or the lockout point where a credential
@@ -95,8 +97,10 @@ generates worlds at that bound).
   pay someone new.
 - Benign customers also use Chrome on Linux, change their email in the app (also on a phone
   bought this month, on mobile data, in town or in another city), enrol a phone through support
-  (one help-desk reset per second factor in every world: on mobile data, at home, at family or
-  friends in town and in another city) and pay someone new right afterwards, add a payee minutes
+  (help-desk resets on mobile data, at home, at family or friends in town and in another city;
+  each aims at a different second factor, but when no customer with that factor is free it takes
+  another customer, so a world can have two of one factor and none of another: development seed
+  121 has none on a password-only account) and pay someone new right afterwards, add a payee minutes
   after changing their email or after a small online card purchase, raise their limit to
   €15,000, add a payee after their browser fingerprint changes (also in sessions days old),
   resume sessions minutes or days later (also on devices added during the month, sometimes
@@ -361,8 +365,10 @@ between platforms, and CI pins the output digests of seeds 0 and 1 on both syste
 to find? Two detectors read the same events:
 
 - **rules**: account-local rules with fixed weights and no memory of earlier campaigns;
-- **oracle**: the same rules, plus exact knowledge of the payees, devices, IPs and caller numbers
-  of the wave-1 campaigns the analyst confirmed, from the moment each confirmation lands.
+- **oracle**: the same rules, plus exact knowledge of the payees, devices, hosting IPs and caller
+  numbers of the wave-1 campaigns the analyst confirmed, from the moment each confirmation lands.
+  The IPs it knows are the hosting servers a campaign used; residential-proxy and mobile exits
+  are not recorded as indicators: they are drawn afresh per campaign from networks genuine users share.
 
 The oracle reads ground truth, so it shows what remembering confirmed attackers *can* add, not
 what a detector achieves.

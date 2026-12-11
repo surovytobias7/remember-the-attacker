@@ -32,6 +32,8 @@ def _seeds(text: str) -> list[int]:
     try:
         for part in text.split(","):
             low, dash, high = part.strip().partition("-")
+            if dash and int(high) < int(low):
+                raise ValueError(part)  # a reversed range would otherwise add no seeds, silently
             seeds.extend(range(int(low), int(high) + 1) if dash else [int(low)])
     except ValueError:
         raise argparse.ArgumentTypeError(f"not a seed list: {text!r} (examples: 0,1 or 100-119)") from None
