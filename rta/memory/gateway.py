@@ -217,7 +217,8 @@ class _Degraded(Exception):
 class _Attempt:
     """Whether the current attempt of a call left the gateway with its outcome still unknown: set
     when it is sent, cleared when Meko refuses it and the gateway waits to retry, or when the
-    session could not be opened (:class:`ConnectFailed`: nothing was sent)."""
+    session could not be opened or closed before the call was sent (:class:`ConnectFailed`:
+    nothing was sent)."""
 
     in_doubt: bool = False
 
@@ -499,26 +500,35 @@ class MemoryGateway:
         self._check_degraded()
         full = dict(key_args)
         if with_conversation:
+            self._check_budget(tool)  # no conversation is opened for a call the ledger refuses
             full["conversation_id"] = await self._conversation(pack)
         connect = getattr(self.transport, "connect", None)
         for retry in (False, True):
             try:
-                if connect is not None:
-                    # Before metering and sending: a session that cannot be opened costs no
-                    # quota and leaves nothing in doubt.
-                    await connect()
+                # A ledger that refuses the call already (a cap reached, Meko's quota error, an
+                # unreadable file) degrades the gateway before a session is opened, so a session
+                # that cannot be opened does not hide it.
+                self._check_budget(tool)
+                # Opened before the call is throttled and metered: a session that cannot be
+                # opened costs no quota and leaves nothing in doubt.
+                connection = self.transport if connect is None else await connect()
                 if self.transport.spends_quota:
                     if self.throttle is not None:
                         await self.throttle.acquire()
                     # Another call may have hit the quota while this one waited.
                     self._check_degraded()
                     assert self.ledger is not None  # noqa: S101 - checked in __init__
-                    self.ledger.reserve(tool)  # immediately before sending
+                    self.ledger.reserve(tool)  # checks the caps again and records, in one step
                 attempt.in_doubt = True
-                return scrub(await self.transport.call(tool, full))
+                # Sent on the session opened above or not at all: it is never reopened after
+                # the reservation, so nothing slow (a rate-limit wait, a reconnect) comes between
+                # the reservation and the send, which therefore fall in the same month.
+                return scrub(await connection.call(tool, full))
             except ConnectFailed:
-                # The session was lost again after connect(): the call never left. Its
-                # reservation stays counted (the ledger only ever overcounts).
+                # Never sent: the session could not be opened, or the one opened for this
+                # attempt closed while it waited. A reservation already made stays counted (the
+                # ledger may overcount, never undercount); a new attempt opens a session again
+                # before it is reserved.
                 attempt.in_doubt = False
                 raise
             except BudgetExceeded as exc:
@@ -547,6 +557,14 @@ class MemoryGateway:
     def _check_degraded(self) -> None:
         if self.degraded is not None:
             raise _Degraded
+
+    def _check_budget(self, tool: str) -> None:
+        """Degrade now if the ledger would refuse ``tool``; the reservation checks again."""
+        if self.transport.spends_quota and self.ledger is not None:
+            try:
+                self.ledger.check(tool)
+            except BudgetExceeded as exc:
+                self._degrade(f"ledger: {exc}")
 
 
 def _json(value: Mapping[str, Any]) -> str:

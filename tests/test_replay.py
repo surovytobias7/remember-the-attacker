@@ -713,3 +713,38 @@ def test_ties_are_broken_by_event_id_as_text() -> None:
     assert [d.event["event_id"] for d in order(same_second)] == ["e10", "e2"]
     padded = [{"event_id": i, "ts": "2026-11-02T00:00:00Z", "channel": "login"} for i in ("e02", "e10")]
     assert [d.event["event_id"] for d in order(padded)] == ["e02", "e10"]
+
+
+# ----- review 1 of the deferred follow-ups -------------------------------------------------------
+
+
+def test_a_cancelling_end_listener_does_not_replace_the_replays_own_failure() -> None:
+    failure = RuntimeError("the timer broke")
+
+    class BrokenTimer(ManualTimer):
+        async def wait(self, wake: asyncio.Event, delay: float) -> None:
+            raise failure
+
+    async def main() -> None:
+        bus = Bus()
+        stream = bus.subscribe("a")
+        ran: list[str] = []
+
+        def cancelling() -> None:
+            ran.append("cancelling")
+            raise asyncio.CancelledError
+
+        bus.on_end(cancelling)
+        bus.on_end(lambda: ran.append("after"))
+        replayer = Replayer(minute_events(2), speed=1, timer=BrokenTimer())  # e1 is a minute away
+        try:
+            await replayer.run(bus)
+        except BaseException as exc:  # which one arrives is the point
+            caught: BaseException | None = exc
+        else:
+            caught = None
+        assert caught is failure  # the replay's own exception object, not the listener's
+        assert ran == ["cancelling", "after"]  # every listener still ran
+        assert await stream.get() is END  # and the bus was aborted: e0 was dropped
+
+    asyncio.run(main())

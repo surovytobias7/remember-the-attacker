@@ -168,6 +168,16 @@ class QuotaLedger:
         with self._locked(bucket):
             return self._run[(self.run_id, bucket)] if self.run_id else 0
 
+    def check(self, tool: str) -> None:
+        """Raise :class:`BudgetExceeded` if :meth:`reserve` would refuse ``tool`` now (a cap
+        reached, Meko's quota error, an unreadable file), without recording anything. A check
+        only refuses early: the reservation checks again, in the same step as it records."""
+        bucket = self.bucket_for(tool)
+        if bucket is None:
+            return
+        with self._locked(bucket):
+            self._refuse(bucket, _months_of(self.clock()))
+
     def reserve(self, tool: str) -> None:
         """Record an attempt of ``tool``, or raise :class:`BudgetExceeded` without recording it."""
         bucket = self.bucket_for(tool)
@@ -176,15 +186,7 @@ class QuotaLedger:
         with self._locked(bucket):
             now = self.clock()  # one sample for the checks and the record
             months = _months_of(now)
-            for month in months:
-                if (month, bucket) in self._exhausted:
-                    raise BudgetExceeded(bucket, "meko", self._month[(month, bucket)])
-                cap = self.monthly_caps.get(bucket)
-                if cap is not None and self._month[(month, bucket)] >= cap:
-                    raise BudgetExceeded(bucket, "monthly", cap)
-            run_cap = self.run_caps.get(bucket)
-            if run_cap is not None and self.run_id and self._run[(self.run_id, bucket)] >= run_cap:
-                raise BudgetExceeded(bucket, "run", run_cap)
+            self._refuse(bucket, months)
             record: dict[str, object] = {"ts": _stamp(now), "tool": tool, "bucket": bucket}
             if len(months) > 1:
                 record["also"] = months[1]
@@ -204,6 +206,19 @@ class QuotaLedger:
                 self._append({"ts": _stamp(now), "bucket": bucket, "exhausted": True}, bucket)
 
     # ----- internals ---------------------------------------------------------------------------
+
+    def _refuse(self, bucket: str, months: list[str]) -> None:
+        """Raise :class:`BudgetExceeded` if another attempt in ``months`` is over a cap. Called
+        under the lock, after catching up."""
+        for month in months:
+            if (month, bucket) in self._exhausted:
+                raise BudgetExceeded(bucket, "meko", self._month[(month, bucket)])
+            cap = self.monthly_caps.get(bucket)
+            if cap is not None and self._month[(month, bucket)] >= cap:
+                raise BudgetExceeded(bucket, "monthly", cap)
+        run_cap = self.run_caps.get(bucket)
+        if run_cap is not None and self.run_id and self._run[(self.run_id, bucket)] >= run_cap:
+            raise BudgetExceeded(bucket, "run", run_cap)
 
     @contextmanager
     def _locked(self, bucket: str) -> Iterator[None]:

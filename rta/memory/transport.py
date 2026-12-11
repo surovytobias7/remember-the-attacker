@@ -59,9 +59,18 @@ WIRE_LOGGERS = ("mcp", "client", "httpx", "httpcore", "httpx2", "httpcore2")
 WRITE_CLAIM = "rta.write_claim"
 
 
+class Connection(Protocol):
+    """Sends calls over one open connection, or raises without sending."""
+
+    async def call(self, tool: str, args: Mapping[str, Any]) -> Any: ...
+
+
 class Transport(Protocol):
-    """A transport may also have ``async def connect()``, which opens its connection before a
-    call is metered or sent and raises :class:`~rta.memory.errors.ConnectFailed` when it cannot."""
+    """A transport may also have ``async def connect() -> Connection``, which opens its
+    connection (or raises :class:`~rta.memory.errors.ConnectFailed`) before a call is throttled,
+    metered and sent. A call through the returned connection is sent over that connection or not
+    at all: it never opens another one, so nothing slow comes between the gateway's reservation
+    and the send. If the connection has closed by then, it raises ``ConnectFailed``."""
 
     spends_quota: bool
 
@@ -187,21 +196,34 @@ class McpTransport:
             self._session = None
             ready.set()
 
-    async def connect(self) -> None:
-        """Open the session if it is not open. The gateway calls this before it meters and
-        sends a call, so a session that cannot be opened costs no quota and leaves no write in
-        doubt. Raises :class:`ConnectFailed`."""
+    async def connect(self) -> _OpenSession:
+        """The open session, opened first if it is not. The gateway calls this before it
+        throttles, meters and sends a call, so a session that cannot be opened costs no quota
+        and leaves no write in doubt. A call through the returned connection is sent on this
+        session or not at all (see :class:`Transport`). Raises :class:`ConnectFailed`."""
         if self._session is None:
             await self._open()
+        session = self._session
+        if session is None:  # closed again before this caller got it
+            raise ConnectFailed("connect", "transport error (closed)")
+        return _OpenSession(self, session)
 
     async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+        """A call outside the gateway: opens the session if needed, then sends on it."""
+        require_datapack(tool, args)
+        connection = await self.connect()
+        return await connection.call(tool, args)
+
+    async def _send(self, session: Any, tool: str, args: Mapping[str, Any]) -> Any:
         require_datapack(tool, args)
         from mcp import types
 
-        await self.connect()
-        session = self._session
-        if session is None:  # closed again before the request could be sent: nothing was sent
+        if self._session is not session:
+            # The session this call was prepared on has closed (perhaps while the call waited for
+            # the rate limit), and it is never reopened here: a reopening can take long enough to
+            # send the call in another month than its reservation. Nothing was sent.
             raise ConnectFailed("connect", "transport error (closed)")
+        # No await between the check and the send, so the session cannot close in between.
         # The tools/call request alone, not ``ClientSession.call_tool``: that one may send
         # tools/list after the answer (to validate it against an output schema), and an error
         # there would look like the tool's own (a rate limit, say) although the tool has acted.
@@ -233,6 +255,17 @@ class McpTransport:
             self._closing.set()
             await self._owner
             self._owner = None
+
+
+class _OpenSession:
+    """One MCP session of a :class:`McpTransport`, as :meth:`McpTransport.connect` returned it."""
+
+    def __init__(self, transport: McpTransport, session: Any) -> None:
+        self._transport = transport
+        self._session = session
+
+    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+        return await self._transport._send(self._session, tool, args)
 
 
 def _retrieve(task: asyncio.Future[None]) -> None:
@@ -448,10 +481,9 @@ class RecordingTransport:
         self.cassette = cassette
         self.spends_quota = inner.spends_quota
 
-    async def connect(self) -> None:
+    async def connect(self) -> Connection:
         connect = getattr(self.inner, "connect", None)
-        if connect is not None:
-            await connect()
+        return self.inner if connect is None else await connect()
 
     async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
         return await self.inner.call(tool, args)

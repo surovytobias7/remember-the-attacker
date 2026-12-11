@@ -33,8 +33,8 @@ order. It is build sub-problem 4.
   is queued; cancelling the replay afterwards does not turn it into an abort), and `run()`
   returns the number published. `on_end()` listeners all run even if one raises; the first
   error is raised to whoever ended the bus. When the replay itself aborts the bus because it
-  failed or was cancelled, a listener's error is dropped, so `run()` raises the original error
-  or cancellation.
+  failed or was cancelled, a listener's error is dropped whatever its type (a cancellation
+  too), so `run()` raises the original error or cancellation, the same exception object.
 - **Speed.** `speed` is in world seconds per real second; for example, 3600 replays one world
   hour per second; it must be finite and positive. `None` replays as fast as the consumers
   allow. The replay keeps a position in world time that moves at `speed`, and an event is
@@ -77,7 +77,7 @@ tests check:
 - all-or-none fan-out when a waiting publish is cancelled or the bus closes, a pause while the
   replay waits for another publisher, a cancel after someone else's close, the controls at a
   speed of 10^12 under backpressure, and a failing `on_end` listener (also one that must not
-  replace a cancellation);
+  replace a cancellation, and a cancelling one that must not replace the replay's own failure);
 - the clock after someone else ends the bus during a started fan-out, a switch from full speed
   to a finite speed while a delivery waits for another publisher, and ties broken by event id
   as text.

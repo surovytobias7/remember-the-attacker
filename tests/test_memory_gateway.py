@@ -28,6 +28,7 @@ from rta.memory import (
     QuotaExhausted,
     QuotaLedger,
     RateLimited,
+    Recall,
     TransportFailed,
     WriteIndex,
     open_gateway,
@@ -1706,3 +1707,224 @@ def test_a_protocol_error_keeps_no_sdk_exception_in_its_chain(monkeypatch: pytes
         assert isinstance(error, TransportFailed)
         assert error.__cause__ is None
         assert error.__context__ is None  # the wire text cannot be reached through the chain
+
+
+# ----- review 1 of the deferred follow-ups -------------------------------------------------------
+
+
+class _ClockedSession:
+    """A faked SDK session that notes each tool it sends with the month it is sent in."""
+
+    def __init__(self, now: list[datetime], sent: list[tuple[str, str]]) -> None:
+        self.now = now
+        self.sent = sent
+
+    async def send_request(self, request: Any, result_type: Any) -> Any:
+        tool = request.params.name
+        self.sent.append((tool, self.now[0].strftime("%Y-%m")))
+        return _Result(json.dumps({"id": "c" * 32} if tool == "conversation_create" else {"results": []}))
+
+
+def test_a_session_closed_while_the_throttle_waits_is_not_reopened_after_the_reservation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The attempt is reserved at 23:45 on the last day of a month, outside the month-end margin,
+    # so it counts in December only. Had the transport reopened its session after the
+    # reservation, a slow reconnect would send it at 00:15 in January, where a cap of one would
+    # then let another call through: two sent in January, one counted there.
+    now = [datetime(2026, 12, 31, 23, 40, tzinfo=UTC)]
+    sent: list[tuple[str, str]] = []
+    opened: list[datetime] = []
+
+    async def own(self: McpTransport, ready: asyncio.Event, closing: asyncio.Event, failure: list) -> None:
+        if opened:
+            now[0] = datetime(2027, 1, 1, 0, 15, tzinfo=UTC)  # reopening the session is slow
+        opened.append(now[0])
+        self._session = _ClockedSession(now, sent)
+        ready.set()
+        try:
+            await closing.wait()
+        finally:
+            self._session = None
+
+    monkeypatch.setattr(McpTransport, "_own_session", own)
+    transport = McpTransport("https://meko.example/mcp", "mko_tkn_secret", "arm-c")
+    path = tmp_path / "ledger.jsonl"
+    ledger = QuotaLedger(path, monthly_caps={"memory_search": 1}, clock=lambda: now[0])
+    blocked, release = asyncio.Event(), asyncio.Event()
+    ticks = [0.0]
+
+    async def throttled(seconds: float) -> None:
+        blocked.set()
+        await release.wait()
+        ticks[0] += seconds
+
+    # One token: the conversation takes it, so the search waits for the throttle.
+    throttle = TokenBucket(per_minute=60, burst=1, clock=lambda: ticks[0], sleep=throttled)
+
+    async def scenario() -> list[Any]:
+        gw = gateway(transport, ledger=ledger, throttle=throttle)
+        first = asyncio.create_task(gw.recall_behavior("x"))
+        await blocked.wait()  # the session is open and the search waits for the throttle
+        await transport.aclose()  # meanwhile the transport's session closes
+        now[0] = datetime(2026, 12, 31, 23, 45, tzinfo=UTC)
+        release.set()
+        outcomes: list[Any] = []
+        try:
+            outcomes.append(await first)
+        except ConnectFailed:
+            outcomes.append("not sent")
+        now[0] = datetime(2027, 1, 1, 0, 15, tzinfo=UTC)  # the next calls come in January
+        outcomes.append(await gw.recall_behavior("x"))  # opens a session before it is reserved
+        outcomes.append(await gw.recall_behavior("x"))  # January's cap is reached
+        await transport.aclose()
+        return outcomes
+
+    outcomes = run(scenario())
+    searches = [month for tool, month in sent if tool == "memory_search"]
+    assert searches.count("2027-01") <= 1  # never more than January's cap
+    assert outcomes[0] == "not sent"  # its session was gone, and no other was opened for it
+    assert outcomes[1] == Recall()
+    assert outcomes[2].degraded
+    assert searches == ["2027-01"]
+    # The attempt never sent still counts in December (the ledger may overcount, never undercount).
+    for day, count in ((datetime(2026, 12, 30, tzinfo=UTC), 1), (datetime(2027, 1, 2, tzinfo=UTC), 1)):
+        assert QuotaLedger(path, clock=lambda day=day: day).used("memory_search") == count
+    assert len(opened) == 2
+
+
+@pytest.mark.parametrize("state", ["full", "corrupt"])
+def test_a_refusing_ledger_degrades_before_a_session_is_reopened(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    opens: list[int] = []
+
+    async def own(self: McpTransport, ready: asyncio.Event, closing: asyncio.Event, failure: list) -> None:
+        opens.append(1)
+        try:
+            if len(opens) > 1:  # Meko cannot be reached any more
+                failure.append(ConnectionError("refused"))
+                return
+            self._session = _Session([_Result(json.dumps({"id": "c" * 32})), _Result('{"results": []}')])
+            ready.set()
+            await closing.wait()
+        finally:
+            self._session = None
+            ready.set()
+
+    monkeypatch.setattr(McpTransport, "_own_session", own)
+    transport = McpTransport("https://meko.example/mcp", "mko_tkn_secret", "arm-c")
+    path = tmp_path / "ledger.jsonl"
+    caps = {"memory_search": 1} if state == "full" else {}
+    throttle = TokenBucket(per_minute=6000, burst=100)
+
+    async def scenario() -> list[tuple[Recall, str | None]]:
+        gw = gateway(transport, ledger=QuotaLedger(path, monthly_caps=caps), throttle=throttle)
+        await gw.recall_behavior("x")  # opens the session and the conversation
+        await transport.aclose()  # the session is gone; the conversation stays known
+        if state == "corrupt":
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write("not json\n")
+        # ``gw`` knows its conversation; ``fresh`` would have to create one first.
+        fresh = gateway(transport, ledger=QuotaLedger(path, monthly_caps=caps), throttle=throttle)
+        out = []
+        for each in (gw, fresh):
+            out.append((await each.recall_behavior("x"), each.degraded))
+        return out
+
+    for recall, reason in run(scenario()):
+        assert recall.degraded  # as before sessions were opened first, not ConnectFailed
+        assert reason is not None
+        assert reason.startswith("ledger:")
+    assert len(opens) == 1  # no session was reopened for calls the ledger refuses anyway
+
+
+def test_a_second_recorder_is_refused_without_its_ids_or_the_path(tmp_path: Path) -> None:
+    live = settings(
+        tmp_path,
+        MekoMode.RECORD,
+        MEKO_API_KEY=KEY,
+        RTA_DATAPACK_SIGNALS=PACKS.signals,
+        RTA_DATAPACK_PATTERNS=PACKS.patterns,
+    )
+    run_id, agent_id = "r-owner@corp.example", "owner@corp.example"
+    open_gateway(live, agent_id=agent_id, run_id=run_id)
+    with pytest.raises(FileExistsError) as refused:
+        open_gateway(live, agent_id=agent_id, run_id=run_id)
+    error = refused.value
+    # The error of the failed exclusive create names the path, so it must not be in the chain.
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert error.filename is None
+    text = f"{error} {error.args!r}"
+    for leak in ("@", "corp.example", "owner", "r-owner", str(tmp_path), "cassettes"):
+        assert leak not in text
+    assert "use a new run id" in text
+
+
+def _record_settings(tmp_path: Path, packs: Datapacks = PACKS) -> Settings:
+    return settings(
+        tmp_path,
+        MekoMode.RECORD,
+        MEKO_API_KEY=KEY,
+        RTA_DATAPACK_SIGNALS=packs.signals,
+        RTA_DATAPACK_PATTERNS=packs.patterns,
+    )
+
+
+def test_the_manifest_is_never_written_in_place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import contextlib
+    import io
+    import os
+
+    real_open = io.open
+
+    def crashing_open(file: Any, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        # Writing the manifest in place: the process dies after the file was truncated.
+        if (
+            isinstance(file, str | os.PathLike)
+            and Path(file).name == "manifest.json"
+            and set(mode) & set("wax+")
+        ):
+            real_open(file, "w", encoding="utf-8").close()
+            raise OSError("the recorder died while it wrote the manifest")
+        return real_open(file, mode, *args, **kwargs)
+
+    monkeypatch.setattr(io, "open", crashing_open)
+    record = _record_settings(tmp_path)
+    for agent in ("arm-a", "arm-b"):  # the first recorder publishes it, the second finds it
+        with contextlib.suppress(OSError):
+            open_gateway(record, agent_id=agent, run_id="r1")
+    monkeypatch.undo()
+    # The completed recording still replays: its manifest was published whole and never rewritten.
+    replayer = open_gateway(settings(tmp_path, MekoMode.REPLAY), agent_id="arm-a", run_id="r1")
+    assert replayer.datapacks == PACKS
+    assert sorted(p.name for p in (tmp_path / "cassettes" / "r1").iterdir()) == [
+        "arm-a.jsonl",
+        "arm-b.jsonl",
+        "manifest.json",
+    ]
+
+
+def test_a_recorder_with_other_datapacks_is_refused(tmp_path: Path) -> None:
+    other = Datapacks(
+        UUID("37849a1a-0000-4000-8000-0000000000a1"), UUID("6ee5ba35-0000-4000-8000-0000000000a2")
+    )
+    open_gateway(_record_settings(tmp_path), agent_id="arm-a", run_id="r1")
+    manifest = tmp_path / "cassettes" / "r1" / "manifest.json"
+    published = manifest.read_bytes()
+    with pytest.raises(ValueError, match="other datapacks") as refused:
+        open_gateway(_record_settings(tmp_path, other), agent_id="arm-b", run_id="r1")
+    error = refused.value
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    text = f"{error} {error.args!r}"
+    for leak in (str(PACKS.signals), str(PACKS.patterns), str(other.signals), str(other.patterns)):
+        assert leak not in text
+    for leak in ("r1", "arm-", str(tmp_path), "manifest"):
+        assert leak not in text
+    assert manifest.read_bytes() == published  # the first recording's ids stay
+    assert not (tmp_path / "cassettes" / "r1" / "arm-b.jsonl").exists()  # and no cassette blocks the id
+    # A recorder of the run with the same datapacks is still welcome.
+    open_gateway(_record_settings(tmp_path), agent_id="arm-b", run_id="r1")
+    assert manifest.read_bytes() == published

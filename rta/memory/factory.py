@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import os
+import tempfile
 from pathlib import Path
 from uuid import UUID
 
@@ -49,7 +52,8 @@ def open_gateway(
     - ``replay``: answers from ``<cassette dir>/<run>/<agent>.jsonl``, with the datapack ids the
       recording used, so a replay needs neither a key nor the recorder's datapacks;
     - ``record`` and ``live``: Meko over MCP, metered by the quota ledger and throttled per API
-      key; ``record`` also writes the cassette and its manifest.
+      key; ``record`` also writes the cassette, and publishes the run's manifest once (a later
+      recorder of the run with other datapacks is refused).
 
     A recording is never extended: the cassette is created exclusively when the gateway opens,
     and recording a run whose cassette exists, even an empty one, is refused (use a new run
@@ -68,11 +72,13 @@ def open_gateway(
     if mode is MekoMode.REPLAY:
         manifest = folder / MANIFEST
         if not manifest.is_file():
-            raise FileNotFoundError(f"no recording for run {run!r} in {settings.cassette_dir}")
-        packs = json.loads(manifest.read_text(encoding="utf-8"))
-        datapacks = Datapacks(UUID(packs["signals"]), UUID(packs["patterns"]))
+            # Fixed text: the run id and the path are the caller's and may hold anything.
+            raise FileNotFoundError("no recording of this run in the cassette directory")
+        recorded = _read_manifest(manifest)
+        if recorded is None:
+            raise ValueError("the manifest of this recording is unreadable")
         return MemoryGateway(
-            ReplayTransport(Cassette(cassette_path)), datapacks, agent_id=agent_id, run_id=run_id
+            ReplayTransport(Cassette(cassette_path)), recorded, agent_id=agent_id, run_id=run_id
         )
 
     missing = settings.missing_for_mode()
@@ -86,9 +92,10 @@ def open_gateway(
     writes = WriteIndex(settings.ledger_file.with_name(WRITE_INDEX))
     ledger = QuotaLedger(settings.ledger_file, run_id=run_id)
     if mode is MekoMode.RECORD:
-        # Last, so that a failure above leaves no empty cassette behind to block the run id.
-        _create_cassette(cassette_path, run, agent_id)
-        _write_manifest(folder / MANIFEST, datapacks)
+        # The cassette last, so that a failure above (another recording's datapacks, say) leaves
+        # no empty cassette behind to block the run id.
+        _publish_manifest(folder / MANIFEST, datapacks)
+        _create_cassette(cassette_path)
         transport = RecordingTransport(transport, Cassette(cassette_path))
     return MemoryGateway(
         transport,
@@ -101,22 +108,75 @@ def open_gateway(
     )
 
 
-def _create_cassette(path: Path, run: str, agent_id: str) -> None:
+def _create_cassette(path: Path) -> None:
     """Create the cassette now, exclusively, so that two recorders of one agent and run can never
     both number their calls from 0 into one file. The file exists from here on, even before the
     first call, so an empty cassette (left by a recorder that stopped before its first call) is
     refused too: it cannot be told apart from one whose recorder is still running."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    exists = False
     try:
         path.open("x", encoding="utf-8").close()
     except FileExistsError:
+        exists = True
+    if exists:
+        # Raised after the except block, so the original error (which names the path, and with
+        # it the caller's run and agent ids) is neither this one's cause nor its context; the
+        # message is fixed for the same reason.
         raise FileExistsError(
-            f"run {run!r} already has a recording for {agent_id} (an empty one if its recorder "
+            "this run already has a recording for this agent (an empty one if its recorder "
             "stopped before its first call); use a new run id"
-        ) from None
+        )
 
 
-def _write_manifest(path: Path, datapacks: Datapacks) -> None:
+def _publish_manifest(path: Path, datapacks: Datapacks) -> None:
+    """Publish the run's manifest once, whole, or check the one already published.
+
+    Every recorder of a run shares the manifest, and a replay of any of their cassettes needs
+    it, so it is never written in place: it is written to a temporary file and moved into place
+    in one step that fails if a manifest exists, so a crash leaves either no manifest or a whole
+    one, and two recorders starting together cannot both publish theirs. A later recorder of the
+    run (and the loser of such a race) only checks the published one and is refused if it names
+    other datapacks, because the first recording could no longer be replayed. Error messages are
+    fixed: the run id, the path and the ids are not repeated."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    body = {"signals": str(datapacks.signals), "patterns": str(datapacks.patterns)}
-    path.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8", newline="\n")
+    if not path.exists():
+        body = {"signals": str(datapacks.signals), "patterns": str(datapacks.patterns)}
+        handle, name = tempfile.mkstemp(prefix=".manifest-", suffix=".tmp", dir=path.parent)
+        temp = Path(name)
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as stream:
+                stream.write(json.dumps(body, indent=2) + "\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            if _move_unless_exists(temp, path):
+                return
+        finally:
+            with contextlib.suppress(OSError):  # a leftover temporary file is harmless
+                temp.unlink(missing_ok=True)
+    published = _read_manifest(path)
+    if published is None:
+        raise ValueError("the manifest of this run is unreadable; use a new run id")
+    if published != datapacks:
+        raise ValueError("this run was recorded with other datapacks; use a new run id")
+
+
+def _move_unless_exists(source: Path, target: Path) -> bool:
+    """Move ``source`` to ``target`` in one step, unless ``target`` exists (then False)."""
+    try:
+        if os.name == "nt":
+            os.rename(source, target)  # refuses an existing target on Windows
+        else:
+            os.link(source, target)  # refuses an existing target; ``source`` is removed after
+    except FileExistsError:
+        return False
+    return True
+
+
+def _read_manifest(path: Path) -> Datapacks | None:
+    """The datapacks a manifest names, or None if it cannot be read."""
+    try:
+        packs = json.loads(path.read_text(encoding="utf-8"))
+        return Datapacks(UUID(packs["signals"]), UUID(packs["patterns"]))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None

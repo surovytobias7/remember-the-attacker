@@ -450,9 +450,10 @@ class Replayer:
             return self.published  # closed or aborted by someone else while publishing
         except BaseException:
             if not bus.closed:
-                # Every listener still runs (Bus._end), but a listener's error must not replace
-                # the replay's own failure or cancellation, which is what the caller has to see.
-                with contextlib.suppress(Exception):
+                # Every listener still runs (Bus._end), but a listener's error, whatever its type
+                # (a cancellation too), must not replace the replay's own failure or
+                # cancellation, which is what the caller has to see.
+                with contextlib.suppress(BaseException):
                     bus.abort()
             raise
         bus.close()

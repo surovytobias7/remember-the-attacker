@@ -18,8 +18,9 @@ class TransportFailed(MekoError):
 
 
 class ConnectFailed(MekoError):
-    """The session to Meko could not be opened, so the call was never sent: a write that failed
-    this way may be sent again."""
+    """The session to Meko could not be opened, or the session opened for the call closed before
+    the call was sent, so the call was never sent: a write that failed this way may be sent
+    again."""
 
 
 class QuotaExhausted(MekoError):
