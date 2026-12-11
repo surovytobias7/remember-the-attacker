@@ -17,7 +17,10 @@ that needs Meko is chosen on purpose.
 
 from __future__ import annotations
 
+import ipaddress
+import logging
 import os
+import re
 from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
@@ -26,7 +29,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from dotenv import dotenv_values
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     DotEnvSettingsSource,
@@ -39,6 +42,9 @@ from pydantic_settings.sources.utils import parse_env_vars
 
 DEFAULT_SECRETS_FILE = Path.home() / ".secrets" / "remember-the-attacker.env"
 DEFAULT_MCP_URL = "https://mcp.mekodata.ai/mcp"
+# Outside the repository: the ledger counts real quota use across checkouts and must not be committed.
+DEFAULT_LEDGER_FILE = Path.home() / ".rta" / "meko-ledger.jsonl"
+DEFAULT_CASSETTE_DIR = Path("cassettes")
 
 
 class MekoMode(StrEnum):
@@ -52,6 +58,18 @@ class MekoMode(StrEnum):
     @property
     def calls_meko(self) -> bool:
         return self in (MekoMode.RECORD, MekoMode.LIVE)
+
+
+class DatabaseTarget(StrEnum):
+    """Which PostgreSQL database the event store uses."""
+
+    URL = "url"  # RTA_DATABASE_URL: a local Postgres or the CI service container
+    AMP = "amp"  # Meko AMP, from the AMP_* entries the AMP spike saved in the secrets file
+
+
+AMP_SSL_MODES = ("require", "verify-ca", "verify-full")
+# A lower-case SQL identifier, so the schema name can be quoted safely and matches what psql shows.
+SCHEMA_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 
 def _without_blanks(values: Mapping[str, Any]) -> dict[str, Any]:
@@ -105,12 +123,46 @@ class Settings(BaseSettings):
     meko_mcp_url: str = Field(default=DEFAULT_MCP_URL, validation_alias="RTA_MEKO_MCP_URL")
     datapack_signals: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_SIGNALS")
     datapack_patterns: UUID | None = Field(default=None, validation_alias="RTA_DATAPACK_PATTERNS")
+    ledger_file: Path = Field(default=DEFAULT_LEDGER_FILE, validation_alias="RTA_LEDGER_FILE")
+    cassette_dir: Path = Field(default=DEFAULT_CASSETTE_DIR, validation_alias="RTA_CASSETTE_DIR")
 
-    @field_validator("meko_api_key", "datapack_signals", "datapack_patterns", mode="before")
+    # Event store. A URL can carry a password, so it is a secret like the AMP password.
+    database: DatabaseTarget = Field(default=DatabaseTarget.URL, validation_alias="RTA_DATABASE")
+    database_url: SecretStr | None = Field(default=None, validation_alias="RTA_DATABASE_URL")
+    database_schema: str = Field(default="rta", validation_alias="RTA_DATABASE_SCHEMA")
+    amp_address: str | None = Field(default=None, validation_alias="AMP_ADDRESS")
+    amp_user: str = Field(default="admin", validation_alias="AMP_USER")
+    amp_password: SecretStr | None = Field(default=None, validation_alias="AMP_PASSWORD")
+    amp_sslmode: str = Field(default="require", validation_alias="AMP_SSLMODE")
+    amp_sslrootcert: Path | None = Field(default=None, validation_alias="AMP_SSLROOTCERT")
+
+    @field_validator(
+        "meko_api_key",
+        "datapack_signals",
+        "datapack_patterns",
+        "database_url",
+        "amp_address",
+        "amp_password",
+        "amp_sslrootcert",
+        mode="before",
+    )
     @classmethod
     def _blank_is_unset(cls, value: Any) -> Any:
         # The sources already drop blank values; this covers values passed directly to Settings().
-        return None if isinstance(value, str) and not value.strip() else value
+        # Surrounding whitespace is a copy-paste slip: a key " abc " would fail authentication later.
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @field_validator("meko_mcp_url", mode="before")
+    @classmethod
+    def _strip_url(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("ledger_file", "cassette_dir", mode="before")
+    @classmethod
+    def _expand_path(cls, value: Any) -> Any:
+        return _expand(value.strip()) if isinstance(value, str) else value
 
     @field_validator("meko_mcp_url")
     @classmethod
@@ -125,10 +177,36 @@ class Settings(BaseSettings):
             raise ValueError("must be an http(s) URL with a host")
         return value
 
-    @field_validator("meko_mode", mode="before")
+    @field_validator("meko_mode", "database", "amp_sslmode", "database_schema", mode="before")
     @classmethod
-    def _mode_ignores_case(cls, value: Any) -> Any:
-        return value.strip().lower() if isinstance(value, str) else value
+    def _lower_case(cls, value: Any, info: ValidationInfo) -> Any:
+        # Blank means unset, as it does in the env and files (where the sources drop it).
+        if isinstance(value, str):
+            return value.strip().lower() or cls.model_fields[info.field_name].default
+        return value
+
+    @field_validator("database_schema")
+    @classmethod
+    def _schema_is_an_identifier(cls, value: str) -> str:
+        if not SCHEMA_NAME.fullmatch(value):
+            raise ValueError("must be a lower-case SQL identifier (letters, digits, underscore)")
+        return value
+
+    @model_validator(mode="after")
+    def _amp_settings_when_used(self) -> Settings:
+        # Checked only when AMP is the target: the secrets file may hold older AMP entries (the
+        # AMP spike accepts any sslmode) that must not stop commands that never touch AMP.
+        if self.database is not DatabaseTarget.AMP:
+            return self
+        bad = []
+        # AMP is reached over the internet: never allow a mode that can fall back to plain text.
+        if self.amp_sslmode not in AMP_SSL_MODES:
+            bad.append("AMP_SSLMODE")
+        if self.amp_address is not None and amp_host_port(self.amp_address) is None:
+            bad.append("AMP_ADDRESS")
+        if bad:
+            raise ValueError(f"invalid for RTA_DATABASE=amp: {', '.join(bad)}")
+        return self
 
     @classmethod
     def settings_customise_sources(
@@ -156,15 +234,66 @@ class Settings(BaseSettings):
         }
         return [name for name, present in required.items() if not present]
 
+    def missing_for_database(self) -> list[str]:
+        """Names of the settings the chosen database target needs but does not have."""
+        if self.database is DatabaseTarget.URL:
+            return [] if self.database_url is not None else ["RTA_DATABASE_URL"]
+        required = {
+            "AMP_ADDRESS": self.amp_address is not None,
+            "AMP_PASSWORD": self.amp_password is not None,
+        }
+        return [name for name, present in required.items() if not present]
+
+
+# One DNS name: dot-separated labels of letters, digits and inner hyphens.
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_DNS_NAME = re.compile(rf"(?=.{{1,253}}\.?$){_LABEL}(?:\.{_LABEL})*\.?")
+
+
+def amp_host_port(address: str) -> tuple[str, int] | None:
+    """``host:port`` split, or None if it is not one. The host must be one DNS name or one IP
+    address (IPv6 in brackets): libpq would read a comma as a list of hosts and a slash or an
+    empty host as a local socket, where ``sslmode`` enforces no TLS."""
+    host, sep, port = address.strip().rpartition(":")
+    # ASCII digits only: isdigit() also accepts "²", which int() refuses, and int() reads full-width digits.
+    if not sep or not (port.isascii() and port.isdecimal()) or not 0 < int(port) < 65536:
+        return None
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+        try:
+            ipaddress.IPv6Address(host)
+        except ValueError:
+            return None
+        return host, int(port)
+    try:
+        ipaddress.IPv4Address(host)
+    except ValueError:
+        if not _DNS_NAME.fullmatch(host) or host.replace(".", "").isdigit():
+            return None
+    return host, int(port)
+
+
+def _expand(path: str) -> Path:
+    """``~`` expanded where possible; ``~unknown-user/...`` is kept as written instead of raising."""
+    try:
+        return Path(path).expanduser()
+    except RuntimeError:
+        return Path(path)
+
 
 def secrets_file() -> Path:
     """The secrets file to read: ``RTA_ENV_FILE`` if set, otherwise the default location."""
     configured = os.environ.get("RTA_ENV_FILE")
-    return Path(configured).expanduser() if configured else DEFAULT_SECRETS_FILE
+    return _expand(configured) if configured else DEFAULT_SECRETS_FILE
 
 
 def load_settings(env_file: Path | None = None) -> Settings:
     """Load settings. ``env_file`` overrides the secrets-file lookup (used by tests)."""
+    # With PYDANTIC_SETTINGS_DEBUG set, pydantic-settings logs the raw source values at DEBUG,
+    # including MEKO_API_KEY from the secrets file. Keep that logger at INFO or above.
+    settings_logger = logging.getLogger("pydantic_settings")
+    if settings_logger.getEffectiveLevel() < logging.INFO:
+        settings_logger.setLevel(logging.INFO)
     path = env_file if env_file is not None else secrets_file()
     # Later files win, so the secrets file overrides ./.env; environment variables win over both.
     return Settings(_env_file=[f for f in env_files(path) if f.is_file()])  # type: ignore[call-arg]
