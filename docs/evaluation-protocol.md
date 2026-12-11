@@ -1,7 +1,7 @@
 # Evaluation protocol
 
 This document fixes how the headline results are computed **before** they exist. It was written on
-10 Dec 2026 and revised on 10 and 11 Dec 2026 after nine independent reviews, before the tuning
+10 Dec 2026 and revised on 10 and 11 Dec 2026 after ten independent reviews, before the tuning
 freeze commit and before any reported world has been generated. The version at the tuning freeze
 commit is binding. Every change between the merge of this version and the tuning freeze commit is
 listed under [Changes](#changes) with its date, its reason and whether any arm result (on tuning or
@@ -140,14 +140,22 @@ Two lessons from step 2 shaped the design:
   call is retried after the limit window has reset; every pause is logged with its start, end and
   reason. The resumed run gets the same events and feed items, and the arm's own state is unchanged,
   because the replay is open-loop and a stopped call produced no output. A pause could still change
-  what a later search returns, because a write to live Meko becomes searchable some time after it is
-  made. So after every memory write the arm waits a fixed settle time before its next model or
-  memory call. The settle time is frozen in the tuning freeze commit and is at least the longest
-  time-to-searchable measured in the tuning runs. Every write is then searchable before anything can
-  read it, however long the replay pauses. A pause changes only wall-clock time, not what an arm
-  retrieves. One world's use of the shared subscription can make another world pause, but cannot
-  change that world's scores through its memory. The number and length of pauses per arm are
-  reported next to the results.
+  what a later search returns, because what an arm writes to live Meko becomes searchable some time
+  later: an explicit write, and the memories Meko extracts asynchronously from logged conversation
+  turns. So after every memory write and every logged turn the arm waits a fixed settle time before
+  its next model or memory call. The settle time is frozen in the tuning freeze commit and is at
+  least twice the longest time-to-searchable measured in the tuning runs for both sources. This is a
+  timing assumption, not a guarantee: Meko states no upper bound. Every search's hits are logged
+  with the time each hit was written (from the write index for explicit writes, from Meko's creation
+  time for extracted memories). A hit written less than the settle time before a search that came
+  after a pause, or an extracted hit without a creation time in a search that came after a pause, is
+  a **timing violation**. Without violations, a pause changes only wall-clock time, not what an arm
+  retrieves, so one world's use of the shared subscription cannot change another world's scores
+  through its memory. If any reported world of a memory arm has a violation, every test that
+  involves that arm is also computed without those worlds, as a sensitivity analysis. A primary
+  result or a secondary finding then needs the win rule (or the finding rule) to hold both with and
+  without those worlds; otherwise it is reported as not confirmed because of timing. Violations and
+  the number and length of pauses per arm are reported next to the results.
 - **When a run fails.** A run fails only when a call's retries run out (including a memory write in
   doubt), or on a crash, a model refusal, an answer from another model, a rules-only fallback, a
   mismatched CLI version or configuration hash, a refusal by Meko's account cap or a failed probe
@@ -205,9 +213,13 @@ step-up, hold or block.
   freeze commit checks this for every arm. Every run of an arm, in tuning and on the reported
   worlds, is a single replay. τ is fitted on the tuning replays, and the cutoff grid, "Arm C at arm
   A's cutoff" and every other cutoff-dependent result are read from the same replays. If an arm's
-  state is nonetheless found to have depended on τ, its runs are not eligible for confirmation. The
-  primary test and any secondary test that uses that arm are reported as not run (no p-value), its
-  results are reported as exploratory only, and it is never replayed at other cutoffs to qualify.
+  state is nonetheless found to have depended on τ, its runs are not eligible for confirmation, and
+  only the contrasts that involve that arm are affected. If it is arm A or arm C, the primary test
+  is reported as unavailable; each secondary test that uses it enters the family with p = 1, so the
+  family keeps five members. Its cutoff sweep and every same-cutoff comparison that uses it are not
+  reported, because its replay does not show what it would have done at another cutoff; its results
+  at its own frozen τ are reported as exploratory only. It is never replayed at other cutoffs to
+  qualify.
 - **One budget for the whole decision.** The 5% applies to each arm's final decision, not to each
   detector or channel agent. Separate budgets compound: Agentic Commerce Bench illustrates how
   "seven detectors each fitted to 10% compound to a 47% review rate", a figure that assumes the
@@ -261,9 +273,9 @@ and does not cover clustered pairs
   live world therefore has its own fixed allocation (next section), and no run can use another
   world's allocation. Each world also starts with datapacks that the probes show to be empty (see
   "What each arm sees"). All worlds share the developer's Claude subscription, whose usage limit
-  can pause a world. A pause changes only wall-clock time, not what an arm retrieves, because of
-  the settle time after every memory write (see "Usage-limit pauses"). A world whose memory state
-  is uncertain (a write in doubt) fails instead of entering the test.
+  can pause a world. Under the settle-time assumption a pause changes only wall-clock time, not what
+  an arm retrieves; violations are logged and handled as stated in "Usage-limit pauses". A world
+  whose memory state is uncertain (a write in doubt) fails instead of entering the test.
 - **Floor:** the smallest possible p-value is 2/2^N. Five worlds give 0.0625, so no five-world
   result can reach p < 0.05, however large the effect. Adding campaigns inside the same worlds
   does not lower this floor; only more independent worlds do. That is why twenty worlds are
@@ -399,8 +411,9 @@ stated direction** and its adjusted p-value is below 0.05; like the primary clai
 that the stated difference was observed in the reported worlds and the no-difference null is
 rejected, not that the expected difference is positive; a significant difference in the other
 direction is reported as such, never as support. A test that cannot be run (an arm that is
-infeasible at the budget, a backend that is unavailable, or a missing run of one of its own two
-arms in a world of its list) enters the family with p = 1, so the family always has five members.
+infeasible at the budget, a backend that is unavailable, an arm whose state depended on τ, or a
+missing run of one of its own two arms in a world of its list) enters the family with p = 1, so
+the family always has five members.
 
 **The primary test and the family are controlled separately**, each at 0.05, so the chance of at
 least one false claim across both is at most 0.10 (by the union bound). The family is not gated
@@ -483,8 +496,12 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
   allocation of the reserve remains in any bucket, the run is not repeated and that pair is
   missing (see "How many worlds run live", step 8). The calls of a failed run stay counted.
 - Before a repeat, the arm's state for that world is reset: its datapacks are cleared (and probed
-  empty on live Meko), its write index is cleared, and the repeat gets a new run id. The failed
-  run, its reason and the repeat are logged next to the result.
+  empty on live Meko), its write index is cleared, and the repeat gets a new run id. After a run
+  that failed with a memory write in doubt, the repeat uses new datapacks instead (new ids, probed
+  empty), because a request still in flight could land in a cleared datapack after its probe and
+  searches reach across conversations. If new datapacks cannot be created, the run is not repeated
+  and that pair is missing (see "How many worlds run live", step 8). The failed run, its reason and
+  the repeat are logged next to the result.
 - The world generator version, the tuning freeze commit, the model id, the CLI version, N_live and
   every arm's τ are printed with every result table.
 
@@ -603,3 +620,11 @@ direction.
   a single replay that serves every cutoff. An arm found to depend on τ is not eligible for
   confirmation and is never replayed at other cutoffs to qualify. No arm result informed this
   revision.
+- **11 Dec 2026, revision after the tenth review (before any reported world existed).** The settle
+  time also follows every logged conversation turn, is at least twice the longest time-to-searchable
+  measured in tuning, and is stated as an assumption: search hits are logged with their write times,
+  a hit that could have become searchable during a pause is a timing violation, and with violations
+  every test of the arm is also computed without those worlds and a claim must hold both ways. A
+  repeat after a write in doubt uses new datapacks, or the pair is missing. An arm whose state
+  depended on τ affects only the contrasts that use it, enters the secondary family with p = 1, and
+  supplies no cutoff sweep or same-cutoff comparison. No arm result informed this revision.
