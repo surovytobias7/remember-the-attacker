@@ -131,10 +131,6 @@ SYSTEM = (
 )
 
 
-class CliAnswer(Protocol):
-    """``{"answer": <structured output or None>, "model": <answering model id or None>}``."""
-
-
 Runner = Callable[[str, str, Mapping[str, Any]], Mapping[str, Any]]
 
 
