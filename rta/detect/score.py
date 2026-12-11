@@ -41,6 +41,7 @@ def score_run(
         "benign_fp_rate": round(result.fp_rate, 4),
         "benign_fp_events": result.fp_events,
         "victims_flagged_on_ordinary_activity": result.victim_flags,
+        # From the run's own actions, so at the cutoff the run used, not at ``cutoff``.
         "benign_customers_stepped_up": len(step_ups - victims),
     }
 
@@ -70,6 +71,9 @@ def pooled_cutoff(
         flagged = sum(r["benign_fp_customers"] for r in results)
         cohort = sum(r["benign_cohort"] for r in results)
         if cutoff == 101 or flagged <= budget * cohort:
+            # Step-ups come from the runs' actions at their own cutoff, not the fitted one.
+            for r in results:
+                r.pop("benign_customers_stepped_up", None)
             return {
                 "cutoff": cutoff,
                 "budget": budget,

@@ -70,7 +70,7 @@ Code is in [`rta/detect/`](../rta/detect/).
    checked in process on every event.
 6. **Decision** (`pipeline.py`). Case score: channels and confirmed patterns combine noisy-OR
    style. Each channel leaves `100 - risk` percent of the remaining doubt, a verified indicator
-   match leaves `0.9 ** 8` of it (as much as about two strong signals) and a verified behaviour
+   match leaves `0.9 ** 8` of it (weight 8, about 2.7 of the strongest signals, which weigh 3) and a verified behaviour
    match `0.9 ** 4` (the strongest match counts); the score is what is left over, rounded down.
    Several moderate channels add up, and a score reaches 100 only when a channel is certain.
    **Guard**: without a confirmed-pattern match or two independent channels (risk of at least 30
@@ -105,11 +105,11 @@ runs both tuning worlds and applies the protocol's operating-point rule to them:
 cutoff at which at most 5% of the pooled benign cohort (268 customers) is flagged. Each memory
 mode is fitted separately; all three get 72.
 
-| Memory mode (arm shape) | Benign false positives | Wave 1 caught before completion | Wave 2 | Wave 3 | Benign customers stepped up |
-|---|---|---|---|---|---|
-| off (A) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | **7/12**: 4 + 3 | 0/10 | 53: 26 + 27 |
-| signals (B) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | 7/12: 4 + 3 | 0/10 | 53: 26 + 27 |
-| patterns (C) | 11 of 268 (4.1%): 7 + 4 | 6/10: 3 + 3 | **10/12**: 5 + 5 | 0/10 | 53: 26 + 27 |
+| Memory mode (arm shape) | Benign false positives | Wave 1 caught before completion | Wave 2 | Benign customers stepped up |
+|---|---|---|---|---|
+| off (A) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | **7/12**: 4 + 3 | 53: 26 + 27 |
+| signals (B) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | 7/12: 4 + 3 | 53: 26 + 27 |
+| patterns (C) | 11 of 268 (4.1%): 7 + 4 | 6/10: 3 + 3 | **10/12**: 5 + 5 | 53: 26 + 27 |
 
 (Seed 0 + seed 1.)
 
@@ -123,15 +123,15 @@ mode is fitted separately; all three get 72.
   numbers, devices and payees too (the shared look-alike episodes), so a join alone is weak.
 - **Signals mode changes nothing**: recalled signals are listed in the trace, but nothing
   verifies them, so they never change a score.
-- **Wave 3 is missed early by every mode.** Fresh infrastructure gives no indicator match, and the
-  held-out playbooks (stolen-cookie replay, push bombing, a slow help-desk takeover, a reordered
-  phishing takeover) score 40-67 before completion, below the cutoff. The verified behaviour
-  match needs every signal of a confirmed pattern, which a campaign before its cash-out does not
-  show yet.
+- **Wave 3** is held out of the design (protocol, "Worlds"), so this page reports no wave-3
+  numbers per arm and the commands print none: a per-arm count on the tuning worlds is H2's
+  contrast in small. Earlier versions of this page reported wave-3 counts and, in a draft, the
+  wave-3 campaigns' peaks; the protocol's Changes section discloses it.
 - **The memory weights barely matter here.** With indicator weights of 6, 8 or 12 and behaviour
   weights of 0, 4 or 6, the fit stays at 72 and patterns mode catches 10 wave-2 campaigns early
   every time; a behaviour weight above 0 adds one false positive on seed 1. The behaviour weight
-  is kept at 4 as a prior for the model agents and wave 3, not because the tuning worlds ask for it.
+  stays at 4, the prior set from the signal scale before the sweep (half an indicator match); the
+  tuning worlds neither need it nor change their catches with it.
 - **The weights and the scale were set on these two worlds**, which the protocol allows before
   the tuning freeze; the reported worlds do not exist yet. Twelve wave-2 campaigns are a small
   sample. These are not results.
@@ -177,8 +177,9 @@ Off against patterns, both at the fitted cutoff 72:
   with a signal in their channel), about 78 minutes at the 9 s per call measured in research.
 - **The memory tools of the protocol.** The model gets no memory tools; recall is done by code
   and passed in as verified patterns.
-- **The evaluation harness.** The pooled τ fit (`--fit`) and the pilot cover the rules agents and
-  FakeMeko only; no arm B0 or D, no H2-H6, no live runs, no frozen tuning.
+- **The evaluation harness.** The pooled τ fit (`--fit`) has been run with rules agents only
+  (`--agents model` is accepted but untried), and the pilot runs rules agents on FakeMeko only; no
+  arm B0 or D, no H2-H6, no live runs, no frozen tuning.
 - **Signals mode influence.** Recalled signals never change a score; arm B's use of them is open.
 - **Event store.** Exact lookups are in process, not SQL against `rta/store`.
 - **Revocation, case files and token tracking** through the gateway are not used.

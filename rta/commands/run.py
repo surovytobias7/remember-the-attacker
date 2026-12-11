@@ -11,7 +11,7 @@ from rta.world import TUNING_SEEDS
 
 def register(commands: argparse._SubParsersAction) -> None:
     run = commands.add_parser("run", help="detect on a tuning world and write decisions and traces")
-    run.add_argument("--seed", type=int, default=0, choices=TUNING_SEEDS, help="tuning seed (default 0)")
+    run.add_argument("--seed", type=int, default=None, choices=TUNING_SEEDS, help="tuning seed (default 0)")
     run.add_argument(
         "--memory", choices=("off", "signals", "patterns"), default="patterns",
         help="off = arm A, signals = shape of arm B, patterns = shape of arm C (default)",
@@ -26,7 +26,8 @@ def register(commands: argparse._SubParsersAction) -> None:
     run.add_argument(
         "--fit",
         action="store_true",
-        help="run both tuning seeds and fit the cutoff on their pooled benign cohorts (5%%)",
+        help="run both tuning seeds and fit the cutoff on their pooled benign cohorts (5%%);"
+        " not with --seed or --cutoff",
     )
     run.add_argument(
         "--out",
@@ -62,16 +63,18 @@ def _run(args: argparse.Namespace) -> int:
         print("rta run uses FakeMeko only for now; set RTA_MEKO_MODE=fake (the default).")
         return 2
     if args.fit:
+        if args.seed is not None or args.cutoff is not None:
+            print("--fit runs both tuning seeds and fits the cutoff; it takes neither --seed nor --cutoff")
+            return 2
         return _fit(args, settings)
+    seed = 0 if args.seed is None else args.seed
     result = asyncio.run(
         run_world(
-            args.seed, args.out, memory=args.memory, agents=args.agents, cutoff=args.cutoff, settings=settings
+            seed, args.out, memory=args.memory, agents=args.agents, cutoff=args.cutoff, settings=settings
         )
     )
     score = result["score"]
-    waves = ", ".join(
-        f"wave {w}: {score['caught_before_by_wave'][w]}/{n}" for w, n in score["campaigns_by_wave"].items()
-    )
+    waves = _waves(score)
     counts = result["stats"]
     print(f"{result['run_id']}: {counts['cases']} cases, {counts['case_updates']} case updates")
     print(f"caught before completion: {waves}")
@@ -110,11 +113,18 @@ def _fit(args: argparse.Namespace, settings: object) -> int:
         f"({fit['benign_fp_customers']} of {fit['benign_cohort']} benign customers flagged, {rate:.1f}%)"
     )
     for seed, world in zip(TUNING_SEEDS, fit["worlds"], strict=True):
-        waves = ", ".join(
-            f"wave {w}: {world['caught_before_by_wave'][w]}/{n}"
-            for w, n in world["campaigns_by_wave"].items()
-        )
+        waves = _waves(world)
         print(
             f"seed {seed}: caught before completion {waves}; {world['benign_fp_customers']} false positives"
         )
     return 0
+
+
+def _waves(score: dict) -> str:
+    """Waves 1 and 2 only. The protocol holds wave 3 out of the design: during tuning nobody
+    examines the tuning worlds' wave-3 campaigns, so the command does not print them; the run's
+    summary.json keeps them for the evaluation after the freeze."""
+    shown = [w for w in score["campaigns_by_wave"] if w != "3"]
+    return ", ".join(
+        f"wave {w}: {score['caught_before_by_wave'][w]}/{score['campaigns_by_wave'][w]}" for w in shown
+    )

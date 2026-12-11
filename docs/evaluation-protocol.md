@@ -61,7 +61,8 @@ Two lessons from step 2 shaped the design:
   the tuning worlds' wave-3 traffic: it can change what an arm remembers and how it scores genuine
   customers afterwards, so it can influence the cutoff. Wave 3 is therefore not a strict holdout.
   H2 is reported as performance on the wave-3 playbooks in fresh reported worlds with new
-  infrastructure, with this disclosure.
+  infrastructure, with this disclosure and the one in [Changes](#changes) dated 12 Dec 2026
+  (wave-3 campaigns looked at during tuning), which H2 must cite too.
 
 ## What each arm sees
 
@@ -499,7 +500,9 @@ would let a live primary test that is unavailable for infrastructure reasons sil
 | H6 | Fewer of D's decisions than D-naive's cite an injected claim, under simulated verbatim extraction | decisions citing an injected claim, D-naive − D | FakeMeko, 20 worlds |
 
 H2 covers new playbooks and new infrastructure together: wave 3 changes both, so H2 cannot tell
-which of the two memory handles. H3, H4 and H6 run on FakeMeko over all twenty worlds, because
+which of the two memory handles. Its report cites the two wave-3 disclosures: wave 3 is not a strict
+holdout ("Worlds"), and its tuning-world campaigns were looked at during tuning ([Changes](#changes),
+12 Dec 2026). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
 the live allowance is spent on arm C first. H5 also uses all twenty worlds: arms A and B0 make no
 memory calls, so their runs do not depend on N_live. Where arms also run live on some worlds, the
 live results are shown as a description.
@@ -774,3 +777,19 @@ direction.
   `world-v1`; at `world-v0` (head
   `8e0484e`) it gave τ = 8 (13 of 268, 4.9%), 80 → 109 of 120 with every d_s positive, 4.7%
   achieved and 8 worlds over 5%; at 2%, 2 → 100 (0.4%); at 10%, 89 → 114 (9.4%, all 20 over 5%).
+- **12 Dec 2026, wave-3 campaigns looked at during tuning (disclosure; before any reported world
+  existed).** While calibrating the detection score (`build/score-calibration`, PR #25), the
+  author printed, for each wave-2 and wave-3 campaign of the tuning worlds, the highest score
+  before completion, the signals at that score and the pattern matches, on `world-v0` and again
+  on `world-v1`, and a draft of `docs/detection.md` reported the wave-3 peaks and why the
+  behaviour match misses them. The rule above ("Worlds": nobody examines the wave-3 campaign
+  events of the tuning worlds during tuning) forbids this. No weight, threshold or rule was
+  chosen to change a wave-3 outcome: every setting tried caught no wave-3 campaign early, and
+  the fit never reads campaign outcomes. The draft also gave wave 3 as one reason to keep the
+  behaviour-match weight at 4; that weight is the prior set from the signal scale before the
+  sweep, and the reason was removed. The first review of PR #25 found the breach. The wave-3
+  details were removed from the docs, and `rta run` no longer prints wave-3 counts. Before that,
+  `docs/detection.md` also published wave-3 caught-early counts on the tuning worlds: 4/5 and
+  5/5 per world at the saturating score (PR #22, rerun in PR #24, the same for every memory
+  mode), and 0/10 for every arm after calibration (PR #25); the next detection PR removed them, and later tuning reports no wave-3 numbers
+  per arm. H2's disclosure must cite this entry: wave 3 is less of a holdout than planned.
