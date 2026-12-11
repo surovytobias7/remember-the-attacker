@@ -1,0 +1,2 @@
+# Branches each append their own block of settings examples; a union merge keeps both.
+.env.example merge=union
