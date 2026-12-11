@@ -1,9 +1,9 @@
 """Transports: how the gateway reaches Meko (live MCP, recorded cassettes, replay).
 
 Every transport takes a tool name and arguments and returns the decoded, unwrapped payload, or
-raises a :class:`~rta.memory.errors.MekoError`. A payload that is not in the form the gateway
-reads raises :class:`~rta.memory.errors.TransportFailed` (see :func:`check_reply`). FakeMeko
-(``rta.memory.fake``) implements the same interface without any network.
+raises a :class:`~rta.memory.errors.MekoError`. A payload that is not in the documented form of
+the tool's answer raises :class:`~rta.memory.errors.TransportFailed` (see :func:`check_reply`).
+FakeMeko (``rta.memory.fake``) implements the same interface without any network.
 """
 
 from __future__ import annotations
@@ -13,8 +13,10 @@ import contextlib
 import hashlib
 import json
 import logging
+import math
+import re
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
@@ -122,10 +124,10 @@ def decode(
 
     Meko wraps many results as ``{"result": "<json string>"}`` and reports many errors in-band,
     as ``{"error": ...}`` inside a result that MCP marks successful. A successful result that is
-    not in the form the gateway reads (text that is not JSON, say) raises
-    :class:`TransportFailed` with a fixed message (see :func:`check_reply`). Every error is
-    raised outside the except blocks, so a parsing error (which quotes the text) is not in its
-    chain.
+    not in the documented form of ``tool``'s answer (text that is not JSON, a missing id, say)
+    raises :class:`TransportFailed` with a fixed message; one that is comes back cut down to the
+    fields the gateway reads, and scrubbed (see :func:`check_reply`). Every error is raised
+    outside the except blocks, so a parsing error (which quotes the text) is not in its chain.
     """
     if structured is not None:
         data = structured
@@ -139,61 +141,169 @@ def decode(
             data = json.loads(data["result"])
         except ValueError:
             data = data["result"]
-    data = scrub(data, secrets)  # before anything else looks at it
     if isinstance(data, dict) and data.get("error") and not data.get("results"):
         is_error = True
     if is_error:
-        raise classify(tool, data)
-    return check_reply(tool, data)
+        raise classify(tool, scrub(data, secrets))  # scrubbed before anything looks at it
+    # Checked, and cut down to the fields the gateway reads, before it is scrubbed or recorded.
+    return scrub(check_reply(tool, data), secrets)
 
 
 _UNEXPECTED = "unexpected reply (details withheld)"
+# The fields of a row (a memory, or a knowledge base passage) the gateway reads (``gateway._hit``).
+ROW_FIELDS = ("id", "memory", "text", "content", "score", "metadata")
+_SURROGATE = re.compile("[\ud800-\udfff]")
 
 
 def check_reply(tool: str, data: Any) -> dict[str, Any]:
-    """``data``, if it is in the form the gateway reads from ``tool``'s answer: a JSON object
-    whose fields the gateway reads have their types (rows are objects).
+    """The fields the gateway reads from ``tool``'s answer ``data``, if it is in the documented
+    form for that tool (see :data:`REPLY_FORMS`), and nothing else.
 
-    Anything else (text that is not JSON, a list, rows that are text) raises
-    :class:`TransportFailed` with a fixed message, before the answer is scrubbed, recorded or
-    read: it may be the server's own text, which no exception or cassette may hold, and the
-    gateway would only fail on it after recording it. The tool may have acted on the call, so a
-    write refused this way stays in doubt. :func:`decode` checks every live answer, and the
-    gateway checks every transport's answer again before it looks at it."""
-    if not isinstance(data, dict) or not _readable(tool, data):
+    Anything else (text that is not JSON, a list, a missing or mistyped field, a memory id that
+    is not a non-empty string, a string that is not valid Unicode, such as a lone surrogate)
+    raises :class:`TransportFailed` with a fixed message, before the answer is scrubbed, recorded,
+    read or a write is marked done: it may be the server's own text, which no exception or
+    cassette may hold, and the gateway would only fail on it after recording it. The tool may
+    have acted on the call, so a write refused this way stays in doubt.
+
+    Only the fields the gateway reads are returned (an allow-list), so a recording holds no
+    other part of the answer, such as a hint or a status in the server's words. :func:`decode`
+    checks every live answer, and the gateway checks every transport's answer, recorded ones
+    included, again before it looks at it; the result of a check passes the check unchanged.
+    A tool the gateway never calls (not in :data:`REPLY_FORMS`) needs a JSON object, which is
+    returned whole: the gateway never records it."""
+    read = REPLY_FORMS.get(tool)
+    if read is None:
+        if isinstance(data, dict):
+            return data
         raise TransportFailed(tool, _UNEXPECTED)
-    return data
+    kept = read(data) if isinstance(data, dict) else None
+    if kept is None:
+        raise TransportFailed(tool, _UNEXPECTED)
+    return kept
 
 
-def _readable(tool: str, data: Mapping[str, Any]) -> bool:
-    """Whether the fields of ``data`` that the gateway reads for ``tool`` have their types."""
-    if tool in ("memory_search", "memory_add"):
-        return _rows(data.get("results"))
-    if tool == "context_search":
-        # The gateway reads the memory and knowledge base buckets; ``conversation`` is an object.
-        buckets = data.get("results")
-        return buckets is None or (
-            isinstance(buckets, dict)
-            and _rows(buckets.get("memory"))
-            and _rows(buckets.get("knowledge_base"))
-        )
-    if tool == "conversation_create":
-        conversation = data.get("id") or data.get("conversation_id")
-        return isinstance(conversation, str) and bool(conversation)
-    if tool == "conversation_add_message":
-        return _text(data.get("message_id"))
-    if tool == "artifact_put":
-        return _text(data.get("artifact_id"))
-    return True
+def _memory_add(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``{"results": [{"id": ...}, ...]}``: at least one row, each with its memory id."""
+    rows = data.get("results")
+    if not isinstance(rows, list) or not rows:
+        return None
+    ids = [row.get("id") if isinstance(row, dict) else None for row in rows]
+    if not all(_name(memory_id) for memory_id in ids):
+        return None
+    return {"results": [{"id": memory_id} for memory_id in ids]}
 
 
-def _rows(value: Any) -> bool:
-    """No rows (missing or null), or a list of objects."""
-    return value is None or (isinstance(value, list) and all(isinstance(row, dict) for row in value))
+def _memory_search(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``{"results": [row, ...]}`` (see :func:`_rows`); an empty list is no match."""
+    rows = _rows(data.get("results"))
+    return None if rows is None else {"results": rows}
 
 
-def _text(value: Any) -> bool:
-    return value is None or isinstance(value, str)
+def _context_search(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``{"results": {"memory": [row, ...], "knowledge_base": [row, ...], ...}}``. A bucket Meko
+    did not search is ``null`` (or missing); the gateway does not read the others."""
+    buckets = data.get("results")
+    if not isinstance(buckets, dict):
+        return None
+    kept: dict[str, Any] = {}
+    for source in ("memory", "knowledge_base"):
+        value = buckets.get(source)
+        rows = None if value is None else _rows(value)
+        if value is not None and rows is None:
+            return None
+        kept[source] = rows
+    return {"results": kept}
+
+
+def _conversation_create(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The conversation's id, as ``id`` (or ``conversation_id``): a non-empty string."""
+    conversation = data.get("id") or data.get("conversation_id")
+    return {"id": conversation} if _name(conversation) else None
+
+
+def _conversation_add_message(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The message's id, as ``message_id``: a non-empty string."""
+    message = data.get("message_id")
+    return {"message_id": message} if _name(message) else None
+
+
+def _artifact_put(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The artifact's id, as ``artifact_id``: a non-empty string."""
+    artifact = data.get("artifact_id")
+    return {"artifact_id": artifact} if _name(artifact) else None
+
+
+def _track_token_usage(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Any JSON object: the gateway reads nothing from it."""
+    return {}
+
+
+# The documented form of the answer of each tool the gateway calls, as a function that returns
+# the fields the gateway reads, or None when the answer is not in that form.
+REPLY_FORMS: dict[str, Callable[[Mapping[str, Any]], dict[str, Any] | None]] = {
+    "artifact_put": _artifact_put,
+    "context_search": _context_search,
+    "conversation_add_message": _conversation_add_message,
+    "conversation_create": _conversation_create,
+    "memory_add": _memory_add,
+    "memory_search": _memory_search,
+    "track_token_usage": _track_token_usage,
+}
+
+
+def _rows(value: Any) -> list[dict[str, Any]] | None:
+    """A list of rows, each cut down to :data:`ROW_FIELDS`: an object with its id (a non-empty
+    string), and where present its text (``memory``, ``text`` or ``content``: a string or
+    null), its ``score`` (a finite number or null) and its ``metadata`` (a JSON object or null).
+    None if ``value`` is anything else."""
+    if not isinstance(value, list):
+        return None
+    rows: list[dict[str, Any]] = []
+    for row in value:
+        if not isinstance(row, dict) or not _name(row.get("id")):
+            return None
+        kept = {field: row[field] for field in ROW_FIELDS if field in row}
+        texts = (kept.get(field) for field in ("memory", "text", "content"))
+        if not all(text is None or _unicode(text) for text in texts):
+            return None
+        score = kept.get("score")
+        if score is not None and not (_number(score) and math.isfinite(score)):
+            return None
+        metadata = kept.get("metadata")
+        if metadata is not None and not (isinstance(metadata, dict) and _plain(metadata)):
+            return None
+        rows.append(kept)
+    return rows
+
+
+def _name(value: Any) -> bool:
+    """A non-empty string of valid Unicode (an id)."""
+    return isinstance(value, str) and value != "" and _unicode(value)
+
+
+def _unicode(value: Any) -> bool:
+    """A string that can be encoded as UTF-8: no lone surrogate (JSON can escape one)."""
+    return isinstance(value, str) and _SURROGATE.search(value) is None
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _plain(value: Any) -> bool:
+    """A JSON value whose strings (keys included) are valid Unicode and whose numbers are finite."""
+    if value is None or isinstance(value, bool | int):
+        return True
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, str):
+        return _unicode(value)
+    if isinstance(value, list):
+        return all(_plain(item) for item in value)
+    if isinstance(value, dict):
+        return all(_unicode(key) and _plain(item) for key, item in value.items())
+    return False
 
 
 class McpTransport:
@@ -509,6 +619,7 @@ def _protocol_error(tool: str, exc: Exception) -> MekoError:
 # ----- cassettes ---------------------------------------------------------------------------------
 
 _UNREADABLE = "a cassette could not be read"
+_UNWRITABLE = "a cassette could not be written"
 
 
 def cassette_key(tool: str, args: Mapping[str, Any]) -> str:
@@ -529,11 +640,15 @@ class Cassette:
     replay takes every invocation's outcome from here, so overlapping calls get what they got live,
     even when one of them degraded the gateway while another was still in flight.
 
-    A cassette that cannot be read or written, or holds something that is not an entry (a line
-    torn by an interrupted append, part of a UTF-8 character), raises
-    :class:`~rta.memory.errors.StorageFailed` with a fixed message, raised outside the except
-    block: the file system's error names the path, and with it the run and agent ids, which may
-    hold anything, and a decoding error holds the text or bytes it could not read."""
+    An answer is recorded as the gateway read it: only the fields it reads (see
+    :func:`check_reply`), scrubbed. Lines are ASCII JSON (see :func:`_line`).
+
+    A cassette that cannot be read or written, holds something that is not an entry (a line
+    torn by an interrupted append, part of a UTF-8 character), or is given an entry that cannot
+    be serialized, raises :class:`~rta.memory.errors.StorageFailed` with a fixed message, raised
+    outside the except block: the file system's error names the path, and with it the run and
+    agent ids, which may hold anything, and a decoding or encoding error holds the text or bytes
+    it could not convert."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -585,13 +700,15 @@ class Cassette:
             entry["sent"] = sent
         else:
             entry["response"] = scrub(response)
-        line = json.dumps(entry, sort_keys=True, ensure_ascii=False) + "\n"
-        guarded_io(lambda: self._write(line), "a cassette could not be written")
+        line = _line(entry)
+        if line is None:
+            raise StorageFailed(_UNWRITABLE)
+        guarded_io(lambda: self._write(line), _UNWRITABLE)
         self._answers[(entry["key"], ordinal)] = entry
 
-    def _write(self, line: str) -> None:
+    def _write(self, line: bytes) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a", encoding="utf-8", newline="\n") as handle:
+        with self.path.open("ab") as handle:
             handle.write(line)
 
     def take(self, tool: str, args: Mapping[str, Any], ordinal: int) -> dict[str, Any]:
@@ -599,6 +716,18 @@ class Cassette:
         if entry is None:
             raise CassetteMiss(f"no recorded answer for {tool} (call {ordinal + 1} with these arguments)")
         return entry
+
+
+def _line(entry: Mapping[str, Any]) -> bytes | None:
+    """``entry`` as one line of ASCII JSON, or None if it cannot be serialized (that error may
+    quote the value). Every character outside ASCII is escaped, a lone surrogate included, so
+    encoding the line cannot fail (a ``UnicodeEncodeError`` would hold the whole line, answer
+    and all, in ``object``), and no string in it holds a line break of any kind. A replay reads
+    the escapes back as the same strings."""
+    try:
+        return (json.dumps(entry, sort_keys=True, ensure_ascii=True) + "\n").encode("ascii")
+    except (TypeError, ValueError):
+        return None
 
 
 def _read_entries(path: Path) -> dict[tuple[str, int], dict[str, Any]] | None:
@@ -609,8 +738,8 @@ def _read_entries(path: Path) -> dict[tuple[str, int], dict[str, Any]] | None:
     except UnicodeDecodeError:  # not an OSError; it holds the bytes it could not decode
         return None
     answers: dict[tuple[str, int], dict[str, Any]] = {}
-    # Lines end at "\n" only: a recorded string may hold U+2028 or U+0085, which json.dumps leaves
-    # as they are (ensure_ascii=False) and str.splitlines would split at.
+    # Lines end at "\n" only: a cassette recorded before its lines were ASCII may hold U+2028 or
+    # U+0085 inside a string, which str.splitlines would split at.
     for line in text.split("\n"):
         if not line.strip():
             continue
@@ -676,7 +805,7 @@ class ReplayTransport:
             raise CassetteMiss(f"{tool} was not sent in the recording")
         if "error" in entry:
             raise rebuild(tool, entry["error"])
-        return entry["response"]
+        return check_reply(tool, entry["response"])
 
     async def aclose(self) -> None:
         return None

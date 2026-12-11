@@ -30,7 +30,7 @@ import threading
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, NoReturn
+from typing import Any, BinaryIO, Literal, NoReturn
 from uuid import UUID
 
 from rta.memory.errors import (
@@ -120,6 +120,8 @@ class WriteIndex:
     path: Path | None = None
     _ids: dict[tuple[str, str], str] = field(default_factory=dict, init=False)
     _pending: set[tuple[str, str]] = field(default_factory=set, init=False)
+    # Where this index wrote the pending line of each key it claimed and has not resolved yet.
+    _claims: dict[tuple[str, str], _Line] = field(default_factory=dict, init=False, repr=False)
     _guard: threading.RLock = field(default_factory=threading.RLock, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -139,28 +141,69 @@ class WriteIndex:
         """Writes whose outcome is unknown: check Meko for their ``rta_key`` before resolving."""
         return self._locked(lambda: sorted(self._pending))
 
-    def claim(self, datapack_id: str, key: str) -> tuple[Claim, str | None]:
+    def claim(
+        self,
+        datapack_id: str,
+        key: str,
+        record: Callable[[Claim, str | None], None] | None = None,
+    ) -> tuple[Claim, str | None]:
         """Atomically: ``("done", memory id)`` if the key was written, ``("pending", None)`` if a
         write of it is in flight or unresolved, else mark it pending and return ``("claimed",
-        None)``: the caller then owns the write."""
+        None)``: the caller then owns the write.
+
+        ``record``, if given, is called with the outcome while the index is locked and before
+        the key is marked pending (a recording keeps the outcome in its cassette). If it raises
+        (a cassette on a full disk), its error is raised as it is and the key is not marked: a
+        claim that could not be recorded never leaves a key pending that nobody sends."""
 
         def claim() -> tuple[Claim, str | None]:
+            outcome: tuple[Claim, str | None]
             if (datapack_id, key) in self._ids:
-                return "done", self._ids[(datapack_id, key)]
-            if (datapack_id, key) in self._pending:
-                return "pending", None
-            self._record({"datapack_id": datapack_id, "key": key, "state": "pending"})
-            return "claimed", None
+                outcome = ("done", self._ids[(datapack_id, key)])
+            elif (datapack_id, key) in self._pending:
+                outcome = ("pending", None)
+            else:
+                outcome = ("claimed", None)
+            if record is not None:
+                try:
+                    record(*outcome)
+                except Exception as error:
+                    raise _Passed(error) from None
+            if outcome[0] == "claimed":
+                line = self._record({"datapack_id": datapack_id, "key": key, "state": "pending"})
+                if line is not None:
+                    self._claims[(datapack_id, key)] = line
+            return outcome
 
         return self._locked(claim)
 
     def add(self, datapack_id: str, key: str, memory_id: str) -> None:
         entry = {"datapack_id": datapack_id, "key": key, "state": "done", "memory_id": memory_id}
-        self._locked(lambda: self._record(entry))
+
+        def add() -> None:
+            self._record(entry)
+            self._claims.pop((datapack_id, key), None)
+
+        self._locked(add)
 
     def abandon(self, datapack_id: str, key: str) -> None:
-        """The write was not sent, or Meko refused it before acting: it may be sent again later."""
-        self._locked(lambda: self._record({"datapack_id": datapack_id, "key": key, "state": "abandoned"}))
+        """The write was not sent, or Meko refused it before acting: it may be sent again later.
+
+        If this index wrote the key's pending line and nothing has been written after it, the
+        line is cut off the end of the file again, which needs no free space: the write may
+        never have left because the disk is full (its ledger record or cassette entry could not
+        be written), and an ``abandoned`` line could then not be added either. Otherwise such a
+        line is appended."""
+
+        def abandon() -> None:
+            line = self._claims.get((datapack_id, key))
+            if line is not None and self._withdraw(line):
+                self._pending.discard((datapack_id, key))
+            else:
+                self._record({"datapack_id": datapack_id, "key": key, "state": "abandoned"})
+            self._claims.pop((datapack_id, key), None)
+
+        self._locked(abandon)
 
     def forget(self, datapack_id: str) -> None:
         """Drop a datapack's keys, after its memories were cleared between seeds."""
@@ -168,6 +211,7 @@ class WriteIndex:
         def forget() -> None:
             self._ids = {k: v for k, v in self._ids.items() if k[0] != datapack_id}
             self._pending = {k for k in self._pending if k[0] != datapack_id}
+            self._claims = {k: v for k, v in self._claims.items() if k[0] != datapack_id}
             if self.path is not None and self.path.exists():
                 kept = [line for line in _lines(self.path) if _entry(line)["datapack_id"] != datapack_id]
                 fresh = self.path.with_name(self.path.name + ".new")
@@ -178,19 +222,27 @@ class WriteIndex:
 
     def _locked[T](self, action: Callable[[], T]) -> T:
         """``action`` under the locks, once the file is reread. Failures to read or write it are
-        raised after the except block (see the class)."""
+        raised after the except block (see the class); an error ``action`` passes on
+        (:class:`_Passed`) is raised as it is, also after the except block."""
+        error: BaseException
         with self._guard:
             if self.path is None or self.lock_path is None:
-                return action()
-            path, lock_path = self.path, self.lock_path
-            try:
-                with file_lock(lock_path):
-                    heal_torn_tail(path)
-                    self._reload()
+                try:
                     return action()
-            except (OSError, _UnreadableIndex):
-                pass
-        raise StorageFailed("the write index cannot be read or written")
+                except _Passed as passed:
+                    error = passed.error
+            else:
+                path, lock_path = self.path, self.lock_path
+                try:
+                    with file_lock(lock_path):
+                        heal_torn_tail(path)
+                        self._reload()
+                        return action()
+                except _Passed as passed:
+                    error = passed.error
+                except (OSError, _UnreadableIndex):
+                    error = StorageFailed("the write index cannot be read or written")
+        raise error
 
     def _reload(self) -> None:
         # The whole file each time: it is small (one line per write), and forget() rewrites it.
@@ -205,18 +257,81 @@ class WriteIndex:
                     raise _UnreadableIndex from None
         self._ids, self._pending = ids, pending
 
-    def _record(self, entry: dict[str, str]) -> None:
+    def _record(self, entry: dict[str, str]) -> _Line | None:
+        """Append ``entry`` (synced to disk) and apply it; where its line was written, if there
+        is a file."""
+        written: _Line | None = None
         if self.path is not None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a", encoding="utf-8", newline="\n") as handle:
-                handle.write(json.dumps(entry) + "\n")
-                handle.flush()
-                os.fsync(handle.fileno())
+            data = (json.dumps(entry) + "\n").encode("ascii")  # ASCII: json.dumps escapes the rest
+            with self.path.open("ab", buffering=0) as handle:
+                # Under the lock nobody else writes, so the line starts where the file ends.
+                found = os.fstat(handle.fileno())
+                if not _append_synced(handle, data, found.st_size):
+                    raise OSError("the write index could not be written")  # see _locked
+            written = _Line((found.st_dev, found.st_ino), found.st_size, data)
         _apply(entry, self._ids, self._pending)
+        return written
+
+    def _withdraw(self, line: _Line) -> bool:
+        """Cut ``line`` off the end of the file, if it is still the file's last line: the same
+        file (``forget`` replaces it), ending where the line ended, with the line's bytes there.
+        A truncation needs no free space. Whether it was cut."""
+        if self.path is None or not self.path.exists():
+            return False
+        with self.path.open("r+b") as handle:
+            found = os.fstat(handle.fileno())
+            if (found.st_dev, found.st_ino) != line.file or found.st_size != line.start + len(line.data):
+                return False
+            handle.seek(line.start)
+            if handle.read() != line.data:
+                return False
+            handle.truncate(line.start)
+            handle.flush()
+            os.fsync(handle.fileno())
+        return True
+
+
+def _append_synced(handle: BinaryIO, data: bytes, start: int) -> bool:
+    """Write ``data`` to ``handle`` (opened unbuffered, for appending, at size ``start``) and
+    sync it. If either fails, cut off whatever part of it reached the file (a truncation needs
+    no free space), so that a line that failed has no effect: a key whose claim failed is not
+    left pending, and none is left that the next line would be glued to. Whether it was
+    written."""
+    try:
+        rest = memoryview(data)
+        while rest:
+            count = handle.write(rest)
+            if not count:
+                raise OSError("nothing was written")
+            rest = rest[count:]
+        os.fsync(handle.fileno())
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.ftruncate(handle.fileno(), start)
+        return False
+    return True
+
+
+@dataclass(frozen=True)
+class _Line:
+    """A line the write index wrote: its file (device and inode), where it starts and its bytes."""
+
+    file: tuple[int, int]
+    start: int
+    data: bytes
 
 
 class _UnreadableIndex(Exception):
     pass
+
+
+class _Passed(Exception):
+    """Carries an error that :meth:`WriteIndex._locked` raises as it is."""
+
+    def __init__(self, error: Exception) -> None:
+        super().__init__()
+        self.error = error
 
 
 def _lines(path: Path) -> list[str]:
@@ -318,7 +433,7 @@ class MemoryGateway:
             )
         except _Degraded:
             return Recall(degraded=True)
-        return Recall(tuple(_hit(row, "memory") for row in (data or {}).get("results", [])))
+        return Recall(tuple(_hit(row, "memory") for row in data["results"]))
 
     async def recall_pattern_candidates(self, query: str, limit: int = 5) -> Recall:
         """Candidate confirmed patterns and playbook passages (``context_search`` in the patterns
@@ -330,12 +445,8 @@ class MemoryGateway:
             )
         except _Degraded:
             return Recall(degraded=True)
-        buckets = (data or {}).get("results", {})
-        hits = [
-            _hit(row, source)
-            for source in ("memory", "knowledge_base")
-            for row in (buckets.get(source) or [] if isinstance(buckets, dict) else [])
-        ]
+        buckets = data["results"]  # a bucket Meko did not search is None
+        hits = [_hit(row, source) for source in ("memory", "knowledge_base") for row in buckets[source] or []]
         return Recall(tuple(hits))
 
     async def log_turn(
@@ -363,7 +474,8 @@ class MemoryGateway:
             data = await self._call("conversation_add_message", pack, args, with_conversation=True)
         except _Degraded:
             return None
-        return (data or {}).get("message_id")
+        message_id: str = data["message_id"]
+        return message_id
 
     async def put_case_file(self, filename: str, case: Mapping[str, Any]) -> CaseFile | None:
         """Store a case as canonical JSON. The sha256 identifies it and can go into a decision
@@ -381,7 +493,7 @@ class MemoryGateway:
             data = await self._call("artifact_put", "signals", args, with_conversation=True)
         except _Degraded:
             return None
-        return CaseFile(digest, (data or {}).get("artifact_id"))
+        return CaseFile(digest, data["artifact_id"])
 
     async def track_tokens(
         self,
@@ -431,13 +543,12 @@ class MemoryGateway:
                 if state == "claimed":
                     self.writes.claim(datapack_id, scoped)  # so this index ends as the recording's did
             else:
-                state, existing = self.writes.claim(datapack_id, scoped)
+                # A recording keeps the claim's outcome in its cassette, written while the index
+                # is locked and before the key is marked pending: a claim the cassette cannot
+                # take (a full disk) raises here and leaves the key free, as nothing was sent.
+                state, existing = self.writes.claim(datapack_id, scoped, _claim_recorder(tape, claim, slot))
             attempt = _Attempt()
             try:
-                if tape is not None and not self._replays:
-                    # Recorded in this block, so that a claim the cassette cannot take (a full
-                    # disk) releases the key below: nothing was sent.
-                    tape.append(WRITE_CLAIM, claim, slot, response=[state, existing])
                 if state == "done":
                     return existing or None
                 if state == "pending":
@@ -449,19 +560,19 @@ class MemoryGateway:
                 return None
             except BaseException as exc:
                 # Only a key this call claimed is released, and only when no attempt is in doubt
-                # (none was sent, as when its claim could not be recorded, or Meko refused the
-                # last one and the retry never left, as when cancelled while waiting for it) or
-                # the error says Meko never got it (the session could not be opened) or refused
-                # it. Otherwise (lost connection, an unknown error or an answer in an unexpected
-                # form, a cancellation in flight) it may be stored: it stays pending.
+                # (none was sent, as when a recording could not record the conversation or the
+                # ledger could not record the attempt, or Meko refused the last one and the retry
+                # never left, as when cancelled while waiting for it) or the error says Meko
+                # never got it (the session could not be opened) or refused it. Otherwise (lost
+                # connection, an unknown error or an answer in an unexpected form, a cancellation
+                # in flight) it may be stored: it stays pending.
                 if state == "claimed" and (not attempt.in_doubt or rejected(exc)):
                     self.writes.abandon(datapack_id, scoped)
                 raise
-            results = (data or {}).get("results") or []
-            memory_id = str(results[0]["id"]) if results and results[0].get("id") else ""
-            # Recorded even when Meko stored nothing, so the same key never spends another add.
+            # The answer was checked before anything recorded it: it names the new memory.
+            memory_id: str = data["results"][0]["id"]
             self.writes.add(datapack_id, scoped, memory_id)
-            return memory_id or None
+            return memory_id
 
     def unresolved_writes(self) -> list[tuple[str, str]]:
         """Writes that failed in transit and are not sent again until checked."""
@@ -479,10 +590,7 @@ class MemoryGateway:
                 if self.run_id:
                     args["run_id"] = self.run_id
                 data = await self._call("conversation_create", pack, args, with_conversation=False)
-                cid = (data or {}).get("id") or (data or {}).get("conversation_id")
-                if not cid:
-                    raise RuntimeError("conversation_create returned no id")
-                self._conversations[pack] = str(cid)
+                self._conversations[pack] = data["id"]  # checked: a non-empty string
             return self._conversations[pack]
 
     @property
@@ -535,7 +643,9 @@ class MemoryGateway:
         attempt.in_doubt = bool(entry.get("sent", True))
         if "error" in entry:
             raise rebuild(tool, entry["error"])
-        return entry["response"]
+        # Checked as a live answer is: a recording made before answers were checked this way may
+        # hold one the gateway cannot read, or more fields than it reads.
+        return scrub(check_reply(tool, entry["response"]))
 
     async def _live(
         self, tool: str, pack: Pack, key_args: Mapping[str, Any], with_conversation: bool, attempt: _Attempt
@@ -615,6 +725,19 @@ class MemoryGateway:
                 self.ledger.check(tool)
             except BudgetExceeded as exc:
                 self._degrade(f"ledger: {exc}")
+
+
+def _claim_recorder(
+    tape: Cassette | None, claim: Mapping[str, Any], slot: int
+) -> Callable[[Claim, str | None], None] | None:
+    """What records a write's claim in a recording's cassette (see :meth:`WriteIndex.claim`)."""
+    if tape is None:
+        return None
+
+    def record(state: Claim, existing: str | None) -> None:
+        tape.append(WRITE_CLAIM, claim, slot, response=[state, existing])
+
+    return record
 
 
 def _json(value: Mapping[str, Any]) -> str:

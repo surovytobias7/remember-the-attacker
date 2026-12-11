@@ -75,7 +75,7 @@ class Scripted:
 
     async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
         self.calls.append((tool, dict(args)))
-        if tool == "conversation_create":
+        if tool == "conversation_create" and tool not in self.answers:
             return {"id": "c" * 32}
         answer = self.answers[tool].pop(0)
         if isinstance(answer, BaseException):
@@ -758,7 +758,8 @@ def test_only_known_codes_are_kept_and_never_searched_for_in_text(tmp_path: Path
 
 
 def test_secrets_and_emails_used_as_keys_are_scrubbed() -> None:
-    echoed = json.dumps({"results": [{"owner@corp.example": 1, "mko_tkn_secret": {"a@b.io": "x"}}]})
+    metadata = {"owner@corp.example": 1, "mko_tkn_secret": {"a@b.io": "x"}}
+    echoed = json.dumps({"results": [{"id": "m1", "metadata": metadata}]})
     data = decode("memory_search", echoed, secrets=("mko_tkn_secret",))
     text = json.dumps(data)
     assert "owner@corp.example" not in text
@@ -767,7 +768,7 @@ def test_secrets_and_emails_used_as_keys_are_scrubbed() -> None:
 
 
 def test_decode_masks_an_echoed_api_key() -> None:
-    echoed = json.dumps({"results": [{"memory": "header was Bearer mko_tkn_secret"}]})
+    echoed = json.dumps({"results": [{"id": "m1", "memory": "header was Bearer mko_tkn_secret"}]})
     data = decode("memory_search", echoed, secrets=("mko_tkn_secret",))
     assert "mko_tkn_secret" not in json.dumps(data)
 
@@ -1052,7 +1053,7 @@ def test_json_rpc_errors_keep_known_codes_only(monkeypatch: pytest.MonkeyPatch) 
 def test_one_session_for_concurrent_first_calls_closed_from_another_task(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    transport, opened = live_transport(monkeypatch, [_Result("{}"), _Result("{}")])
+    transport, opened = live_transport(monkeypatch, [_Result('{"results": []}'), _Result('{"results": []}')])
 
     async def scenario() -> None:
         await asyncio.gather(
@@ -1075,7 +1076,7 @@ def test_a_cancelled_first_caller_does_not_open_a_second_session(monkeypatch: py
         alive.append(1)
         try:
             await release.wait()  # initialize() still running
-            self._session = _Session([_Result("{}"), _Result("{}")])
+            self._session = _Session([_Result('{"results": []}'), _Result('{"results": []}')])
             ready.set()
             await closing.wait()
         finally:
@@ -2336,8 +2337,8 @@ def test_an_unreadable_reply_is_refused_before_anything_records_it(
 
 
 def test_a_claim_the_cassette_cannot_take_releases_the_write(tmp_path: Path) -> None:
-    # The write index marks a key pending before its claim is recorded. When the cassette cannot
-    # take the claim (a full disk), nothing has been sent, so the key is released: once there is
+    # The cassette takes a write's claim before the write index marks the key pending. When it
+    # cannot (a full disk), nothing has been sent and the key was never marked: once there is
     # room again, the same key is sent, exactly once.
     import errno
 
@@ -2347,8 +2348,8 @@ def test_a_claim_the_cassette_cannot_take_releases_the_write(tmp_path: Path) -> 
     tape = Cassette(tmp_path / "r-owner@corp.example" / "arm-c.jsonl")
     write, full = tape._write, [True]
 
-    def append(line: str) -> None:
-        if full[0] and WRITE_CLAIM in line:
+    def append(line: bytes) -> None:
+        if full[0] and WRITE_CLAIM.encode() in line:
             raise OSError(errno.ENOSPC, "No space left on device", str(tape.path))
         write(line)
 
@@ -2381,16 +2382,29 @@ def test_a_claim_the_cassette_cannot_take_releases_the_write(tmp_path: Path) -> 
     assert WriteIndex(tmp_path / "writes.jsonl").get(str(PACKS.signals), "seed-0/k") == first
 
 
+def _legacy(path: Path) -> bytes:
+    """The cassette at ``path`` as recorders wrote it before its lines were ASCII: raw UTF-8."""
+    entries = [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line]
+    return "".join(json.dumps(entry, sort_keys=True, ensure_ascii=False) + "\n" for entry in entries).encode()
+
+
 @pytest.mark.parametrize("torn", ["part of a UTF-8 character", "an incomplete line"])
 def test_a_torn_cassette_is_refused_without_its_contents(tmp_path: Path, torn: str) -> None:
     # An interrupted append can leave part of a character or of a line. Reading the cassette must
     # not raise the decoding error: it holds the bytes (UnicodeDecodeError.object) or the line
-    # (JSONDecodeError.doc), and with them what Meko answered.
+    # (JSONDecodeError.doc), and with them what Meko answered. Cassettes are ASCII now, but one
+    # recorded before held raw UTF-8, as this one does.
     from rta.memory import StorageFailed
 
     path = tmp_path / "arm-c.jsonl"
-    run(gateway(RecordingTransport(FakeMeko(), Cassette(path))).write_signal("k", f"{_WIRE} at the café"))
-    whole = path.read_bytes()
+    text = f"{_WIRE} at the café"
+
+    async def scenario(gw: MemoryGateway) -> None:
+        await gw.write_signal("k", text)
+        await gw.recall_behavior(text)  # its answer holds the text
+
+    run(scenario(gateway(RecordingTransport(FakeMeko(), Cassette(path)))))
+    whole = _legacy(path)
     if torn == "part of a UTF-8 character":
         cut = whole.index("é".encode()) + 1
     else:
@@ -2407,9 +2421,11 @@ def test_a_torn_cassette_is_refused_without_its_contents(tmp_path: Path, torn: s
         assert getattr(error, name, None) is None
 
 
-def test_a_reply_with_line_separators_replays(tmp_path: Path) -> None:
-    # json.dumps leaves U+2028 and U+0085 inside a string as they are, and str.splitlines would
-    # cut the recorded line there: the cassette must be read by "\n" alone.
+@pytest.mark.parametrize("written", ["ascii", "raw UTF-8, as before"])
+def test_a_reply_with_line_separators_replays(tmp_path: Path, written: str) -> None:
+    # A recorded string may hold U+2028 or U+0085. Cassettes escape them now, but one recorded
+    # before holds them as they are, and str.splitlines would cut the recorded line there: a
+    # cassette is read by "\n" alone.
     path = tmp_path / "arm-c.jsonl"
 
     async def scenario(gw: MemoryGateway) -> Recall:
@@ -2418,4 +2434,397 @@ def test_a_reply_with_line_separators_replays(tmp_path: Path) -> None:
 
     recorded = run(scenario(gateway(RecordingTransport(FakeMeko(), Cassette(path)))))
     assert recorded.hits[0].text == "first\N{LINE SEPARATOR}second\x85third"
+    if written == "ascii":
+        assert path.read_bytes().isascii()
+    else:
+        path.write_bytes(_legacy(path))
+        assert "\N{LINE SEPARATOR}" in path.read_text(encoding="utf-8")
     assert run(scenario(gateway(ReplayTransport(Cassette(path))))) == recorded
+
+
+# ----- review 4 of the deferred follow-ups -------------------------------------------------------
+
+# Answers outside the documented form of their tool's answer. Each holds the server's own text
+# (``_WIRE``) where the gateway would otherwise have recorded it.
+_OUTSIDE_THE_FORM: dict[str, tuple[str, Any]] = {
+    "an add with text beside a status": ("memory_add", {"result": f"{_WIRE} stored", "status": "ok"}),
+    "an add without rows": ("memory_add", {"results": [], "detail": _WIRE}),
+    "an add whose row has no id": ("memory_add", {"results": [{"memory": _WIRE, "event": "ADD"}]}),
+    "an add with an empty id": ("memory_add", {"results": [{"id": "", "memory": _WIRE}]}),
+    "an add with a numeric id": ("memory_add", {"results": [{"id": 7, "memory": _WIRE}]}),
+    "a search with null rows": ("memory_search", {"results": None, "detail": _WIRE}),
+    "a search without rows": ("memory_search", {"status": _WIRE}),
+    "a search row without an id": ("memory_search", {"results": [{"memory": _WIRE}]}),
+    "a search row whose text is an object": (
+        "memory_search",
+        {"results": [{"id": "m1", "memory": {"t": _WIRE}}]},
+    ),
+    "a search row whose metadata is text": ("memory_search", {"results": [{"id": "m1", "metadata": _WIRE}]}),
+    "a search row whose score is text": ("memory_search", {"results": [{"id": "m1", "score": _WIRE}]}),
+    "a context search without buckets": ("context_search", {"results": None, "agent_hint": _WIRE}),
+    "a context search bucket of text": ("context_search", {"results": {"memory": _WIRE}}),
+    "a conversation without an id": ("conversation_create", {"status": _WIRE}),
+    "a turn without a message id": ("conversation_add_message", {"status": "accepted", "detail": _WIRE}),
+    "a case file without an artifact id": ("artifact_put", {"stored_in": _WIRE}),
+    "token usage that is a list": ("track_token_usage", [_WIRE]),
+}
+
+
+async def _invoke(gw: MemoryGateway, tool: str) -> Any:
+    """The gateway method that calls ``tool`` (a recall creates the conversation first)."""
+    if tool == "memory_add":
+        return await gw.write_signal("k", "x")
+    if tool in ("memory_search", "conversation_create"):
+        return await gw.recall_behavior("x")
+    if tool == "context_search":
+        return await gw.recall_pattern_candidates("x")
+    if tool == "conversation_add_message":
+        return await gw.log_turn("in", "out", seed="t1")
+    if tool == "artifact_put":
+        return await gw.put_case_file("c.json", {"a": 1})
+    return await gw.track_tokens("llm", 1, 2)
+
+
+@pytest.mark.parametrize("layer", ["mcp", "scripted"])
+@pytest.mark.parametrize("case", list(_OUTSIDE_THE_FORM))
+def test_a_reply_outside_its_documented_form_is_refused_before_anything_records_it(
+    tmp_path: Path, case: str, layer: str
+) -> None:
+    # Each tool's answer has a documented form, with the fields the gateway reads and their types
+    # (a memory id is a non-empty string, search rows are objects with their ids). Anything else
+    # is refused with a fixed TransportFailed before it is scrubbed, recorded or marked done,
+    # whichever transport returned it: nothing of it reaches the cassette, a write is never
+    # marked done without its id, and Meko may have acted on it, so a write stays in doubt.
+    tool, reply = _OUTSIDE_THE_FORM[case]
+    tape = Cassette(tmp_path / "arm-c.jsonl")
+    writes = WriteIndex(tmp_path / "writes.jsonl")
+    if layer == "mcp":
+        answers = [] if tool == "conversation_create" else [_Result(json.dumps({"id": "c" * 32}))]
+        live, _ = live_transport_answers([*answers, _Result(json.dumps(reply))])
+        ledger = QuotaLedger(tmp_path / "ledger.jsonl")
+        throttle = TokenBucket(per_minute=6000, burst=100)
+        gw = gateway(RecordingTransport(live, tape), ledger=ledger, throttle=throttle, writes=writes)
+    else:
+        gw = gateway(RecordingTransport(Scripted({tool: [reply]}), tape), writes=writes)
+
+    async def scenario() -> MekoError:
+        with pytest.raises(MekoError) as caught:
+            await _invoke(gw, tool)
+        await gw.aclose()
+        return caught.value
+
+    error = run(scenario())
+    assert type(error) is TransportFailed
+    assert error.args == (f"{tool} failed: unexpected reply (details withheld)",)
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    recorded = tape.path.read_text(encoding="utf-8")
+    assert _WIRE not in recorded
+    [outcome] = [entry for entry in map(json.loads, recorded.splitlines()) if entry["tool"] == tool]
+    assert "response" not in outcome
+    assert (outcome["error"]["type"], outcome["sent"]) == ("TransportFailed", True)
+    if tool == "memory_add":
+        assert gw.unresolved_writes() == [(str(PACKS.signals), "seed-0/k")]  # Meko may have stored it
+        assert writes.get(str(PACKS.signals), "seed-0/k") is None  # never marked done without its id
+
+    async def replay() -> MekoError:
+        replayed = gateway(ReplayTransport(Cassette(tape.path)))
+        with pytest.raises(MekoError) as caught:
+            await _invoke(replayed, tool)
+        return caught.value
+
+    assert run(replay()).args == error.args  # replayed as recorded, without a key
+
+
+def test_a_recording_keeps_only_the_fields_the_gateway_reads(tmp_path: Path) -> None:
+    # Meko's answers carry more than the gateway reads: hashes, timestamps, statuses and hints in
+    # the server's own words. A recording keeps only the fields the gateway reads (an allow-list),
+    # and replays the same, also from a cassette recorded before, which kept whole answers.
+    from rta.memory.gateway import MemoryHit
+
+    row = {
+        "id": "m1",
+        "memory": "push bombing at night",
+        "metadata": {"kind": "signal"},
+        "score": 0.68,
+        "hash": _WIRE,
+        "created_at": _WIRE,
+        "raw_similarity_score": 0.68,
+        "role": "user",
+    }
+    passage = {"id": "kb1", "chunk_text": _WIRE, "document_id": _WIRE, "distance": 0.4}
+    replies: dict[str, list[Any]] = {
+        "conversation_create": [
+            {"id": "c" * 32, "title": _WIRE},
+            {"conversation_id": "d" * 32, "title": _WIRE},
+        ],
+        "memory_search": [{"results": [row], "note": _WIRE}],
+        "context_search": [
+            {
+                "results": {"memory": [row], "knowledge_base": [passage], "conversation": {"hits": [_WIRE]}},
+                "agent_hint": _WIRE,
+                "match_quality": "low",
+            }
+        ],
+        "memory_add": [{"results": [{"id": "m2", "memory": _WIRE, "event": "ADD", "role": "user"}]}],
+        "conversation_add_message": [{"status": "accepted", "message_id": "t1", "conversation_id": _WIRE}],
+        "artifact_put": [{"artifact_id": "a1", "filename": _WIRE, "stored_in": "db"}],
+        "track_token_usage": [{"recorded": True, "detail": _WIRE}],
+    }
+    path = tmp_path / "arm-c.jsonl"
+
+    async def scenario(gw: MemoryGateway) -> list[Any]:
+        return [
+            await gw.recall_behavior("x"),
+            await gw.recall_pattern_candidates("x"),
+            await gw.write_signal("k", "x"),
+            await gw.log_turn("in", "out", seed="t1"),
+            await gw.put_case_file("c.json", {"a": 1}),
+            await gw.track_tokens("llm", 1, 2),
+        ]
+
+    whole = {tool: list(answers) for tool, answers in replies.items()}
+    recorded = run(scenario(gateway(RecordingTransport(Scripted(replies), Cassette(path)))))
+    hit = MemoryHit("m1", "push bombing at night", 0.68, {"kind": "signal"}, "memory")
+    assert recorded[0] == Recall((hit,))
+    assert recorded[1] == Recall((hit, MemoryHit("kb1", "", None, {}, "knowledge_base")))
+    assert recorded[2:4] == ["m2", "t1"]
+    assert recorded[4].artifact_id == "a1"
+    text = path.read_text(encoding="utf-8")
+    assert _WIRE not in text
+    for field in ("hash", "agent_hint", "chunk_text", "status", "event", "conversation_id", "title"):
+        assert f'"{field}"' not in text, field
+    assert run(scenario(gateway(ReplayTransport(Cassette(path))))) == recorded
+    # A cassette recorded before kept whole answers (scrubbed): it replays the same.
+    entries = [json.loads(line) for line in text.splitlines()]
+    for entry in entries:
+        if "response" in entry and entry["tool"] in whole:
+            entry["response"] = scrub(whole[entry["tool"]].pop(0))
+    path.write_text("".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8")
+    assert _WIRE in path.read_text(encoding="utf-8")
+    assert run(scenario(gateway(ReplayTransport(Cassette(path))))) == recorded
+
+
+@pytest.mark.parametrize("layer", ["mcp", "scripted"])
+@pytest.mark.parametrize("where", ["text", "metadata key", "id"])
+def test_a_reply_with_a_lone_surrogate_is_refused_before_anything_records_it(
+    tmp_path: Path, where: str, layer: str
+) -> None:
+    # JSON can escape a lone surrogate, and json.loads reads it back. A string holding one cannot
+    # be encoded as UTF-8: recording it raised UnicodeEncodeError, whose ``object`` held the whole
+    # line, answer and all. It is not valid Unicode, so not in the documented form: refused with
+    # a fixed TransportFailed before anything records it.
+    lone = "\ud800"
+    row: dict[str, Any] = {"id": "m1", "memory": _WIRE}
+    if where == "text":
+        row["memory"] = f"{_WIRE} {lone}"
+    elif where == "metadata key":
+        row["metadata"] = {f"k{lone}": _WIRE}
+    else:
+        row["id"] = f"m{lone}"
+    reply = {"results": [row]}
+    tape = Cassette(tmp_path / "arm-c.jsonl")
+    if layer == "mcp":
+        wire = json.dumps(reply)  # the surrogate escaped, as a server may send it
+        assert "\\ud800" in wire
+        live, _ = live_transport_answers([_Result(json.dumps({"id": "c" * 32})), _Result(wire)])
+        ledger = QuotaLedger(tmp_path / "ledger.jsonl")
+        throttle = TokenBucket(per_minute=6000, burst=100)
+        gw = gateway(RecordingTransport(live, tape), ledger=ledger, throttle=throttle)
+    else:
+        gw = gateway(RecordingTransport(Scripted({"memory_search": [reply]}), tape))
+
+    async def scenario() -> MekoError:
+        with pytest.raises(MekoError) as caught:
+            await gw.recall_behavior("x")
+        await gw.aclose()
+        return caught.value
+
+    error = run(scenario())
+    assert type(error) is TransportFailed
+    assert error.args == ("memory_search failed: unexpected reply (details withheld)",)
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    recorded = tape.path.read_text(encoding="utf-8")
+    assert _WIRE not in recorded
+    entries = [json.loads(line) for line in recorded.splitlines()]
+    [outcome] = [entry for entry in entries if entry["tool"] == "memory_search"]
+    assert outcome["error"]["type"] == "TransportFailed"
+
+
+def test_a_cassette_line_is_ascii_and_never_fails_to_encode(tmp_path: Path) -> None:
+    # Whatever reaches a cassette is written as ASCII JSON: a lone surrogate, accents and line
+    # separators are escaped, so encoding cannot fail, and a replay reads the same strings back.
+    # An entry that cannot be serialized at all raises a fixed StorageFailed without a chain and
+    # writes nothing.
+    from rta.memory import StorageFailed
+
+    path = tmp_path / "arm-c.jsonl"
+    tape = Cassette(path)
+    args = {"query": "x", "datapack_id": str(PACKS.signals)}
+    odd = {"results": [{"id": "m1", "memory": f"{_WIRE} \ud800 café \u2028 \x85"}]}
+    tape.append("memory_search", args, 0, response=odd)
+    raw = path.read_bytes()
+    assert raw.isascii()
+    assert raw.count(b"\n") == 1
+    assert Cassette(path).take("memory_search", args, 0)["response"] == odd
+    with pytest.raises(StorageFailed) as refused:
+        tape.append("memory_search", args, 1, response={"results": [{"id": "m1", "memory": {_WIRE}}]})
+    assert refused.value.args == ("a cassette could not be written",)
+    _assert_withheld(refused.value, _WIRE, str(tmp_path))
+    assert path.read_bytes() == raw
+
+
+class _Volume:
+    """The one volume that holds a test's ledger, write index and cassettes. Once it is full,
+    every write to a file on it fails with ENOSPC; truncating a file still works, as it needs no
+    space. ``fill_after`` fills it as soon as a write holding that text went through."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, root: Path, fill_after: str | None) -> None:
+        import pathlib
+
+        self.full = False
+        self.fill_after = fill_after
+        real = pathlib.Path.open
+        volume = self
+
+        def open_on_volume(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+            handle = real(path, mode, *args, **kwargs)
+            if set(mode) & set("wax+") and Path(path).is_relative_to(root):
+                return _OnVolume(handle, volume)
+            return handle
+
+        monkeypatch.setattr(pathlib.Path, "open", open_on_volume)
+
+
+class _OnVolume:
+    def __init__(self, handle: Any, volume: _Volume) -> None:
+        self._handle = handle
+        self._volume = volume
+
+    def write(self, data: Any) -> Any:
+        import errno
+
+        if self._volume.full:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        count = self._handle.write(data)
+        text = data if isinstance(data, str) else bytes(data).decode("utf-8", "replace")
+        if self._volume.fill_after is not None and self._volume.fill_after in text:
+            self._volume.full = True
+        return count
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._handle, name)
+
+    def __enter__(self) -> _OnVolume:
+        return self
+
+    def __exit__(self, *exc: object) -> Any:
+        return self._handle.__exit__(*exc)
+
+
+@pytest.mark.parametrize(
+    "when",
+    ["record: full after the key was marked", "live: full after the key was marked", "record: full before"],
+)
+def test_a_full_volume_never_strands_a_write_that_never_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, when: str
+) -> None:
+    # The write index, the ledger and the cassettes share one volume. When it fills up right
+    # after the index marked a key pending, the write cannot leave: a recording cannot record its
+    # conversation, or the ledger cannot record the attempt. Nor can an "abandoned" line be
+    # added. The key must not stay pending: the index cuts its own pending line off again, which
+    # needs no space. And a recording records the claim before the index marks the key, so a
+    # claim the cassette cannot take never marks it. Once there is room again, a fresh gateway
+    # sends the key, exactly once.
+    from rta.memory import StorageFailed
+
+    live = when.startswith("live")
+    volume = _Volume(monkeypatch, tmp_path, fill_after=None if when.endswith("before") else '"pending"')
+    volume.full = when.endswith("before")
+    index = tmp_path / "meko-writes.jsonl"
+    fake = Metered() if live else FakeMeko()
+
+    def opened(cassette: str) -> MemoryGateway:
+        writes = WriteIndex(index)
+        if live:
+            ledger = QuotaLedger(tmp_path / "meko-ledger.jsonl", run_id="seed-0")
+            throttle = TokenBucket(per_minute=6000, burst=100)
+            return gateway(fake, ledger=ledger, throttle=throttle, writes=writes)
+        return gateway(RecordingTransport(fake, Cassette(tmp_path / cassette)), writes=writes)
+
+    async def scenario() -> tuple[Any, list[tuple[str, str]], list[str], str | None]:
+        gw = opened("arm-c.jsonl")
+        first: Any
+        try:
+            first = await gw.write_signal("k", "x")
+        except OSError as error:
+            first = error
+        stranded, sent = WriteIndex(index).unresolved(), [tool for tool, _ in fake.calls]
+        volume.full, volume.fill_after = False, None  # there is room again
+        return first, stranded, sent, await opened("arm-c-again.jsonl").write_signal("k", "x")
+
+    first, stranded, sent, again = run(scenario())
+    assert "memory_add" not in sent
+    assert stranded == []  # nothing was sent, and the key was not left pending
+    assert again is not None  # so it is sent now
+    assert [tool for tool, _ in fake.calls].count("memory_add") == 1
+    if live:
+        assert first is None  # degraded: the ledger could not record the attempt
+    else:
+        # The cassette's error: the claim was recorded before the key was marked pending.
+        assert isinstance(first, StorageFailed)
+        assert str(first) == "a cassette could not be written"
+        _assert_withheld(first, str(tmp_path))
+    assert WriteIndex(index).unresolved() == []
+    assert WriteIndex(index).get(str(PACKS.signals), "seed-0/k") == again
+
+
+def test_a_claim_whose_line_could_not_be_synced_leaves_the_key_free(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The pending line reached the file, but syncing it failed: the claim fails, and the line is
+    # cut off again, so that no key is left pending that nobody sends.
+    import os
+
+    from rta.memory import StorageFailed
+
+    path = tmp_path / "writes.jsonl"
+    index = WriteIndex(path)
+    real_fsync, failing = os.fsync, [True]
+
+    def fsync(descriptor: int) -> None:
+        if failing[0]:
+            failing[0] = False
+            raise OSError(5, "Input/output error")
+        real_fsync(descriptor)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    with pytest.raises(StorageFailed):
+        index.claim("pack", "k")
+    assert path.read_bytes() == b""
+    assert WriteIndex(path).unresolved() == []
+    assert WriteIndex(path).claim("pack", "k") == ("claimed", None)
+
+
+def test_a_release_cuts_only_its_own_last_line(tmp_path: Path) -> None:
+    # A key that was never sent is released by cutting its pending line off the end of the file,
+    # if this index wrote it and nothing followed it; otherwise an "abandoned" line is appended.
+    path = tmp_path / "writes.jsonl"
+    first, second = WriteIndex(path), WriteIndex(path)
+    first.claim("pack", "k1")
+    second.claim("pack", "k2")
+    first.abandon("pack", "k1")  # k2's line follows it: appended
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 3
+    assert WriteIndex(path).unresolved() == [("pack", "k2")]
+    second.abandon("pack", "k2")  # the "abandoned" line follows it: appended
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 4
+    first.claim("pack", "k3")
+    first.abandon("pack", "k3")  # its own last line: cut off
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 4
+    first.claim("pack", "k4")
+    second.forget("other")  # rewrites the file: another file now, so its line is left alone
+    first.abandon("pack", "k4")
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 6
+    assert WriteIndex(path).unresolved() == []
+    assert WriteIndex(path).claim("pack", "k1") == ("claimed", None)
