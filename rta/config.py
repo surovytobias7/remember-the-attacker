@@ -33,6 +33,7 @@ from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_va
 from pydantic_settings import (
     BaseSettings,
     DotEnvSettingsSource,
+    EnvSettingsSource,
     PydanticBaseSettingsSource,
     SettingsConfigDict,
 )
@@ -82,6 +83,10 @@ class _BlankIsUnset(PydanticBaseSettingsSource):
 
     def __init__(self, source: PydanticBaseSettingsSource) -> None:
         super().__init__(source.settings_cls)
+        # The environment source decodes list and dict values from its raw variables before
+        # __call__ returns, so a blank one would fail to decode instead of being dropped.
+        if isinstance(source, EnvSettingsSource):
+            source.env_vars = _without_blanks(source.env_vars)
         self._source = source
 
     def get_field_value(self, field: Any, field_name: str) -> tuple[Any, str, bool]:

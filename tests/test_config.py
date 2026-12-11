@@ -272,6 +272,18 @@ def test_a_component_settings_class_reads_the_shared_sources(
     assert load(_ComponentSettings, secrets).component_value == "environment"  # beats both
 
 
+class _ListSettings(RtaSettings):
+    hosts: list[str] = Field(default_factory=list, validation_alias="RTA_COMPONENT_HOSTS")
+
+
+def test_a_blank_list_value_in_the_environment_does_not_hide_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secrets = write_env(tmp_path / "secrets.env", 'RTA_COMPONENT_HOSTS=["a", "b"]\n')
+    monkeypatch.setenv("RTA_COMPONENT_HOSTS", "  ")
+    assert load(_ListSettings, secrets).hosts == ["a", "b"]
+
+
 def _settings_classes() -> set[type[RtaSettings]]:
     # Import every module first, so a settings class anywhere in the package is found.
     for info in pkgutil.walk_packages(rta.__path__, "rta."):
