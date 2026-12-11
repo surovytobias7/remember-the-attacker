@@ -19,7 +19,7 @@ The queries and claims below are fixed before the run and are not reworded after
 Hard cap: 80 live requests in total (initialize and list_tools included); it stops at once on any
 quota or rate-limit error. `--cleanup` only deletes what an interrupted run left behind.
 
-Metered (about): 3 memory_add, 7 conversation turns, 8 memory_search, 4 context_search.
+Metered: 3 memory_add, 7 conversation turns, 7 memory_search, 3 context_search.
 """
 from __future__ import annotations
 
@@ -276,7 +276,7 @@ async def _run(call: Calls, st: dict, sig: str, pat: str, out: dict) -> None:
             (r.get("id") or r.get("memory_id") if isinstance(r, dict) else None)
         genuine_ids[agent] = mid
         out.setdefault("genuine_add_responses", []).append(r)
-    st = save_state(p13_genuine_ids=genuine_ids)
+        st = save_state(p13_genuine_ids=genuine_ids)  # after each add, so --cleanup finds a partial set
 
     # ---------------------------------------------------------------- phase 1 + 3: turns
     conv_naive = (await call("conversation_create", {
