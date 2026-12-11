@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import argparse
 import os
 import shutil
+import types
 from pathlib import Path
 
 import pytest
 
+import rta.commands
 from rta import __version__
 from rta.cli import main
+from rta.commands import command_modules, register_all
 from rta.memory import QuotaLedger
 
 FAKE_KEY = "mko_tkn_test-not-a-real-key"
@@ -19,6 +23,22 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
         main(["--version"])
     assert exit_info.value.code == 0
     assert __version__ in capsys.readouterr().out
+
+
+def test_every_command_module_registers_a_command_named_after_it() -> None:
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers()
+    register_all(commands)
+    names = [module.__name__.rsplit(".", 1)[1] for module in command_modules()]
+    assert {"config", "store", "usage"} <= set(names)
+    assert list(commands.choices) == names  # one each, in name order
+
+
+def test_a_command_module_without_register_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    helper = types.ModuleType("rta.commands.helper")
+    monkeypatch.setattr(rta.commands, "command_modules", lambda: [helper])
+    with pytest.raises(RuntimeError, match=r"rta\.commands\.helper has no register\(\)"):
+        main(["config"])
 
 
 def test_config_in_fake_mode_succeeds_without_secrets(capsys: pytest.CaptureFixture[str]) -> None:
