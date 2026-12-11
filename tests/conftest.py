@@ -11,9 +11,12 @@ def is_settings_env(name: str) -> bool:
     """Whether a variable could feed a setting: settings use the ``ENV_PREFIXES`` (checked in
     tests/test_config.py), so new settings are covered without a list to keep in step.
     ``RTA_TEST_*`` configure the tests themselves and are kept. Case-insensitive, as the settings are:
-    on Linux ``rta_meko_mode`` would count too."""
-    upper = name.upper()
-    return upper.startswith(ENV_PREFIXES) and not upper.startswith("RTA_TEST_")
+    on Linux ``rta_meko_mode`` counts too."""
+    # Lower-cased, as pydantic-settings matches names: upper() can map a different letter
+    # (the Kelvin sign) to "K", so it would miss a variable that pydantic still reads.
+    lower = name.lower()
+    prefixes = tuple(prefix.lower() for prefix in ENV_PREFIXES)
+    return lower.startswith(prefixes) and not lower.startswith("rta_test_")
 
 
 # The developer's own values, for live tests only (they restore them on purpose).

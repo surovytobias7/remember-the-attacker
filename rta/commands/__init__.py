@@ -1,8 +1,8 @@
 """The ``rta`` subcommands: one module per command, found at start-up.
 
-A new command is a new module here with ``register(commands)``; nothing else changes, so
-parallel branches that add commands never edit the same file. Modules whose name starts with
-``_`` are helpers, not commands.
+A new command is a new module here with ``register(commands)`` that adds a subcommand named
+after the module. Nothing else changes, so parallel branches that add commands never edit the
+same file. Modules whose name starts with ``_`` are helpers, not commands.
 """
 
 from __future__ import annotations
@@ -25,7 +25,10 @@ def command_modules() -> list[ModuleType]:
 
 def register_all(commands: argparse._SubParsersAction) -> None:
     for module in command_modules():
-        module.register(commands)
+        register = getattr(module, "register", None)
+        if register is None:
+            raise RuntimeError(f"{module.__name__} has no register(); prefix a helper module's name with _")
+        register(commands)
 
 
 def settings_or_report() -> Settings | None:
