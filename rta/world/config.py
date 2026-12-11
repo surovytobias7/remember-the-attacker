@@ -234,6 +234,16 @@ class WorldConfig(_Strict):
                     )
         if any(count < 0 for count in self.lookalikes.values()):
             raise ValueError("look-alike counts must be non-negative")
+        # Every look-alike episode and every campaign takes a customer of its own, so a world too
+        # small for both would fail on every seed (fifteenth review). Which second factors are
+        # left is drawn per seed, so a shortage of one kind is still reported by the generator.
+        episodes = sum(self.lookalikes.values())
+        campaigns = sum(len(wave.campaigns) for wave in self.attacks.waves)
+        if episodes + campaigns > self.world.customers:
+            raise ValueError(
+                f"world.customers is {self.world.customers}, but the {episodes} look-alike episodes and "
+                f"{campaigns} campaigns each need a customer of their own"
+            )
         return self
 
 

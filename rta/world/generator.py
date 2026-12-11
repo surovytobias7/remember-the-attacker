@@ -1523,6 +1523,7 @@ def generate(seed: int, config: WorldConfig | None = None) -> WorldData:
     _new_device_payees(b, accounts)
     _end_sessions_at_resets(b)
     _apply_factor_switches(b)
+    _drop_orphan_payments(b)
     attacks.emit(b, plan)
     _respect_limits(b)  # attackers' transfers too: a cash-out stays within the account's limit
     return _finish(b, config, accounts, plan)
@@ -1668,6 +1669,30 @@ def _end_sessions_at_resets(b: Builder) -> None:
         )
 
     b.drafts = [d for d in b.drafts if not ended(d)]
+
+
+def _drop_orphan_payments(b: Builder) -> None:
+    """A payee added in a session that was removed afterwards (a password reset ended it, a lost
+    phone never opened it) was never added: later payments to it, in other sessions, go too, and
+    it no longer counts as added during the month (fifteenth review). Every other payment keeps
+    a payee the account had on day 0 or added earlier."""
+    added: dict[tuple[str, str], int] = {}
+    for d in b.drafts:
+        if d.event_type == "payee_add":
+            key = (d.account_id, d.payload["payee_id"])
+            added[key] = min(added.get(key, d.t), d.t)
+    customers = {c.account_id: c for c in b.customers}
+
+    def orphan(d: Draft) -> bool:
+        payee = d.payload.get("payee_id") if d.channel == "transaction" else None
+        if payee is None or d.event_type == "payee_add" or payee not in customers[d.account_id].payee_since:
+            return False
+        since = added.get((d.account_id, payee))
+        return since is None or since > d.t
+
+    b.drafts = [d for d in b.drafts if not orphan(d)]
+    for c in b.customers:
+        c.payee_since = {p: t for p, t in c.payee_since.items() if (c.account_id, p) in added}
 
 
 def _switch_to_push(b: Builder, c: Customer, t: int) -> None:

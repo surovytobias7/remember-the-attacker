@@ -1366,6 +1366,21 @@ def test_a_password_reset_ends_older_sessions(seed: int) -> None:
 
 
 @pytest.mark.parametrize("seed", SEEDS)
+def test_every_payment_goes_to_a_payee_the_account_has(seed: int) -> None:
+    """A payment goes to a payee on the account on day 0 or added earlier in the stream: when a
+    session's payee addition is removed (a password reset ended the session, a lost phone never
+    opened it), payments to that payee in later sessions go too (fifteenth review)."""
+    w = world(seed)
+    payees = {a["account_id"]: set(a["payees"]) for a in w.accounts}
+    for e in w.events:
+        payee = e["payload"].get("payee_id")
+        if e["event_type"] == "payee_add":
+            payees[e["account_id"]].add(payee)
+        elif payee is not None:
+            assert payee in payees[e["account_id"]], e["event_id"]
+
+
+@pytest.mark.parametrize("seed", SEEDS)
 def test_no_transfer_exceeds_the_limit_last_set(seed: int) -> None:
     limit: dict[str, float] = {}
     for e in world(seed).events:
@@ -1425,10 +1440,20 @@ def test_world_invariants_hold_on_many_seeds(seed: int) -> None:
         test_genuine_logins_use_the_factor_the_account_has(seed)
         test_no_login_uses_a_factor_support_replaced(seed)
         test_a_password_reset_ends_older_sessions(seed)
+        test_every_payment_goes_to_a_payee_the_account_has(seed)
         test_no_transfer_exceeds_the_limit_last_set(seed)
         test_every_world_has_an_out_of_town_help_desk_enrolment(seed)
     finally:
         world.cache_clear()
+
+
+def test_a_world_too_small_for_its_episodes_and_campaigns_is_refused() -> None:
+    """Look-alike episodes and campaigns each take a customer of their own (fifteenth review: 60
+    customers passed the check but no seed could be generated)."""
+    data = load_config().model_dump()
+    data["world"]["customers"] = 60
+    with pytest.raises(ValueError, match=r"world\.customers"):
+        WorldConfig.model_validate(data)
 
 
 def test_a_completion_threshold_above_the_lowest_limit_is_refused() -> None:
