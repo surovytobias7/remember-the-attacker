@@ -45,7 +45,7 @@ from meko_client import OUT, SECRETS_FILE, MekoMCP, _key, _require_live, dump, l
 CLUSTER_NAME = "rta-events-spike"
 N_EVENTS = 2000
 SAFE_CLUSTER_KEYS = ("id", "cluster_id", "name", "created_at", "password_required")
-SAFE_ENDPOINT_KEYS = ("id", "compute_id", "cluster_id", "branch_id", "role", "login_user", "resources",
+SAFE_ENDPOINT_KEYS = ("id", "compute_id", "cluster_id", "branch_id", "role", "resources",
                       "created_at", "connectivity_mode", "state", "status")
 ADDRESS = re.compile(r"^[A-Za-z0-9.-]+:\d{1,5}$")
 
@@ -502,7 +502,7 @@ def exercise_db(check_only: bool) -> None:
     path = OUT / "10_amp.json"
     out = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     conn, connect_ms, user, note = _connect(persist=not check_only)
-    res: dict = {"mode": "check" if check_only else "load", "connect_ms": connect_ms, "login_user": user,
+    res: dict = {"mode": "check" if check_only else "load", "connect_ms": connect_ms,
                  "at": datetime.now(timezone.utc).isoformat(), **note}
     try:
         _exercise(conn, res, check_only)

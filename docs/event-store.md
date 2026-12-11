@@ -136,21 +136,32 @@ runs both against a `postgres:16` container and fails if any database test was s
 
 Gate of build sub-problem 3: load 2,000 events and run the first window query in under a
 second, timed in one span (`rta store bench --load` and `test_load_and_first_query_meet_the_gate`).
-Three runs each:
+Three runs each, except the CI row (one run):
 
 | Where | Events | Load (COPY) | First window query | Total |
 |---|---|---|---|---|
 | Local PostgreSQL 16.2 (pgserver, Windows laptop) | 2,000 synthetic | 253-310 ms | 62-70 ms | 324-372 ms |
 | Local PostgreSQL 16.2 (pgserver, Windows laptop) | 1,952 (generator seed 0) | 416-589 ms | 69-162 ms | 485-700 ms |
 | CI `postgres:16` (GitHub Actions, Ubuntu) | 2,000 synthetic | 61 ms | 20 ms | 81 ms |
-| Meko AMP | not measured yet | | | |
+| Meko AMP (0.5 vCPU writer, from a home connection) | 2,000 synthetic | 1,944-2,518 ms | 587-624 ms | 2,531-3,115 ms (gate fails) |
+| Meko AMP (0.5 vCPU writer, from a home connection) | 2,063 (generator seed 0) | 1,997-2,640 ms | 583-627 ms | 2,587-3,268 ms (gate fails) |
 
 The CI row is one `rta store bench --load` run (CI run for commit 4e35d9b); each CI run prints
 its own timing in the `store` job log. The local load times vary with the laptop's load: the same code measured 60-112 ms in an
 earlier session. The checks added for exact payloads and world-bound results cost about 15%
 in a side-by-side run.
 
-The AMP row is open because the AMP endpoint only accepts the address it was created for, and
-that address changed. `spikes/meko/test_10_amp.py --recreate-endpoint` moves the endpoint to
-the current address; in the AMP spike, loading 2,000 events took 0.64 s and the per-customer
-window query about 0.2 s.
+The AMP rows were measured on 2026-12-11 with `RTA_DATABASE=amp` in a scratch schema that was
+dropped afterwards, three `rta store bench --load` runs per world, after
+`spikes/meko/test_10_amp.py --recreate-endpoint` moved the endpoint to the current home address
+(the endpoint only accepts the address it was created for). The gate fails on AMP from this
+connection. A `select 1` round trip to AMP took 108 ms (median of 10), so the time is probably
+mostly network round trips for the statements of one load rather than server work (not profiled
+further). The other rows are not a like-for-like comparison: they were measured earlier, and
+the CI row on an earlier version of the benchmark (the run at 4e35d9b timed a committed load,
+before the payload checks were added and before the load and first query were timed inside one
+transaction that is rolled back). They took 81 ms on CI and 324-700 ms on the laptop's local
+server. The
+1 s gate holds for those local and CI measurements; on AMP, a load costs about 2-2.6 s and the
+first window query about 0.6 s. The seed-0 world had 2,063 events here, because the generator changed after the local
+rows were measured (1,952 events).
