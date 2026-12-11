@@ -75,7 +75,8 @@ NOT_CATEGORICAL = {
     "transcript",
 }
 # Counts above the cap are one shape. A push burst longer than genuine retries reach (push
-# bombing sends 5-15 prompts) is how banks detect push bombing, and the rules use it too.
+# bombing sends 5-15 denied prompts, then the approved one) is how banks detect push bombing,
+# and the rules use it too.
 COUNTS = {"mfa_prompts_count", "failed_attempts_last_hour"}
 COUNT_CAP = 5
 # Time of day (UTC) and the age of a session when it is resumed, as a detector would bucket them.
@@ -1367,16 +1368,17 @@ def test_a_password_reset_ends_older_sessions(seed: int) -> None:
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_an_updated_fingerprint_lasts_for_the_rest_of_the_session(seed: int) -> None:
-    """Once a genuine session resumes with a new fingerprint (an app or browser update), no later
-    login in it goes back to one the session used before (sixteenth review: seed 0's C0027
-    resumed with its original fingerprint days after the update)."""
+    """Once a genuine session shows a new fingerprint (an app or browser update), nothing later in
+    it, login, check or payment, goes back to one the session used before (sixteenth review: seed
+    0's C0027 resumed with its original fingerprint days after the update; seventeenth: seed 136's
+    C0082 paid from a superseded one)."""
     w = world(seed)
     labels = {label["event_id"]: label for label in w.labels}
     used: dict[str, list[str]] = {}
     for e in w.events:
-        if labels[e["event_id"]]["is_attack"] or e["event_type"] != "login" or e["session_id"] is None:
+        if labels[e["event_id"]]["is_attack"] or e["session_id"] is None or e["device_fp"] is None:
             continue
-        if e["payload"]["result"] != "success":
+        if e["event_type"] == "login" and e["payload"]["result"] != "success":
             continue
         seen = used.setdefault(e["session_id"], [])
         fp = e["device_fp"]

@@ -281,9 +281,10 @@ generates worlds at that bound).
   There are two exceptions:
   - the stuffing bots' client (HeadlessChrome on Linux) and whatever only their events have: real
     bots give themselves away like this too;
-  - counts of push prompts and failed logins are one shape from five upwards. Genuine retries
-    reach up to nine prompts, push bombing sends 5-15. A longer burst is how push bombing is
-    detected in practice, and the rules use five or more as a signal.
+  - counts of push prompts and failed logins are one shape from five upwards. Genuine retries reach
+    up to nine prompts, push bombing sends 5-15 denied prompts and then the one the victim approves
+    (6-16 in all). A longer burst is how push bombing is detected in practice, and the rules use
+    five or more as a signal.
 - A second test (`test_attack_joins_have_genuine_counterparts`) checks simple joins across
   events that once matched attacks only: a residential address elsewhere in the home country, a
   payee added after a cookie resume on a device unknown on day 0, a fingerprint change in a

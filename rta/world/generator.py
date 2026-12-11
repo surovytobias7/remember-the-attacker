@@ -1528,6 +1528,7 @@ def generate(seed: int, config: WorldConfig | None = None) -> WorldData:
     _end_sessions_at_resets(b)
     _apply_factor_switches(b)
     _drop_orphan_payments(b)
+    _keep_updated_fingerprints(b)
     attacks.emit(b, plan)
     _respect_limits(b)  # attackers' transfers too: a cash-out stays within the account's limit
     return _finish(b, config, accounts, plan)
@@ -1715,6 +1716,31 @@ def _carry_updates(resumed: list[Session], updates: list[tuple[Draft, bool]]) ->
             draft.device = device
         latest[session.session_id] = carried[i].device
     return carried
+
+
+def _keep_updated_fingerprints(b: Builder) -> None:
+    """An updated fingerprint lasts for the rest of the session. Resumes, and the payments and
+    checks made in them, are drawn in no particular order, so an event after an update could
+    still carry a fingerprint the session used before it (sixteenth and seventeenth reviews). In
+    time order, a genuine event in a session that goes back to such a fingerprint carries the
+    session's latest one instead. A fingerprint the session has not used yet (an update, or a
+    change seen mid-session) stays as it is and becomes the latest. _carry_updates already does
+    this for routine resumes while they are drawn, as later steps read their sessions' devices;
+    this catches what is left, in every session, once all genuine traffic is built."""
+    latest: dict[str, Device] = {}
+    used: dict[str, set[str]] = {}
+    for d in sorted(b.drafts, key=lambda d: (d.t, d.tiebreak)):
+        if d.is_attack or d.session_id is None or d.device is None:
+            continue
+        if d.event_type == "login" and d.payload["result"] != "success":
+            continue
+        seen = used.setdefault(d.session_id, set())
+        current = latest.get(d.session_id)
+        if current is not None and d.device.fp != current.fp and d.device.fp in seen:
+            d.device = current
+            continue
+        latest[d.session_id] = d.device
+        seen.add(d.device.fp)
 
 
 def _switch_to_push(b: Builder, c: Customer, t: int) -> None:
