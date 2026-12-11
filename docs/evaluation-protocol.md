@@ -1,7 +1,7 @@
 # Evaluation protocol
 
 This document fixes how the headline results are computed **before** they exist. It was written on
-10 Dec 2026 and revised on 10 and 11 Dec 2026 after eight independent reviews, before the tuning
+10 Dec 2026 and revised on 10 and 11 Dec 2026 after nine independent reviews, before the tuning
 freeze commit and before any reported world has been generated. The version at the tuning freeze
 commit is binding. Every change between the merge of this version and the tuning freeze commit is
 listed under [Changes](#changes) with its date, its reason and whether any arm result (on tuning or
@@ -123,20 +123,33 @@ Two lessons from step 2 shaped the design:
   start and logs both; a mismatch is an infrastructure failure (see [Runs and
   reruns](#runs-and-reruns)).
 - **Failed calls and usage limits.** A model or Meko call that fails with a transport error, a
-  timeout or a server error (HTTP 5xx) is retried with the same input up to 3 times, with
-  increasing waits (for example 10, 60 and 300 seconds). A Meko rate-limit refusal
-  (`PAT_RATE_LIMITED` or `RATE_LIMITED`) is retried once after 60 seconds, the Meko gateway's
-  rule; a second refusal is a call whose retries ran out. The retry schedule is frozen in the
-  tuning freeze commit. Every attempt is logged, and every attempted Meko call counts against the
-  world's allocation on live Meko and against the tuning runs' cost. When the model's usage limit
-  stops a call, the replay pauses and the same call is retried after the limit window has reset;
-  every pause is logged with its start, end and reason. Pausing keeps the run valid because the
-  replay is open-loop and a stopped call produced no output: the resumed run gets the same events
-  and feed items, and the arm's own state is unchanged. Only timing differs (for example, a write
-  to live Meko becomes searchable some seconds after it is made, so a long pause can let more
-  writes become searchable), and timing already varies between runs; the number and length of
-  pauses per arm are reported next to the results. A run fails only when a call's retries run
-  out, or on a crash, a model refusal, an answer from another model, a rules-only fallback, a
+  timeout or a server error (HTTP 5xx) is retried with the same input up to 3 times, with increasing
+  waits (for example 10, 60 and 300 seconds). A Meko rate-limit refusal (`PAT_RATE_LIMITED` or
+  `RATE_LIMITED`) is retried once after 60 seconds, the Meko gateway's rule; a second refusal is a
+  call whose retries ran out. The retry schedule is frozen in the tuning freeze commit. Every
+  attempt is logged, and every attempted Meko call counts against the world's allocation on live
+  Meko and against the tuning runs' cost.
+- **Memory writes in doubt.** Retries apply only to calls that were not sent, or that Meko refused,
+  and to reads. A memory write whose outcome is unknown after it was sent (a timeout or a lost
+  connection: Meko may have stored it) is never retried. The Meko gateway keeps its key pending and
+  returns no memory id, and a retry with the same key would send nothing (see [the
+  gateway](meko-gateway.md), rule 4), so a retry could not tell a stored write from a lost one. Such
+  a write is a call whose retries ran out: the run fails, and its memory state is never used (see
+  [Runs and reruns](#runs-and-reruns)). Every pending key is logged with the run.
+- **Usage-limit pauses.** When the model's usage limit stops a call, the replay pauses and the same
+  call is retried after the limit window has reset; every pause is logged with its start, end and
+  reason. The resumed run gets the same events and feed items, and the arm's own state is unchanged,
+  because the replay is open-loop and a stopped call produced no output. A pause could still change
+  what a later search returns, because a write to live Meko becomes searchable some time after it is
+  made. So after every memory write the arm waits a fixed settle time before its next model or
+  memory call. The settle time is frozen in the tuning freeze commit and is at least the longest
+  time-to-searchable measured in the tuning runs. Every write is then searchable before anything can
+  read it, however long the replay pauses. A pause changes only wall-clock time, not what an arm
+  retrieves. One world's use of the shared subscription can make another world pause, but cannot
+  change that world's scores through its memory. The number and length of pauses per arm are
+  reported next to the results.
+- **When a run fails.** A run fails only when a call's retries run out (including a memory write in
+  doubt), or on a crash, a model refusal, an answer from another model, a rules-only fallback, a
   mismatched CLI version or configuration hash, a refusal by Meko's account cap or a failed probe
   (see [Runs and reruns](#runs-and-reruns)).
 - **No rules-only fallback.** The app falls back to its rules when the subscription's usage limit
@@ -185,11 +198,16 @@ step-up, hold or block.
   Its calibration split contains no attacks by construction. This protocol keeps the principle
   but replays mixed traffic and scores the genuine events, so that what memory of attacks does to
   genuine customers is counted, which matters for arm C.
-- **One replay serves every cutoff** only if an arm's state does not depend on τ. The design
-  requires that: memory is written by code from events, the analyst feed and scores, never
-  because the arm flagged something ("persistence is control flow, not reasoning"). An arm that
-  breaks this rule is replayed at each candidate cutoff, in ascending order, up to the first one
-  that qualifies.
+- **One replay serves every cutoff** only if an arm's state does not depend on τ, and the design
+  requires that. Memory is written by code from events, the analyst feed and scores, never because
+  the arm flagged something ("persistence is control flow, not reasoning"). Arms are built so that
+  their state-updating code receives scores and never τ, flags or actions, and a test in the tuning
+  freeze commit checks this for every arm. Every run of an arm, in tuning and on the reported
+  worlds, is a single replay. τ is fitted on the tuning replays, and the cutoff grid, "Arm C at arm
+  A's cutoff" and every other cutoff-dependent result are read from the same replays. If an arm's
+  state is nonetheless found to have depended on τ, its runs are not eligible for confirmation. The
+  primary test and any secondary test that uses that arm are reported as not run (no p-value), its
+  results are reported as exploratory only, and it is never replayed at other cutoffs to qualify.
 - **One budget for the whole decision.** The 5% applies to each arm's final decision, not to each
   detector or channel agent. Separate budgets compound: Agentic Commerce Bench illustrates how
   "seven detectors each fitted to 10% compound to a 47% review rate", a figure that assumes the
@@ -242,7 +260,10 @@ and does not cover clustered pairs
   independent: what an early world spends decides how much memory a later world can use. Each
   live world therefore has its own fixed allocation (next section), and no run can use another
   world's allocation. Each world also starts with datapacks that the probes show to be empty (see
-  "What each arm sees").
+  "What each arm sees"). All worlds share the developer's Claude subscription, whose usage limit
+  can pause a world. A pause changes only wall-clock time, not what an arm retrieves, because of
+  the settle time after every memory write (see "Usage-limit pauses"). A world whose memory state
+  is uncertain (a write in doubt) fails instead of entering the test.
 - **Floor:** the smallest possible p-value is 2/2^N. Five worlds give 0.0625, so no five-world
   result can reach p < 0.05, however large the effect. Adding campaigns inside the same worlds
   does not lower this floor; only more independent worlds do. That is why twenty worlds are
@@ -427,7 +448,7 @@ Everything below is reported without tests, for every arm unless a row names one
 
 | Result | Definition | Source and caveat |
 |---|---|---|
-| Detection against false positives | For each arm, campaigns caught before completion against the achieved benign false-positive rate, over the cutoff grid on the reported worlds. For arm A, the smallest achieved rate on its sweep at which it catches at least as many wave-2 campaigns early as arm C does at its frozen cutoff, or "not reached within the grid", on the primary test's backend and worlds for both arms | Exploratory. If an arm's state depends on τ, each cutoff is a separate replay |
+| Detection against false positives | For each arm, campaigns caught before completion against the achieved benign false-positive rate, over the cutoff grid on the reported worlds. For arm A, the smallest achieved rate on its sweep at which it catches at least as many wave-2 campaigns early as arm C does at its frozen cutoff, or "not reached within the grid", on the primary test's backend and worlds for both arms | Exploratory. Read from the single replay of each run (see "One replay serves every cutoff") |
 | Arm C at arm A's cutoff | Arm C's wave-2 campaigns caught before completion and achieved benign false-positive rate at τ(A), next to its results at τ(C), on the primary test's backend and worlds | Fixed in advance, not tested. Shows how much of the lift remains when both arms use the same cutoff. Read from arm C's existing replays, because one replay serves every cutoff, so no extra run |
 | False positives per campaign caught | Benign cohort customers flagged per campaign caught before completion; "undefined" when none is caught | Adapted from FICO's account false-positive ratio, which counts false positives per detected fraud *account* ([FICO Falcon documentation](https://www.falconinsights.ficoanalyticcloud.com/help/GUID-7A930DF1-1BA0-41CF-AD2C-C8A383DFAC06.html)); here the denominator is campaigns |
 | Potentially avoidable transfer value | Euros of attacker-payee transfers made **after** a campaign's first flag, as a share of all attacker-payee transfers | Assumes a hold stops every later transfer of that campaign; transfers at or before the first flag are not avoidable; no money is actually stopped in a replay |
@@ -447,14 +468,14 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
 - One run per arm, backend and reported world. Arms B0 and A make no memory calls, so one run
   serves both backends.
 - Within a run, a failed call is retried and a usage-limit stop pauses the replay (see "Failed
-  calls and usage limits"). Neither is a repeat, and neither ends the run.
-- A run is repeated only after an infrastructure failure: a call whose retries ran out, a crash,
-  a model refusal, an answer from another model than the pinned one or a rules-only fallback (see
-  "Model calls" and "No rules-only fallback"), a CLI version or configuration hash that does not
-  match the frozen one (see "Isolated CLI configuration"), a refusal by Meko's account cap before
-  the run's allocation is used, or a failed probe. A world using up its own allocation is not such a
-  failure (see "How many worlds run live", step 7). A bad result is never a reason to repeat a
-  run.
+  calls and usage limits" and "Usage-limit pauses"). Neither is a repeat, and neither ends the run.
+- A run is repeated only after an infrastructure failure: a call whose retries ran out (a memory
+  write in doubt included), a crash, a model refusal, an answer from another model than the pinned
+  one or a rules-only fallback (see "Model calls" and "No rules-only fallback"), a CLI version or
+  configuration hash that does not match the frozen one (see "Isolated CLI configuration"), a
+  refusal by Meko's account cap before the run's allocation is used, or a failed probe. A world
+  using up its own allocation is not such a failure (see "How many worlds run live", step 7). A bad
+  result is never a reason to repeat a run.
 - **At most one repeat** per arm, backend and world, run immediately after the failed run and
   before anything else of the study. The repeat's result replaces the failed run in every
   analysis. On live Meko, all repeats together draw on the two extra allocations held back at the
@@ -573,3 +594,12 @@ direction.
   working directory's path and a run's backend values (run id, datapack ids, backend address)
   removed. The pilot was recomputed on generator head `8e0484e`, the head of the world
   generator's approved pull request. No arm result informed this revision.
+- **11 Dec 2026, revision after the ninth review (before any reported world existed).** A memory
+  write whose outcome is unknown after it was sent is never retried: it fails the run, because the
+  gateway keeps its key pending and a retry would send nothing. After every memory write the arm
+  waits a settle time, frozen at the freeze and at least the longest time-to-searchable measured in
+  tuning, so a usage-limit pause on the shared subscription cannot change what a world retrieves.
+  Arms' state-updating code never receives τ, flags or actions, a test checks this, and every run is
+  a single replay that serves every cutoff. An arm found to depend on τ is not eligible for
+  confirmation and is never replayed at other cutoffs to qualify. No arm result informed this
+  revision.
