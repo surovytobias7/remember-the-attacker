@@ -97,9 +97,11 @@ At the provisional cutoff 60, identical for all three memory modes on each world
 
 - **Memory changes nothing here.** With patterns on, 11 event scores on seed 0 and 5 on seed 1
   rise (blocks 213 → 222 and 228 → 233), but no campaign outcome or false positive changes. Seed
-  0 has 50 case updates with an indicator match and 11 with a verified behaviour match.
+  0 has 48 case updates with an indicator match (50 matches in all) and 11 with a verified
+  behaviour match.
 - **The false-positive rate is far over the protocol's 5%,** and no cutoff fixes it: scores
-  saturate (90 of seed 0's 181 case updates score 100), so even the cutoff 100 flags 12 benign
+  saturate (90 of seed 0's 181 case updates score 100 with patterns on, 80 with memory off or
+  signals only), so even the cutoff 100 flags 12 benign
   customers on seed 0. The smallest cutoff within 5% on either world is 101, which never flags.
   Since rules alone already flag every wave-2 campaign early at 60, there is nothing left for
   memory to add at that cutoff, and nothing it can add above 100.

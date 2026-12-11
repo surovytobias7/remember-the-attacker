@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
-from rta.config import Settings
+from rta.config import MekoMode, Settings
 from rta.detect.agents import Runner, make_agents
 from rta.detect.feed import read_feed
 from rta.detect.memory import MemoryMode, SharedMemory
@@ -52,6 +52,9 @@ async def run_world(
     gateways: dict[str, MemoryGateway] = {}
     if mode is not MemoryMode.OFF:
         settings = settings or Settings()
+        if settings.meko_mode is not MekoMode.FAKE:
+            # This slice has no per-run Meko budget yet, so it never spends quota.
+            raise ValueError("rta run uses FakeMeko only for now; set RTA_MEKO_MODE=fake (the default)")
         fake = FakeMeko()  # one store shared by every agent of the run
         for name in ("decider", "login", "device", "transaction", "support"):
             gateways[name] = open_gateway(settings, agent_id=f"rta-{name}", run_id=run_id, fake=fake)

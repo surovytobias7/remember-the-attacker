@@ -246,6 +246,31 @@ def test_every_event_gets_one_explained_decision(world_dir):
     assert not fake.calls  # memory off: no Meko call at all
 
 
+def test_a_failure_while_handling_an_event_ends_the_run(world_dir):
+    class Failing:
+        async def observe(self, view):
+            raise RuntimeError("agent failed")
+
+    agents = {**make_agents("rules"), "login": Failing()}
+
+    async def run():  # seed 0 has more events than the bus holds: the replayer must not be left waiting
+        accounts = [json.loads(x) for x in (world_dir / "accounts.jsonl").read_text("utf-8").splitlines()]
+        events = [json.loads(x) for x in (world_dir / "events.jsonl").read_text("utf-8").splitlines()]
+        pipeline = Pipeline(accounts, agents, SharedMemory(MemoryMode.OFF, {}),
+                            read_feed(world_dir / "campaigns.json"), run_id="t")  # fmt: skip
+        await asyncio.wait_for(pipeline.run(events), 30)
+
+    with pytest.raises(RuntimeError, match="agent failed"):
+        asyncio.run(run())
+
+
+def test_run_world_refuses_live_meko(tmp_path, monkeypatch):
+    monkeypatch.setenv("RTA_MEKO_MODE", "live")
+    with pytest.raises(ValueError, match="FakeMeko only"):
+        asyncio.run(run_world(0, tmp_path, memory="patterns"))
+    asyncio.run(run_world(0, tmp_path, memory="off"))  # no memory, no Meko: allowed
+
+
 def test_state_does_not_depend_on_the_cutoff(world_dir):
     low, _, _ = run_pipeline(world_dir, MemoryMode.PATTERNS, cutoff=20)
     high, _, _ = run_pipeline(world_dir, MemoryMode.PATTERNS, cutoff=90)

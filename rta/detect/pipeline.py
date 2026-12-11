@@ -118,6 +118,11 @@ class Pipeline:
         try:
             while (delivery := await stream.get()) is not END:
                 await self.handle(delivery.event)  # type: ignore[union-attr]
+        except BaseException:
+            # The replayer may be waiting for room in a stream nobody reads any more: end the
+            # bus, so it stops and the failure is what the caller sees.
+            bus.abort()
+            raise
         finally:
             await replay
         await self._deliver_feed(None)
@@ -163,7 +168,8 @@ class Pipeline:
             self.cases[account_id] = case
         if case is None:
             score = min(NO_CASE_CAP, NO_CASE_PER_WEIGHT * Features.window_score(window))
-            self._decide(event, score, None, (event_id,), guard_ok=False, agent_called=False)
+            evidence = tuple(dict.fromkeys((*(s.event_id for s in window), event_id)))
+            self._decide(event, score, None, evidence, guard_ok=False, agent_called=False)
             return
         if not (signals or hits):  # nothing new: the case's standing score applies
             self._decide(event, case.score, case, (*case.evidence_ids, event_id), case.guard_ok, False)
