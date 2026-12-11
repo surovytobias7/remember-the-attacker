@@ -91,9 +91,11 @@ generates worlds at that bound).
   already add this payee?". Before these episodes, genuine traffic gave such a join almost never
   for a caller number and rarely for a payee, so the join alone found the ring. Each world now has
   three episodes of each kind, two customers each, chosen after the single-customer episodes from
-  random streams of their own. Those episodes and the routine traffic keep their random draws
-  (times, amounts, choices); ids come from one shared stream, so later ids can change, and whom
-  the attackers pick changes, since they avoid these customers too:
+  random streams of their own. Those episodes and the routine traffic built before them keep
+  their random draws (times, amounts, choices). Ids come from one shared stream, so later ids can
+  change; later passes over all payments (larger sums, payees on new devices) also walk the
+  episodes' payments, so they can redraw a few routine amounts (three on seed 0); and whom the
+  attackers pick changes, since they avoid these customers too:
   - `relative_calls`: a relative who is not a customer calls support for two parents (elderly
     customers first, in one country), days apart, from one number: a second-factor reset or a
     lost phone, with what follows (a new phone enrolled, a login on it, sometimes someone new
@@ -123,7 +125,7 @@ generates worlds at that bound).
   failed password in the hour before was attack-only on development seeds 104 and 107: there the
   attacker's login followed a failed one of the victim, locked out by the attacker's reset.
 - Genuine customers add new payees in ordinary sessions and usually pay them straight away. With
-  the look-alike episodes, seeds 0 and 1 have 111 and 98 genuine new payees against 16 attack
+  the look-alike episodes, seeds 0 and 1 have 113 and 97 genuine new payees against 16 attack
   payees each. Some recipients are shared: six (a letting agency, a school, a sports club, a
   utility) are paid by many customers, so a payee that another account added earlier is not
   attack infrastructure by itself. Some pay a new payee in two parts within the hour (a deposit, then the rest).
