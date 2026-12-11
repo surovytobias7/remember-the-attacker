@@ -1,0 +1,267 @@
+"""Events in, explained decisions out: the end-to-end detection slice.
+
+For every event, in replay order, the pipeline outputs an integer risk score from 0 to 100 and an
+action (allow, step-up, hold or block), as the evaluation protocol's "Decisions and flags" asks.
+Most events raise no signal outside a case and are allowed with no agent call. An event that
+raises signals on an account whose recent signals weigh enough opens a case (or updates the open
+one); then the four channel agents each return an observation, memory is consulted, and code
+scores the case and decides.
+
+The **state never depends on the cutoff**: cases, memory writes, recalls and turns are driven by
+events, the analyst feed and signals. The cutoff only maps a score to an action, so the scores of
+one replay serve every cutoff.
+
+**Guard**: a block needs a verified confirmed-pattern match or two independent channels (each
+with risk of at least ``INDEPENDENT_RISK``). Without either, the score is capped below the
+default cutoff, and a score at or above any lower cutoff becomes a hold, never a block (the
+protocol makes every score at or above the cutoff a hold or block, so the guard cannot turn it
+into a step-up).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from rta.detect.agents import CaseView, ChannelAgent, Observation, PatternMatch, safe_facts
+from rta.detect.features import CHANNELS, OPEN_CASE_AT, WINDOW_SECONDS, Features, behaviour, epoch
+from rta.detect.feed import FeedItem
+from rta.detect.memory import SharedMemory
+from rta.replay import END, Bus, Replayer
+
+DEFAULT_CUTOFF = 60  # provisional; the evaluation harness fits τ on the tuning worlds
+STEP_UP_AT = 30  # the step-up rule: an open case scoring this much (below the cutoff) steps up
+INDEPENDENT_RISK = 30
+SINGLE_CHANNEL_CAP = 59
+INDICATOR_BONUS = 30
+BEHAVIOUR_BONUS = 20
+NO_CASE_CAP = 29
+NO_CASE_PER_WEIGHT = 4
+
+
+@dataclass
+class Case:
+    case_id: str
+    account_id: str
+    opened_t: int
+    last_signal_t: int
+    score: int = 0
+    evidence_ids: tuple[str, ...] = ()
+    guard_ok: bool = False
+    patterns: dict[str, PatternMatch] = field(default_factory=dict)
+
+
+@dataclass
+class RunResult:
+    decisions: list[dict[str, Any]]
+    traces: list[dict[str, Any]]
+    stats: dict[str, Any]
+
+
+def score_case(observations: list[Observation], patterns: list[PatternMatch]) -> tuple[int, bool]:
+    """(score, whether the guard allows a block)."""
+    risks = sorted((o.risk for o in observations), reverse=True)
+    score = risks[0] + sum(risks[1:]) // 2 if risks else 0
+    independent = sum(1 for r in risks if r >= INDEPENDENT_RISK)
+    if any(p.how == "indicator" for p in patterns):
+        score += INDICATOR_BONUS
+    elif patterns:
+        score += BEHAVIOUR_BONUS
+    guard_ok = independent >= 2 or bool(patterns)
+    if not guard_ok:
+        score = min(score, SINGLE_CHANNEL_CAP)
+    return min(100, score), guard_ok
+
+
+def action_for(score: int, cutoff: int, *, guard_ok: bool, in_case: bool) -> str:
+    """The action policy: one cutoff, then the step-up rule below it."""
+    if score >= cutoff:
+        return "block" if guard_ok else "hold"
+    if in_case and score >= STEP_UP_AT:
+        return "step_up"
+    return "allow"
+
+
+class Pipeline:
+    def __init__(
+        self,
+        accounts: list[Mapping[str, Any]],
+        agents: Mapping[str, ChannelAgent],
+        memory: SharedMemory,
+        feed: list[FeedItem],
+        *,
+        run_id: str,
+        cutoff: int = DEFAULT_CUTOFF,
+    ) -> None:
+        self.features = Features(accounts)
+        self.agents = agents
+        self.memory = memory
+        self.feed = sorted(feed, key=lambda item: item.confirmed_at)
+        self.run_id = run_id
+        self.cutoff = cutoff
+        self.cases: dict[str, Case] = {}  # account -> open case
+        self.events: dict[str, Mapping[str, Any]] = {}
+        self.decisions: list[dict[str, Any]] = []
+        self.traces: list[dict[str, Any]] = []
+        self.feed_log: list[dict[str, Any]] = []
+        self._case_count = 0
+        self._agent_calls = 0
+
+    async def run(self, events: list[Mapping[str, Any]]) -> RunResult:
+        bus = Bus()
+        stream = bus.subscribe("pipeline")
+        replay = asyncio.create_task(Replayer(events).run(bus))
+        try:
+            while (delivery := await stream.get()) is not END:
+                await self.handle(delivery.event)  # type: ignore[union-attr]
+        except BaseException:
+            # The replayer may be waiting for room in a stream nobody reads any more: end the
+            # bus, so it stops and the failure is what the caller sees.
+            bus.abort()
+            raise
+        finally:
+            await replay
+        await self._deliver_feed(None)
+        stats = {
+            "events": len(self.decisions),
+            "cases": self._case_count,
+            "case_updates": len(self.traces),
+            "agent_observations": self._agent_calls,
+            "memory_mode": self.memory.mode.value,
+            "memory_writes": self.memory.writes,
+            "memory_recalls": self.memory.recalls,
+            "turns_logged": self.memory.turns,
+            "feed_items": self.feed_log,
+            "cutoff": self.cutoff,
+        }
+        return RunResult(self.decisions, self.traces, stats)
+
+    async def _deliver_feed(self, before: int | None) -> None:
+        """Feed items confirmed before ``before`` (all of them for None): an item is delivered
+        after every event with a timestamp up to and including its ``confirmed_at``."""
+        while self.feed and (before is None or self.feed[0].confirmed_at < before):
+            item = self.feed.pop(0)
+            pattern = await self.memory.learn(item, self.features, self.events)
+            self.feed_log.append({"feed_id": item.feed_id, "events": len(item.event_ids),
+                                  "pattern_id": pattern.pattern_id if pattern else None})  # fmt: skip
+
+    async def handle(self, event: Mapping[str, Any]) -> None:
+        t = epoch(event["ts"])
+        await self._deliver_feed(t)
+        account_id, event_id = event["account_id"], event["event_id"]
+        self.events[event_id] = event
+        signals = self.features.observe(event)
+        day0 = self.features.day0_devices.get(account_id, frozenset())
+        hits = self.memory.indicator_matches(event, day0) if self.memory.on else []
+        case = self.cases.get(account_id)
+        if case is not None and t - case.last_signal_t > WINDOW_SECONDS:
+            del self.cases[account_id]
+            case = None
+        window = self.features.window(account_id, t)
+        if case is None and (signals or hits) and (Features.window_score(window) >= OPEN_CASE_AT or hits):
+            self._case_count += 1
+            case = Case(f"case-{self._case_count:04d}", account_id, t, t)
+            self.cases[account_id] = case
+        if case is None:
+            score = min(NO_CASE_CAP, NO_CASE_PER_WEIGHT * Features.window_score(window))
+            evidence = tuple(dict.fromkeys((*(s.event_id for s in window), event_id)))
+            self._decide(event, score, None, evidence, guard_ok=False, agent_called=False)
+            return
+        if not (signals or hits):  # nothing new: the case's standing score applies
+            self._decide(event, case.score, case, (*case.evidence_ids, event_id), case.guard_ok, False)
+            return
+        await self._update(case, event, window, hits)
+
+    async def _update(
+        self, case: Case, event: Mapping[str, Any], window: list, hits: list[PatternMatch]
+    ) -> None:
+        t, event_id = epoch(event["ts"]), event["event_id"]
+        case.last_signal_t = t
+        for hit in hits:
+            case.patterns.setdefault(hit.pattern_id, hit)
+        names = {s.name for s in window}
+        window_ids = {s.event_id for s in window}
+        memories, verified = await self.memory.recall(case.case_id, names, window_ids)
+        for match in verified:
+            case.patterns.setdefault(match.pattern_id, match)
+        patterns = tuple(case.patterns.values())
+        observations = []
+        for channel in CHANNELS:
+            own = tuple(s for s in window if s.channel == channel)
+            facts = {i: safe_facts(self.events[i]) for i in dict.fromkeys(s.event_id for s in own)}
+            view = CaseView(case.case_id, channel, own, facts, patterns)
+            observations.append(await self.agents[channel].observe(view))
+            self._agent_calls += 1
+        score, guard_ok = score_case(observations, list(patterns))
+        evidence = tuple(dict.fromkeys(
+            [i for o in observations for i in o.evidence_ids] + [i for p in patterns for i in p.evidence_ids]
+        ))  # fmt: skip
+        case.score, case.guard_ok, case.evidence_ids = score, guard_ok, evidence
+        written = []
+        for observation in observations:
+            if observation.channel == event["channel"] and event_id in observation.evidence_ids:
+                memory_id = await self.memory.write_signal(case.case_id, event_id, observation)
+                if memory_id:
+                    written.append(memory_id)
+        decision = self._decide(event, score, case, evidence, guard_ok, True)
+        reasoning = "; ".join(
+            f"{o.channel} risk {o.risk}: {behaviour(o.signals) or 'nothing'}" for o in observations if o.risk
+        )
+        if patterns:
+            reasoning += "; confirmed patterns: " + ", ".join(f"{p.pattern_id} by {p.how}" for p in patterns)
+        message_id = await self.memory.log_turn(
+            f"{self.run_id}:{event_id}",
+            {"case_id": case.case_id, "event_id": event_id, "evidence_ids": list(evidence),
+             "signals": sorted(names), "pattern_ids": [p.pattern_id for p in patterns]},
+            {"score": score, "guard_allows_block": guard_ok},
+            reasoning,
+        )  # fmt: skip
+        self.traces.append(
+            {
+                "run_id": self.run_id,
+                "case_id": case.case_id,
+                "event_id": event_id,
+                "ts": event["ts"],
+                "score": score,
+                "action": decision["action"],
+                "guard": {
+                    "allows_block": guard_ok,
+                    "independent_channels": [o.channel for o in observations if o.risk >= INDEPENDENT_RISK],
+                    "pattern_matches": [
+                        {"pattern_id": p.pattern_id, "how": p.how, "evidence_ids": list(p.evidence_ids)}
+                        for p in patterns
+                    ],
+                },
+                "observations": [o.model_dump(mode="json") for o in observations],
+                "reasoning": reasoning,
+                "evidence_ids": list(evidence),
+                "memories_used": memories,
+                "memories_written": written,
+                "turn_message_id": message_id,
+            }
+        )
+
+    def _decide(self, event: Mapping[str, Any], score: int, case: Case | None, evidence: tuple[str, ...],
+                guard_ok: bool, agent_called: bool) -> dict[str, Any]:  # fmt: skip
+        decision = {
+            "event_id": event["event_id"],
+            "ts": event["ts"],
+            "account_id": event["account_id"],
+            "score": score,
+            "action": action_for(score, self.cutoff, guard_ok=guard_ok, in_case=case is not None),
+            "case_id": case.case_id if case else None,
+            "agent_called": agent_called,
+            "evidence_ids": list(evidence),
+        }
+        self.decisions.append(decision)
+        return decision
+
+
+def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = "".join(json.dumps(row, sort_keys=True, ensure_ascii=True) + "\n" for row in rows)
+    path.write_text(text, encoding="utf-8", newline="\n")

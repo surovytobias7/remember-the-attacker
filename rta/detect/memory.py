@@ -1,0 +1,167 @@
+"""Shared memory for the detector, through the Meko gateway only.
+
+Three modes, so the evaluation arms can be built on them (docs/evaluation-protocol.md):
+
+- ``off`` (arm A): no memory and no Meko call. The analyst feed has nowhere to go.
+- ``signals`` (the shape of arm B): every channel signal is written to the signals datapack and
+  each case update recalls similar past signals. The recalled signals are listed in the trace;
+  they do not change a score in rules mode, because nothing verifies them.
+- ``patterns`` (the shape of arm C): ``signals`` plus confirmed patterns. When the analyst feed
+  confirms a campaign, code turns its events into a pattern: the behaviour (signal names) goes to
+  the patterns datapack, and its indicators (devices, payees, caller numbers, hosting IPs) stay in
+  process, where exact lookups belong. A recalled pattern is only a candidate: code verifies it
+  against the case before it counts, never by its search score.
+
+Everything written to Meko is behaviour text and ids, never support transcripts or account ids.
+Writes and recalls are decided by code from events, the feed and signals, never from the cutoff
+or an action (protocol, "One replay serves every cutoff").
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Any
+
+from rta.detect.agents import Observation, PatternMatch
+from rta.detect.features import Features, behaviour, entities
+from rta.detect.feed import FeedItem
+from rta.memory import MemoryGateway
+
+RECALL_LIMIT = 3
+MIN_BEHAVIOUR_SIGNALS = 3  # a behaviour match needs at least this many of the pattern's signals
+
+
+class MemoryMode(StrEnum):
+    OFF = "off"
+    SIGNALS = "signals"
+    PATTERNS = "patterns"
+
+
+@dataclass(frozen=True)
+class Pattern:
+    pattern_id: str
+    signals: frozenset[str]
+    indicators: frozenset[tuple[str, str]]  # (kind, value), in process only
+    event_ids: tuple[str, ...]
+
+
+@dataclass
+class SharedMemory:
+    mode: MemoryMode
+    gateways: Mapping[str, MemoryGateway] = field(default_factory=dict)  # channel or "decider"
+    patterns: dict[str, Pattern] = field(default_factory=dict)
+    _indicators: dict[tuple[str, str], str] = field(default_factory=dict)  # -> pattern id
+    writes: int = 0
+    recalls: int = 0
+    turns: int = 0
+
+    def __post_init__(self) -> None:
+        if self.mode is not MemoryMode.OFF and "decider" not in self.gateways:
+            raise ValueError("memory on needs a gateway for the decider")
+
+    @property
+    def on(self) -> bool:
+        return self.mode is not MemoryMode.OFF
+
+    async def learn(
+        self, item: FeedItem, features: Features, events: Mapping[str, Mapping[str, Any]]
+    ) -> Pattern | None:
+        """Turn one confirmed campaign into a pattern (``patterns`` mode only)."""
+        if self.mode is not MemoryMode.PATTERNS:
+            return None
+        seen = [events[i] for i in item.event_ids if i in events]  # all delivered before the feed item
+        names = frozenset(s.name for e in seen for s in features.by_event.get(e["event_id"], ()))
+        indicators = frozenset(
+            pair
+            for e in seen
+            for pair in entities(e, features.day0_devices.get(e["account_id"], frozenset())).items()
+        )
+        pattern = Pattern(
+            f"pattern-{len(self.patterns) + 1}", names, indicators, tuple(e["event_id"] for e in seen)
+        )
+        self.patterns[pattern.pattern_id] = pattern
+        for pair in indicators:
+            self._indicators.setdefault(pair, pattern.pattern_id)
+        await self.gateways["decider"].write_pattern(
+            f"{item.feed_id}:{pattern.pattern_id}",
+            f"confirmed account takeover pattern: {behaviour(names)}",
+            {"pattern_id": pattern.pattern_id, "signals": sorted(names)},
+        )
+        self.writes += 1
+        return pattern
+
+    def indicator_matches(self, event: Mapping[str, Any], day0_devices: frozenset[str]) -> list[PatternMatch]:
+        """Exact, in-process match of the event's identifiers against confirmed indicators."""
+        found: dict[str, PatternMatch] = {}
+        for pair in entities(event, day0_devices).items():
+            pattern_id = self._indicators.get(pair)
+            if pattern_id is not None:
+                found[pattern_id] = PatternMatch(pattern_id, "indicator", (event["event_id"],))
+        return list(found.values())
+
+    async def write_signal(self, case_id: str, event_id: str, observation: Observation) -> str | None:
+        """One signal write for the channel that raised a risk signal on this event."""
+        if not self.on or observation.risk == 0:
+            return None
+        gateway = self.gateways.get(observation.channel, self.gateways["decider"])
+        memory_id = await gateway.write_signal(
+            f"{case_id}:{observation.channel}:{event_id}",
+            f"{observation.channel} channel: {behaviour(observation.signals)}",
+            {"case_id": case_id, "channel": observation.channel, "event_id": event_id,
+             "signals": list(observation.signals)},
+        )  # fmt: skip
+        self.writes += 1
+        return memory_id
+
+    async def recall(
+        self, case_id: str, names: set[str], case_event_ids: set[str]
+    ) -> tuple[list[dict[str, Any]], list[PatternMatch]]:
+        """Behaviour-level recall for a case: (memories used, for the trace; verified patterns)."""
+        if not self.on or not names:
+            return [], []
+        query = behaviour(names)
+        decider = self.gateways["decider"]
+        used: list[dict[str, Any]] = []
+        recall = await decider.recall_behavior(query, RECALL_LIMIT)
+        self.recalls += 1
+        for hit in recall.hits:
+            if hit.metadata.get("case_id") != case_id:  # its own signals are not a memory
+                used.append({"memory_id": hit.id, "pack": "signals", "score": hit.score, "verified": None})
+        verified: list[PatternMatch] = []
+        if self.mode is MemoryMode.PATTERNS:
+            candidates = await decider.recall_pattern_candidates(query, RECALL_LIMIT)
+            self.recalls += 1
+            for hit in candidates.hits:
+                pattern = self.patterns.get(str(hit.metadata.get("pattern_id")))
+                ok = pattern is not None and _behaviour_matches(pattern, names)
+                pattern_id = pattern.pattern_id if pattern else None
+                used.append(
+                    {"memory_id": hit.id, "pack": "patterns", "score": hit.score, "pattern_id": pattern_id,
+                     "verified": ok}
+                )  # fmt: skip
+                if ok and pattern is not None:
+                    verified.append(
+                        PatternMatch(pattern.pattern_id, "behaviour", tuple(sorted(case_event_ids)))
+                    )
+        return used, verified
+
+    async def log_turn(self, seed: str, turn_input: Mapping[str, Any], output: Mapping[str, Any],
+                       reasoning: str) -> str | None:  # fmt: skip
+        """One case turn: ids and structured facts only, so no untrusted text reaches extraction."""
+        if not self.on:
+            return None
+        import json
+
+        self.turns += 1
+        return await self.gateways["decider"].log_turn(
+            json.dumps(turn_input, sort_keys=True), json.dumps(output, sort_keys=True),
+            seed=seed, reasoning=reasoning,
+        )  # fmt: skip
+
+
+def _behaviour_matches(pattern: Pattern, names: set[str]) -> bool:
+    """A recalled pattern applies when the case shows every signal of the pattern, and at least
+    ``MIN_BEHAVIOUR_SIGNALS`` of them. Search scores play no part."""
+    return len(pattern.signals) >= MIN_BEHAVIOUR_SIGNALS and pattern.signals <= names
