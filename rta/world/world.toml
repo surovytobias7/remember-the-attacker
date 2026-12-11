@@ -2,9 +2,10 @@
 #
 # Every number here is a design choice, not a measured fact. The shape follows the research spec
 # (docs/research/research_notes/Meko výskum Remember the Attacker/ato_fraud_domain.md, section 7):
-# a fictional EU neobank, 150 customers, four channels, 30 days and about 1,800 events per seed.
-# The attack share (about 17% of events) is far above real rates (Sift reports 0.39% for
-# fintech in 2025) so that there is something to measure; the README must say so.
+# a fictional EU neobank, 150 customers, four channels, 30 days and about 1,900 events per seed
+# (1,839-1,992 on seeds 0-1 and 100-119). The attack share (about 12% of events: 472 of 3,901 on
+# seeds 0-1, 4,781 of 38,486 on seeds 100-119, 11.8-12.9% per seed) is far above real rates (Sift
+# reports 0.39% for fintech in 2025) so that there is something to measure; the README must say so.
 #
 # Changing any value changes every generated world, so the golden hashes in
 # tests/test_world.py must be updated in the same commit.
@@ -43,7 +44,7 @@ medium = { phone = 0.50, chat = 0.35, email = 0.15 }
 # Customers who use a commercial VPN for some web logins.
 vpn_users = 8
 # Customers who run their own VPN on a rented server: their logins come from a hosting provider,
-# like phishing proxies and stolen-cookie replays do.
+# like phishing proxies and stolen-cookie replays do. Two SMS and two push users come first.
 hosting_vpn_users = 4
 # Two corporate NAT addresses shared by commuters and small-business owners at work.
 corporate_nat_users = [10, 9]
@@ -59,6 +60,11 @@ typo_share = 0.06
 # Share of sessions from a residential address the bank has not seen in the home country: at
 # family or friends, or on a new home connection. Rented residential proxies look the same.
 visit_share = 0.05
+# Share of sessions resumed an hour or more later on an updated browser or app: same software, new
+# device fingerprint for the rest of the session. Browser fingerprints change far more often (every
+# update, new fonts or extensions) than an app's. A replayed stolen cookie also shows up with a
+# fingerprint the session did not start with.
+updated_on_resume_share = { browser = 0.5, app = 0.2 }
 
 # Personas: share of customers and their monthly activity (means over 30 days). new_payees: genuine
 # new payees, each added in an ordinary session and usually paid straight away.
@@ -175,10 +181,10 @@ new_phone = 5          # "lost my phone" call, new authenticator, SMS reset; som
 forgotten_password = 5 # failed logins, then a reset, then success
 new_legit_payee = 5    # new payee (rent, tradesperson) and a large first transfer
 salary_burst = 3       # 3-5 transfers within 15 minutes
-helpdesk_mfa_reset = 3 # support resets the second factor, then a login on a new device
-push_retry = 2         # one or two denied push prompts, then success
+helpdesk_mfa_reset = 4 # support resets the second factor, then a login on a new device
+push_retry = 2         # denied push prompts (6-8 in the first two), then success
 vpn_geo_jump = 2       # VPN exits in several countries on one day
-device_upgrade = 3     # a new laptop or phone, sometimes followed by an email change
+device_upgrade = 5     # a new laptop or phone (four behind a self-hosted VPN), sometimes an email change
 contact_update = 8     # a genuine email or phone change, in the app or through support
 fingerprint_drift = 3  # a browser update changes the fingerprint inside a running session
 

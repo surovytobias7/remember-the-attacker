@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
+from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta
 from functools import cache
 from pathlib import Path
@@ -11,20 +12,24 @@ import pytest
 
 from rta.world import REPORTED_SEEDS, SeedNotAllowedError, WorldData, generate, write_world
 from rta.world.attacks import CONTACT_ACTIONS, CREDENTIAL_ACTIONS
-from rta.world.config import WorldConfig, load_config
+from rta.world.config import TRANSFER_LIMITS_EUR, WorldConfig, load_config
 from rta.world.oracle import rule_scores
 from rta.world.transcripts import TRANSCRIPTS
 
-# Only the tuning seeds are generated here: the reported seeds 2-21 stay unseen until the tuning
-# freeze commit.
+# Only the tuning seeds and development seeds are generated here: the reported seeds 2-21 stay
+# unseen until the tuning freeze commit.
 SEEDS = (0, 1)
+DEVELOPMENT_SEEDS = tuple(range(100, 120))
+# Pooled with the tuning seeds for the check of every triple of event attributes (see
+# test_no_triple_of_event_attributes_reveals_the_label).
+TRIPLE_SEEDS = tuple(range(100, 160))
 
 # Pinned output. A change here means the generated world changed: update the digests on purpose,
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "839379ee94730f431706d5aa680ef8ed641e986e06c4185b13600412767827d4",
-    1: "799c4318421f0ecaa5d04daab395927c10e477c7e81e4dccf2beb9a25ef193c0",
+    0: "e089007b0ba24d95002467bb1c98cdce0c78316ee644e97d15acb53091ec3ad7",
+    1: "69d26fe4127f36be9ec17cae6cfa36a44e4dde0256fc1550f04be869bf7623b1",
 }
 
 ENVELOPE = (
@@ -50,9 +55,11 @@ PAYLOAD_KEYS = {
     "transaction": {"type", "amount_eur", "payee_id", "payee_is_new", "merchant_category", "country"},
     "support": {"medium", "intent", "kba_passed", "caller_number_hash", "agent_id", "transcript"},
 }
-# Bots really do announce themselves; every other event shape an attack uses must also occur in
-# benign traffic, or a detector could learn the label from the shape alone.
-ALLOWED_ATTACK_ONLY = {("ua", "HeadlessChrome", "Linux")}
+# Bots really do announce themselves: the stuffing bots' client (browser and operating system) may
+# be attack-only, and so may any shape only their events have, since the client already gives
+# those events away. Every other event shape an attack uses must also occur in benign traffic, or
+# a detector could learn the label from the shape alone.
+ALLOWED_ATTACK_ONLY = frozenset({("HeadlessChrome", "Linux")})
 # Payload fields that are identifiers, free text or continuous measurements, not categories.
 NOT_CATEGORICAL = {
     "agent_id",
@@ -71,6 +78,23 @@ COUNT_CAP = 5
 # Time of day (UTC) and the age of a session when it is resumed, as a detector would bucket them.
 HOUR_BANDS = (("night", 5), ("morning", 9), ("day", 18), ("evening", 24))
 SESSION_AGE = (("minutes", timedelta(hours=1)), ("hours", timedelta(days=1)), ("days", timedelta.max))
+# Wider joins of attributes on one event, checked on top of every pair (on the tuning seeds) and
+# every triple (pooled with TRIPLE_SEEDS): the joins of four or five attributes earlier reviews
+# found attack-only, kept so that the check never covers less than the hand-listed one it replaced.
+WIDER_JOINS = {
+    "limit": ("limit_eur",),  # the new limit: an amount, so only checked alone
+    "network": ("channel", "event_type", "asn_type", "ua_class"),
+    "device": ("event_type", "initiated_via", "asn_type", "ua_class"),
+    "auth": ("auth_method", "result", "asn_type", "known", "day0"),
+    "auth client": ("auth_method", "result", "asn_type", "ua_family", "os"),  # tenth review
+    "support": ("medium", "intent", "kba_passed", "caller_matches"),
+    "session": ("channel", "event_type", "session", "changed"),
+    "resume": ("auth_method", "resume_age", "asn_type", "day0"),
+    "hour": ("event_type", "result", "intent", "hour"),
+    "client": ("event_type", "asn_type", "ua_family", "os", "ua_class"),
+    "factor": ("auth_method", "result", "mfa_method"),
+    "where": ("event_type", "initiated_via", "asn_type", "home_country", "home_city"),
+}
 
 
 @cache
@@ -167,91 +191,174 @@ def _ua_class(ua: str | None) -> str | None:
     return "bot" if ua.startswith("Headless") else "app" if ua.startswith("BankApp") else "browser"
 
 
-def _shapes(w: WorldData) -> list[tuple[bool, list[tuple[object, ...]]]]:
-    """Per event: single fields and the joint fields a detector can see on that one event, plus
-    whether the device was known on day 0 or since, whether the session's fingerprint changed
-    since it was opened, how old a resumed session is, and the time of day. Counts are capped at
-    ``COUNT_CAP``: five or more is one shape."""
+Shape = tuple[tuple[str, object], ...]  # (attribute, value) pairs, sorted by attribute name
+
+
+def _attributes(w: WorldData, exempt: frozenset[tuple[str, str]]) -> Iterator[tuple[bool, str, Shape]]:
+    """Per event: whether it is an attack, where it is (``seed:event_id``) and every categorical
+    attribute a detector can read off that one event, given the day-0 snapshot and the events
+    before it:
+
+    - envelope: channel, event type, network type, browser or app, operating system, client class
+      (bot, app or browser), and whether the event is in the account's home country and home city
+      (a hosting provider's city is left out: it is wherever its data centre is). Raw places
+      (country and city names, addresses, AS numbers) are not attributes: who the victim is says
+      where they live, so a rare country next to a rare value would be a draw, not a shape;
+    - payload: every categorical field, with counts capped at ``COUNT_CAP`` (identifiers, hashes,
+      free text and amounts are left out; a limit change's new limit is kept for its own listed
+      shape in ``WIDER_JOINS``, not combined with the rest);
+    - derived: whether the device was known on day 0 or since (``day0``, ``known``), whether the
+      session has a fingerprint other than the one it was opened with, how old a resumed session
+      is, the time of day, whether a caller rang from the registered number, and the account's
+      day-0 second factor.
+
+    An event without a device or a location (a support contact, a change made by support) has
+    None for what depends on them.
+
+    Events from a client in ``exempt`` (browser and operating system) are left out: the client
+    gives them away already, so a shape only they have tells a detector nothing more. A shape they
+    share with other attack events is still checked on those.
+    """
     accounts = {a["account_id"]: a for a in w.accounts}
     seen: dict[str, set[str]] = {}
     session_fp: dict[str, str] = {}
     session_start: dict[str, datetime] = {}
-    rows = []
     for event, label in zip(w.events, w.labels, strict=True):
-        p, a = event["payload"], accounts[event["account_id"]]
-        known = event["device_fp"] in a["known_devices"] or event["device_fp"] in seen.get(
-            a["account_id"], ()
-        )
+        p, a, fp = event["payload"], accounts[event["account_id"]], event["device_fp"]
         changed = None
-        if event["session_id"] is not None and event["device_fp"] is not None:
-            changed = session_fp.setdefault(event["session_id"], event["device_fp"]) != event["device_fp"]
-        day0 = event["device_fp"] in a["known_devices"]
+        if event["session_id"] is not None and fp is not None:
+            changed = session_fp.setdefault(event["session_id"], fp) != fp
         ts = datetime.fromisoformat(event["ts"].replace("Z", "+00:00"))
         age = None
         if event["session_id"] is not None:
             opened = session_start.setdefault(event["session_id"], ts)
             if p.get("auth_method") == "session_cookie":
                 age = next(band for band, limit in SESSION_AGE if ts - opened < limit)
-        hour = next(band for band, end in HOUR_BANDS if ts.hour < end)
-        what = p.get("result") or p.get("action") or p.get("type") or p.get("intent")
         caller = p.get("caller_number_hash")
-        ua = _ua_class(event["ua_family"])
-        shapes: list[tuple[object, ...]] = [
-            ("type", event["channel"], event["event_type"]),
-            ("ua", event["ua_family"], event["os"]),
-            ("network", event["channel"], event["event_type"], event["asn_type"], ua),
-            ("device", event["event_type"], p.get("initiated_via"), event["asn_type"], ua),
-            ("auth", p.get("auth_method"), p.get("result"), event["asn_type"], known, day0),
-            (
-                "support",
-                p.get("medium"),
-                p.get("intent"),
-                p.get("kba_passed"),
-                None if caller is None else caller == a["registered_phone_hash"],
-            ),
-            ("limit", p.get("amount_eur") if event["event_type"] == "limit_change" else None),
-            ("session", event["channel"], event["event_type"], event["session_id"] is not None, changed),
-            ("resume", p.get("auth_method"), age, event["asn_type"], day0),
-            ("hour", event["event_type"], what, hour),
-            ("client", event["event_type"], event["asn_type"], event["ua_family"], event["os"], ua),
-            ("factor", p.get("auth_method"), p.get("result"), a["mfa_method"]),
-            (
-                # Against the day-0 home; a hosting provider's city is wherever its data centre is.
-                "where",
-                event["event_type"],
-                p.get("initiated_via"),
-                event["asn_type"],
-                event["geo_country"] == a["home_country"],
-                event["geo_city"] == a["home_city"] if event["asn_type"] != "hosting" else None,
-            ),
-        ]
-        shapes += [
-            ("field", event["event_type"], key, min(value, COUNT_CAP) if key in COUNTS else value)
+        attributes: dict[str, object] = {
+            key: event[key] for key in ("channel", "event_type", "asn_type", "ua_family", "os")
+        }
+        country, city = event["geo_country"], event["geo_city"]
+        day0 = None if fp is None else fp in a["known_devices"]
+        attributes.update(
+            ua_class=_ua_class(event["ua_family"]),
+            home_country=None if country is None else country == a["home_country"],
+            home_city=None if city is None or event["asn_type"] == "hosting" else city == a["home_city"],
+            day0=day0,
+            known=None if fp is None else day0 or fp in seen.get(a["account_id"], ()),
+            session=event["session_id"] is not None,
+            changed=changed,
+            resume_age=age,
+            hour=next(band for band, end in HOUR_BANDS if ts.hour < end),
+            caller_matches=None if caller is None else caller == a["registered_phone_hash"],
+            mfa_method=a["mfa_method"],
+        )
+        attributes.update(
+            (key, min(value, COUNT_CAP) if key in COUNTS else value)
             for key, value in p.items()
             if key not in NOT_CATEGORICAL
-        ]
+        )
+        if event["event_type"] == "limit_change":
+            attributes["limit_eur"] = p["amount_eur"]
         if event["event_type"] == "new_device_seen":
-            seen.setdefault(a["account_id"], set()).add(event["device_fp"])
-        rows.append((label["is_attack"], shapes))
-    return rows
+            seen.setdefault(a["account_id"], set()).add(fp)
+        if (event["ua_family"], event["os"]) not in exempt:
+            yield label["is_attack"], f"{w.seed}:{event['event_id']}", tuple(sorted(attributes.items()))
+
+
+def _unwitnessed(masks: list[int], size: int) -> list[tuple[int, ...]]:
+    """The combinations of up to ``size`` of the attributes whose genuine bitsets are ``masks``
+    that no genuine attribute set has together, found depth first with the bitset of the genuine
+    sets having the combination so far. A combination is not extended past the first attribute
+    that empties it, so supersets of a reported combination are only reported via another path."""
+    found: list[tuple[int, ...]] = []
+    stack: list[tuple[int, int, tuple[int, ...]]] = [(0, -1, ())]  # start, common bits, chosen
+    while stack:
+        start, common, chosen = stack.pop()
+        for index in range(start, len(masks)):
+            both = common & masks[index]
+            if not both:
+                found.append((*chosen, index))
+            elif len(chosen) + 1 < size:
+                stack.append((index + 1, both, (*chosen, index)))
+    return found
+
+
+def _attack_only(
+    worlds: Iterable[WorldData], size: int, exempt: frozenset[tuple[str, str]] = ALLOWED_ATTACK_ONLY
+) -> dict[Shape, list[str]]:
+    """Attack-only shapes, exhaustively: every combination of up to ``size`` attributes of an attack
+    event (see ``_attributes``), and its projection on each of ``WIDER_JOINS``, that no genuine
+    event in ``worlds`` has with all those values together. Returns each with the attack events
+    that have it; only minimal ones (a shape is not reported again inside a larger one)."""
+    genuine: dict[Shape, int] = {}  # distinct genuine attribute sets -> bit number
+    attacks: dict[Shape, list[str]] = {}
+    for w in worlds:
+        for is_attack, where, shape in _attributes(w, exempt):
+            if is_attack:
+                attacks.setdefault(shape, []).append(where)
+            else:
+                genuine.setdefault(shape, len(genuine))
+    # For each (attribute, value): the bitset of the genuine attribute sets that have it. A join
+    # reads a payload field another channel lacks as None, on both sides.
+    joined = {key for keys in WIDER_JOINS.values() for key in keys}
+    having: dict[tuple[str, object], int] = {}
+    for shape, bit in genuine.items():
+        absent = joined - dict(shape).keys()
+        for item in (*shape, *((key, None) for key in absent)):
+            having[item] = having.get(item, 0) | 1 << bit
+
+    leaks: dict[Shape, list[str]] = {}
+    for shape, where in attacks.items():
+        items = [item for item in shape if item[0] != "limit_eur"]
+        unwitnessed = _unwitnessed([having.get(item, 0) for item in items], size)
+        minimal = [c for c in unwitnessed if not any(o != c and set(o) < set(c) for o in unwitnessed)]
+        parts = [tuple(items[i] for i in combo) for combo in minimal]
+        values = dict(shape)
+        for keys in WIDER_JOINS.values():
+            part = tuple(sorted((key, values.get(key)) for key in keys))
+            common = -1
+            for item in part:
+                common &= having.get(item, 0)
+            if not common and not any(set(smaller) <= set(part) for smaller in parts):
+                parts.append(part)
+        for part in parts:
+            leaks.setdefault(part, []).extend(where)
+    return leaks
+
+
+def _describe(leaks: dict[Shape, list[str]]) -> str:
+    rows = sorted(leaks.items(), key=lambda item: (len(item[0]), -len(item[1])))
+    return "\n".join(
+        f"{dict(shape)}: {len(where)} attack events, e.g. {where[:3]}" for shape, where in rows[:40]
+    )
 
 
 def test_no_event_shape_reveals_the_label() -> None:
-    """Every shape an attack event has, alone or as a joint of the fields on one event, must also
-    occur in benign traffic. Pooled over the tuning seeds: the check is about shapes benign traffic
-    cannot produce, not rare draws. Multi-event sequences are where the real signal lives and are
-    not checked here."""
-    attack: Counter[tuple[object, ...]] = Counter()
-    benign: Counter[tuple[object, ...]] = Counter()
-    for seed in SEEDS:
-        for is_attack, shapes in _shapes(world(seed)):
-            (attack if is_attack else benign).update(shapes)
-    leaks = {
-        shape
-        for shape in set(attack) - set(benign)
-        if "bot" not in shape and shape not in ALLOWED_ATTACK_ONLY
-    }
-    assert not leaks
+    """Pooled over the tuning seeds, every single attribute and every pair of attributes of an
+    attack event (see ``_attributes``), and its projection on each of ``WIDER_JOINS``, also occurs
+    together on some genuine event. The check is exhaustive within that scope, so it does not
+    depend on which joins a review happened to list (tenth review)."""
+    leaks = _attack_only((world(seed) for seed in SEEDS), 2)
+    assert not leaks, _describe(leaks)
+
+
+def test_no_triple_of_event_attributes_reveals_the_label() -> None:
+    """Every combination of up to three attributes of an attack event, and every wider join, also
+    occurs on a genuine event, pooled over the tuning seeds and the development seeds 100-159. Two
+    seeds alone are too few for triples: a triple of rare values (a browser, a country and a time
+    of day, say) is often missing there by chance. Pooled over enough worlds, a shape benign
+    traffic cannot produce stands out from one it merely did not draw (on seeds 0-1 and 100-119
+    alone, nine triples of stolen-cookie events on Safari were missing by chance)."""
+    worlds = (world(seed) if seed in SEEDS else generate(seed) for seed in (*SEEDS, *TRIPLE_SEEDS))
+    leaks = _attack_only(worlds, 3)
+    assert not leaks, _describe(leaks)
+
+
+def test_the_shape_check_finds_attack_only_shapes() -> None:
+    """The check is not vacuous: without the bot exemption it reports the stuffing bots' client."""
+    leaks = _attack_only((world(seed) for seed in SEEDS), 1, exempt=frozenset())
+    assert {(("ua_family", "HeadlessChrome"),), (("ua_class", "bot"),)} <= set(leaks)
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -488,25 +595,21 @@ def test_attack_joins_have_genuine_counterparts() -> None:
 
 
 # Development seeds: 209, where the attacker once went on after the freeze; 376, where the call
-# comes before the attacker's last step; 2351 and 2251, see test_freezes_at_the_end_of_the_world.
-@pytest.mark.parametrize("seed", [*SEEDS, 209, 376, 2351, 2251])
+# comes before the attacker's last step; 823 and 219, see test_freezes_at_the_end_of_the_world.
+@pytest.mark.parametrize("seed", [*SEEDS, 209, 376, 823, 219])
 def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> None:
     """After an attacker changes a victim's password, the victim's own fresh logins fail; after a
     number change, so do their SMS logins (a password-only login on a trusted device or a push
-    still works). After the first failure the victim calls support, and once the bank freezes
-    online banking no session activity follows (fifth and sixth review)."""
+    still works); after support enrols the attacker's phone, so does every login that needs a
+    second factor. After the first failure the victim calls support, and once the bank freezes
+    online banking no session activity follows (fifth, sixth and tenth review)."""
     w = world(seed)
     labels = {label["event_id"]: label for label in w.labels}
     config = load_config()
     end = (config.world.start + timedelta(days=config.world.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     checked = 0
     for campaign in w.campaigns:
-        taken = [
-            e
-            for e in w.events
-            if e["event_id"] in campaign["event_ids"]
-            and e["event_type"] in ("phone_change", "password_reset", "password_change")
-        ]
+        taken = _taken(w, campaign)
         if not taken:
             continue
         since = min(e["ts"] for e in taken)
@@ -520,12 +623,14 @@ def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> N
         fresh = [
             e for e in own if e["channel"] == "login" and e["payload"]["auth_method"] != "session_cookie"
         ]
-        resets = [e["ts"] for e in taken if e["event_type"] != "phone_change"]
+        resets = [e["ts"] for e in taken if e["event_type"] in ("password_reset", "password_change")]
+        enrolled = [e["ts"] for e in taken if e["event_type"] == "mfa_enroll"]
         for e in fresh:
             if e["payload"]["result"] == "success":
                 assert not resets or e["ts"] < min(resets), e["event_id"]
                 assert e["payload"]["auth_method"] != "password+sms", e["event_id"]
-        fresh = [e for e in fresh if e["payload"]["result"] != "success"]  # the failures
+                assert not enrolled or e["payload"]["auth_method"] == "password", e["event_id"]
+        fresh = _caused_failures(taken, fresh)
         if resets:  # a password reset ends every open session
             assert not [
                 e
@@ -665,7 +770,7 @@ def test_a_reserve_smaller_than_the_campaigns_need_is_refused() -> None:
         generate(0, WorldConfig.model_validate(data))
 
 
-@pytest.mark.parametrize("seed", [*SEEDS, *range(100, 120)])  # 100-119: development seeds
+@pytest.mark.parametrize("seed", [*SEEDS, *DEVELOPMENT_SEEDS])
 def test_every_world_has_an_out_of_town_help_desk_enrolment(seed: int) -> None:
     """The third help-desk episode enrols the new phone on a residential address in another city of
     the home country, in every world (sixth review: it sometimes landed in the home city)."""
@@ -713,6 +818,44 @@ def test_attacker_factors_match_what_the_attacker_holds(seed: int) -> None:
             assert campaign["attacker_factors"] == expected, campaign["campaign_id"]
 
 
+def _taken(w: WorldData, campaign: dict) -> list[dict]:
+    """The campaign's events that take a credential from the victim: a number change, a password
+    reset or change, or support enrolling the attacker's phone as the second factor."""
+    return [
+        e
+        for e in w.events
+        if e["event_id"] in campaign["event_ids"]
+        and (
+            e["event_type"] in ("phone_change", "password_reset", "password_change")
+            or (e["event_type"] == "mfa_enroll" and e["payload"]["initiated_via"] == "support")
+        )
+    ]
+
+
+def _caused_failures(taken: list[dict], logins: list[dict]) -> list[dict]:
+    """The victim's failed fresh logins that the attack caused: every one after a password reset
+    or change, a failed SMS code after a number change, a failed push after support enrolled the
+    attacker's phone. A mistyped password before a password-only login that works is not one."""
+    first = {}
+    for e in taken:
+        first.setdefault(e["event_type"], e["ts"])
+    reset = min((first[k] for k in ("password_reset", "password_change") if k in first), default=None)
+
+    def after(kind: str, e: dict) -> bool:
+        return kind in first and e["ts"] > first[kind]
+
+    return [
+        e
+        for e in logins
+        if e["payload"]["result"] != "success"
+        and (
+            (reset is not None and e["ts"] > reset)
+            or (after("phone_change", e) and e["payload"]["auth_method"] == "password+sms")
+            or (after("mfa_enroll", e) and e["payload"]["result"] == "fail_mfa")
+        )
+    ]
+
+
 def _late_reactions(w: WorldData) -> set[str]:
     """How takeover victims' reactions end at the world's edge: "no call" when the first failed
     login comes too late for the call, "no freeze" when the call is made but the freeze would land
@@ -720,28 +863,20 @@ def _late_reactions(w: WorldData) -> set[str]:
     labels = {label["event_id"]: label for label in w.labels}
     cases = set()
     for campaign in w.campaigns:
-        taken = [
-            e["ts"]
-            for e in w.events
-            if e["event_id"] in campaign["event_ids"]
-            and e["event_type"] in ("phone_change", "password_reset", "password_change")
-        ]
+        taken = _taken(w, campaign)
         if not taken:
             continue
         own = [
             e
             for e in w.events
             if e["account_id"] == campaign["victim_account_id"]
-            and e["ts"] > min(taken)
+            and e["ts"] > min(x["ts"] for x in taken)
             and not labels[e["event_id"]]["is_attack"]
         ]
-        failed = [
-            e
-            for e in own
-            if e["channel"] == "login"
-            and e["payload"]["auth_method"] != "session_cookie"
-            and e["payload"]["result"] != "success"
+        logins = [
+            e for e in own if e["channel"] == "login" and e["payload"]["auth_method"] != "session_cookie"
         ]
+        failed = _caused_failures(taken, logins)
         called = [e for e in own if e["channel"] == "support" and e["payload"]["intent"] == "account_access"]
         if failed and not called:
             cases.add("no call")
@@ -750,19 +885,25 @@ def _late_reactions(w: WorldData) -> set[str]:
     return cases
 
 
-@pytest.mark.parametrize(("seed", "case"), [(2351, "no call"), (2251, "no freeze")])
+@pytest.mark.parametrize(("seed", "case"), [(823, "no call"), (219, "no freeze")])
 def test_freezes_at_the_end_of_the_world(seed: int, case: str) -> None:
     """The edge cases test_victims_cannot_log_in_after_their_credentials_are_taken checks really
-    occur on its development seeds (eighth review: seed 555 had stopped covering one)."""
+    occur on its development seeds (eighth review: seed 555 had stopped covering one; the tenth
+    review's changes moved them from seeds 2351 and 2251)."""
     assert case in _late_reactions(world(seed))
 
 
-@pytest.mark.parametrize("seed", [*SEEDS, 100, 101])
+# 832 and 2079: development seeds with a routine login between support's enrolment and the
+# customer's first login with the new phone (see test_the_old_factor_ends_at_the_enrolment); 1266:
+# see test_no_login_uses_a_factor_support_replaced.
+@pytest.mark.parametrize("seed", [*SEEDS, 100, 101, 832, 1266, 2079])
 def test_genuine_logins_use_the_factor_the_account_has(seed: int) -> None:
-    """A genuine fresh login uses the account's current second factor (the day-0 one, or push after
-    support enrolled a push app), or the password alone on a device the bank already trusts (known
-    on day 0 or seen since). After support resets the second factor, no push or passkey login
-    succeeds until a new device is enrolled (eighth and ninth review)."""
+    """A genuine fresh login uses the account's current second factor (the day-0 one, or push from
+    the moment support enrolled a push app), or the password alone on a device the bank already
+    trusts (known on day 0 or seen since). After support resets the second factor or replaces a
+    lost phone, no push or passkey login succeeds until a new device is enrolled. After support
+    enrols an attacker's phone, no genuine login that needs a second factor succeeds (eighth to
+    tenth review)."""
     w = world(seed)
     labels = {label["event_id"]: label for label in w.labels}
     accounts = {a["account_id"]: a for a in w.accounts}
@@ -776,9 +917,11 @@ def test_genuine_logins_use_the_factor_the_account_has(seed: int) -> None:
             enrolled.setdefault(e["account_id"], []).append(_epoch(e["ts"]))
     for e in w.events:
         if labels[e["event_id"]]["is_attack"]:
+            if e["event_type"] == "mfa_enroll" and e["payload"]["initiated_via"] == "support":
+                factor[e["account_id"]] = "the attacker's push app"
             continue
         account, p = e["account_id"], e["payload"]
-        if e["event_type"] == "support_contact" and p["intent"] == "mfa_reset":
+        if e["event_type"] == "support_contact" and p["intent"] in ("mfa_reset", "phone_change"):
             t = _epoch(e["ts"])
             if any(0 <= x - t <= 86400 for x in enrolled.get(account, [])):
                 waiting.add(account)  # a real reset, not a question about one
@@ -795,6 +938,88 @@ def test_genuine_logins_use_the_factor_the_account_has(seed: int) -> None:
             elif auth != "session_cookie":
                 assert auth == factor[account], e["event_id"]
                 assert not (auth in ("password+push", "passkey") and account in waiting), e["event_id"]
+
+
+# Development seeds with a routine login between support's enrolment of a push app and the
+# customer's first login with the new phone: 832 (account C0039, a help-desk reset: enrolment
+# ev-00494, routine login ev-00497, first use ev-00498) and 2079 (C0133, a lost phone: ev-00132,
+# ev-00133, ev-00138). Both had a passkey on day 0.
+@pytest.mark.parametrize(("seed", "account"), [(832, "C0039"), (2079, "C0133")])
+def test_the_old_factor_ends_at_the_enrolment(seed: int, account: str) -> None:
+    """The old factor is gone from the enrolment on, so a routine login before the customer's first
+    login with the new phone asks for a push too. The tenth review found a passkey still used
+    there on seed 1266; the episodes of that world have moved since, so these seeds pin the case.
+    """
+    w = world(seed)
+    labels = {label["event_id"]: label for label in w.labels}
+    own = [e for e in w.events if e["account_id"] == account and not labels[e["event_id"]]["is_attack"]]
+    enrolment = next(
+        e for e in own if e["event_type"] == "mfa_enroll" and e["payload"]["initiated_via"] == "support"
+    )
+    episode = labels[enrolment["event_id"]]["benign_lookalike_type"]
+    first = next(
+        e
+        for e in own
+        if e["channel"] == "login"
+        and e["ts"] > enrolment["ts"]
+        and labels[e["event_id"]]["benign_lookalike_type"] == episode
+    )
+    routine = [
+        e["payload"]["auth_method"]
+        for e in own
+        if e["channel"] == "login"
+        and enrolment["ts"] < e["ts"] < first["ts"]
+        and labels[e["event_id"]]["benign_lookalike_type"] is None
+    ]
+    assert routine, "the case this test is about: a routine login between enrolment and first use"
+    assert set(routine) <= {"password+push", "password", "session_cookie"}
+    later = [
+        e["payload"]["auth_method"] for e in own if e["channel"] == "login" and e["ts"] > enrolment["ts"]
+    ]
+    assert "passkey" not in later
+
+
+# 1266: the tenth review's development seed, where account C0124 still used its old passkey three
+# minutes after support had enrolled a push app (ev-00780, ev-00783).
+@pytest.mark.parametrize("seed", [*SEEDS, 1266])
+def test_no_login_uses_a_factor_support_replaced(seed: int) -> None:
+    """Once support has enrolled a push app on an account, for the customer or for an attacker, no
+    login on it, genuine or not, failed or not, uses SMS codes or a passkey: the enrolment replaces
+    the old factor at once (tenth review)."""
+    w = world(seed)
+    replaced: set[str] = set()
+    for e in w.events:
+        if e["event_type"] == "mfa_enroll" and e["payload"]["initiated_via"] == "support":
+            replaced.add(e["account_id"])
+        elif e["channel"] == "login" and e["account_id"] in replaced:
+            assert e["payload"]["auth_method"] in ("password+push", "password", "session_cookie"), e[
+                "event_id"
+            ]
+    assert replaced
+
+
+@pytest.mark.parametrize("seed", [*SEEDS, 100, 101])
+def test_victim_cannot_approve_with_the_replaced_factor(seed: int) -> None:
+    """Once support has enrolled the attacker's phone (A5), the victim's own logins that need a
+    second factor ask for a push on the attacker's phone and fail (tenth review: W3-04's victim on
+    seed 1 and W1-05's on seed 101 still logged in with the factor the attacker had replaced)."""
+    w = world(seed)
+    labels = {label["event_id"]: label for label in w.labels}
+    challenged = []
+    for campaign in w.campaigns:
+        enrolled = [e["ts"] for e in _taken(w, campaign) if e["event_type"] == "mfa_enroll"]
+        challenged += [
+            e["payload"]
+            for e in w.events
+            if enrolled
+            and not labels[e["event_id"]]["is_attack"]
+            and e["account_id"] == campaign["victim_account_id"]
+            and e["ts"] > enrolled[0]
+            and e["channel"] == "login"
+            and e["payload"]["auth_method"] not in ("password", "session_cookie")
+        ]
+    assert challenged
+    assert all(p["auth_method"] == "password+push" and p["result"] == "fail_mfa" for p in challenged)
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -860,6 +1085,7 @@ def test_world_invariants_hold_on_many_seeds(seed: int) -> None:
         test_every_campaign_finds_a_victim(seed)
         test_victims_cannot_log_in_after_their_credentials_are_taken(seed)
         test_genuine_logins_use_the_factor_the_account_has(seed)
+        test_no_login_uses_a_factor_support_replaced(seed)
         test_a_password_reset_ends_older_sessions(seed)
         test_no_transfer_exceeds_the_limit_last_set(seed)
         test_every_world_has_an_out_of_town_help_desk_enrolment(seed)
@@ -874,3 +1100,19 @@ def test_a_completion_threshold_above_the_lowest_limit_is_refused() -> None:
     data["attacks"]["completion_threshold_eur"] = 2100
     with pytest.raises(ValueError, match="completion_threshold_eur"):
         WorldConfig.model_validate(data)
+
+
+@pytest.mark.parametrize("seed", [0, 100])
+def test_cash_outs_complete_at_the_highest_threshold(seed: int) -> None:
+    """At the highest threshold the config accepts (the lowest transfer limit), every campaign
+    still completes: a cash-out is never smaller than the threshold (tenth review: at 2,000 euros
+    W2-05 never completed)."""
+    data = load_config().model_dump()
+    highest = min(TRANSFER_LIMITS_EUR)
+    data["attacks"]["completion_threshold_eur"] = highest
+    w = generate(seed, WorldConfig.model_validate(data))
+    amounts = {e["event_id"]: e["payload"].get("amount_eur") for e in w.events}
+    cash_outs = [c["completion"]["event_id"] for c in w.campaigns if c["completion"]["kind"] == "cash_out"]
+    assert len(w.campaigns) == sum(len(wave.campaigns) for wave in load_config().attacks.waves)
+    assert cash_outs
+    assert all(amounts[event_id] >= highest for event_id in cash_outs)

@@ -7,8 +7,9 @@ at a real network. Every number is a design choice in [`rta/world/world.toml`](.
 not a measured fact. The design follows the research spec in
 [`ato_fraud_domain.md`](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/ato_fraud_domain.md), section 7.
 
-About 13% of events belong to attacks. Sift measured 0.39% for fintech in 2025, so the world has
-far more attacks than a real bank; that is on purpose, so there is something to measure.
+About 12% of events belong to attacks (472 of 3,901 on seeds 0-1, 4,781 of 38,486 on the
+development seeds 100-119; 11.8-12.9% per seed). Sift measured 0.39% for fintech in 2025, so the
+world has far more attacks than a real bank; that is on purpose, so there is something to measure.
 
 ## Files
 
@@ -38,8 +39,10 @@ pays mule M1, which wave 1 used, or enrols the ring's phone. A test checks this.
 
 Each playbook targets the customers it can work on: credential stuffing needs an older account
 that still logs in with a password alone (8% of customers), a SIM swap needs SMS codes, push
-bombing needs push approval. Each credential-stuffing campaign also adds 60 failed logins on 20 other
-accounts (two such campaigns per seed). Residential-proxy exits are fresh for each login and sit in the victim's own country
+bombing needs push approval. The stuffing bots try the victim's password a few times; once it
+works, the attacker comes back by hand one to five hours later. Each credential-stuffing campaign
+also adds 60 failed logins on 20 other accounts (two such campaigns per seed). The slow help-desk
+campaign takes one step a day, in working hours. Residential-proxy exits are fresh for each login and sit in the victim's own country
 and ISP, as real residential proxies do, so an IP or ISP from one campaign says little about the
 next. Stolen-cookie replay (A3) runs only through such proxies.
 
@@ -47,7 +50,9 @@ A campaign is **complete** at its first irreversible harm (spec section 7): a tr
 least €500 to one of the campaign's mule payees, or the lockout point where a credential
 (password or second factor) has been changed and the victim has lost both recovery channels,
 phone and email. A SIM swap therefore completes when the attacker changes the email, before any
-money moves.
+money moves. A cash-out is never smaller than the completion threshold, so a campaign that cashes
+out completes at any threshold the config accepts (up to the lowest transfer limit, €2,000; a test
+generates worlds at that bound).
 
 ## Keeping the label out of the data
 
@@ -62,7 +67,10 @@ money moves.
   one ordinary login in the days before, and a victim whose phone number or password the
   attacker changed is locked out step by step (see below).
 - After a SIM swap the SMS codes go to the attacker, so the victim's SMS logins fail (a
-  password-only login on a trusted device, or a push approval, still works). After a password
+  password-only login on a trusted device, or a push approval, still works). After support
+  enrols the attacker's push app (A5), every login of the victim that needs a second factor asks
+  for a push on the attacker's phone and fails (a password-only login on a trusted device still
+  works). After a password
   reset the old password fails for every fresh login and the victim's older sessions end, with
   what would have happened in them. After the first failure the victim calls support
   (from their own number, which is no longer the registered one). The call opens a fraud case,
@@ -73,41 +81,72 @@ money moves.
 - Family members share a laptop, colleagues share an office NAT address, some customers use
   VPNs or run their own VPN on a rented server, and some raise their transfer limit.
 - Genuine customers add new payees in ordinary sessions and usually pay them straight away. With
-  the look-alike episodes, seeds 0 and 1 have 82 and 63 genuine new payees against 16 attack
+  the look-alike episodes, seeds 0 and 1 have 79 and 60 genuine new payees against 16 attack
   payees each. Some recipients are shared: six (a letting agency, a school, a sports club, a
   utility) are paid by many customers, so a payee that another account added earlier is not
   attack infrastructure by itself. Some pay a new payee in two parts within the hour (a deposit, then the rest).
 - Support notes for benign and attack contacts come from one pool. A crew reuses a favourite
   script, which is a weak signal because benign callers draw from the same pool.
-- Benign customers also log in from hosting providers (one, every world, with Chrome on Linux
-  behind their own VPN), use Chrome on Linux, change their email
-  in the app, enrol a phone through support (also from family's wifi elsewhere in the country)
-  and pay someone new right afterwards, add a payee minutes after changing their email or after
-  a small online card purchase, raise their limit to €15,000, add a payee after
-  their browser fingerprint changes (also in sessions days old), resume sessions minutes or days
-  later (also on devices added during the month, sometimes adding a payee in the resumed
-  session), log in from residential addresses the bank has not seen, in their own city or
-  elsewhere in their country (5% of sessions: at family or friends, or on a new home
+- Four customers per world run their own VPN on a rented server (two with SMS codes, two with
+  push; the server sometimes sits in their own country), so they log in from hosting providers
+  like phishing proxies do. Each sets up a new laptop through it, with Chrome on Linux or Chrome
+  on Windows (the browsers of the two phishing kits), and goes on minutes later once the VPN
+  drops, from home or from family's internet in another city, where they raise their limit or
+  pay someone new.
+- Benign customers also use Chrome on Linux, change their email in the app (also on a phone
+  bought this month, on mobile data, in town or in another city), enrol a phone through support
+  (one help-desk reset per second factor in every world: on mobile data, at home, at family or
+  friends in town and in another city) and pay someone new right afterwards, add a payee minutes
+  after changing their email or after a small online card purchase, raise their limit to
+  €15,000, add a payee after their browser fingerprint changes (also in sessions days old),
+  resume sessions minutes or days later (also on devices added during the month, sometimes
+  adding a payee or raising the limit in the resumed session; half of the browser sessions and a
+  fifth of the app sessions resumed an hour or more later come back on an updated browser or
+  app, with a new fingerprint), log in from residential addresses the bank has not seen, in their
+  own city or elsewhere in their country (5% of sessions: at family or friends, or on a new home
   connection, just like rented residential proxies), add a payee minutes after missed push
-  approvals, sometimes retry a push approval five times before it goes through,
-  mistype their password (6% of logins), and are sometimes active at night (4% of activity, plus
-  a forgotten password and a push retry on a new phone between midnight and 5 a.m.). The
-  look-alike episodes guarantee each of these shapes rather than leaving them to chance.
-- A test (`test_no_event_shape_reveals_the_label`) checks, pooled over seeds 0 and 1, that every
-  shape an attack event has also occurs in benign traffic: every categorical payload field, and
-  the joints of fields a detector sees on one event (channel and network type, authentication
-  method with result and whether the device was known on day 0 or since, support medium with
-  intent and caller number, the limit amount, whether the session's fingerprint changed, how
-  old a resumed session is, the time of day, the network type with how the change was made and
-  whether the event is in the account's home country and home city (a hosting provider's city is
-  left out, since it is wherever the data centre is), the browser or app and operating system
-  per network type, and the login factor against the account's day-0 second factor). Pooled over the 20 development seeds 100-119
-  the same check finds no attack-only shape either; single development seeds show occasional
-  gaps in rare combinations, such as a phone change in a given time band.
-  Identifiers, hashes, free text and amounts are left out. There are two exceptions:
-  - the bot user agent of the stuffing bots: real bots give themselves away like this too;
+  approvals, sometimes retry a push approval six to eight times before it goes through (twice a
+  world, on family's or friends' internet, once at night), mistype their password (6% of
+  logins), and are sometimes active at night (4% of activity, plus a forgotten password, a push
+  retry and sometimes a new laptop between midnight and 5 a.m.). The look-alike episodes
+  guarantee each of these shapes rather than leaving them to chance.
+- Two tests check that no single event gives an attack away by its shape, exhaustively within a
+  stated scope (tenth review; before, a test listed hand-picked joins, and each review found one
+  more). An event is described by every categorical attribute a detector can read off it, given
+  the day-0 snapshot and the events before it: channel, event type, network type, browser or
+  app, operating system, client class (bot, app or browser), whether the event is in the
+  account's home country and in its home city (a hosting provider's city is left out, since it
+  is wherever the data centre is), every categorical payload field, whether the device was known
+  on day 0 and whether it was known by then, whether the session's fingerprint changed since it
+  was opened, how old a resumed session is, the time of day (night, morning, day, evening),
+  whether a caller rang from the registered number, and the account's day-0 second factor.
+  Identifiers, hashes, free text, amounts and raw places (country and city names, addresses, AS
+  numbers: who the victim is says where they live) are left out; a limit change's new limit is
+  checked alone.
+  - `test_no_event_shape_reveals_the_label`: pooled over seeds 0 and 1, every value and every
+    pair of values an attack event has also occur together on some genuine event, and so do the
+    wider joins of four or five attributes that earlier reviews found attack-only (for example
+    authentication method, result, network type, browser and operating system, which the tenth
+    review found).
+  - `test_no_triple_of_event_attributes_reveals_the_label`: the same for every combination of up
+    to three attributes, pooled over seeds 0-1 and the 60 development seeds 100-159.
+  - Not covered: triples on seeds 0-1 alone, combinations of four or more attributes other than
+    the listed joins, and frequency (a shape genuine traffic has once and attacks have a hundred
+    times passes). On seeds 0-1 alone 204 triples are attack-only. They combine values that two
+    worlds of 150 customers rarely draw together on genuine events: push bombing at night from
+    Chrome on Windows, a stolen-cookie replay from Safari in a given country, a stuffing takeover
+    at night on an account without a second factor. Genuine traffic produces every one of them
+    on the pooled seeds; on seeds 0-1 and 100-119 alone, nine stolen-cookie triples (Safari or
+    macOS with a country, the morning or a limit change) are still missing. Making the two tuning
+    seeds clean would mean pinning look-alike episodes to those values on those seeds, which
+    tunes the world to its own test rather than closing a shape. On the commit the tenth review
+    checked, the pair check finds 17 attack-only shapes (16 pairs and the five-attribute join
+    above) and the triple check 58; all are fixed in the generator.
+  There are two exceptions:
+  - the stuffing bots' client (HeadlessChrome on Linux) and whatever only their events have: real
+    bots give themselves away like this too;
   - counts of push prompts and failed logins are one shape from five upwards. Genuine retries
-    reach five or six prompts, push bombing sends 5-15. A longer burst is how push bombing is
+    reach up to nine prompts, push bombing sends 5-15. A longer burst is how push bombing is
     detected in practice, and the rules use five or more as a signal.
 - A second test (`test_attack_joins_have_genuine_counterparts`) checks simple joins across
   events that once matched attacks only: a residential address elsewhere in the home country, a
@@ -121,23 +160,32 @@ money moves.
   from the seventh, the same with the session opened on a device unknown on day 0, and an
   instant transfer on a residential address in a session opened on a hosting provider. Each also matches genuine activity, on
   seeds 0-1 and pooled over the development seeds 100-119.
-- **Scope of these checks.** Every single-event shape and every join listed above must also
-  occur in genuine traffic; a failure there is a bug. Longer sequences across events are where
-  the signal of a real takeover lives, and there are endlessly many of them, so they are not
-  all given genuine counterparts. A newly found sequence that matches attacks only goes into the
-  list below: a detector may use it, and the results should be read with it in mind. Known
-  attack-only sequences:
+- **Scope of these checks.** Every single-event shape within the scope of the two shape tests
+  and every join listed above must also occur in genuine traffic; a failure there is a bug.
+  Longer sequences across events are where the signal of a real takeover lives, and there are
+  endlessly many of them, so they are not all given genuine counterparts. A newly found sequence
+  that matches attacks only goes into the list below: a detector may use it, and the results
+  should be read with it in mind. Known attack-only sequences:
   - a phone change, then a password reset, then an email change on the same account (eighth
-    review: 4 attack and 0 genuine sequences on seeds 0-1, 40 and 0 on seeds 100-119). This is
+    review: 4 attack and 0 genuine sequences on seeds 0-1, 40 and 0 on seeds 100-119; the same
+    at the tenth). This is
     the classic takeover that locks the owner out, and the rules score it on purpose.
+  - a phone call to support about a second-factor reset, then a support enrolment one to three
+    days later (tenth review: 2 attack and 0 genuine on seeds 0-1, 20 and 0 on seeds 100-119).
+    This is the slow help-desk takeover, which spreads its steps over days to stay under
+    window-based rules; a genuine reset enrols the new phone the same day (10 attack and 11
+    genuine same-day pairs on seeds 0-1).
 - Every world also keeps these rules, checked on seeds 0-1 and, by `pytest -m sweep` (in CI too),
   on the 300 development seeds 100-399: every campaign finds a victim; a genuine fresh login uses
   the account's current second factor, or the password alone on a device the bank already
   trusts. Support enrolling a push app moves the customer to push from whatever they used before
-  (a genuine counterpart of the help-desk takeover, which does the same), and while a lost phone
-  is being replaced no push or passkey login succeeds; a genuine password reset ends the
-  account's older sessions; no transfer exceeds the limit last set on the account; victims are
-  locked out as described above; every world has an out-of-town help-desk enrolment.
+  (a genuine counterpart of the help-desk takeover, which does the same), from the enrolment on:
+  after it no login on the account, genuine or not, uses SMS codes or a passkey (tenth review:
+  on development seed 1266 a passkey was still used minutes after the enrolment). While a lost
+  phone is being replaced (from the call about it, also one asking for a new number, until
+  support enrols the new phone) no push or passkey login succeeds; a genuine password reset ends
+  the account's older sessions; no transfer exceeds the limit last set on the account; victims
+  are locked out as described above; every world has an out-of-town help-desk enrolment.
 - Events follow their causes: nothing is moved or clamped to fit the 30 days, so a payee always
   comes before the transfer to it. Phone and email changes start from the value the account has
   at that moment.
@@ -197,24 +245,31 @@ oracle flags the same benign customers in every row.
 
 | Calibration budget | Seeds 0-1 (12 campaigns): rules → oracle | actual FP | Seeds 100-119 (120 campaigns): rules → oracle | actual FP |
 |---|---|---|---|---|
-| 1% | 0 → 11 | 0.4% | 7 → 95 | 0.4% |
-| 2% | 4 → 12 | 1.9% | 21 → 96 | 1.3% |
-| 4% | 9 → 12 | 5.2% | 52 → 104 | 3.1% |
-| 5% (default) | 9 → 12 | 5.2% | 52 → 104 | 3.1% |
-| 6% | 9 → 12 | 6.7% | 76 → 108 | 5.4% |
-| 8% | 9 → 12 | 9.0% | 89 → 110 | 6.7% |
-| 10% | 10 → 12 | 10.1% | 101 → 111 | 9.4% |
+| 1% | 8 → 12 | 4.1% | 10 → 98 | 0.8% |
+| 2% | 9 → 12 | 5.6% | 47 → 103 | 2.4% |
+| 4% | 10 → 12 | 7.5% | 70 → 107 | 3.5% |
+| 5% (default) | 10 → 12 | 7.5% | 70 → 107 | 3.5% |
+| 6% | 10 → 12 | 7.5% | 77 → 109 | 5.1% |
+| 8% | 10 → 12 | 7.5% | 90 → 112 | 6.7% |
+| 10% | 10 → 12 | 10.1% | 97 → 115 | 8.5% |
 
-At the default budget of 5% **the gate fails on both seed sets**, each time narrowly:
+At the default budget of 5% **the gate fails on both seed sets**:
 
-1. **Seeds 0-1: one campaign short and over budget by one customer.** The rules catch 9
-   wave-2 campaigns early and the oracle all 12; a 40% lift needs 13. Both seeds have 7 false
-   positives where 6 are allowed. Twelve campaigns is a small sample: earlier versions of this
-   world passed or failed this set by one campaign either way.
-2. **Seeds 100-119: over budget on some seeds.** The lift is there (52 → 104, 73 needed), but
-   the days before wave 2 have few false positives, so the threshold they give is coarse and does
-   not hold the budget on every seed: 4 of the 20 seeds have 7-9 false positives where 6 are
-   allowed. Pooled, the rules flag 3.1% of the benign cohort.
+1. **Seeds 0-1: the lift is short and both seeds are over budget.** The rules catch 10 wave-2
+   campaigns early and the oracle all 12; a 40% lift needs 14, more than there are. Seed 0 has 9
+   false positives and seed 1 has 11 where 6 are allowed. Even the strictest calibration leaves
+   4.1% actual false positives here: the days before wave 2 have too few false alarms to set the
+   threshold for the month. Most of the month's false positives are look-alike episodes the rules
+   are meant to find hard. Of the 20 (14 at the ninth review), eleven are lost phones and
+   help-desk resets (a call, often from another number, then a new device), three self-hosted VPN
+   laptops and three fingerprint updates followed by a new payee and a higher limit; the tenth
+   review's look-alikes add a long push retry and two routine sessions resumed on an updated
+   browser. Twelve campaigns is a small sample: earlier versions of this world passed or failed
+   this set by one campaign either way.
+2. **Seeds 100-119: over budget on some seeds.** The lift is there (70 → 107, 98 needed), but
+   the threshold the days before wave 2 give does not hold the budget on every seed: 3 of the 20
+   seeds (103, 109, 117) have 7 false positives where 6 are allowed. Pooled, the rules flag 3.5%
+   of the benign cohort.
 
 The oracle never adds a false positive: both arms flag the same benign customers. It can only
 help with campaigns that reuse infrastructure of a wave-1 campaign the analyst confirmed. The
@@ -225,14 +280,14 @@ such collisions (a mule account that also receives genuine payments, a shared VP
 the real arms' false positives from memory have to be measured, not assumed to be zero.
 
 What the numbers do show: at a strict setting the oracle catches most wave-2 campaigns early
-while the rules catch few (0 → 11 on seeds 0-1 at 0.4% actual false positives; 7 → 95 on seeds
-100-119 at 0.4%). To catch at least as many wave-2 campaigns early as the oracle does at 5%, the
-rules need an 11% calibration budget on the development seeds (107 against 104, at 10.6% actual
-false positives against 3.1%) and 16% on seeds 0-1 (12 against 12, at 16.8% against 5.2%). This
-matches the counts, not the campaigns: on the development seeds the two sets share 96 of the
-oracle's 104 campaigns, on seeds 0-1 all 12. Remembering confirmed
-attackers catches about as many campaigns, mostly the same ones, with about a third of the
-false alarms. Earlier versions of this world gave other numbers, partly through shortcuts that
+while the rules catch few (10 → 98 on seeds 100-119 at 0.8% actual false positives; seeds 0-1
+have no such strict setting, see above). To catch at least as many wave-2 campaigns early as the
+oracle does at 5%, the rules need a 13% calibration budget on the development seeds (111 against
+107, at 13.1% actual false positives against 3.5%) and 14% on seeds 0-1 (12 against 12, at 15.7%
+against 7.5%). This matches the counts, not the campaigns: on the development seeds the two sets
+share 101 of the oracle's 107 campaigns, on seeds 0-1 all 12. Remembering confirmed attackers
+catches about as many campaigns, mostly the same ones, with about a quarter of the false alarms
+on the development seeds and half on seeds 0-1. Earlier versions of this world gave other numbers, partly through shortcuts that
 let a single event shape give away an attack. Those are fixed (see above), and the gate result is
 reported as it is. The headline metric for the reported seeds 2-21 is fixed in the
 evaluation protocol (PR #13), before the tuning freeze and before those seeds

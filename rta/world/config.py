@@ -53,6 +53,14 @@ class Benign(_Strict):
     night_share: float = Field(ge=0, le=1)
     typo_share: float = Field(ge=0, le=1)
     visit_share: float = Field(ge=0, le=1)
+    updated_on_resume_share: dict[Literal["app", "browser"], float]
+
+    @field_validator("updated_on_resume_share")
+    @classmethod
+    def _update_shares(cls, value: dict[str, float]) -> dict[str, float]:
+        if set(value) != {"app", "browser"} or not all(0 <= share <= 1 for share in value.values()):
+            raise ValueError("updated_on_resume_share needs an app and a browser share between 0 and 1")
+        return value
 
     @field_validator("medium")
     @classmethod

@@ -331,10 +331,15 @@ class Run:
     def transfer(
         self, t: int, session: Session, eur: float | None = None, kind: str = "instant_transfer"
     ) -> None:
-        value = eur if eur is not None else self.rng.randrange(90_000, 490_000) / 100
+        if eur is None:
+            # A cash-out: never below the completion threshold, so every campaign that cashes out
+            # completes (the config keeps the threshold within the lowest transfer limit, and
+            # _respect_limits clamps no transfer below that).
+            low = max(900, self.b.config.attacks.completion_threshold_eur)
+            eur = self.rng.randrange(low * 100, 490_000) / 100
         self.tag(
             self.b.transaction(
-                self.at(t), self.v, kind, amount_eur=value, payee_id=self.mule(), session=session
+                self.at(t), self.v, kind, amount_eur=eur, payee_id=self.mule(), session=session
             )
         )
 
@@ -404,9 +409,12 @@ def _via(device: Device) -> str:
 
 def _a1(r: Run) -> None:
     rng, t = r.rng, r.c.start
+    # The bots try the passwords the list has for the victim; once one works, the attacker comes
+    # back by hand, hours later.
     for _ in range(rng.randint(1, 3)):
         r.login(t, _stuffing_device(r.b), r.proxy(), result="fail_password", auth="password")
         t += r.minutes(2, 20)
+    t += r.minutes(60, 300)
     device, place = r.device(), r.proxy()
     session = r.login(t, device, place, auth="password")
     r.device_event(t + rng.randrange(5, 60), "new_device_seen", via=_via(device), device=device, place=place)
@@ -515,12 +523,15 @@ def _a4(r: Run) -> None:
 def _a5(r: Run, slow: bool = False) -> None:
     rng, t = r.rng, r.c.start
 
-    def gap(low: int, high: int, day: int) -> int:
-        # The slow variant spreads the steps over four days to stay under window-based rules.
-        return day * DAY + r.minutes(60, 300) if slow else r.minutes(low, high)
+    def later(t: int, low: int, high: int) -> int:
+        # The slow variant spreads the steps over four days to stay under window-based rules: one
+        # step a day, in working hours, when the help desk answers.
+        if slow:
+            return (t // DAY + 1) * DAY + rng.randrange(9 * HOUR, 18 * HOUR)
+        return t + r.minutes(low, high)
 
     r.call(t, "mfa_reset")
-    t += gap(20, 120, 1)
+    t = later(t, 20, 120)
     r.chat(t, "mfa_reset")
     t += r.minutes(5, 30)
     device, place = r.device(), r.handset()
@@ -532,11 +543,11 @@ def _a5(r: Run, slow: bool = False) -> None:
         device=device,
         place=place,
     )
-    t += gap(3, 12, 1)
+    t = later(t, 3, 12)
     session = r.login(t, device, place, auth="password+push")
-    t += gap(3, 20, 1)
+    t = later(t, 3, 20)
     r.payee_add(t, session)
-    t += gap(2, 15, 1)
+    t = later(t, 2, 15)
     r.transfer(t, session)
     if not slow and rng.random() < 0.6:
         r.transfer(t + r.minutes(5, 30), session)
@@ -632,12 +643,14 @@ def emit(b: Builder, plan: Plan) -> None:
 
 
 def _victim_reacts(b: Builder, campaign: Campaign) -> None:
-    """The victim's own activity once the attacker has changed their phone number or password.
+    """The victim's own activity once the attacker has changed their phone number, password or
+    second factor.
 
     The victim's genuine traffic was built before the attack. After a SIM swap the SMS codes go to
-    the attacker, and after a password reset the old password fails and open sessions end. So
-    from then on the victim's fresh logins fail, and their sessions and what happens in them are
-    gone. The victim calls support after the first failure (from their own, now unregistered
+    the attacker, after a help-desk reset the second factor is the attacker's push app, and after
+    a password reset the old password fails and open sessions end. So from then on the victim's
+    fresh logins that need what the attacker took fail, and their sessions and what happens in
+    them are gone. The victim calls support after the first failure (from their own, now unregistered
     number). The call opens a fraud case; the bank freezes online banking once its fraud team has
     acted, which is after both the call and the attacker's last step (banks act in hours, and an
     attacker who already holds the account finishes first). From the freeze on, nobody's session
@@ -653,9 +666,15 @@ def _victim_reacts(b: Builder, campaign: Campaign) -> None:
             old_phone = draft.payload["old_value_hash"]
         elif action in ("password_reset", "password_change") and "password" not in changed:
             changed["password"] = draft.t
+        elif (
+            action == "mfa_enroll" and draft.payload["initiated_via"] == "support" and "factor" not in changed
+        ):
+            # Support enrolled the attacker's push app in place of the victim's second factor.
+            changed["factor"] = draft.t
     if not changed:
         return
     phone_at, password_at = changed.get("phone", b.end), changed.get("password", b.end)
+    factor_at = changed.get("factor", b.end)
     victim = campaign.victim
     own = sorted(
         (
@@ -682,6 +701,10 @@ def _victim_reacts(b: Builder, campaign: Campaign) -> None:
                 d.payload["result"], d.payload["mfa_prompts_count"] = "fail_password", 0
             elif d.t > phone_at and d.payload["auth_method"] == "password+sms":
                 d.payload["result"] = "fail_mfa"  # the code went to the attacker's SIM
+            elif d.t > factor_at and d.payload["auth_method"] != "password":
+                # The account now asks for a push to the attacker's phone, which nobody approves
+                # for the victim. A password-only login on a trusted device still works.
+                d.payload.update(auth_method="password+push", result="fail_mfa", mfa_prompts_count=1)
             else:
                 continue
             dead.add(d.session_id)
