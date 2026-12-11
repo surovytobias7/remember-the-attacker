@@ -121,15 +121,14 @@ mode is fitted separately; all three get 72.
   numbers, devices and payees too (the shared look-alike episodes), so a join alone is weak.
 - **Signals mode changes nothing**: recalled signals are listed in the trace, but nothing
   verifies them, so they never change a score.
-- **Wave 3 is missed early by every mode.** Fresh infrastructure gives no indicator match, and the
-  held-out playbooks (stolen-cookie replay, push bombing, a slow help-desk takeover, a reordered
-  phishing takeover) score 40-67 before completion, below the cutoff. The verified behaviour
-  match needs every signal of a confirmed pattern, which a campaign before its cash-out does not
-  show yet.
+- **Wave 3** is held out of the design (protocol, "Worlds"): only its count is shown,
+  and the command no longer prints it. An earlier draft of this page looked closer at the wave-3
+  campaigns; the protocol's Changes section discloses it.
 - **The memory weights barely matter here.** With indicator weights of 6, 8 or 12 and behaviour
   weights of 0, 4 or 6, the fit stays at 72 and patterns mode catches 10 wave-2 campaigns early
   every time; a behaviour weight above 0 adds one false positive on seed 1. The behaviour weight
-  is kept at 4 as a prior for the model agents and wave 3, not because the tuning worlds ask for it.
+  stays at 4, the prior set from the signal scale before the sweep (half an indicator match); the
+  tuning worlds neither need it nor change their catches with it.
 - **The weights and the scale were set on these two worlds**, which the protocol allows before
   the tuning freeze; the reported worlds do not exist yet. Twelve wave-2 campaigns are a small
   sample. These are not results.
@@ -146,8 +145,8 @@ mode is fitted separately; all three get 72.
   with a signal in their channel), about 78 minutes at the 9 s per call measured in research.
 - **The memory tools of the protocol.** The model gets no memory tools; recall is done by code
   and passed in as verified patterns.
-- **The evaluation harness.** The pooled τ fit (`--fit`) covers the rules agents only; no arm
-  B0 or D, no H2-H6.
+- **The evaluation harness.** The pooled τ fit (`--fit`) has been run with rules agents only
+  (`--agents model` is accepted but untried); no arm B0 or D, no H2-H6.
 - **Signals mode influence.** Recalled signals never change a score; arm B's use of them is open.
 - **Event store.** Exact lookups are in process, not SQL against `rta/store`.
 - **Revocation, case files and token tracking** through the gateway are not used.

@@ -359,7 +359,9 @@ def test_run_world_writes_outputs_and_refuses_other_seeds(tmp_path):
 
 def test_cli_run(tmp_path, capsys):
     assert main(["run", "--seed", "1", "--memory", "patterns", "--out", str(tmp_path)]) == 0
-    assert "caught before completion" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "caught before completion: wave 1:" in out
+    assert "wave 3" not in out
     with pytest.raises(SystemExit):
         main(["run", "--seed", "2", "--out", str(tmp_path)])
 
@@ -391,9 +393,17 @@ def test_pooled_cutoff_holds_the_budget_over_both_cohorts():
 def test_cli_run_fits_the_cutoff_on_both_tuning_worlds(tmp_path, capsys):
     assert main(["run", "--memory", "off", "--fit", "--out", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    assert "fitted cutoff" in out
-    assert "seed 0:" in out
-    assert "seed 1:" in out
+    # The default cutoff and docs/detection.md's measured numbers.
+    assert "fitted cutoff 72 (10 of 268 benign customers flagged, 3.7%)" in out
+    assert "seed 0: caught before completion wave 1: 2/5, wave 2: 4/6; 7 false positives" in out
+    assert "seed 1: caught before completion wave 1: 3/5, wave 2: 3/6; 3 false positives" in out
+    assert "wave 3" not in out  # held out of the design during tuning
+
+
+def test_cli_run_fit_takes_neither_seed_nor_cutoff(tmp_path, capsys):
+    assert main(["run", "--fit", "--seed", "1", "--out", str(tmp_path)]) == 2
+    assert main(["run", "--fit", "--cutoff", "60", "--out", str(tmp_path)]) == 2
+    assert "neither --seed nor --cutoff" in capsys.readouterr().out
 
 
 def test_cli_run_refuses_live_meko(tmp_path, monkeypatch, capsys):

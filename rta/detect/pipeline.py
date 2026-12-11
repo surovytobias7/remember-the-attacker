@@ -19,8 +19,8 @@ moderate channels therefore add up, and a score reaches 100 only when one channe
 **Guard**: a block needs a verified confirmed-pattern match or two independent channels (each
 with risk of at least ``INDEPENDENT_RISK``). Without either, a score at or above the cutoff is a
 hold, never a block. The guard never changes the score: the protocol makes every score at or
-above the cutoff a hold or block, so the guard only decides which (no score alone blocks a
-customer; a hold is temporary and goes to an analyst).
+above the cutoff a hold or block, so the guard only decides which (a high score without the
+guard's evidence is held, never blocked; a hold is temporary and goes to an analyst).
 """
 
 from __future__ import annotations
@@ -64,7 +64,8 @@ INDEPENDENT_RISK = 30
 # and 12 for indicators and between 0 and 6 for behaviour.
 INDICATOR_WEIGHT = 8
 BEHAVIOUR_WEIGHT = 4
-NO_CASE_CAP = 29  # outside a case an event is never stepped up or flagged
+# Outside a case an event is never stepped up, and its score stays below every cutoff above 29.
+NO_CASE_CAP = 29
 
 
 @dataclass
