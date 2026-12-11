@@ -1,0 +1,90 @@
+"""``rta run``: one tuning world end to end, from events to explained decisions."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from rta.world import TUNING_SEEDS
+
+
+def register(commands: argparse._SubParsersAction) -> None:
+    run = commands.add_parser("run", help="detect on a tuning world and write decisions and traces")
+    run.add_argument("--seed", type=int, default=0, choices=TUNING_SEEDS, help="tuning seed (default 0)")
+    run.add_argument(
+        "--memory", choices=("off", "signals", "patterns"), default="patterns",
+        help="off = arm A, signals = shape of arm B, patterns = shape of arm C (default)",
+    )  # fmt: skip
+    run.add_argument(
+        "--agents", choices=("rules", "model"), default="rules",
+        help="rules (default, no cost) or model (Claude Opus through the local Claude Code CLI)",
+    )  # fmt: skip
+    run.add_argument(
+        "--cutoff", type=_cutoff, default=None, help="score at which to hold or block (default 60)"
+    )
+    run.add_argument(
+        "--out",
+        type=Path,
+        default=Path("data/generated/runs"),
+        help="output directory (default data/generated/runs, ignored by git)",
+    )
+    run.set_defaults(handler=_run)
+
+
+def _cutoff(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        value = -1
+    if not 1 <= value <= 101:
+        raise argparse.ArgumentTypeError(f"cutoff must be an integer from 1 to 101, got {text!r}")
+    return value
+
+
+def _run(args: argparse.Namespace) -> int:
+    import asyncio
+
+    from rta.commands import settings_or_report
+    from rta.config import MekoMode
+    from rta.detect.run import run_world
+
+    settings = settings_or_report()
+    if settings is None:
+        return 2
+    if args.memory != "off" and settings.meko_mode is not MekoMode.FAKE:
+        # This slice has no per-run Meko budget yet, so it never spends quota.
+        print("rta run uses FakeMeko only for now; set RTA_MEKO_MODE=fake (the default).")
+        return 2
+    result = asyncio.run(
+        run_world(
+            args.seed, args.out, memory=args.memory, agents=args.agents, cutoff=args.cutoff, settings=settings
+        )
+    )
+    score = result["score"]
+    waves = ", ".join(
+        f"wave {w}: {score['caught_before_by_wave'][w]}/{n}" for w, n in score["campaigns_by_wave"].items()
+    )
+    counts = result["stats"]
+    print(f"{result['run_id']}: {counts['cases']} cases, {counts['case_updates']} case updates")
+    print(f"caught before completion: {waves}")
+    print(
+        f"benign false positives: {score['benign_fp_customers']} of {score['benign_cohort']} customers "
+        f"({score['benign_fp_rate'] * 100:.1f}%), step-ups for {score['benign_customers_stepped_up']}"
+    )
+    within = result["at_smallest_cutoff_within_5pct"]
+    print(
+        f"smallest cutoff within 5% benign false positives on this world: {within['cutoff']} "
+        f"(wave 2 caught before completion: {within['caught_before_by_wave'].get('2', 0)}, "
+        f"{within['benign_fp_customers']} false positives)"
+    )
+    print(f"written to {result['directory']}")
+    stats = result["stats"]
+    keys = {
+        "memory": "memory_mode",
+        "writes": "memory_writes",
+        "recalls": "memory_recalls",
+        "turns": "turns_logged",
+    }
+    print(json.dumps({name: stats[key] for name, key in keys.items()}))
+    return 0
