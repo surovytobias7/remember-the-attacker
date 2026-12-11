@@ -12,8 +12,9 @@ def is_settings_env(name: str) -> bool:
     tests/test_config.py), so new settings are covered without a list to keep in step.
     ``RTA_TEST_*`` configure the tests themselves and are kept. Case-insensitive, as the settings are:
     on Linux ``rta_meko_mode`` counts too."""
-    # Lower-cased, as pydantic-settings matches names: upper() can map a different letter
-    # (the Kelvin sign) to "K", so it would miss a variable that pydantic still reads.
+    # Lower-cased, as pydantic-settings matches names. An upper-case check would miss some: the
+    # Kelvin sign (U+212A) stays itself under upper() but becomes "k" under lower(), so
+    # "ME\u212aO_API_KEY" does not start with "MEKO_" upper-cased, yet pydantic reads it.
     lower = name.lower()
     prefixes = tuple(prefix.lower() for prefix in ENV_PREFIXES)
     return lower.startswith(prefixes) and not lower.startswith("rta_test_")
