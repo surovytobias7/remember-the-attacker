@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from datetime import datetime, timedelta
 from functools import cache
 from pathlib import Path
@@ -28,8 +30,8 @@ TRIPLE_SEEDS = tuple(range(100, 160))
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "e089007b0ba24d95002467bb1c98cdce0c78316ee644e97d15acb53091ec3ad7",
-    1: "69d26fe4127f36be9ec17cae6cfa36a44e4dde0256fc1550f04be869bf7623b1",
+    0: "9c6db16e4fc4f2eacf0d9ee16967a48100da7793c6f7aebddd4474674ecc7bd4",
+    1: "0f28546561742c16b4c9c7fd616bac7a915998a0daf9cf164fb173f3960cce1d",
 }
 
 ENVELOPE = (
@@ -78,11 +80,22 @@ COUNT_CAP = 5
 # Time of day (UTC) and the age of a session when it is resumed, as a detector would bucket them.
 HOUR_BANDS = (("night", 5), ("morning", 9), ("day", 18), ("evening", 24))
 SESSION_AGE = (("minutes", timedelta(hours=1)), ("hours", timedelta(days=1)), ("days", timedelta.max))
+# Numeric payload fields (eleventh review: no genuine instant transfer of 4,356-4,950 euros, where
+# cash-outs fall), each with the attribute that shapes its values: an amount with the transaction
+# type, a login's round-trip time with the client class. A value becomes a band on a log scale,
+# each band a fixed factor wider than the one below (see _band): 1.5 on the two tuning seeds, where
+# large amounts are few, and 1.1 (about 10%) pooled with TRIPLE_SEEDS. A limit change's new limit is
+# one of four values (limit_eur) and the counts are capped categories (COUNTS), so neither is here.
+NUMERIC = {"amount_eur": "event_type", "rtt_ms": "ua_class"}
+TUNING_BAND = 1.5
+POOLED_BAND = 1.1
 # Wider joins of attributes on one event, checked on top of every pair (on the tuning seeds) and
 # every triple (pooled with TRIPLE_SEEDS): the joins of four or five attributes earlier reviews
-# found attack-only, kept so that the check never covers less than the hand-listed one it replaced.
+# found attack-only, kept so that the check never covers less than the hand-listed one it replaced,
+# and each numeric band with the attribute that shapes it.
 WIDER_JOINS = {
     "limit": ("limit_eur",),  # the new limit: an amount, so only checked alone
+    **{f"{field} band": (context, f"{field}_band") for field, context in NUMERIC.items()},
     "network": ("channel", "event_type", "asn_type", "ua_class"),
     "device": ("event_type", "initiated_via", "asn_type", "ua_class"),
     "auth": ("auth_method", "result", "asn_type", "known", "day0"),
@@ -95,6 +108,8 @@ WIDER_JOINS = {
     "factor": ("auth_method", "result", "mfa_method"),
     "where": ("event_type", "initiated_via", "asn_type", "home_country", "home_city"),
 }
+# Attributes checked only in their joins above, never combined with the rest.
+JOIN_ONLY = frozenset({"limit_eur", *(f"{field}_band" for field in NUMERIC)})
 
 
 @cache
@@ -194,7 +209,27 @@ def _ua_class(ua: str | None) -> str | None:
 Shape = tuple[tuple[str, object], ...]  # (attribute, value) pairs, sorted by attribute name
 
 
-def _attributes(w: WorldData, exempt: frozenset[tuple[str, str]]) -> Iterator[tuple[bool, str, Shape]]:
+@cache
+def _band_edges(factor: float) -> tuple[float, ...]:
+    """1, factor, factor², ... up to past any amount: by repeated multiplication, so the edges are
+    the same on every platform."""
+    edges = [1.0]
+    while edges[-1] < 1e7:
+        edges.append(edges[-1] * factor)
+    return tuple(edges)
+
+
+def _band(value: float, factor: float) -> str:
+    """The band on a log scale that ``value`` falls in: from one edge to the next, each ``factor``
+    times the one below (1-1.1, 1.1-1.21, ... for a factor of 1.1)."""
+    edges = _band_edges(factor)
+    index = bisect_right(edges, value) - 1
+    return "below 1" if index < 0 else f"{edges[index]:.2f}-{edges[index + 1]:.2f}"
+
+
+def _attributes(
+    w: WorldData, exempt: frozenset[tuple[str, str]], factor: float
+) -> Iterator[tuple[bool, str, Shape]]:
     """Per event: whether it is an attack, where it is (``seed:event_id``) and every categorical
     attribute a detector can read off that one event, given the day-0 snapshot and the events
     before it:
@@ -204,13 +239,15 @@ def _attributes(w: WorldData, exempt: frozenset[tuple[str, str]]) -> Iterator[tu
       (a hosting provider's city is left out: it is wherever its data centre is). Raw places
       (country and city names, addresses, AS numbers) are not attributes: who the victim is says
       where they live, so a rare country next to a rare value would be a draw, not a shape;
-    - payload: every categorical field, with counts capped at ``COUNT_CAP`` (identifiers, hashes,
-      free text and amounts are left out; a limit change's new limit is kept for its own listed
-      shape in ``WIDER_JOINS``, not combined with the rest);
+    - payload: every categorical field, with counts capped at ``COUNT_CAP`` (identifiers, hashes
+      and free text are left out; a limit change's new limit is kept for its own listed shape in
+      ``WIDER_JOINS``, not combined with the rest);
+    - numeric: each field in ``NUMERIC`` as its band on a log scale (``_band`` with ``factor``),
+      also kept only for its listed join in ``WIDER_JOINS``;
     - derived: whether the device was known on day 0 or since (``day0``, ``known``), whether the
       session has a fingerprint other than the one it was opened with, how old a resumed session
-      is, the time of day, whether a caller rang from the registered number, and the account's
-      day-0 second factor.
+      is, the time of day, whether a caller rang from the number registered on day 0, and the
+      account's day-0 second factor.
 
     An event without a device or a location (a support contact, a change made by support) has
     None for what depends on them.
@@ -260,6 +297,10 @@ def _attributes(w: WorldData, exempt: frozenset[tuple[str, str]]) -> Iterator[tu
         )
         if event["event_type"] == "limit_change":
             attributes["limit_eur"] = p["amount_eur"]
+        else:
+            attributes.update(
+                (f"{field}_band", _band(p[field], factor)) for field in NUMERIC if p.get(field) is not None
+            )
         if event["event_type"] == "new_device_seen":
             seen.setdefault(a["account_id"], set()).add(fp)
         if (event["ua_family"], event["os"]) not in exempt:
@@ -285,16 +326,20 @@ def _unwitnessed(masks: list[int], size: int) -> list[tuple[int, ...]]:
 
 
 def _attack_only(
-    worlds: Iterable[WorldData], size: int, exempt: frozenset[tuple[str, str]] = ALLOWED_ATTACK_ONLY
+    worlds: Iterable[WorldData],
+    size: int,
+    factor: float,
+    exempt: frozenset[tuple[str, str]] = ALLOWED_ATTACK_ONLY,
 ) -> dict[Shape, list[str]]:
     """Attack-only shapes, exhaustively: every combination of up to ``size`` attributes of an attack
-    event (see ``_attributes``), and its projection on each of ``WIDER_JOINS``, that no genuine
-    event in ``worlds`` has with all those values together. Returns each with the attack events
-    that have it; only minimal ones (a shape is not reported again inside a larger one)."""
+    event (see ``_attributes``; numeric bands ``factor`` wide), and its projection on each of
+    ``WIDER_JOINS``, that no genuine event in ``worlds`` has with all those values together.
+    Returns each with the attack events that have it; only minimal ones (a shape is not reported
+    again inside a larger one)."""
     genuine: dict[Shape, int] = {}  # distinct genuine attribute sets -> bit number
     attacks: dict[Shape, list[str]] = {}
     for w in worlds:
-        for is_attack, where, shape in _attributes(w, exempt):
+        for is_attack, where, shape in _attributes(w, exempt, factor):
             if is_attack:
                 attacks.setdefault(shape, []).append(where)
             else:
@@ -309,11 +354,14 @@ def _attack_only(
             having[item] = having.get(item, 0) | 1 << bit
 
     leaks: dict[Shape, list[str]] = {}
+    combined: dict[Shape, list[Shape]] = {}  # attack attributes without JOIN_ONLY -> their leaks
     for shape, where in attacks.items():
-        items = [item for item in shape if item[0] != "limit_eur"]
-        unwitnessed = _unwitnessed([having.get(item, 0) for item in items], size)
-        minimal = [c for c in unwitnessed if not any(o != c and set(o) < set(c) for o in unwitnessed)]
-        parts = [tuple(items[i] for i in combo) for combo in minimal]
+        items = tuple(item for item in shape if item[0] not in JOIN_ONLY)
+        if items not in combined:
+            unwitnessed = _unwitnessed([having.get(item, 0) for item in items], size)
+            minimal = [c for c in unwitnessed if not any(o != c and set(o) < set(c) for o in unwitnessed)]
+            combined[items] = [tuple(items[i] for i in combo) for combo in minimal]
+        parts = list(combined[items])
         values = dict(shape)
         for keys in WIDER_JOINS.values():
             part = tuple(sorted((key, values.get(key)) for key in keys))
@@ -336,29 +384,48 @@ def _describe(leaks: dict[Shape, list[str]]) -> str:
 
 def test_no_event_shape_reveals_the_label() -> None:
     """Pooled over the tuning seeds, every single attribute and every pair of attributes of an
-    attack event (see ``_attributes``), and its projection on each of ``WIDER_JOINS``, also occurs
-    together on some genuine event. The check is exhaustive within that scope, so it does not
-    depend on which joins a review happened to list (tenth review)."""
-    leaks = _attack_only((world(seed) for seed in SEEDS), 2)
+    attack event (see ``_attributes``), and its projection on each of ``WIDER_JOINS`` (with numeric
+    bands a factor 1.5 wide), also occurs together on some genuine event. The check is exhaustive
+    within that scope, so it does not depend on which joins a review happened to list (tenth
+    review)."""
+    leaks = _attack_only((world(seed) for seed in SEEDS), 2, TUNING_BAND)
     assert not leaks, _describe(leaks)
 
 
 def test_no_triple_of_event_attributes_reveals_the_label() -> None:
-    """Every combination of up to three attributes of an attack event, and every wider join, also
-    occurs on a genuine event, pooled over the tuning seeds and the development seeds 100-159. Two
-    seeds alone are too few for triples: a triple of rare values (a browser, a country and a time
-    of day, say) is often missing there by chance. Pooled over enough worlds, a shape benign
+    """Every combination of up to three attributes of an attack event, and every wider join (with
+    numeric bands a factor 1.1 wide), also occurs on a genuine event, pooled over the tuning seeds
+    and the development seeds 100-159. Two seeds alone are too few for triples and narrow bands: a
+    triple of rare values (a browser, a country and a time of day, say), or an instant transfer of
+    2,048-2,253 euros, is often missing there by chance. Pooled over enough worlds, a shape benign
     traffic cannot produce stands out from one it merely did not draw (on seeds 0-1 and 100-119
-    alone, nine triples of stolen-cookie events on Safari were missing by chance)."""
+    alone, eight triples of stolen-cookie events on Safari or macOS are missing by chance)."""
     worlds = (world(seed) if seed in SEEDS else generate(seed) for seed in (*SEEDS, *TRIPLE_SEEDS))
-    leaks = _attack_only(worlds, 3)
+    leaks = _attack_only(worlds, 3, POOLED_BAND)
     assert not leaks, _describe(leaks)
 
 
 def test_the_shape_check_finds_attack_only_shapes() -> None:
     """The check is not vacuous: without the bot exemption it reports the stuffing bots' client."""
-    leaks = _attack_only((world(seed) for seed in SEEDS), 1, exempt=frozenset())
+    leaks = _attack_only((world(seed) for seed in SEEDS), 1, TUNING_BAND, exempt=frozenset())
     assert {(("ua_family", "HeadlessChrome"),), (("ua_class", "bot"),)} <= set(leaks)
+
+
+def test_the_shape_check_finds_an_amount_genuine_traffic_never_has() -> None:
+    """The numeric bands are checked too: a cash-out moved into a band no genuine instant transfer
+    reaches is reported with its transaction type (eleventh review: genuine instant transfers
+    skipped 4,356-4,950 euros)."""
+    w = world(0)
+    events = [{**event, "payload": dict(event["payload"])} for event in w.events]
+    cash_out = next(
+        event
+        for event, label in zip(events, w.labels, strict=True)
+        if label["is_attack"] and event["event_type"] == "instant_transfer"
+    )
+    cash_out["payload"]["amount_eur"] = 99_999.0
+    leaks = _attack_only([replace(w, events=events), world(1)], 1, TUNING_BAND)
+    band = _band(99_999.0, TUNING_BAND)
+    assert (("amount_eur_band", band), ("event_type", "instant_transfer")) in leaks, _describe(leaks)
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -1071,6 +1138,20 @@ def test_wave_windows_are_checked(change, message: str) -> None:
     change(data["attacks"]["waves"])
     with pytest.raises(ValueError, match=message):
         WorldConfig.model_validate(data)
+
+
+def test_a_wave_too_late_for_its_campaigns_is_refused() -> None:
+    """Every step of every campaign falls inside the world (eleventh review: with the first two
+    waves only and wave 2 on the world's last day, day 29, seed 0's A1 campaign ran past the end
+    during generation). The config check names the wave, and the latest window it accepts generates."""
+    data = load_config().model_dump()
+    data["attacks"]["waves"] = data["attacks"]["waves"][:2]
+    data["attacks"]["waves"][1]["days"] = (29, 29)
+    with pytest.raises(ValueError, match=r"wave 2 ends too late for its A1 campaign.*by day 28"):
+        WorldConfig.model_validate(data)
+    data["attacks"]["waves"][1]["days"] = (28, 28)
+    w = generate(0, WorldConfig.model_validate(data))
+    assert Counter(c["wave"] for c in w.campaigns) == Counter({1: 5, 2: 6})
 
 
 SWEEP_SEEDS = range(100, 400)  # development seeds; never the reported seeds 2-21

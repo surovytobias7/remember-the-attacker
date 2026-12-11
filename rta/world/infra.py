@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Literal
 
 AsnType = Literal["residential", "mobile", "hosting", "corporate", "university", "vpn"]
@@ -157,11 +158,20 @@ def binomial(rng: random.Random, mean: float, trials: int = 60) -> int:
     return sum(1 for _ in range(trials) if rng.random() < p)
 
 
-# Multipliers around a median, roughly log-normal with a long right tail.
+# Multipliers around a median, roughly log-normal with a long right tail: sixteen equally likely
+# points. Each stands for the range halfway to its neighbours (the outer two reach 10% beyond
+# themselves), and an amount is drawn evenly within the chosen range, so every amount between the
+# smallest and the largest can occur. Drawing within 10% of each point instead left gaps where two
+# points lie far apart (eleventh review: no genuine transfer of 4,356-4,950 euros around a median
+# of 1,100, where attackers' cash-outs fall).
 _SPREAD = (0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 1.0, 1.0, 1.15, 1.3, 1.5, 1.8, 2.2, 2.8, 3.6, 5.0)
+_HALFWAY = tuple((a + b) / 2 for a, b in pairwise(_SPREAD))
+_SPREAD_RANGES = tuple(zip((_SPREAD[0] * 0.9, *_HALFWAY), (*_HALFWAY, _SPREAD[-1] * 1.1), strict=True))
 
 
 def amount(rng: random.Random, median_eur: float, low: float = 1.0) -> float:
-    """A euro amount around ``median_eur``, rounded to cents."""
-    cents = int(median_eur * 100 * rng.choice(_SPREAD) * (0.9 + 0.2 * rng.random()))
+    """A euro amount around ``median_eur``, rounded to cents, at least ``low``; continuous between
+    0.18 and 5.5 times the median."""
+    bottom, top = _SPREAD_RANGES[rng.randrange(len(_SPREAD_RANGES))]
+    cents = int(median_eur * 100 * (bottom + (top - bottom) * rng.random()))
     return max(int(low * 100), cents) / 100

@@ -161,6 +161,7 @@ class Builder:
         self.benign_rng = random.Random(f"rta-world:{seed}:benign")
         self.lookalike_rng = random.Random(f"rta-world:{seed}:lookalikes")
         self.attack_rng = random.Random(f"rta-world:{seed}:attacks")
+        self.purchase_rng = random.Random(f"rta-world:{seed}:small-purchases")
         self._tie_rng = random.Random(f"rta-world:{seed}:tiebreak")
         self.ids = Ids(random.Random(f"rta-world:{seed}:ids"))
         self.network = Network(random.Random(f"rta-world:{seed}:network"), tuple(config.world.home_countries))
@@ -529,6 +530,7 @@ def build_benign(b: Builder) -> None:
     medium_names = list(b.config.world.benign.medium)
     medium_weights = list(b.config.world.benign.medium.values())
     update_rng = random.Random(f"rta-world:{b.seed}:updates")
+    large_rng = random.Random(f"rta-world:{b.seed}:large-transfers")
     for customer in b.customers:
         p = customer.profile
         shared_added: set[str] = set()
@@ -627,6 +629,23 @@ def build_benign(b: Builder) -> None:
                 )
             add_payee(customer, payee, t)
 
+        # Now and then a customer moves a larger sum to someone they already paid on day 0 (savings
+        # to their own account at another bank, a deposit, a car), half the time instantly, as
+        # attackers cash out (eleventh review: on seeds 0-1 no genuine instant transfer of
+        # 2,217-3,325 euros). From its own random stream, so the rest of the routine traffic stays put.
+        day0 = [py for py in customer.payees if py not in customer.payee_since]
+        if active and day0 and large_rng.random() < b.config.world.benign.large_transfer_share:
+            s = large_rng.choice(active)
+            t = s.t + large_rng.randrange(MINUTE, 15 * MINUTE)
+            b.transaction(
+                t,
+                customer,
+                "instant_transfer" if large_rng.random() < 0.5 else "sepa_transfer",
+                amount_eur=amount(large_rng, b.config.world.benign.large_transfer_eur),
+                payee_id=large_rng.choice(day0),
+                session=s,
+            )
+
         # A few customers raise their transfer limit (attackers do it too, before cashing out).
         if active and rng.random() < 0.15:
             s = rng.choice(active)
@@ -660,14 +679,16 @@ def build_benign(b: Builder) -> None:
 
 
 def card_purchase(b: Builder, rng: random.Random, customer: Customer, t: int, country: str) -> Draft:
-    draft = b.transaction(
-        t,
-        customer,
-        "card_purchase",
-        amount_eur=amount(rng, customer.profile.card_eur),
-        merchant=rng.choice(MERCHANTS),
-        country=country,
-    )
+    eur, merchant = amount(rng, customer.profile.card_eur), rng.choice(MERCHANTS)
+    if (
+        country == customer.home_country
+        and b.purchase_rng.random() < b.config.world.benign.small_online_share
+    ):
+        # An app, a subscription, a parking ticket: a few euros online, like a card test before a
+        # takeover (eleventh review: on seeds 0-1 no genuine purchase of 1.50-2.25 euros).
+        # From its own random stream, after the usual draws, so the rest of the traffic stays put.
+        eur, merchant = b.purchase_rng.randrange(100, 500) / 100, "online_retail"
+    draft = b.transaction(t, customer, "card_purchase", amount_eur=eur, merchant=merchant, country=country)
     city = customer.home_city if country == customer.home_country else rng.choice(CITIES[country])
     draft.geo_override = (country, city)
     return draft

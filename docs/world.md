@@ -1,14 +1,14 @@
 # The synthetic world
 
 `rta world generate` builds a fictional EU neobank: 150 customers, four channels (login, device,
-transaction, support) and 30 days, about 1,900 events per seed. All data is synthetic. Addresses
+transaction, support) and 30 days, about 1,950 events per seed. All data is synthetic. Addresses
 are in the IPv6 documentation range and AS numbers in the documentation ranges, so nothing points
 at a real network. Every number is a design choice in [`rta/world/world.toml`](../rta/world/world.toml),
 not a measured fact. The design follows the research spec in
 [`ato_fraud_domain.md`](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/ato_fraud_domain.md), section 7.
 
-About 12% of events belong to attacks (472 of 3,901 on seeds 0-1, 4,781 of 38,486 on the
-development seeds 100-119; 11.8-12.9% per seed). Sift measured 0.39% for fintech in 2025, so the
+About 12% of events belong to attacks (472 of 3,961 on seeds 0-1, 4,781 of 39,166 on the
+development seeds 100-119; 11.6-12.7% per seed). Sift measured 0.39% for fintech in 2025, so the
 world has far more attacks than a real bank; that is on purpose, so there is something to measure.
 
 ## Files
@@ -110,6 +110,12 @@ generates worlds at that bound).
   logins), and are sometimes active at night (4% of activity, plus a forgotten password, a push
   retry and sometimes a new laptop between midnight and 5 a.m.). The look-alike episodes
   guarantee each of these shapes rather than leaving them to chance.
+- Amounts are drawn continuously, so genuine transfers reach every amount between their smallest
+  and largest (eleventh review: they skipped €4,356-4,950, where cash-outs fall). A quarter of the
+  customers move a larger sum during the month (savings to their own account at another bank, a
+  deposit, a car; median €1,500) to someone they already paid on day 0, half of them instantly,
+  and a tenth of card purchases at home are a few euros online (an app, a subscription, a parking
+  ticket), the same as a card test.
 - Two tests check that no single event gives an attack away by its shape, exhaustively within a
   stated scope (tenth review; before, a test listed hand-picked joins, and each review found one
   more). An event is described by every categorical attribute a detector can read off it, given
@@ -119,10 +125,10 @@ generates worlds at that bound).
   is wherever the data centre is), every categorical payload field, whether the device was known
   on day 0 and whether it was known by then, whether the session's fingerprint changed since it
   was opened, how old a resumed session is, the time of day (night, morning, day, evening),
-  whether a caller rang from the registered number, and the account's day-0 second factor.
-  Identifiers, hashes, free text, amounts and raw places (country and city names, addresses, AS
+  whether a caller rang from the number registered on day 0, and the account's day-0 second
+  factor. Identifiers, hashes, free text and raw places (country and city names, addresses, AS
   numbers: who the victim is says where they live) are left out; a limit change's new limit is
-  checked alone.
+  checked alone, and numeric fields as bands (below).
   - `test_no_event_shape_reveals_the_label`: pooled over seeds 0 and 1, every value and every
     pair of values an attack event has also occur together on some genuine event, and so do the
     wider joins of four or five attributes that earlier reviews found attack-only (for example
@@ -130,18 +136,40 @@ generates worlds at that bound).
     review found).
   - `test_no_triple_of_event_attributes_reveals_the_label`: the same for every combination of up
     to three attributes, pooled over seeds 0-1 and the 60 development seeds 100-159.
+  - Numeric fields (eleventh review): both tests also check every number a detector can read off
+    an event other than a capped count or a new limit: the amount of a card purchase, a SEPA
+    transfer and an instant transfer, and a login's round-trip time. A value is put in a band on a
+    log scale, from 1 (euro or millisecond) upwards, each band a fixed factor wider than the one
+    below, and every band an attack event falls in must also hold a genuine event of the same
+    transaction type (for round-trip times, of the same client class: app or browser). The pair
+    test uses bands a factor 1.5 wide on seeds 0-1 (€1-1.50, 1.50-2.25, ...), the triple test bands
+    a factor 1.1 wide (about 10%) pooled over seeds 0-1 and 100-159. A gap in genuine values wider
+    than the square of the factor (1.21 for the pooled check) always contains a whole band, so it
+    is found once an attack value falls in that band; the gap the review found, €4,356-4,950,
+    contains the band €4,390.93-4,830.02. On the commit the review checked, the check finds three
+    bands: card tests of €1.50-2.25 (2 attack events, 0 genuine) and instant transfers of
+    €2,216.84-3,325.26 (10 and 0) on seeds 0-1, and instant transfers of €4,390.93-4,830.02 pooled
+    (159 and 0). The generator now draws amounts continuously, and genuine customers move larger
+    sums and make small online purchases (see above).
   - Not covered: triples on seeds 0-1 alone, combinations of four or more attributes other than
     the listed joins, and frequency (a shape genuine traffic has once and attacks have a hundred
-    times passes). On seeds 0-1 alone 204 triples are attack-only. They combine values that two
+    times passes). On seeds 0-1 alone 200 triples are attack-only. They combine values that two
     worlds of 150 customers rarely draw together on genuine events: push bombing at night from
     Chrome on Windows, a stolen-cookie replay from Safari in a given country, a stuffing takeover
     at night on an account without a second factor. Genuine traffic produces every one of them
-    on the pooled seeds; on seeds 0-1 and 100-119 alone, nine stolen-cookie triples (Safari or
-    macOS with a country, the morning or a limit change) are still missing. Making the two tuning
-    seeds clean would mean pinning look-alike episodes to those values on those seeds, which
-    tunes the world to its own test rather than closing a shape. On the commit the tenth review
-    checked, the pair check finds 17 attack-only shapes (16 pairs and the five-attribute join
-    above) and the triple check 58; all are fixed in the generator.
+    on the pooled seeds; on seeds 0-1 and 100-119 alone, eight stolen-cookie triples (Safari or
+    macOS with a country, the morning, another city or a limit change) are still missing. Making
+    the two tuning seeds clean would mean pinning look-alike episodes to those values on those
+    seeds, which tunes the world to its own test rather than closing a shape. On the commit the
+    tenth review checked, the pair check finds 17 attack-only shapes (16 pairs and the
+    five-attribute join above) and the triple check 58; all are fixed in the generator. For
+    numbers, not covered: a band combined with anything but the transaction type or client class
+    (where, on which client, at what time), bands narrower than these (on seeds 0-1 alone, factor
+    1.1 bands leave four attack-only: instant transfers of €2,048-2,479 and A2's SEPA cash-outs of
+    €3,992-4,830, 7 attack events), exact values (round sums, a transfer equal to the limit), how
+    values spread within a band, and how often they occur. Large transfers are no longer rare in
+    genuine traffic: transfers of €2,000 or more are 42 genuine and 36 attack on seeds 0-1, 449
+    and 349 on seeds 100-119.
   There are two exceptions:
   - the stuffing bots' client (HeadlessChrome on Linux) and whatever only their events have: real
     bots give themselves away like this too;
@@ -168,13 +196,17 @@ generates worlds at that bound).
   should be read with it in mind. Known attack-only sequences:
   - a phone change, then a password reset, then an email change on the same account (eighth
     review: 4 attack and 0 genuine sequences on seeds 0-1, 40 and 0 on seeds 100-119; the same
-    at the tenth). This is
+    at the tenth and eleventh). This is
     the classic takeover that locks the owner out, and the rules score it on purpose.
   - a phone call to support about a second-factor reset, then a support enrolment one to three
-    days later (tenth review: 2 attack and 0 genuine on seeds 0-1, 20 and 0 on seeds 100-119).
-    This is the slow help-desk takeover, which spreads its steps over days to stay under
-    window-based rules; a genuine reset enrols the new phone the same day (10 attack and 11
-    genuine same-day pairs on seeds 0-1).
+    days later (tenth review: 2 attack and 0 genuine on seeds 0-1, 20 and 0 on seeds 100-119; the
+    same at the eleventh). This is the slow help-desk takeover, which spreads its steps over days
+    to stay under window-based rules; a genuine reset enrols the new phone the same day (10 attack
+    and 11 genuine same-day pairs on seeds 0-1).
+  - a transfer, then an email change, then a larger transfer to the same payee, all within an
+    hour on one account (eleventh review: 2 attack and 0 genuine on seeds 0-1, 60 and 0 on seeds
+    100-159). This is the reordered phishing-proxy takeover (A2-reordered in wave 3), which tests
+    the payee with a small sum and changes the email before cashing out.
 - Every world also keeps these rules, checked on seeds 0-1 and, by `pytest -m sweep` (in CI too),
   on the 300 development seeds 100-399: every campaign finds a victim; a genuine fresh login uses
   the account's current second factor, or the password alone on a device the bank already
@@ -203,8 +235,13 @@ generates worlds at that bound).
   other one is free, and a campaign that can target several second-factor kinds leaves reserved
   customers alone while it has a choice. The config check refuses overlapping or out-of-order
   waves, a wave too short for the five-day slow help-desk campaign or for A3 (which starts on its
-  wave's second day), and a completion threshold above the lowest transfer limit (every transfer
-  stays within the limit last set, so such a cash-out could never complete).
+  wave's second day), a wave that ends too late for its campaigns' last steps (eleventh review:
+  with wave 2 on the world's last day, day 29, and no wave 3, an A1 campaign ran past the end
+  during generation; A1 starts at any hour and runs until up to 32 hours after the start of the
+  day it starts, so a wave with A1 must end by day 28), and a completion threshold above the
+  lowest transfer limit (every transfer stays within the limit last set, so such a cash-out could
+  never complete). How far each playbook runs is a table in the config (`PLAYBOOK_REACH_HOURS`);
+  the generator refuses a campaign step beyond it, so the table cannot fall behind the playbooks.
 
 ## Seeds
 
@@ -231,17 +268,30 @@ what a detector achieves.
   false positive is a cohort customer with at least one flag on their own, genuine activity; a
   flag on a credential-stuffing attempt against them is a correct flag, not a false one. Flags
   on the ordinary activity of victims are reported separately.
-- **Threshold**: one for both arms, calibrated without looking ahead. It is the lowest at which
-  the rules flag at most the false-positive budget during the days before wave 2, with the budget
-  scaled to the length of that slice. Calibration uses only what is known by then: customers
-  attacked before wave 2 are left out, and whom later campaigns target changes nothing.
+- **Threshold**: one for both arms, calibrated on the days before wave 2. It is the lowest at
+  which the rules flag at most the false-positive budget in that slice, with the budget scaled to
+  the slice's length. Nothing after the slice and nothing about whom later campaigns target
+  changes it. The calibration is retrospective (eleventh review): it reads the slice's ground
+  truth, so it leaves out every customer attacked before wave 2 and every flag on an attack event
+  (credential-stuffing attempts included), not only those of the three wave-1 campaigns the
+  analyst confirms. A bank would know only the confirmed ones. A calibration on those alone would
+  count the flags on the two unconfirmed victims of each seed as false alarms, so it would set the
+  same threshold or a higher one, and the rules would catch fewer campaigns early or as many.
+  Measured at the default 5% budget (with what the analyst has confirmed when wave 2 starts), it
+  raises the threshold on both seeds 0-1 and on 17 of the seeds 100-119, never lowers it, and the
+  rules then catch 8 instead of 10 wave-2 campaigns early on seeds 0-1 and 23 instead of 70 on
+  seeds 100-119 (the oracle 12 and 101 instead of 12 and 107), with fewer false positives (4.1%
+  and 1.6% of the cohort). The retrospective calibration is thus the stricter one for this gate:
+  with the confirmation-only one, both seed sets would pass it. The gate keeps the retrospective
+  calibration, and the results below use it.
 - **Gate**: the oracle must catch at least 40% more wave-2 campaigns before completion (at least
   one more), and on every seed *both* arms must stay within the budget over the whole 30 days.
   An oracle that buys catches with false alarms fails.
 
 Wave-2 campaigns caught before completion (world-v0, threshold calibrated at each budget), and
 the share of the benign cohort the rules actually flag over the whole month at that setting. The
-oracle flags the same benign customers in every row.
+oracle flags the same benign customers in every row. Rerun after the eleventh review's changes to
+amounts: every number stayed the same.
 
 | Calibration budget | Seeds 0-1 (12 campaigns): rules → oracle | actual FP | Seeds 100-119 (120 campaigns): rules → oracle | actual FP |
 |---|---|---|---|---|

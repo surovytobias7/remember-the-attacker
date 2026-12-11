@@ -13,12 +13,18 @@ Two detectors read the same events in time order:
   addresses and caller numbers of the wave-1 campaigns the analyst confirmed, from the moment
   each confirmation lands.
 
-Both use one threshold, calibrated without looking ahead: the lowest at which the rules raise a
-false flag on at most ``fp_budget`` of the customers not yet attacked during the calibration
-slice (the days before wave 2), with the budget scaled to the slice's length. Whom later
-campaigns target does not affect it. The oracle reads ground truth, so
-it shows what remembering confirmed attackers *can* add, not what a detector achieves. Support
-scripts are left out of its knowledge because benign callers use the same script pool.
+Both use one threshold, calibrated on the days before wave 2 (the calibration slice): the lowest
+at which the rules raise a false flag on at most ``fp_budget`` of the customers not attacked in
+that slice, with the budget scaled to the slice's length. Nothing after the slice and nothing
+about whom later campaigns target affects it. The calibration is retrospective: it reads the
+slice's ground truth, so it leaves out every customer attacked in it and every flag on an attack
+event, not only those of the campaigns the analyst confirmed. A calibration on confirmed
+campaigns alone would count the flags on unconfirmed victims as false alarms, so it would set the
+same threshold or a higher one, and the rules would catch fewer campaigns early or as many.
+
+The oracle reads ground truth, so it shows what remembering confirmed attackers *can* add, not
+what a detector achieves. Support scripts are left out of its knowledge because benign callers
+use the same script pool.
 
 The **benign cohort** is every customer who is never a campaign victim. A false positive is a
 cohort customer with at least one flagged event in the evaluated period; flags on the ordinary
@@ -226,12 +232,14 @@ class ArmResult:
 
 
 def calibration_false_positives(world: WorldData, flags: list[bool], until: int) -> tuple[int, int]:
-    """False positives before ``until`` (epoch seconds), using only what is known by then.
+    """False positives before ``until`` (epoch seconds), retrospectively: from the ground truth of
+    the events before ``until``, not from what the analyst had confirmed by then.
 
     Returns ``(flagged, cohort)``: the cohort is every customer who has not been the victim of a
-    campaign with an event before ``until``, and ``flagged`` counts cohort customers with a
-    flagged event before ``until`` that is not part of an attack. Whom later campaigns target
-    does not change either number.
+    campaign with an event before ``until``, confirmed or not, and ``flagged`` counts cohort
+    customers with a flagged event before ``until`` that is not part of an attack (a flag on a
+    credential-stuffing attempt is not counted). Nothing after ``until``, and so nothing about
+    whom later campaigns target, changes either number.
     """
     seen_victims: set[str] = set()
     flagged: set[str] = set()

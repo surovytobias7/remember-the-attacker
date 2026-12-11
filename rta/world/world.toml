@@ -2,9 +2,9 @@
 #
 # Every number here is a design choice, not a measured fact. The shape follows the research spec
 # (docs/research/research_notes/Meko výskum Remember the Attacker/ato_fraud_domain.md, section 7):
-# a fictional EU neobank, 150 customers, four channels, 30 days and about 1,900 events per seed
-# (1,839-1,992 on seeds 0-1 and 100-119). The attack share (about 12% of events: 472 of 3,901 on
-# seeds 0-1, 4,781 of 38,486 on seeds 100-119, 11.8-12.9% per seed) is far above real rates (Sift
+# a fictional EU neobank, 150 customers, four channels, 30 days and about 1,950 events per seed
+# (1,874-2,031 on seeds 0-1 and 100-119). The attack share (about 12% of events: 472 of 3,961 on
+# seeds 0-1, 4,781 of 39,166 on seeds 100-119, 11.6-12.7% per seed) is far above real rates (Sift
 # reports 0.39% for fintech in 2025) so that there is something to measure; the README must say so.
 #
 # Changing any value changes every generated world, so the golden hashes in
@@ -65,6 +65,14 @@ visit_share = 0.05
 # update, new fonts or extensions) than an app's. A replayed stolen cookie also shows up with a
 # fingerprint the session did not start with.
 updated_on_resume_share = { browser = 0.5, app = 0.2 }
+# Share of customers who move a larger sum during the month (savings to their own account at
+# another bank, a deposit, a car) to a payee they had on day 0, half of them instantly, and the
+# median of that sum. Attackers' cash-outs are large instant transfers too.
+large_transfer_share = 0.25
+large_transfer_eur = 1500
+# Share of card purchases at home that are a few euros online (an app, a subscription, a parking
+# ticket): the same as an attacker's card test.
+small_online_share = 0.1
 
 # Personas: share of customers and their monthly activity (means over 30 days). new_payees: genuine
 # new payees, each added in an ordinary session and usually paid straight away.

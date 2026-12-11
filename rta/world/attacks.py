@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
 
+from rta.world.config import PLAYBOOK_REACH_HOURS
 from rta.world.generator import (
     DAY,
     HOUR,
@@ -392,7 +393,15 @@ class Run:
         return chosen
 
     def at(self, t: int) -> int:
-        """Attack steps never get squeezed onto the world's last second: that would reorder them."""
+        """Attack steps never get squeezed onto the world's last second: that would reorder them.
+        The config check keeps every campaign inside the world with PLAYBOOK_REACH_HOURS, so a step
+        beyond that reach means the playbook changed and the table must follow."""
+        reach = self.c.start // DAY * DAY + PLAYBOOK_REACH_HOURS[self.c.playbook] * HOUR
+        if t >= reach:
+            raise AssertionError(
+                f"campaign {self.c.campaign_id} ({self.c.playbook}) runs past its PLAYBOOK_REACH_HOURS; "
+                "update the table in rta.world.config"
+            )
         if not 0 <= t < self.b.end:
             raise ValueError(
                 f"campaign {self.c.campaign_id} runs past the end of the world; move its wave earlier"

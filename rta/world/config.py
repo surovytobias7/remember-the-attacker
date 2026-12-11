@@ -54,6 +54,9 @@ class Benign(_Strict):
     typo_share: float = Field(ge=0, le=1)
     visit_share: float = Field(ge=0, le=1)
     updated_on_resume_share: dict[Literal["app", "browser"], float]
+    large_transfer_share: float = Field(ge=0, le=1)
+    large_transfer_eur: int = Field(gt=0)
+    small_online_share: float = Field(ge=0, le=1)
 
     @field_validator("updated_on_resume_share")
     @classmethod
@@ -121,6 +124,22 @@ class Persona(_Strict):
 # impossible.
 TRANSFER_LIMITS_EUR = (2000, 5000, 10000, 15000)
 
+# How many hours after midnight of the day a campaign starts its last step can fall: its latest
+# start hour plus the longest delays between its steps in rta.world.attacks. A1 starts at any hour
+# and its attacker comes back up to five hours after the bots; the slow help-desk takeover takes a
+# step a day for four days. The config check uses it to keep every campaign inside the world, and
+# attacks.Run.at refuses a step beyond it, so the table cannot fall behind the playbooks.
+PLAYBOOK_REACH_HOURS: dict[str, int] = {
+    "A1": 32,
+    "A2": 22,
+    "A2-reordered": 22,
+    "A3": 20,
+    "A4": 22,
+    "A5": 23,
+    "A5-slow": 114,
+    "A6": 7,
+}
+
 
 class CampaignSpec(_Strict):
     playbook: Playbook
@@ -184,6 +203,17 @@ class WorldConfig(_Strict):
             # A stolen cookie needs a session at least a day old, so A3 starts a day into its wave.
             if any(spec.playbook == "A3" for spec in wave.campaigns) and last < first + 1:
                 raise ValueError(f"wave {wave.wave} is too short for A3, which starts on its second day")
+            # Every step of every campaign falls inside the world: a campaign may start on its
+            # wave's last day (five days earlier for A5-slow) and runs on from there.
+            for playbook in dict.fromkeys(spec.playbook for spec in wave.campaigns):
+                slack = 5 if playbook == "A5-slow" else 0
+                reach = PLAYBOOK_REACH_HOURS[playbook]
+                if (last - slack) * 24 + reach > days * 24:
+                    raise ValueError(
+                        f"wave {wave.wave} ends too late for its {playbook} campaign, whose steps run until "
+                        f"{reach} hours after the start of the day it starts: end the wave by day "
+                        f"{(days * 24 - reach) // 24 + slack} (the world's days are 0-{days - 1})"
+                    )
         if any(count < 0 for count in self.lookalikes.values()):
             raise ValueError("look-alike counts must be non-negative")
         return self
