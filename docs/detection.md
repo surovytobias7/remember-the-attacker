@@ -37,7 +37,7 @@ Code is in [`rta/detect/`](../rta/detect/).
    Weights are fixed priors on the oracle's scale. An event with signals opens a case when the
    account's distinct signals of the last 48 hours weigh at least 4, or when it touches a confirmed
    indicator; a case closes after 48 hours without a signal. Most events raise no signal outside
-   a case: they get a low score and are allowed with no agent call (on seed 0, 181 of 2,063 events
+   a case: they get a low score and are allowed with no agent call (on seed 0, 226 of 2,159 events
    update a case).
 4. **Channel agents** (`agents.py`). Login, device, transaction and support each return one typed
    `Observation` per case update: risk 0-100, signal names, evidence event ids and a rationale.
@@ -88,20 +88,21 @@ check's scoring); nothing in the pipeline reads `labels.jsonl` or the rest of `c
 
 ## Measured on the tuning worlds (rules agents, FakeMeko)
 
-At the provisional cutoff 60, identical for all three memory modes on each world:
+On `world-v1` (the shared look-alike episodes of [`docs/world.md`](world.md)). At the provisional
+cutoff 60, identical for all three memory modes on each world:
 
 | Seed | Wave 1 caught before completion | Wave 2 | Wave 3 | Benign false positives | Benign customers stepped up |
 |---|---|---|---|---|---|
-| 0 | 5/5 | 6/6 | 4/5 | 26 of 134 (19.4%) | 26 |
-| 1 | 4/5 | 6/6 | 4/5 | 33 of 134 (24.6%) | 29 |
+| 0 | 5/5 | 6/6 | 4/5 | 37 of 134 (27.6%) | 33 |
+| 1 | 4/5 | 6/6 | 5/5 | 37 of 134 (27.6%) | 34 |
 
 - **Memory changes nothing here.** With patterns on, 11 event scores on seed 0 and 5 on seed 1
-  rise (blocks 213 → 222 and 228 → 233), but no campaign outcome or false positive changes. Seed
-  0 has 48 case updates with an indicator match (50 matches in all) and 11 with a verified
+  rise (blocks 263 → 272 and 276 → 281), but no campaign outcome or false positive changes. Seed
+  0 has 49 case updates with an indicator match (51 matches in all) and 19 with a verified
   behaviour match.
 - **The false-positive rate is far over the protocol's 5%,** and no cutoff fixes it: scores
-  saturate (90 of seed 0's 181 case updates score 100 with patterns on, 80 with memory off or
-  signals only), so even the cutoff 100 flags 12 benign
+  saturate (117 of seed 0's 226 case updates score 100 with patterns on, 107 with memory off or
+  signals only), so even the cutoff 100 flags 21 benign
   customers on seed 0. The smallest cutoff within 5% on either world is 101, which never flags.
   Since rules alone already flag every wave-2 campaign early at 60, there is nothing left for
   memory to add at that cutoff, and nothing it can add above 100.
@@ -116,8 +117,8 @@ At the provisional cutoff 60, identical for all three memory modes on each world
   schedule from the protocol.
 - **Model mode for real.** It is wired and tested with a scripted runner; it has never been run
   against the CLI. There is no isolated `CLAUDE_CONFIG_DIR`, no CLI version or prompt hash check,
-  no usage-limit pause, and a fallback does not fail the run. Seed 0 would need 406 model calls (agents
-  with a signal in their channel), about an hour at the 9 s per call measured in research.
+  no usage-limit pause, and a fallback does not fail the run. Seed 0 would need 522 model calls (agents
+  with a signal in their channel), about 78 minutes at the 9 s per call measured in research.
 - **The memory tools of the protocol.** The model gets no memory tools; recall is done by code
   and passed in as verified patterns.
 - **The evaluation harness.** No pooled τ fit over both tuning worlds, no arm B0 or D, no H2-H6.

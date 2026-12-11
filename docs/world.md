@@ -7,8 +7,8 @@ at a real network. Every number is a design choice in [`rta/world/world.toml`](.
 not a measured fact. The design follows the research spec in
 [`ato_fraud_domain.md`](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/ato_fraud_domain.md), section 7.
 
-About 12% of events belong to attacks (472 of 4,104 on seeds 0-1, 4,788 of 40,255 on the
-development seeds 100-119; 11.2-12.6% per seed). Sift measured 0.39% for fintech in 2025, so the
+About 11% of events belong to attacks (474 of 4,287 on seeds 0-1, 4,803 of 42,076 on the
+development seeds 100-119; 10.7-11.8% per seed). Sift measured 0.39% for fintech in 2025, so the
 world has far more attacks than a real bank; that is on purpose, so there is something to measure.
 
 ## Files
@@ -62,7 +62,9 @@ generates worlds at that bound).
 - Benign traffic has look-alike episodes throughout all three waves: travel, new phone
   (sometimes with a new number), forgotten password, new payee with a large first transfer,
   salary bursts, genuine help-desk resets with chat follow-ups, push retries, VPN hops, new
-  devices, genuine contact changes and browser fingerprint drift. Their customers are chosen
+  devices, genuine contact changes, browser fingerprint drift, and (shared episodes, below) a
+  relative calling for two parents, a household's shared new laptop and flatmates paying one new
+  recipient. Their customers are chosen
   before the attack plan, which then avoids them, so every campaign has one clear story. The
   genuine traffic of customers who are never victims does not depend on whom the attackers
   pick (a test changes the plan and checks that their events stay the same). A victim's own
@@ -82,8 +84,48 @@ generates worlds at that bound).
   the account, the attacker's included, while card purchases go on.
 - Family members share a laptop, colleagues share an office NAT address, some customers use
   VPNs or run their own VPN on a rented server, and some raise their transfer limit.
+- **Genuine customers share what crews reuse across victims** (shared look-alike episodes, added
+  so that a join across accounts is not attack infrastructure by itself). Crews reuse one caller
+  number, one phone and their mule payees, so a detector can ask "did this number already call
+  about another account?", "did another account already use this device?" or "did another account
+  already add this payee?". Before these episodes, genuine traffic gave such a join almost never
+  for a caller number and rarely for a payee, so the join alone found the ring. Each world now has
+  three episodes of each kind, two customers each, chosen after the single-customer episodes from
+  random streams of their own. Those episodes and the routine traffic built before them keep
+  their random draws (times, amounts, choices). Ids come from one shared stream, so later ids can
+  change; the pass that makes some payments larger walks every payment, the episodes' too, so it
+  can redraw a few routine amounts built after them (three on seed 0); and whom the attackers
+  pick changes, since they avoid these customers too:
+  - `relative_calls`: a relative who is not a customer calls support for two parents (elderly
+    customers first, in one country), days apart, from one number: a second-factor reset or a
+    lost phone, with what follows (a new phone enrolled, a login on it, sometimes someone new
+    paid). In the first two episodes the relative bought one phone for both parents (an Android
+    phone running the app in the first) and support resets each parent's second factor onto it.
+    The help desk hears one unregistered number about two accounts, with a sensitive intent, as
+    with a social engineer, and one phone the bank did not know enrols on two accounts, as a
+    crew's phone does.
+  - `household_device`: a household's new laptop (a family pair first). One partner sets it up;
+    one to five days later the other signs in to their own account on it and pays someone new
+    (always in the first three episodes). The second laptop runs Edge, at relatives' in another city, where the
+    bank checks the browser session and the partner raises the transfer limit; the third runs
+    Safari and the partner raises the limit too. Before, no genuine limit change ran on Edge or
+    Safari and no genuine browser session was checked at a residential address away from home,
+    which a replayed cookie of an Edge user gave away once victims changed.
+  - `shared_new_payee`: flatmates (students first, in one city) add the same new recipient
+    within days and each pays it a sum drawn like a cash-out; in the first episode the second
+    pays instantly from a laptop bought this month.
+
+  `test_cross_account_joins_have_genuine_counterparts` checks, pooled over seeds 0-1 and
+  100-119, that every form of the three joins an attack matches (by intent, by the bank's app or
+  a browser and by event, by transfer kind) also matches genuine events. Two smaller changes came
+  with them, for the label checks below: a routine login on a phone or laptop bought this month
+  is sometimes preceded by a mistyped password (`typo_share`, from its own random stream), and
+  the fourth `device_upgrade` (a new laptop behind the customer's own VPN, with SMS codes)
+  mistypes the password once on it. Before, a first login on a device the account did not know with one
+  failed password in the hour before was attack-only on development seeds 104 and 107: there the
+  attacker's login followed a failed one of the victim, locked out by the attacker's reset.
 - Genuine customers add new payees in ordinary sessions and usually pay them straight away. With
-  the look-alike episodes, seeds 0 and 1 have 98 and 83 genuine new payees against 16 attack
+  the look-alike episodes, seeds 0 and 1 have 113 and 97 genuine new payees against 16 attack
   payees each. Some recipients are shared: six (a letting agency, a school, a sports club, a
   utility) are paid by many customers, so a payee that another account added earlier is not
   attack infrastructure by itself. Some pay a new payee in two parts within the hour (a deposit, then the rest).
@@ -407,7 +449,7 @@ what a detector achieves.
   one more), and on every seed *both* arms must stay within the budget over the whole 30 days.
   An oracle that buys catches with false alarms fails.
 
-Wave-2 campaigns caught before completion (world-v0, threshold calibrated at each budget), and
+Wave-2 campaigns caught before completion (world-v1, threshold calibrated at each budget), and
 the share of the benign cohort the rules actually flag over the whole month at that setting. The
 oracle flags the same benign customers in every row. Rerun after the thirteenth review's
 changes: genuine customers now pay someone new cash-out-sized sums from phones and laptops the bank
@@ -419,26 +461,34 @@ sixteenth review's change (a resumed session keeps an updated fingerprint for it
 resumes): at 5% the days before wave 2 now give seed 0 a threshold of 8 instead of 7, so the
 rules catch 9 instead of 10 wave-2 campaigns early on seeds 0-1 and flag 19 instead of 26 genuine
 customers there; on the development seeds the rules still catch 58 and the oracle 106, the share
-stays at 3.8%, and 6 seeds instead of 7 exceed the budget.
+stays at 3.8%, and 6 seeds instead of 7 exceed the budget. Rerun for world-v1 (the shared
+look-alike episodes and the two typo changes above): the oracle's rules have no join across
+accounts, so what changes is mostly the look-alikes they flag. A relative's calls for two parents
+look like two help-desk takeovers, so the days before wave 2 now set a threshold of 9-11 on 9 of
+the 20 development seeds, and at 5% the rules catch far fewer wave-2 campaigns
+early there (50 instead of 58) while the oracle catches about as many (102 instead of 106); the
+share flagged is 3.9% instead of 3.8%, and 6 seeds exceed the budget, as before. On seeds 0-1
+the counts of campaigns stay, and the rules flag 28 genuine customers instead of 19.
 
 | Calibration budget | Seeds 0-1 (12 campaigns): rules → oracle | actual FP | Seeds 100-119 (120 campaigns): rules → oracle | actual FP |
 |---|---|---|---|---|
-| 1% | 4 → 11 | 4.1% | 6 → 100 | 0.7% |
-| 2% | 8 → 12 | 4.9% | 38 → 105 | 2.5% |
-| 4% | 9 → 12 | 7.1% | 58 → 106 | 3.8% |
-| 5% (default) | 9 → 12 | 7.1% | 58 → 106 | 3.8% |
-| 6% | 10 → 12 | 9.0% | 74 → 108 | 5.3% |
-| 8% | 10 → 12 | 9.0% | 84 → 111 | 6.5% |
-| 10% | 10 → 12 | 9.0% | 87 → 112 | 7.8% |
+| 1% | 5 → 11 | 6.0% | 6 → 95 | 0.7% |
+| 2% | 8 → 12 | 6.7% | 24 → 100 | 2.5% |
+| 4% | 9 → 12 | 10.4% | 50 → 102 | 3.9% |
+| 5% (default) | 9 → 12 | 10.4% | 50 → 102 | 3.9% |
+| 6% | 9 → 12 | 10.4% | 64 → 106 | 4.9% |
+| 8% | 10 → 12 | 13.4% | 77 → 109 | 5.9% |
+| 10% | 10 → 12 | 13.4% | 79 → 109 | 7.0% |
 
 At the default budget of 5% **the gate fails on both seed sets**:
 
-1. **Seeds 0-1: the lift is short and seed 1 is over budget.** The rules catch 9 wave-2
-   campaigns early and the oracle all 12; a 40% lift needs 13, more than there are. Seed 0 has 5
-   false positives, within the 6 allowed, and seed 1 has 14. Even the strictest calibration
-   leaves 4.1% actual false positives here, 8 on seed 1: the days before wave 2 have too few false
-   alarms to set the threshold for the month. Most of the month's false positives are look-alike
-   episodes the rules are meant to find hard. Of the 19 (26 at the thirteenth review, 22 at the
+1. **Seeds 0-1: the lift is short and both seeds are over budget.** The rules catch 9 wave-2
+   campaigns early and the oracle all 12; a 40% lift needs 13, more than there are. Seed 0 has 8
+   false positives and seed 1 has 20, where 6 are allowed (at world-v0: 5 and 14). Even the
+   strictest calibration leaves 6.0% actual false positives here: the days before wave 2 have too
+   few false alarms to set the threshold for the month. At world-v1, 9 of the 28 are the six
+   customers of seed 1's and three of seed 0's relative calls; the rest are the kinds listed next. Most of the month's false positives are look-alike
+   episodes the rules are meant to find hard. At world-v0, of the 19 (26 at the thirteenth review, 22 at the
    twelfth, 20 at the eleventh, 14 at the ninth), nine are lost phones and help-desk resets (a
    call, often from another number, then a new device), three self-hosted VPN laptops and one a
    fingerprint update followed by a new payee and a higher limit; the tenth review's look-alikes
@@ -449,10 +499,10 @@ At the default budget of 5% **the gate fails on both seed sets**:
    abroad. Seven of seed 0's twelve at the thirteenth review are no longer flagged. Twelve
    campaigns is a small sample: earlier versions of this world passed or failed this set by one
    campaign either way.
-2. **Seeds 100-119: over budget on some seeds.** The lift is there (58 → 106, 82 needed), but
+2. **Seeds 100-119: over budget on some seeds.** The lift is there (50 → 102, 70 needed), but
    the threshold the days before wave 2 give does not hold the budget on every seed: 6 of the 20
-   seeds have more than the 6 false positives allowed (110, 114 and 119 have 7, 109 and 111 have
-   8, 117 has 9). Pooled, the rules flag 3.8% of the benign cohort.
+   seeds have more than the 6 false positives allowed (113 has 7; 108, 111, 114 and 119 have 8;
+   109 has 9). Pooled, the rules flag 3.9% of the benign cohort.
 
 The oracle never adds a false positive: both arms flag the same benign customers. It can only
 help with campaigns that reuse infrastructure of a wave-1 campaign the analyst confirmed. The
@@ -463,15 +513,12 @@ such collisions (a mule account that also receives genuine payments, a shared VP
 the real arms' false positives from memory have to be measured, not assumed to be zero.
 
 What the numbers do show: at a strict setting the oracle catches most wave-2 campaigns early
-while the rules catch few (6 → 100 on seeds 100-119 at 0.7% actual false positives; on seeds 0-1
-the strictest setting gives 4 → 11, but at 4.1%, see above). To catch at least as many wave-2
-campaigns early as the oracle does at 5%, the rules need an 18% calibration budget on the
-development seeds (108 against 106, at 16.6% actual false positives against 3.8%); on seeds 0-1
-they never catch 12 at any budget up to 20%, where they catch 11 and share all 11 with the
-oracle (13% at the twelfth review's changes on the development seeds and 16% on seeds 0-1). This
-matches the counts, not the campaigns: on the development seeds the two sets share 98 of the
-oracle's 106 campaigns. Remembering confirmed attackers catches about as many campaigns, mostly
-the same ones, with under a quarter of the false alarms on the development seeds. Earlier
+while the rules catch few (6 → 95 on seeds 100-119 at 0.7% actual false positives; on seeds 0-1
+the strictest setting gives 5 → 11, but at 6.0%, see above). At world-v1 the rules need a 19%
+calibration budget on the development seeds to catch as many wave-2 campaigns early as the oracle
+does at 5% (102 against 102, at 18.1% actual false positives against 3.9%), and never reach 12
+on seeds 0-1 at any budget up to 20% (at world-v0 they needed an 18% budget on the development seeds, 108 against 106
+at 16.6% actual false positives against 3.8%, and never reached 12 on seeds 0-1). Earlier
 versions of this world gave other numbers, partly through shortcuts that let a single event shape
 give away an attack. Those are fixed (see above), and the gate result is reported as it is. The
 headline metric for the reported seeds 2-21 is fixed in the evaluation protocol (PR #13), before
