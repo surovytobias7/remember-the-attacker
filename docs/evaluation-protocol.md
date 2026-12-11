@@ -1,7 +1,7 @@
 # Evaluation protocol
 
 This document fixes how the headline results are computed **before** they exist. It was written on
-10 Dec 2026 and revised on 10 and 11 Dec 2026 after ten independent reviews, before the tuning
+10 Dec 2026 and revised on 10 and 11 Dec 2026 after eleven independent reviews, before the tuning
 freeze commit and before any reported world has been generated. The version at the tuning freeze
 commit is binding. Every change between the merge of this version and the tuning freeze commit is
 listed under [Changes](#changes) with its date, its reason and whether any arm result (on tuning or
@@ -77,7 +77,8 @@ Two lessons from step 2 shaped the design:
   their calls count against the world's allocation and the tuning runs' cost. A probe that
   returns a hit or an error is an infrastructure failure (see [Runs and reruns](#runs-and-reruns)).
   An arm may instead use new datapacks for every world; the same probes then confirm they are
-  empty.
+  empty. A datapack touched by a memory write in doubt is retired: no later run, of any arm, world
+  or repeat, uses it again, whether or not a repeat follows.
 - **Open-loop replay.** The event stream is fixed. An arm's actions never change later events or
   the analyst feed: a hold does not stop the attacker's later events, and a step-up does not
   remove them. An arm's state (its memory, write index and cases) is updated by code from events,
@@ -144,18 +145,19 @@ Two lessons from step 2 shaped the design:
   later: an explicit write, and the memories Meko extracts asynchronously from logged conversation
   turns. So after every memory write and every logged turn the arm waits a fixed settle time before
   its next model or memory call. The settle time is frozen in the tuning freeze commit and is at
-  least twice the longest time-to-searchable measured in the tuning runs for both sources. This is a
-  timing assumption, not a guarantee: Meko states no upper bound. Every search's hits are logged
-  with the time each hit was written (from the write index for explicit writes, from Meko's creation
-  time for extracted memories). A hit written less than the settle time before a search that came
-  after a pause, or an extracted hit without a creation time in a search that came after a pause, is
-  a **timing violation**. Without violations, a pause changes only wall-clock time, not what an arm
-  retrieves, so one world's use of the shared subscription cannot change another world's scores
-  through its memory. If any reported world of a memory arm has a violation, every test that
-  involves that arm is also computed without those worlds, as a sensitivity analysis. A primary
-  result or a secondary finding then needs the win rule (or the finding rule) to hold both with and
-  without those worlds; otherwise it is reported as not confirmed because of timing. Violations and
-  the number and length of pauses per arm are reported next to the results.
+  least twice the longest time-to-searchable measured in the tuning runs for both sources (the
+  tuning runs search for every write and turn until it is found; reported runs do not). On FakeMeko
+  a write is searchable at once.
+- **The settle-time assumption.** Meko states no upper bound on time-to-searchable, so on live Meko
+  the settle time is an assumption, and reported runs cannot check it: a hit does not show when it
+  became searchable. Under the assumption, everything an arm wrote is searchable before a pause can
+  begin, so a pause changes only wall-clock time, not what the arm retrieves, and one world's use of
+  the shared subscription cannot change another world's scores through its memory. The independence
+  of worlds on live Meko, and with it the exactness of the sign-flip p-value, rests on this
+  assumption, which is stated with every live result. As a description only, every test on live Meko
+  is also shown on the worlds in which none of the runs it uses paused; this neither replaces nor
+  changes any test, claim or Holm adjustment. The number and length of pauses per arm, backend and
+  world are reported next to the results.
 - **When a run fails.** A run fails only when a call's retries run out (including a memory write in
   doubt), or on a crash, a model refusal, an answer from another model, a rules-only fallback, a
   mismatched CLI version or configuration hash, a refusal by Meko's account cap or a failed probe
@@ -273,9 +275,9 @@ and does not cover clustered pairs
   live world therefore has its own fixed allocation (next section), and no run can use another
   world's allocation. Each world also starts with datapacks that the probes show to be empty (see
   "What each arm sees"). All worlds share the developer's Claude subscription, whose usage limit
-  can pause a world. Under the settle-time assumption a pause changes only wall-clock time, not what
-  an arm retrieves; violations are logged and handled as stated in "Usage-limit pauses". A world
-  whose memory state is uncertain (a write in doubt) fails instead of entering the test.
+  can pause a world. A pause changes only wall-clock time, not what an arm retrieves, under the
+  settle-time assumption, which reported runs cannot check (see "The settle-time assumption"). A
+  world whose memory state is uncertain (a write in doubt) fails instead of entering the test.
 - **Floor:** the smallest possible p-value is 2/2^N. Five worlds give 0.0625, so no five-world
   result can reach p < 0.05, however large the effect. Adding campaigns inside the same worlds
   does not lower this floor; only more independent worlds do. That is why twenty worlds are
@@ -499,9 +501,10 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
   empty on live Meko), its write index is cleared, and the repeat gets a new run id. After a run
   that failed with a memory write in doubt, the repeat uses new datapacks instead (new ids, probed
   empty), because a request still in flight could land in a cleared datapack after its probe and
-  searches reach across conversations. If new datapacks cannot be created, the run is not repeated
-  and that pair is missing (see "How many worlds run live", step 8). The failed run, its reason and
-  the repeat are logged next to the result.
+  searches reach across conversations; the datapacks of the failed run are retired (see "What each
+  arm sees", State). If new datapacks cannot be created, the run is not repeated and that pair is
+  missing (see "How many worlds run live", step 8). The failed run, its reason and the repeat are
+  logged next to the result.
 - The world generator version, the tuning freeze commit, the model id, the CLI version, N_live and
   every arm's τ are printed with every result table.
 
@@ -628,3 +631,9 @@ direction.
   repeat after a write in doubt uses new datapacks, or the pair is missing. An arm whose state
   depended on τ affects only the contrasts that use it, enters the secondary family with p = 1, and
   supplies no cutoff sweep or same-cutoff comparison. No arm result informed this revision.
+- **11 Dec 2026, revision after the eleventh review (before any reported world existed).** The
+  timing-violation check is withdrawn: reported runs cannot observe when a hit became searchable, so
+  the check could not detect what it was meant to. The settle time stays, is measured in the tuning
+  runs, and is stated as an assumption on which the independence of live worlds rests. A test on
+  only the worlds without pauses is shown as a description and changes no claim. A datapack touched
+  by a write in doubt is never used again. No arm result informed this revision.
