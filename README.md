@@ -41,4 +41,4 @@ The [Meko gateway](docs/meko-gateway.md) is the only code that calls Meko. It me
 
 The event store is PostgreSQL: a local server for development (no Docker needed), a `postgres:16` container in CI, Meko AMP for real runs. See [`docs/event-store.md`](docs/event-store.md) for the schema, the `rta store` commands and how to start a local server.
 
-Each component has its own page in [`docs/`](docs/). Research notes and the plan are in [`docs/research/`](docs/research/); the original Meko, AMP and model experiments are in [`spikes/`](spikes/).
+Each component has its own page in [`docs/`](docs/). Research notes and the plan are in [`docs/research/`](docs/research/); the original Meko, AMP and model experiments are in [`spikes/`](spikes/). How the headline results will be computed is fixed in advance in [`docs/evaluation-protocol.md`](docs/evaluation-protocol.md).

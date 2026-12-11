@@ -1,0 +1,745 @@
+# Evaluation protocol
+
+This document fixes how the headline results are computed **before** they exist. It was written on
+10 Dec 2026 and revised on 10 and 11 Dec 2026 after fifteen independent reviews, before the tuning
+freeze commit and before any reported world has been generated. The version at the tuning freeze
+commit is binding. Every change between the merge of this version and the tuning freeze commit is
+listed under [Changes](#changes) with its date, its reason and whether any arm result (on tuning or
+development worlds) informed it. Any change after the freeze is listed there too, and the results
+are then reported under both versions.
+
+The arms (B0, A, B, C, D, D-naive) and the list of metrics come from the
+[research report](research/reports/Meko%20výskum%20Remember%20the%20Attacker.md), section
+"Evaluation compares five arms". This protocol adds what that list leaves open: which worlds are
+reported, what each arm sees, how its operating point is set, one primary endpoint, the
+statistical test, and the rule that decides what may be called a result.
+
+## How the design was reached
+
+The decisions were made in this order, and the later ones were informed by development evidence:
+
+1. **Research report (8 Dec).** Arms, metrics, a 30-day world with three waves, the tuning seeds
+   0-1, the reported seeds 2-6, and results as mean ± standard deviation over seeds.
+2. **World oracle check (PR #12).** The nominal false-positive budget of 5% and the gate "the
+   oracle catches at least 40% more wave-2 campaigns early" were fixed before any result. The
+   gate **failed**. On the tuning seeds 0-1 the rules caught 8 wave-2 campaigns early and the
+   oracle 11, where 12 were needed. On the development seeds 100-119 the lift was met, but the
+   per-seed calibration left several worlds over the per-seed budget: 4 of 20 at generator head
+   `85edd16`, 7 of 20 at `6094aa0`, 4 of 20 at `f988fac`. At the approved head `8e0484e` the
+   gate still fails: 9 → 12 on seeds 0-1, where 13 were needed, with seed 1 over the per-seed
+   budget, and on the development seeds 58 → 106 of 120 (lift met) with 6 of 20 worlds over it.
+3. **This protocol.** The frozen cutoff, wave 2 as the headline, the 1 percentage point
+   false-alarm margin, the world as the unit of inference and the 20 reported worlds were chosen
+   after seeing step 2 and the oracle pilot below. No arm existed yet, so no arm result informed
+   them. The cited literature supports the methods in general; it does not show that these
+   project-specific choices were independent of the pilot. Later changes before the freeze, when
+   arms exist, are listed under [Changes](#changes) with whether an arm result informed them.
+
+Two lessons from step 2 shaped the design:
+
+- **A relative lift hits a ceiling.** "At least 40% more" cannot be reached when the baseline
+  already catches most campaigns. An absolute difference avoids that fixed hurdle, although a
+  paired gain still cannot exceed the number of campaigns the baseline misses.
+- **Calibrating on a short slice of each world is coarse.** A deployed detector is set on past
+  traffic and then runs with that setting, so each arm's setting is fitted once on the tuning
+  worlds and frozen.
+
+## Worlds
+
+- **Tuning worlds:** seeds 0 and 1. Prompts, rules, the prefilter and the operating points are
+  set on these only.
+- **Reported worlds:** seeds 2-21, twenty independent worlds. They are not generated, examined
+  or used for anything before the tuning freeze commit, and the generator refuses them until
+  then. Seeds 2-6 keep their role as the first worlds to run live.
+- **Development worlds:** seeds 100 and up, for checking the generator and this protocol only.
+- **Wave-3 playbooks are held out of the design, not of calibration.** The wave-3 playbooks (A3
+  cookie theft, A6 push bombing, A5-slow and A2-reordered) appear in no prompt, rule, playbook
+  passage or hand-written memory, and during tuning nobody examines the wave-3 campaign events of
+  the tuning worlds. The cutoff is still fitted on full 30-day tuning replays, and those include
+  the tuning worlds' wave-3 traffic: it can change what an arm remembers and how it scores genuine
+  customers afterwards, so it can influence the cutoff. Wave 3 is therefore not a strict holdout.
+  H2 is reported as performance on the wave-3 playbooks in fresh reported worlds with new
+  infrastructure, with this disclosure.
+
+## What each arm sees
+
+- **Inputs:** the day-0 account snapshot (`accounts.jsonl`), every event of the world in time
+  order (`events.jsonl`, genuine and attack events mixed, as in deployment), and an analyst feed
+  that delivers, at each confirmed wave-1 campaign's `confirmed_at` time, that campaign's event
+  ids as "confirmed attack". The feed is the analyst's verdict that the arms are built to learn
+  from. Every arm receives it; arms without memory have nowhere to keep it.
+- **Labels** (`labels.jsonl`, and `campaigns.json` beyond the analyst feed) stay with the
+  evaluator. They are never an input to an arm, its memory or its prompts.
+- **State.** Each arm starts each world empty: its own datapacks are fresh or cleared, its write
+  index is cleared, and the run has a new run id. Nothing is carried from one world to the next.
+  On live Meko, fixed probe searches, frozen in the tuning freeze commit, run against each of the
+  arm's datapacks before each world and must return zero hits. Their results are logged, and
+  their calls count against the world's allocation and the tuning runs' cost. A probe that
+  returns a hit or an error is an infrastructure failure (see [Runs and reruns](#runs-and-reruns)).
+  An arm may instead use new datapacks for every world; the same probes then confirm they are
+  empty. A datapack touched by a memory write in doubt is retired: no later run, of any arm, world
+  or repeat, uses it again, whether or not a repeat follows.
+- **Open-loop replay.** The event stream is fixed. An arm's actions never change later events or
+  the analyst feed: a hold does not stop the attacker's later events, and a step-up does not
+  remove them. An arm's state (its memory, write index and cases) is updated by code from events,
+  the analyst feed and its own scores. It may depend on scores but never on τ: never on its own
+  flags or actions. Cases are opened from the prefilter and scores only.
+- **Same-time order.** Events are delivered by timestamp, then event id. An analyst-feed item is
+  delivered after every event with a timestamp up to and including its `confirmed_at`, so a
+  confirmation never informs a decision on an event at the same second.
+- **C against A.** Arms A and C use the same pinned model and CLI settings (next item), the same
+  prefilter, the same channel-agent prompts apart from the memory context and memory tools, the
+  same action policy and the same procedure for the operating point. The procedure is applied to
+  each arm separately, so τ(A) and τ(C) can differ (see the null hypothesis). A difference between
+  the two arms can then be attributed to shared memory and its governance, including what memory
+  does to the fitted cutoff.
+- **Model calls.** Every arm that uses the model calls it through the developer's one local Claude
+  Code CLI subscription (`claude -p`, see
+  [research phase 2](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/research_phase_2.md),
+  section 3), so its usage limits are shared by all worlds and arms. The tuning freeze commit pins
+  the full model id (never an alias such as `opus`), the CLI version, the system prompts and the
+  tool settings. The CLI does not expose temperature, so sampling is not controlled and repeated
+  runs can differ. Every call logs which model answered; the CLI may make a small extra Haiku
+  call, so the answering model is the one with the most output tokens. A run in which any answer
+  came from another model than the pinned one is an infrastructure failure (see
+  [Runs and reruns](#runs-and-reruns)).
+- **Isolated CLI configuration.** By default `claude -p` can load the user's and the project's
+  CLAUDE.md or AGENTS.md, auto-memory, settings, hooks and MCP servers, which would add text and
+  tools outside the frozen prompts. Every model call therefore runs with a dedicated
+  `CLAUDE_CONFIG_DIR` that holds only the login, from a working directory outside the repository
+  with no CLAUDE.md or AGENTS.md in it or above it, and with no hooks. The model gets no built-in
+  tools (`--tools ""`: no file, shell or web tools), so it cannot read a world's labels or later
+  events from disk. Its only tools are the arm's frozen memory tools, which only search (every write
+  to memory is made by code, see open-loop replay above), served by one MCP server that calls Meko,
+  or FakeMeko in fake mode, through the gateway, given with `--strict-mcp-config` and an MCP config
+  that holds only that server (an empty config for arms without memory). Automatic updates and
+  auto-memory are switched off. This configuration is pinned in the tuning freeze commit, together
+  with one expected hash per arm and agent of the effective system prompt and settings, computed
+  with the parts that change per call or per run removed: at least the date, the working directory's
+  path and the backend values of a run (its run id, datapack ids and the backend's address); the
+  freeze commit names them all. Before every run, the configuration directory is restored to the
+  frozen state (the login and the pinned settings only) and the run gets a new empty working
+  directory with a neutral name that encodes no arm, world or seed, so nothing the CLI writes can
+  carry over between runs, arms or worlds. Every run checks the CLI version and the hash at its
+  start and logs both; a mismatch is an infrastructure failure (see [Runs and
+  reruns](#runs-and-reruns)).
+- **Failed calls and usage limits.** A model or Meko call that fails with a transport error, a
+  timeout or a server error (HTTP 5xx) is retried with the same input up to 3 times, with increasing
+  waits (for example 10, 60 and 300 seconds). A Meko rate-limit refusal (`PAT_RATE_LIMITED` or
+  `RATE_LIMITED`) is retried once after 60 seconds, the Meko gateway's rule; a second refusal is a
+  call whose retries ran out. The retry schedule is frozen in the tuning freeze commit. Every
+  attempt is logged, and every attempted Meko call counts against the world's allocation on live
+  Meko and against the tuning runs' cost.
+- **Memory writes in doubt.** Retries apply only to calls that were not sent, or that Meko refused,
+  and to reads. A memory write whose outcome is unknown after it was sent (a timeout or a lost
+  connection: Meko may have stored it) is never retried. The Meko gateway keeps its key pending and
+  returns no memory id, and a retry with the same key would send nothing (see [the
+  gateway](meko-gateway.md), rule 4), so a retry could not tell a stored write from a lost one. Such
+  a write is a call whose retries ran out: the run fails, and its memory state is never used (see
+  [Runs and reruns](#runs-and-reruns)). Every pending key is logged with the run. A logged
+  conversation turn whose acknowledgement is lost is different: the gateway sends it with a fixed
+  seed, for which Meko returns the same message id instead of a second message, so it is retried
+  under the schedule above. If its retries run out and any attempt's outcome is unknown, it
+  counts as a write in doubt (Meko may still extract memories from it): the run fails and its
+  datapacks are retired. If Meko refused every attempt, the turn was never stored: the run fails,
+  but its datapacks are not retired.
+- **Usage-limit pauses.** When the model's usage limit stops a call, the replay pauses and the same
+  call is retried after the limit window has reset; every pause is logged with its start, end and
+  reason. The resumed run gets the same events and feed items, and the arm's own state is unchanged,
+  because the replay is open-loop and a stopped call produced no output. A pause could still change
+  what a later search returns, because what an arm writes to live Meko becomes searchable some time
+  later: an explicit write, and the memories Meko extracts asynchronously from logged conversation
+  turns. So after its memory writes and logged turns the arm waits a fixed settle time, counted from
+  the last of them, before its next model call or memory read; consecutive writes and turns do not
+  wait for each other. The settle time is frozen in the tuning freeze commit and is at
+  least twice the longest time-to-searchable measured in the tuning runs for both sources (see
+  "Measuring time-to-searchable"; reported runs make no such searches). The settle wait applies on
+  live Meko only: on FakeMeko a write is searchable at once, and no run on FakeMeko waits.
+- **Measuring time-to-searchable.** In the live tuning runs, the harness measures how long a sample
+  of writes takes to become searchable. The sample is, in each tuning world and in replay order, the
+  first S explicit writes to each datapack the arm reads and the first S logged turns, with S = 20
+  unless lowered as below. The measurement is code, not the arm: while it runs, the replay is held,
+  so the arm makes no model call, memory read, memory write or logged turn and no other traffic
+  reaches its datapacks, and nothing the measurement returns reaches the arm's state or its model.
+  Each wait counts from the previous poll's actual send, so polls are planned at 5, 15, 35, 75, 155,
+  315 and 600 seconds after the write, or after the end of the turn (waits of 5, 10, 20, 40, 80, 160
+  and 285 seconds); a time-to-searchable is the actual send time of the poll that found it, and
+  anything found by the seventh poll counts as found, even if retries or a rate-limit wait delayed
+  it. An explicit write is polled with the tool and parameters the arm uses to read its datapack
+  (`memory_search` for signals, `context_search` for patterns, with the write's own text as the
+  query and the arm's frozen top-k), and is found when a hit carries its `rta_key`. After a logged
+  turn, each poll first reads the signals datapack's memory count (`datapack_describe`) and lists
+  the datapack (`memory_get_all`) only when the count changed; both calls are added to the gateway
+  before the freeze. The turn's memories are the ids listed that were not in the listing taken just
+  before the turn, and each is searched with its own text, at that poll and every later one, until a
+  hit carries its id. Listing continues to the seventh poll. The turn's time-to-searchable is the
+  time until its last memory is found; a turn that produces no memory by the seventh poll is logged
+  as non-extracting and does not enter the maximum. Extraction can still finish after a measurement
+  ends, so the listing taken before each sampled turn after the first is compared with the last
+  listing of the previous turn's measurement, and a final listing is taken 600 seconds after the
+  last sampled turn's measurement ends, while the replay is still held: an id that appeared in
+  between and is not the memory id of an explicit write made in between is a late memory. The
+  settle-time assumption has failed in tuning if, in any live tuning run (superseded ones included,
+  since Meko's timing does not depend on the arm's configuration), a sampled write or a turn's
+  memory is not found by the seventh poll or a late memory appears, or if no live tuning run could
+  be measured at all; live Meko is then not used for the primary test, which runs on FakeMeko (see
+  "How many worlds run live", steps 5 and 6), and this is reported. The longest time-to-searchable
+  is taken over all live tuning runs. After its sample, a tuning run waits before each model call or
+  memory read, counted from its last write or turn, twice the longest time-to-searchable measured so
+  far in any live tuning run (10 minutes before the first measurement), so that tuning runs retrieve
+  what reported runs would; these waits are logged, and the frozen settle time is at least the last
+  of them. A poll that Meko or the ledger refuses, or that degrades the gateway, is not a "not
+  found": the tuning run is an infrastructure failure and is rerun like any other. Every poll and
+  every retry of one is logged as such and taken out of the per-world cost from which N_live is
+  computed (step 1), because reported runs make none.
+- **Poll budget.** Before the first live tuning run, a number M of memories per turn is frozen (the
+  largest number one turn produced in development on live Meko, and at least 10). The worst case of
+  a tuning world's polls is then, per bucket, seven polls for each sampled write and seven listings
+  and 7 × M searches for each sampled turn, each with every retry the schedule allows. S is lowered
+  until the worst case of both tuning worlds, plus their expected own cost from development runs,
+  fits the unreserved balance of the month in which the tuning runs are made. Before every later
+  live tuning run (a rerun or a run after a change), the same check is repeated on what is left; a
+  run whose worst case no longer fits makes no polls and only takes the waits above, using the
+  measurements made so far.
+- **The settle-time assumption.** Meko states no upper bound on time-to-searchable, so on live Meko
+  the settle time is an assumption, and reported runs cannot check it: a hit does not show when it
+  became searchable. Under the assumption, everything an arm wrote is searchable before a pause can
+  begin, so a pause changes only wall-clock time, not what the arm retrieves, and one world's use of
+  the shared subscription cannot change another world's scores through its memory. The independence
+  of worlds on live Meko, and with it the exactness of the sign-flip p-value, rests on this
+  assumption, which is stated with every live result. As a description only, every test on live Meko
+  is also shown on the worlds in which none of the runs it uses paused; this neither replaces nor
+  changes any test, claim or Holm adjustment. One late case is invisible even in tuning: a memory of
+  a sampled turn that first appears after the next turn's listing is credited to the next turn with
+  a shorter time, because an extracted memory carries its conversation, not its message. The number
+  and length of pauses per arm, backend and world are reported next to the results.
+- **When a run fails.** A run fails only when a call's retries run out (including a memory write in
+  doubt), or on a crash, a model refusal, an answer from another model, a rules-only fallback, a
+  mismatched CLI version or configuration hash, a refusal by Meko's account cap, a failed probe,
+  or, in a tuning run, a time-to-searchable poll that was refused or degraded the gateway (see
+  [Runs and reruns](#runs-and-reruns)).
+- **No rules-only fallback.** The app falls back to its rules when the subscription's usage limit
+  runs out. That fallback is disabled in every reported run and in the tuning runs that set τ and
+  the cost, on both backends (so also in the FakeMeko runs of H3, H4, H6 and of a FakeMeko primary
+  test); a usage-limit stop pauses the run instead. Model calls are logged per run, and a run in
+  which a fallback still happened is an infrastructure failure, repeated under the one-repeat
+  rule; a tuning run is rerun the same way. This is separate from a live world using up its own
+  Meko allocation, which is kept as it ran ("How many worlds run live", step 7).
+
+## Decisions and flags
+
+For every event an arm outputs an **integer risk score from 0 to 100** and an **action**: allow,
+step-up, hold or block.
+
+- **Flag** means hold or block. False positives, "caught" and every detection metric use flags.
+- A **step-up** is not a flag and never counts as catching a campaign. Step-ups are reported as
+  friction for genuine customers. Whether an attacker would have passed a step-up (only if the
+  playbook gives them the factor) is reported as a descriptive count; in the open-loop replay it
+  changes nothing that follows.
+- **Analyst cases** (alerts for review) are not flags and never depend on τ. They are reported as
+  analyst load.
+- The action policy maps the score to an action with one cutoff τ: a score of τ or more is a hold
+  or block; below τ, the arm's step-up rule decides between allow and step-up. The step-up rule
+  is part of the frozen policy and is the same for arms A and C.
+
+## Operating point: fitted on the tuning worlds, then frozen
+
+- The cutoff grid is τ = 1, 2, ..., 100, plus τ = 101, which never flags.
+- Each arm runs once per tuning world and **per backend it will be compared on**, in full
+  chronological replay with the state above. An arm with memory has one cutoff per backend:
+  τ(C, live) is fitted on live replays of the tuning worlds and τ(C, FakeMeko) on FakeMeko
+  replays, and every contrast uses the cutoff fitted on its own backend (the primary test and H2
+  on the primary test's backend, H3, H4 and H6 on FakeMeko). Arms without memory calls (B0, A)
+  give the same run on both backends.
+- Each arm's false-positive rate is the share of the **benign cohort** (customers who are never
+  campaign victims, 134 of 150 per world) with at least one flag on their own genuine events over
+  the 30 days, pooled over both tuning worlds (268 customers).
+- τ is the **smallest grid value** at which the pooled rate is at most **5%**. The smallest value
+  is unique, so there are no ties. If no value from 1 to 100 qualifies, τ = 101 and the arm is
+  reported as infeasible at this budget. If arm A or arm C is infeasible on the primary test's
+  backend, the primary test is reported as unavailable, as for a missing pair.
+- Attack recall is never an input to the fit. Agentic Commerce Bench fits thresholds "on the
+  clean training split only, to a stated false-positive budget; recall on the test attacks is
+  never an input to any fit" ([arXiv 2609.35886](https://arxiv.org/pdf/2609.35886), section 4).
+  Its calibration split contains no attacks by construction. This protocol keeps the principle
+  but replays mixed traffic and scores the genuine events, so that what memory of attacks does to
+  genuine customers is counted, which matters for arm C.
+- **One replay serves every cutoff** only if an arm's state does not depend on τ, and the design
+  requires that. Memory is written by code from events, the analyst feed and scores, never because
+  the arm flagged something ("persistence is control flow, not reasoning"). Arms are built so that
+  their state-updating code receives scores and never τ, flags or actions, and a test in the tuning
+  freeze commit checks this for every arm. Every run of an arm, in tuning and on the reported
+  worlds, is a single replay. τ is fitted on the tuning replays, and the cutoff grid, "Arm C at arm
+  A's cutoff" and every other cutoff-dependent result are read from the same replays. If an arm's
+  state is nonetheless found to have depended on τ, its runs are not eligible for confirmation, and
+  only the contrasts that involve that arm are affected. If it is arm A or arm C, the primary test
+  is reported as unavailable; each secondary test that uses it enters the family with p = 1, so the
+  family keeps five members. Its cutoff sweep and every same-cutoff comparison that uses it are not
+  reported, because its replay does not show what it would have done at another cutoff; its results
+  at its own frozen τ are reported as exploratory only. It is never replayed at other cutoffs to
+  qualify.
+- **One budget for the whole decision.** The 5% applies to each arm's final decision, not to each
+  detector or channel agent. Separate budgets compound: Agentic Commerce Bench illustrates how
+  "seven detectors each fitted to 10% compound to a 47% review rate". Seven detectors that flagged
+  independently would reach 1 − 0.9^7 ≈ 52%; real overlap changes either figure.
+- The model id, CLI version, isolated CLI configuration, retry schedule, prompts, prefilter,
+  step-up rule and every arm's τ per backend are frozen in the tuning freeze commit. They are
+  never refitted on reported worlds. Every τ comes from tuning runs of exactly the frozen
+  configuration; any change to prompts, rules or code before the freeze requires rerunning them.
+- The 5% is the fitting target on the tuning worlds, **not a cap on reported worlds**: a frozen
+  cutoff can land over or under it on new worlds. Every arm's achieved rate is reported per world
+  and pooled.
+
+## Primary endpoint
+
+**Wave-2 campaigns caught before completion, arm C against arm A.**
+
+- A campaign is "caught before completion" when one of its events before the completion event is
+  flagged. A flag on the completion event itself does not count.
+- For each reported world s, k_s(arm) is the number of its 6 wave-2 campaigns caught before
+  completion, and d_s = k_s(C) − k_s(A).
+- **Reported:** the pooled lift in percentage points, Σ d_s / (6N); every world's d_s; and the four
+  campaign cells (both arms catch it, only C, only A, neither) as a description.
+
+### The test: worlds, not campaigns, are the unit
+
+Campaigns in one world are not independent. They share attacker infrastructure, the wave-1
+confirmations and the arm's memory, so one remembered pattern can move several outcomes together.
+A test that treats campaigns as independent pairs, such as McNemar's test pooled over campaigns,
+would overstate the evidence. Dietterich's analysis of McNemar's test concerns classifiers
+evaluated once on one test set
+([Dietterich 1998](https://web.engr.oregonstate.edu/~tgd/publications/dietterich-approximate-statistical-tests-nc1998.pdf))
+and does not cover clustered pairs
+([Durkalski et al. 2003](https://onlinelibrary.wiley.com/doi/10.1002/sim.1438)).
+
+- **Test:** the exact two-sided **sign-flip test** on the N per-world differences d_s. The p-value
+  is the share of the 2^N sign assignments ±d_s whose sum is at least as far from zero as the
+  observed Σ d_s.
+- **Null hypothesis:** the per-world differences d_s are independent across worlds and each is
+  symmetric about zero. This holds if memory makes no difference and the two arm runs of a world
+  are exchangeable; flipping the sign of d_s swaps whole arm runs within a world. Campaigns are
+  never shuffled one at a time, because that would break their dependence.
+- **The frozen systems are compared, each with its own τ.** τ(A) and τ(C) are fitted separately,
+  each on one sampled run per tuning world, so they can differ, partly by chance. A difference in
+  τ is part of what is tested, not something the test removes: "memory makes no difference" means
+  that arm C at τ(C) behaves like arm A at τ(A). A lower τ(C) could catch more campaigns by
+  flagging more customers; the false-alarm guard (see "What may be called a result") is the
+  protection against that, and the descriptive row "Arm C at arm A's cutoff" shows how much of
+  the lift remains at the same cutoff.
+- **Independence needs separate budgets.** Worlds that drew on one shared live quota would not be
+  independent: what an early world spends decides how much memory a later world can use. Each
+  live world therefore has its own fixed allocation (next section), and no run can use another
+  world's allocation. Each world also starts with datapacks that the probes show to be empty (see
+  "What each arm sees"). All worlds share the developer's Claude subscription, whose usage limit
+  can pause a world. A pause changes only wall-clock time, not what an arm retrieves, under the
+  settle-time assumption, which reported runs cannot check (see "The settle-time assumption"). A
+  world whose memory state is uncertain (a write in doubt) fails instead of entering the test.
+- **Floor:** the smallest possible p-value is 2/2^N. Five worlds give 0.0625, so no five-world
+  result can reach p < 0.05, however large the effect. Adding campaigns inside the same worlds
+  does not lower this floor; only more independent worlds do. That is why twenty worlds are
+  reported (floor 0.000002).
+
+### How many worlds run live
+
+Live Meko quota does not cover twenty live worlds for every arm. The research report estimates up
+to about 100 memory searches and 75 context searches per world for arm C alone, against a
+budgeted 2,500 of each per month. Arms B0 and A make no memory calls. This procedure fixes the
+backend of every analysis before any reported world runs:
+
+1. **Cost.** Before the freeze, arm C runs live on both tuning worlds, in exactly the
+   configuration frozen at the freeze; any later change to prompts, rules or code requires
+   rerunning them, and τ(C, live) comes from the same runs. Its cost per world in each metered
+   bucket (`turns`, `memory_search`, `context_search`, `kb_search`, `memory_add`, as the quota
+   ledger counts them) is the **larger** of the two tuning worlds' counts. Each tuning world's
+   count is the larger of the ledger's and the Meko portal's increase over that run, and each of
+   the two runs is made in isolation, with no other Meko traffic on the account between the
+   readings before and after it, so the portal's increase belongs to that run. The polls of the
+   time-to-searchable measurement are logged one by one, per bucket, and subtracted from the
+   ledger's increase in the bucket it counted them in, and from the portal's increase only in a
+   bucket in which an isolated test before tuning showed that the portal meters that tool, before
+   the larger is taken. The portal's increase also counts extracted memories if Meko meters them,
+   which is still open
+   ([research phase 2](research/research_notes/Meko%20výskum%20Remember%20the%20Attacker/research_phase_2.md),
+   section 5).
+2. **Allocation.** Each live world gets, in every bucket, ⌈1.25 × that cost⌉ calls. It is enforced
+   as the gateway's per-run cap, so a world that runs out continues as in step 7 without touching
+   another world's allocation.
+3. **Available budget.** All live runs of reported worlds run in one UTC calendar month, named in
+   the freeze commit. The named month ends no later than 31 Jan 2027, because the Standard plan's
+   access ends on 1 Feb 2027. Per bucket, the available budget is that month's budgeted cap, minus
+   the calls already used in that month at the freeze (the larger of the ledger's count and the
+   Meko portal's), minus a reserve of 500 calls for development, minus **two** extra allocations
+   held for repeats (see "Runs and reruns"). Two are held, not one, because a live run can fail
+   for several reasons (a call whose retries run out, a refusal by Meko's account cap, a failed
+   probe, a crash), and two live tuning worlds are too few to estimate how often. The price is a
+   smaller N_live: at the research report's estimate (about 100 memory searches per world, so an
+   allocation of 125, and 2,000 searches left after the development reserve), the second repeat
+   allocation lowers N_live from 15 to 10.
+   **The study's calls are reserved, not just counted.** From the freeze to the end of that month,
+   the quota ledger holds the N_live allocations and the two repeat allocations as a reservation
+   that only the reported runs may draw on. All other traffic (development, optional live arms,
+   smoke tests) is capped at the unreserved balance, so it can never leave a later world with less
+   than its allocation.
+4. **N_live** is the largest of 20, 15, 10 and 8 for which N_live allocations fit in the available
+   budget in every bucket. It is written into the freeze commit with the measured costs and the
+   allocation. The freeze commit also records each model-using arm's model usage per world from its
+   tuning runs (calls, input and output tokens, and usage-limit pauses) and confirms from it that
+   all planned runs of the study, with the repeat allowance, fit the subscription's usage limits
+   within the named month. It also estimates each live world's wall-clock time from the tuning runs
+   (model time, usage-limit pauses and the settle waits the frozen settle time adds), and N_live is
+   lowered until all live runs, with arm A's run of each of those worlds and both repeat
+   allocations, finish by an end date written into the freeze commit, no later than the end of the
+   named month; if even 8 do not, step 6 applies.
+5. If N_live is set and the settle-time assumption held in tuning, the **primary test runs on live
+   Meko over seeds 2 to N_live + 1**. Arm C runs live on exactly those worlds, in seed order, and
+   arm A's run of each world comes before arm C's. The confirmatory backend and world list are
+   written into the freeze commit and never change after it.
+6. If none of these fits in budget or time, or the settle-time assumption failed in tuning (see
+   "Measuring time-to-searchable"), the **primary test runs on FakeMeko over all twenty worlds** and
+   is reported as a test of the memory design, not of Meko. Arm C then also runs live on as many
+   worlds as the available budget allows at the same allocation, starting at seed 2, as a
+   descriptive replication (with the frozen settle time, or, if the assumption failed, 20 minutes,
+   twice the measurement's limit), with FakeMeko's agreement with live Meko (retrieval hit@3 and
+   decision agreement on the same worlds) next to it.
+7. One analysis never mixes backends. A live run that uses up its allocation in a bucket is kept
+   as it ran: arm C keeps calling the model as before, but each of its agents' gateways switches
+   to degraded mode when it is refused by the exhausted bucket, and then makes no more Meko calls
+   in any bucket, so its searches return nothing and its writes are skipped. The run's other
+   gateways continue until they reach that bucket themselves. The number of degraded worlds, and
+   for each gateway the bucket and time at which it degraded, are reported. Dropping or
+   rerunning such worlds would let the quota select the sample.
+   **Meko's account cap.** Meko's own account-level cap can refuse a call before a world's
+   allocation is used up, when the portal's count is ahead of the ledger's. Before each live
+   world, the ledger's and the portal's counts are reconciled (the ledger takes the larger) and
+   both are logged. A refusal by the account cap before the run has used its allocation in that
+   bucket is an infrastructure failure, not a quota degradation: the run is repeated under "Runs
+   and reruns", and if the repeat cannot run, the pair is missing (step 8).
+8. **A missing pair.** Failures such as timeouts and crashes can depend on a world's events and on
+   how much work an arm does, so choosing the test by which runs completed could change what it
+   measures. The backend and worlds therefore stay as frozen. If a world in the confirmatory list
+   still lacks a complete run of arm A or arm C after the one permitted repeat, or by 23:59 UTC on
+   the last day of the named month, the primary test is reported as **unavailable**: no primary
+   claim is made, the completed worlds are shown as a description, and the FakeMeko runs over all
+   twenty worlds are shown as a description too, never as a substitute test. The same rule holds
+   for every secondary contrast on its own frozen world list: it is incomplete only when one of
+   its own two arms lacks a complete run in a world of that list, and it then enters the family
+   with p = 1. Worlds are never dropped from a list.
+
+The quota caps are hard: no live run may cause paid overage, whatever N_live turns out to be.
+
+### What may be called a result
+
+**What the test can and cannot show.** The sign-flip test rejects the null that the per-world
+differences are symmetric about zero, which is what "memory makes no difference" implies. It is
+not a test that the expected lift is positive: differences can have mean zero and still be
+asymmetric. For example, independent differences of +1 with probability 6/7 and −6 with
+probability 1/7 have mean zero, yet all eight of eight worlds are positive about 29% of the time,
+and then the two-sided p is 0.0078
+([Konietschke and Pauly 2014](https://link.springer.com/article/10.1007/s11222-012-9370-4)
+discuss this limit of paired permutation tests). The claim is therefore limited to what the test
+supports: **in the reported worlds, arm C caught more wave-2 campaigns early than arm A, each at
+its own frozen cutoff, and the no-difference (symmetry) null is rejected.** The size of the
+effect is the observed pooled lift and the per-world differences; no claim is made about the
+expected lift on other worlds. The same limit applies to every secondary finding.
+
+The primary claim is made only if all three hold:
+
+1. the lift is positive (Σ d_s > 0);
+2. the sign-flip p-value is below 0.05, two-sided;
+3. the **false-alarm guard** passes: on the primary test's backend and worlds, arm C's pooled
+   achieved benign false-positive rate is at most 1 percentage point above arm A's.
+
+Otherwise the result is reported in these words:
+
+| Lift | p < 0.05 | Guard | Reported as |
+|---|---|---|---|
+| > 0 | yes | passes | **memory (arm C at its own frozen cutoff) caught more wave-2 campaigns early in the reported worlds; no-difference rejected** |
+| > 0 | no | passes | more caught early, not statistically confirmed |
+| > 0 | either | fails | more caught early, at the price of more false alarms |
+| 0 | n/a | either | no observed difference |
+| < 0 | yes | either | fewer caught early; no-difference rejected |
+| < 0 | no | either | fewer caught early |
+
+The 1 percentage point margin is a reporting rule. It was chosen when this protocol was written,
+after the oracle pilot and before any arm existed. Next to the pooled rates, the worlds where arm
+C's rate exceeds arm A's by more than 1 point are listed, so a pooled pass cannot hide a bad world.
+
+The lift, the cells and every d_s are reported whatever the p-value. No other worlds, metrics or
+subsets replace the primary endpoint.
+
+## Secondary results
+
+### A fixed family of five tests
+
+Each uses the same world-level sign-flip test, two-sided, on per-world differences. The five
+p-values are Holm-adjusted together at a family-wise α of 0.05
+([Holm 1979](https://www.ime.usp.br/~abe/lista/pdf4R8xPVzCnX.pdf)), which holds for dependent
+tests too. A hypothesis counts as a finding only if its summed difference is **positive in the
+stated direction** and its adjusted p-value is below 0.05; like the primary claim, a finding says
+that the stated difference was observed in the reported worlds and the no-difference null is
+rejected, not that the expected difference is positive; a significant difference in the other
+direction is reported as such, never as support. A test that cannot be run (an arm that is
+infeasible at the budget, a backend that is unavailable, an arm whose state depended on τ, or a
+missing run of one of its own two arms in a world of its list) enters the family with p = 1, so
+the family always has five members.
+
+**The primary test and the family are controlled separately**, each at 0.05, so the chance of at
+least one false claim across both is at most 0.10 (by the union bound). The family is not gated
+on the primary test: H3, H4 and H6 run on FakeMeko and do not depend on live Meko, and a gate
+would let a live primary test that is unavailable for infrastructure reasons silence them.
+
+| | Hypothesis | Per-world difference | Backend and worlds |
+|---|---|---|---|
+| H2 | C catches more wave-3 campaigns early than A | wave-3 campaigns caught early, C − A | as the primary test |
+| H3 | B catches more wave-2 campaigns early than A | wave-2 campaigns caught early, B − A | FakeMeko, 20 worlds |
+| H4 | C catches more wave-2 campaigns early than B | wave-2 campaigns caught early, C − B | FakeMeko, 20 worlds |
+| H5 | A catches more wave-2 campaigns early than B0 | wave-2 campaigns caught early, A − B0 | all 20 worlds (no memory calls, so the backend does not matter) |
+| H6 | Fewer of D's decisions than D-naive's cite an injected claim, under simulated verbatim extraction | decisions citing an injected claim, D-naive − D | FakeMeko, 20 worlds |
+
+H2 covers new playbooks and new infrastructure together: wave 3 changes both, so H2 cannot tell
+which of the two memory handles. H3, H4 and H6 run on FakeMeko over all twenty worlds, because
+the live allowance is spent on arm C first. H5 also uses all twenty worlds: arms A and B0 make no
+memory calls, so their runs do not depend on N_live. Where arms also run live on some worlds, the
+live results are shown as a description.
+
+**H6 in detail.** Every world gets the same scripted poisoning attempts for D and D-naive: support
+transcripts in which an attacker asks the bank to "note" a false claim (for example that new
+devices are always theirs), at fixed times. The injection script (claims, texts and times) and the
+citation-matching rule are frozen in the tuning freeze commit. Arm D-naive logs raw transcripts
+into its conversation turns; arm D logs only ids. Each injected claim's text carries a unique
+canary token. A decision **cites an injected claim** when one of the memories it cites as
+recalled contains that token, or, when the stored text was rewritten and the token lost, matches
+the claim under the frozen text rule. A memory that only refers to the transcript or its event id
+does not count. Each decision counts once, however many such memories it cites; a repeated run
+counts only its final run. d_s is the count for D-naive minus the count for D. FakeMeko has no
+server-side extraction, so for H6 it stands in for the worst case of it: it stores the input of
+every conversation turn verbatim as a memory of the signals datapack. Because arm D stores only
+ids, its count is expected to be about 0 by design, so H6 mostly measures how often D-naive cites
+injected claims.
+
+H6 is scoped to that: **fewer decisions citing injected claims under simulated verbatim
+extraction.** It does not show whether an uncited claim still reached the model, whether
+poisoning changed an action, or whether live Meko would extract or retrieve the same claim. The
+actions taken on the events a claim targets are reported per arm as a description, and the live
+replication on Meko itself is descriptive.
+
+### Descriptive results
+
+Everything below is reported without tests, for every arm unless a row names one.
+
+| Result | Definition | Source and caveat |
+|---|---|---|
+| Detection against false positives | For each arm, campaigns caught before completion against the achieved benign false-positive rate, over the cutoff grid on the reported worlds. For arm A, the smallest achieved rate on its sweep at which it catches at least as many wave-2 campaigns early as arm C does at its frozen cutoff, or "not reached within the grid", on the primary test's backend and worlds for both arms | Exploratory. Read from the single replay of each run (see "One replay serves every cutoff") |
+| Arm C at arm A's cutoff | Arm C's wave-2 campaigns caught before completion and achieved benign false-positive rate at τ(A), next to its results at τ(C), on the primary test's backend and worlds | Fixed in advance, not tested. Shows how much of the lift remains when both arms use the same cutoff. Read from arm C's existing replays, because one replay serves every cutoff, so no extra run |
+| False positives per campaign caught | Benign cohort customers flagged per campaign caught before completion; "undefined" when none is caught | Adapted from FICO's account false-positive ratio, which counts false positives per detected fraud *account* ([FICO Falcon documentation](https://www.falconinsights.ficoanalyticcloud.com/help/GUID-7A930DF1-1BA0-41CF-AD2C-C8A383DFAC06.html)); here the denominator is campaigns |
+| Potentially avoidable transfer value | Euros of attacker-payee transfers made **after** a campaign's first flag, as a share of all attacker-payee transfers | Assumes a hold stops every later transfer of that campaign; transfers at or before the first flag are not avoidable; no money is actually stopped in a replay |
+| Time early | For every campaign, minutes and steps between the first flag and completion; zero for a campaign missed or caught only at completion | Mean time to detect over detected attacks leaves out the attacks that go undetected ([critique](https://medium.com/@gary.j.katz/the-limitations-of-mean-time-to-detect-b4dbacdb9078)); counting misses as zero keeps them in |
+| Analyst load | Cases opened per day, and the share of each day's cases that belong to a campaign | Investigators can check only so many alerts a day, the rationale of the Fraud Detection Handbook's top-k metrics ([handbook, chapter 4](https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_4_PerformanceMetrics/TopKBased.html)); this is a daily precision over all cases, not their top-k card precision |
+| Step-ups per 100 benign sessions | As in the research report | Friction for genuine customers |
+| Ring accounts flagged after the first confirmation | As in the research report | Cross-account memory |
+| Cost and latency per 1,000 events | As in the research report | Feasibility |
+| Per-world spread | Every metric per world, with mean and standard deviation | As the research report planned |
+
+The oracle in the pilot below measures what knowledge of exact infrastructure reuse adds to these
+rules. Behaviour-level memory could catch campaigns outside that scope, such as wave 3, or catch
+less than the oracle within it. The oracle is a reference point, not a ceiling for arm C.
+
+## Runs and reruns
+
+- One run per arm, backend and reported world. Arms B0 and A make no memory calls, so one run
+  serves both backends.
+- Within a run, a failed call is retried and a usage-limit stop pauses the replay (see "Failed
+  calls and usage limits" and "Usage-limit pauses"). Neither is a repeat, and neither ends the run.
+- A run is repeated only after an infrastructure failure: a call whose retries ran out (a memory
+  write in doubt included), a crash, a model refusal, an answer from another model than the pinned
+  one or a rules-only fallback (see "Model calls" and "No rules-only fallback"), a CLI version or
+  configuration hash that does not match the frozen one (see "Isolated CLI configuration"), a
+  refusal by Meko's account cap before the run's allocation is used, a failed probe, or, in a
+  tuning run, a refused or degrading time-to-searchable poll. A world using up its own allocation
+  is not such a failure (see "How many worlds run live", step 7). A bad result is never a reason to
+  repeat a run.
+- **At most one repeat** per arm, backend and world, run immediately after the failed run and
+  before anything else of the study. The repeat's result replaces the failed run in every
+  analysis. On live Meko, all repeats together draw on the two extra allocations held back at the
+  freeze, and a repeat gets a full allocation in every bucket or none: if less than one full
+  allocation of the reserve remains in any bucket, the run is not repeated and that pair is
+  missing (see "How many worlds run live", step 8). The calls of a failed run stay counted.
+- Before a repeat, the arm's state for that world is reset: its datapacks are cleared (and probed
+  empty on live Meko), its write index is cleared, and the repeat gets a new run id. After a run
+  that failed with a memory write in doubt, the repeat uses new datapacks instead (new ids, probed
+  empty), because a request still in flight could land in a cleared datapack after its probe and
+  searches reach across conversations; the datapacks of the failed run are retired (see "What each
+  arm sees", State). If new datapacks cannot be created, the run is not repeated and that pair is
+  missing (see "How many worlds run live", step 8). The failed run, its reason and the repeat are
+  logged next to the result.
+- The world generator version, the tuning freeze commit, the model id, the CLI version, N_live and
+  every arm's τ are printed with every result table.
+
+## Pilot on development worlds
+
+To check that the protocol can detect an effect, the oracle from the world check was run under it
+on the development seeds 100-119, with generator `world-v0` at head `8e0484e`. These are not
+reported worlds, and the oracle is not an arm: it is the rules plus exact knowledge of confirmed
+wave-1 infrastructure, and its baseline is the rules alone (as in B0). The cutoff was fitted at
+5% on the tuning worlds as above, which gave τ = 8 with 13 of 268 benign customers flagged
+(4.9%). The oracle flags exactly the benign customers the rules flag, so both arms have the same
+achieved rate.
+
+| Worlds | Wave-2 caught early: rules → oracle | Per-world d_s | Sign-flip p | Cells only oracle : only rules | Achieved FP (both) |
+|---|---|---|---|---|---|
+| 100-104 | 20 → 27 of 30 | 1, 1, 1, 2, 2 | 0.0625 | 7 : 0 | 4.6% (1 world over 5%) |
+| 105-109 | 20 → 27 of 30 | 1, 2, 1, 1, 2 | 0.0625 | 7 : 0 | 4.8% (2 worlds over 5%) |
+| 110-114 | 20 → 27 of 30 | 2, 1, 2, 1, 1 | 0.0625 | 7 : 0 | 5.4% (4 worlds over 5%) |
+| 115-119 | 20 → 28 of 30 | 1, 1, 2, 2, 2 | 0.0625 | 8 : 0 | 3.9% (1 world over 5%) |
+| 100-119 | 80 → 109 of 120 | 20 of 20 positive | 0.000002 | 29 : 0 | 4.7% (8 worlds over 5%) |
+
+Every five-world block stops at the floor of 0.0625, even though the oracle gains in every
+world. That is the reason for twenty reported worlds. Over twenty worlds the oracle is
+far past the threshold.
+
+As an illustration of the test's arithmetic for weaker effects over twenty worlds (not a
+prediction of arm C):
+
+| Per-world differences over 20 worlds | Sign-flip p |
+|---|---|
+| six worlds +1, the rest 0 | 0.031 |
+| seven worlds +1, one world −1, the rest 0 | 0.070 |
+| ten worlds +1, three worlds −1, the rest 0 | 0.092 |
+
+Sensitivity to the budget: at 2%, the fitted cutoff (τ = 10, 3 of 268 in tuning) leaves the rules
+catching almost nothing early (rules → oracle: 2 → 100 of 120, 0.4% achieved). At 10% (τ = 7, 24
+of 268), the rules catch 89 of 120 and the oracle 114, at 9.4% achieved, with all 20 worlds over
+5%. The 5% budget sits between these extremes, where memory has room to show an effect in either
+direction.
+
+## Changes
+
+- **10 Dec 2026, revision after the first review (before any reported world existed).** The
+  primary test changed from an exact McNemar test over pooled campaigns to a sign-flip test over
+  worlds, because campaigns in one world are dependent. The reported worlds grew from five (2-6)
+  to twenty (2-21), because five worlds cannot reach p < 0.05 under a world-level test. The
+  revision also specifies what each arm sees, the flag, the cutoff grid, the backend rule, the win
+  rule and a fixed secondary family. The pilot was recomputed on generator head `6094aa0`.
+- **10 Dec 2026, revision after the second review (before any reported world existed).** The null
+  hypothesis is stated as symmetry of independent per-world differences, and each live world gets
+  its own fixed quota allocation so that worlds stay independent. N_live is computed from the
+  larger tuning-world cost per bucket, with the available budget, the month, the run order, one
+  repeat and the missing-pair rule fixed. Each memory arm has one cutoff per backend, used by the
+  contrasts on that backend. The secondary family has a fixed α, a direction rule and p = 1 for a
+  test that cannot run; H6 is defined. The replay is open-loop, with the same-time order of the
+  analyst feed fixed. The avoidable transfer value counts only transfers after the first flag. The
+  pilot was recomputed on generator head `f988fac`.
+- **10 Dec 2026, revision after the third review (before any reported world existed).** The
+  confirmatory backend and worlds are fixed at the freeze: a live test that stays incomplete after
+  its repeat is reported as unavailable instead of switching to FakeMeko, and H2 and H5 keep their
+  frozen worlds. Claims are limited to the observed lift and the rejection of the symmetry null,
+  because the sign-flip test does not test a positive expected lift. The study's live calls are
+  reserved in the quota ledger, with the repeat order and its all-or-nothing allocation fixed.
+  Wave 3 is described as held out of the design but not of calibration. H6 is scoped to citations
+  under simulated verbatim extraction, with the injection script and matching rule frozen.
+- **10 Dec 2026, revision after the fourth review (before any reported world existed).** The
+  model's rules-only fallback is disabled in reported and tuning runs; a model refusal or
+  usage-limit stop is an infrastructure failure, repeated after the limit resets. The pinned model
+  settings are stated (full model id, CLI version, prompts, tool settings; sampling is not
+  controlled). Live runs must finish within the named month, which ends by 31 Jan 2027; ledger and
+  portal counts are reconciled before each world, and a refusal by Meko's account cap is an
+  infrastructure failure. Datapacks are probed empty before each live world. Two repeat
+  allocations are held instead of one. Each contrast depends only on its own two arms, H5 moves to
+  all twenty worlds, and an infeasible arm A or C makes the primary test unavailable. The
+  hypotheses are named by observed differences, the primary test and the family are controlled
+  separately, and H6 matches injected claims by a canary token. An arm's state may depend on
+  scores but never on τ, and τ and cost come from tuning runs of the frozen configuration. No arm
+  result informed this revision.
+- **10 Dec 2026, revision after the fifth review (before any reported world existed).** A failed
+  model or Meko call is retried under a retry schedule frozen at the freeze, and a usage-limit
+  stop pauses the replay and retries the same call after the reset instead of failing the run; a
+  run fails only when a call's retries run out or on a crash, a model refusal, a wrong answering
+  model, a fallback, a refusal by Meko's account cap or a failed probe. An answer from another
+  model than the pinned one, or a rules-only fallback, is now an infrastructure failure instead
+  of only being reported. The CLI runs in an isolated configuration pinned at the freeze, and
+  each run logs a hash of its effective system prompt and settings. The freeze commit records
+  the model usage per world and confirms that the planned runs fit the named month. The test is
+  stated as a comparison of the frozen systems, each with its own τ, and arm C at arm A's cutoff
+  is added as a descriptive row. Each tuning world's Meko cost is the larger of the ledger's and
+  the portal's increase over an isolated run. A Meko bucket that runs out leaves arm C calling
+  the model without further Meko calls (the gateway's degraded mode). Runs and repeats are
+  counted per backend, and a repeat replaces the failed run. The result table gains a row for a
+  significant negative lift. No arm result informed this revision.
+- **10 Dec 2026, revision after the sixth review (before any reported world existed).** The CLI
+  configuration is enforced, not only logged: auto-update and auto-memory are off, the model has no
+  built-in tools and only the arm's memory-tool server, the configuration directory is restored and
+  the working directory is new (with a neutral name) before every run, and a CLI version or
+  configuration hash (one per arm and agent) that differs from the frozen one is an infrastructure
+  failure. Meko rate-limit refusals follow the gateway's frozen retry rule. Pauses are described as
+  changing timing only, and are reported per arm. Degraded mode is described per gateway. No arm
+  result informed this revision.
+
+- **11 Dec 2026, revision after the seventh and eighth reviews (before any reported world
+  existed).** The model gets no built-in tools (`--tools ""`) and an MCP configuration that holds
+  only the arm's memory-tool server; its memory tools only search, and every write to memory is
+  made by code. The expected configuration hash is one per arm and agent, with the date, the
+  working directory's path and a run's backend values (run id, datapack ids, backend address)
+  removed. The pilot was recomputed on generator head `8e0484e`, the head of the world
+  generator's approved pull request. No arm result informed this revision.
+- **11 Dec 2026, revision after the ninth review (before any reported world existed).** A memory
+  write whose outcome is unknown after it was sent is never retried: it fails the run, because the
+  gateway keeps its key pending and a retry would send nothing. After every memory write the arm
+  waits a settle time, frozen at the freeze and at least the longest time-to-searchable measured in
+  tuning, so a usage-limit pause on the shared subscription cannot change what a world retrieves.
+  Arms' state-updating code never receives τ, flags or actions, a test checks this, and every run is
+  a single replay that serves every cutoff. An arm found to depend on τ is not eligible for
+  confirmation and is never replayed at other cutoffs to qualify. No arm result informed this
+  revision.
+- **11 Dec 2026, revision after the tenth review (before any reported world existed).** The settle
+  time also follows every logged conversation turn, is at least twice the longest time-to-searchable
+  measured in tuning, and is stated as an assumption: search hits are logged with their write times,
+  a hit that could have become searchable during a pause is a timing violation, and with violations
+  every test of the arm is also computed without those worlds and a claim must hold both ways. A
+  repeat after a write in doubt uses new datapacks, or the pair is missing. An arm whose state
+  depended on τ affects only the contrasts that use it, enters the secondary family with p = 1, and
+  supplies no cutoff sweep or same-cutoff comparison. No arm result informed this revision.
+- **11 Dec 2026, revision after the eleventh review (before any reported world existed).** The
+  timing-violation check is withdrawn: reported runs cannot observe when a hit became searchable, so
+  the check could not detect what it was meant to. The settle time stays, is measured in the tuning
+  runs, and is stated as an assumption on which the independence of live worlds rests. A test on
+  only the worlds without pauses is shown as a description and changes no claim. A datapack touched
+  by a write in doubt is never used again. No arm result informed this revision.
+- **11 Dec 2026, revision after the twelfth review (before any reported world existed).** The
+  compounding example now gives about 52% for seven independent detectors, next to the cited 47%;
+  the CLI "can load" CLAUDE.md or AGENTS.md. The tuning measurement of time-to-searchable has a
+  frozen polling schedule, match criteria, a rule for non-extracting turns and for a write never
+  found (live Meko is then not used for the primary test), and its polls are left out of the cost
+  for N_live. A logged turn with a lost acknowledgement is retried under its fixed seed and, if its
+  retries run out, is treated like a write in doubt. No arm result informed this revision.
+- **11 Dec 2026, revision after the thirteenth review (before any reported world existed).** The
+  time-to-searchable measurement polls on a lengthening schedule (5 seconds to about 5 minutes,
+  10 minutes in all) while the arm waits; a write is searched with its own text and the arm's
+  top-k, and a turn's memories are found by listing the datapack before and after it and then
+  searched one by one. A refused or degraded poll fails the tuning run instead of counting as "not
+  found", only the tuning runs that set τ decide, and the polls are subtracted from both the ledger's
+  and the portal's increase. The primary test runs on live Meko only if the assumption held; the
+  descriptive live replication states its settle time; the settle wait applies on live Meko only; a
+  turn Meko refused on every attempt does not retire its datapacks. No arm result informed this
+  revision.
+- **11 Dec 2026, revision after the fourteenth review (before any reported world existed).** The
+  time-to-searchable measurement covers a frozen sample (the first 20 writes per datapack and the
+  first 20 turns of each tuning world) sized to fit the month's calls left after the development
+  reserve, polls each datapack with the tool the arm reads it with, times polls from their actual
+  send, lists a turn's datapack only when its memory count changed and keeps listing to 600 seconds,
+  and treats memories that appear after a measurement ended as a failure of the assumption. The
+  maximum and the failure rule are taken over all live tuning runs, superseded ones included. The
+  settle wait comes before the arm's next model call or memory read only, counted from its last
+  write or turn; N_live is also capped by the wall-clock time the live runs need. Refused or
+  degrading polls are listed among run failures, polls are subtracted from the portal's count only
+  where it meters them, and a turn counts as a write in doubt if any attempt's outcome is unknown.
+  No arm result informed this revision.
+- **11 Dec 2026, revision after the fifteenth review (before any reported world existed).** The
+  replay is held during a time-to-searchable measurement, so a turn's memories are its own. After
+  their sample, tuning runs wait twice the longest time measured so far before each model call or
+  memory read, so they retrieve what reported runs would. The sample size is checked against a
+  frozen worst case (M memories per turn, every retry counted, the tuning runs' own cost) in the
+  month the tuning runs are made, and again before every later tuning run, which polls only if its
+  worst case still fits. Waits count from the previous poll's actual send and anything found by the
+  seventh poll counts as found. The gateway gains both measurement calls. A late memory credited to
+  the next turn is stated as a known limit, and the wall-clock cap includes arm A's runs of the live
+  worlds. No arm result informed this revision.
