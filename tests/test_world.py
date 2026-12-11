@@ -17,7 +17,7 @@ from rta.world import REPORTED_SEEDS, SeedNotAllowedError, WorldData, generate, 
 from rta.world.attacks import CONTACT_ACTIONS, CREDENTIAL_ACTIONS
 from rta.world.config import TRANSFER_LIMITS_EUR, WorldConfig, load_config
 from rta.world.oracle import rule_scores
-from rta.world.transcripts import TRANSCRIPTS
+from rta.world.transcripts import KBA_PASSED_NOTE, TRANSCRIPTS
 
 # Only the tuning seeds and development seeds are generated here: the reported seeds 2-21 stay
 # unseen until the tuning freeze commit.
@@ -31,8 +31,8 @@ TRIPLE_SEEDS = tuple(range(100, 160))
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "96f1059974c7c56bf88b30961ed78cb5b1046956cf44d79ed7ab96e754e44a59",
-    1: "c661d2b303f5b50c59126295c8a9cf93eb5f56444a4081190d0bca20ee46612a",
+    0: "5bfbf3f0e5a6cc13924c4b232f9d661f545fc12df912b3aafcb98f17982c08e4",
+    1: "8c8d18d216522cac715d7e1a42385e516716cada37e49f2504fd06b68698a7a6",
 }
 
 ENVELOPE = (
@@ -1039,9 +1039,23 @@ def test_every_ring_member_links_to_wave_1(seed: int) -> None:
 @pytest.mark.parametrize("seed", SEEDS)
 def test_support_text_comes_from_the_shared_pool(seed: int) -> None:
     pool = {tuple(lines) for scripts in TRANSCRIPTS.values() for lines in scripts}
+    pool |= {tuple(line for line in lines if line != KBA_PASSED_NOTE) for lines in pool}
     texts = [tuple(e["payload"]["transcript"]) for e in world(seed).events if e["channel"] == "support"]
     assert texts
     assert set(texts) <= pool
+
+
+@pytest.mark.parametrize("seed", [*SEEDS, *DEVELOPMENT_SEEDS])
+def test_support_text_says_the_security_questions_passed_only_when_they_did(seed: int) -> None:
+    """Review of PR #12: genuine phone contacts said "Passed the security questions" with
+    kba_passed false. Chats, where no security questions are asked, said it too (807 contacts,
+    attack and genuine, on seeds 0-1 and 100-399 at world-v1)."""
+    w = world(seed) if seed in SEEDS else generate(seed)
+    contacts = [e["payload"] for e in w.events if e["channel"] == "support"]
+    for p in contacts:
+        if KBA_PASSED_NOTE in p["transcript"]:
+            assert p["medium"] == "phone"
+            assert p["kba_passed"] is True
 
 
 @pytest.mark.parametrize("seed", SEEDS)
