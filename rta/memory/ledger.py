@@ -8,12 +8,20 @@ attempt Meko may already have accepted. Counters are per calendar month in UTC, 
 optionally per run. An attempt reserved within minutes of midnight at the end of a month counts in
 both months, because the clocks of Meko and of this machine may disagree in either direction.
 
+A reservation (:class:`Reservation`) names the months it counted the attempt in, and the call may
+leave only while they cover the clock: the transport checks this immediately before it sends, so
+a process paused after reserving (a suspended machine, a stalled disk) cannot send the call into
+a month that did not count it.
+
 The file is append-only JSONL. Every read and write happens under one lock, and a record is only
 counted once the whole batch it arrived in has been read and checked. A record that cannot be read
 makes the ledger refuse every metered call until the file is repaired (fail closed). So does a file
 that disappears, shrinks, is replaced or is rewritten below its cursor after this ledger counted
 records from it: its counts are no longer the file's, and records appended after such a change
-could otherwise be skipped or miscounted. A fresh ledger reads a repaired file.
+could otherwise be skipped or miscounted. A fresh ledger reads a repaired file. A file that cannot
+be read or written at all (a missing permission, a full disk, a file where its folder should be)
+refuses calls the same way, with a fixed message: the file system's error names the path, which
+may hold anything, so it is neither the cause nor the context of the refusal.
 
 The ledger sees only the gateway's own calls. The Meko portal and the research spikes use the same
 allowance without passing through it, which is why the monthly caps sit below the allowance.
@@ -34,7 +42,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import MappingProxyType
 
-from rta.memory.errors import BudgetExceeded, LedgerCorrupt
+from rta.memory.errors import BudgetExceeded, LedgerCorrupt, ReservationExpired
 
 # Metered tools and the allowance each one draws on. ``selflearning_verify`` replays a saved
 # search and counts as a context search; ``memory_update`` is counted as an add to be safe.
@@ -127,6 +135,33 @@ class _Unreadable(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class Reservation:
+    """One attempt the ledger counted, and the months it counted it in (one, or both months near
+    midnight at the end of a month).
+
+    The call may leave only while these months cover the clock, that is while every month Meko's
+    clock may show (ours, give or take ``MONTH_END_MARGIN``) is one of them. An attempt reserved at
+    23:45 on the last day of a month counts in that month alone and may leave until 23:50; one
+    reserved at 23:55 counts in both months and may leave until 23:50 at the end of the next one.
+    The transport calls :meth:`confirm` immediately before the call leaves, so a process paused
+    after reserving (a suspended machine, a stalled disk, a slow connection) cannot send it into
+    a month that did not count it."""
+
+    tool: str
+    months: tuple[str, ...]
+    clock: Callable[[], datetime] = field(repr=False, compare=False)
+
+    def covers(self, moment: datetime) -> bool:
+        return set(_months_of(moment)) <= set(self.months)
+
+    def confirm(self) -> None:
+        """Raise :class:`ReservationExpired` (nothing was sent) unless the reservation covers the
+        clock now. The attempt stays counted; a new attempt takes a new reservation."""
+        if not self.covers(self.clock()):
+            raise ReservationExpired(self.tool, "not sent, its quota reservation no longer covers the month")
+
+
 @dataclass
 class QuotaLedger:
     """Counts metered attempts in a JSONL file and refuses calls past the caps.
@@ -161,12 +196,10 @@ class QuotaLedger:
 
     def used(self, bucket: str) -> int:
         """Attempts in the current month. Raises :class:`LedgerCorrupt` if the file is unreadable."""
-        with self._locked(bucket):
-            return self._month[(_month_of(self.clock()), bucket)]
+        return self._locked(bucket, lambda: self._month[(_month_of(self.clock()), bucket)])
 
     def used_in_run(self, bucket: str) -> int:
-        with self._locked(bucket):
-            return self._run[(self.run_id, bucket)] if self.run_id else 0
+        return self._locked(bucket, lambda: self._run[(self.run_id, bucket)] if self.run_id else 0)
 
     def check(self, tool: str) -> None:
         """Raise :class:`BudgetExceeded` if :meth:`reserve` would refuse ``tool`` now (a cap
@@ -175,24 +208,15 @@ class QuotaLedger:
         bucket = self.bucket_for(tool)
         if bucket is None:
             return
-        with self._locked(bucket):
-            self._refuse(bucket, _months_of(self.clock()))
+        self._locked(bucket, lambda: self._refuse(bucket, _months_of(self.clock())))
 
-    def reserve(self, tool: str) -> None:
-        """Record an attempt of ``tool``, or raise :class:`BudgetExceeded` without recording it."""
+    def reserve(self, tool: str) -> Reservation | None:
+        """Record an attempt of ``tool`` and return its :class:`Reservation` (``None`` for a tool
+        that is not metered), or raise :class:`BudgetExceeded` without recording it."""
         bucket = self.bucket_for(tool)
         if bucket is None:
-            return
-        with self._locked(bucket):
-            now = self.clock()  # one sample for the checks and the record
-            months = _months_of(now)
-            self._refuse(bucket, months)
-            record: dict[str, object] = {"ts": _stamp(now), "tool": tool, "bucket": bucket}
-            if len(months) > 1:
-                record["also"] = months[1]
-            if self.run_id:
-                record["run"] = self.run_id
-            self._append(record, bucket)
+            return None
+        return self._locked(bucket, lambda: self._reserve(tool, bucket))
 
     def mark_exhausted(self, tool: str) -> None:
         """Meko said this tool's allowance is used up: every ledger on the file refuses the bucket
@@ -200,12 +224,29 @@ class QuotaLedger:
         bucket = self.bucket_for(tool)
         if bucket is None:
             return
-        with self._locked(bucket):
+
+        def mark() -> None:
             now = self.clock()
             if (_month_of(now), bucket) not in self._exhausted:
-                self._append({"ts": _stamp(now), "bucket": bucket, "exhausted": True}, bucket)
+                self._append({"ts": _stamp(now), "bucket": bucket, "exhausted": True})
+
+        self._locked(bucket, mark)
 
     # ----- internals ---------------------------------------------------------------------------
+
+    def _reserve(self, tool: str, bucket: str) -> Reservation:
+        now = self.clock()  # one sample for the checks and the record
+        months = _months_of(now)
+        self._refuse(bucket, months)
+        record: dict[str, object] = {"ts": _stamp(now), "tool": tool, "bucket": bucket}
+        if len(months) > 1:
+            record["also"] = months[1]
+        if self.run_id:
+            record["run"] = self.run_id
+        self._append(record)
+        # The months it counted in, not the time it was taken: writing and syncing the record
+        # may take a while, and the transport checks the clock again just before it sends.
+        return Reservation(tool, tuple(months), self.clock)
 
     def _refuse(self, bucket: str, months: list[str]) -> None:
         """Raise :class:`BudgetExceeded` if another attempt in ``months`` is over a cap. Called
@@ -220,26 +261,28 @@ class QuotaLedger:
         if run_cap is not None and self.run_id and self._run[(self.run_id, bucket)] >= run_cap:
             raise BudgetExceeded(bucket, "run", run_cap)
 
-    @contextmanager
-    def _locked(self, bucket: str) -> Iterator[None]:
-        with self._guard, file_lock(self.lock_path):
-            heal_torn_tail(self.path)
-            try:
+    def _locked[T](self, bucket: str, action: Callable[[], T]) -> T:
+        """``action`` under the lock, once the records others appended are counted. A record that
+        cannot be read, or a file that cannot be read or written, raises :class:`LedgerCorrupt`
+        (so the gateway degrades). It is raised after the except block, so neither the file
+        system's error, which names the path, nor a decoding error, which quotes the records, is
+        its cause or its context."""
+        try:
+            with self._guard, file_lock(self.lock_path):
+                heal_torn_tail(self.path)
                 self._catch_up()
-            except _Unreadable:
-                raise LedgerCorrupt(bucket) from None
-            yield
+                return action()
+        except (OSError, _Unreadable):
+            pass
+        raise LedgerCorrupt(bucket)
 
-    def _append(self, record: dict[str, object], bucket: str) -> None:
+    def _append(self, record: dict[str, object]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("ab") as handle:
             handle.write((json.dumps(record) + "\n").encode())
             handle.flush()
             os.fsync(handle.fileno())  # on disk before the call is sent
-        try:
-            self._catch_up()
-        except _Unreadable:  # pragma: no cover - the line was just written by this ledger
-            raise LedgerCorrupt(bucket) from None
+        self._catch_up()
 
     def _catch_up(self) -> None:
         """Count the records appended since the last read (by this ledger or any other). The

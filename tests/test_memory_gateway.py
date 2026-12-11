@@ -594,10 +594,10 @@ def test_replay_matches_identical_calls_by_invocation_order(tmp_path: Path) -> N
     release = asyncio.Event()
 
     class Slow(Metered):
-        async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+        async def call(self, tool: str, args: Mapping[str, Any], **kwargs: Any) -> Any:
             if tool == "memory_search":
                 await release.wait()
-            return await super().call(tool, args)
+            return await super().call(tool, args, **kwargs)
 
     async def both(gw: MemoryGateway) -> list[bool]:
         first = asyncio.create_task(gw.recall_behavior("x"))
@@ -1211,10 +1211,12 @@ def test_marker_expressions_never_select_live_tests() -> None:
 # ----- review 3 of PR #14 ------------------------------------------------------------------------
 
 
-def sdk_transport(serve: Any) -> tuple[McpTransport, list[str]]:
+def sdk_transport(serve: Any, after_close: Any = None) -> tuple[McpTransport, list[str]]:
     """A live transport whose session is the MCP SDK's own ``ClientSession``, talking over memory
     streams to a scripted server: ``serve`` turns each request after ``initialize`` into the
-    messages the server sends back. Also returns the methods the server received."""
+    messages the server sends back. Also returns the methods the server received. When given,
+    ``after_close`` is awaited once the ``ClientSession`` has closed, before the rest of the
+    teardown."""
     import anyio
     from mcp import ClientSession, types
     from mcp.shared.memory import create_client_server_memory_streams
@@ -1254,6 +1256,8 @@ def sdk_transport(serve: Any) -> tuple[McpTransport, list[str]]:
                     transport._session = session
                     ready.set()
                     await closing.wait()
+                if after_close is not None:
+                    await after_close()
                 group.cancel_scope.cancel()
         finally:
             transport._session = None
@@ -1441,11 +1445,11 @@ class _Gated(Metered):
 
     gate: asyncio.Event | None = None
 
-    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+    async def call(self, tool: str, args: Mapping[str, Any], **kwargs: Any) -> Any:
         if tool == "memory_add" and self.gate is not None:
             gate, self.gate = self.gate, None
             await gate.wait()
-        return await super().call(tool, args)
+        return await super().call(tool, args, **kwargs)
 
 
 def test_agents_of_one_recorded_run_send_a_key_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1543,10 +1547,10 @@ def test_a_reservation_is_on_disk_before_the_call_is_sent(
     monkeypatch.setattr(os, "fsync", fsync)
 
     class Checked(Metered):
-        async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+        async def call(self, tool: str, args: Mapping[str, Any], **kwargs: Any) -> Any:
             if tool == "memory_search":
                 assert synced, "sent before the reservation was synced"
-            return await super().call(tool, args)
+            return await super().call(tool, args, **kwargs)
 
     ledger = QuotaLedger(tmp_path / "l.jsonl")
     gw = gateway(Checked(), ledger=ledger, throttle=TokenBucket(per_minute=6000, burst=100))
@@ -1928,3 +1932,336 @@ def test_a_recorder_with_other_datapacks_is_refused(tmp_path: Path) -> None:
     # A recorder of the run with the same datapacks is still welcome.
     open_gateway(_record_settings(tmp_path), agent_id="arm-b", run_id="r1")
     assert manifest.read_bytes() == published
+
+
+# ----- review 2 of the deferred follow-ups -------------------------------------------------------
+
+
+def _stall_after_sync(monkeypatch: pytest.MonkeyPatch, now: list[datetime], until: datetime) -> list[bool]:
+    """Once armed, the next fsync stalls the process (a suspended machine, a stalled disk): the
+    clock jumps to ``until``. Returns the arming switch."""
+    import os
+
+    armed = [False]
+    real_fsync = os.fsync
+
+    def fsync(fd: int) -> None:
+        real_fsync(fd)
+        if armed[0]:
+            armed[0] = False
+            now[0] = until
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    return armed
+
+
+def test_a_call_stalled_after_its_reservation_is_not_sent_into_the_next_month(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The search is reserved at 23:45 on the last day of December, outside the month-end margin,
+    # so it counts in December only. The process then stalls while the record is synced, until
+    # 00:15 on 1 January. Sent then, it would be a January search that January's count does not
+    # hold, and another gateway would still get January's only search: two sent in January,
+    # against a cap of one.
+    now = [datetime(2026, 12, 31, 23, 45, tzinfo=UTC)]
+    sent: list[tuple[str, str]] = []
+
+    async def own(self: McpTransport, ready: asyncio.Event, closing: asyncio.Event, failure: list) -> None:
+        self._session = _ClockedSession(now, sent)
+        ready.set()
+        try:
+            await closing.wait()
+        finally:
+            self._session = None
+
+    monkeypatch.setattr(McpTransport, "_own_session", own)
+    stall = _stall_after_sync(monkeypatch, now, datetime(2027, 1, 1, 0, 15, tzinfo=UTC))
+    transport = McpTransport("https://meko.example/mcp", "mko_tkn_secret", "arm-c")
+    path = tmp_path / "ledger.jsonl"
+    fast = TokenBucket(per_minute=6000, burst=100)
+
+    def ledger() -> QuotaLedger:
+        return QuotaLedger(path, monthly_caps={"memory_search": 1}, clock=lambda: now[0])
+
+    async def scenario() -> list[Any]:
+        stalled = gateway(transport, ledger=ledger(), throttle=fast)
+        other = MemoryGateway(
+            transport, PACKS, agent_id="arm-b", run_id="seed-0", ledger=ledger(), throttle=fast
+        )
+        outcomes: list[Any] = []
+        stall[0] = True
+        try:
+            outcomes.append(await stalled.recall_behavior("x"))
+        except ConnectFailed as error:
+            outcomes.append(type(error).__name__)
+        outcomes.append(await other.recall_behavior("x"))  # January's only search
+        outcomes.append(await other.recall_behavior("x"))  # January's cap is reached
+        await transport.aclose()
+        return outcomes
+
+    outcomes = run(scenario())
+    searches = [month for tool, month in sent if tool == "memory_search"]
+    assert searches.count("2027-01") <= 1  # never more than January's cap
+    assert searches == ["2027-01"]
+    assert outcomes[0] == "ReservationExpired"  # not sent: its reservation covered December only
+    assert outcomes[1] == Recall()
+    assert outcomes[2].degraded
+    # The attempt never sent still counts in December (the ledger may overcount, never undercount).
+    for day in (datetime(2026, 12, 30, tzinfo=UTC), datetime(2027, 1, 2, tzinfo=UTC)):
+        assert QuotaLedger(path, clock=lambda day=day: day).used("memory_search") == 1
+
+
+def test_a_write_whose_reservation_expired_is_released_not_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [datetime(2026, 12, 31, 23, 45, tzinfo=UTC)]
+    stall = _stall_after_sync(monkeypatch, now, datetime(2027, 1, 1, 0, 15, tzinfo=UTC))
+    fake = Metered()
+    ledger = QuotaLedger(tmp_path / "ledger.jsonl", clock=lambda: now[0])
+    gw = gateway(fake, ledger=ledger, throttle=TokenBucket(per_minute=6000, burst=100))
+
+    async def scenario() -> tuple[BaseException, list[tuple[str, str]], str | None]:
+        stall[0] = True
+        with pytest.raises(ConnectFailed) as refused:
+            await gw.write_signal("k", "x")
+        unresolved = gw.unresolved_writes()
+        return refused.value, unresolved, await gw.write_signal("k", "x")  # a new reservation
+
+    error, unresolved, again = run(scenario())
+    assert type(error).__name__ == "ReservationExpired"
+    assert unresolved == []  # never sent, so not in doubt
+    assert again is not None
+    assert sum(tool == "memory_add" for tool, _ in fake.calls) == 1  # only the second attempt left
+    # Both attempts count: the one never sent in December, the new one in January.
+    for day in (datetime(2026, 12, 30, tzinfo=UTC), datetime(2027, 1, 2, tzinfo=UTC)):
+        assert QuotaLedger(ledger.path, clock=lambda day=day: day).used("memory_add") == 1
+    assert gw.degraded is None
+
+
+def test_a_reservation_covers_only_the_months_it_counted_in(tmp_path: Path) -> None:
+    from rta.memory.errors import ReservationExpired
+
+    def reserved(at: datetime) -> Any:
+        ledger = QuotaLedger(tmp_path / f"{at:%d%H%M}.jsonl", clock=lambda: at)
+        return ledger.reserve("memory_search")
+
+    def at(*parts: int) -> datetime:
+        return datetime(*parts, tzinfo=UTC)
+
+    late = reserved(at(2026, 12, 31, 23, 45))  # December only
+    assert late.months == ("2026-12",)
+    assert late.covers(at(2026, 12, 31, 23, 49, 59))
+    assert not late.covers(at(2026, 12, 31, 23, 50))  # Meko's clock may already say January
+    assert not late.covers(at(2027, 1, 1, 0, 15))
+    near = reserved(at(2026, 12, 31, 23, 55))  # both months
+    assert set(near.months) == {"2026-12", "2027-01"}
+    assert near.covers(at(2027, 1, 1, 0, 15))
+    assert near.covers(at(2027, 1, 31, 23, 49))
+    assert not near.covers(at(2027, 1, 31, 23, 50))
+    early = reserved(at(2027, 1, 1, 0, 5))  # both months, from the other side of midnight
+    assert set(early.months) == {"2026-12", "2027-01"}
+    assert early.covers(at(2026, 12, 31, 23, 59))  # a clock set back a little
+    assert QuotaLedger(tmp_path / "u.jsonl").reserve("conversation_create") is None  # not metered
+    # A transport refuses to send an expired call, and records nothing.
+    fake = Metered()
+    args = {"query": "x", "datapack_id": str(PACKS.signals)}
+    expired = QuotaLedger(tmp_path / "e.jsonl", clock=lambda: at(2026, 12, 31, 23, 45)).reserve(
+        "memory_search"
+    )
+    stale = type(expired)(expired.tool, expired.months, lambda: at(2027, 1, 1, 0, 15))
+    with pytest.raises(ReservationExpired):
+        run(fake.call("memory_search", args, reservation=stale))
+    assert fake.calls == []
+
+
+LEAKS = ("@", "corp.example", "owner")
+
+
+def _assert_withheld(error: BaseException, *leaks: str) -> None:
+    """``error`` carries no path: no cause or context, no file names, none of ``leaks``."""
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert getattr(error, "filename", None) is None
+    assert getattr(error, "filename2", None) is None
+    text = f"{error} {error.args!r}"
+    for leak in leaks:
+        assert leak not in text, (leak, text)
+
+
+@pytest.mark.parametrize("blocked", ["ledger is a folder", "its folder is a file", "unreadable record"])
+def test_a_ledger_that_cannot_be_used_degrades_without_naming_its_path(tmp_path: Path, blocked: str) -> None:
+    owner = tmp_path / "owner@corp.example"
+    if blocked == "ledger is a folder":
+        owner.mkdir()
+        path = owner
+    elif blocked == "its folder is a file":
+        owner.write_text("")
+        path = owner / "meko-ledger.jsonl"
+    else:  # the decoding error would quote the record, run id and all
+        path = tmp_path / "meko-ledger.jsonl"
+        path.write_text('{"ts": "2026-12-01T00:00:00Z", "run": "owner@corp.example", \n', encoding="utf-8")
+    ledger = QuotaLedger(path, run_id="r-owner@corp.example")
+    refusals = (
+        lambda: ledger.check("memory_search"),
+        lambda: ledger.reserve("memory_search"),
+        lambda: ledger.used("memory_search"),
+        lambda: ledger.mark_exhausted("memory_search"),
+    )
+    for refuse in refusals:
+        with pytest.raises(LedgerCorrupt) as refused:
+            refuse()
+        _assert_withheld(refused.value, *LEAKS, str(tmp_path))
+    fake = Metered()
+    gw = gateway(fake, ledger=ledger, throttle=TokenBucket(per_minute=6000, burst=100))
+    assert run(gw.recall_behavior("x")).degraded  # degraded, not an error naming the path
+    assert gw.degraded is not None
+    assert gw.degraded.startswith("ledger:")
+    assert not any(leak in gw.degraded for leak in LEAKS)
+    assert not any(tool == "memory_search" for tool, _ in fake.calls)
+
+
+@pytest.mark.parametrize("blocked", ["its folder is a file", "unreadable line"])
+def test_a_write_index_that_cannot_be_used_is_refused_without_its_path(tmp_path: Path, blocked: str) -> None:
+    if blocked == "its folder is a file":
+        owner = tmp_path / "owner@corp.example"
+        owner.write_text("")
+        path = owner / "meko-writes.jsonl"
+    else:  # the decoding error would quote the line, run id and key included
+        path = tmp_path / "meko-writes.jsonl"
+        path.write_text('{"datapack_id": "p", "key": "r-owner@corp.example/k", "state": \n', encoding="utf-8")
+    with pytest.raises(OSError, match="write index") as refused:
+        WriteIndex(path)
+    from rta.memory import StorageFailed
+
+    assert isinstance(refused.value, StorageFailed)
+    _assert_withheld(refused.value, *LEAKS, str(tmp_path))
+
+
+@pytest.mark.parametrize(
+    "blocked",
+    ["record: run folder is a file", "replay: cassette is a folder", "live: ledger folder is a file"],
+)
+def test_opening_a_gateway_on_unusable_files_never_names_the_path(tmp_path: Path, blocked: str) -> None:
+    run_id, agent_id = "r-owner@corp.example", "owner@corp.example"
+    folder = tmp_path / "cassettes" / run_id
+    if blocked.startswith("record"):
+        folder.parent.mkdir(parents=True)
+        folder.write_text("")  # a regular file where the run's recordings belong
+        config = _record_settings(tmp_path)
+    elif blocked.startswith("replay"):
+        folder.mkdir(parents=True)
+        (folder / "manifest.json").write_text(
+            json.dumps({"signals": str(PACKS.signals), "patterns": str(PACKS.patterns)}), encoding="utf-8"
+        )
+        (folder / f"{agent_id}.jsonl").mkdir()  # a folder where the agent's cassette belongs
+        config = settings(tmp_path, MekoMode.REPLAY)
+    else:
+        owner = tmp_path / "owner@corp.example"
+        owner.write_text("")  # a regular file where the ledger's folder belongs
+        config = settings(
+            tmp_path,
+            MekoMode.LIVE,
+            MEKO_API_KEY=KEY,
+            RTA_DATAPACK_SIGNALS=PACKS.signals,
+            RTA_DATAPACK_PATTERNS=PACKS.patterns,
+            RTA_LEDGER_FILE=owner / "meko-ledger.jsonl",
+        )
+    with pytest.raises(OSError, match=r"could not|cannot") as refused:
+        open_gateway(config, agent_id=agent_id, run_id=run_id)
+    _assert_withheld(refused.value, *LEAKS, str(tmp_path), "cassettes")
+
+
+def test_a_cassette_that_cannot_be_written_never_names_its_path(tmp_path: Path) -> None:
+    path = tmp_path / "r-owner@corp.example" / "owner@corp.example.jsonl"
+    tape = Cassette(path)
+    path.mkdir(parents=True)  # the cassette cannot be appended to any more
+    with pytest.raises(OSError, match="cassette could not be written") as refused:
+        run(gateway(RecordingTransport(FakeMeko(), tape)).recall_behavior("x"))
+    _assert_withheld(refused.value, *LEAKS, str(tmp_path))
+
+
+@pytest.mark.parametrize("caller", ["holding the session", "new"])
+def test_a_session_that_began_closing_is_never_used(tmp_path: Path, caller: str) -> None:
+    # Two gateways share a transport. One closes it, and the teardown is paused after the SDK
+    # session has closed. A write through the other gateway must not reach that session: the SDK
+    # would refuse it before the server saw it, and it would look like a failure in transit,
+    # a write left pending forever. A caller holding the session gets ConnectFailed (not sent, so
+    # the write is released); a new caller waits for the teardown and opens another session.
+    adds: list[str] = []
+
+    def serve(request: Any) -> list[Any]:
+        name = request.params["name"] if request.method == "tools/call" else None
+        if name == "memory_add":
+            adds.append(request.params["arguments"]["text"])
+            return [tool_answer(request, {"results": [{"id": f"m{len(adds)}"}]})]
+        if name == "conversation_create":
+            return [tool_answer(request, {"id": "c" * 32})]
+        return [tool_answer(request, {"results": []})]
+
+    closed, resume = asyncio.Event(), asyncio.Event()
+
+    async def after_close() -> None:
+        closed.set()
+        await resume.wait()
+
+    transport, received = sdk_transport(serve, after_close)
+    ledger = QuotaLedger(tmp_path / "ledger.jsonl")
+    held, release = asyncio.Event(), asyncio.Event()
+    hold, ticks = [False], [0.0]
+
+    async def throttled(seconds: float) -> None:
+        if hold[0]:
+            hold[0] = False
+            held.set()
+            await release.wait()
+        ticks[0] += seconds
+
+    async def scenario() -> tuple[Any, list[tuple[str, str]], list[str], Any]:
+        closer = gateway(transport, ledger=ledger, throttle=TokenBucket(per_minute=6000, burst=100))
+        other = MemoryGateway(
+            transport,
+            PACKS,
+            agent_id="arm-b",
+            run_id="seed-0",
+            ledger=ledger,
+            throttle=TokenBucket(per_minute=60, burst=1, clock=lambda: ticks[0], sleep=throttled),
+            writes=WriteIndex(tmp_path / "writes.jsonl"),
+        )
+        await closer.recall_behavior("x")  # opens the shared session
+        await other.recall_behavior("x")  # the other gateway knows its conversation
+        writing: asyncio.Task[Any] | None = None
+        if caller == "holding the session":
+            hold[0] = True
+            writing = asyncio.create_task(other.write_signal("k", "x"))
+            await asyncio.wait_for(held.wait(), 10)  # it has the session and waits for the throttle
+        closing = asyncio.create_task(closer.aclose())
+        await asyncio.wait_for(closed.wait(), 10)  # the SDK session closed; the teardown is paused
+        if writing is None:
+            writing = asyncio.create_task(other.write_signal("k", "x"))
+        else:
+            release.set()
+        for _ in range(50):  # let the write go as far as it can while the teardown is paused
+            await asyncio.sleep(0)
+        sent_while_closing = list(adds)
+        resume.set()
+        await asyncio.wait_for(closing, 10)
+        try:
+            outcome: Any = await asyncio.wait_for(writing, 10)
+        except MekoError as error:
+            outcome = error
+        unresolved = other.unresolved_writes()
+        again = await other.write_signal("k", "x")
+        await transport.aclose()
+        return outcome, unresolved, sent_while_closing, again
+
+    outcome, unresolved, sent_while_closing, again = run(scenario())
+    assert sent_while_closing == []
+    assert unresolved == []  # never left in doubt
+    if caller == "new":
+        assert outcome == "m1"  # sent on a new session, opened once the old one was torn down
+        assert again == "m1"
+    else:
+        assert isinstance(outcome, ConnectFailed)  # not sent: its session had begun closing
+        assert again == "m1"  # released, so the next write sends it
+    assert adds == ["x"]
+    assert received.count("initialize") == 2

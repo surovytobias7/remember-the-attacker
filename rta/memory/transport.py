@@ -27,7 +27,9 @@ from rta.memory.errors import (
     TransportFailed,
     classify,
     error_code,
+    guarded_io,
 )
+from rta.memory.ledger import Reservation
 from rta.memory.scrub import scrub
 
 # The tools the project may call. All of them act on a datapack, and without ``datapack_id`` Meko
@@ -60,9 +62,17 @@ WRITE_CLAIM = "rta.write_claim"
 
 
 class Connection(Protocol):
-    """Sends calls over one open connection, or raises without sending."""
+    """Sends calls over one open connection, or raises without sending.
 
-    async def call(self, tool: str, args: Mapping[str, Any]) -> Any: ...
+    A metered call comes with its quota ``reservation``: the connection calls
+    :meth:`~rta.memory.ledger.Reservation.confirm` immediately before the call leaves, with
+    nothing that can suspend in between, and sends nothing if it raises. The gateway passes
+    ``reservation`` only when there is one, so a transport that spends no quota need not take
+    it."""
+
+    async def call(
+        self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
+    ) -> Any: ...
 
 
 class Transport(Protocol):
@@ -70,13 +80,26 @@ class Transport(Protocol):
     connection (or raises :class:`~rta.memory.errors.ConnectFailed`) before a call is throttled,
     metered and sent. A call through the returned connection is sent over that connection or not
     at all: it never opens another one, so nothing slow comes between the gateway's reservation
-    and the send. If the connection has closed by then, it raises ``ConnectFailed``."""
+    and the send. If the connection has closed or begun closing by then, it raises
+    ``ConnectFailed``. A transport that spends quota takes ``reservation`` as a
+    :class:`Connection` does."""
 
     spends_quota: bool
 
-    async def call(self, tool: str, args: Mapping[str, Any]) -> Any: ...
+    async def call(
+        self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
+    ) -> Any: ...
 
     async def aclose(self) -> None: ...
+
+
+async def send(
+    connection: Connection, tool: str, args: Mapping[str, Any], reservation: Reservation | None
+) -> Any:
+    """``connection.call``, with ``reservation`` when there is one (see :class:`Connection`)."""
+    if reservation is None:
+        return await connection.call(tool, args)
+    return await connection.call(tool, args, reservation=reservation)
 
 
 def require_datapack(tool: str, args: Mapping[str, Any]) -> None:
@@ -123,7 +146,12 @@ class McpTransport:
     one background task from opening to closing (AnyIO requires the task that enters the
     transport's contexts to exit them); calls from any task go through that session. Opening is
     one shared task too, so a caller cancelled while the session opens does not start a second
-    one, and :meth:`aclose` waits for an opening in progress before closing it."""
+    one, and :meth:`aclose` waits for an opening in progress before closing it.
+
+    A session is retired the moment its closing begins, before the SDK tears anything down: a
+    call on it from then on raises :class:`ConnectFailed` (not sent) instead of reaching an SDK
+    session that may already refuse it, which would look like a failure in transit. A caller
+    that needs a session meanwhile waits until the old one is torn down, then opens another."""
 
     spends_quota = True
 
@@ -148,14 +176,25 @@ class McpTransport:
         await asyncio.shield(self._opening)
 
     async def _start(self) -> None:
+        previous, previous_closing = self._owner, self._closing
+        if previous is not None:
+            # The previous session is closing (it was retired, so no call uses it): its contexts
+            # are torn down before another session is opened. ``wait`` neither raises the owner's
+            # error nor passes a cancellation of this task on to the teardown.
+            if previous_closing is not None:
+                previous_closing.set()
+            await asyncio.wait([previous])
+            if self._owner is previous:
+                self._owner = None
         ready, closing = asyncio.Event(), asyncio.Event()
         failure: list[BaseException] = []
         self._closing = closing
-        self._owner = asyncio.create_task(self._own_session(ready, closing, failure))
+        owner = self._owner = asyncio.create_task(self._own_session(ready, closing, failure))
         await ready.wait()
         if failure or self._session is None:
-            await self._owner
-            self._owner = None
+            await owner
+            if self._owner is owner:
+                self._owner = None
             name = type(failure[0]).__name__ if failure else "closed"
             raise ConnectFailed("connect", f"transport error ({name})") from None
 
@@ -190,6 +229,8 @@ class McpTransport:
                 self._session = session
                 ready.set()
                 await closing.wait()
+                # Retired before the contexts are torn down (aclose has already done so).
+                self._retire(session)
         except Exception as exc:  # reported by type only: the error may quote the request
             failure.append(exc)
         finally:
@@ -208,27 +249,39 @@ class McpTransport:
             raise ConnectFailed("connect", "transport error (closed)")
         return _OpenSession(self, session)
 
-    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+    async def call(
+        self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
+    ) -> Any:
         """A call outside the gateway: opens the session if needed, then sends on it."""
         require_datapack(tool, args)
         connection = await self.connect()
-        return await connection.call(tool, args)
+        return await connection.call(tool, args, reservation=reservation)
 
-    async def _send(self, session: Any, tool: str, args: Mapping[str, Any]) -> Any:
+    async def _send(
+        self, session: Any, tool: str, args: Mapping[str, Any], reservation: Reservation | None
+    ) -> Any:
         require_datapack(tool, args)
         from mcp import types
 
-        if self._session is not session:
-            # The session this call was prepared on has closed (perhaps while the call waited for
-            # the rate limit), and it is never reopened here: a reopening can take long enough to
-            # send the call in another month than its reservation. Nothing was sent.
-            raise ConnectFailed("connect", "transport error (closed)")
-        # No await between the check and the send, so the session cannot close in between.
         # The tools/call request alone, not ``ClientSession.call_tool``: that one may send
         # tools/list after the answer (to validate it against an output schema), and an error
         # there would look like the tool's own (a rate limit, say) although the tool has acted.
         # The answer is checked by ``decode`` instead, so nothing is sent after it.
         request = types.CallToolRequest(params=types.CallToolRequestParams(name=tool, arguments=dict(args)))
+        if self._session is not session:
+            # The session this call was prepared on has closed or begun closing (perhaps while
+            # the call waited for the rate limit), and it is never reopened here: a reopening can
+            # take long enough to send the call in another month than its reservation. Nothing
+            # was sent.
+            raise ConnectFailed("connect", "transport error (closed)")
+        if reservation is not None:
+            # As late as the gateway can check: if the process was paused since the reservation
+            # (a suspended machine, a stalled disk) and its months no longer cover the clock, the
+            # call is not sent (ReservationExpired, a ConnectFailed). What remains is the SDK
+            # handing the request to its HTTP client, which may have to open a connection: well
+            # inside the month-end margin, like the clocks' disagreement.
+            reservation.confirm()
+        # No await between the checks and the send, so neither can change in between.
         failure: MekoError | None = None
         try:
             result = await session.send_request(request, types.CallToolResult)
@@ -246,14 +299,25 @@ class McpTransport:
         is_error = bool(getattr(result, "is_error", False) or getattr(result, "isError", False))
         return decode(tool, text, structured, is_error, secrets=(self._key,))
 
+    def _retire(self, session: Any) -> None:
+        """No call is sent on ``session`` from now on (see the class)."""
+        if self._session is session:
+            self._session = None
+
     async def aclose(self) -> None:
         opening = self._opening
         if opening is not None and not opening.done():
             with contextlib.suppress(Exception):
                 await asyncio.shield(opening)
-        if self._owner is not None and self._closing is not None:
-            self._closing.set()
-            await self._owner
+        owner, closing = self._owner, self._closing
+        if owner is None or closing is None:
+            return
+        # Retired before the owner starts tearing it down (see the class).
+        self._retire(self._session)
+        closing.set()
+        # ``wait``: a cancelled aclose leaves the teardown to finish on its own.
+        await asyncio.wait([owner])
+        if self._owner is owner:
             self._owner = None
 
 
@@ -264,8 +328,10 @@ class _OpenSession:
         self._transport = transport
         self._session = session
 
-    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
-        return await self._transport._send(self._session, tool, args)
+    async def call(
+        self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
+    ) -> Any:
+        return await self._transport._send(self._session, tool, args, reservation)
 
 
 def _retrieve(task: asyncio.Future[None]) -> None:
@@ -387,6 +453,8 @@ def _protocol_error(tool: str, exc: Exception) -> MekoError:
 
 # ----- cassettes ---------------------------------------------------------------------------------
 
+_UNREADABLE = "a cassette could not be read"
+
 
 def cassette_key(tool: str, args: Mapping[str, Any]) -> str:
     """The key of a call: the tool and its arguments in canonical JSON. The datapack is part of
@@ -404,17 +472,21 @@ class Cassette:
     call was not sent because the gateway was degraded or the quota ledger refused it, or Meko's
     quota error degraded the gateway, and each write's idempotency claim (:data:`WRITE_CLAIM`). A
     replay takes every invocation's outcome from here, so overlapping calls get what they got live,
-    even when one of them degraded the gateway while another was still in flight."""
+    even when one of them degraded the gateway while another was still in flight.
+
+    A cassette that cannot be read or written raises
+    :class:`~rta.memory.errors.StorageFailed` with a fixed message: the file system's error names
+    the path, and with it the run and agent ids, which may hold anything."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
         self._answers: dict[tuple[str, int], dict[str, Any]] = {}
         self._issued: dict[str, int] = defaultdict(int)
-        if path.exists():
-            for line in path.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    entry = json.loads(line)
-                    self._answers[(entry["key"], int(entry["ordinal"]))] = entry
+        text = guarded_io(lambda: path.read_text(encoding="utf-8") if path.exists() else "", _UNREADABLE)
+        for line in text.splitlines():
+            if line.strip():
+                entry = json.loads(line)
+                self._answers[(entry["key"], int(entry["ordinal"]))] = entry
 
     def claim(self, tool: str, args: Mapping[str, Any]) -> int:
         """The ordinal of a new invocation of this call."""
@@ -458,10 +530,14 @@ class Cassette:
             entry["sent"] = sent
         else:
             entry["response"] = scrub(response)
+        line = json.dumps(entry, sort_keys=True, ensure_ascii=False) + "\n"
+        guarded_io(lambda: self._write(line), "a cassette could not be written")
+        self._answers[(entry["key"], ordinal)] = entry
+
+    def _write(self, line: str) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8", newline="\n") as handle:
-            handle.write(json.dumps(entry, sort_keys=True, ensure_ascii=False) + "\n")
-        self._answers[(entry["key"], ordinal)] = entry
+            handle.write(line)
 
     def take(self, tool: str, args: Mapping[str, Any], ordinal: int) -> dict[str, Any]:
         entry = self._answers.get((cassette_key(tool, args), ordinal))
@@ -485,8 +561,10 @@ class RecordingTransport:
         connect = getattr(self.inner, "connect", None)
         return self.inner if connect is None else await connect()
 
-    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
-        return await self.inner.call(tool, args)
+    async def call(
+        self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
+    ) -> Any:
+        return await send(self.inner, tool, args, reservation)
 
     async def aclose(self) -> None:
         await self.inner.aclose()

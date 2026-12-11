@@ -8,6 +8,8 @@ from rta.memory.errors import (
     MissingDatapack,
     QuotaExhausted,
     RateLimited,
+    ReservationExpired,
+    StorageFailed,
     TransportFailed,
 )
 from rta.memory.factory import open_gateway
@@ -30,6 +32,8 @@ __all__ = [
     "QuotaLedger",
     "RateLimited",
     "Recall",
+    "ReservationExpired",
+    "StorageFailed",
     "TransportFailed",
     "WriteIndex",
     "open_gateway",

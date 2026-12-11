@@ -11,6 +11,7 @@ from pathlib import Path
 from uuid import UUID
 
 from rta.config import MekoMode, Settings
+from rta.memory.errors import guarded_io
 from rta.memory.fake import FakeMeko
 from rta.memory.gateway import Datapacks, MemoryGateway, WriteIndex
 from rta.memory.ledger import QuotaLedger
@@ -61,6 +62,10 @@ def open_gateway(
     write index next to the ledger, shared by every gateway and process: two agents of one run
     never send the same key. A recording keeps each claim's outcome in the cassette, and its
     replay takes them from there instead of from an index.
+
+    Every error has a fixed message. A file system failure (a missing permission, a file where a
+    folder belongs) raises :class:`~rta.memory.errors.StorageFailed`, without the original error
+    as its cause or context: that one names the path, and with it the run and agent ids.
     """
     mode = settings.meko_mode
     run = run_id or "session"
@@ -71,7 +76,7 @@ def open_gateway(
         return MemoryGateway(fake or FakeMeko(), FAKE_DATAPACKS, agent_id=agent_id, run_id=run_id)
     if mode is MekoMode.REPLAY:
         manifest = folder / MANIFEST
-        if not manifest.is_file():
+        if not guarded_io(manifest.is_file, "the recording of this run could not be read"):
             # Fixed text: the run id and the path are the caller's and may hold anything.
             raise FileNotFoundError("no recording of this run in the cassette directory")
         recorded = _read_manifest(manifest)
@@ -108,25 +113,31 @@ def open_gateway(
     )
 
 
+_SETUP_FAILED = "the recording could not be set up in the cassette directory"
+
+
 def _create_cassette(path: Path) -> None:
     """Create the cassette now, exclusively, so that two recorders of one agent and run can never
     both number their calls from 0 into one file. The file exists from here on, even before the
     first call, so an empty cassette (left by a recorder that stopped before its first call) is
     refused too: it cannot be told apart from one whose recorder is still running."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    exists = False
-    try:
-        path.open("x", encoding="utf-8").close()
-    except FileExistsError:
-        exists = True
-    if exists:
-        # Raised after the except block, so the original error (which names the path, and with
-        # it the caller's run and agent ids) is neither this one's cause nor its context; the
-        # message is fixed for the same reason.
+    if not guarded_io(lambda: _create_exclusively(path), _SETUP_FAILED):
+        # Raised outside any except block, so the original error (which names the path, and
+        # with it the caller's run and agent ids) is neither this one's cause nor its context;
+        # the message is fixed for the same reason.
         raise FileExistsError(
             "this run already has a recording for this agent (an empty one if its recorder "
             "stopped before its first call); use a new run id"
         )
+
+
+def _create_exclusively(path: Path) -> bool:
+    """Create ``path``, or return False if it exists."""
+    try:
+        path.open("x", encoding="utf-8").close()
+    except FileExistsError:
+        return False
+    return True
 
 
 def _publish_manifest(path: Path, datapacks: Datapacks) -> None:
@@ -139,6 +150,16 @@ def _publish_manifest(path: Path, datapacks: Datapacks) -> None:
     run (and the loser of such a race) only checks the published one and is refused if it names
     other datapacks, because the first recording could no longer be replayed. Error messages are
     fixed: the run id, the path and the ids are not repeated."""
+    published = guarded_io(lambda: _publish(path, datapacks), _SETUP_FAILED)
+    if published is None:
+        raise ValueError("the manifest of this run is unreadable; use a new run id")
+    if published != datapacks:
+        raise ValueError("this run was recorded with other datapacks; use a new run id")
+
+
+def _publish(path: Path, datapacks: Datapacks) -> Datapacks | None:
+    """The datapacks of the run's manifest: ``datapacks`` if this call published it, else the
+    published one's (None if it cannot be read)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():
         body = {"signals": str(datapacks.signals), "patterns": str(datapacks.patterns)}
@@ -150,15 +171,11 @@ def _publish_manifest(path: Path, datapacks: Datapacks) -> None:
                 stream.flush()
                 os.fsync(stream.fileno())
             if _move_unless_exists(temp, path):
-                return
+                return datapacks
         finally:
             with contextlib.suppress(OSError):  # a leftover temporary file is harmless
                 temp.unlink(missing_ok=True)
-    published = _read_manifest(path)
-    if published is None:
-        raise ValueError("the manifest of this run is unreadable; use a new run id")
-    if published != datapacks:
-        raise ValueError("this run was recorded with other datapacks; use a new run id")
+    return _read_manifest(path)
 
 
 def _move_unless_exists(source: Path, target: Path) -> bool:

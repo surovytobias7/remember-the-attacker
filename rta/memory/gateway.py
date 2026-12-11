@@ -27,8 +27,7 @@ import hashlib
 import json
 import os
 import threading
-from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, NoReturn
@@ -40,12 +39,13 @@ from rta.memory.errors import (
     MekoError,
     QuotaExhausted,
     RateLimited,
+    StorageFailed,
     rejected,
 )
-from rta.memory.ledger import QuotaLedger, file_lock, heal_torn_tail
+from rta.memory.ledger import QuotaLedger, Reservation, file_lock, heal_torn_tail
 from rta.memory.scrub import scrub
 from rta.memory.throttle import TokenBucket
-from rta.memory.transport import WRITE_CLAIM, Cassette, Transport, rebuild, require_datapack
+from rta.memory.transport import WRITE_CLAIM, Cassette, Transport, rebuild, require_datapack, send
 
 Pack = Literal["signals", "patterns"]
 RETRY_AFTER_SECONDS = 60.0
@@ -102,7 +102,12 @@ class WriteIndex:
     With a ``path`` the index survives restarts (one JSONL line per change) and can be shared by
     any number of gateways, in one process or many: every claim, completion and :meth:`forget`
     takes an exclusive lock on ``<file>.lock``, rereads the file and only then decides, so two
-    gateways can never both claim one key. The lock is the ledger's (also held by the OS)."""
+    gateways can never both claim one key. The lock is the ledger's (also held by the OS).
+
+    A file that cannot be read or written, or holds a line it cannot read, raises
+    :class:`StorageFailed` with a fixed message, neither caused by nor in the context of the
+    original error: that one names the path or quotes the line, and with them run ids and keys,
+    which may hold anything."""
 
     path: Path | None = None
     _ids: dict[tuple[str, str], str] = field(default_factory=dict, init=False)
@@ -110,31 +115,28 @@ class WriteIndex:
     _guard: threading.RLock = field(default_factory=threading.RLock, init=False, repr=False)
 
     def __post_init__(self) -> None:
-        with self._locked():
-            pass
+        self._locked(lambda: None)
 
     @property
     def lock_path(self) -> Path | None:
         return None if self.path is None else self.path.with_name(self.path.name + ".lock")
 
     def get(self, datapack_id: str, key: str) -> str | None:
-        with self._locked():
-            return self._ids.get((datapack_id, key))
+        return self._locked(lambda: self._ids.get((datapack_id, key)))
 
     def is_pending(self, datapack_id: str, key: str) -> bool:
-        with self._locked():
-            return (datapack_id, key) in self._pending
+        return self._locked(lambda: (datapack_id, key) in self._pending)
 
     def unresolved(self) -> list[tuple[str, str]]:
         """Writes whose outcome is unknown: check Meko for their ``rta_key`` before resolving."""
-        with self._locked():
-            return sorted(self._pending)
+        return self._locked(lambda: sorted(self._pending))
 
     def claim(self, datapack_id: str, key: str) -> tuple[Claim, str | None]:
         """Atomically: ``("done", memory id)`` if the key was written, ``("pending", None)`` if a
         write of it is in flight or unresolved, else mark it pending and return ``("claimed",
         None)``: the caller then owns the write."""
-        with self._locked():
+
+        def claim() -> tuple[Claim, str | None]:
             if (datapack_id, key) in self._ids:
                 return "done", self._ids[(datapack_id, key)]
             if (datapack_id, key) in self._pending:
@@ -142,49 +144,57 @@ class WriteIndex:
             self._record({"datapack_id": datapack_id, "key": key, "state": "pending"})
             return "claimed", None
 
+        return self._locked(claim)
+
     def add(self, datapack_id: str, key: str, memory_id: str) -> None:
-        with self._locked():
-            self._record({"datapack_id": datapack_id, "key": key, "state": "done", "memory_id": memory_id})
+        entry = {"datapack_id": datapack_id, "key": key, "state": "done", "memory_id": memory_id}
+        self._locked(lambda: self._record(entry))
 
     def abandon(self, datapack_id: str, key: str) -> None:
         """The write was not sent, or Meko refused it before acting: it may be sent again later."""
-        with self._locked():
-            self._record({"datapack_id": datapack_id, "key": key, "state": "abandoned"})
+        self._locked(lambda: self._record({"datapack_id": datapack_id, "key": key, "state": "abandoned"}))
 
     def forget(self, datapack_id: str) -> None:
         """Drop a datapack's keys, after its memories were cleared between seeds."""
-        with self._locked():
+
+        def forget() -> None:
             self._ids = {k: v for k, v in self._ids.items() if k[0] != datapack_id}
             self._pending = {k for k in self._pending if k[0] != datapack_id}
             if self.path is not None and self.path.exists():
-                kept = [
-                    line
-                    for line in self.path.read_text(encoding="utf-8").splitlines()
-                    if line.strip() and json.loads(line)["datapack_id"] != datapack_id
-                ]
+                kept = [line for line in _lines(self.path) if _entry(line)["datapack_id"] != datapack_id]
                 fresh = self.path.with_name(self.path.name + ".new")
                 fresh.write_text("".join(f"{line}\n" for line in kept), encoding="utf-8", newline="\n")
                 os.replace(fresh, self.path)
 
-    @contextmanager
-    def _locked(self) -> Iterator[None]:
+        self._locked(forget)
+
+    def _locked[T](self, action: Callable[[], T]) -> T:
+        """``action`` under the locks, once the file is reread. Failures to read or write it are
+        raised after the except block (see the class)."""
         with self._guard:
             if self.path is None or self.lock_path is None:
-                yield
-                return
-            with file_lock(self.lock_path):
-                heal_torn_tail(self.path)
-                self._reload()
-                yield
+                return action()
+            path, lock_path = self.path, self.lock_path
+            try:
+                with file_lock(lock_path):
+                    heal_torn_tail(path)
+                    self._reload()
+                    return action()
+            except (OSError, _UnreadableIndex):
+                pass
+        raise StorageFailed("the write index cannot be read or written")
 
     def _reload(self) -> None:
         # The whole file each time: it is small (one line per write), and forget() rewrites it.
         ids: dict[tuple[str, str], str] = {}
         pending: set[tuple[str, str]] = set()
         if self.path is not None and self.path.exists():
-            for line in self.path.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    _apply(json.loads(line), ids, pending)
+            for line in _lines(self.path):
+                entry = _entry(line)
+                try:
+                    _apply(entry, ids, pending)
+                except (LookupError, TypeError, AttributeError):
+                    raise _UnreadableIndex from None
         self._ids, self._pending = ids, pending
 
     def _record(self, entry: dict[str, str]) -> None:
@@ -195,6 +205,28 @@ class WriteIndex:
                 handle.flush()
                 os.fsync(handle.fileno())
         _apply(entry, self._ids, self._pending)
+
+
+class _UnreadableIndex(Exception):
+    pass
+
+
+def _lines(path: Path) -> list[str]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:  # not an OSError; it holds the bytes it could not decode
+        raise _UnreadableIndex from None
+    return [line for line in text.splitlines() if line.strip()]
+
+
+def _entry(line: str) -> dict[str, Any]:
+    try:
+        entry = json.loads(line)
+    except ValueError:  # it quotes the line, keys and all
+        raise _UnreadableIndex from None
+    if not isinstance(entry, dict):
+        raise _UnreadableIndex
+    return entry
 
 
 def _apply(entry: Mapping[str, str], ids: dict[tuple[str, str], str], pending: set[tuple[str, str]]) -> None:
@@ -217,8 +249,8 @@ class _Degraded(Exception):
 class _Attempt:
     """Whether the current attempt of a call left the gateway with its outcome still unknown: set
     when it is sent, cleared when Meko refuses it and the gateway waits to retry, or when the
-    session could not be opened or closed before the call was sent (:class:`ConnectFailed`:
-    nothing was sent)."""
+    session could not be opened or closed before the call was sent, or its reservation expired
+    first (:class:`ConnectFailed`: nothing was sent)."""
 
     in_doubt: bool = False
 
@@ -512,23 +544,27 @@ class MemoryGateway:
                 # Opened before the call is throttled and metered: a session that cannot be
                 # opened costs no quota and leaves nothing in doubt.
                 connection = self.transport if connect is None else await connect()
+                reservation: Reservation | None = None
                 if self.transport.spends_quota:
                     if self.throttle is not None:
                         await self.throttle.acquire()
                     # Another call may have hit the quota while this one waited.
                     self._check_degraded()
                     assert self.ledger is not None  # noqa: S101 - checked in __init__
-                    self.ledger.reserve(tool)  # checks the caps again and records, in one step
+                    # Checks the caps again and records, in one step.
+                    reservation = self.ledger.reserve(tool)
                 attempt.in_doubt = True
                 # Sent on the session opened above or not at all: it is never reopened after
                 # the reservation, so nothing slow (a rate-limit wait, a reconnect) comes between
-                # the reservation and the send, which therefore fall in the same month.
-                return scrub(await connection.call(tool, full))
+                # the reservation and the send. And the connection checks the reservation again
+                # just before the call leaves, in case the process was paused in between.
+                return scrub(await send(connection, tool, full, reservation))
             except ConnectFailed:
-                # Never sent: the session could not be opened, or the one opened for this
-                # attempt closed while it waited. A reservation already made stays counted (the
-                # ledger may overcount, never undercount); a new attempt opens a session again
-                # before it is reserved.
+                # Never sent: the session could not be opened, the one opened for this attempt
+                # closed (or began closing) while it waited, or the reservation no longer covered
+                # the month when the call was about to leave (ReservationExpired). A reservation
+                # already made stays counted (the ledger may overcount, never undercount); a new
+                # attempt opens a session again before it takes a new reservation.
                 attempt.in_doubt = False
                 raise
             except BudgetExceeded as exc:

@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from rta.memory.errors import MekoError, QuotaExhausted
-from rta.memory.ledger import TOOL_BUCKETS
+from rta.memory.ledger import TOOL_BUCKETS, Reservation
 from rta.memory.transport import require_datapack
 
 _WORD = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
@@ -73,7 +73,11 @@ class FakeMeko:
     _used: Counter[str] = field(default_factory=Counter)
     _counter: int = 0
 
-    async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
+    async def call(
+        self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
+    ) -> Any:
+        if reservation is not None:
+            reservation.confirm()  # in memory, a call leaves the moment it is made
         args = dict(args)
         self.calls.append((tool, args))
         require_datapack(tool, args)
