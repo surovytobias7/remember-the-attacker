@@ -1,7 +1,7 @@
 # Evaluation protocol
 
 This document fixes how the headline results are computed **before** they exist. It was written on
-10 Dec 2026 and revised on 10 and 11 Dec 2026 after eleven independent reviews, before the tuning
+10 Dec 2026 and revised on 10 and 11 Dec 2026 after twelve independent reviews, before the tuning
 freeze commit and before any reported world has been generated. The version at the tuning freeze
 commit is binding. Every change between the merge of this version and the tuning freeze commit is
 listed under [Changes](#changes) with its date, its reason and whether any arm result (on tuning or
@@ -103,8 +103,8 @@ Two lessons from step 2 shaped the design:
   call, so the answering model is the one with the most output tokens. A run in which any answer
   came from another model than the pinned one is an infrastructure failure (see
   [Runs and reruns](#runs-and-reruns)).
-- **Isolated CLI configuration.** By default `claude -p` loads the user's and the project's
-  CLAUDE.md and AGENTS.md, auto-memory, settings, hooks and MCP servers, which would add text and
+- **Isolated CLI configuration.** By default `claude -p` can load the user's and the project's
+  CLAUDE.md or AGENTS.md, auto-memory, settings, hooks and MCP servers, which would add text and
   tools outside the frozen prompts. Every model call therefore runs with a dedicated
   `CLAUDE_CONFIG_DIR` that holds only the login, from a working directory outside the repository
   with no CLAUDE.md or AGENTS.md in it or above it, and with no hooks. The model gets no built-in
@@ -136,7 +136,11 @@ Two lessons from step 2 shaped the design:
   returns no memory id, and a retry with the same key would send nothing (see [the
   gateway](meko-gateway.md), rule 4), so a retry could not tell a stored write from a lost one. Such
   a write is a call whose retries ran out: the run fails, and its memory state is never used (see
-  [Runs and reruns](#runs-and-reruns)). Every pending key is logged with the run.
+  [Runs and reruns](#runs-and-reruns)). Every pending key is logged with the run. A logged
+  conversation turn whose acknowledgement is lost is different: the gateway sends it with a fixed
+  seed, for which Meko returns the same message id instead of a second message, so it is retried
+  under the schedule above. If its retries run out, it counts as a write in doubt (Meko may still
+  extract memories from it): the run fails and its datapacks are retired.
 - **Usage-limit pauses.** When the model's usage limit stops a call, the replay pauses and the same
   call is retried after the limit window has reset; every pause is logged with its start, end and
   reason. The resumed run gets the same events and feed items, and the arm's own state is unchanged,
@@ -145,9 +149,18 @@ Two lessons from step 2 shaped the design:
   later: an explicit write, and the memories Meko extracts asynchronously from logged conversation
   turns. So after every memory write and every logged turn the arm waits a fixed settle time before
   its next model or memory call. The settle time is frozen in the tuning freeze commit and is at
-  least twice the longest time-to-searchable measured in the tuning runs for both sources (the
-  tuning runs search for every write and turn until it is found; reported runs do not). On FakeMeko
-  a write is searchable at once.
+  least twice the longest time-to-searchable measured in the tuning runs for both sources (see
+  "Measuring time-to-searchable"; reported runs make no such searches). On FakeMeko a write is
+  searchable at once.
+- **Measuring time-to-searchable.** In the tuning runs on live Meko, after every explicit write the
+  arm searches every 5 seconds, for at most 10 minutes, until a hit carries the write's `rta_key`;
+  after every logged turn it searches the same way until a memory created after the turn appears in
+  the arm's datapack. A turn after which no memory appears within 10 minutes is logged as
+  non-extracting and does not enter the maximum. If any explicit write is not found within 10
+  minutes, the settle-time assumption has failed in tuning: live Meko is not used for the primary
+  test, which runs on FakeMeko, and this is reported. The polling searches are counted in the tuning
+  runs' logged Meko cost but left out of the per-world cost from which N_live is computed, because
+  reported runs make none.
 - **The settle-time assumption.** Meko states no upper bound on time-to-searchable, so on live Meko
   the settle time is an assumption, and reported runs cannot check it: a hit does not show when it
   became searchable. Under the assumption, everything an arm wrote is searchable before a pause can
@@ -224,8 +237,8 @@ step-up, hold or block.
   qualify.
 - **One budget for the whole decision.** The 5% applies to each arm's final decision, not to each
   detector or channel agent. Separate budgets compound: Agentic Commerce Bench illustrates how
-  "seven detectors each fitted to 10% compound to a 47% review rate", a figure that assumes the
-  detectors flag independently; real overlap changes it.
+  "seven detectors each fitted to 10% compound to a 47% review rate". Seven detectors that flagged
+  independently would reach 1 − 0.9^7 ≈ 52%; real overlap changes either figure.
 - The model id, CLI version, isolated CLI configuration, retry schedule, prompts, prefilter,
   step-up rule and every arm's τ per backend are frozen in the tuning freeze commit. They are
   never refitted on reported worlds. Every τ comes from tuning runs of exactly the frozen
@@ -330,7 +343,8 @@ backend of every analysis before any reported world runs:
    live on exactly those worlds, in seed order, and arm A's run of each world comes before arm
    C's. The confirmatory backend and world list are written into the freeze commit and never
    change after it.
-6. If none of these fits, the **primary test runs on FakeMeko over all twenty worlds** and is
+6. If none of these fits, or the settle-time assumption failed in tuning (see "Measuring
+   time-to-searchable"), the **primary test runs on FakeMeko over all twenty worlds** and is
    reported as a test of the memory design, not of Meko. Arm C then also runs live on as many
    worlds as the available budget allows at the same allocation, starting at seed 2, as a
    descriptive replication, with FakeMeko's agreement with live Meko (retrieval hit@3 and
@@ -637,3 +651,10 @@ direction.
   runs, and is stated as an assumption on which the independence of live worlds rests. A test on
   only the worlds without pauses is shown as a description and changes no claim. A datapack touched
   by a write in doubt is never used again. No arm result informed this revision.
+- **11 Dec 2026, revision after the twelfth review (before any reported world existed).** The
+  compounding example now gives about 52% for seven independent detectors, next to the cited 47%;
+  the CLI "can load" CLAUDE.md or AGENTS.md. The tuning measurement of time-to-searchable has a
+  frozen polling schedule, match criteria, a rule for non-extracting turns and for a write never
+  found (live Meko is then not used for the primary test), and its polls are left out of the cost
+  for N_live. A logged turn with a lost acknowledgement is retried under its fixed seed and, if its
+  retries run out, is treated like a write in doubt. No arm result informed this revision.
