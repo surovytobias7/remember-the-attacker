@@ -31,8 +31,8 @@ TRIPLE_SEEDS = tuple(range(100, 160))
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "103c6adc60c9e1bb5a7a91ce43471b244238a453cc6926764cf78e7b6d6ab148",
-    1: "78999f1c4ef62e38e3755e02e02f9b26a032c20689cc27ef51357bea20a71b7e",
+    0: "96f1059974c7c56bf88b30961ed78cb5b1046956cf44d79ed7ab96e754e44a59",
+    1: "c661d2b303f5b50c59126295c8a9cf93eb5f56444a4081190d0bca20ee46612a",
 }
 
 ENVELOPE = (
@@ -1133,12 +1133,15 @@ def test_a_payee_several_accounts_add_can_be_genuine() -> None:
 
 def test_cross_account_joins_have_genuine_counterparts() -> None:
     """Crews reuse a caller number, a phone and mule payees across victims. Each join a detector can
-    make across accounts, in the shape attacks have it, must also match genuine activity on the
-    tuning seeds (shared look-alike episodes), so that a join alone is not attack infrastructure.
-    Every attack shape below occurs too, so the test also checks the joins still describe them."""
+    make across accounts, in the shape attacks have it, must also match genuine activity (shared
+    look-alike episodes), so that a join alone is not attack infrastructure. Pooled over the tuning
+    and development seeds; the device join is split by client (the bank's app or a browser) and by
+    event, and every key an attack matches must have a genuine match too (first review of PR #24:
+    an app device or a second-factor enrolment on a device another account used was attack-only).
+    Every join must still match attacks, so the test also checks the joins still describe them."""
     found: Counter[tuple[str, bool]] = Counter()
-    for seed in SEEDS:
-        w = world(seed)
+    for seed in (*SEEDS, *DEVELOPMENT_SEEDS):
+        w = world(seed) if seed in SEEDS else generate(seed)
         day0_devices = {fp for a in w.accounts for fp in a["known_devices"]}
         day0_payees = {py for a in w.accounts for py in a["payees"]}
         phones = {a["registered_phone_hash"] for a in w.accounts}
@@ -1148,7 +1151,8 @@ def test_cross_account_joins_have_genuine_counterparts() -> None:
         added_at: dict[tuple[str, str], float] = {}
         for event, label in zip(w.events, w.labels, strict=True):
             account, p, attack = event["account_id"], event["payload"], label["is_attack"]
-            if event["event_type"] == "support_contact" and p["caller_number_hash"]:
+            kind = event["event_type"]
+            if kind == "support_contact" and p["caller_number_hash"]:
                 number = p["caller_number_hash"]
                 heard = callers.setdefault(number, set())
                 if (
@@ -1157,30 +1161,37 @@ def test_cross_account_joins_have_genuine_counterparts() -> None:
                     and p["intent"] in ("mfa_reset", "phone_change")
                 ):
                     found[
-                        ("unregistered number already heard about another account, sensitive intent", attack)
+                        (f"unregistered number already heard about another account, {p['intent']}", attack)
                     ] += 1
                 heard.add(account)
             fp = event["device_fp"]
             if fp is not None and fp not in day0_devices:
                 used = devices.setdefault(fp, set())
-                if used - {account} and event["event_type"] in ("login", "new_device_seen", "mfa_enroll"):
-                    found[("device unknown on day 0, already used by another account", attack)] += 1
+                if used - {account} and kind in ("login", "new_device_seen", "mfa_enroll"):
+                    client = "app" if event["ua_family"].startswith("BankApp") else "browser"
+                    found[
+                        (f"{client} device unknown on day 0, already used by another account: {kind}", attack)
+                    ] += 1
                 used.add(account)
-            if event["event_type"] == "payee_add" and p["payee_id"] not in day0_payees:
+            if kind == "payee_add" and p["payee_id"] not in day0_payees:
                 added = payees.setdefault(p["payee_id"], set())
                 if added - {account}:
                     added_at[(account, p["payee_id"])] = _epoch(event["ts"])
                 added.add(account)
-            elif event["event_type"] in ("sepa_transfer", "instant_transfer"):
+            elif kind in ("sepa_transfer", "instant_transfer"):
                 since = added_at.get((account, p["payee_id"]))
                 if since is not None and _epoch(event["ts"]) - since <= 3600 and p["amount_eur"] >= 900:
                     found[
-                        ("900 euros or more within an hour to a new payee another account added", attack)
+                        (
+                            f"900 euros or more within an hour to a new payee another account added: {kind}",
+                            attack,
+                        )
                     ] += 1
-    joins = {name for name, _ in found}
-    assert len(joins) == 3, found
-    for name in joins:
-        assert found[(name, True)] > 0, (name, found)
+    attack_keys = {name for name, attack in found if attack}
+    assert any(k.startswith("unregistered number") for k in attack_keys), found
+    assert any(k.startswith("app device") for k in attack_keys), found
+    assert any(k.startswith("900 euros") for k in attack_keys), found
+    for name in attack_keys:
         assert found[(name, False)] > 0, (name, found)
 
 

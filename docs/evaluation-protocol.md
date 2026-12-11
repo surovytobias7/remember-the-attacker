@@ -29,11 +29,11 @@ The decisions were made in this order, and the later ones were informed by devel
    gate still fails: 9 → 12 on seeds 0-1, where 13 were needed, with seed 1 over the per-seed
    budget, and on the development seeds 58 → 106 of 120 (lift met) with 6 of 20 worlds over it.
    At `world-v1` (see [Changes](#changes)) it fails the same way: 9 → 12 on seeds 0-1 with both
-   seeds over, and 47 → 104 on the development seeds with 7 of 20 worlds over.
+   seeds over, and 50 → 102 on the development seeds (70 needed) with 6 of 20 worlds over.
 3. **This protocol.** The frozen cutoff, wave 2 as the headline, the 1 percentage point
    false-alarm margin, the world as the unit of inference and the 20 reported worlds were chosen
-   after seeing step 2 and the oracle pilot below. No arm existed yet, so no arm result informed
-   them. The cited literature supports the methods in general; it does not show that these
+   after seeing step 2 and the oracle pilot below, at `world-v0` (its numbers are kept under
+   [Changes](#changes), entry "world-v1"). No arm existed yet, so no arm result informed them. The cited literature supports the methods in general; it does not show that these
    project-specific choices were independent of the pilot. Later changes before the freeze, when
    arms exist, are listed under [Changes](#changes) with whether an arm result informed them.
 
@@ -584,17 +584,17 @@ on the development seeds 100-119, with generator `world-v1` (the shared look-ali
 [`docs/world.md`](world.md); see [Changes](#changes) for the `world-v0` numbers). These are not
 reported worlds, and the oracle is not an arm: it is the rules plus exact knowledge of confirmed
 wave-1 infrastructure, and its baseline is the rules alone (as in B0). The cutoff was fitted at
-5% on the tuning worlds as above, which gave τ = 9 with 11 of 268 benign customers flagged
-(4.1%). The oracle flags exactly the benign customers the rules flag, so both arms have the same
+5% on the tuning worlds as above, which gave τ = 9 with 12 of 268 benign customers flagged
+(4.5%). The oracle flags exactly the benign customers the rules flag, so both arms have the same
 achieved rate.
 
 | Worlds | Wave-2 caught early: rules → oracle | Per-world d_s | Sign-flip p | Cells only oracle : only rules | Achieved FP (both) |
 |---|---|---|---|---|---|
-| 100-104 | 6 → 24 of 30 | 4, 3, 2, 4, 5 | 0.0625 | 18 : 0 | 3.9% (no world over 5%) |
-| 105-109 | 6 → 25 of 30 | 3, 5, 4, 3, 4 | 0.0625 | 19 : 0 | 3.4% (no world over 5%) |
-| 110-114 | 5 → 26 of 30 | 5, 4, 5, 4, 3 | 0.0625 | 21 : 0 | 3.6% (no world over 5%) |
-| 115-119 | 6 → 27 of 30 | 4, 4, 5, 5, 3 | 0.0625 | 21 : 0 | 3.6% (2 worlds over 5%) |
-| 100-119 | 23 → 102 of 120 | 20 of 20 positive | 0.000002 | 79 : 0 | 3.6% (2 worlds over 5%) |
+| 100-104 | 6 → 24 of 30 | 4, 3, 2, 4, 5 | 0.0625 | 18 : 0 | 3.7% (no world over 5%) |
+| 105-109 | 6 → 24 of 30 | 3, 5, 4, 3, 3 | 0.0625 | 18 : 0 | 3.0% (no world over 5%) |
+| 110-114 | 5 → 24 of 30 | 5, 4, 4, 3, 3 | 0.0625 | 19 : 0 | 3.9% (1 world over 5%) |
+| 115-119 | 6 → 27 of 30 | 4, 4, 5, 5, 3 | 0.0625 | 21 : 0 | 3.0% (1 world over 5%) |
+| 100-119 | 23 → 99 of 120 | 20 of 20 positive | 0.000002 | 76 : 0 | 3.4% (2 worlds over 5%) |
 
 Every five-world block stops at the floor of 0.0625, even though the oracle gains in every
 world. That is the reason for twenty reported worlds. Over twenty worlds the oracle is
@@ -609,9 +609,9 @@ prediction of arm C):
 | seven worlds +1, one world −1, the rest 0 | 0.070 |
 | ten worlds +1, three worlds −1, the rest 0 | 0.092 |
 
-Sensitivity to the budget: at 2%, the fitted cutoff (τ = 10, 5 of 268 in tuning) leaves the rules
-catching almost nothing early (rules → oracle: 2 → 100 of 120, 1.3% achieved). At 10% (τ = 8, 18
-of 268), the rules catch 81 of 120 and the oracle 109, at 5.9% achieved, with 16 of the 20 worlds
+Sensitivity to the budget: at 2%, the fitted cutoff (τ = 11, 3 of 268 in tuning) leaves the rules
+catching almost nothing early (rules → oracle: 2 → 95 of 120, 0.3% achieved). At 10% (τ = 8, 18
+of 268), the rules catch 81 of 120 and the oracle 109, at 5.6% achieved, with 13 of the 20 worlds
 over 5%. The 5% budget sits between these extremes, where memory has room to show an effect in either
 direction.
 
@@ -748,18 +748,29 @@ direction.
   worlds. No arm result informed this revision.
 - **11 Dec 2026, world-v1 (before any reported world existed).** The world generator gained
   shared look-alike episodes ([`docs/world.md`](world.md), "Keeping the label out of the data"):
-  a relative who calls support for two parents from one number, a household's new laptop used by
-  both partners, and flatmates who add one new recipient and each pay it a cash-out-sized sum,
-  three of each per world. Crews reuse a caller number, a phone and mule payees across victims;
+  a relative who calls support for two parents from one number (in two of the three, onto one
+  phone for both), a household's new laptop used by both partners, and flatmates who add one new
+  recipient and each pay it a cash-out-sized sum, three of each per world. Crews reuse a caller number, a phone and mule payees across victims;
   before, genuine traffic almost never gave such a join across accounts, so a join alone found the
   ring without any memory. **An arm result informed this change:** an uncommitted prototype of
   the detection slice (`rta run`, PR #22) with a non-saturating score, run in the shape of arm A
   (no memory, but the prefilter's joins across accounts), caught all 12 wave-2 campaigns of the
-  tuning worlds early at a pooled benign rate of 3.7%, so memory had nothing left to add; a caller number heard about another
-  account was an attack in every case. Only the tuning worlds were run; no reported world exists.
-  The fix makes genuine traffic realistic rather than weakening arm A, which keeps its joins. On
-  the tuning worlds the same prototype now catches 7 wave-2 campaigns early without memory and 10
-  with confirmed patterns, at 3.7% and 4.1%; these runs are not results, and the scoring they
-  used is not frozen. The pilot above was recomputed for `world-v1`; at `world-v0` (head
+  tuning worlds early at a pooled benign rate of 3.7%, so memory had nothing left to add; a
+  caller number heard about another account was an attack in every case. Only the tuning worlds were run; no reported world exists.
+  The fix makes genuine traffic realistic rather than weakening arm A, which keeps its joins.
+  **This change favours the hoped direction:** it lowers arm A's catch rate, and the arm A
+  result was the reason for it. No other variant of the episodes was tried and compared on arm
+  results. The episodes were sized (three of each kind, two customers each) before the prototype
+  was rerun, and the later changes to them came from the world's own checks, not from arm
+  results: the label-leak tests found single-event shapes the episodes left attack-only (the
+  mistyped passwords, the Edge and Safari laptops, see `docs/world.md`), and the first review of
+  the change found that a device of the bank's app, and a second factor enrolled on a device
+  another account used, were still attack-only, which added the parents' shared phone. On the
+  tuning worlds the prototype now catches 7 wave-2 campaigns early without memory and 10 with
+  confirmed patterns, at 3.7% and 4.1% (the same before and after the shared phone). The
+  prototype is uncommitted here; its scoring is the one proposed in the next detection PR
+  (`build/score-calibration`), where `rta run --fit` reproduces these numbers. These runs are not
+  results, and the scoring they used is not frozen. The pilot above was recomputed for
+  `world-v1`; at `world-v0` (head
   `8e0484e`) it gave τ = 8 (13 of 268, 4.9%), 80 → 109 of 120 with every d_s positive, 4.7%
   achieved and 8 worlds over 5%; at 2%, 2 → 100 (0.4%); at 10%, 89 → 114 (9.4%, all 20 over 5%).
