@@ -8,6 +8,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import Field, ValidationError
+from pydantic_settings import BaseSettings
 
 import rta
 from rta.config import (
@@ -283,6 +284,19 @@ def _settings_classes() -> set[type[RtaSettings]]:
             found.add(sub)
             pending.append(sub)
     return found
+
+
+def test_every_settings_class_uses_the_shared_base() -> None:
+    """A class on BaseSettings directly would skip the shared sources and the prefix check."""
+    _settings_classes()  # imports every module
+    pending = [BaseSettings]
+    while pending:
+        for sub in pending.pop().__subclasses__():
+            pending.append(sub)
+            if sub.__module__.split(".")[0] in ("rta", "tests"):
+                assert issubclass(sub, RtaSettings), (
+                    f"{sub.__module__}.{sub.__name__} must subclass RtaSettings"
+                )
 
 
 def test_every_setting_has_a_prefixed_environment_name() -> None:
