@@ -6,8 +6,9 @@ uses the delivery it is handling. A run is then the same at any replay speed: as
 possible for evaluation, or slowed down for the demo. :class:`WorldClock` only reports how far
 the replay has got, which consumers with queued deliveries have not reached yet.
 
-Order is deterministic: events are delivered by timestamp, ties broken by event id (the
-generator assigns ids in time order), and every subscriber sees the same sequence.
+Order is deterministic: events are delivered by timestamp, ties broken by event id compared as
+text, as the event store orders them (the generator must assign zero-padded ids in time order,
+so that ``ev-00002`` sorts before ``ev-00010``), and every subscriber sees the same sequence.
 """
 
 from __future__ import annotations
@@ -66,7 +67,11 @@ class WorldClock:
     """Replay progress: the world time of the latest event the replayer has started to publish.
 
     It never moves backwards. Consumers can be behind it by the deliveries in their queues, so
-    it is not a consumer's "now": that is the ``ts`` of the delivery being handled."""
+    it is not a consumer's "now": that is the ``ts`` of the delivery being handled. A delivery
+    counts as started once its fan-out begins: if someone else closes or aborts the bus while it
+    waits for room, the replay stops without handing it to anyone, and the clock (and the
+    replayer's position at full speed) still reports its time; ``Replayer.published`` counts
+    only deliveries handed to every interested subscriber."""
 
     def __init__(self) -> None:
         self._now: datetime | None = None
@@ -95,7 +100,8 @@ def parse_ts(value: str) -> datetime:
 
 
 def order(events: Iterable[Mapping[str, Any]]) -> list[Delivery]:
-    """Events in delivery order: by timestamp, then event id. Ids must be unique."""
+    """Events in delivery order: by timestamp, then event id as text (as the store's ``ORDER BY
+    ts, event_id``), so ids must be zero-padded to sort in time order. Ids must be unique."""
     keyed = []
     seen: set[str] = set()
     for event in events:
@@ -190,12 +196,6 @@ class Subscription:
     def _append(self, delivery: Delivery) -> None:
         self._items.append(delivery)
         self._notify()
-
-    async def _put(self, delivery: Delivery) -> None:
-        await self._wait_for_room()
-        if self._ended:
-            raise BusClosed("The bus was closed while a delivery waited for room.")
-        self._append(delivery)
 
     def _end(self, *, drop: bool) -> None:
         if drop:
@@ -419,7 +419,10 @@ class Replayer:
 
     def _start(self, delivery: Delivery) -> bool:
         # Runs with the fan-out to itself, so the state checked is the state the delivery
-        # starts in: a pause or slow-down while waiting for another publisher is seen here.
+        # starts in: a pause while waiting for another publisher is seen here. The delay can
+        # only have become positive in one way: a switch from full speed to a finite speed,
+        # which anchors pacing at the last started event, behind this one. A slow-down or a
+        # resume re-anchors at a position that had already reached this delivery.
         if self._paused or self._delay(delivery.ts) > 0:
             return False
         self.clock.advance(delivery.ts)
@@ -447,7 +450,10 @@ class Replayer:
             return self.published  # closed or aborted by someone else while publishing
         except BaseException:
             if not bus.closed:
-                bus.abort()
+                # Every listener still runs (Bus._end), but a listener's error must not replace
+                # the replay's own failure or cancellation, which is what the caller has to see.
+                with contextlib.suppress(Exception):
+                    bus.abort()
             raise
         bus.close()
         return self.published

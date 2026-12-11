@@ -34,7 +34,14 @@ from pathlib import Path
 from typing import Any, Literal, NoReturn
 from uuid import UUID
 
-from rta.memory.errors import BudgetExceeded, MekoError, QuotaExhausted, RateLimited, rejected
+from rta.memory.errors import (
+    BudgetExceeded,
+    ConnectFailed,
+    MekoError,
+    QuotaExhausted,
+    RateLimited,
+    rejected,
+)
 from rta.memory.ledger import QuotaLedger, file_lock, heal_torn_tail
 from rta.memory.scrub import scrub
 from rta.memory.throttle import TokenBucket
@@ -209,7 +216,8 @@ class _Degraded(Exception):
 @dataclass
 class _Attempt:
     """Whether the current attempt of a call left the gateway with its outcome still unknown: set
-    when it is sent, cleared when Meko refuses it and the gateway waits to retry."""
+    when it is sent, cleared when Meko refuses it and the gateway waits to retry, or when the
+    session could not be opened (:class:`ConnectFailed`: nothing was sent)."""
 
     in_doubt: bool = False
 
@@ -399,8 +407,9 @@ class MemoryGateway:
             except BaseException as exc:
                 # Abandoned only when no attempt is in doubt (none was sent, or Meko refused the
                 # last one and the retry never left, as when cancelled while waiting for it) or
-                # Meko's answer says it refused the write. Otherwise (lost connection, an unknown
-                # error, a cancellation in flight) it may be stored: it stays pending.
+                # the error says Meko never got it (the session could not be opened) or refused
+                # it. Otherwise (lost connection, an unknown error, a cancellation in flight) it
+                # may be stored: it stays pending.
                 if not attempt.in_doubt or rejected(exc):
                     self.writes.abandon(datapack_id, scoped)
                 raise
@@ -491,8 +500,13 @@ class MemoryGateway:
         full = dict(key_args)
         if with_conversation:
             full["conversation_id"] = await self._conversation(pack)
+        connect = getattr(self.transport, "connect", None)
         for retry in (False, True):
             try:
+                if connect is not None:
+                    # Before metering and sending: a session that cannot be opened costs no
+                    # quota and leaves nothing in doubt.
+                    await connect()
                 if self.transport.spends_quota:
                     if self.throttle is not None:
                         await self.throttle.acquire()
@@ -502,6 +516,11 @@ class MemoryGateway:
                     self.ledger.reserve(tool)  # immediately before sending
                 attempt.in_doubt = True
                 return scrub(await self.transport.call(tool, full))
+            except ConnectFailed:
+                # The session was lost again after connect(): the call never left. Its
+                # reservation stays counted (the ledger only ever overcounts).
+                attempt.in_doubt = False
+                raise
             except BudgetExceeded as exc:
                 self._degrade(f"ledger: {exc}")
             except QuotaExhausted as exc:

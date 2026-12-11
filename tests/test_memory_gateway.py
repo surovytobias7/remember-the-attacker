@@ -19,6 +19,7 @@ from rta.config import MekoMode, Settings
 from rta.memory import (
     BudgetExceeded,
     CassetteMiss,
+    ConnectFailed,
     Datapacks,
     FakeMeko,
     MekoError,
@@ -1590,3 +1591,118 @@ def test_cancelling_the_retry_wait_after_a_refusal_releases_the_write() -> None:
     assert unresolved == []
     assert again == "m2"
     assert sum(tool == "memory_add" for tool, _ in transport.calls) == 2
+
+
+# ----- deferred review follow-ups ----------------------------------------------------------------
+
+
+def test_two_recorders_of_one_agent_and_run_cannot_both_open(tmp_path: Path) -> None:
+    live = settings(
+        tmp_path,
+        MekoMode.RECORD,
+        MEKO_API_KEY=KEY,
+        RTA_DATAPACK_SIGNALS=PACKS.signals,
+        RTA_DATAPACK_PATTERNS=PACKS.patterns,
+    )
+    open_gateway(live, agent_id="arm-c", run_id="r1")  # has not made a call yet
+    # The second would number its calls from 0 into the same file, and a replay would differ.
+    with pytest.raises(FileExistsError, match="use a new run id"):
+        open_gateway(live, agent_id="arm-c", run_id="r1")
+    assert (tmp_path / "cassettes" / "r1" / "arm-c.jsonl").read_text() == ""
+    open_gateway(live, agent_id="arm-b", run_id="r1")  # another agent of the run still records
+
+
+def test_a_session_that_cannot_be_opened_sends_nothing_and_spends_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opens = [True, False, True]  # the first session works, reopening fails once, then works
+    answers = [
+        _Result(json.dumps({"id": "c" * 32})),
+        _Result(json.dumps({"results": []})),
+        _Result(json.dumps({"results": [{"id": "m1"}]})),
+    ]
+
+    async def own(self: McpTransport, ready: asyncio.Event, closing: asyncio.Event, failure: list) -> None:
+        try:
+            if not opens.pop(0):
+                failure.append(ConnectionError("refused"))
+                return
+            self._session = _Session(answers)
+            ready.set()
+            await closing.wait()
+        finally:
+            self._session = None
+            ready.set()
+
+    monkeypatch.setattr(McpTransport, "_own_session", own)
+    transport = McpTransport("https://meko.example/mcp", "mko_tkn_secret", "arm-c")
+    ledger = QuotaLedger(tmp_path / "ledger.jsonl", run_id="seed-0")
+    throttle = TokenBucket(per_minute=6000, burst=100)
+
+    async def scenario() -> tuple[MekoError, list[tuple[str, str]], int, str | None]:
+        gw = gateway(transport, ledger=ledger, throttle=throttle, writes=WriteIndex(tmp_path / "w.jsonl"))
+        await gw.recall_behavior("x")  # opens the session and the conversation
+        await transport.aclose()  # the session is gone; the conversation stays known
+        with pytest.raises(MekoError) as caught:
+            await gw.write_signal("k", "x")
+        unresolved, reserved = gw.unresolved_writes(), ledger.used("memory_add")
+        again = await gw.write_signal("k", "x")  # not in doubt, so it may be sent now
+        await transport.aclose()
+        return caught.value, unresolved, reserved, again
+
+    error, unresolved, reserved, again = run(scenario())
+    assert unresolved == []  # nothing was sent, so nothing is in doubt
+    assert reserved == 0  # and nothing was metered
+    assert isinstance(error, ConnectFailed)
+    assert again == "m1"
+    assert ledger.used("memory_add") == 1
+
+
+def test_a_session_lost_before_sending_releases_the_write_in_record_and_replay(tmp_path: Path) -> None:
+    lost = ConnectFailed("connect", "transport error (closed)")
+    tape = Cassette(tmp_path / "arm-c.jsonl")
+    transport = RecordingTransport(Scripted({"memory_add": [lost, {"results": [{"id": "m1"}]}]}), tape)
+
+    async def record() -> tuple[list[tuple[str, str]], str | None]:
+        gw = gateway(transport)
+        with pytest.raises(ConnectFailed):
+            await gw.write_signal("k", "x")
+        return gw.unresolved_writes(), await gw.write_signal("k", "x")
+
+    assert run(record()) == ([], "m1")
+    errors = [entry for entry in map(json.loads, tape.path.read_text().splitlines()) if "error" in entry]
+    assert [(entry["error"]["type"], entry["sent"]) for entry in errors] == [("ConnectFailed", False)]
+
+    async def replay() -> tuple[list[tuple[str, str]], str | None]:
+        gw = gateway(ReplayTransport(Cassette(tape.path)))
+        with pytest.raises(ConnectFailed):
+            await gw.write_signal("k", "x")
+        return gw.unresolved_writes(), await gw.write_signal("k", "x")
+
+    assert run(replay()) == ([], "m1")
+
+
+def test_a_protocol_error_keeps_no_sdk_exception_in_its_chain(monkeypatch: pytest.MonkeyPatch) -> None:
+    from mcp.shared.exceptions import MCPError
+
+    answers = [
+        MCPError(-32000, "bad request for owner@corp.example"),
+        ConnectionError("POST https://meko.example/mcp failed, key mko_tkn_secret"),
+    ]
+    transport, _ = live_transport(monkeypatch, answers)
+    errors: list[MekoError] = []
+
+    async def scenario() -> None:
+        for _ in range(2):
+            try:
+                await transport.call("memory_search", ARGS)
+            except MekoError as error:
+                errors.append(error)
+        await transport.aclose()
+
+    run(scenario())
+    assert len(errors) == 2
+    for error in errors:
+        assert isinstance(error, TransportFailed)
+        assert error.__cause__ is None
+        assert error.__context__ is None  # the wire text cannot be reached through the chain

@@ -281,7 +281,7 @@ def test_a_pause_lets_the_started_delivery_finish_and_starts_no_other() -> None:
         await settle()  # e0 in both streams; e1 waits for room in "first"
         assert (replayer.published, first.qsize(), second.qsize()) == (1, 1, 1)
         assert (await first.get()).event["event_id"] == "e0"
-        await settle()  # e1 went into "first" and now waits for room in "second"
+        await settle()  # "first" has room now; e1 waits for room in "second", queued in neither
         replayer.pause()
         assert (await second.get()).event["event_id"] == "e0"
         await settle()
@@ -625,3 +625,91 @@ def test_read_events_keeps_line_separators_inside_strings(tmp_path: Path) -> Non
     path = tmp_path / "events.jsonl"
     path.write_text(json.dumps(event, ensure_ascii=False) + "\n", encoding="utf-8")
     assert read_events(path) == [event]
+
+
+# ----- deferred review follow-ups ----------------------------------------------------------------
+
+
+def test_a_failing_end_listener_does_not_replace_a_cancellation() -> None:
+    async def main() -> None:
+        bus = Bus(maxsize=1)
+        stream = bus.subscribe("a")
+        ran: list[str] = []
+
+        def broken() -> None:
+            ran.append("broken")
+            raise RuntimeError("listener failed")
+
+        bus.on_end(broken)
+        bus.on_end(lambda: ran.append("after"))
+        replayer = Replayer(minute_events(2))
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()  # e0 queued, e1 waits for room
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):  # not the listener's RuntimeError
+            await task
+        assert ran == ["broken", "after"]  # every listener still ran
+        assert await stream.get() is END  # and the bus was aborted
+
+    asyncio.run(main())
+
+
+def test_after_someone_ends_the_bus_the_clock_shows_the_refused_delivery() -> None:
+    # Documented: the clock is the latest event *started*. e1's fan-out started and was refused
+    # when the bus closed, so the clock shows e1 although nobody received it.
+    async def main() -> None:
+        bus = Bus(maxsize=1)
+        stream = bus.subscribe("a")
+        replayer = Replayer(minute_events(2))
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()  # e0 queued, e1 waits for room
+        bus.close()
+        assert await task == 1
+        assert replayer.published == 1
+        assert replayer.clock.now() == replayer.position() == START + timedelta(minutes=1)
+        assert [d.event["event_id"] for d in await drain(stream)] == ["e0"]
+
+    asyncio.run(main())
+
+
+def test_switching_to_a_finite_speed_holds_back_a_delivery_waiting_for_another_publisher() -> None:
+    async def main() -> None:
+        bus = Bus(maxsize=1)
+        logins = bus.subscribe("logins", channels=["login"])
+        other = bus.subscribe("other", channels=["support"])
+        unrelated = order(
+            [
+                {"event_id": "s1", "ts": "2026-11-02T00:00:00Z", "channel": "support"},
+                {"event_id": "s2", "ts": "2026-11-02T00:00:01Z", "channel": "support"},
+            ]
+        )
+        await bus.publish(unrelated[0])  # "other" is full
+        timer = ManualTimer()
+        replayer = Replayer(minute_events(3), timer=timer)  # full speed
+        task = asyncio.create_task(replayer.run(bus))
+        await settle()  # e0 queued, e1 started and waits for room in "logins"
+        holder = asyncio.create_task(bus.publish(unrelated[1]))
+        await settle()  # the holder waits for the fan-out
+        assert (await logins.get()).event["event_id"] == "e0"
+        await settle()  # e1 queued; the holder holds the fan-out; e2 is due and waits for it
+        assert replayer.clock.now() == START + timedelta(minutes=1)
+        replayer.speed = 1  # anchored at e1, so e2 is a world minute away
+        await other.get()  # the holder finishes and lets go of the fan-out
+        await holder
+        await settle()
+        assert replayer.published == 2  # e2 was due at full speed, but not any more
+        assert replayer.clock.now() == START + timedelta(minutes=1)
+        await timer.advance(60)
+        assert (await logins.get()).event["event_id"] == "e1"
+        assert [d.event["event_id"] for d in await drain(logins)] == ["e2"]
+        assert await task == 3
+
+    asyncio.run(main())
+
+
+def test_ties_are_broken_by_event_id_as_text() -> None:
+    # As the event store orders them (ORDER BY ts, event_id): ids must be zero-padded.
+    same_second = [{"event_id": i, "ts": "2026-11-02T00:00:00Z", "channel": "login"} for i in ("e2", "e10")]
+    assert [d.event["event_id"] for d in order(same_second)] == ["e10", "e2"]
+    padded = [{"event_id": i, "ts": "2026-11-02T00:00:00Z", "channel": "login"} for i in ("e02", "e10")]
+    assert [d.event["event_id"] for d in order(padded)] == ["e02", "e10"]

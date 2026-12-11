@@ -51,8 +51,9 @@ def open_gateway(
     - ``record`` and ``live``: Meko over MCP, metered by the quota ledger and throttled per API
       key; ``record`` also writes the cassette and its manifest.
 
-    A recording is never extended: recording a run whose cassette exists is refused (use a new
-    run id). ``record`` and ``live`` both send real writes, so both claim them in the persistent
+    A recording is never extended: the cassette is created exclusively when the gateway opens,
+    and recording a run whose cassette exists, even an empty one, is refused (use a new run
+    id). ``record`` and ``live`` both send real writes, so both claim them in the persistent
     write index next to the ledger, shared by every gateway and process: two agents of one run
     never send the same key. A recording keeps each claim's outcome in the cassette, and its
     replay takes them from there instead of from an index.
@@ -81,14 +82,14 @@ def open_gateway(
     if datapacks is None or settings.meko_api_key is None:  # pragma: no cover - missing_for_mode checks
         raise ValueError(f"Meko mode {mode.value!r} needs both datapacks and an API key")
     key = settings.meko_api_key.get_secret_value()
-    if mode is MekoMode.RECORD and cassette_path.exists():
-        raise FileExistsError(f"run {run!r} already has a recording for {agent_id}; use a new run id")
     transport = McpTransport(settings.meko_mcp_url, key, client_name=agent_id)
-    if mode is MekoMode.RECORD:
-        _write_manifest(folder / MANIFEST, datapacks)
-        transport = RecordingTransport(transport, Cassette(cassette_path))
     writes = WriteIndex(settings.ledger_file.with_name(WRITE_INDEX))
     ledger = QuotaLedger(settings.ledger_file, run_id=run_id)
+    if mode is MekoMode.RECORD:
+        # Last, so that a failure above leaves no empty cassette behind to block the run id.
+        _create_cassette(cassette_path, run, agent_id)
+        _write_manifest(folder / MANIFEST, datapacks)
+        transport = RecordingTransport(transport, Cassette(cassette_path))
     return MemoryGateway(
         transport,
         datapacks,
@@ -98,6 +99,21 @@ def open_gateway(
         throttle=shared_throttle(key),
         writes=writes,
     )
+
+
+def _create_cassette(path: Path, run: str, agent_id: str) -> None:
+    """Create the cassette now, exclusively, so that two recorders of one agent and run can never
+    both number their calls from 0 into one file. The file exists from here on, even before the
+    first call, so an empty cassette (left by a recorder that stopped before its first call) is
+    refused too: it cannot be told apart from one whose recorder is still running."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.open("x", encoding="utf-8").close()
+    except FileExistsError:
+        raise FileExistsError(
+            f"run {run!r} already has a recording for {agent_id} (an empty one if its recorder "
+            "stopped before its first call); use a new run id"
+        ) from None
 
 
 def _write_manifest(path: Path, datapacks: Datapacks) -> None:

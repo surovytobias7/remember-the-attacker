@@ -3,6 +3,7 @@
 from rta.memory.errors import (
     BudgetExceeded,
     CassetteMiss,
+    ConnectFailed,
     MekoError,
     MissingDatapack,
     QuotaExhausted,
@@ -18,6 +19,7 @@ __all__ = [
     "BudgetExceeded",
     "CaseFile",
     "CassetteMiss",
+    "ConnectFailed",
     "Datapacks",
     "FakeMeko",
     "MekoError",

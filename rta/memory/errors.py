@@ -17,6 +17,11 @@ class TransportFailed(MekoError):
     acted on it, so a write that failed this way must not simply be sent again."""
 
 
+class ConnectFailed(MekoError):
+    """The session to Meko could not be opened, so the call was never sent: a write that failed
+    this way may be sent again."""
+
+
 class QuotaExhausted(MekoError):
     """Meko reported a quota limit (``free_tier_limit_reached``). Never retried."""
 
@@ -97,8 +102,9 @@ def classify(tool: str, payload: object) -> MekoError:
 
 
 def rejected(error: BaseException) -> bool:
-    """Whether ``error`` establishes that Meko did not act on the call (see REJECTED_CODES)."""
-    return (
+    """Whether ``error`` establishes that Meko did not act on the call: it was never sent
+    (:class:`ConnectFailed`) or Meko refused it (see REJECTED_CODES)."""
+    return isinstance(error, ConnectFailed) or (
         isinstance(error, MekoError)
         and not isinstance(error, TransportFailed)
         and error.code in REJECTED_CODES

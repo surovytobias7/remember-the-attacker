@@ -52,9 +52,10 @@ rows are kept as immutable tuples (payloads as JSON text), so changing the dicti
 `accounts` or `events` hand out cannot change what is loaded, and the loader checks every
 payload against `PAYLOADS` once more right before it writes, whatever built the rows, and writes
 the values it checked rather than the text it read. Numbers must fit a double exactly (at most
-2**53 in magnitude, compared exactly on the decimal value before it is rounded) and seeds must fit
-the `bigint` column (0 to 2**63 - 1). Every string must be storable as PostgreSQL text: valid
-UTF-8 (no lone surrogate such as `"\ud800"`) without a NUL character (`"\u0000"`); a string
+2**53 in magnitude, compared exactly on the decimal value before it is rounded), seeds must fit
+the `bigint` column (0 to 2**63 - 1) and an event's `asn` must be null or fit the `integer`
+column (0 to 2**31 - 1; a boolean is not a number). Every string must be storable as PostgreSQL
+text: valid UTF-8 (no lone surrogate such as `"\ud800"`) without a NUL character (`"\u0000"`); a string
 that is not is refused before anything is written, and its value is never repeated. A world
 loads in one transaction: all of it or none.
 

@@ -21,6 +21,7 @@ from uuid import UUID
 from rta.memory.errors import (
     REJECTED_CODES,
     CassetteMiss,
+    ConnectFailed,
     MekoError,
     MissingDatapack,
     TransportFailed,
@@ -59,6 +60,9 @@ WRITE_CLAIM = "rta.write_claim"
 
 
 class Transport(Protocol):
+    """A transport may also have ``async def connect()``, which opens its connection before a
+    call is metered or sent and raises :class:`~rta.memory.errors.ConnectFailed` when it cannot."""
+
     spends_quota: bool
 
     async def call(self, tool: str, args: Mapping[str, Any]) -> Any: ...
@@ -144,7 +148,7 @@ class McpTransport:
             await self._owner
             self._owner = None
             name = type(failure[0]).__name__ if failure else "closed"
-            raise TransportFailed("connect", f"transport error ({name})") from None
+            raise ConnectFailed("connect", f"transport error ({name})") from None
 
     async def _own_session(
         self, ready: asyncio.Event, closing: asyncio.Event, failure: list[BaseException]
@@ -183,23 +187,37 @@ class McpTransport:
             self._session = None
             ready.set()
 
+    async def connect(self) -> None:
+        """Open the session if it is not open. The gateway calls this before it meters and
+        sends a call, so a session that cannot be opened costs no quota and leaves no write in
+        doubt. Raises :class:`ConnectFailed`."""
+        if self._session is None:
+            await self._open()
+
     async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
         require_datapack(tool, args)
         from mcp import types
 
-        if self._session is None:
-            await self._open()
+        await self.connect()
+        session = self._session
+        if session is None:  # closed again before the request could be sent: nothing was sent
+            raise ConnectFailed("connect", "transport error (closed)")
         # The tools/call request alone, not ``ClientSession.call_tool``: that one may send
         # tools/list after the answer (to validate it against an output schema), and an error
         # there would look like the tool's own (a rate limit, say) although the tool has acted.
         # The answer is checked by ``decode`` instead, so nothing is sent after it.
         request = types.CallToolRequest(params=types.CallToolRequestParams(name=tool, arguments=dict(args)))
+        failure: MekoError | None = None
         try:
-            result = await self._session.send_request(request, types.CallToolResult)
+            result = await session.send_request(request, types.CallToolResult)
         except Exception as exc:
             # A JSON-RPC error may carry a quota or rate-limit code; anything else is reported by
             # type only, because the error may quote the request.
-            raise _protocol_error(tool, exc) from None
+            failure = _protocol_error(tool, exc)
+        if failure is not None:
+            # Raised after the except block, so the SDK's exception is neither this one's cause
+            # nor its context: its text can never be reached through the exception chain.
+            raise failure
         content = getattr(result, "content", None) or []
         text = "".join(getattr(part, "text", "") for part in content)
         structured = getattr(result, "structured_content", None) or getattr(result, "structuredContent", None)
@@ -429,6 +447,11 @@ class RecordingTransport:
         self.inner = inner
         self.cassette = cassette
         self.spends_quota = inner.spends_quota
+
+    async def connect(self) -> None:
+        connect = getattr(self.inner, "connect", None)
+        if connect is not None:
+            await connect()
 
     async def call(self, tool: str, args: Mapping[str, Any]) -> Any:
         return await self.inner.call(tool, args)
