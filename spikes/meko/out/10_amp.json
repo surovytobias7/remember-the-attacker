@@ -104,7 +104,6 @@
     {
       "mode": "check",
       "connect_ms": 914.8,
-      "login_user": "admin",
       "at": "2026-12-11T13:17:12.772328+00:00",
       "resolved_via": "public-dns-nslookup",
       "connect_attempts": 2,
@@ -114,7 +113,6 @@
     {
       "mode": "check",
       "connect_ms": 792.5,
-      "login_user": "admin",
       "at": "2026-12-11T14:50:56.177044+00:00",
       "server_version": "18.2 ()",
       "events_rows": 2000
@@ -155,7 +153,6 @@
         "cluster_id": "dca01a4a-2e5f-4d26-b933-d87c334296bf",
         "branch_id": "05c18c68-554a-41de-af7c-75d689546ead",
         "role": "read_write",
-        "login_user": "admin",
         "resources": {
           "cpu": "0.5",
           "memory": "4Gi"

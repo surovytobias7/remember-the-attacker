@@ -136,7 +136,7 @@ runs both against a `postgres:16` container and fails if any database test was s
 
 Gate of build sub-problem 3: load 2,000 events and run the first window query in under a
 second, timed in one span (`rta store bench --load` and `test_load_and_first_query_meet_the_gate`).
-Three runs each:
+Three runs each, except the CI row (one run):
 
 | Where | Events | Load (COPY) | First window query | Total |
 |---|---|---|---|---|
@@ -157,8 +157,11 @@ dropped afterwards, three `rta store bench --load` runs per world, after
 (the endpoint only accepts the address it was created for). The gate fails on AMP from this
 connection. A `select 1` round trip to AMP took 108 ms (median of 10), so the time is probably
 mostly network round trips for the statements of one load rather than server work (not profiled
-further): the same code loads and queries
-in 81 ms on CI and in 324-700 ms on the laptop's local server. The 1 s gate therefore holds for
-the local and CI stores; on AMP, a load costs about 2-2.6 s and the first window query about
-0.6 s. The seed-0 world had 2,063 events here, because the generator changed after the local
+further). The other rows are not a like-for-like comparison: they were measured earlier, and
+the CI row on an earlier version of the benchmark (the run at 4e35d9b timed a committed load,
+before the payload checks were added and before the load and first query were timed inside one
+transaction that is rolled back). They took 81 ms on CI and 324-700 ms on the laptop's local
+server. The
+1 s gate holds for those local and CI measurements; on AMP, a load costs about 2-2.6 s and the
+first window query about 0.6 s. The seed-0 world had 2,063 events here, because the generator changed after the local
 rows were measured (1,952 events).
