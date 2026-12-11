@@ -184,14 +184,15 @@ def check_reply(tool: str, data: Any) -> dict[str, Any]:
 
 
 def _memory_add(data: Mapping[str, Any]) -> dict[str, Any] | None:
-    """``{"results": [{"id": ...}, ...]}``: at least one row, each with its memory id."""
+    """``{"results": [{"id": ...}, ...]}``: at least one row, each with its memory id. Only the
+    first id is kept: the gateway reads no other, so no other reaches a recording."""
     rows = data.get("results")
     if not isinstance(rows, list) or not rows:
         return None
     ids = [row.get("id") if isinstance(row, dict) else None for row in rows]
     if not all(_name(memory_id) for memory_id in ids):
         return None
-    return {"results": [{"id": memory_id} for memory_id in ids]}
+    return {"results": [{"id": ids[0]}]}
 
 
 def _memory_search(data: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -255,8 +256,8 @@ REPLY_FORMS: dict[str, Callable[[Mapping[str, Any]], dict[str, Any] | None]] = {
 def _rows(value: Any) -> list[dict[str, Any]] | None:
     """A list of rows, each cut down to :data:`ROW_FIELDS`: an object with its id (a non-empty
     string), and where present its text (``memory``, ``text`` or ``content``: a string or
-    null), its ``score`` (a finite number or null) and its ``metadata`` (a JSON object or null).
-    None if ``value`` is anything else."""
+    null), its ``score`` (a number that is finite as a float, or null) and its ``metadata`` (a
+    JSON object or null). None if ``value`` is anything else."""
     if not isinstance(value, list):
         return None
     rows: list[dict[str, Any]] = []
@@ -268,7 +269,7 @@ def _rows(value: Any) -> list[dict[str, Any]] | None:
         if not all(text is None or _unicode(text) for text in texts):
             return None
         score = kept.get("score")
-        if score is not None and not (_number(score) and math.isfinite(score)):
+        if score is not None and not _finite(score):
             return None
         metadata = kept.get("metadata")
         if metadata is not None and not (isinstance(metadata, dict) and _plain(metadata)):
@@ -289,6 +290,17 @@ def _unicode(value: Any) -> bool:
 
 def _number(value: Any) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _finite(value: Any) -> bool:
+    """A number the gateway can read as a finite float. JSON allows an integer of any length,
+    and converting one of hundreds of digits raises ``OverflowError``: it is refused instead."""
+    if not _number(value):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
 
 
 def _plain(value: Any) -> bool:
@@ -460,7 +472,10 @@ class McpTransport:
             raise failure
         content = getattr(result, "content", None) or []
         text = "".join(getattr(part, "text", "") for part in content)
-        structured = getattr(result, "structured_content", None) or getattr(result, "structuredContent", None)
+        # By ``is None``, not truthiness: an empty object is an answer (``track_token_usage``'s).
+        structured = getattr(result, "structured_content", None)
+        if structured is None:
+            structured = getattr(result, "structuredContent", None)
         is_error = bool(getattr(result, "is_error", False) or getattr(result, "isError", False))
         return decode(tool, text, structured, is_error, secrets=(self._key,))
 

@@ -2461,6 +2461,10 @@ _OUTSIDE_THE_FORM: dict[str, tuple[str, Any]] = {
     ),
     "a search row whose metadata is text": ("memory_search", {"results": [{"id": "m1", "metadata": _WIRE}]}),
     "a search row whose score is text": ("memory_search", {"results": [{"id": "m1", "score": _WIRE}]}),
+    "a search row whose score overflows a float": (
+        "memory_search",
+        {"results": [{"id": "m1", "score": 10**400}]},
+    ),
     "a context search without buckets": ("context_search", {"results": None, "agent_hint": _WIRE}),
     "a context search bucket of text": ("context_search", {"results": {"memory": _WIRE}}),
     "a conversation without an id": ("conversation_create", {"status": _WIRE}),
@@ -2566,7 +2570,9 @@ def test_a_recording_keeps_only_the_fields_the_gateway_reads(tmp_path: Path) -> 
                 "match_quality": "low",
             }
         ],
-        "memory_add": [{"results": [{"id": "m2", "memory": _WIRE, "event": "ADD", "role": "user"}]}],
+        "memory_add": [
+            {"results": [{"id": "m2", "memory": _WIRE, "event": "ADD", "role": "user"}, {"id": _WIRE}]}
+        ],
         "conversation_add_message": [{"status": "accepted", "message_id": "t1", "conversation_id": _WIRE}],
         "artifact_put": [{"artifact_id": "a1", "filename": _WIRE, "stored_in": "db"}],
         "track_token_usage": [{"recorded": True, "detail": _WIRE}],
@@ -2603,6 +2609,23 @@ def test_a_recording_keeps_only_the_fields_the_gateway_reads(tmp_path: Path) -> 
     path.write_text("".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8")
     assert _WIRE in path.read_text(encoding="utf-8")
     assert run(scenario(gateway(ReplayTransport(Cassette(path))))) == recorded
+
+
+def test_an_empty_structured_reply_is_an_answer(tmp_path: Path) -> None:
+    # track_token_usage may answer with an empty JSON object as its structured content and no
+    # text: that is an answer in its documented form, not a missing one.
+    empty = _Result("")
+    empty.content = []
+    empty.structured_content = {}
+    live, _ = live_transport_answers([_Result(json.dumps({"id": "c" * 32})), empty])
+    ledger = QuotaLedger(tmp_path / "ledger.jsonl")
+    gw = gateway(live, ledger=ledger, throttle=TokenBucket(per_minute=6000, burst=100))
+
+    async def scenario() -> None:
+        await gw.track_tokens("llm", 1, 2)
+        await gw.aclose()
+
+    run(scenario())
 
 
 @pytest.mark.parametrize("layer", ["mcp", "scripted"])
@@ -2677,8 +2700,9 @@ def test_a_cassette_line_is_ascii_and_never_fails_to_encode(tmp_path: Path) -> N
 
 class _Volume:
     """The one volume that holds a test's ledger, write index and cassettes. Once it is full,
-    every write to a file on it fails with ENOSPC; truncating a file still works, as it needs no
-    space. ``fill_after`` fills it as soon as a write holding that text went through."""
+    every write to a file on it that would make it longer fails with ENOSPC; truncating a file
+    or overwriting bytes it already holds still works, as neither needs space. ``fill_after``
+    fills it as soon as a write holding that text went through."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, root: Path, fill_after: str | None) -> None:
         import pathlib
@@ -2691,21 +2715,24 @@ class _Volume:
         def open_on_volume(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
             handle = real(path, mode, *args, **kwargs)
             if set(mode) & set("wax+") and Path(path).is_relative_to(root):
-                return _OnVolume(handle, volume)
+                return _OnVolume(handle, volume, path)
             return handle
 
         monkeypatch.setattr(pathlib.Path, "open", open_on_volume)
 
 
 class _OnVolume:
-    def __init__(self, handle: Any, volume: _Volume) -> None:
+    def __init__(self, handle: Any, volume: _Volume, path: Path) -> None:
         self._handle = handle
         self._volume = volume
+        self._path = path
 
     def write(self, data: Any) -> Any:
         import errno
+        import os
 
-        if self._volume.full:
+        grows = "a" in self._handle.mode or self._handle.tell() + len(data) > os.path.getsize(self._path)
+        if self._volume.full and grows:
             raise OSError(errno.ENOSPC, "No space left on device")
         count = self._handle.write(data)
         text = data if isinstance(data, str) else bytes(data).decode("utf-8", "replace")
@@ -2733,9 +2760,9 @@ def test_a_full_volume_never_strands_a_write_that_never_left(
     # The write index, the ledger and the cassettes share one volume. When it fills up right
     # after the index marked a key pending, the write cannot leave: a recording cannot record its
     # conversation, or the ledger cannot record the attempt. Nor can an "abandoned" line be
-    # added. The key must not stay pending: the index cuts its own pending line off again, which
-    # needs no space. And a recording records the claim before the index marks the key, so a
-    # claim the cassette cannot take never marks it. Once there is room again, a fresh gateway
+    # added. The key must not stay pending: the index rewrites its own pending line in place as
+    # "dropped", which needs no space. A claim the cassette cannot take is released the same way;
+    # one the index cannot mark is never recorded. Once there is room again, a fresh gateway
     # sends the key, exactly once.
     from rta.memory import StorageFailed
 
@@ -2772,9 +2799,13 @@ def test_a_full_volume_never_strands_a_write_that_never_left(
     if live:
         assert first is None  # degraded: the ledger could not record the attempt
     else:
-        # The cassette's error: the claim was recorded before the key was marked pending.
+        # Full before: the index could not mark the key. Full after it: the cassette could not
+        # record the claim, which released the key again.
         assert isinstance(first, StorageFailed)
-        assert str(first) == "a cassette could not be written"
+        if when.endswith("before"):
+            assert str(first) == "the write index cannot be read or written"
+        else:
+            assert str(first) == "a cassette could not be written"
         _assert_withheld(first, str(tmp_path))
     assert WriteIndex(index).unresolved() == []
     assert WriteIndex(index).get(str(PACKS.signals), "seed-0/k") == again
@@ -2807,24 +2838,64 @@ def test_a_claim_whose_line_could_not_be_synced_leaves_the_key_free(
     assert WriteIndex(path).claim("pack", "k") == ("claimed", None)
 
 
-def test_a_release_cuts_only_its_own_last_line(tmp_path: Path) -> None:
-    # A key that was never sent is released by cutting its pending line off the end of the file,
-    # if this index wrote it and nothing followed it; otherwise an "abandoned" line is appended.
+def test_a_release_drops_its_own_pending_line_in_place(tmp_path: Path) -> None:
+    # A key that was never sent is released by rewriting the pending line this index wrote as
+    # "dropped" in place, wherever it is; if the file was rewritten since, an "abandoned" line
+    # is appended.
     path = tmp_path / "writes.jsonl"
     first, second = WriteIndex(path), WriteIndex(path)
     first.claim("pack", "k1")
     second.claim("pack", "k2")
-    first.abandon("pack", "k1")  # k2's line follows it: appended
-    assert len(path.read_text(encoding="utf-8").splitlines()) == 3
+    size = path.stat().st_size
+    first.abandon("pack", "k1")  # k2's line follows it: still rewritten in place
+    assert path.stat().st_size == size
+    assert path.read_text(encoding="utf-8").splitlines()[0].endswith('"state": "dropped"}')
     assert WriteIndex(path).unresolved() == [("pack", "k2")]
-    second.abandon("pack", "k2")  # the "abandoned" line follows it: appended
-    assert len(path.read_text(encoding="utf-8").splitlines()) == 4
-    first.claim("pack", "k3")
-    first.abandon("pack", "k3")  # its own last line: cut off
-    assert len(path.read_text(encoding="utf-8").splitlines()) == 4
+    second.abandon("pack", "k2")
+    assert path.stat().st_size == size
     first.claim("pack", "k4")
     second.forget("other")  # rewrites the file: another file now, so its line is left alone
     first.abandon("pack", "k4")
-    assert len(path.read_text(encoding="utf-8").splitlines()) == 6
+    assert path.read_text(encoding="utf-8").splitlines()[-1].endswith('"state": "abandoned"}')
     assert WriteIndex(path).unresolved() == []
     assert WriteIndex(path).claim("pack", "k1") == ("claimed", None)
+
+
+def test_a_release_on_a_full_volume_does_not_need_the_last_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Write A claims a key, write B appends another claim, then the volume fills up before A is
+    # sent. A's release cannot append a line, but rewriting its own line in place needs no space,
+    # so a fresh index does not see A's key as pending.
+    path = tmp_path / "writes.jsonl"
+    volume = _Volume(monkeypatch, tmp_path, fill_after=None)
+    first, second = WriteIndex(path), WriteIndex(path)
+    first.claim("pack", "a")
+    second.claim("pack", "b")
+    volume.full = True
+    first.abandon("pack", "a")
+    assert WriteIndex(path).unresolved() == [("pack", "b")]
+    volume.full = False
+    assert WriteIndex(path).claim("pack", "a") == ("claimed", None)
+
+
+def test_a_claim_the_index_could_not_mark_is_not_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The pending line could not be written: the claim fails before the cassette records it, so
+    # a replay cannot give its memory_add slot to a later, successful retry.
+    from rta.memory import StorageFailed
+
+    volume = _Volume(monkeypatch, tmp_path, fill_after=None)
+    index = WriteIndex(tmp_path / "writes.jsonl")
+    recorded: list[tuple[str, str | None]] = []
+    volume.full = True
+    with pytest.raises(StorageFailed):
+        index.claim("pack", "k", lambda state, existing: recorded.append((state, existing)))
+    assert recorded == []
+    volume.full = False
+    assert index.claim("pack", "k", lambda state, existing: recorded.append((state, existing))) == (
+        "claimed",
+        None,
+    )
+    assert recorded == [("claimed", None)]

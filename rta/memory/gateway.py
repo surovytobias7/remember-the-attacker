@@ -151,10 +151,12 @@ class WriteIndex:
         write of it is in flight or unresolved, else mark it pending and return ``("claimed",
         None)``: the caller then owns the write.
 
-        ``record``, if given, is called with the outcome while the index is locked and before
-        the key is marked pending (a recording keeps the outcome in its cassette). If it raises
-        (a cassette on a full disk), its error is raised as it is and the key is not marked: a
-        claim that could not be recorded never leaves a key pending that nobody sends."""
+        ``record``, if given, is called with the outcome while the index is locked, after the key
+        is marked pending (a recording keeps the outcome in its cassette). So a claim the index
+        could not mark (:class:`StorageFailed`) is never recorded: a replay cannot mistake it for
+        one that went on to send. If ``record`` raises (a cassette on a full disk), the key is
+        released again (see :meth:`abandon`) and its error is raised as it is: a claim that
+        could not be recorded never leaves a key pending that nobody sends."""
 
         def claim() -> tuple[Claim, str | None]:
             outcome: tuple[Claim, str | None]
@@ -164,15 +166,20 @@ class WriteIndex:
                 outcome = ("pending", None)
             else:
                 outcome = ("claimed", None)
+            line: _Line | None = None
+            if outcome[0] == "claimed":
+                line = self._record({"datapack_id": datapack_id, "key": key, "state": "pending"})
             if record is not None:
                 try:
                     record(*outcome)
                 except Exception as error:
+                    if outcome[0] == "claimed":
+                        # Left pending only if neither releasing line can be written (see abandon).
+                        with contextlib.suppress(OSError):
+                            self._release(datapack_id, key, line)
                     raise _Passed(error) from None
-            if outcome[0] == "claimed":
-                line = self._record({"datapack_id": datapack_id, "key": key, "state": "pending"})
-                if line is not None:
-                    self._claims[(datapack_id, key)] = line
+            if line is not None:
+                self._claims[(datapack_id, key)] = line
             return outcome
 
         return self._locked(claim)
@@ -189,19 +196,15 @@ class WriteIndex:
     def abandon(self, datapack_id: str, key: str) -> None:
         """The write was not sent, or Meko refused it before acting: it may be sent again later.
 
-        If this index wrote the key's pending line and nothing has been written after it, the
-        line is cut off the end of the file again, which needs no free space: the write may
-        never have left because the disk is full (its ledger record or cassette entry could not
-        be written), and an ``abandoned`` line could then not be added either. Otherwise such a
-        line is appended."""
+        If this index wrote the key's pending line and the file still holds it, the line is
+        rewritten in place as ``dropped`` (the same length), which needs no free space: the
+        write may never have left because the disk is full (its ledger record or cassette entry
+        could not be written), and a new line could then not be added. That holds wherever the
+        line is, also when other claims were appended after it. Otherwise (the file was
+        rewritten by :meth:`forget` since) an ``abandoned`` line is appended."""
 
         def abandon() -> None:
-            line = self._claims.get((datapack_id, key))
-            if line is not None and self._withdraw(line):
-                self._pending.discard((datapack_id, key))
-            else:
-                self._record({"datapack_id": datapack_id, "key": key, "state": "abandoned"})
-            self._claims.pop((datapack_id, key), None)
+            self._release(datapack_id, key, self._claims.get((datapack_id, key)))
 
         self._locked(abandon)
 
@@ -273,20 +276,30 @@ class WriteIndex:
         _apply(entry, self._ids, self._pending)
         return written
 
-    def _withdraw(self, line: _Line) -> bool:
-        """Cut ``line`` off the end of the file, if it is still the file's last line: the same
-        file (``forget`` replaces it), ending where the line ended, with the line's bytes there.
-        A truncation needs no free space. Whether it was cut."""
-        if self.path is None or not self.path.exists():
+    def _release(self, datapack_id: str, key: str, line: _Line | None) -> None:
+        """Release a key this index claimed (see :meth:`abandon`); ``line`` is its pending line."""
+        if line is not None and self._drop(line):
+            self._pending.discard((datapack_id, key))
+        else:
+            self._record({"datapack_id": datapack_id, "key": key, "state": "abandoned"})
+        self._claims.pop((datapack_id, key), None)
+
+    def _drop(self, line: _Line) -> bool:
+        """Rewrite the pending line ``line`` in place as ``dropped``, if the file still holds it:
+        the same file (``forget`` replaces it) with the line's bytes where it was written. The
+        new line has the same length, so overwriting it needs no free space. Whether it was."""
+        if self.path is None or not line.data.endswith(_PENDING_TAIL) or not self.path.exists():
             return False
+        dropped = line.data[: -len(_PENDING_TAIL)] + _DROPPED_TAIL
         with self.path.open("r+b") as handle:
             found = os.fstat(handle.fileno())
-            if (found.st_dev, found.st_ino) != line.file or found.st_size != line.start + len(line.data):
+            if (found.st_dev, found.st_ino) != line.file or found.st_size < line.start + len(line.data):
                 return False
             handle.seek(line.start)
-            if handle.read() != line.data:
+            if handle.read(len(line.data)) != line.data:
                 return False
-            handle.truncate(line.start)
+            handle.seek(line.start)
+            handle.write(dropped)
             handle.flush()
             os.fsync(handle.fileno())
         return True
@@ -311,6 +324,12 @@ def _append_synced(handle: BinaryIO, data: bytes, start: int) -> bool:
             os.ftruncate(handle.fileno(), start)
         return False
     return True
+
+
+# How a pending line ends (``json.dumps`` writes ``state`` last), and the same-length end that
+# releases it in place (see WriteIndex._drop).
+_PENDING_TAIL = b'"state": "pending"}\n'
+_DROPPED_TAIL = b'"state": "dropped"}\n'
 
 
 @dataclass(frozen=True)
