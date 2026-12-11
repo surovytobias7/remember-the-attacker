@@ -21,7 +21,12 @@ def register(commands: argparse._SubParsersAction) -> None:
         help="rules (default, no cost) or model (Claude Opus through the local Claude Code CLI)",
     )  # fmt: skip
     run.add_argument(
-        "--cutoff", type=_cutoff, default=None, help="score at which to hold or block (default 60)"
+        "--cutoff", type=_cutoff, default=None, help="score at which to hold or block (default 70)"
+    )
+    run.add_argument(
+        "--fit",
+        action="store_true",
+        help="run both tuning seeds and fit the cutoff on their pooled benign cohorts (5%%)",
     )
     run.add_argument(
         "--out",
@@ -56,6 +61,8 @@ def _run(args: argparse.Namespace) -> int:
         # This slice has no per-run Meko budget yet, so it never spends quota.
         print("rta run uses FakeMeko only for now; set RTA_MEKO_MODE=fake (the default).")
         return 2
+    if args.fit:
+        return _fit(args, settings)
     result = asyncio.run(
         run_world(
             args.seed, args.out, memory=args.memory, agents=args.agents, cutoff=args.cutoff, settings=settings
@@ -87,4 +94,27 @@ def _run(args: argparse.Namespace) -> int:
         "turns": "turns_logged",
     }
     print(json.dumps({name: stats[key] for name, key in keys.items()}))
+    return 0
+
+
+def _fit(args: argparse.Namespace, settings: object) -> int:
+    """Both tuning worlds, then the protocol's pooled operating point for this arm shape."""
+    import asyncio
+
+    from rta.detect.run import fit_world_pair
+
+    fit = asyncio.run(fit_world_pair(args.out, memory=args.memory, agents=args.agents, settings=settings))
+    rate = fit["benign_fp_customers"] / fit["benign_cohort"] * 100
+    print(
+        f"memory {args.memory}, agents {args.agents}: fitted cutoff {fit['cutoff']} "
+        f"({fit['benign_fp_customers']} of {fit['benign_cohort']} benign customers flagged, {rate:.1f}%)"
+    )
+    for seed, world in zip(TUNING_SEEDS, fit["worlds"], strict=True):
+        waves = ", ".join(
+            f"wave {w}: {world['caught_before_by_wave'][w]}/{n}"
+            for w, n in world["campaigns_by_wave"].items()
+        )
+        print(
+            f"seed {seed}: caught before completion {waves}; {world['benign_fp_customers']} false positives"
+        )
     return 0

@@ -56,3 +56,25 @@ def smallest_cutoff_within(
         if result["benign_fp_rate"] <= budget:
             return {"cutoff": cutoff, "budget": budget, **result}
     raise AssertionError("unreachable: cutoff 101 never flags")  # pragma: no cover
+
+
+def pooled_cutoff(
+    runs: list[tuple[WorldData, list[Mapping[str, Any]]]], budget: float = 0.05
+) -> dict[str, Any]:
+    """The protocol's operating point ("Operating point"): the smallest cutoff from 1 to 100 at
+    which the benign false-positive rate, pooled over the given worlds' benign cohorts, is at most
+    ``budget`` (101, which never flags, if none is). Attack recall never enters the fit. Returns
+    the cutoff with the pooled rate and each world's results at it."""
+    for cutoff in range(1, 102):
+        results = [score_run(world, decisions, cutoff) for world, decisions in runs]
+        flagged = sum(r["benign_fp_customers"] for r in results)
+        cohort = sum(r["benign_cohort"] for r in results)
+        if cutoff == 101 or flagged <= budget * cohort:
+            return {
+                "cutoff": cutoff,
+                "budget": budget,
+                "benign_fp_customers": flagged,
+                "benign_cohort": cohort,
+                "worlds": results,
+            }
+    raise AssertionError("unreachable: cutoff 101 never flags")  # pragma: no cover

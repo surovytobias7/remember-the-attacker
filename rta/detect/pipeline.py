@@ -11,36 +11,60 @@ The **state never depends on the cutoff**: cases, memory writes, recalls and tur
 events, the analyst feed and signals. The cutoff only maps a score to an action, so the scores of
 one replay serve every cutoff.
 
+**Score**: channel risks and confirmed-pattern matches combine noisy-OR style: each leaves a share
+of the remaining doubt (``100 - risk`` percent for a channel, ``KEEP_PER_WEIGHT`` to the power of
+the match's weight for a pattern), and the score is what doubt is left over, rounded down. Several
+moderate channels therefore add up, and a score reaches 100 only when one channel is certain.
+
 **Guard**: a block needs a verified confirmed-pattern match or two independent channels (each
-with risk of at least ``INDEPENDENT_RISK``). Without either, the score is capped below the
-default cutoff, and a score at or above any lower cutoff becomes a hold, never a block (the
-protocol makes every score at or above the cutoff a hold or block, so the guard cannot turn it
-into a step-up).
+with risk of at least ``INDEPENDENT_RISK``). Without either, a score at or above the cutoff is a
+hold, never a block. The guard never changes the score: the protocol makes every score at or
+above the cutoff a hold or block, so the guard only decides which (no score alone blocks a
+customer; a hold is temporary and goes to an analyst).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
 from rta.detect.agents import CaseView, ChannelAgent, Observation, PatternMatch, safe_facts
-from rta.detect.features import CHANNELS, OPEN_CASE_AT, WINDOW_SECONDS, Features, behaviour, epoch
+from rta.detect.features import (
+    CHANNELS,
+    KEEP_PER_WEIGHT,
+    OPEN_CASE_AT,
+    WINDOW_SECONDS,
+    Features,
+    behaviour,
+    epoch,
+    risk_of_weight,
+)
 from rta.detect.feed import FeedItem
 from rta.detect.memory import SharedMemory
 from rta.replay import END, Bus, Replayer
 
-DEFAULT_CUTOFF = 60  # provisional; the evaluation harness fits τ on the tuning worlds
-STEP_UP_AT = 30  # the step-up rule: an open case scoring this much (below the cutoff) steps up
+# The smallest cutoff at which arms A and C (rules agents, FakeMeko) each flag at most 5% of the
+# pooled benign cohort of the tuning worlds (docs/detection.md). Provisional: the evaluation
+# harness fits τ per arm and backend, and the model agents' scale differs.
+DEFAULT_CUTOFF = 72
+# The step-up rule: an open case scoring this much (below the cutoff) steps up. 50 is a case with
+# more than the evidence that opens one (weight 4 scores 34); on the tuning worlds it steps up 52
+# of the 268 benign customers at least once in the month (30 would step up 101).
+STEP_UP_AT = 50
 INDEPENDENT_RISK = 30
-SINGLE_CHANNEL_CAP = 59
-INDICATOR_BONUS = 30
-BEHAVIOUR_BONUS = 20
-NO_CASE_CAP = 29
-NO_CASE_PER_WEIGHT = 4
+# Evidence weight of a verified confirmed-pattern match, on the signal weights' scale: an exact
+# indicator of a confirmed attack weighs as much as about two strong signals together, a behaviour
+# match half of it. A sweep on the tuning worlds (docs/detection.md) changed no outcome between 6
+# and 12 for indicators and between 0 and 6 for behaviour.
+INDICATOR_WEIGHT = 8
+BEHAVIOUR_WEIGHT = 4
+NO_CASE_CAP = 29  # outside a case an event is never stepped up or flagged
 
 
 @dataclass
@@ -63,18 +87,16 @@ class RunResult:
 
 
 def score_case(observations: list[Observation], patterns: list[PatternMatch]) -> tuple[int, bool]:
-    """(score, whether the guard allows a block)."""
-    risks = sorted((o.risk for o in observations), reverse=True)
-    score = risks[0] + sum(risks[1:]) // 2 if risks else 0
-    independent = sum(1 for r in risks if r >= INDEPENDENT_RISK)
+    """(score, whether the guard allows a block). See the module docstring."""
+    keep = Fraction(1)
+    for o in observations:
+        keep *= Fraction(100 - o.risk, 100)
     if any(p.how == "indicator" for p in patterns):
-        score += INDICATOR_BONUS
+        keep *= KEEP_PER_WEIGHT**INDICATOR_WEIGHT
     elif patterns:
-        score += BEHAVIOUR_BONUS
-    guard_ok = independent >= 2 or bool(patterns)
-    if not guard_ok:
-        score = min(score, SINGLE_CHANNEL_CAP)
-    return min(100, score), guard_ok
+        keep *= KEEP_PER_WEIGHT**BEHAVIOUR_WEIGHT
+    independent = sum(1 for o in observations if o.risk >= INDEPENDENT_RISK)
+    return math.floor(100 * (1 - keep)), independent >= 2 or bool(patterns)
 
 
 def action_for(score: int, cutoff: int, *, guard_ok: bool, in_case: bool) -> str:
@@ -167,7 +189,7 @@ class Pipeline:
             case = Case(f"case-{self._case_count:04d}", account_id, t, t)
             self.cases[account_id] = case
         if case is None:
-            score = min(NO_CASE_CAP, NO_CASE_PER_WEIGHT * Features.window_score(window))
+            score = min(NO_CASE_CAP, risk_of_weight(Features.window_score(window)))
             evidence = tuple(dict.fromkeys((*(s.event_id for s in window), event_id)))
             self._decide(event, score, None, evidence, guard_ok=False, agent_called=False)
             return
