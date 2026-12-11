@@ -45,7 +45,15 @@ from rta.memory.errors import (
 from rta.memory.ledger import QuotaLedger, Reservation, file_lock, heal_torn_tail
 from rta.memory.scrub import scrub
 from rta.memory.throttle import TokenBucket
-from rta.memory.transport import WRITE_CLAIM, Cassette, Transport, rebuild, require_datapack, send
+from rta.memory.transport import (
+    WRITE_CLAIM,
+    Cassette,
+    Transport,
+    check_reply,
+    rebuild,
+    require_datapack,
+    send,
+)
 
 Pack = Literal["signals", "patterns"]
 RETRY_AFTER_SECONDS = 60.0
@@ -424,26 +432,29 @@ class MemoryGateway:
                     self.writes.claim(datapack_id, scoped)  # so this index ends as the recording's did
             else:
                 state, existing = self.writes.claim(datapack_id, scoped)
-                if tape is not None:
-                    tape.append(WRITE_CLAIM, claim, slot, response=[state, existing])
-            if state == "done":
-                return existing or None
-            if state == "pending":
-                return None  # in flight elsewhere, or an earlier attempt may have been stored
-            payload = {"text": text, "metadata": _json({**(metadata or {}), "rta_key": key})}
             attempt = _Attempt()
             try:
+                if tape is not None and not self._replays:
+                    # Recorded in this block, so that a claim the cassette cannot take (a full
+                    # disk) releases the key below: nothing was sent.
+                    tape.append(WRITE_CLAIM, claim, slot, response=[state, existing])
+                if state == "done":
+                    return existing or None
+                if state == "pending":
+                    return None  # in flight elsewhere, or an earlier attempt may have been stored
+                payload = {"text": text, "metadata": _json({**(metadata or {}), "rta_key": key})}
                 data = await self._call("memory_add", pack, payload, with_conversation=True, attempt=attempt)
             except _Degraded:
                 self.writes.abandon(datapack_id, scoped)  # refused before sending, or Meko's quota
                 return None
             except BaseException as exc:
-                # Abandoned only when no attempt is in doubt (none was sent, or Meko refused the
+                # Only a key this call claimed is released, and only when no attempt is in doubt
+                # (none was sent, as when its claim could not be recorded, or Meko refused the
                 # last one and the retry never left, as when cancelled while waiting for it) or
                 # the error says Meko never got it (the session could not be opened) or refused
-                # it. Otherwise (lost connection, an unknown error, a cancellation in flight) it
-                # may be stored: it stays pending.
-                if not attempt.in_doubt or rejected(exc):
+                # it. Otherwise (lost connection, an unknown error or an answer in an unexpected
+                # form, a cancellation in flight) it may be stored: it stays pending.
+                if state == "claimed" and (not attempt.in_doubt or rejected(exc)):
                     self.writes.abandon(datapack_id, scoped)
                 raise
             results = (data or {}).get("results") or []
@@ -558,7 +569,10 @@ class MemoryGateway:
                 # the reservation, so nothing slow (a rate-limit wait, a reconnect) comes between
                 # the reservation and the send. And the connection checks the reservation again
                 # just before the call leaves, in case the process was paused in between.
-                return scrub(await send(connection, tool, full, reservation))
+                reply = await send(connection, tool, full, reservation)
+                # Checked whatever the transport, before anything scrubs, records or reads it:
+                # an answer in another form raises TransportFailed (the call stays in doubt).
+                return scrub(check_reply(tool, reply))
             except ConnectFailed:
                 # Never sent: the session could not be opened, the one opened for this attempt
                 # closed (or began closing) while it waited, or the reservation no longer covered

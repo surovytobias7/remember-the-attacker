@@ -491,7 +491,8 @@ def test_decode_unwraps_results_and_raises_in_band_errors() -> None:
     wrapped = json.dumps({"result": json.dumps({"results": [{"id": "m1"}]})})
     assert decode("memory_search", wrapped) == {"results": [{"id": "m1"}]}
     assert decode("x", "", {"id": "c1"}) == {"id": "c1"}
-    assert decode("x", "plain text") == "plain text"
+    with pytest.raises(TransportFailed, match="unexpected reply"):  # not in a form the gateway reads
+        decode("x", "plain text")
     with pytest.raises(QuotaExhausted):
         decode("memory_search", json.dumps({"result": json.dumps({"error": "free_tier_limit_reached"})}))
     with pytest.raises(RateLimited) as limited:
@@ -2265,3 +2266,156 @@ def test_a_session_that_began_closing_is_never_used(tmp_path: Path, caller: str)
         assert again == "m1"  # released, so the next write sends it
     assert adds == ["x"]
     assert received.count("initialize") == 2
+
+
+# ----- review 3 of the deferred follow-ups -------------------------------------------------------
+
+_WIRE = "WIRE-TEXT-7f3a"  # stands for the server's own text, which no cassette or error may hold
+_UNREADABLE_REPLIES: dict[str, Any] = {
+    "plain text": f"{_WIRE} upstream timeout",  # not JSON
+    "wrapped text": {"result": f"{_WIRE} upstream timeout"},  # Meko's wrapper, around text
+    "a list": [_WIRE],
+    "rows that are text": {"results": _WIRE},
+}
+
+
+@pytest.mark.parametrize("call", ["search", "write"])
+@pytest.mark.parametrize(
+    ("layer", "reply"),
+    [("mcp", name) for name in _UNREADABLE_REPLIES]
+    + [("scripted", "plain text"), ("scripted", "a list"), ("scripted", "rows that are text")],
+)
+def test_an_unreadable_reply_is_refused_before_anything_records_it(
+    tmp_path: Path, layer: str, reply: str, call: str
+) -> None:
+    # A reply the gateway cannot read must never reach a cassette verbatim. It is refused with a
+    # fixed TransportFailed before anything records it, whatever transport returned it: the live
+    # one checks it while decoding, and the gateway checks any other transport's reply. Meko may
+    # have acted on the call, so a write stays in doubt and is never sent again.
+    tool = "memory_search" if call == "search" else "memory_add"
+    payload = _UNREADABLE_REPLIES[reply]
+    tape = Cassette(tmp_path / "arm-c.jsonl")
+    writes = WriteIndex(tmp_path / "writes.jsonl")
+    if layer == "mcp":
+        text = payload if isinstance(payload, str) else json.dumps(payload)
+        live, _ = live_transport_answers([_Result(json.dumps({"id": "c" * 32})), _Result(text)])
+        ledger = QuotaLedger(tmp_path / "ledger.jsonl")
+        throttle = TokenBucket(per_minute=6000, burst=100)
+        gw = gateway(RecordingTransport(live, tape), ledger=ledger, throttle=throttle, writes=writes)
+    else:
+        gw = gateway(RecordingTransport(Scripted({tool: [payload]}), tape), writes=writes)
+
+    async def scenario() -> tuple[MekoError, str | None]:
+        with pytest.raises(MekoError) as caught:
+            await (gw.recall_behavior("x") if call == "search" else gw.write_signal("k", "x"))
+        again = await gw.write_signal("k", "x") if call == "write" else None
+        await gw.aclose()
+        return caught.value, again
+
+    error, again = run(scenario())
+    assert type(error) is TransportFailed
+    assert error.args == (f"{tool} failed: unexpected reply (details withheld)",)
+    assert error.__cause__ is None
+    assert error.__context__ is None  # not the parsing error, which quotes the reply
+    recorded = tape.path.read_text(encoding="utf-8")
+    assert _WIRE not in recorded
+    [outcome] = [entry for entry in map(json.loads, recorded.splitlines()) if entry["tool"] == tool]
+    assert "response" not in outcome
+    assert (outcome["error"]["type"], outcome["sent"]) == ("TransportFailed", True)
+    if call == "write":
+        assert gw.unresolved_writes() == [(str(PACKS.signals), "seed-0/k")]  # Meko may have stored it
+        assert again is None  # so it is not sent again
+
+    async def replay() -> MekoError:
+        replayed = gateway(ReplayTransport(Cassette(tape.path)))
+        with pytest.raises(MekoError) as caught:
+            await (replayed.recall_behavior("x") if call == "search" else replayed.write_signal("k", "x"))
+        return caught.value
+
+    assert run(replay()).args == error.args  # replayed as recorded, without a key
+
+
+def test_a_claim_the_cassette_cannot_take_releases_the_write(tmp_path: Path) -> None:
+    # The write index marks a key pending before its claim is recorded. When the cassette cannot
+    # take the claim (a full disk), nothing has been sent, so the key is released: once there is
+    # room again, the same key is sent, exactly once.
+    import errno
+
+    from rta.memory import StorageFailed
+    from rta.memory.transport import WRITE_CLAIM
+
+    tape = Cassette(tmp_path / "r-owner@corp.example" / "arm-c.jsonl")
+    write, full = tape._write, [True]
+
+    def append(line: str) -> None:
+        if full[0] and WRITE_CLAIM in line:
+            raise OSError(errno.ENOSPC, "No space left on device", str(tape.path))
+        write(line)
+
+    tape._write = append  # type: ignore[method-assign]
+    fake = FakeMeko()
+    gw = gateway(RecordingTransport(fake, tape), writes=WriteIndex(tmp_path / "writes.jsonl"))
+
+    async def scenario() -> tuple[OSError, list[tuple[str, str]], int, str | None, str | None]:
+        with pytest.raises(StorageFailed) as caught:
+            await gw.write_signal("k", "x")
+        unresolved, calls = gw.unresolved_writes(), len(fake.calls)
+        full[0] = False  # storage restored
+        return (
+            caught.value,
+            unresolved,
+            calls,
+            await gw.write_signal("k", "x"),
+            await gw.write_signal("k", "x"),
+        )
+
+    error, unresolved, calls, first, second = run(scenario())
+    assert str(error) == "a cassette could not be written"
+    _assert_withheld(error, *LEAKS, str(tmp_path))
+    assert unresolved == []  # released: nothing was sent
+    assert calls == 0
+    assert first is not None
+    assert second == first  # done, not sent again
+    assert [tool for tool, _ in fake.calls].count("memory_add") == 1
+    assert gw.unresolved_writes() == []
+    assert WriteIndex(tmp_path / "writes.jsonl").get(str(PACKS.signals), "seed-0/k") == first
+
+
+@pytest.mark.parametrize("torn", ["part of a UTF-8 character", "an incomplete line"])
+def test_a_torn_cassette_is_refused_without_its_contents(tmp_path: Path, torn: str) -> None:
+    # An interrupted append can leave part of a character or of a line. Reading the cassette must
+    # not raise the decoding error: it holds the bytes (UnicodeDecodeError.object) or the line
+    # (JSONDecodeError.doc), and with them what Meko answered.
+    from rta.memory import StorageFailed
+
+    path = tmp_path / "arm-c.jsonl"
+    run(gateway(RecordingTransport(FakeMeko(), Cassette(path))).write_signal("k", f"{_WIRE} at the café"))
+    whole = path.read_bytes()
+    if torn == "part of a UTF-8 character":
+        cut = whole.index("é".encode()) + 1
+    else:
+        cut = whole.index(_WIRE.encode()) + len(_WIRE)
+    path.write_bytes(whole[:cut])
+    with pytest.raises(StorageFailed) as refused:
+        Cassette(path)
+    error = refused.value
+    assert error.args == ("a cassette could not be read",)
+    _assert_withheld(error, _WIRE, str(tmp_path))
+    held = [getattr(error, name, None) for name in dir(error) if not name.startswith("__")]
+    assert not any(_WIRE in repr(value) for value in held if not callable(value))
+    for name in ("object", "doc", "strerror"):
+        assert getattr(error, name, None) is None
+
+
+def test_a_reply_with_line_separators_replays(tmp_path: Path) -> None:
+    # json.dumps leaves U+2028 and U+0085 inside a string as they are, and str.splitlines would
+    # cut the recorded line there: the cassette must be read by "\n" alone.
+    path = tmp_path / "arm-c.jsonl"
+
+    async def scenario(gw: MemoryGateway) -> Recall:
+        await gw.write_signal("k", "first\N{LINE SEPARATOR}second\x85third")
+        return await gw.recall_behavior("first second third")
+
+    recorded = run(scenario(gateway(RecordingTransport(FakeMeko(), Cassette(path)))))
+    assert recorded.hits[0].text == "first\N{LINE SEPARATOR}second\x85third"
+    assert run(scenario(gateway(ReplayTransport(Cassette(path))))) == recorded

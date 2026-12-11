@@ -1,8 +1,9 @@
 """Transports: how the gateway reaches Meko (live MCP, recorded cassettes, replay).
 
 Every transport takes a tool name and arguments and returns the decoded, unwrapped payload, or
-raises a :class:`~rta.memory.errors.MekoError`. FakeMeko (``rta.memory.fake``) implements the
-same interface without any network.
+raises a :class:`~rta.memory.errors.MekoError`. A payload that is not in the form the gateway
+reads raises :class:`~rta.memory.errors.TransportFailed` (see :func:`check_reply`). FakeMeko
+(``rta.memory.fake``) implements the same interface without any network.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from rta.memory.errors import (
     ConnectFailed,
     MekoError,
     MissingDatapack,
+    StorageFailed,
     TransportFailed,
     classify,
     error_code,
@@ -119,7 +121,11 @@ def decode(
     """Decode one MCP tool result and raise its error, wherever Meko put it.
 
     Meko wraps many results as ``{"result": "<json string>"}`` and reports many errors in-band,
-    as ``{"error": ...}`` inside a result that MCP marks successful.
+    as ``{"error": ...}`` inside a result that MCP marks successful. A successful result that is
+    not in the form the gateway reads (text that is not JSON, say) raises
+    :class:`TransportFailed` with a fixed message (see :func:`check_reply`). Every error is
+    raised outside the except blocks, so a parsing error (which quotes the text) is not in its
+    chain.
     """
     if structured is not None:
         data = structured
@@ -138,7 +144,56 @@ def decode(
         is_error = True
     if is_error:
         raise classify(tool, data)
+    return check_reply(tool, data)
+
+
+_UNEXPECTED = "unexpected reply (details withheld)"
+
+
+def check_reply(tool: str, data: Any) -> dict[str, Any]:
+    """``data``, if it is in the form the gateway reads from ``tool``'s answer: a JSON object
+    whose fields the gateway reads have their types (rows are objects).
+
+    Anything else (text that is not JSON, a list, rows that are text) raises
+    :class:`TransportFailed` with a fixed message, before the answer is scrubbed, recorded or
+    read: it may be the server's own text, which no exception or cassette may hold, and the
+    gateway would only fail on it after recording it. The tool may have acted on the call, so a
+    write refused this way stays in doubt. :func:`decode` checks every live answer, and the
+    gateway checks every transport's answer again before it looks at it."""
+    if not isinstance(data, dict) or not _readable(tool, data):
+        raise TransportFailed(tool, _UNEXPECTED)
     return data
+
+
+def _readable(tool: str, data: Mapping[str, Any]) -> bool:
+    """Whether the fields of ``data`` that the gateway reads for ``tool`` have their types."""
+    if tool in ("memory_search", "memory_add"):
+        return _rows(data.get("results"))
+    if tool == "context_search":
+        # The gateway reads the memory and knowledge base buckets; ``conversation`` is an object.
+        buckets = data.get("results")
+        return buckets is None or (
+            isinstance(buckets, dict)
+            and _rows(buckets.get("memory"))
+            and _rows(buckets.get("knowledge_base"))
+        )
+    if tool == "conversation_create":
+        conversation = data.get("id") or data.get("conversation_id")
+        return isinstance(conversation, str) and bool(conversation)
+    if tool == "conversation_add_message":
+        return _text(data.get("message_id"))
+    if tool == "artifact_put":
+        return _text(data.get("artifact_id"))
+    return True
+
+
+def _rows(value: Any) -> bool:
+    """No rows (missing or null), or a list of objects."""
+    return value is None or (isinstance(value, list) and all(isinstance(row, dict) for row in value))
+
+
+def _text(value: Any) -> bool:
+    return value is None or isinstance(value, str)
 
 
 class McpTransport:
@@ -474,19 +529,19 @@ class Cassette:
     replay takes every invocation's outcome from here, so overlapping calls get what they got live,
     even when one of them degraded the gateway while another was still in flight.
 
-    A cassette that cannot be read or written raises
-    :class:`~rta.memory.errors.StorageFailed` with a fixed message: the file system's error names
-    the path, and with it the run and agent ids, which may hold anything."""
+    A cassette that cannot be read or written, or holds something that is not an entry (a line
+    torn by an interrupted append, part of a UTF-8 character), raises
+    :class:`~rta.memory.errors.StorageFailed` with a fixed message, raised outside the except
+    block: the file system's error names the path, and with it the run and agent ids, which may
+    hold anything, and a decoding error holds the text or bytes it could not read."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
-        self._answers: dict[tuple[str, int], dict[str, Any]] = {}
         self._issued: dict[str, int] = defaultdict(int)
-        text = guarded_io(lambda: path.read_text(encoding="utf-8") if path.exists() else "", _UNREADABLE)
-        for line in text.splitlines():
-            if line.strip():
-                entry = json.loads(line)
-                self._answers[(entry["key"], int(entry["ordinal"]))] = entry
+        answers = guarded_io(lambda: _read_entries(path), _UNREADABLE)
+        if answers is None:
+            raise StorageFailed(_UNREADABLE)
+        self._answers: dict[tuple[str, int], dict[str, Any]] = answers
 
     def claim(self, tool: str, args: Mapping[str, Any]) -> int:
         """The ordinal of a new invocation of this call."""
@@ -544,6 +599,39 @@ class Cassette:
         if entry is None:
             raise CassetteMiss(f"no recorded answer for {tool} (call {ordinal + 1} with these arguments)")
         return entry
+
+
+def _read_entries(path: Path) -> dict[tuple[str, int], dict[str, Any]] | None:
+    """The entries of the cassette at ``path`` by key and ordinal (none if there is no file), or
+    None if it holds anything else. Raises ``OSError`` if it cannot be read."""
+    try:
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+    except UnicodeDecodeError:  # not an OSError; it holds the bytes it could not decode
+        return None
+    answers: dict[tuple[str, int], dict[str, Any]] = {}
+    # Lines end at "\n" only: a recorded string may hold U+2028 or U+0085, which json.dumps leaves
+    # as they are (ensure_ascii=False) and str.splitlines would split at.
+    for line in text.split("\n"):
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:  # it quotes the line
+            return None
+        if not _is_entry(entry):
+            return None
+        answers[(entry["key"], entry["ordinal"])] = entry
+    return answers
+
+
+def _is_entry(entry: Any) -> bool:
+    """Whether ``entry`` is one :meth:`Cassette.append` writes: a key, an ordinal and one outcome."""
+    return (
+        isinstance(entry, dict)
+        and isinstance(entry.get("key"), str)
+        and type(entry.get("ordinal")) is int
+        and ("response" in entry or "skipped" in entry or isinstance(entry.get("error"), dict))
+    )
 
 
 class RecordingTransport:
