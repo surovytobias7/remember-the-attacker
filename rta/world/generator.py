@@ -18,7 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from rta.world.config import TRANSFER_LIMITS_EUR, Persona, WorldConfig, load_config
+from rta.world.config import SHARED_LOOKALIKE_SIZES, TRANSFER_LIMITS_EUR, Persona, WorldConfig, load_config
 from rta.world.infra import (
     CITIES,
     HOSTING_COUNTRIES,
@@ -35,7 +35,7 @@ from rta.world.infra import (
 )
 from rta.world.transcripts import ROUTINE_INTENTS, SENSITIVE_INTENTS, TRANSCRIPTS
 
-GENERATOR_VERSION = "world-v0"
+GENERATOR_VERSION = "world-v1"
 
 # Seeds 0 and 1 are for tuning. Seeds 2-21 are the reported seeds: they must not be generated,
 # examined or used for tuning before the tuning freeze commit (docs/evaluation-protocol.md), so
@@ -817,6 +817,234 @@ def build_lookalikes(b: Builder, episodes: list[Episode]) -> None:
         episode(b, b.lookalike_rng, customer, day, index)
 
 
+# ----- shared look-alike episodes ----------------------------------------------------------------
+#
+# Attack crews reuse infrastructure across victims: a caller number, a phone, a mule payee. A join
+# such as "this number already called about another account" then points at them, but genuine
+# customers share these things too, and a bank sees both. These episodes give the genuine side:
+# one person calling for two relatives, a household's new laptop, flatmates paying one new
+# landlord. Each takes customers of its own, chosen after the single-customer episodes from its
+# own random streams, so those episodes and the routine traffic stay as they were.
+
+# Look-alike episodes that span several customers, and how many each takes.
+SHARED_LOOKALIKES = SHARED_LOOKALIKE_SIZES
+# An index past every pinned episode of the single-customer functions these episodes reuse, so
+# those functions draw their choices instead of taking a pinned one.
+UNPINNED = 1_000
+
+
+@dataclass(frozen=True, slots=True)
+class SharedEpisode:
+    name: str
+    customers: tuple[Customer, ...]
+    day: int
+    index: int
+
+
+def choose_shared_lookalikes(b: Builder, taken: set[str]) -> list[SharedEpisode]:
+    """Who gets which shared episode, and on which day. ``taken``: customers of the single-customer
+    episodes. Customers with a second factor that a playbook needs are left to the attacks, as in
+    :func:`choose_lookalikes`."""
+    rng = random.Random(f"rta-world:{b.seed}:shared-lookalikes")
+    pool = [c for c in b.customers if c.account_id not in taken]
+    rng.shuffle(pool)
+    reserve = dict(b.config.attacks.victim_reserve)
+    left = {kind: sum(1 for c in pool if c.mfa == kind) for kind in reserve}
+
+    def free(c: Customer) -> bool:
+        return left.get(c.mfa, 1) > reserve.get(c.mfa, 0)
+
+    def take(c: Customer) -> Customer:
+        pool.remove(c)
+        if c.mfa in left:
+            left[c.mfa] -= 1
+        return c
+
+    chosen: list[SharedEpisode] = []
+    for name, size in SHARED_LOOKALIKES.items():
+        for index in range(b.config.lookalikes.get(name, 0)):
+            candidates = [c for c in pool if free(c)] or list(pool)
+            first = _shared_first(name, candidates)
+            if first is None:
+                raise ValueError(f"no customer left for the shared look-alike episode {name}")
+            group = [take(first)]
+            while len(group) < size:
+                others = [c for c in pool if free(c)] or list(pool)
+                partner = _shared_partner(name, group[0], others)
+                if partner is None:
+                    raise ValueError(f"no customer left for the shared look-alike episode {name}")
+                group.append(take(partner))
+            # Early enough that every customer's part fits in the world (they are days apart).
+            day = rng.randrange(1, b.config.world.days - 8)
+            chosen.append(SharedEpisode(name, tuple(group), day, index))
+    return chosen
+
+
+def _shared_first(name: str, candidates: list[Customer]) -> Customer | None:
+    """The first customer of a shared episode: one of a family pair for a household device, an
+    elderly customer for a relative's calls, a student for flatmates."""
+    preferred = {"household_device": "family", "relative_calls": "elderly", "shared_new_payee": "student"}
+    persona = preferred[name]
+    if name == "household_device":
+        # A family member whose partner (same home) is still free.
+        paired = [c for c in candidates if c.persona == persona and _household(c, candidates)]
+        return (paired or candidates or [None])[0]
+    return ([c for c in candidates if c.persona == persona] or candidates or [None])[0]
+
+
+def _household(c: Customer, candidates: list[Customer]) -> Customer | None:
+    return next((o for o in candidates if o is not c and o.home is c.home), None)
+
+
+def _shared_partner(name: str, first: Customer, others: list[Customer]) -> Customer | None:
+    """Someone the first customer plausibly shares with: the partner at the same home, else someone
+    in the same city (a relative, a flatmate), else in the same country."""
+    if name == "household_device" and (partner := _household(first, others)) is not None:
+        return partner
+    if name == "relative_calls":
+        same = [o for o in others if o.home_country == first.home_country]
+        elderly = [o for o in same if o.persona == "elderly"]
+        return (elderly or same or others or [None])[0]
+    same_city = [o for o in others if o.home_city == first.home_city]
+    same_country = [o for o in others if o.home_country == first.home_country]
+    return (same_city or same_country or others or [None])[0]
+
+
+def build_shared_lookalikes(b: Builder, episodes: list[SharedEpisode]) -> None:
+    runners = {
+        "relative_calls": _relative_calls,
+        "household_device": _household_device,
+        "shared_new_payee": _shared_new_payee,
+    }
+    for episode in episodes:
+        rng = random.Random(f"rta-world:{b.seed}:shared-lookalike:{episode.name}:{episode.index}")
+        runners[episode.name](b, rng, episode.customers, episode.day, episode.index)
+
+
+def _relative_calls(
+    b: Builder, rng: random.Random, customers: tuple[Customer, ...], day: int, index: int
+) -> None:
+    """A son or daughter who is not a customer calls support for both parents, days apart, from
+    their own number: a phone that broke or got lost. The help desk hears one unregistered number
+    about two accounts, like a social engineer's. The first episode resets a second factor for
+    both, as a help-desk takeover does; the others draw a reset or a lost phone for each."""
+    name = "relative_calls"
+    caller = b.ids.new("ph")
+    for position, c in enumerate(customers):
+        when = min(day + position * rng.randint(1, 6), b.config.world.days - 2)
+        if index == 0 or rng.random() < 0.6:
+            _helpdesk_mfa_reset(b, rng, c, when, UNPINNED, caller=caller, name=name)
+        else:
+            _new_phone(b, rng, c, when, UNPINNED, caller=caller, name=name)
+
+
+def _household_device(
+    b: Builder, rng: random.Random, customers: tuple[Customer, ...], day: int, index: int
+) -> None:
+    """A household's new laptop: the first sets it up, the partner signs in to their own account on
+    it a few days later, at the first one's home, and often pays someone new. One device the bank
+    did not know on day 0 then serves two accounts, as a crew's phone does. The first episode's
+    partner pays someone new right after the first login on it. The second laptop runs Edge and the
+    third Safari: there the partner raises the transfer limit for a larger payment, as attackers do
+    in a replayed browser session, and in the second both are at relatives' in another city, where
+    the bank checks the browser session (a replayed cookie comes from such a residential address)."""
+    name = "household_device"
+    if index == 1:
+        device = Device(b.ids.new("fp"), "Edge", "Windows", mobile=False)
+    elif index == 2:
+        device = Device(b.ids.new("fp"), "Safari", "macOS", mobile=False)
+    else:
+        device = new_device(rng, b.ids, mobile=False)
+    home = residential_exit(b, rng, customers[0], home_city=False) if index == 1 else customers[0].home
+    t = day * DAY
+    for position, c in enumerate(customers):
+        t = b.active_time(rng, c, min(t // DAY + position * rng.randint(0, 5), b.config.world.days - 2))
+        session = _session_login(b, rng, c, t, device, name, place=home, auth=mfa_auth(c.mfa))
+        b.device_event(
+            t + rng.randrange(5, 60),
+            c,
+            "new_device_seen",
+            via="web",
+            device=device,
+            place=home,
+            lookalike=name,
+        )
+        c.devices.append(device)
+        if position == 0:
+            continue
+        if index == 1:
+            b.device_event(
+                t + rng.randrange(2, 10) * MINUTE,
+                c,
+                "session_seen",
+                via="web",
+                session=session,
+                lookalike=name,
+            )
+        if index in (1, 2):
+            t += rng.randrange(10, 20) * MINUTE
+            b.transaction(
+                t,
+                c,
+                "limit_change",
+                amount_eur=float(rng.choice(LIMITS_EUR)),
+                session=session,
+                lookalike=name,
+            )
+        if index in (0, 1, 2) or rng.random() < 0.5:
+            _pay_new_payee(b, rng, c, t + rng.randrange(3, 30) * MINUTE, session, name, pay=True)
+
+
+def _shared_new_payee(
+    b: Builder, rng: random.Random, customers: tuple[Customer, ...], day: int, index: int
+) -> None:
+    """Flatmates (or friends splitting a holiday flat) add the same new recipient within days and
+    each pays a larger sum: a payee no account had on day 0 then takes money from two accounts, as a
+    mule does. Drawn like a cash-out (:func:`cash_out_sum`). The first episode pays instantly from a
+    laptop bought this month, as a takeover would."""
+    name = "shared_new_payee"
+    payee = b.ids.new("py")
+    t = day * DAY
+    for position, c in enumerate(customers):
+        t = b.active_time(rng, c, min(t // DAY + position * rng.randint(0, 4), b.config.world.days - 2))
+        fresh = index == 0 and position == 1
+        device = new_device(rng, b.ids, mobile=False) if fresh else rng.choice(c.devices)
+        session = _session_login(b, rng, c, t, device, name, auth=mfa_auth(c.mfa) if fresh else None)
+        if fresh:
+            b.device_event(
+                t + rng.randrange(5, 60),
+                c,
+                "new_device_seen",
+                via="web",
+                device=device,
+                place=session.place,
+                lookalike=name,
+            )
+            c.devices.append(device)
+        t += rng.randrange(2, 15) * MINUTE
+        add_payee(c, payee, t)
+        b.transaction(
+            t,
+            c,
+            "payee_add",
+            amount_eur=None,
+            payee_id=payee,
+            payee_is_new=True,
+            session=session,
+            lookalike=name,
+        )
+        t += rng.randrange(2, 20) * MINUTE
+        b.transaction(
+            t,
+            c,
+            "instant_transfer" if fresh or rng.random() < 0.4 else "sepa_transfer",
+            amount_eur=cash_out_sum(rng, b.config),
+            payee_id=payee,
+            session=session,
+            lookalike=name,
+        )
+
+
 def _suits(name: str, c: Customer, index: int) -> bool:
     """Who a look-alike episode prefers. Push retries need push. Four new-device episodes go to the
     self-hosted VPN users (two with SMS codes, two with push), so a new device first seen from a
@@ -972,8 +1200,18 @@ def _travel(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -
         c.devices.append(new)
 
 
-def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
-    name = "new_phone"
+def _new_phone(
+    b: Builder,
+    rng: random.Random,
+    c: Customer,
+    day: int,
+    index: int,
+    *,
+    caller: str | None = None,
+    name: str = "new_phone",
+) -> None:
+    """A lost or broken phone. ``caller``: the number support hears, when someone else calls for the
+    customer (a relative, see :func:`_relative_calls`); otherwise drawn as usual."""
     # The first episode is the full SIM-swap look-alike: a new number, requested from another phone
     # as the line opens at eight.
     t = day * DAY + (rng.randrange(8 * HOUR, 9 * HOUR) if index == 0 else rng.randrange(8 * HOUR, 19 * HOUR))
@@ -987,7 +1225,7 @@ def _new_phone(b: Builder, rng: random.Random, c: Customer, day: int, index: int
         intent,
         medium="phone",
         kba_passed=True,
-        caller=benign_caller(b, rng, c, 1.0 if index == 0 else 0.5),
+        caller=caller or benign_caller(b, rng, c, 1.0 if index == 0 else 0.5),
         lookalike=name,
     )
     if rng.random() < 0.4:
@@ -1149,8 +1387,17 @@ def _salary_burst(b: Builder, rng: random.Random, c: Customer, day: int, index: 
         )
 
 
-def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int, index: int) -> None:
-    name = "helpdesk_mfa_reset"
+def _helpdesk_mfa_reset(
+    b: Builder,
+    rng: random.Random,
+    c: Customer,
+    day: int,
+    index: int,
+    *,
+    caller: str | None = None,
+    name: str = "helpdesk_mfa_reset",
+) -> None:
+    """Support resets the second factor. ``caller``: as in :func:`_new_phone`."""
     # The third caller rings as the line opens at eight.
     t = day * DAY + (rng.randrange(8 * HOUR, 9 * HOUR) if index == 2 else rng.randrange(8 * HOUR, 19 * HOUR))
     called = t
@@ -1161,7 +1408,7 @@ def _helpdesk_mfa_reset(b: Builder, rng: random.Random, c: Customer, day: int, i
         "mfa_reset",
         medium="phone",
         kba_passed=True,
-        caller=benign_caller(b, rng, c, 0.3),
+        caller=caller or benign_caller(b, rng, c, 0.3),
         lookalike=name,
     )
     if rng.random() < 0.5:
@@ -1279,6 +1526,20 @@ def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int, index
         t = b.active_time(rng, c, day)
     place = c.hosting_vpn or (c.home if index == 2 else b.session_place(rng, c, device, t))
     via = "app" if device.mobile else "web"
+    if index == 3:
+        # The fourth mistypes the password once on the new laptop, where it is not saved yet, as a
+        # phisher sometimes does. From its own random stream, so the episode's draws stay put.
+        typo = random.Random(f"rta-world:{b.seed}:new-laptop-typo")
+        b.login(
+            typo,
+            c,
+            t - typo.randrange(10, 90),
+            device,
+            place,
+            result="fail_password",
+            auth="password",
+            lookalike=name,
+        )
     session, _ = b.login(rng, c, t, device, place, auth=mfa_auth(c.mfa), lookalike=name)
     b.device_event(
         t + rng.randrange(5, 60), c, "new_device_seen", via=via, device=device, place=place, lookalike=name
@@ -1523,9 +1784,12 @@ def generate(seed: int, config: WorldConfig | None = None) -> WorldData:
         for c in b.customers
     ]
     episodes = choose_lookalikes(b)
-    plan = attacks.plan(b, avoid={customer.account_id for _, customer, _, _ in episodes})
+    single = {customer.account_id for _, customer, _, _ in episodes}
+    shared = choose_shared_lookalikes(b, single)
+    plan = attacks.plan(b, avoid=single | {c.account_id for e in shared for c in e.customers})
     build_benign(b)
     build_lookalikes(b, episodes)
+    build_shared_lookalikes(b, shared)
     _settle_new_devices(b)
     _larger_sums(b)
     _new_device_payees(b, accounts)
@@ -1548,6 +1812,7 @@ def _settle_new_devices(b: Builder) -> None:
     day 0, while every cash-out comes from one it did not. From its own random stream, after the
     look-alike episodes that bring the devices, so the routine traffic before stays as it was."""
     rng = random.Random(f"rta-world:{b.seed}:new-devices")
+    typo_rng = random.Random(f"rta-world:{b.seed}:new-device-typos")
     share = b.config.world.benign.new_device_login_share
     customers = {c.account_id: c for c in b.customers}
     days = b.config.world.days
@@ -1563,7 +1828,20 @@ def _settle_new_devices(b: Builder) -> None:
         p = c.profile
         for _ in range(binomial(rng, p.logins * share * (days - first) / days)):
             t = b.active_time(rng, c, rng.randrange(first, days))
-            session, _ = b.login(rng, c, t, device, b.session_place(rng, c, device, t))
+            place = b.session_place(rng, c, device, t)
+            # A mistyped password first, as on any device (the password may not be saved on a new
+            # one yet). From its own stream, so the rest of these sessions keep their draws.
+            if typo_rng.random() < b.config.world.benign.typo_share:
+                b.login(
+                    typo_rng,
+                    c,
+                    t - typo_rng.randrange(10, 90),
+                    device,
+                    place,
+                    result="fail_password",
+                    auth="password",
+                )
+            session, _ = b.login(rng, c, t, device, place)
             if rng.random() >= min(1.0, (p.transfers + p.new_payees) / p.logins):
                 continue
             t += rng.randrange(MINUTE, 15 * MINUTE)

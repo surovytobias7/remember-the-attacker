@@ -31,8 +31,8 @@ TRIPLE_SEEDS = tuple(range(100, 160))
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "9b32970a274f22507fa62408f25b37821a2acd29d36aad8a27e74baf4eec7ee1",
-    1: "316e948b104e6a423a681e8d8b98b3e7fe4edbf7ff962294b462bb1353f0260b",
+    0: "103c6adc60c9e1bb5a7a91ce43471b244238a453cc6926764cf78e7b6d6ab148",
+    1: "78999f1c4ef62e38e3755e02e02f9b26a032c20689cc27ef51357bea20a71b7e",
 }
 
 ENVELOPE = (
@@ -183,7 +183,7 @@ def test_events_have_the_envelope_and_no_label(seed: int) -> None:
 def test_volume_and_attack_share(seed: int) -> None:
     w = world(seed)
     config = load_config()
-    assert 1500 <= len(w.events) <= 2100
+    assert 1500 <= len(w.events) <= 2250
     share = w.manifest["attack_events"] / len(w.events)
     assert 0.10 <= share <= 0.20
     assert set(w.manifest["events_by_channel"]) == {"login", "device", "transaction", "support"}
@@ -920,8 +920,8 @@ def test_attack_joins_have_genuine_counterparts() -> None:
 
 
 # Development seeds: 209, where the attacker once went on after the freeze; 376, where the call
-# comes before the attacker's last step; 823 and 219, see test_freezes_at_the_end_of_the_world.
-@pytest.mark.parametrize("seed", [*SEEDS, 209, 376, 823, 219])
+# comes before the attacker's last step; 226 and 219, see test_freezes_at_the_end_of_the_world.
+@pytest.mark.parametrize("seed", [*SEEDS, 209, 376, 226, 219])
 def test_victims_cannot_log_in_after_their_credentials_are_taken(seed: int) -> None:
     """After an attacker changes a victim's password, the victim's own fresh logins fail; after a
     number change, so do their SMS logins (a password-only login on a trusted device or a push
@@ -1131,6 +1131,59 @@ def test_a_payee_several_accounts_add_can_be_genuine() -> None:
     assert shared > 0
 
 
+def test_cross_account_joins_have_genuine_counterparts() -> None:
+    """Crews reuse a caller number, a phone and mule payees across victims. Each join a detector can
+    make across accounts, in the shape attacks have it, must also match genuine activity on the
+    tuning seeds (shared look-alike episodes), so that a join alone is not attack infrastructure.
+    Every attack shape below occurs too, so the test also checks the joins still describe them."""
+    found: Counter[tuple[str, bool]] = Counter()
+    for seed in SEEDS:
+        w = world(seed)
+        day0_devices = {fp for a in w.accounts for fp in a["known_devices"]}
+        day0_payees = {py for a in w.accounts for py in a["payees"]}
+        phones = {a["registered_phone_hash"] for a in w.accounts}
+        callers: dict[str, set[str]] = {}
+        devices: dict[str, set[str]] = {}
+        payees: dict[str, set[str]] = {}
+        added_at: dict[tuple[str, str], float] = {}
+        for event, label in zip(w.events, w.labels, strict=True):
+            account, p, attack = event["account_id"], event["payload"], label["is_attack"]
+            if event["event_type"] == "support_contact" and p["caller_number_hash"]:
+                number = p["caller_number_hash"]
+                heard = callers.setdefault(number, set())
+                if (
+                    heard - {account}
+                    and number not in phones
+                    and p["intent"] in ("mfa_reset", "phone_change")
+                ):
+                    found[
+                        ("unregistered number already heard about another account, sensitive intent", attack)
+                    ] += 1
+                heard.add(account)
+            fp = event["device_fp"]
+            if fp is not None and fp not in day0_devices:
+                used = devices.setdefault(fp, set())
+                if used - {account} and event["event_type"] in ("login", "new_device_seen", "mfa_enroll"):
+                    found[("device unknown on day 0, already used by another account", attack)] += 1
+                used.add(account)
+            if event["event_type"] == "payee_add" and p["payee_id"] not in day0_payees:
+                added = payees.setdefault(p["payee_id"], set())
+                if added - {account}:
+                    added_at[(account, p["payee_id"])] = _epoch(event["ts"])
+                added.add(account)
+            elif event["event_type"] in ("sepa_transfer", "instant_transfer"):
+                since = added_at.get((account, p["payee_id"]))
+                if since is not None and _epoch(event["ts"]) - since <= 3600 and p["amount_eur"] >= 900:
+                    found[
+                        ("900 euros or more within an hour to a new payee another account added", attack)
+                    ] += 1
+    joins = {name for name, _ in found}
+    assert len(joins) == 3, found
+    for name in joins:
+        assert found[(name, True)] > 0, (name, found)
+        assert found[(name, False)] > 0, (name, found)
+
+
 @pytest.mark.parametrize("seed", SEEDS)
 def test_attacker_factors_match_what_the_attacker_holds(seed: int) -> None:
     """A phishing proxy keeps relaying SMS codes but holds no factor after relaying a push
@@ -1210,11 +1263,12 @@ def _late_reactions(w: WorldData) -> set[str]:
     return cases
 
 
-@pytest.mark.parametrize(("seed", "case"), [(823, "no call"), (219, "no freeze")])
+@pytest.mark.parametrize(("seed", "case"), [(226, "no call"), (219, "no freeze")])
 def test_freezes_at_the_end_of_the_world(seed: int, case: str) -> None:
     """The edge cases test_victims_cannot_log_in_after_their_credentials_are_taken checks really
     occur on its development seeds (eighth review: seed 555 had stopped covering one; the tenth
-    review's changes moved them from seeds 2351 and 2251)."""
+    review's changes moved them from seeds 2351 and 2251; the shared look-alike episodes moved
+    "no call" from seed 823)."""
     assert case in _late_reactions(world(seed))
 
 

@@ -25,7 +25,12 @@ Lookalike = Literal[
     "device_upgrade",
     "contact_update",
     "fingerprint_drift",
+    "relative_calls",
+    "household_device",
+    "shared_new_payee",
 ]
+# Look-alike episodes that span several customers (generator.SharedEpisode), and how many each takes.
+SHARED_LOOKALIKE_SIZES: dict[str, int] = {"relative_calls": 2, "household_device": 2, "shared_new_payee": 2}
 PLAYBOOKS: tuple[str, ...] = get_args(Playbook)
 LOOKALIKES: tuple[str, ...] = get_args(Lookalike)
 
@@ -234,15 +239,16 @@ class WorldConfig(_Strict):
                     )
         if any(count < 0 for count in self.lookalikes.values()):
             raise ValueError("look-alike counts must be non-negative")
-        # Every look-alike episode and every campaign takes a customer of its own, so a world too
-        # small for both would fail on every seed (fifteenth review). Which second factors are
-        # left is drawn per seed, so a shortage of one kind is still reported by the generator.
-        episodes = sum(self.lookalikes.values())
+        # Every look-alike episode and every campaign takes customers of its own (a shared episode
+        # several), so a world too small for both would fail on every seed (fifteenth review).
+        # Which second factors are left is drawn per seed, so a shortage of one kind is still
+        # reported by the generator.
+        episodes = sum(count * SHARED_LOOKALIKE_SIZES.get(name, 1) for name, count in self.lookalikes.items())
         campaigns = sum(len(wave.campaigns) for wave in self.attacks.waves)
         if episodes + campaigns > self.world.customers:
             raise ValueError(
-                f"world.customers is {self.world.customers}, but the {episodes} look-alike episodes and "
-                f"{campaigns} campaigns each need a customer of their own"
+                f"world.customers is {self.world.customers}, but the look-alike episodes need {episodes} "
+                f"customers and the {campaigns} campaigns one each"
             )
         return self
 

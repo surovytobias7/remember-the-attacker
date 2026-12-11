@@ -3,8 +3,8 @@
 # Every number here is a design choice, not a measured fact. The shape follows the research spec
 # (docs/research/research_notes/Meko výskum Remember the Attacker/ato_fraud_domain.md, section 7):
 # a fictional EU neobank, 150 customers, four channels, 30 days and about 2,000 events per seed
-# (1,919-2,113 on seeds 0-1 and 100-119). The attack share (about 12% of events: 472 of 4,104 on
-# seeds 0-1, 4,788 of 40,255 on seeds 100-119, 11.2-12.6% per seed) is far above real rates (Sift
+# (2,026-2,210 on seeds 0-1 and 100-119). The attack share (about 11% of events: 472 of 4,279 on
+# seeds 0-1, 4,799 of 42,059 on seeds 100-119, 10.8-11.8% per seed) is far above real rates (Sift
 # reports 0.39% for fintech in 2025) so that there is something to measure; the README must say so.
 #
 # Changing any value changes every generated world, so the golden hashes in
@@ -214,6 +214,10 @@ vpn_geo_jump = 2       # VPN exits in several countries on one day
 device_upgrade = 5     # a new laptop or phone (four behind a self-hosted VPN), sometimes an email change
 contact_update = 8     # a genuine email or phone change, in the app or through support
 fingerprint_drift = 3  # a browser update changes the fingerprint inside a running session
+# Shared episodes: each takes two customers, so a join across accounts is not attack-only.
+relative_calls = 3     # a relative (not a customer) calls support for two parents from one number
+household_device = 3   # a household's new laptop: both partners sign in to their own accounts on it
+shared_new_payee = 3   # flatmates add one new recipient and each pays it a larger sum
 
 [attacks]
 # A transfer of at least this amount to an attacker payee completes a campaign.
