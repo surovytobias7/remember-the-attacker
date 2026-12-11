@@ -12,11 +12,11 @@ Write code, commits and PR descriptions in English. Explain each PR to the user 
 
 A PR gets at most three review rounds: the first review and two follow-up reviews. A round is one review that finishes and reports a verdict on a head. A review that fails to run, for example at a usage limit, is not a round, and the fallback review that replaces it keeps the same round number.
 
-- Every review brief states the round number and these rules. It asks the reviewer to mark each finding as blocking or non-blocking, and to approve when no blocking finding remains. The reviewer's marking decides.
+- Every review brief states the round number and these rules. It asks the reviewer to mark each finding as blocking or non-blocking, and to approve when no blocking finding remains. The reviewer's marking decides. A verdict with no blocking finding counts as an approval, whatever the reviewer calls it.
 - A finding is blocking when it is a bug, a wrong result, a leak of labels or secrets, data loss, documentation that contradicts the code, or a rule or document that contradicts itself or another rule. Everything else is non-blocking.
 - Fix every finding of the first round. Of the findings of the second and third rounds, fix only the blocking ones. Record the others under "Follow-ups" in the PR description and do not fix them in that PR.
 - If the third round reports a blocking finding, do not request a fourth review. Fix the finding if you can, push, keep the PR in draft and report to the owner. Only the owner can allow another round.
-- After an approval, another rule can still require a fresh review: the owner asked for a further change, or `main` was merged locally to resolve a conflict. That review does not count toward the three. It is a single review under the rules for the second round, and if it reports a blocking finding, fix it if you can, push, keep the PR in draft and report to the owner.
+- After an approval, any change to the approved head other than an accepted merge of `main` needs a fresh review, whatever its cause: for example a further change the owner asked for, a local merge of `main` to resolve a conflict, or a fix for a failing check. That review does not count toward the three, in whichever round the approval came. It is a single review under the rules for the second round, and if it reports a blocking finding, fix it if you can, push, keep the PR in draft and report to the owner.
 
 ## Avoiding merge conflicts
 
