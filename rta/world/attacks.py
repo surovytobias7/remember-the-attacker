@@ -42,8 +42,10 @@ from rta.world.generator import (
     Customer,
     Draft,
     Session,
+    cash_out_sum,
     mfa_auth,
     residential_exit,
+    small_online_sum,
 )
 from rta.world.infra import HOSTING_COUNTRIES, Device, Place
 from rta.world.transcripts import TRANSCRIPTS
@@ -333,11 +335,11 @@ class Run:
         self, t: int, session: Session, eur: float | None = None, kind: str = "instant_transfer"
     ) -> None:
         if eur is None:
-            # A cash-out: never below the completion threshold, so every campaign that cashes out
-            # completes (the config keeps the threshold within the lowest transfer limit, and
-            # _respect_limits clamps no transfer below that).
-            low = max(900, self.b.config.attacks.completion_threshold_eur)
-            eur = self.rng.randrange(low * 100, 490_000) / 100
+            # A cash-out, drawn by the sampler genuine payments to someone new share: never below
+            # the completion threshold, so every campaign that cashes out completes (the config
+            # keeps the threshold within the lowest transfer limit, and _respect_limits clamps no
+            # transfer below that).
+            eur = cash_out_sum(self.rng, self.b.config)
         self.tag(
             self.b.transaction(
                 self.at(t), self.v, kind, amount_eur=eur, payee_id=self.mule(), session=session
@@ -433,7 +435,7 @@ def _a1(r: Run) -> None:
         r.at(t),
         r.v,
         "card_purchase",
-        amount_eur=rng.randrange(100, 500) / 100,
+        amount_eur=small_online_sum(rng),
         merchant="online_retail",
         country=r.v.home_country,
     )

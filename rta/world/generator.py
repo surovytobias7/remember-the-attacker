@@ -52,6 +52,9 @@ SHARED_PAYEE_SHARE = 0.15
 
 # New transfer limits; benign customers and attackers pick from the same values.
 LIMITS_EUR = TRANSFER_LIMITS_EUR
+# Bounds of a cash-out in euros, [low, high): see cash_out_sum, which genuine payments to someone
+# new share.
+CASH_OUT_EUR = (900, 4900)
 MERCHANTS = (
     "grocery",
     "restaurant",
@@ -400,11 +403,31 @@ class Builder:
 
 
 def larger_sum(rng: random.Random, bounds: tuple[int, int]) -> float:
-    """A larger sum (savings, a deposit, a car): evenly between ``bounds`` euros, to the cent, so
-    genuine transfers cover the amounts attackers cash out with the same weight throughout
-    (twelfth review: genuine large sums thinned out above 3,000 euros, cash-outs do not)."""
+    """A larger sum to someone the customer already paid on day 0 (savings to their own account at
+    another bank, a car): evenly between ``bounds`` euros, to the cent. Attackers never pay a
+    day-0 payee; a larger sum to someone new is drawn like a cash-out (:func:`cash_out_sum`)."""
     low, high = bounds
     return rng.randrange(low * 100, high * 100) / 100
+
+
+def cash_out_sum(rng: random.Random, config: WorldConfig) -> float:
+    """The sum of a cash-out: evenly between ``CASH_OUT_EUR`` euros, to the cent, and never below
+    the completion threshold, so every campaign that cashes out completes. Attackers draw every
+    cash-out with it, and genuine customers every larger sum they pay to someone new (a deposit, a
+    car, a tradesperson's bill), each from their own random stream, so the two have the same
+    distribution by construction. Thirteenth review: genuine large payments were drawn over a
+    wider range and far fewer of them went to someone new from a new device, so narrow bands of
+    cash-outs (an instant transfer of 2,900-2,999.99 euros from a device and to a payee both
+    missing on day 0) had no genuine counterpart. The transfer limit caps both alike
+    (_respect_limits)."""
+    low = max(CASH_OUT_EUR[0], config.attacks.completion_threshold_eur)
+    return rng.randrange(low * 100, CASH_OUT_EUR[1] * 100) / 100
+
+
+def small_online_sum(rng: random.Random) -> float:
+    """A few euros online, to the cent: an attacker's card test, and a genuine customer's app,
+    subscription or parking ticket, drawn alike."""
+    return rng.randrange(100, 500) / 100
 
 
 def add_payee(c: Customer, payee: str, t: int) -> None:
@@ -695,7 +718,7 @@ def card_purchase(b: Builder, rng: random.Random, customer: Customer, t: int, co
         # An app, a subscription, a parking ticket: a few euros online, like a card test before a
         # takeover (eleventh review: on seeds 0-1 no genuine purchase of 1.50-2.25 euros).
         # From its own random stream, after the usual draws, so the rest of the traffic stays put.
-        eur, merchant = b.purchase_rng.randrange(100, 500) / 100, "online_retail"
+        eur, merchant = small_online_sum(b.purchase_rng), "online_retail"
     draft = b.transaction(t, customer, "card_purchase", amount_eur=eur, merchant=merchant, country=country)
     city = customer.home_city if country == customer.home_country else rng.choice(CITIES[country])
     draft.geo_override = (country, city)
@@ -1047,7 +1070,7 @@ def _new_legit_payee(b: Builder, rng: random.Random, c: Customer, day: int, inde
             t,
             c,
             "card_purchase",
-            amount_eur=rng.randrange(100, 500) / 100,
+            amount_eur=small_online_sum(rng),
             merchant="online_retail",
             country=c.home_country,
             lookalike=name,
@@ -1255,10 +1278,10 @@ def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int, index
     c.devices.append(device)
     if index == 2:
         # The password-only customer got the new laptop for something: minutes later they pay
-        # someone new a larger sum instantly on it (a used car, furniture), as a stuffing takeover
-        # cashes out from a new device (twelfth review: no genuine instant transfer of 4,400-4,800
-        # euros left an account without a second factor). From its own random stream, so the
-        # episode's other draws stay as they were.
+        # someone new a larger sum instantly on it (a used car, furniture), drawn like a cash-out,
+        # as a stuffing takeover cashes out from a new device (twelfth review: no genuine instant
+        # transfer of 4,400-4,800 euros left an account without a second factor). From its own
+        # random stream, so the episode's other draws stay as they were.
         pay_rng = random.Random(f"rta-world:{b.seed}:new-laptop-payment")
         paid = t + pay_rng.randrange(2, 15) * MINUTE
         payee = b.ids.new("py")
@@ -1277,7 +1300,7 @@ def _device_upgrade(b: Builder, rng: random.Random, c: Customer, day: int, index
             paid + pay_rng.randrange(2, 15) * MINUTE,
             c,
             "instant_transfer",
-            amount_eur=larger_sum(pay_rng, b.config.world.benign.large_transfer_eur),
+            amount_eur=cash_out_sum(pay_rng, b.config),
             payee_id=payee,
             session=session,
             lookalike=name,
@@ -1497,6 +1520,7 @@ def generate(seed: int, config: WorldConfig | None = None) -> WorldData:
     build_lookalikes(b, episodes)
     _settle_new_devices(b)
     _larger_sums(b)
+    _new_device_payees(b, accounts)
     _end_sessions_at_resets(b)
     _apply_factor_switches(b)
     attacks.emit(b, plan)
@@ -1553,11 +1577,13 @@ def _settle_new_devices(b: Builder) -> None:
 def _larger_sums(b: Builder) -> None:
     """Some genuine payments are a larger sum (a deposit, a car, a tradesperson's bill, savings),
     whatever the device, place or hour of the session: a payment to a payee added during the month
-    with probability ``new_payee_large_share``, any other with ``large_payment_share``; the sum is
-    drawn as for the larger transfers in build_benign. Twelfth review: no genuine instant transfer
-    of 4,000-4,800 euros went to a payee missing from the day-0 snapshot from a device missing from
-    it, or of 4,400-4,800 euros left an account without a second factor, while cash-outs do. From
-    its own random stream, one draw of each per payment, so every other draw stays as it was."""
+    with probability ``new_payee_large_share``, any other with ``large_payment_share``. A larger
+    sum to a payee added during the month is drawn like a cash-out (:func:`cash_out_sum`), one to a
+    day-0 payee as for the larger transfers in build_benign. Twelfth review: no genuine instant
+    transfer of 4,000-4,800 euros went to a payee missing from the day-0 snapshot from a device
+    missing from it, or of 4,400-4,800 euros left an account without a second factor, while
+    cash-outs do. From its own random stream, one draw of each per payment, so every other draw
+    stays as it was."""
     rng = random.Random(f"rta-world:{b.seed}:larger-sums")
     benign = b.config.world.benign
     customers = {c.account_id: c for c in b.customers}
@@ -1566,9 +1592,62 @@ def _larger_sums(b: Builder) -> None:
             continue
         new = d.payload["payee_id"] in customers[d.account_id].payee_since
         large = rng.random() < (benign.new_payee_large_share if new else benign.large_payment_share)
-        eur = larger_sum(rng, benign.large_transfer_eur)
+        eur = cash_out_sum(rng, b.config) if new else larger_sum(rng, benign.large_transfer_eur)
         if large:
             d.payload["amount_eur"] = eur
+
+
+def _new_device_payees(b: Builder, accounts: list[dict[str, Any]]) -> None:
+    """In some genuine sessions on a phone or laptop the bank did not know on day 0 (one bought
+    this month, or a browser or app whose update changed its fingerprint), the customer adds
+    someone new and pays them a larger sum drawn like a cash-out (:func:`cash_out_sum`): usually
+    instantly, sometimes in two parts within the hour, as cash-outs often come. A share
+    ``new_device_payee_share`` of such sessions does, by the account's second factor on day 0.
+
+    Thirteenth review: cash-outs always go from a device and to a payee both missing from the day-0
+    snapshot, and genuine transfers of that kind were far fewer than cash-outs, so in narrow bands
+    (an instant transfer of 2,900-2,999.99 euros, 40 attack events pooled over seeds 0-1 and
+    100-159) none was genuine. Every second factor needs its own: credential stuffing cashes out
+    only from password-only accounts, so a password-only customer's share is the highest.
+
+    Sessions of look-alike episodes keep their own story. From its own random stream, after the
+    routine traffic and the episodes, so their draws stay as they were."""
+    rng = random.Random(f"rta-world:{b.seed}:new-device-payees")
+    shares = b.config.world.benign.new_device_payee_share
+    day0 = {a["account_id"]: (frozenset(a["known_devices"]), a["mfa_method"]) for a in accounts}
+    customers = {c.account_id: c for c in b.customers}
+    sessions = [
+        d
+        for d in b.drafts
+        if d.channel == "login"
+        and d.lookalike is None
+        and not d.is_attack
+        and d.payload["result"] == "success"
+        and d.device is not None
+        and d.session_id is not None
+        and d.device.fp not in day0[d.account_id][0]
+    ]
+    for login in sessions:
+        if rng.random() >= shares[day0[login.account_id][1]]:
+            continue
+        c = customers[login.account_id]
+        session = Session(login.t, login.session_id, login.device, login.place)
+        t = login.t + rng.randrange(1, 15) * MINUTE
+        payee = b.ids.new("py")
+        add_payee(c, payee, t)
+        b.transaction(t, c, "payee_add", amount_eur=None, payee_id=payee, payee_is_new=True, session=session)
+        t += rng.randrange(2, 15) * MINUTE
+        for part in range(2 if rng.random() < 0.5 else 1):
+            if part:
+                t += rng.randrange(5, 40) * MINUTE
+            b.transaction(
+                t,
+                c,
+                "instant_transfer" if rng.random() < 0.8 else "sepa_transfer",
+                amount_eur=cash_out_sum(rng, b.config),
+                payee_id=payee,
+                session=session,
+            )
 
 
 def _end_sessions_at_resets(b: Builder) -> None:

@@ -8,6 +8,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from datetime import datetime, timedelta
 from functools import cache
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -30,8 +31,8 @@ TRIPLE_SEEDS = tuple(range(100, 160))
 # in the same commit as the change, and say why in the commit message. The same digests on
 # Linux and Windows CI prove the output does not depend on the platform.
 GOLDEN = {
-    0: "669ef3dd25c2c7715ff0fbccded2df4b90fbe1d277b4f412354dc9731ae2afce",
-    1: "8afe73393663524a7046f9596c4ecb85caa9a199212502f0be263e8df3205626",
+    0: "32b7f1616bea06ab2c270ae1c403cf51f4ebdcd9607fab15f8dfefafa5d38593",
+    1: "ee4d31aafd30f7545d28e25f2fd557b7f5f1a5c0aa979233c868aeab3427c20c",
 }
 
 ENVELOPE = (
@@ -477,19 +478,86 @@ def _reviewed_joins(w: WorldData) -> Iterator[tuple[str, bool]]:
             yield REVIEWED_NO_SECOND_FACTOR, label["is_attack"]
 
 
+# Narrow bands of transfer amounts (thirteenth review: pooled over seeds 0-1 and 100-159, an instant
+# transfer of 2,900-2,999.99 euros from a device and to a payee both missing on day 0 was 40 attack
+# events in 40 campaigns and no genuine one, and of 4,500-4,599.99 euros 34 and none, though the
+# window of a factor 2 above matched both). A transfer is put in its band of NARROW_BAND_EUR euros
+# (0-99.99, 100-199.99, ...) with its type, joined with every subset of NARROW_BAND_FACTS: whether
+# its device and its payee were on the account's day-0 snapshot, and the account's day-0 second
+# factor. Every band with at least NARROW_BAND_MIN_ATTACKS attack transfers must hold a genuine one.
+NARROW_BAND_EUR = 100
+NARROW_BAND_MIN_ATTACKS = 5
+NARROW_BAND_FACTS = ("device_day0", "payee_day0", "mfa_method")
+NarrowBand = tuple[object, ...]  # (type, (fact, value), ..., band number)
+REVIEWED_NARROW_BANDS = tuple(
+    ("instant_transfer", ("device_day0", False), ("payee_day0", False), low // NARROW_BAND_EUR)
+    for low in (2900, 4500)
+)
+
+
+def _narrow_bands(w: WorldData) -> Iterator[tuple[bool, str, NarrowBand]]:
+    """Per transfer of ``w`` and per subset of ``NARROW_BAND_FACTS``: whether it is an attack,
+    where it is (``seed:event_id``) and its narrow band with that subset of facts."""
+    accounts = {a["account_id"]: a for a in w.accounts}
+    for event, label in zip(w.events, w.labels, strict=True):
+        if event["event_type"] not in ("sepa_transfer", "instant_transfer"):
+            continue
+        a, p = accounts[event["account_id"]], event["payload"]
+        facts = {
+            "device_day0": event["device_fp"] in a["known_devices"],
+            "payee_day0": p["payee_id"] in a["payees"],
+            "mfa_method": a["mfa_method"],
+        }
+        band = int(p["amount_eur"] // NARROW_BAND_EUR)
+        for size in range(len(NARROW_BAND_FACTS) + 1):
+            for keys in combinations(NARROW_BAND_FACTS, size):
+                key = (event["event_type"], *((fact, facts[fact]) for fact in keys), band)
+                yield label["is_attack"], f"{w.seed}:{event['event_id']}", key
+
+
+def _count_narrow_bands(w: WorldData, bands: dict[NarrowBand, tuple[list[str], int]]) -> None:
+    """Add the transfers of ``w`` to ``bands``: per narrow band, its attack transfers and the
+    number of its genuine ones."""
+    for is_attack, where, key in _narrow_bands(w):
+        attacks, genuine = bands.get(key, ([], 0))
+        if is_attack:
+            attacks.append(where)
+        bands[key] = (attacks, genuine + (not is_attack))
+
+
+def _empty_narrow_bands(
+    bands: dict[NarrowBand, tuple[list[str], int]], min_attacks: int = NARROW_BAND_MIN_ATTACKS
+) -> dict[NarrowBand, list[str]]:
+    """The bands with at least ``min_attacks`` attack transfers and no genuine one."""
+    return {
+        key: where for key, (where, genuine) in bands.items() if len(where) >= min_attacks and not genuine
+    }
+
+
+def _readable_band(key: NarrowBand) -> str:
+    low = int(str(key[-1])) * NARROW_BAND_EUR
+    return f"{key[0]} {dict(key[1:-1])} {low}-{low + NARROW_BAND_EUR - 0.01:.2f}"
+
+
 @cache
-def _pooled() -> tuple[dict[Shape, list[str]], Counter[tuple[str, bool]]]:
-    """The triple check over the tuning seeds and TRIPLE_SEEDS, and the twelfth review's joins
-    counted on the way, so the development worlds are generated once for both."""
+def _pooled() -> tuple[
+    dict[Shape, list[str]], Counter[tuple[str, bool]], dict[NarrowBand, tuple[list[str], int]]
+]:
+    """The triple check over the tuning seeds and TRIPLE_SEEDS, with the twelfth review's joins and
+    the narrow bands of transfer amounts counted on the way, so the development worlds are
+    generated once for all three."""
     joins: Counter[tuple[str, bool]] = Counter()
+    narrow: dict[NarrowBand, tuple[list[str], int]] = {}
 
     def worlds() -> Iterator[WorldData]:
         for seed in (*SEEDS, *TRIPLE_SEEDS):
             w = world(seed) if seed in SEEDS else generate(seed)
             joins.update(_reviewed_joins(w))
+            _count_narrow_bands(w, narrow)
             yield w
 
-    return _attack_only(worlds(), 3, POOLED_BAND, POOLED_JOIN_WINDOW), joins
+    leaks = _attack_only(worlds(), 3, POOLED_BAND, POOLED_JOIN_WINDOW)
+    return leaks, joins, narrow
 
 
 def test_no_triple_of_event_attributes_reveals_the_label() -> None:
@@ -502,7 +570,7 @@ def test_no_triple_of_event_attributes_reveals_the_label() -> None:
     worlds, a shape benign traffic cannot produce stands out from one it merely did not draw (on
     seeds 0-1 and 100-119 alone, 14 triples of stolen-cookie events on Safari or macOS are missing
     by chance)."""
-    leaks, _ = _pooled()
+    leaks, _, _ = _pooled()
     assert not leaks, _describe(leaks)
 
 
@@ -512,10 +580,58 @@ def test_reviewed_large_instant_transfers_occur_in_genuine_traffic() -> None:
     and to a payee that are both missing from the account's day-0 snapshot, and 4,400-4,799.99
     euros from an account without a second factor on day 0. Attacks still make both, so the check
     keeps its meaning."""
-    _, joins = _pooled()
+    _, joins, _ = _pooled()
     for join in (REVIEWED_DEVICE_AND_PAYEE, REVIEWED_NO_SECOND_FACTOR):
         assert joins[(join, True)] > 0, joins
         assert joins[(join, False)] > 0, joins
+
+
+def test_narrow_bands_of_cash_out_sums_hold_genuine_transfers() -> None:
+    """Pooled over the tuning seeds and TRIPLE_SEEDS, every band of 100 euros with at least five
+    attack transfers of one type, joined with any of whether the device and the payee were on the
+    account's day-0 snapshot and the account's day-0 second factor, also holds a genuine transfer
+    (thirteenth review). Cash-outs and genuine payments to someone new draw their sums from one
+    sampler (``generator.cash_out_sum``), so a band can only be empty when genuine transfers of a
+    join are too few; the check is not vacuous: hundreds of bands have five attack transfers or
+    more, the review's two among them."""
+    _, _, bands = _pooled()
+    empty = _empty_narrow_bands(bands)
+    assert not empty, "\n".join(
+        f"{_readable_band(key)}: {len(where)} attack transfers, e.g. {where[:3]}"
+        for key, where in sorted(empty.items(), key=lambda item: -len(item[1]))[:40]
+    )
+    checked = [key for key, (where, _) in bands.items() if len(where) >= NARROW_BAND_MIN_ATTACKS]
+    assert len(checked) >= 200, len(checked)
+    assert set(REVIEWED_NARROW_BANDS) <= set(checked)
+
+
+def test_the_narrow_band_check_finds_a_band_without_genuine_transfers() -> None:
+    """The narrow-band check reports a band of cash-outs that genuine transfers avoid: on the
+    tuning seeds, with every genuine transfer moved out of the band of a cash-out, that band is
+    reported with its type and day-0 facts (thirteenth review: genuine transfers skipped the
+    band of 2,900-2,999.99 euros that 40 cash-outs fell in)."""
+    worlds = [world(seed) for seed in SEEDS]
+    cash_out = next(
+        e
+        for e, label in zip(worlds[0].events, worlds[0].labels, strict=True)
+        if label["is_attack"] and e["event_type"] == "instant_transfer" and e["payload"]["amount_eur"] >= 900
+    )
+    band = int(cash_out["payload"]["amount_eur"] // NARROW_BAND_EUR)
+    moved = []
+    for w in worlds:
+        events = [{**event, "payload": dict(event["payload"])} for event in w.events]
+        for event, label in zip(events, w.labels, strict=True):
+            p = event["payload"]
+            transfer = event["event_type"] in ("sepa_transfer", "instant_transfer")
+            if transfer and not label["is_attack"] and p["amount_eur"] // NARROW_BAND_EUR == band:
+                p["amount_eur"] += NARROW_BAND_EUR * 2
+        moved.append(replace(w, events=events))
+    bands: dict[NarrowBand, tuple[list[str], int]] = {}
+    for w in moved:
+        _count_narrow_bands(w, bands)
+    empty = _empty_narrow_bands(bands, min_attacks=1)
+    assert ("instant_transfer", ("device_day0", False), ("payee_day0", False), band) in empty
+    assert f"0:{cash_out['event_id']}" in empty[("instant_transfer", band)]
 
 
 def test_the_shape_check_finds_attack_only_shapes() -> None:

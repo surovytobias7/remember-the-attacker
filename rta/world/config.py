@@ -58,6 +58,7 @@ class Benign(_Strict):
     large_transfer_eur: tuple[int, int]
     large_payment_share: float = Field(ge=0, le=1)
     new_payee_large_share: float = Field(ge=0, le=1)
+    new_device_payee_share: dict[Literal["sms", "push", "passkey", "none"], float]
     small_online_share: float = Field(ge=0, le=1)
     new_device_login_share: float = Field(ge=0, le=1)
 
@@ -73,6 +74,13 @@ class Benign(_Strict):
     def _update_shares(cls, value: dict[str, float]) -> dict[str, float]:
         if set(value) != {"app", "browser"} or not all(0 <= share <= 1 for share in value.values()):
             raise ValueError("updated_on_resume_share needs an app and a browser share between 0 and 1")
+        return value
+
+    @field_validator("new_device_payee_share")
+    @classmethod
+    def _per_factor(cls, value: dict[str, float]) -> dict[str, float]:
+        if set(value) != {"sms", "push", "passkey", "none"} or not all(0 <= s <= 1 for s in value.values()):
+            raise ValueError("new_device_payee_share needs a share between 0 and 1 for every second factor")
         return value
 
     @field_validator("medium")
