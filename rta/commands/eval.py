@@ -41,6 +41,8 @@ def _seeds(text: str) -> tuple[int, ...]:
         for part in text.split(","):
             if "-" in part:
                 lo, hi = (int(x) for x in part.split("-", 1))
+                if lo > hi:
+                    raise argparse.ArgumentTypeError(f"a range must go up, like 100-119; got {part!r}")
                 seeds.extend(range(lo, hi + 1))
             else:
                 seeds.append(int(part))

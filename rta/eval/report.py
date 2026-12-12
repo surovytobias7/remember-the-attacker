@@ -13,6 +13,13 @@ def _p(x: float) -> str:
     return f"{x:.6f}" if x < 0.001 else f"{x:.4f}"
 
 
+def _worlds(seeds: list[int]) -> str:
+    """The exact selection: a range only when the seeds are one ascending run, else the list."""
+    if len(seeds) > 1 and seeds == list(range(seeds[0], seeds[-1] + 1)):
+        return f"Worlds {seeds[0]}-{seeds[-1]} ({len(seeds)})"
+    return f"World{'s' if len(seeds) > 1 else ''} {', '.join(map(str, seeds))} ({len(seeds)})"
+
+
 def _label(report: dict[str, Any], name: str) -> str:
     return f"{name} (fallbacks)" if report["arms"][name]["model_fallbacks"] else name
 
@@ -23,7 +30,7 @@ def render(report: dict[str, Any]) -> str:
     lines = [
         "# Evaluation (development worlds; not a result)",
         "",
-        f"Worlds {seeds[0]}-{seeds[-1]} ({len(seeds)}), FakeMeko, false-positive budget"
+        f"{_worlds(seeds)}, FakeMeko, false-positive budget"
         f" {report['budget'] * 100:g}% fitted on the tuning worlds 0-1.",
     ]
     if rules:

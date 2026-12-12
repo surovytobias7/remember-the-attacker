@@ -13,11 +13,10 @@ uv run rta eval --agents arm             # each arm's own agents: A-D call Claud
 ```
 
 Output goes to `data/generated/eval/` (ignored by git): `eval.json` with every number, and
-`eval.md` with the tables printed to the console. Nothing else is kept. The replays run in a
-temporary directory that is deleted when the evaluation ends, because a replay's directory holds
-the world's labels and campaigns next to its decisions and its unfiltered counts. A withheld
-wave's results could be worked out from those files (see "Wave 3 is withheld before the
-freeze"). Code is in [`rta/eval/`](../rta/eval/).
+`eval.md` with the tables printed to the console. Nothing else is written. The replays run in
+memory (`rta.detect.run.replay_world`), so even a run that is stopped halfway leaves no file: a
+replay's decisions and unfiltered counts, next to the world's labels, would let a withheld wave's
+results be worked out (see "Wave 3 is withheld before the freeze"). Code is in [`rta/eval/`](../rta/eval/).
 
 ## Arms
 
@@ -55,7 +54,8 @@ machinery.
    benign cohort's scores and scores no campaign; it picks the same τ as
    `rta.detect.score.pooled_cutoff`, which the tests check.
    The evaluation worlds must be distinct: worlds are the test's independent units, so a
-   repeated seed is refused before any run, by `run_eval` and by the command line.
+   repeated seed is refused before any run, by `run_eval` and by the command line, which also
+   refuses a descending range such as `102-100`. The report names the exact worlds it ran.
 2. **Evaluation worlds.** Each arm replays every evaluation world once. No arm's state depends on
    τ, so one replay serves every cutoff. The sweep over the grid and "arm C at arm A's cutoff"
    are read from the same replays. Labels are read only after a world's runs end, to score them.
@@ -93,8 +93,10 @@ description: `WorldRun` keeps only the campaigns of the shown waves, so a wave-3
 scored, and the τ fit scores no campaign at all. Wave-3 campaigns are also left out of the summed
 descriptive results (false positives per campaign caught and avoidable transfers). Analyst load
 uses the labels to find wave-3 events only to leave out every case that touches one, from the
-count and from every share. The replays, whose files hold unfiltered counts and the labels, are
-deleted when the run ends. H2 is reported as withheld
+count and from every share. The replays write nothing. The tests follow the same rule: they
+compute all-wave outcomes only on synthetic scores, never on an arm's replay, and compare the
+harness with the shared scoring on a copy of the world without the withheld campaigns
+(`shown_world`). H2 is reported as withheld
 and enters the family with p = 1, which can only raise the other tests' adjusted p-values. The
 switch is the `waves` argument of `rta.eval.harness.evaluate`. `run_eval` passes waves 1 and 2,
 because before the freeze it only runs development worlds.

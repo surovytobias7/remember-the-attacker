@@ -64,8 +64,9 @@ Two lessons from step 2 shaped the design:
   the tuning worlds' wave-3 traffic: it can change what an arm remembers and how it scores genuine
   customers afterwards, so it can influence the cutoff. Wave 3 is therefore not a strict holdout.
   H2 is reported as performance on the wave-3 playbooks in fresh reported worlds with new
-  infrastructure, with this disclosure and the one in [Changes](#changes) dated 12 Dec 2026
-  (wave-3 campaigns looked at during tuning), which H2 must cite too.
+  infrastructure, with this disclosure and the two in [Changes](#changes) dated 12 Dec 2026
+  (wave-3 campaigns looked at during tuning, and wave-3 counts printed by draft runs of the
+  evaluation harness), which H2 must cite too.
 
 ## What each arm sees
 
@@ -503,9 +504,10 @@ would let a live primary test that is unavailable for infrastructure reasons sil
 | H6 | Fewer of D's decisions than D-naive's cite an injected claim, under simulated verbatim extraction | decisions citing an injected claim, D-naive − D | FakeMeko, 20 worlds |
 
 H2 covers new playbooks and new infrastructure together: wave 3 changes both, so H2 cannot tell
-which of the two memory handles. Its report cites the two wave-3 disclosures: wave 3 is not a strict
-holdout ("Worlds"), and its tuning-world campaigns were looked at during tuning ([Changes](#changes),
-12 Dec 2026). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
+which of the two memory handles. Its report cites the three wave-3 disclosures: wave 3 is not a
+strict holdout ("Worlds"), its tuning-world campaigns were looked at during tuning
+([Changes](#changes), 12 Dec 2026), and draft runs of the evaluation harness printed aggregate
+wave-3 counts on development worlds ([Changes](#changes), 12 Dec 2026, evaluation harness). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
 the live allowance is spent on arm C first. H5 also uses all twenty worlds: arms A and B0 make no
 memory calls, so their runs do not depend on N_live. Where arms also run live on some worlds, the
 live results are shown as a description.
@@ -818,12 +820,13 @@ direction.
   harness ([`docs/evaluation-harness.md`](evaluation-harness.md)) computes the primary test, the
   family H2-H6 with Holm's adjustment and the descriptive results. Before the freeze it runs only
   the development worlds and withholds wave 3: no wave-3 count, test or description is computed
-  or shown, and H2 enters the family with p = 1. Its replays, whose files hold the labels and
-  unfiltered counts, run in a temporary directory that is deleted afterwards. Its run on the development seeds 100-119 (arms
+  or shown, and H2 enters the family with p = 1. Its replays run in memory and write nothing.
+  Its run on the development seeds 100-119 (arms
   B0, A, B and C in the rules shape, FakeMeko, τ = 72 for every arm) reproduced the arms pilot
   above exactly: wave 2 caught early 80 → 102 of 120, sign-flip p = 0.000015, guard passes.
   Nothing was changed because of these numbers. **Disclosure:** two draft runs, made before the
   withholding was written (seeds 100-102 and seeds 100-119, the same arms and settings), printed
   aggregate wave-3 caught-early counts on development worlds: 0 of 15 and 1 of 100 for every
   arm alike. These counts appear only in this entry, no setting was chosen because of them,
-  and H2's disclosure must cite this entry together with the 12 Dec 2026 entry above.
+  and H2's disclosure must cite this entry together with the 12 Dec 2026 entry above (the full
+  list is in "Worlds" and under H2).

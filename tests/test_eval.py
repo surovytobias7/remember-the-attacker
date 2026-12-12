@@ -75,12 +75,12 @@ def test_arms_and_rules_shape():
 
 
 @pytest.fixture(scope="module")
-def small_eval(tmp_path_factory):
-    out = tmp_path_factory.mktemp("eval")
+def small_eval():
+    keep: dict = {}
     report = asyncio.run(
-        run_eval(arms=("B0", "A", "B", "C", "D"), seeds=(100, 101), agents="rules", replays=out)
+        run_eval(arms=("B0", "A", "B", "C", "D"), seeds=(100, 101), agents="rules", keep=keep)
     )
-    return report, out
+    return report, keep
 
 
 def test_eval_report_shape(small_eval):
@@ -116,32 +116,17 @@ def test_eval_report_shape(small_eval):
 
 
 def test_fast_counts_agree_with_the_shared_scoring(small_eval):
-    _, out = small_eval
-    import json
-
-    for run_dir in sorted((out / "worlds").glob("*/seed-100-*")):
-        decisions = [
-            json.loads(x) for x in (run_dir / "decisions.jsonl").read_text("utf-8").splitlines() if x
-        ]
-        for waves in (SHOWN, ALL_WAVES):
-            run = WorldRun(100, generate(100), decisions, waves)
+    _, keep = small_eval
+    for name in ("A", "C"):
+        for run in keep[name]:
+            assert run.waves == SHOWN
             for cutoff in (1, 30, 50, 60, 72, 80, 95, 101):
-                assert check_against_score_run(run, cutoff), (run_dir.name, cutoff)
+                assert check_against_score_run(run, cutoff), (name, run.seed, cutoff)
 
 
 def test_infeasible_arm_makes_the_primary_unavailable(small_eval):
-    _, out = small_eval
-    import json
-
-    def runs(tag):
-        worlds = []
-        for seed in (100, 101):
-            path = next((out / "worlds" / tag).glob(f"seed-{seed}-*")) / "decisions.jsonl"
-            decisions = [json.loads(x) for x in path.read_text("utf-8").splitlines() if x]
-            worlds.append(WorldRun(seed, generate(seed), decisions, SHOWN))
-        return worlds
-
-    off, patterns = runs("rules-off"), runs("rules-patterns")
+    _, keep = small_eval
+    off, patterns = keep["A"], keep["C"]
     by_arm = {
         "A": {"cutoff": 72, "tuning_benign_fp_customers": 10, "tuning_benign_cohort": 268, "worlds": off},
         "C": {
@@ -194,26 +179,29 @@ def test_wave_three_is_withheld_before_the_freeze(small_eval):
     assert "withheld before the tuning freeze" in h2["verdict"]
 
 
-def test_wave_three_is_tested_once_shown(small_eval):
-    _, out = small_eval
-    import json
+def test_wave_three_is_tested_once_shown():
+    # Synthetic scores, never an arm's replay: before the freeze no wave-3 outcome of a real run
+    # is computed, also not by the tests.
+    import random
 
-    def runs(tag):
+    def runs(salt):
         worlds = []
         for seed in (100, 101):
-            path = next((out / "worlds" / tag).glob(f"seed-{seed}-*")) / "decisions.jsonl"
-            decisions = [json.loads(x) for x in path.read_text("utf-8").splitlines() if x]
-            worlds.append(WorldRun(seed, generate(seed), decisions, ALL_WAVES))
+            world = generate(seed)
+            rng = random.Random(seed * 10 + salt)
+            decisions = [{"event_id": e["event_id"], "score": rng.randrange(101), "action": "allow",
+                          "account_id": e["account_id"]} for e in world.events]  # fmt: skip
+            worlds.append(WorldRun(seed, world, decisions, ALL_WAVES))
         return worlds
 
     run = {"cutoff": 72, "tuning_benign_fp_customers": 10, "tuning_benign_cohort": 268}
-    by_arm = {"A": {**run, "worlds": runs("rules-off")}, "C": {**run, "worlds": runs("rules-patterns")}}
+    by_arm = {"A": {**run, "worlds": runs(1)}, "C": {**run, "worlds": runs(2)}}
     arms = [arm_by_name("A").with_agents("rules"), arm_by_name("C").with_agents("rules")]
-    report = evaluate(by_arm, arms, [], seeds=[100, 101], budget=0.05, waves=frozenset({1, 2, 3}))
+    report = evaluate(by_arm, arms, [], seeds=[100, 101], budget=0.05, waves=ALL_WAVES)
     h2 = next(h for h in report["family"] if h["name"] == "H2")
     assert h2["runnable"] is True
     assert "withheld" not in h2
-    assert h2["campaigns"] == 10
+    assert h2["campaigns"] == sum(1 for s in (100, 101) for c in generate(s).campaigns if c["wave"] == 3)
 
 
 def test_repeated_worlds_are_refused(tmp_path):
@@ -222,24 +210,34 @@ def test_repeated_worlds_are_refused(tmp_path):
         asyncio.run(run_eval(arms=("B0", "C"), seeds=(103,) * 6, agents="rules"))
 
 
-def test_replay_summaries_hold_no_outcomes(small_eval):
-    _, out = small_eval
-    import json
+def test_a_killed_evaluation_leaves_nothing_behind(tmp_path, monkeypatch):
+    # A replay runs in memory: stopping the evaluation halfway leaves no file anywhere.
+    import tempfile
 
-    summaries = list(out.glob("*/*/seed-*/summary.json"))
-    assert len(summaries) == 3 * 4  # three replays (B0=A, B, C), two tuning and two evaluation worlds
-    for path in summaries:
-        summary = json.loads(path.read_text("utf-8"))
-        assert set(summary) == {"run_id", "seed", "agents", "stats"}
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    monkeypatch.chdir(tmp_path)
+    calls = 0
+
+    def dies(system, prompt, schema):
+        nonlocal calls
+        calls += 1
+        if calls > 3:
+            raise KeyboardInterrupt
+        return {"error": "transport"}
+
+    with pytest.raises(KeyboardInterrupt):
+        asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=dies))
+    assert calls > 3
+    assert sorted(p.name for p in tmp_path.rglob("*")) == ["scratch"]
 
 
-def test_model_fallbacks_make_an_arm_ineligible(tmp_path):
+def test_model_fallbacks_make_an_arm_ineligible():
     def failing(system, prompt, schema):
         return {"error": "transport"}
 
-    report = asyncio.run(
-        run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=failing, replays=tmp_path)
-    )
+    report = asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=failing))
     assert report["agents"] == {"B0": "rules", "A": "model"}
     assert report["arms"]["A"]["model_fallbacks"] > 0
     assert report["arms"]["B0"]["model_fallbacks"] == 0
@@ -250,17 +248,12 @@ def test_model_fallbacks_make_an_arm_ineligible(tmp_path):
 
 
 def test_analyst_load_leaves_out_withheld_cases(small_eval):
-    report, out = small_eval
-    import json
-
+    report, keep = small_eval
     expected_cases = 0
-    for seed in (100, 101):
-        world = generate(seed)
-        wave = {label["event_id"]: label["wave"] for label in world.labels if label["is_attack"]}
-        path = next((out / "worlds" / "rules-patterns").glob(f"seed-{seed}-*")) / "decisions.jsonl"
+    for run in keep["C"]:
+        wave = {label["event_id"]: label["wave"] for label in run.world.labels if label["is_attack"]}
         touched: dict[str, set] = {}
-        for line in path.read_text("utf-8").splitlines():
-            d = json.loads(line)
+        for d in run.decisions:
             if d.get("case_id"):
                 touched.setdefault(d["case_id"], set()).add(wave.get(d["event_id"]))
         expected_cases += sum(1 for waves in touched.values() if 3 not in waves)
@@ -322,24 +315,46 @@ def test_cli_survives_a_console_that_cannot_encode(tmp_path):
 
 
 def test_withheld_campaigns_are_never_scored(small_eval):
-    _, out = small_eval
-    import json
-
-    path = next((out / "worlds" / "rules-patterns").glob("seed-100-*")) / "decisions.jsonl"
-    decisions = [json.loads(x) for x in path.read_text("utf-8").splitlines() if x]
-    world = generate(100)
-    run = WorldRun(100, world, decisions, SHOWN)
-    wave3 = {c["campaign_id"] for c in world.campaigns if c["wave"] == 3}
+    _, keep = small_eval
+    run = keep["C"][0]
+    wave3 = {c["campaign_id"] for c in run.world.campaigns if c["wave"] == 3}
     assert wave3
     assert not wave3 & set(run.campaign_before_max)
     assert not wave3 & set(run.campaign_wave)
     assert run.campaigns(3) == 0
-    # The tuning fit keeps no campaign at all and agrees with the shared pooled fit.
-    from rta.detect.score import pooled_cutoff
-    from rta.eval.harness import fit_cutoff
 
-    fit = fit_cutoff([WorldRun(100, world, decisions, frozenset())], 0.05)
-    assert fit["cutoff"] == pooled_cutoff([(world, decisions)], 0.05)["cutoff"]
+
+def test_shown_world_drops_withheld_campaigns_and_keeps_the_cohort():
+    from rta.eval.harness import shown_world
+    from rta.world.oracle import evaluate as oracle_evaluate
+
+    world = generate(100)
+    shown = shown_world(world, SHOWN)
+    assert {c["wave"] for c in shown.campaigns} == {1, 2}
+    assert len(shown.events) == len(shown.labels)
+    # Nothing flagged: no outcome is computed that matters, and both cohorts are the same.
+    none = oracle_evaluate(world, [False] * len(world.events))
+    assert oracle_evaluate(shown, [False] * len(shown.events)).cohort == none.cohort
+
+
+def test_fit_cutoff_agrees_with_the_pooled_fit_on_synthetic_scores():
+    # Synthetic scores on worlds without campaigns: the shared fit would score every campaign.
+    import random
+
+    from rta.detect.score import pooled_cutoff
+    from rta.eval.harness import fit_cutoff, shown_world
+
+    for salt in range(5):
+        pairs, runs = [], []
+        for seed in (100, 101):
+            world = generate(seed)
+            rng = random.Random(seed + 1000 * salt)
+            scores = (0, 30, 60, 75, 90, rng.randrange(101))
+            decisions = [{"event_id": e["event_id"], "score": rng.choice(scores), "action": "allow",
+                          "account_id": e["account_id"]} for e in world.events]  # fmt: skip
+            pairs.append((shown_world(world, frozenset()), decisions))  # no campaign is scored
+            runs.append(WorldRun(seed, world, decisions, frozenset()))
+        assert fit_cutoff(runs, 0.05)["cutoff"] == pooled_cutoff(pairs, 0.05)["cutoff"]
 
 
 def test_replays_leave_nothing_behind(tmp_path, monkeypatch, capsys):
@@ -348,23 +363,32 @@ def test_replays_leave_nothing_behind(tmp_path, monkeypatch, capsys):
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    monkeypatch.chdir(tmp_path)
     out = tmp_path / "out"
-    assert main(["eval", "--arms", "B0,C", "--seeds", "100", "--out", str(out)]) == 0
-    capsys.readouterr()
+    assert main(["eval", "--arms", "B0,C", "--seeds", "119,100,103", "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert "Worlds 119, 100, 103 (3)" in printed
     # Only the filtered report persists: no replay, label, campaign or unfiltered count anywhere.
-    assert sorted(p.name for p in out.iterdir()) == ["eval.json", "eval.md"]
-    assert list(scratch.iterdir()) == []
+    assert sorted(str(p.relative_to(tmp_path)).replace("\\", "/") for p in tmp_path.rglob("*")) == [
+        "out",
+        "out/eval.json",
+        "out/eval.md",
+        "scratch",
+    ]
 
 
-def test_cli_refuses_repeated_seeds(capsys, tmp_path):
+def test_cli_refuses_repeated_seeds_and_descending_ranges(capsys, tmp_path):
     with pytest.raises(SystemExit):
         main(["eval", "--seeds", "100,100", "--out", str(tmp_path)])
     assert "only once" in capsys.readouterr().err
     with pytest.raises(SystemExit):
         main(["eval", "--seeds", "100-102,101", "--out", str(tmp_path)])
+    with pytest.raises(SystemExit):
+        main(["eval", "--seeds", "102-100,105", "--out", str(tmp_path)])
+    assert "must go up" in capsys.readouterr().err
 
 
-def test_report_flags_model_fallbacks(tmp_path):
+def test_report_flags_model_fallbacks():
     from rta.eval.report import render
 
     def failing(system, prompt, schema):
@@ -384,3 +408,12 @@ def test_per_world_time_early_for_every_shown_wave(small_eval):
         assert f"wave{v}_minutes_early" in row
         assert f"wave{v}_steps_early" in row
     assert "wave1_minutes_early" in report["descriptive"]["per_world"]["C"]["spread"]
+
+
+def test_report_names_the_exact_worlds():
+    from rta.eval.report import _worlds
+
+    assert _worlds(list(range(100, 120))) == "Worlds 100-119 (20)"
+    assert _worlds([119, 100, 103]) == "Worlds 119, 100, 103 (3)"
+    assert _worlds([100, 102]) == "Worlds 100, 102 (2)"
+    assert _worlds([105]) == "World 105 (1)"
