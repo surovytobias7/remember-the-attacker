@@ -8,9 +8,12 @@ customers pick from the whole pool, including those scripts.
 
 from __future__ import annotations
 
-# The note an agent adds after the caller answered the security questions. A contact keeps it only
-# when the questions were passed (``kba_passed`` true), so the text never contradicts the field.
+# Two notes depend on the security questions, so a contact keeps them only where they agree with
+# ``kba_passed``: "passed the security questions" only on a phone call that passed them (chats and
+# emails ask none), "verifies identity" on no phone call that failed them (a chat or an email can
+# verify through the app or a mailbox).
 KBA_PASSED_NOTE = "Passed the security questions."
+IDENTITY_VERIFIED_NOTE = "Agent verifies identity and explains the reset steps."
 
 TRANSCRIPTS: dict[str, tuple[tuple[str, ...], ...]] = {
     "mfa_reset": (
@@ -107,7 +110,7 @@ TRANSCRIPTS: dict[str, tuple[tuple[str, ...], ...]] = {
     "account_access": (
         (
             "Customer cannot log in; the password is no longer accepted.",
-            "Agent verifies identity and explains the reset steps.",
+            IDENTITY_VERIFIED_NOTE,
         ),
         (
             "Customer says the SMS codes stopped arriving.",

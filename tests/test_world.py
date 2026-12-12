@@ -17,7 +17,7 @@ from rta.world import REPORTED_SEEDS, SeedNotAllowedError, WorldData, generate, 
 from rta.world.attacks import CONTACT_ACTIONS, CREDENTIAL_ACTIONS
 from rta.world.config import TRANSFER_LIMITS_EUR, WorldConfig, load_config
 from rta.world.oracle import rule_scores
-from rta.world.transcripts import KBA_PASSED_NOTE, TRANSCRIPTS
+from rta.world.transcripts import IDENTITY_VERIFIED_NOTE, KBA_PASSED_NOTE, TRANSCRIPTS
 
 # Only the tuning seeds and development seeds are generated here: the reported seeds 2-21 stay
 # unseen until the tuning freeze commit.
@@ -1039,23 +1039,38 @@ def test_every_ring_member_links_to_wave_1(seed: int) -> None:
 @pytest.mark.parametrize("seed", SEEDS)
 def test_support_text_comes_from_the_shared_pool(seed: int) -> None:
     pool = {tuple(lines) for scripts in TRANSCRIPTS.values() for lines in scripts}
-    pool |= {tuple(line for line in lines if line != KBA_PASSED_NOTE) for lines in pool}
+    notes = {KBA_PASSED_NOTE, IDENTITY_VERIFIED_NOTE}
+    pool |= {tuple(line for line in lines if line not in notes) for lines in pool}
     texts = [tuple(e["payload"]["transcript"]) for e in world(seed).events if e["channel"] == "support"]
     assert texts
     assert set(texts) <= pool
 
 
-@pytest.mark.parametrize("seed", [*SEEDS, *DEVELOPMENT_SEEDS])
-def test_support_text_says_the_security_questions_passed_only_when_they_did(seed: int) -> None:
+def test_support_notes_agree_with_the_security_questions() -> None:
     """Review of PR #12: genuine phone contacts said "Passed the security questions" with
-    kba_passed false. Chats, where no security questions are asked, said it too (807 contacts,
-    attack and genuine, on seeds 0-1 and 100-399 at world-v1)."""
-    w = world(seed) if seed in SEEDS else generate(seed)
-    contacts = [e["payload"] for e in w.events if e["channel"] == "support"]
-    for p in contacts:
-        if KBA_PASSED_NOTE in p["transcript"]:
-            assert p["medium"] == "phone"
-            assert p["kba_passed"] is True
+    kba_passed false, and chats and emails, where none are asked, said it too; failed calls said
+    the agent verified the caller's identity (807 and 42 contacts on seeds 0-1 and 100-399 at
+    world-v1). Each note must agree with the fields, and the scripts that carry a note must keep
+    it where it agrees, so the test fails if the notes vanish everywhere."""
+    with_note = {lines[0]: note for scripts in TRANSCRIPTS.values() for lines in scripts for note in lines
+                 if note in (KBA_PASSED_NOTE, IDENTITY_VERIFIED_NOTE)}  # fmt: skip
+    kept: Counter[str] = Counter()
+    for seed in (*SEEDS, *DEVELOPMENT_SEEDS):
+        w = world(seed) if seed in SEEDS else generate(seed)
+        for p in (e["payload"] for e in w.events if e["channel"] == "support"):
+            passed = p["medium"] == "phone" and p["kba_passed"] is True
+            failed = p["medium"] == "phone" and p["kba_passed"] is False
+            note = with_note.get(p["transcript"][0])
+            if note == KBA_PASSED_NOTE:
+                assert (KBA_PASSED_NOTE in p["transcript"]) == passed, p
+            elif note == IDENTITY_VERIFIED_NOTE:
+                assert (IDENTITY_VERIFIED_NOTE in p["transcript"]) == (not failed), p
+            else:
+                assert KBA_PASSED_NOTE not in p["transcript"]
+                assert IDENTITY_VERIFIED_NOTE not in p["transcript"]
+            kept.update(n for n in (KBA_PASSED_NOTE, IDENTITY_VERIFIED_NOTE) if n in p["transcript"])
+    assert kept[KBA_PASSED_NOTE] > 0
+    assert kept[IDENTITY_VERIFIED_NOTE] > 0
 
 
 @pytest.mark.parametrize("seed", SEEDS)

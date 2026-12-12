@@ -33,7 +33,13 @@ from rta.world.infra import (
     binomial,
     new_device,
 )
-from rta.world.transcripts import KBA_PASSED_NOTE, ROUTINE_INTENTS, SENSITIVE_INTENTS, TRANSCRIPTS
+from rta.world.transcripts import (
+    IDENTITY_VERIFIED_NOTE,
+    KBA_PASSED_NOTE,
+    ROUTINE_INTENTS,
+    SENSITIVE_INTENTS,
+    TRANSCRIPTS,
+)
 
 GENERATOR_VERSION = "world-v1.1"
 
@@ -352,10 +358,12 @@ class Builder:
     ) -> Draft:
         pool = TRANSCRIPTS[intent]
         lines = pool[script if script is not None else rng.randrange(len(pool))]
+        # Notes that would contradict kba_passed are dropped (transcripts.py). At world-v1, 807
+        # contacts said the questions were passed in a chat, an email or a failed call.
         if not (medium == "phone" and kba_passed):
-            # The note says the security questions were passed; drop it when they were not asked
-            # or not passed (review of PR #12; at world-v1, 807 chats and failed calls said so).
             lines = tuple(line for line in lines if line != KBA_PASSED_NOTE)
+        if medium == "phone" and kba_passed is False:
+            lines = tuple(line for line in lines if line != IDENTITY_VERIFIED_NOTE)
         return self.emit(
             t,
             "support",
