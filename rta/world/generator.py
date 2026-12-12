@@ -33,9 +33,15 @@ from rta.world.infra import (
     binomial,
     new_device,
 )
-from rta.world.transcripts import ROUTINE_INTENTS, SENSITIVE_INTENTS, TRANSCRIPTS
+from rta.world.transcripts import (
+    IDENTITY_VERIFIED_NOTE,
+    KBA_PASSED_NOTE,
+    ROUTINE_INTENTS,
+    SENSITIVE_INTENTS,
+    TRANSCRIPTS,
+)
 
-GENERATOR_VERSION = "world-v1"
+GENERATOR_VERSION = "world-v1.1"
 
 # Seeds 0 and 1 are for tuning. Seeds 2-21 are the reported seeds: they must not be generated,
 # examined or used for tuning before the tuning freeze commit (docs/evaluation-protocol.md), so
@@ -352,6 +358,12 @@ class Builder:
     ) -> Draft:
         pool = TRANSCRIPTS[intent]
         lines = pool[script if script is not None else rng.randrange(len(pool))]
+        # Notes that would contradict kba_passed are dropped (transcripts.py). At world-v1, 807
+        # contacts said the questions were passed in a chat, an email or a failed call.
+        if not (medium == "phone" and kba_passed):
+            lines = tuple(line for line in lines if line != KBA_PASSED_NOTE)
+        if medium == "phone" and kba_passed is False:
+            lines = tuple(line for line in lines if line != IDENTITY_VERIFIED_NOTE)
         return self.emit(
             t,
             "support",

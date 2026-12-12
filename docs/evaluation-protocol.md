@@ -808,3 +808,9 @@ direction.
   than 1 point above A). These worlds are not reported, rules agents and FakeMeko are not the
   confirmatory setup, and nothing was changed because of these numbers. The "Development
   worlds" bullet above was widened to cover such pilots.
+- **12 Dec 2026, world-v1.1 (before any reported world existed).** Support notes now agree with
+  `kba_passed` ([`docs/world.md`](world.md)): "Passed the security questions" only on a phone
+  call that passed them, and no "Agent verifies identity" on a call that failed them. Only the
+  text changed, with no random draw, and the oracle and the detector never read support notes, so
+  every number in this protocol measured at `world-v1` holds at `world-v1.1`. The change came from
+  a review of PR #12 and the review of PR #26; no arm result informed it.

@@ -130,7 +130,13 @@ generates worlds at that bound).
   utility) are paid by many customers, so a payee that another account added earlier is not
   attack infrastructure by itself. Some pay a new payee in two parts within the hour (a deposit, then the rest).
 - Support notes for benign and attack contacts come from one pool. A crew reuses a favourite
-  script, which is a weak signal because benign callers draw from the same pool.
+  script, which is a weak signal because benign callers draw from the same pool. Notes agree
+  with `kba_passed` (`world-v1.1`): "Passed the security questions" stays only on a phone call
+  that passed them (chats and emails ask none), and "Agent verifies identity" is dropped from a
+  phone call that failed them. Before, on seeds 0-1 and 100-399, 807 contacts said the questions
+  were passed (777 chats, 25 emails, 5 failed calls) and 42 failed calls said the agent verified
+  the caller's identity. Only the text changed, with no random draw: the oracle and the detector
+  never read support notes, so every number measured at `world-v1` holds.
 - Four customers per world run their own VPN on a rented server (two with SMS codes, two with
   push; the server sometimes sits in their own country), so they log in from hosting providers
   like phishing proxies do. Each sets up a new laptop through it, with Chrome on Linux or Chrome
