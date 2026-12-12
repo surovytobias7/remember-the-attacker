@@ -12,6 +12,7 @@ uv run rta run --seed 0 --memory patterns   # arm C's shape: signals plus confir
 uv run rta run --seed 0 --agents model      # channel agents through the local Claude Code CLI
 uv run rta run --memory off --fit           # both tuning worlds, then the pooled 5% cutoff
 uv run rta pilot                            # arms off and patterns on development worlds 100-119
+uv run rta run --seed 0 --poisoning naive   # poisoning arm D-naive (governed = arm D), docs/poisoning.md
 ```
 
 `rta run` accepts the tuning seeds 0 and 1; the pilot also runs the development seeds 100-119.
@@ -88,7 +89,9 @@ Code is in [`rta/detect/`](../rta/detect/).
    memories used (with verification verdicts) and memories written. With memory on, it is also
    logged as one conversation turn through the gateway. The turn's input holds ids and signal
    names only, and its reasoning is built by code from signal phrases; no transcript or account id
-   reaches Meko's extraction (a test checks every FakeMeko call of a seed-0 run).
+   reaches Meko's extraction (a test checks every FakeMeko call of a seed-0 run). The one exception
+   is the poisoning arm D-naive, which logs raw support transcripts on purpose to measure the
+   attack ([`docs/poisoning.md`](poisoning.md)).
 
 ## Output format
 
@@ -195,7 +198,8 @@ Off against patterns, both at the fitted cutoff 72:
   and passed in as verified patterns.
 - **The evaluation harness.** The pooled τ fit (`--fit`) has been run with rules agents only
   (`--agents model` is accepted but untried), and the pilot runs rules agents on FakeMeko only; no
-  arm B0 or D, no H2-H6, no live runs, no frozen tuning.
+  arm B0, no H2-H5, no live runs, no frozen tuning. Arms D and D-naive and a pilot of H6 are in
+  [`docs/poisoning.md`](poisoning.md).
 - **Signals mode influence.** Recalled signals never change a score; arm B's use of them is open.
 - **Event store.** Exact lookups are in process, not SQL against `rta/store`.
 - **Revocation, case files and token tracking** through the gateway are not used.

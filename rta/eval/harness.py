@@ -259,7 +259,7 @@ def evaluate(
             return {**row, "runnable": False, "withheld": True, "reason": reason, "p": Fraction(1)}
         if not runnable:
             reason = (
-                "needs the poisoning arms D and D-naive (not built yet)"
+                "needs the poisoning arms D and D-naive, which the harness does not run yet"
                 if wave is None
                 else "an arm is missing, infeasible at the budget, or had model calls fall back to the rules"
             )
