@@ -25,11 +25,10 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from rta.detect.features import PHRASES, WEIGHTS, Signal
+from rta.detect.features import PHRASES, WEIGHTS, Signal, risk_of_weight
 
 MODEL = "claude-opus-5-5"  # the full id, never an alias (evaluation protocol, "Model calls")
 CLI_TIMEOUT_SECONDS = 300
-RISK_PER_WEIGHT = 15
 # Event fields an agent may see: no identifiers (account, session, device, IP, payee, caller
 # numbers) and no free text.
 _ENVELOPE = ("ts", "channel", "event_type", "asn_type", "geo_country", "ua_family", "os")
@@ -92,7 +91,7 @@ def safe_facts(event: Mapping[str, Any]) -> dict[str, Any]:
 
 def rules_observation(view: CaseView) -> Observation:
     names = tuple(dict.fromkeys(s.name for s in view.signals))
-    risk = min(100, RISK_PER_WEIGHT * sum(WEIGHTS[n] for n in names))
+    risk = risk_of_weight(sum(WEIGHTS[n] for n in names))
     evidence = tuple(dict.fromkeys(s.event_id for s in view.signals))
     rationale = "; ".join(f"{PHRASES[s.name]} ({s.event_id})" for s in view.signals) or "no signals"
     return Observation(

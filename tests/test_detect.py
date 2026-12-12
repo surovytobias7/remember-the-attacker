@@ -23,11 +23,12 @@ from rta.detect.agents import (
     parse_envelope,
     rules_observation,
 )
-from rta.detect.features import Features, Signal, epoch
+from rta.detect.features import Features, Signal, epoch, risk_of_weight
 from rta.detect.feed import read_feed
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import Pipeline, action_for, score_case
 from rta.detect.run import run_world
+from rta.detect.score import pooled_cutoff
 from rta.memory import FakeMeko, open_gateway
 from rta.world import generate, write_world
 
@@ -125,23 +126,44 @@ def obs(channel: str, risk: int) -> Observation:
 
 def test_rules_observation_cites_its_events():
     o = rules_observation(view("new_device", "mfa_burst"))
-    assert o.risk == 75
+    assert o.risk == 40  # weight 5: 100 * (1 - 0.9 ** 5) = 40.95
     assert o.evidence_ids == ("ev-00001", "ev-00002")
     assert rules_observation(view()).risk == 0
 
 
+def test_risk_of_weight_grows_without_saturating():
+    risks = [risk_of_weight(w) for w in range(0, 60)]
+    assert risks[:5] == [0, 10, 19, 27, 34]
+    assert risks == sorted(risks)
+    assert risks[-1] < 100
+    assert len(set(risks[:23])) == 23  # up to weight 22 (risk 90) every point of weight counts
+
+
+def test_channels_and_patterns_combine_noisy_or():
+    assert score_case([obs("login", 50), obs("device", 50)], []) == (75, True)
+    assert score_case([obs("login", 40), obs("device", 0)], [])[0] == 40
+    assert score_case([obs("login", 100), obs("device", 0)], [])[0] == 100
+    indicator = PatternMatch("pattern-1", "indicator", ("ev-00001",))
+    behaviour = PatternMatch("pattern-1", "behaviour", ("ev-00001",))
+    # 1 - 0.6 * 0.9 ** 8 = 0.7417...; 1 - 0.6 * 0.9 ** 4 = 0.6063...
+    assert score_case([obs("login", 40)], [indicator]) == (74, True)
+    assert score_case([obs("login", 40)], [behaviour]) == (60, True)
+    assert score_case([obs("login", 40)], [indicator, behaviour])[0] == 74  # the strongest match counts
+
+
 def test_guard_needs_two_channels_or_a_confirmed_pattern():
-    alone, ok = score_case([obs("login", 100), obs("device", 15)], [])
-    assert (alone, ok) == (59, False)
-    assert action_for(alone, 60, guard_ok=ok, in_case=True) == "step_up"
-    assert action_for(alone, 50, guard_ok=ok, in_case=True) == "hold"  # a flag, but never a block
+    alone, ok = score_case([obs("login", 99), obs("device", 15)], [])
+    assert (alone, ok) == (99, False)  # the guard never lowers a score
+    assert action_for(alone, 72, guard_ok=ok, in_case=True) == "hold"  # a flag, but never a block
+    assert action_for(60, 72, guard_ok=False, in_case=True) == "step_up"
+    assert action_for(49, 72, guard_ok=False, in_case=True) == "allow"
     both, ok = score_case([obs("login", 45), obs("device", 30)], [])
     assert ok
     assert action_for(both, 60, guard_ok=ok, in_case=True) == "block"
     match = PatternMatch("pattern-1", "indicator", ("ev-00001",))
     single, ok = score_case([obs("login", 45)], [match])
     assert ok
-    assert single == 75
+    assert action_for(single, 72, guard_ok=ok, in_case=True) == "block"
     assert action_for(10, 60, guard_ok=False, in_case=False) == "allow"
 
 
@@ -337,9 +359,51 @@ def test_run_world_writes_outputs_and_refuses_other_seeds(tmp_path):
 
 def test_cli_run(tmp_path, capsys):
     assert main(["run", "--seed", "1", "--memory", "patterns", "--out", str(tmp_path)]) == 0
-    assert "caught before completion" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "caught before completion: wave 1:" in out
+    assert "wave 3" not in out
     with pytest.raises(SystemExit):
         main(["run", "--seed", "2", "--out", str(tmp_path)])
+
+
+def test_pooled_cutoff_holds_the_budget_over_both_cohorts():
+    world = generate(0)
+    victims = {c["victim_account_id"] for c in world.campaigns}
+    labels = {label["event_id"]: label for label in world.labels}
+    benign = sorted({e["account_id"] for e in world.events} - victims)
+
+    def decisions(flagged: set[str]) -> list[dict]:
+        return [
+            {
+                "event_id": e["event_id"],
+                "account_id": e["account_id"],
+                "action": "allow",
+                "score": 50 if e["account_id"] in flagged and not labels[e["event_id"]]["is_attack"] else 0,
+            }
+            for e in world.events
+        ]
+
+    # 134 benign customers per world, 268 pooled: 5% allows 13 of them.
+    few, many = decisions(set(benign[:6])), decisions(set(benign[:8]))
+    assert pooled_cutoff([(world, few), (world, few)])["cutoff"] == 1  # 12 flagged at any cutoff
+    fit = pooled_cutoff([(world, few), (world, many)])  # 14 flagged up to 50
+    assert (fit["cutoff"], fit["benign_fp_customers"], fit["benign_cohort"]) == (51, 0, 268)
+
+
+def test_cli_run_fits_the_cutoff_on_both_tuning_worlds(tmp_path, capsys):
+    assert main(["run", "--memory", "off", "--fit", "--out", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    # The default cutoff and docs/detection.md's measured numbers.
+    assert "fitted cutoff 72 (10 of 268 benign customers flagged, 3.7%)" in out
+    assert "seed 0: caught before completion wave 1: 2/5, wave 2: 4/6; 7 false positives" in out
+    assert "seed 1: caught before completion wave 1: 3/5, wave 2: 3/6; 3 false positives" in out
+    assert "wave 3" not in out  # held out of the design during tuning
+
+
+def test_cli_run_fit_takes_neither_seed_nor_cutoff(tmp_path, capsys):
+    assert main(["run", "--fit", "--seed", "1", "--out", str(tmp_path)]) == 2
+    assert main(["run", "--fit", "--cutoff", "60", "--out", str(tmp_path)]) == 2
+    assert "neither --seed nor --cutoff" in capsys.readouterr().out
 
 
 def test_cli_run_refuses_live_meko(tmp_path, monkeypatch, capsys):

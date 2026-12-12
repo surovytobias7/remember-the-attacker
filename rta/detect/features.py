@@ -11,9 +11,11 @@ before the one it handles, never labels.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from fractions import Fraction
 from typing import Any
 
 CHANNELS = ("login", "device", "transaction", "support")
@@ -28,6 +30,11 @@ NEW_PAYEE_SECONDS = 7 * 86400
 LARGE_TRANSFER_EUR = 500
 # A case opens when the account's signals of the last 48 hours weigh this much.
 OPEN_CASE_AT = 4
+# Risk from evidence weight, noisy-OR style: each weight point leaves 9/10 of the remaining doubt.
+# Risk then grows with every signal without saturating after a few (the first slice's linear 15 per
+# point reached 100 at weight 7), and independent channels combine by the same rule (see
+# rta.detect.pipeline.score_case). Exact fractions, so every platform gives the same integers.
+KEEP_PER_WEIGHT = Fraction(9, 10)
 
 # Fixed priors, the same scale as the oracle's rules (rta/world/oracle.py).
 WEIGHTS: dict[str, int] = {
@@ -75,6 +82,12 @@ SENSITIVE_INTENTS = ("mfa_reset", "phone_change", "email_change")
 CREDENTIAL_ACTIONS = ("password_reset", "password_change", "mfa_enroll", "mfa_remove")
 CONTACT_ACTIONS = ("phone_change", "email_change")
 TRANSFERS = ("sepa_transfer", "instant_transfer")
+
+
+def risk_of_weight(weight: int) -> int:
+    """Risk 0-100 of evidence with this total weight: 100 * (1 - (9/10) ** weight), rounded down.
+    Weight 4 gives 34, 8 gives 56, 12 gives 71, 16 gives 81, 22 gives 90."""
+    return math.floor(100 * (1 - KEEP_PER_WEIGHT**weight))
 
 
 def epoch(ts: str) -> int:

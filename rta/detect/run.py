@@ -16,7 +16,7 @@ from rta.detect.agents import Runner, make_agents
 from rta.detect.feed import read_feed
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, write_jsonl
-from rta.detect.score import score_run, smallest_cutoff_within
+from rta.detect.score import pooled_cutoff, score_run, smallest_cutoff_within
 from rta.memory import FakeMeko, MemoryGateway, open_gateway
 from rta.replay import read_events
 from rta.world import TUNING_SEEDS, generate, write_world
@@ -80,3 +80,23 @@ async def run_world(
     }
     (directory / "summary.json").write_bytes(dumps_json(summary))
     return {**summary, "directory": str(directory)}
+
+
+async def fit_world_pair(
+    out: Path,
+    *,
+    memory: str = "patterns",
+    agents: Literal["rules", "model"] = "rules",
+    settings: Settings | None = None,
+    runner: Runner | None = None,
+    budget: float = 0.05,
+) -> dict[str, Any]:
+    """Run both tuning worlds and fit the cutoff on their pooled benign cohorts, as the evaluation
+    protocol fits τ ("Operating point"). The runs' own actions use the default cutoff; the fit reads
+    their scores, which do not depend on it."""
+    runs = []
+    for seed in TUNING_SEEDS:
+        result = await run_world(seed, out, memory=memory, agents=agents, settings=settings, runner=runner)
+        lines = (Path(result["directory"]) / "decisions.jsonl").read_text("utf-8").splitlines()
+        runs.append((generate(seed), [json.loads(line) for line in lines if line]))
+    return pooled_cutoff(runs, budget)

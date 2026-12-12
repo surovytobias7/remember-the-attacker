@@ -10,6 +10,7 @@ uv run rta run --seed 0 --memory off        # arm A's shape: no memory, no Meko 
 uv run rta run --seed 0 --memory signals    # arm B's shape: shared channel signals
 uv run rta run --seed 0 --memory patterns   # arm C's shape: signals plus confirmed patterns (default)
 uv run rta run --seed 0 --agents model      # channel agents through the local Claude Code CLI
+uv run rta run --memory off --fit           # both tuning worlds, then the pooled 5% cutoff
 ```
 
 Only the tuning seeds 0 and 1 are accepted. Memory runs on FakeMeko only for now: the command
@@ -41,7 +42,11 @@ Code is in [`rta/detect/`](../rta/detect/).
    update a case).
 4. **Channel agents** (`agents.py`). Login, device, transaction and support each return one typed
    `Observation` per case update: risk 0-100, signal names, evidence event ids and a rationale.
-   - *rules* mode: risk is 15 per weight point of the channel's distinct signals in the window.
+   - *rules* mode: risk from the total weight w of the channel's distinct signals in the window,
+     noisy-OR style: `floor(100 * (1 - 0.9 ** w))` (`features.risk_of_weight`). Each weight point
+     leaves 9/10 of the remaining doubt, so weight 4 gives 34, 8 gives 56, 12 gives 71 and 22
+     gives 90; the risk never reaches 100. Exact fractions, so every platform gives the same
+     integers.
    - *model* mode: Claude Opus (`claude-opus-5-5`, full id) through `claude -p --json-schema`,
      with `--tools ""`, `--strict-mcp-config`, no session persistence, from an empty temporary
      directory. The answer is validated (schema, evidence ids that exist in the case, known
@@ -61,12 +66,17 @@ Code is in [`rta/detect/`](../rta/detect/).
    code verifies it: its pattern id is one this run learned, and the case shows every signal of
    the pattern and at least three. Search scores play no part. Exact indicator matches are
    checked in process on every event.
-6. **Decision** (`pipeline.py`). Case score: the highest channel risk plus half of the others,
-   plus 30 for an indicator match or 20 for a verified behaviour match, capped at 100. **Guard**:
-   without a confirmed-pattern match or two independent channels (risk of at least 30 each) the
-   score is capped at 59, and a score at or above the cutoff becomes a hold, never a block. Action
-   policy: a score at or above the cutoff (default 60, provisional) is a hold or block; below it,
-   an open case with a score of 30 or more steps up; otherwise allow. Events without new signals
+6. **Decision** (`pipeline.py`). Case score: channels and confirmed patterns combine noisy-OR
+   style. Each channel leaves `100 - risk` percent of the remaining doubt, a verified indicator
+   match leaves `0.9 ** 8` of it (as much as about two strong signals) and a verified behaviour
+   match `0.9 ** 4` (the strongest match counts); the score is what is left over, rounded down.
+   Several moderate channels add up, and a score reaches 100 only when a channel is certain.
+   **Guard**: without a confirmed-pattern match or two independent channels (risk of at least 30
+   each), a score at or above the cutoff becomes a hold, never a block. The guard never lowers a
+   score (the first slice capped such scores at 59, which hid them from every cutoff above it).
+   Action policy: a score at or above the cutoff (default 72, the pooled fit below) is a hold or
+   block; below it, an open case with a score of 50 or more steps up; otherwise allow. Outside a
+   case an event scores at most 29. Events without new signals
    in an open case carry the case's standing score. Every decision cites evidence event ids.
 7. **Trace and turn.** Each case update writes a trace line: score, action, guard (independent
    channels, pattern matches with evidence), the four observations, reasoning, evidence ids,
@@ -88,31 +98,45 @@ check's scoring); nothing in the pipeline reads `labels.jsonl` or the rest of `c
 
 ## Measured on the tuning worlds (rules agents, FakeMeko)
 
-On `world-v1` (the shared look-alike episodes of [`docs/world.md`](world.md)). At the provisional
-cutoff 60, identical for all three memory modes on each world:
+On `world-v1` (the shared look-alike episodes of [`docs/world.md`](world.md)). `rta run --fit`
+runs both tuning worlds and applies the protocol's operating-point rule to them: the smallest
+cutoff at which at most 5% of the pooled benign cohort (268 customers) is flagged. Each memory
+mode is fitted separately; all three get 72.
 
-| Seed | Wave 1 caught before completion | Wave 2 | Wave 3 | Benign false positives | Benign customers stepped up |
+| Memory mode (arm shape) | Benign false positives | Wave 1 caught before completion | Wave 2 | Wave 3 | Benign customers stepped up |
 |---|---|---|---|---|---|
-| 0 | 5/5 | 6/6 | 4/5 | 37 of 134 (27.6%) | 33 |
-| 1 | 4/5 | 6/6 | 5/5 | 37 of 134 (27.6%) | 34 |
+| off (A) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | **7/12**: 4 + 3 | 0/10 | 53: 26 + 27 |
+| signals (B) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | 7/12: 4 + 3 | 0/10 | 53: 26 + 27 |
+| patterns (C) | 11 of 268 (4.1%): 7 + 4 | 6/10: 3 + 3 | **10/12**: 5 + 5 | 0/10 | 53: 26 + 27 |
 
-- **Memory changes nothing here.** With patterns on, 11 event scores on seed 0 and 5 on seed 1
-  rise (blocks 263 → 272 and 276 → 281), but no campaign outcome or false positive changes. Seed
-  0 has 49 case updates with an indicator match (51 matches in all) and 19 with a verified
-  behaviour match.
-- **The false-positive rate is far over the protocol's 5%,** and no cutoff fixes it: scores
-  saturate (117 of seed 0's 226 case updates score 100 with patterns on, 107 with memory off or
-  signals only), so even the cutoff 100 flags 21 benign
-  customers on seed 0. The smallest cutoff within 5% on either world is 101, which never flags.
-  Since rules alone already flag every wave-2 campaign early at 60, there is nothing left for
-  memory to add at that cutoff, and nothing it can add above 100.
-- These are not results: one world each, and the thresholds and weights were set before these
-  runs and were not tuned to them.
+(Seed 0 + seed 1.)
+
+- **Remembering confirmed attackers catches three more wave-2 campaigns early** at one more
+  false positive. All three are ring campaigns that reuse an indicator of a confirmed wave-1
+  campaign: the two credential-stuffing takeovers (one per world) come back on the ring's phone,
+  and seed 1's help-desk takeover pays the ring's mule. Without memory they peak at 68, 68 and
+  71 before completion, just under the cutoff; the verified indicator match lifts them to 86, 86
+  and 87.
+  The joins across accounts are in the prefilter of every mode, but genuine customers share
+  numbers, devices and payees too (the shared look-alike episodes), so a join alone is weak.
+- **Signals mode changes nothing**: recalled signals are listed in the trace, but nothing
+  verifies them, so they never change a score.
+- **Wave 3** is held out of the design (protocol, "Worlds"): only its count is shown,
+  and the command no longer prints it. An earlier draft of this page looked closer at the wave-3
+  campaigns; the protocol's Changes section discloses it.
+- **The memory weights barely matter here.** With indicator weights of 6, 8 or 12 and behaviour
+  weights of 0, 4 or 6, the fit stays at 72 and patterns mode catches 10 wave-2 campaigns early
+  every time; a behaviour weight above 0 adds one false positive on seed 1. The behaviour weight
+  stays at 4, the prior set from the signal scale before the sweep (half an indicator match); the
+  tuning worlds neither need it nor change their catches with it.
+- **The weights and the scale were set on these two worlds**, which the protocol allows before
+  the tuning freeze; the reported worlds do not exist yet. Twelve wave-2 campaigns are a small
+  sample. These are not results.
 
 ## What this slice does not do yet
 
-- **Calibrated scores.** The score scale saturates and cannot reach the 5% budget; the channel
-  risk, combination and guard cap need redesigning on the tuning worlds before any cutoff fit.
+- **A cutoff for the model agents.** The model's risk is its own 0-100 judgement; the cutoff of
+  72 fits the rules agents only, and model mode needs its own fit (and its own runs).
 - **Live Meko.** FakeMeko only; no per-run quota cap, probe searches, settle time or retry
   schedule from the protocol.
 - **Model mode for real.** It is wired and tested with a scripted runner; it has never been run
@@ -121,7 +145,8 @@ cutoff 60, identical for all three memory modes on each world:
   with a signal in their channel), about 78 minutes at the 9 s per call measured in research.
 - **The memory tools of the protocol.** The model gets no memory tools; recall is done by code
   and passed in as verified patterns.
-- **The evaluation harness.** No pooled τ fit over both tuning worlds, no arm B0 or D, no H2-H6.
+- **The evaluation harness.** The pooled τ fit (`--fit`) has been run with rules agents only
+  (`--agents model` is accepted but untried); no arm B0 or D, no H2-H6.
 - **Signals mode influence.** Recalled signals never change a score; arm B's use of them is open.
 - **Event store.** Exact lookups are in process, not SQL against `rta/store`.
 - **Revocation, case files and token tracking** through the gateway are not used.
