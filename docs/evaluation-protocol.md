@@ -900,8 +900,8 @@ direction.
   chain whenever one exists. (b) A behaviour match of a pattern was never replaced by a later
   indicator match of the same pattern; it now is (weight 8 instead of 4). (c) **Wave-3 scores in
   `summary.json`.** Before this correction, every command and test built on `rta.detect.run`'s
-  `run_world` (`rta run` with and without `--fit`, `rta pilot`, the poisoning and H6 runs, and their
-  tests) scored every campaign, wave 3 included, and wrote those scores (`caught_before_by_wave`,
+  `run_world` (`rta run` with and without `--fit`, `rta pilot`, the poisoning and H6 runs, `rta
+  demo` since it merged, and their tests) scored every campaign, wave 3 included, and wrote those scores (`caught_before_by_wave`,
   `campaigns_by_wave`, `outcomes`) into each run's `summary.json`; this was so on `main` before
   behaviour-level recall, and the runs of this change wrote such files too. Nobody inspected their
   wave-3 content during this change: of those files only three fields that hold no campaign result
