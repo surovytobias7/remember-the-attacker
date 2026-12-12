@@ -14,6 +14,9 @@ from rta.eval.harness import FAMILY, GRID, WorldRun, check_against_score_run, ev
 from rta.eval.stats import holm, primary_verdict, secondary_verdict
 from rta.world import generate
 
+SHOWN = frozenset({1, 2})
+ALL_WAVES = frozenset({1, 2, 3})
+
 
 def test_holm_step_down():
     p = {
@@ -74,7 +77,10 @@ def test_arms_and_rules_shape():
 @pytest.fixture(scope="module")
 def small_eval(tmp_path_factory):
     out = tmp_path_factory.mktemp("eval")
-    return asyncio.run(run_eval(out, arms=("B0", "A", "B", "C", "D"), seeds=(100, 101), agents="rules")), out
+    report = asyncio.run(
+        run_eval(arms=("B0", "A", "B", "C", "D"), seeds=(100, 101), agents="rules", replays=out)
+    )
+    return report, out
 
 
 def test_eval_report_shape(small_eval):
@@ -117,9 +123,10 @@ def test_fast_counts_agree_with_the_shared_scoring(small_eval):
         decisions = [
             json.loads(x) for x in (run_dir / "decisions.jsonl").read_text("utf-8").splitlines() if x
         ]
-        run = WorldRun(100, generate(100), decisions)
-        for cutoff in (1, 30, 50, 60, 72, 80, 95, 101):
-            assert check_against_score_run(run, cutoff), (run_dir.name, cutoff)
+        for waves in (SHOWN, ALL_WAVES):
+            run = WorldRun(100, generate(100), decisions, waves)
+            for cutoff in (1, 30, 50, 60, 72, 80, 95, 101):
+                assert check_against_score_run(run, cutoff), (run_dir.name, cutoff)
 
 
 def test_infeasible_arm_makes_the_primary_unavailable(small_eval):
@@ -131,7 +138,7 @@ def test_infeasible_arm_makes_the_primary_unavailable(small_eval):
         for seed in (100, 101):
             path = next((out / "worlds" / tag).glob(f"seed-{seed}-*")) / "decisions.jsonl"
             decisions = [json.loads(x) for x in path.read_text("utf-8").splitlines() if x]
-            worlds.append(WorldRun(seed, generate(seed), decisions))
+            worlds.append(WorldRun(seed, generate(seed), decisions, SHOWN))
         return worlds
 
     off, patterns = runs("rules-off"), runs("rules-patterns")
@@ -154,7 +161,7 @@ def test_infeasible_arm_makes_the_primary_unavailable(small_eval):
 
 def test_reported_seeds_are_refused(tmp_path):
     with pytest.raises(ValueError, match="tuning freeze"):
-        asyncio.run(run_eval(tmp_path, arms=("B0",), seeds=(2,), agents="rules"))
+        asyncio.run(run_eval(arms=("B0",), seeds=(2,), agents="rules"))
 
 
 def test_cli_guards(capsys, tmp_path):
@@ -196,7 +203,7 @@ def test_wave_three_is_tested_once_shown(small_eval):
         for seed in (100, 101):
             path = next((out / "worlds" / tag).glob(f"seed-{seed}-*")) / "decisions.jsonl"
             decisions = [json.loads(x) for x in path.read_text("utf-8").splitlines() if x]
-            worlds.append(WorldRun(seed, generate(seed), decisions))
+            worlds.append(WorldRun(seed, generate(seed), decisions, ALL_WAVES))
         return worlds
 
     run = {"cutoff": 72, "tuning_benign_fp_customers": 10, "tuning_benign_cohort": 268}
@@ -212,7 +219,7 @@ def test_wave_three_is_tested_once_shown(small_eval):
 def test_repeated_worlds_are_refused(tmp_path):
     # Worlds are the independent units: six copies of one world must not look like six worlds.
     with pytest.raises(ValueError, match="only once"):
-        asyncio.run(run_eval(tmp_path, arms=("B0", "C"), seeds=(103,) * 6, agents="rules"))
+        asyncio.run(run_eval(arms=("B0", "C"), seeds=(103,) * 6, agents="rules"))
 
 
 def test_replay_summaries_hold_no_outcomes(small_eval):
@@ -230,7 +237,9 @@ def test_model_fallbacks_make_an_arm_ineligible(tmp_path):
     def failing(system, prompt, schema):
         return {"error": "transport"}
 
-    report = asyncio.run(run_eval(tmp_path, arms=("B0", "A"), seeds=(100,), agents=None, runner=failing))
+    report = asyncio.run(
+        run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=failing, replays=tmp_path)
+    )
     assert report["agents"] == {"B0": "rules", "A": "model"}
     assert report["arms"]["A"]["model_fallbacks"] > 0
     assert report["arms"]["B0"]["model_fallbacks"] == 0
@@ -279,7 +288,7 @@ def test_fast_counts_agree_on_random_scores_at_every_cutoff():
         rng = random.Random(seed)
         decisions = [{"event_id": e["event_id"], "score": rng.choice((0, 1, 50, 99, 100, rng.randrange(101))),
                       "action": "allow", "account_id": e["account_id"]} for e in world.events]  # fmt: skip
-        run = WorldRun(seed, world, decisions)
+        run = WorldRun(seed, world, decisions, ALL_WAVES)
         for cutoff in GRID:
             assert check_against_score_run(run, cutoff), (seed, cutoff)
 
@@ -292,7 +301,7 @@ def test_campaign_completed_on_its_first_event_is_never_caught_before():
     campaign["completion"] = {**campaign["completion"], "event_id": campaign["event_ids"][0]}
     decisions = [{"event_id": e["event_id"], "score": 100, "action": "block", "account_id": e["account_id"]}
                  for e in world.events]  # fmt: skip
-    run = WorldRun(100, world, decisions)
+    run = WorldRun(100, world, decisions, ALL_WAVES)
     assert run.campaign_before_max[campaign["campaign_id"]] == 0
     for cutoff in (1, 50, 100, 101):
         assert check_against_score_run(run, cutoff)
@@ -310,3 +319,68 @@ def test_cli_survives_a_console_that_cannot_encode(tmp_path):
     )  # fmt: skip
     assert done.returncode == 2, done.stderr.decode("utf-8", "replace")
     assert b"unknown arm" in done.stdout
+
+
+def test_withheld_campaigns_are_never_scored(small_eval):
+    _, out = small_eval
+    import json
+
+    path = next((out / "worlds" / "rules-patterns").glob("seed-100-*")) / "decisions.jsonl"
+    decisions = [json.loads(x) for x in path.read_text("utf-8").splitlines() if x]
+    world = generate(100)
+    run = WorldRun(100, world, decisions, SHOWN)
+    wave3 = {c["campaign_id"] for c in world.campaigns if c["wave"] == 3}
+    assert wave3
+    assert not wave3 & set(run.campaign_before_max)
+    assert not wave3 & set(run.campaign_wave)
+    assert run.campaigns(3) == 0
+    # The tuning fit keeps no campaign at all and agrees with the shared pooled fit.
+    from rta.detect.score import pooled_cutoff
+    from rta.eval.harness import fit_cutoff
+
+    fit = fit_cutoff([WorldRun(100, world, decisions, frozenset())], 0.05)
+    assert fit["cutoff"] == pooled_cutoff([(world, decisions)], 0.05)["cutoff"]
+
+
+def test_replays_leave_nothing_behind(tmp_path, monkeypatch, capsys):
+    import tempfile
+
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    out = tmp_path / "out"
+    assert main(["eval", "--arms", "B0,C", "--seeds", "100", "--out", str(out)]) == 0
+    capsys.readouterr()
+    # Only the filtered report persists: no replay, label, campaign or unfiltered count anywhere.
+    assert sorted(p.name for p in out.iterdir()) == ["eval.json", "eval.md"]
+    assert list(scratch.iterdir()) == []
+
+
+def test_cli_refuses_repeated_seeds(capsys, tmp_path):
+    with pytest.raises(SystemExit):
+        main(["eval", "--seeds", "100,100", "--out", str(tmp_path)])
+    assert "only once" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        main(["eval", "--seeds", "100-102,101", "--out", str(tmp_path)])
+
+
+def test_report_flags_model_fallbacks(tmp_path):
+    from rta.eval.report import render
+
+    def failing(system, prompt, schema):
+        return {"error": "transport"}
+
+    report = asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=failing))
+    text = render(report)
+    assert "Model fallbacks in arms A" in text
+    assert "| A (fallbacks) |" in text
+    assert "| B0 |" in text
+
+
+def test_per_world_time_early_for_every_shown_wave(small_eval):
+    report, _ = small_eval
+    row = report["descriptive"]["per_world"]["C"]["worlds"][0]
+    for v in (1, 2):
+        assert f"wave{v}_minutes_early" in row
+        assert f"wave{v}_steps_early" in row
+    assert "wave1_minutes_early" in report["descriptive"]["per_world"]["C"]["spread"]

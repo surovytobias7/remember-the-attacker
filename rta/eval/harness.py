@@ -1,8 +1,9 @@
 """``run_eval``: every arm fitted on the tuning worlds, run on the evaluation worlds, compared.
 
 1. **Operating point.** Each arm runs both tuning worlds once; τ is the smallest cutoff at which
-   at most 5% of the pooled benign cohort is flagged (``rta.detect.score.pooled_cutoff``), or 101
-   if none is (the arm is then infeasible at the budget).
+   at most 5% of the pooled benign cohort is flagged, or 101 if none is (the arm is then
+   infeasible at the budget). The fit reads only the benign cohort's scores (``fit_cutoff``); no
+   campaign outcome is computed for it.
 2. **Evaluation worlds.** Each arm runs every evaluation world once. One replay serves every
    cutoff, because no arm's state depends on τ, so the cutoff sweep and "arm C at arm A's cutoff"
    are read from the same replays.
@@ -16,14 +17,21 @@ Before the tuning freeze only the development worlds (100-119) can be evaluated,
 is a result. **Wave 3 is withheld** until then: the protocol holds the wave-3 playbooks out of the
 design, so no count, test or description that involves a wave-3 campaign is computed or shown.
 H2 enters the family with p = 1 instead, which can only raise the other tests' adjusted
-p-values. Labels are read only after every run of a world has finished, to score it; no arm sees
-them.
+p-values. Campaigns of a withheld wave are never scored: ``WorldRun`` keeps only the campaigns of
+the shown waves, and analyst load identifies wave-3 events only to leave their cases out.
+
+**Replays are scratch.** They run in a temporary directory that is deleted when the evaluation
+ends, because a replay's directory holds the world's labels and campaigns next to its decisions
+and unfiltered counts, from which withheld-wave results could be reconstructed. Only the filtered
+report remains. Labels are read only after every run of a world has finished, to score it; no
+arm sees them.
 """
 
 from __future__ import annotations
 
 import json
 import statistics
+import tempfile
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -34,7 +42,7 @@ from typing import Any
 
 from rta.config import Settings
 from rta.detect.agents import Runner
-from rta.detect.run import DEVELOPMENT_SEEDS, fit_world_pair, run_world
+from rta.detect.run import DEVELOPMENT_SEEDS, run_world
 from rta.detect.score import score_run
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.stats import holm, primary_verdict, secondary_verdict, sign_flip_p
@@ -60,11 +68,13 @@ FAMILY = (
 
 @dataclass
 class WorldRun:
-    """One arm's replay of one world, reduced to what every cutoff needs."""
+    """One arm's replay of one world, reduced to what every cutoff needs. Only the campaigns of
+    ``waves`` are kept and scored; the benign cohort is every customer who is never a victim."""
 
     seed: int
     world: WorldData
     decisions: list[dict[str, Any]]
+    waves: frozenset[int]
 
     def __post_init__(self) -> None:
         by_event = {d["event_id"]: d for d in self.decisions}
@@ -83,6 +93,8 @@ class WorldRun:
         self.campaign_before_max: dict[str, int] = {}
         self.campaign_wave: dict[str, int] = {}
         for campaign in self.world.campaigns:
+            if campaign["wave"] not in self.waves:
+                continue  # a withheld wave is never scored
             ids = campaign["event_ids"]
             stop = ids.index(campaign["completion"]["event_id"])
             before = [self.scores[index[i]] for i in ids[:stop]]
@@ -121,40 +133,66 @@ def _minutes(start: str, end: str) -> float:
     return (datetime.strptime(end, fmt) - datetime.strptime(start, fmt)).total_seconds() / 60
 
 
+def fit_cutoff(runs: Sequence[WorldRun], budget: float) -> dict[str, Any]:
+    """The protocol's operating point: the smallest cutoff from 1 to 100 at which at most
+    ``budget`` of the benign cohort, pooled over ``runs``, is flagged; 101 (never flags) if none
+    is. Reads benign-cohort scores only, so it agrees with ``rta.detect.score.pooled_cutoff``
+    without scoring any campaign."""
+    cohort = sum(r.cohort for r in runs)
+    for cutoff in GRID:
+        flagged = sum(r.fp_customers(cutoff) for r in runs)
+        if cutoff == NEVER_FLAGS or flagged <= budget * cohort:
+            return {"cutoff": cutoff, "benign_fp_customers": flagged, "benign_cohort": cohort}
+    raise AssertionError("unreachable: cutoff 101 never flags")  # pragma: no cover
+
+
+async def _replay(
+    arm: Arm,
+    seed: int,
+    directory: Path,
+    settings: Settings | None,
+    runner: Runner | None,
+    waves: frozenset[int],
+    cutoff: int | None = None,
+) -> tuple[WorldRun, int]:
+    # score_summary=False: nothing scores the run against the labels while it is written. The
+    # cutoff only maps scores to the recorded actions (the tuning runs use the default).
+    result = await run_world(
+        seed, directory, memory=arm.memory, agents=arm.agents, cutoff=cutoff, settings=settings,
+        runner=runner, score_summary=False,
+    )  # fmt: skip
+    path = Path(result["directory"])
+    decisions = [
+        json.loads(line) for line in (path / "decisions.jsonl").read_text("utf-8").splitlines() if line
+    ]
+    return WorldRun(seed, generate(seed), decisions, waves), _fallbacks(path)
+
+
 async def _run_arm(
     arm: Arm,
     seeds: Sequence[int],
-    out: Path,
+    scratch: Path,
     settings: Settings | None,
     runner: Runner | None,
     budget: float,
+    waves: frozenset[int],
 ) -> dict[str, Any]:
     tag = f"{arm.agents}-{arm.memory}"
-    # score_summary=False: the replays' summary.json files hold counts only, never outcomes
-    # against the labels, so no wave-3 outcome is written before the tuning freeze.
-    fit = await fit_world_pair(
-        out / "fit" / tag,
-        memory=arm.memory,
-        agents=arm.agents,
-        settings=settings,
-        runner=runner,
-        budget=budget,
-        score_summary=False,
-    )
-    fallbacks = sum(
-        _fallbacks(out / "fit" / tag / f"seed-{seed}-memory-{arm.memory}-{arm.agents}")
-        for seed in TUNING_SEEDS
-    )
+    fallbacks = 0
+    tuning = []
+    for seed in TUNING_SEEDS:
+        # No campaign of a tuning world is kept: the fit needs the benign cohort only.
+        run, failed = await _replay(arm, seed, scratch / "fit" / tag, settings, runner, frozenset())
+        tuning.append(run)
+        fallbacks += failed
+    fit = fit_cutoff(tuning, budget)
     worlds = []
     for seed in seeds:
-        result = await run_world(
-            seed, out / "worlds" / tag, memory=arm.memory, agents=arm.agents, cutoff=fit["cutoff"],
-            settings=settings, runner=runner, score_summary=False,
-        )  # fmt: skip
-        directory = Path(result["directory"])
-        fallbacks += _fallbacks(directory)
-        lines = (directory / "decisions.jsonl").read_text("utf-8").splitlines()
-        worlds.append(WorldRun(seed, generate(seed), [json.loads(line) for line in lines if line]))
+        run, failed = await _replay(
+            arm, seed, scratch / "worlds" / tag, settings, runner, waves, cutoff=fit["cutoff"]
+        )
+        worlds.append(run)
+        fallbacks += failed
     return {
         "cutoff": fit["cutoff"],
         "tuning_benign_fp_customers": fit["benign_fp_customers"],
@@ -175,7 +213,6 @@ def _fallbacks(directory: Path) -> int:
 
 
 async def run_eval(
-    out: Path,
     *,
     arms: Iterable[str] = ("B0", "A", "B", "C"),
     seeds: Sequence[int] = DEVELOPMENT_SEEDS,
@@ -183,9 +220,12 @@ async def run_eval(
     settings: Settings | None = None,
     runner: Runner | None = None,
     budget: float = 0.05,
+    replays: Path | None = None,
 ) -> dict[str, Any]:
     """Fit, run and compare ``arms`` on ``seeds``. ``agents`` replaces every arm's channel agents
-    (the rules shape, see ``rta.eval.arms``); ``None`` keeps each arm's own."""
+    (the rules shape, see ``rta.eval.arms``); ``None`` keeps each arm's own. The replays run in a
+    temporary directory that is deleted afterwards; ``replays`` keeps them there instead (tests
+    only: the directory then holds labels and unfiltered counts)."""
     wanted = [arm_by_name(name).with_agents(agents) for name in dict.fromkeys(arms)]
     if not seeds:
         raise ValueError("no evaluation worlds")
@@ -197,13 +237,14 @@ async def run_eval(
         # the reported seeds 2-21 must not exist before the tuning freeze.
         raise ValueError("only the development worlds 100-119 may be evaluated before the tuning freeze")
     runs: dict[tuple[str, str, str], dict[str, Any]] = {}
-    unavailable = []
-    for arm in wanted:
-        if not arm.available:
-            unavailable.append(arm.name)
-            continue
-        if arm.run_key not in runs:  # arms with the same agents and memory share one replay
-            runs[arm.run_key] = await _run_arm(arm, seeds, out, settings, runner, budget)
+    unavailable = [arm.name for arm in wanted if not arm.available]
+    with tempfile.TemporaryDirectory(prefix="rta-eval-") as temporary:
+        scratch = replays if replays is not None else Path(temporary)
+        for arm in wanted:
+            if arm.available and arm.run_key not in runs:  # same agents and memory: one replay
+                runs[arm.run_key] = await _run_arm(
+                    arm, seeds, scratch, settings, runner, budget, PRE_FREEZE_WAVES
+                )
     by_arm = {arm.name: runs[arm.run_key] for arm in wanted if arm.available}
     return evaluate(by_arm, wanted, unavailable, seeds=list(seeds), budget=budget, waves=PRE_FREEZE_WAVES)
 
@@ -417,7 +458,7 @@ def _per_world(worlds: Sequence[WorldRun], cutoff: int, waves: frozenset[int]) -
     attacker-payee transfer) is left out of that metric's mean."""
     rows = []
     for w in worlds:
-        early = _time_early([w], cutoff, waves).get("2", {})
+        early = _time_early([w], cutoff, waves)
         value = _avoidable_value([w], cutoff, waves)
         load = _analyst_load([w], waves)
         row: dict[str, Any] = {
@@ -425,8 +466,8 @@ def _per_world(worlds: Sequence[WorldRun], cutoff: int, waves: frozenset[int]) -
             **{f"wave{v}_caught_before": w.caught(cutoff, v) for v in sorted(waves)},
             "benign_fp_rate": float(Fraction(w.fp_customers(cutoff), w.cohort)),
             "fp_per_campaign_caught": _fp_per_caught([w], cutoff, waves),
-            "wave2_minutes_early": early.get("mean_minutes"),
-            "wave2_steps_early": early.get("mean_steps"),
+            **{f"wave{v}_minutes_early": early.get(str(v), {}).get("mean_minutes") for v in sorted(waves)},
+            **{f"wave{v}_steps_early": early.get(str(v), {}).get("mean_steps") for v in sorted(waves)},
             "avoidable_share": value["share"],
             "cases_per_day": load["cases_per_day"],
             "case_share_with_campaign_events": load["share_with_campaign_events"],
@@ -538,9 +579,10 @@ def _plain(value: Any) -> Any:
 
 
 def check_against_score_run(run: WorldRun, cutoff: int) -> bool:
-    """The fast per-cutoff counts agree with the shared scoring (``score_run``); used by tests."""
+    """The fast per-cutoff counts agree with the shared scoring (``score_run``) on the waves the
+    run keeps; used by tests."""
     reference = score_run(run.world, run.decisions, cutoff)
-    waves = sorted({str(w) for w in run.campaign_wave.values()})
+    waves = sorted(str(w) for w in run.waves)
     return reference["benign_fp_customers"] == run.fp_customers(cutoff) and all(
         reference["caught_before_by_wave"][w] == run.caught(cutoff, int(w)) for w in waves
     )

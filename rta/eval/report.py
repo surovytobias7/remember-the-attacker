@@ -13,6 +13,10 @@ def _p(x: float) -> str:
     return f"{x:.6f}" if x < 0.001 else f"{x:.4f}"
 
 
+def _label(report: dict[str, Any], name: str) -> str:
+    return f"{name} (fallbacks)" if report["arms"][name]["model_fallbacks"] else name
+
+
 def render(report: dict[str, Any]) -> str:
     seeds = report["seeds"]
     rules = sorted({a for a, agents in report["agents"].items() if agents == "rules" and a != "B0"})
@@ -29,12 +33,20 @@ def render(report: dict[str, Any]) -> str:
         )
     if report["unavailable_arms"]:
         lines.append(f"Not built yet: {', '.join(report['unavailable_arms'])}.")
+    fell_back = [name for name, arm in report["arms"].items() if arm["model_fallbacks"]]
+    if fell_back:
+        lines.append(
+            f"**Model fallbacks in arms {', '.join(fell_back)}:** some of their model calls failed and fell"
+            " back to the rules, an infrastructure failure. These arms are not eligible: every test that"
+            " uses them reports p = 1, and their descriptive rows are marked (fallbacks)."
+        )
     lines += [
         "",
         "## Arms",
         "",
-        "| Arm | Agents | tau | Tuning FP | Wave 1 | Wave 2 | Wave 3 | Benign FP | Worlds over budget |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Arm | Agents | tau | Tuning FP | Wave 1 | Wave 2 | Wave 3 | Benign FP | Worlds over budget"
+        " | Model fallbacks |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, arm in report["arms"].items():
         caught, total = arm["caught_before_by_wave"], arm["campaigns_by_wave"]
@@ -44,7 +56,7 @@ def render(report: dict[str, Any]) -> str:
         tuning = f"{arm['tuning_benign_fp'][0]}/{arm['tuning_benign_fp'][1]}"
         lines.append(
             f"| {name} | {report['agents'][name]} | {tau} | {tuning} | {' | '.join(waves)} | {fp}"
-            f" | {arm['worlds_over_budget']} |"
+            f" | {arm['worlds_over_budget']} | {arm['model_fallbacks']} |"
         )
 
     primary = report["primary"]
@@ -96,14 +108,19 @@ def render(report: dict[str, Any]) -> str:
         load = d["analyst_load"][name]
         fpc = d["fp_per_campaign_caught"][name]
         lines.append(
-            f"| {name} | {'undefined' if fpc is None else f'{fpc:.2f}'}"
+            f"| {_label(report, name)} | {'undefined' if fpc is None else f'{fpc:.2f}'}"
             f" | {early.get('mean_minutes', 0)} min, {early.get('mean_steps', 0)} steps"
             f" | {value['avoidable_eur']:.0f} of {value['total_eur']:.0f} EUR ({_pct(value['share'])})"
             f" | {load['cases_per_day']} ({_pct(load['share_with_campaign_events'])}) |"
         )
     lines += ["", "Per-world spread (mean +/- sd over worlds):", ""]
-    lines += ["| Arm | Wave 2 caught early | Benign FP rate | Wave-2 minutes early | Avoidable share |"]
-    lines += ["|---|---|---|---|---|"]
+    shown = report["waves_shown"]
+    lines += [
+        "| Arm | "
+        + " | ".join(f"Wave {v} caught early | Wave-{v} minutes early | Wave-{v} steps early" for v in shown)
+        + " | Benign FP rate | Avoidable share |",
+        "|---|" + "---|---|---|" * len(shown) + "---|---|",
+    ]
     for name in report["arms"]:
         spread = d["per_world"][name]["spread"]
 
@@ -111,9 +128,13 @@ def render(report: dict[str, Any]) -> str:
             m = spread.get(metric)
             return "n/a" if m is None else f"{m['mean'] * scale:.2f} +/- {m['sd'] * scale:.2f}"
 
+        per_wave = " | ".join(
+            " | ".join(cell(f"wave{v}_{m}") for m in ("caught_before", "minutes_early", "steps_early"))
+            for v in shown
+        )
         lines.append(
-            f"| {name} | {cell('wave2_caught_before')} | {cell('benign_fp_rate', 100)} %"
-            f" | {cell('wave2_minutes_early')} | {cell('avoidable_share', 100)} % |"
+            f"| {_label(report, name)} | {per_wave} | {cell('benign_fp_rate', 100)} %"
+            f" | {cell('avoidable_share', 100)} % |"
         )
     if "c_at_a_cutoff" in d:
         c = d["c_at_a_cutoff"]
@@ -126,4 +147,6 @@ def render(report: dict[str, Any]) -> str:
             "Arm A matches C's wave-2 count at a benign rate of "
             + ("not reached within the grid." if match is None else f"{_pct(match)} at best."),
         ]
+        if report["arms"]["A"]["model_fallbacks"] or report["arms"]["C"]["model_fallbacks"]:
+            lines.append("(fallbacks: A or C fell back to the rules in some calls; see the warning above.)")
     return "\n".join(lines)

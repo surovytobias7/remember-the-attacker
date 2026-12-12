@@ -29,7 +29,8 @@ def register(commands: argparse._SubParsersAction) -> None:
         "--out",
         type=Path,
         default=Path("data/generated/eval"),
-        help="output directory (default data/generated/eval, ignored by git)",
+        help="output directory for eval.json and eval.md (default data/generated/eval, ignored by git);"
+        " the replays themselves run in a temporary directory that is deleted afterwards",
     )
     ev.set_defaults(handler=_eval)
 
@@ -47,7 +48,13 @@ def _seeds(text: str) -> tuple[int, ...]:
         raise argparse.ArgumentTypeError(f"seeds must look like 100-119 or 100,101; got {text!r}") from None
     if not seeds:
         raise argparse.ArgumentTypeError("no seeds given")
-    return tuple(dict.fromkeys(seeds))
+    repeated = sorted({s for s in seeds if seeds.count(s) > 1})
+    if repeated:
+        # Worlds are the independent units of every test: a world counted twice is refused.
+        raise argparse.ArgumentTypeError(
+            f"each world may appear only once; repeated: {', '.join(map(str, repeated))}"
+        )
+    return tuple(seeds)
 
 
 def _eval(args: argparse.Namespace) -> int:
@@ -87,7 +94,6 @@ def _eval(args: argparse.Namespace) -> int:
         return 2
     report = asyncio.run(
         run_eval(
-            args.out,
             arms=arms,
             seeds=seeds,
             agents="rules" if args.agents == "rules" else None,

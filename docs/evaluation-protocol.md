@@ -818,7 +818,8 @@ direction.
   harness ([`docs/evaluation-harness.md`](evaluation-harness.md)) computes the primary test, the
   family H2-H6 with Holm's adjustment and the descriptive results. Before the freeze it runs only
   the development worlds and withholds wave 3: no wave-3 count, test or description is computed
-  or shown, and H2 enters the family with p = 1. Its run on the development seeds 100-119 (arms
+  or shown, and H2 enters the family with p = 1. Its replays, whose files hold the labels and
+  unfiltered counts, run in a temporary directory that is deleted afterwards. Its run on the development seeds 100-119 (arms
   B0, A, B and C in the rules shape, FakeMeko, τ = 72 for every arm) reproduced the arms pilot
   above exactly: wave 2 caught early 80 → 102 of 120, sign-flip p = 0.000015, guard passes.
   Nothing was changed because of these numbers. **Disclosure:** two draft runs, made before the

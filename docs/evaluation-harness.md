@@ -13,9 +13,11 @@ uv run rta eval --agents arm             # each arm's own agents: A-D call Claud
 ```
 
 Output goes to `data/generated/eval/` (ignored by git): `eval.json` with every number, and
-`eval.md` with the tables printed to the console. Each replay's own directory under `fit/` and
-`worlds/` holds its decisions and trace, and a `summary.json` with the run's counts only: no
-outcome against the labels is written there. Code is in [`rta/eval/`](../rta/eval/).
+`eval.md` with the tables printed to the console. Nothing else is kept. The replays run in a
+temporary directory that is deleted when the evaluation ends, because a replay's directory holds
+the world's labels and campaigns next to its decisions and its unfiltered counts. A withheld
+wave's results could be worked out from those files (see "Wave 3 is withheld before the
+freeze"). Code is in [`rta/eval/`](../rta/eval/).
 
 ## Arms
 
@@ -39,17 +41,21 @@ arms as the protocol defines them; the report says so in its header.
 **Model calls that fail.** A model call that fails or returns an invalid answer falls back to
 the rules observation (`rules-fallback` in the trace). The protocol counts any such fallback as
 an infrastructure failure, so the harness counts them in every tuning and evaluation replay of an
-arm. An arm with any fallback is reported with the count, and every test that uses it enters the
-family with p = 1 (for the primary test: unavailable). Retries come with the live machinery.
+arm. The arms table shows the count for every arm. An arm with any fallback is named in a warning
+under the report's header, its descriptive rows are marked "(fallbacks)", and every test that uses
+it enters the family with p = 1 (for the primary test: unavailable). Retries come with the live
+machinery.
 
 ## What it computes
 
 1. **Operating point.** For each arm, both tuning worlds are replayed once, and τ is the
    smallest cutoff from 1 to 100 at which at most 5% of the pooled benign cohort (268 customers)
-   is flagged (`rta.detect.score.pooled_cutoff`). τ = 101 never flags; an arm that needs it is
-   infeasible at the budget, and every test that uses it enters with p = 1.
+   is flagged. τ = 101 never flags; an arm that needs it is infeasible at the budget, and every
+   test that uses it enters with p = 1. The fit (`rta.eval.harness.fit_cutoff`) reads only the
+   benign cohort's scores and scores no campaign; it picks the same τ as
+   `rta.detect.score.pooled_cutoff`, which the tests check.
    The evaluation worlds must be distinct: worlds are the test's independent units, so a
-   repeated seed is refused before any run.
+   repeated seed is refused before any run, by `run_eval` and by the command line.
 2. **Evaluation worlds.** Each arm replays every evaluation world once. No arm's state depends on
    τ, so one replay serves every cutoff. The sweep over the grid and "arm C at arm A's cutoff"
    are read from the same replays. Labels are read only after a world's runs end, to score them.
@@ -69,8 +75,8 @@ family with p = 1 (for the primary test: unavailable). Retries come with the liv
      as zero) and potentially avoidable transfer value.
    - Analyst load: cases opened per day, and the mean over days of each day's share of cases
      that touch campaign events. A case is dated by its first decision.
-   - The per-world spread: every metric per world, with its mean and standard deviation over
-     worlds.
+   - The per-world spread: every metric per world (for each shown wave: campaigns caught early,
+     and minutes and steps early), with its mean and standard deviation over worlds.
 
    Three of the protocol's descriptive rows come in a later change: step-ups per 100 benign
    sessions, ring accounts flagged after the first confirmation, and cost and latency per 1,000
@@ -83,10 +89,12 @@ retries and usage-limit pauses) and the poisoning arms.
 
 The protocol holds the wave-3 playbooks out of the design ("Worlds"). Until the tuning freeze,
 the harness therefore counts only waves 1 and 2. It computes and shows no wave-3 count, test or
-description, and it leaves wave-3 campaigns out of the summed descriptive results (false
-positives per campaign caught and avoidable transfers). Analyst load leaves out every case that
-touches a wave-3 event, from the count and from every share. The replays' `summary.json` files
-hold no outcomes at all. H2 is reported as withheld
+description: `WorldRun` keeps only the campaigns of the shown waves, so a wave-3 campaign is never
+scored, and the τ fit scores no campaign at all. Wave-3 campaigns are also left out of the summed
+descriptive results (false positives per campaign caught and avoidable transfers). Analyst load
+uses the labels to find wave-3 events only to leave out every case that touches one, from the
+count and from every share. The replays, whose files hold unfiltered counts and the labels, are
+deleted when the run ends. H2 is reported as withheld
 and enters the family with p = 1, which can only raise the other tests' adjusted p-values. The
 switch is the `waves` argument of `rta.eval.harness.evaluate`. `run_eval` passes waves 1 and 2,
 because before the freeze it only runs development worlds.
@@ -114,7 +122,8 @@ and are never evaluation worlds.
   1.88 for A. Arm A needs a benign rate of 7.8% to match C's wave-2 count. Per world, C catches
   5.10 ± 0.85 wave-2 campaigns early and A 4.00 ± 1.12. On these worlds analyst load comes out
   the same for every arm: 2.47 cases per day, of which 13.1% touch campaign events, on the mean
-  day. That is an observation, not a rule: a memory match can open a case, so memory could
+  day. On wave 1, C's campaigns are caught 27.2 ± 13.1 minutes early per world, against
+  11.3 ± 2.7 for A. That is an observation, not a rule: a memory match can open a case, so memory could
   change it.
 
 These are development worlds, in the rules shape on FakeMeko: not the confirmatory setup, and not
