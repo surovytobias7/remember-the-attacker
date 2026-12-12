@@ -814,3 +814,15 @@ direction.
   text changed, with no random draw, and the oracle and the detector never read support notes, so
   every number in this protocol measured at `world-v1` holds at `world-v1.1`. The change came from
   a review of PR #12 and the review of PR #26; no arm result informed it.
+- **12 Dec 2026, evaluation harness (`rta eval`, before any reported world existed).** The
+  harness ([`docs/evaluation-harness.md`](evaluation-harness.md)) computes the primary test, the
+  family H2-H6 with Holm's adjustment and the descriptive results. Before the freeze it runs only
+  the development worlds and withholds wave 3: no wave-3 count, test or description is computed
+  or shown, and H2 enters the family with p = 1. Its run on the development seeds 100-119 (arms
+  B0, A, B and C in the rules shape, FakeMeko, τ = 72 for every arm) reproduced the arms pilot
+  above exactly: wave 2 caught early 80 → 102 of 120, sign-flip p = 0.000015, guard passes.
+  Nothing was changed because of these numbers. **Disclosure:** two draft runs, made before the
+  withholding was written (seeds 100-102 and seeds 100-119, the same arms and settings), printed
+  aggregate wave-3 caught-early counts on development worlds: 0 of 15 and 1 of 100 for every
+  arm alike. These counts appear only in this entry, no setting was chosen because of them,
+  and H2's disclosure must cite this entry together with the 12 Dec 2026 entry above.
