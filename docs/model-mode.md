@@ -64,47 +64,110 @@ default permission mode and output style, and only the CLI's built-in plugins (i
 do not load in safe mode). A `rate_limit_event` that reports paid overage is refused too. Any
 mismatch fails the run and is never retried.
 
-**The isolated configuration.** Before every run (each world and arm), the configuration
-directory (`RTA_CLAUDE_HOME`, default `~/.rta/claude-agent/config`, outside the repository) is
-emptied and refilled with the pinned `settings.json` and the login only, and the run gets a new
-empty working directory with a random 12-character hex name, which encodes no arm, world or
-seed. A run is refused if `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `.git` exists in that
-directory or any directory above it, or if the machine has organisation-managed Claude Code
-settings (they would apply even in safe mode). The CLI's environment is cut down to what the
+**The isolated configuration.** `RTA_CLAUDE_HOME` (default `~/.rta/claude-agent`, outside the
+repository) is the parent of two directories: `config/`, the CLI's configuration directory
+(`CLAUDE_CONFIG_DIR`), and `work/`, which holds the working directories. Before every run (each
+world and arm), `config/` is emptied and refilled with the pinned `settings.json` and the login
+only, and the run gets a new empty working directory `work/<12 hex characters>`, a random name that
+encodes no arm, world or seed. A run is refused if `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or
+`.git` exists in the home or any directory above it, or if the machine has organisation-managed
+Claude Code settings (they would apply even in safe mode).
+
+Because the restore deletes, the home is checked before anything is deleted or written: it must
+be an absolute path; it must not be the user's home directory, a filesystem root, or overlap the
+source login's directory or `~/.claude` (neither inside nor above them); it must not be a link;
+and it must not sit in or under a repository or below an instruction file. rta marks a home it
+created with the file `.rta-claude-home` and only ever empties a marked home. An existing empty
+directory is adopted (marked). A directory that holds anything without the marker is refused and
+left as it is, so a mistyped `RTA_CLAUDE_HOME` cannot delete anything. `config/` and `work/` are
+refused if they are links.
+
+The home is private to the current user. On Linux and macOS, every directory is created with mode
+`0700` and the copied login with `0600`. Windows has no such modes: the home's access list is
+replaced by one entry, full control for the current user (`icacls /reset`, then `/inheritance:r
+/grant:r *<SID>:(OI)(CI)F`, with the SID from `whoami /user`), and everything in it inherits that
+entry and nothing else. SYSTEM, the Administrators group and other users get no entry. A run is
+refused if the access list cannot be set. The CLI's environment is cut down to what the
 operating system, TLS and a proxy need: no `ANTHROPIC_*` or `CLAUDE_*` variable of the caller
 reaches it (a parent Claude Code session sets about a dozen, including its effort level).
 
 **The login.** Either a long-lived token from `claude setup-token`, put in the secrets file as
-`RTA_CLAUDE_OAUTH_TOKEN` and passed as `CLAUDE_CODE_OAUTH_TOKEN` (nothing is written), or, by
-default, a copy of the subscription login of the owner's own Claude Code (only `claudeAiOauth`
+`RTA_CLAUDE_OAUTH_TOKEN` and passed as `CLAUDE_CODE_OAUTH_TOKEN` (nothing is written), or, when no
+token is set, a copy of the subscription login of the owner's own Claude Code (only `claudeAiOauth`
 from `~/.claude/.credentials.json`; the owner's other logins are not copied). OAuth refresh tokens
 rotate, so the isolated CLI must never refresh a copied login: that could sign the owner's own
 Claude Code out. Calls therefore wait (a pause logged as `login`) while the copied access token has
 less than 15 minutes left. The copy takes the owner's newer token as soon as their own Claude Code
-refreshes it, and a run stops if the isolated CLI refreshed the copy anyway. For long unattended
-runs, use the setup token. It has not been tried here, because creating one needs the owner at the
-keyboard.
+refreshes it, and a run stops if the isolated CLI refreshed the copy anyway.
+
+**For long runs (the fits and `rta eval`), use the setup token.** It does not expire within a run
+and never touches the owner's own login. The owner creates it with `claude setup-token` before the
+full fit (decision of 12 Dec 2026) and puts it in the secrets file as `RTA_CLAUDE_OAUTH_TOKEN`; it
+has not been tried here, because creating one needs the owner at the keyboard. The copied login is
+for short runs such as the smoke test.
+
+## Keeping the CLI fixed during the study
+
+The owner's decision of 12 Dec 2026: Claude Code must not update itself during the study, because
+a new version refuses every model run until a new pin. The owner's own Claude Code keeps
+`~/.local/bin/claude` on the latest version (`~/.local/share/claude/versions` already holds
+2.1.340, 2.1.345 and 2.1.346), and the isolated CLI cannot stop that: it only stops itself
+(`DISABLE_AUTOUPDATER=1` and `autoUpdates: false` in its own configuration, both pinned). The
+recommended setup:
+
+1. Copy the pinned binary to a place no updater manages, and point rta at it in the secrets file:
+
+   ```
+   # Windows (Git Bash)
+   mkdir -p ~/.rta/claude-cli
+   cp ~/.local/share/claude/versions/2.1.346 ~/.rta/claude-cli/claude-2.1.346.exe
+   # RTA_CLAUDE_EXECUTABLE=C:\Users\<you>\.rta\claude-cli\claude-2.1.346.exe
+   # Linux and macOS: the same file, without .exe, then chmod 755
+   ```
+
+   `uv run rta model check` then runs `--version` on the copy (no model call) and confirms the pin;
+   this was checked on 12 Dec 2026 with a copy of 2.1.346. Updates of the owner's own Claude Code
+   then no longer matter to the study.
+2. Optionally, also stop the owner's own Claude Code from updating for the study's duration, by
+   setting `DISABLE_AUTOUPDATER=1` in its environment (for example in the `env` block of
+   `~/.claude/settings.json`) and removing it afterwards. rta never changes the owner's global
+   Claude Code settings; this is the owner's choice.
 
 ## Failed calls, usage limits and fallbacks
 
 - **Retries.** A call that fails (timeout after 300 s, a non-zero exit, a CLI or server error, no
-  result) or whose answer fails validation (schema, evidence ids outside the case, unknown signal
-  names) is retried with the same input after 10, 60 and 300 seconds, the protocol's example
-  schedule. Each retry is counted by reason.
+  result, token counts that are not non-negative whole numbers) or whose answer fails validation is
+  retried with the same input after 10, 60 and 300 seconds, the protocol's example schedule. Each
+  retry is counted by reason. Validation is strict against the pinned schema: an object with
+  exactly the four fields, `risk` a whole number (not a string or a boolean) from 0 to 100, at most
+  12 known signal names, at most 30 evidence ids (strings, and only ids in the case), and a
+  rationale of at most 600 characters. An invalid answer is never cached.
 - **Not retried.** An answer from another model than the pinned one, or a refusal: the protocol
-  makes both an infrastructure failure, so a retry must not hide them. A configuration mismatch or
-  a failed login fails the run at once.
+  makes both an infrastructure failure, so a retry must not hide them. Both take precedence over
+  the call's other outcomes: a refusal counts as a refusal even when the CLI also reports an error,
+  and an answer from another model counts as `wrong_model` even when the CLI exits with an error.
+  A configuration mismatch or a failed login fails the run at once.
 - **Usage limit.** When the subscription's limit stops a call (a `rate_limit_event` with status
   `rejected`, or an error result that says so), every call waits until the window resets (the
   CLI's `resetsAt`, plus 60 seconds; 15 minutes when no reset time is given). Then the same call
   runs again. A stop is neither a retry nor a fallback. Every pause is logged in the run's record
-  with its reason, start and planned end, and announced on stderr. After 50 stops of the same call,
-  it counts as a call whose retries ran out.
+  with its reason, its start, its planned end and its actual end and length, and announced on
+  stderr. The 50th stop of the same call ends its retries, with no further pause (so at most 49
+  pauses per call): the call counts as one whose retries ran out (`usage_limit_unresolved`).
 - **Fallbacks.** A call whose retries ran out uses the agent's rules observation, marked
   `rules-fallback` in the trace, and the run's record counts fallbacks by reason. With
   `--no-fallback`, such a call fails the run instead (`model run failed (infrastructure failure)`,
   exit code 3). Since every answered call is cached, starting the same command again resumes the
   run. The harness counts any fallback in an arm as an infrastructure failure, as before.
+- **The attempt log.** Every attempt is also written, as it happens, to
+  `data/generated/model-calls/<run id>.jsonl` (ignored by git): one JSON line per event, appended,
+  flushed and synced, so a run that fails or is killed keeps it. It records the run's start (CLI
+  version, model, effort, configuration hashes, login kind), each attempt (start time, agent, the
+  SHA-256 of the case input, attempt number, outcome, the answering model, whether the answer was
+  valid, duration, token counts), each pause's actual start and end, each call given up (reason,
+  and whether it fell back or failed the run) and a failed run's reason. It holds no case input, no
+  prompt, no answer, no identifier and no credential. A run's record names its log
+  (`attempt_log`).
 
 ## One answer per case input, and the cache
 
@@ -129,6 +192,29 @@ decision, score, label or campaign. `--model-cache shared` lets runs share answe
 inputs (arms A and B see the same inputs, for example). That is for development only: the
 protocol treats each run as its own sample. `off` keeps nothing on disk.
 
+## The prompt
+
+The system prompt asks for the structured answer only: no text before or after it, with any
+explanation in the `rationale` field (the owner's decision of 12 Dec 2026). The first live calls
+wrote a short prose answer before the structured one, about 490 output tokens per call. The
+change made a new pin (`rta model pin`: the system-prompt and configuration hashes of all four
+agents; the CLI version, flags and settings are unchanged). It has not been checked with live calls
+yet, so the token counts and times below were measured with the earlier prompt.
+
+## What model runs and fits write
+
+A model run and a model fit score only the waves shown before the freeze (1 and 2); a withheld
+campaign is never scored, printed or written.
+
+- `rta run --agents model` writes the run's decisions, traces and a `summary.json` with the shown
+  waves' results and the run's model record. Unlike a rules run, it writes no copy of the world
+  (`rta world generate` makes it again).
+- `rta run --fit --agents model` replays both tuning worlds and fits the cutoff the way the
+  harness does (`fit_cutoff`): from benign scores only, the lowest cutoff that keeps the benign
+  false-positive rate within budget. It writes one file, `fit-memory-<mode>-model.json`, with the
+  fit, each world's shown-wave counts at the fitted cutoff and each run's model record: no
+  decision, trace or world.
+
 ## Parallel calls
 
 With `--parallel N` above 1, each run first replays its world without calling: every agent
@@ -146,16 +232,24 @@ the record counts such calls as `prefetch.misses` (0 today).
 ## Verified
 
 - Unit tests with no model call (`tests/test_model_mode.py`). They cover: the pin against the
-  code; refusal on a changed CLI version or prompt; the stream classification (answer, usage limit
-  in both message styles, overage, login, server error, refusal, and an init message outside the
-  pin for each checked field); and the isolated CLI through a stub executable (configuration
-  directory contents, the cut-down environment with no API key, flags, stdin, neutral working
-  directories, refusal of an `AGENTS.md` above, setup-token mode, non-zero exit, timeout and the
-  copied-login guard). They also cover retries, fallbacks and `--no-fallback`, usage-limit and
-  login pauses, the in-run memo, resuming from the cache and misses on a changed input, run or
-  CLI version, decisions with parallel calls, the privacy rule (no account, device, session, IP,
-  payee, caller identifier or transcript in any prompt or cache file), `rta run --fit --agents
-  model` and `rta eval --agents arm` end to end on a fake CLI, and `rta model plan`.
+  code; the structured-answer-only prompt; refusal on a changed CLI version or prompt; the stream
+  classification (answer, usage limit in both message styles, overage, login, server error,
+  refusal with and without an error, malformed token counts, and an init message outside the pin
+  for each checked field); and the isolated CLI through a stub executable (configuration directory
+  contents, the cut-down environment with no API key or proxy credential, flags, stdin, neutral
+  working directories, setup-token mode, non-zero exit with the pinned and with another model,
+  timeout and the copied-login guard). The home's checks are tested too: refusal with an
+  `AGENTS.md` or a repository above, of an unmarked non-empty directory (left intact), of the
+  user's home and of paths overlapping the login, all before anything is written; adoption of an
+  empty directory; and the private permissions (the access list on Windows, the modes elsewhere).
+  They also cover retries (strict schema violations, malformed token counts), fallbacks and
+  `--no-fallback`, usage-limit and login pauses, the 50-stop boundary, the attempt log, the in-run
+  memo, resuming from the cache (with its counters) and misses on a changed input, run or CLI
+  version, decisions with parallel calls, the privacy rule (no account, device, session, IP,
+  payee, caller identifier or transcript in any prompt or cache file), shown-wave-only run and fit
+  outputs, `rta run --fit --agents model` and `rta eval --agents arm` end to end on a fake CLI, and
+  `rta model plan`. The test environment passes the stub only the variables a process needs plus
+  the ones under test, and the stub records values only for the variables under test.
 - One live smoke run, `rta model smoke --calls 20 --parallel 4`, on 12 Dec 2026 at 21:34 UTC,
   Claude Code 2.1.346, copied login. `rta model check` passed first. The 20 first case inputs of
   tuning world 0 (arm C's shape) got 20 valid answers from `claude-opus-5-5` in 20 CLI calls. The
@@ -165,7 +259,8 @@ the record counts such calls as `prefetch.misses` (0 today).
   character was not served. Mean call time 6.6 s; 38.5 s wall time including the 10 s retry wait,
   so 31 calls per minute at 4 at a time (about 42 without the wait, against 9 sequentially). Tokens
   per call: about 1,770 input (mostly prompt cache) and 490 output. The owner's own login was left
-  untouched. The smoke test prints no risk, score, case or campaign.
+  untouched. The smoke test prints no risk, score, case or campaign. This was before the prompt
+  change, the home checks and the attempt log; none of those has been tried live.
 
 Earlier, a probe call checked the flags. It showed that safe mode still loads the CLI's four
 built-in plugins (including `cc-plugin-agents-md`, which found no project memory to load). It also
@@ -174,7 +269,7 @@ user` with the isolated directory reads only the pinned settings.
 
 ## Cost of a model fit
 
-Counted with `rta model plan` (no call), at `world-v1.1`, with the current prompts and pipeline.
+Counted with `rta model plan` (no call), at `world-v1.1`, with the current pipeline.
 "Calls" are distinct case inputs, before retries:
 
 | Run | Seed 0 | Seed 1 | Fit (both) |
@@ -195,22 +290,19 @@ reset and continues.
 `rta eval --agents arm` on the 20 development worlds asks, on top of the fits, 17,714 calls for
 arms A, B and C (11,854 for A and C only). That is about 10 hours at 30 calls per minute (6.6 hours
 for A and C), and almost certainly several usage-limit pauses. With the cache, it can be stopped
-and resumed at any point.
+and resumed at any point. The times use the rate measured with the earlier prompt; without the
+prose answer, calls should be shorter, but that has not been measured.
 
 ## Caveats
 
-- **The CLI updates itself.** The owner's own Claude Code keeps `~/.local/bin/claude` on the latest
-  version. `~/.local/share/claude/versions` already holds 2.1.340, 2.1.345 and 2.1.346.
-  A new version refuses every model run until `rta model pin` is run and committed. For the study,
-  point `RTA_CLAUDE_EXECUTABLE` at a copy of the pinned binary that nothing updates.
+- **The CLI updates itself** unless set up as in "Keeping the CLI fixed during the study". A new
+  version refuses every model run until `rta model pin` is run and committed.
 - **Sampling is not controlled** (the CLI has no temperature), so a cached answer is one sample. A
   rerun without the cache would get other answers.
-- **The effort `medium` was chosen here**, for speed and usage. The first live run inherited the
-  calling session's effort. Whether the study should use another effort is the owner's decision;
-  changing it means a new pin.
-- **The model writes a short prose answer before its structured answer** (about 490 output tokens
-  per call). A prompt that asked for the structured answer only would be faster. The prompts are
-  unchanged here.
+- **The effort is `medium` for the study** (the owner's decision of 12 Dec 2026). The first live
+  run inherited the calling session's effort. Changing it means a new pin.
+- **The structured-answer-only prompt is untried live**; its effect on output tokens and call time
+  is not measured.
 - **The setup-token login is untried**, and a copied login pauses an unattended run once the
   owner's own access token is within 15 minutes of expiry and nobody refreshes it.
 - **The parallel prefetch rests on inputs not depending on answers.** That holds today and is

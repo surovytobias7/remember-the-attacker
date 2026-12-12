@@ -32,6 +32,7 @@ it. If the isolated CLI refreshed it anyway, ``after_call`` stops the run.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -120,6 +121,52 @@ LOGIN_POLL_SECONDS = 60
 
 DEFAULT_HOME = Path.home() / ".rta" / "claude-agent"
 DEFAULT_LOGIN_FILE = Path.home() / ".claude" / ".credentials.json"
+
+
+# The file that marks a home directory as one this tool created (and may empty).
+MARKER = ".rta-claude-home"
+MARKER_TEXT = "Created by rta for the model agents' isolated Claude Code configuration. Safe to delete.\n"
+
+
+def _private_dir(path: Path, *, restrict: bool = False) -> None:
+    """Create ``path`` (and missing parents) so that only the current user can use it. POSIX: mode
+    0700. Windows has no such mode: with ``restrict`` (the home), its access list is replaced by one
+    entry for the current user, with inheritance from above removed; everything created in it
+    (created without a mode, so it inherits) gets that one entry."""
+    if sys.platform != "win32":
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(path, 0o700)
+        return
+    path.mkdir(parents=True, exist_ok=True)
+    if restrict:
+        _windows_owner_only(path)
+
+
+@functools.cache
+def _windows_sid() -> str:
+    try:
+        proc = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, timeout=60)  # noqa: S607
+        sid = proc.stdout.decode("utf-8", "replace").strip().rsplit(",", 1)[-1].strip().strip('"')
+    except (OSError, subprocess.TimeoutExpired):
+        sid = ""
+    if not sid.startswith("S-1-"):
+        raise IsolationError("could not find the current user's Windows account (whoami /user)")
+    return sid
+
+
+def _windows_owner_only(path: Path) -> None:
+    """Replace ``path``'s access list by full control for the current user alone: ``/reset`` drops
+    the explicit entries, then inheritance is cut and the one entry granted."""
+    for argv in (
+        ["icacls", str(path), "/reset"],
+        ["icacls", str(path), "/inheritance:r", "/grant:r", f"*{_windows_sid()}:(OI)(CI)F"],
+    ):
+        try:
+            proc = subprocess.run(argv, capture_output=True, timeout=60)  # noqa: S603 - fixed argv, no shell
+        except (OSError, subprocess.TimeoutExpired):
+            proc = None
+        if proc is None or proc.returncode != 0:
+            raise IsolationError(f"could not make {path} private to the current user (icacls)")
 
 
 class ClaudeCliSettings(RtaSettings):
@@ -238,7 +285,12 @@ def parse_stream(text: str, cli_version: str) -> CliReply:
     if result is None:
         return CliReply("transient", detail="no result message", init=seen)
     usage = _usage(result)
+    if usage is None:
+        return CliReply("transient", detail="bad_model_usage", init=seen)
     text_out = f"{result.get('result') or ''} {result.get('subtype') or ''}"
+    # A refusal is an infrastructure failure, never retried: it takes precedence over an error.
+    if result.get("stop_reason") == "refusal":
+        return CliReply("refusal", detail="the model refused", usage=usage, init=seen)
     if result.get("is_error"):
         if _USAGE_LIMIT.search(text_out):
             match = _RESET_EPOCH.search(text_out)
@@ -249,8 +301,6 @@ def parse_stream(text: str, cli_version: str) -> CliReply:
         status = result.get("api_error_status")
         return CliReply("transient", detail=f"cli_error_{status or result.get('subtype') or 'unknown'}",
                         usage=usage, init=seen)  # fmt: skip
-    if result.get("stop_reason") == "refusal":
-        return CliReply("refusal", detail="the model refused", usage=usage, init=seen)
     if init is None:
         return CliReply("transient", detail="no init message", usage=usage)
     parsed = parse_envelope(result)
@@ -259,14 +309,24 @@ def parse_stream(text: str, cli_version: str) -> CliReply:
     return CliReply("ok", answer=parsed["answer"], model=parsed["model"], usage=usage, init=seen)
 
 
-def _usage(result: Mapping[str, Any]) -> dict[str, dict[str, int]]:
+def _usage(result: Mapping[str, Any]) -> dict[str, dict[str, int]] | None:
+    """Token counts per model; None when the CLI reported a count that is not a whole number (the
+    reply then counts as a failed call, retried on the schedule)."""
     usage = result.get("modelUsage")
-    if not isinstance(usage, dict):
+    if usage is None:
         return {}
+    if not isinstance(usage, dict):
+        return None
     keys = ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")
-    return {
-        str(model): {k: int(v.get(k) or 0) for k in keys} for model, v in usage.items() if isinstance(v, dict)
-    }
+    out: dict[str, dict[str, int]] = {}
+    for model, counts in usage.items():
+        if not isinstance(counts, dict):
+            return None
+        values = {k: counts.get(k, 0) for k in keys}
+        if any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in values.values()):
+            return None
+        out[str(model)] = values
+    return out
 
 
 class IsolatedCli:
@@ -287,7 +347,7 @@ class IsolatedCli:
         self.command = list(command) if command is not None else [settings.executable]
         self.environ = dict(os.environ if environ is None else environ)
         self.timeout = timeout
-        self.home = settings.home
+        self.home = settings.home.expanduser()
         self.config_dir = self.home / "config"
         self.workdir: Path | None = None
         self._copied_refresh: str | None = None
@@ -300,27 +360,75 @@ class IsolatedCli:
 
     def restore(self) -> Path:
         """Empty the configuration directory and refill it with the pinned settings and the login,
-        and make a new empty working directory with a neutral name. Returns the working directory."""
+        and make a new empty working directory with a neutral name. Returns the working directory.
+
+        Every check comes before anything is deleted or written: the home must be a dedicated
+        directory (new, empty, or marked as created by this tool), outside any repository, with
+        no instruction file above it, and apart from the user's own Claude Code login and
+        configuration. The home is made private to the user (``_private_dir``)."""
         for base in _MANAGED_SETTINGS:
             if (base / "managed-settings.json").exists() or (base / "managed-mcp.json").exists():
                 raise IsolationError(f"organisation-managed Claude Code settings exist under {base}")
-        for directory in (self.config_dir, self.home / "work"):
+        login = self._source_login() if self.login == "copy" else None
+        home = self._prepare_home()
+        for directory in (self.config_dir, home / "work"):
             shutil.rmtree(directory, ignore_errors=True)
             if directory.exists():
                 raise IsolationError(f"could not empty {directory} (is a CLI process still running?)")
-        self.config_dir.mkdir(parents=True)
+        _private_dir(self.config_dir)
         (self.config_dir / "settings.json").write_text(canonical(SETTINGS) + "\n", encoding="utf-8")
-        if self.login == "copy":
-            oauth = self._source_login()
-            self._write_login(oauth)
-        workdir = self.home / "work" / secrets.token_hex(6)
-        workdir.mkdir(parents=True)
+        if login is not None:
+            self._write_login(login)
+        _private_dir(home / "work")
+        workdir = home / "work" / secrets.token_hex(6)
+        _private_dir(workdir)
         for directory in (workdir, *workdir.parents):
             found = [name for name in _FORBIDDEN_ABOVE if (directory / name).exists()]
             if found:
                 raise IsolationError(f"{', '.join(found)} in {directory}, above the CLI's working directory")
         self.workdir = workdir
         return workdir
+
+    def _prepare_home(self) -> Path:
+        """Validate the home before anything in it is touched, then create or adopt it (with the
+        marker file) and make it private. Returns the resolved home."""
+        if not self.home.is_absolute():
+            raise IsolationError("RTA_CLAUDE_HOME must be an absolute path")
+        home = self.home.resolve()
+        user_home = Path.home().resolve()
+        if home == Path(home.anchor) or home == user_home:
+            raise IsolationError("RTA_CLAUDE_HOME must be a dedicated directory, not a home or a root")
+        login_dir = self.settings.login_file.expanduser().resolve().parent
+        for protected in dict.fromkeys((login_dir, user_home / ".claude")):
+            if home == protected or protected in home.parents or home in protected.parents:
+                raise IsolationError(
+                    f"RTA_CLAUDE_HOME overlaps {protected}, which holds your own Claude Code login or"
+                    " configuration; choose a separate directory"
+                )
+        for directory in (home, *home.parents):
+            found = [name for name in _FORBIDDEN_ABOVE if (directory / name).exists()]
+            if found:
+                raise IsolationError(
+                    f"{', '.join(found)} in {directory}: RTA_CLAUDE_HOME must be outside any repository,"
+                    " with no instruction file in it or above it"
+                )
+        if home.is_symlink() or (home.exists() and not home.is_dir()):
+            raise IsolationError(f"RTA_CLAUDE_HOME {home} is not a plain directory")
+        marker = home / MARKER
+        if home.exists() and not marker.is_file() and any(home.iterdir()):
+            raise IsolationError(
+                f"{home} already holds files and was not created by rta (no {MARKER}); choose a new or"
+                " empty directory for RTA_CLAUDE_HOME"
+            )
+        _private_dir(home, restrict=True)
+        if not marker.is_file():
+            marker.write_text(MARKER_TEXT, encoding="utf-8")
+        for sub in ("config", "work"):
+            if (home / sub).is_symlink():
+                raise IsolationError(f"{home / sub} is a link; refusing to delete through it")
+        self.home = home
+        self.config_dir = home / "config"
+        return home
 
     def env(self) -> dict[str, str]:
         env = cut_down_env(self.environ)
@@ -372,7 +480,11 @@ class IsolatedCli:
     def _write_login(self, oauth: Mapping[str, Any]) -> None:
         target = self.config_dir / ".credentials.json"
         staged = target.with_name(f".credentials.{secrets.token_hex(4)}.tmp")
-        staged.write_text(json.dumps({"claudeAiOauth": dict(oauth)}), encoding="utf-8")
+        # Owner-only from the moment it exists (POSIX); on Windows the private home's access list
+        # applies to everything in it.
+        descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"claudeAiOauth": dict(oauth)}))
         try:
             os.replace(staged, target)
         except OSError:
@@ -437,7 +549,10 @@ class IsolatedCli:
             raise IsolationError(f"the Claude Code CLI did not start: {type(exc).__name__}") from None
         seconds = time.monotonic() - start
         reply = parse_stream(proc.stdout.decode("utf-8", "replace"), self.cli_version)
-        if proc.returncode != 0 and reply.kind in ("ok", "transient"):
+        # A failed exit makes an answer from the pinned model untrustworthy (retried), but an answer
+        # from another model stays one: that is an infrastructure failure, never hidden by a retry.
+        wrong_model = reply.kind == "ok" and reply.model != MODEL
+        if proc.returncode != 0 and (reply.kind == "transient" or (reply.kind == "ok" and not wrong_model)):
             reply = CliReply(
                 "transient", detail=f"exit_{proc.returncode}", usage=reply.usage, init=reply.init
             )

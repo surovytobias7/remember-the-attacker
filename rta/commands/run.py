@@ -145,6 +145,8 @@ def _fit(args: argparse.Namespace, settings: object) -> int:
             return 3
     else:
         fit = asyncio.run(fit_world_pair(args.out, memory=args.memory, agents=args.agents, settings=settings))
+    if "file" in fit:
+        print(f"written to {fit['file']} (waves 1 and 2 only; the fit reads benign scores only)")
     rate = fit["benign_fp_customers"] / fit["benign_cohort"] * 100
     print(
         f"memory {args.memory}, agents {args.agents}: fitted cutoff {fit['cutoff']} "
@@ -173,6 +175,7 @@ def _model(args: argparse.Namespace, make: Callable[[Any], Awaitable[Any]]) -> A
         return asyncio.run(make(client))
     except ModelRunFailed as exc:
         print(f"model run failed (infrastructure failure): {exc}")
+        print("Every attempt is logged under data/generated/model-calls/; answered calls are cached.")
         return None
 
 

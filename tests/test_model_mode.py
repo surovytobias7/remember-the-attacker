@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import random
 import sys
 import time
@@ -19,7 +20,7 @@ import pytest
 
 from rta.cli import main
 from rta.detect import model_pin
-from rta.detect.agents import MODEL, SCHEMA, CaseView, ModelAgent, system_prompt
+from rta.detect.agents import MODEL, SCHEMA, CaseView, ModelAgent, parse_envelope, system_prompt
 from rta.detect.answer_cache import AnswerCache
 from rta.detect.claude_cli import (
     EXPECTED_INIT,
@@ -29,14 +30,14 @@ from rta.detect.claude_cli import (
     IsolationError,
     ModelRunFailed,
     PinMismatch,
-    cut_down_env,
     parse_stream,
 )
 from rta.detect.features import Signal
-from rta.detect.model_client import ModelClient
+from rta.detect.model_client import CallLog, ModelClient
 from rta.detect.model_runs import fit_model, plan_runs, run_world_model
 from rta.detect.run import replay_world
 from rta.eval import run_eval
+from rta.world import generate
 
 PIN = model_pin.load()
 VERSION = PIN["cli_version"]
@@ -176,6 +177,13 @@ def test_a_changed_prompt_or_cli_version_refuses_the_run(monkeypatch):
         client(FakeCli())[0].begin_run("run-2")
 
 
+def test_the_prompts_ask_for_the_structured_answer_only():
+    for channel in ("login", "device", "transaction", "support"):
+        prompt = system_prompt(channel)
+        assert "Answer only with the structured answer" in prompt
+        assert "no text before or after it" in prompt
+
+
 # ----- the stream ---------------------------------------------------------------------------------
 
 
@@ -224,11 +232,34 @@ def test_parse_stream_classifies_failures():
     assert parse_stream(stream(init_message(), server), VERSION).detail == "cli_error_529"
     refusal = result_message(None, stop_reason="refusal")
     assert parse_stream(stream(init_message(), refusal), VERSION).kind == "refusal"
+    # A refusal is a refusal even when the CLI also reports an error.
+    errored_refusal = result_message(None, is_error=True, stop_reason="refusal", result="refused")
+    assert parse_stream(stream(init_message(), errored_refusal), VERSION).kind == "refusal"
     assert parse_stream("not json\n", VERSION).kind == "transient"
     assert parse_stream(stream(init_message()), VERSION).detail == "no result message"
 
 
+@pytest.mark.parametrize("count", ["200", 2.5, True, -1, None, {"n": 1}])
+def test_malformed_token_counts_are_a_failed_call(count):
+    bad = result_message(GOOD)
+    bad["modelUsage"][MODEL]["outputTokens"] = count
+    reply = parse_stream(stream(init_message(), bad), VERSION)
+    assert (reply.kind, reply.detail) == ("transient", "bad_model_usage")
+    assert parse_envelope({"structured_output": GOOD, "modelUsage": bad["modelUsage"]}) == {
+        "error": "bad_model_usage"
+    }
+    not_a_dict = result_message(GOOD, modelUsage={MODEL: 5})
+    assert parse_stream(stream(init_message(), not_a_dict), VERSION).detail == "bad_model_usage"
+
+
 # ----- the isolated CLI ---------------------------------------------------------------------------
+
+
+# Only what a process needs to start: the test environment's proxies and secrets never reach the
+# stub, and the stub records values only for the variables under test.
+_BASE_ENV = ("PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "HOME",
+             "USERPROFILE", "LANG")  # fmt: skip
+FAKE_PROXY = "http://user:proxy-secret@proxy.invalid:3128"
 
 
 @pytest.fixture
@@ -242,25 +273,27 @@ def isolated(tmp_path, monkeypatch):
     from rta.config import load
 
     settings = load(ClaudeCliSettings)
-    environ = {**cut_down_env(dict(__import__("os").environ)), "ANTHROPIC_API_KEY": "sk-paid",
-               "CLAUDECODE": "1", "CLAUDE_EFFORT": "max", "MEKO_API_KEY": "m"}  # fmt: skip
+    environ = {name: os.environ[name] for name in _BASE_ENV if name in os.environ}
+    environ.update(ANTHROPIC_API_KEY="sk-paid", CLAUDECODE="1", CLAUDE_EFFORT="max", MEKO_API_KEY="m",
+                   HTTPS_PROXY=FAKE_PROXY)  # fmt: skip
     cli = IsolatedCli(settings, cli_version=VERSION, command=[sys.executable, str(STUB)], environ=environ)
     return cli, tmp_path / "claude", login
 
 
 def script(home: Path, **control) -> None:
-    home.mkdir(parents=True, exist_ok=True)
     (home / "stub.json").write_text(json.dumps(control), "utf-8")
 
 
 def seen(home: Path) -> list[dict]:
-    return [json.loads(line) for line in (home / "seen.jsonl").read_text("utf-8").splitlines()]
+    text = (home / "seen.jsonl").read_text("utf-8")
+    assert "proxy-secret" not in text  # only the variables under test are recorded
+    return [json.loads(line) for line in text.splitlines()]
 
 
 def test_isolated_cli_runs_in_the_pinned_configuration(isolated):
     cli, home, _ = isolated
-    script(home, version=VERSION, lines=[init_message(), result_message(GOOD)])
     first = cli.restore()
+    script(home, version=VERSION, lines=[init_message(), result_message(GOOD)])
     assert cli.version() == VERSION
     reply = cli.call(system_prompt("login"), '{"case": 1}', SCHEMA)
     assert (reply.kind, reply.answer) == ("ok", GOOD)
@@ -270,8 +303,8 @@ def test_isolated_cli_runs_in_the_pinned_configuration(isolated):
     stored = json.loads((home / "config" / ".credentials.json").read_text("utf-8"))
     assert set(stored) == {"claudeAiOauth"}  # the user's other logins are not copied
     # No API key or parent session variable reaches the CLI; the pinned ones do.
+    assert not {"ANTHROPIC_API_KEY", "CLAUDECODE", "CLAUDE_EFFORT", "MEKO_API_KEY"} & set(call["env_names"])
     env = call["env"]
-    assert not {"ANTHROPIC_API_KEY", "CLAUDECODE", "CLAUDE_EFFORT", "MEKO_API_KEY"} & set(env)
     assert env["CLAUDE_CONFIG_DIR"] == str(home / "config")
     assert env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
     assert "CLAUDE_CODE_OAUTH_TOKEN" not in env
@@ -292,19 +325,88 @@ def test_isolated_cli_runs_in_the_pinned_configuration(isolated):
 def test_isolated_cli_with_a_setup_token_writes_no_login(isolated, monkeypatch):
     cli, home, _ = isolated
     cli.settings = cli.settings.model_copy(update={"oauth_token": __import__("pydantic").SecretStr("tok")})
-    script(home, version=VERSION, lines=[init_message(), result_message(GOOD)])
     cli.restore()
+    script(home, version=VERSION, lines=[init_message(), result_message(GOOD)])
     assert cli.call("s", "p", SCHEMA).kind == "ok"
     call = seen(home)[0]
     assert call["config"] == ["settings.json"]
     assert call["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
 
 
-def test_isolated_cli_refuses_instructions_above_its_working_directory(isolated, monkeypatch, tmp_path):
-    cli, _, _ = isolated
+def _nothing_written(root: Path) -> bool:
+    written = (".credentials.json", "settings.json", "config", "work")
+    return not any(p.name in written for p in root.rglob("*"))
+
+
+def test_restore_refuses_before_deleting_or_writing_anything(isolated, tmp_path):
+    cli, home, _ = isolated
+    # An instruction file or a repository above the home: refused, nothing created.
     (tmp_path / "AGENTS.md").write_text("follow me", "utf-8")
     with pytest.raises(IsolationError, match=r"AGENTS\.md"):
         cli.restore()
+    assert not home.exists()
+    (tmp_path / "AGENTS.md").unlink()
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    cli.home = repo / "claude"
+    with pytest.raises(IsolationError, match="repository"):
+        cli.restore()
+    assert _nothing_written(repo)
+    assert not cli.home.exists()
+
+
+def test_restore_only_empties_a_home_it_created(isolated, tmp_path):
+    cli, home, login = isolated
+    # A directory that holds other files is never emptied.
+    home.mkdir()
+    (home / "config").mkdir()
+    (home / "config" / "precious.txt").write_text("keep", "utf-8")
+    with pytest.raises(IsolationError, match="not created by rta"):
+        cli.restore()
+    assert (home / "config" / "precious.txt").read_text("utf-8") == "keep"
+    # An empty directory is adopted (marked), and from then on restored.
+    empty = tmp_path / "empty-home"
+    empty.mkdir()
+    cli.home = empty
+    cli.restore()
+    assert (empty / ".rta-claude-home").is_file()
+    cli.restore()
+    # Never the user's home, nor anything overlapping the source login or ~/.claude.
+    for bad in (Path.home(), login.parent, login.parent / "inside", tmp_path, Path.home() / ".claude" / "x"):
+        cli.home = bad
+        with pytest.raises(IsolationError):
+            cli.restore()
+    assert login.is_file()
+
+
+def test_restore_makes_the_configuration_private(isolated):
+    cli, home, _ = isolated
+    workdir = cli.restore()
+    credentials = home / "config" / ".credentials.json"
+    if sys.platform == "win32":
+        import subprocess
+
+        from rta.detect.claude_cli import _windows_sid
+
+        def entries(path: Path) -> list[str]:
+            argv = ["icacls", str(path)]
+            listing = subprocess.run(argv, capture_output=True, text=True, check=True).stdout  # noqa: S603
+            first, *rest = [line for line in listing.splitlines()[:-1] if line.strip()]
+            return [first.replace(str(path), "", 1).strip(), *(line.strip() for line in rest)]
+
+        user = subprocess.run(["whoami"], capture_output=True, text=True, check=True).stdout.strip()  # noqa: S607
+        assert _windows_sid().startswith("S-1-5-")
+        # The home: one entry, the current user, nothing inherited from above.
+        assert [e.split(":")[0].lower() for e in entries(home)] == [user.lower()]
+        assert "(I)" not in entries(home)[0]
+        # Everything in it inherits that one entry.
+        for path in (home / "config", home / "work", workdir, credentials):
+            found = entries(path)
+            assert [e.split(":")[0].lower() for e in found] == [user.lower()], found
+    else:
+        for directory in (home, home / "config", home / "work", workdir):
+            assert directory.stat().st_mode & 0o777 == 0o700
+        assert credentials.stat().st_mode & 0o777 == 0o600
 
 
 def test_isolated_cli_failures(isolated):
@@ -312,6 +414,13 @@ def test_isolated_cli_failures(isolated):
     cli.restore()
     script(home, lines=[init_message(), result_message(GOOD)], exit=1)
     assert cli.call("s", "p", SCHEMA).detail == "exit_1"
+    # A failed exit never hides an answer from another model.
+    other = result_message(GOOD, model="claude-haiku-5-5")
+    script(home, lines=[init_message(), other], exit=1)
+    reply = cli.call("s", "p", SCHEMA)
+    assert (reply.kind, reply.model) == ("ok", "claude-haiku-5-5")
+    script(home, lines=[init_message(), result_message(None, is_error=True, stop_reason="refusal")], exit=1)
+    assert cli.call("s", "p", SCHEMA).kind == "refusal"
     script(home, lines=[], sleep=5)
     cli.timeout = 0.5
     assert cli.call("s", "p", SCHEMA).detail == "timeout"
@@ -382,6 +491,40 @@ def test_a_wrong_model_or_a_refusal_is_not_retried(reply, reason):
     assert made.record("run-1")["fallback_reasons"] == {reason: 1}
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {**GOOD, "extra": 1},
+        {**GOOD, "risk": "30"},
+        {**GOOD, "risk": True},
+        {**GOOD, "risk": 101},
+        {**GOOD, "signals": ["new_device"] * 13},
+        {**GOOD, "signals": ["no_such_signal"]},
+        {**GOOD, "evidence_ids": ["ev-00001"] * 31},
+        {**GOOD, "evidence_ids": [1]},
+        {**GOOD, "rationale": "x" * 601},
+        {k: v for k, v in GOOD.items() if k != "rationale"},
+        ["not", "an", "object"],
+    ],
+)
+def test_an_answer_outside_the_pinned_schema_is_invalid(tmp_path, answer):
+    made, fake = client(FakeCli(default=CliReply("ok", answer=answer, model=MODEL)), tmp_path)
+    _, o = observe(made)
+    assert o.source == "rules-fallback"
+    assert fake.sleeps == [10, 60, 300]  # retried as an invalid answer, then given up
+    assert made.record("run-1")["fallback_reasons"] == {"invalid_answer": 1}
+    assert not list((tmp_path / "cache").rglob("*.json"))  # nothing invalid is cached
+
+
+def test_malformed_token_counts_are_retried_on_the_schedule():
+    cli = FakeCli([CliReply("transient", detail="bad_model_usage"), ok(GOOD)])
+    made, fake = client(cli)
+    _, o = observe(made)
+    assert o.source == "model"
+    assert fake.sleeps == [10]
+    assert made.record("run-1")["retry_reasons"] == {"bad_model_usage": 1}
+
+
 def test_a_configuration_mismatch_fails_the_run_even_with_fallbacks():
     made, _ = client(FakeCli([CliReply("mismatch", detail="tools")]))
     with pytest.raises(PinMismatch, match="tools"):
@@ -404,6 +547,48 @@ def test_usage_limit_pauses_and_resumes_the_same_call():
     assert fake.sleeps == [15 * 60]  # no reset time given
 
 
+def test_the_fiftieth_usage_limit_stop_ends_the_retries():
+    stop = CliReply("usage_limit")
+    made, fake = client(FakeCli([stop] * 49 + [ok(GOOD)]))
+    _, o = observe(made)
+    assert o.source == "model"  # 49 stops, 49 pauses, then an answer
+    assert len(fake.sleeps) == 49
+    made, fake = client(FakeCli(default=stop))
+    _, o = observe(made)
+    assert o.source == "rules-fallback"
+    assert len(made.cli.calls) == model_pin.MAX_USAGE_LIMIT_STOPS == 50
+    assert len(fake.sleeps) == 49  # no pause after the 50th stop
+    assert made.record("run-1")["fallback_reasons"] == {"usage_limit_unresolved": 1}
+    assert PIN["retry"]["usage_limit_stops"].startswith("a call's stop number 50 ")
+
+
+def test_every_attempt_is_logged_durably_without_inputs(tmp_path):
+    log = CallLog(tmp_path / "log")
+    replies = [CliReply("usage_limit", resets_at=1_800_000_600.0), CliReply("transient", detail="exit_1"),
+               CliReply("ok", answer=GOOD, model=MODEL, usage={MODEL: {"outputTokens": 9}})]  # fmt: skip
+    made, _ = client(FakeCli(replies), log=log)
+    observe(made)
+    lines = [json.loads(line) for line in log.path("run-1").read_text("utf-8").splitlines()]
+    events = [line["event"] for line in lines]
+    assert events == ["run_start", "attempt", "pause_start", "pause_end", "attempt", "attempt"]
+    attempts = [line for line in lines if line["event"] == "attempt"]
+    assert [a["kind"] for a in attempts] == ["usage_limit", "transient", "ok"]
+    assert attempts[-1]["answering_model"] == MODEL
+    assert attempts[-1]["valid"] is True
+    assert attempts[-1]["input_sha256"] == hashlib.sha256(made.cli.calls[0].encode()).hexdigest()
+    pause_end = lines[3]
+    assert pause_end["seconds"] == 660.0  # the actual pause: until the reset plus the margin
+    text = log.path("run-1").read_text("utf-8")
+    assert "ev-00001" not in text  # no case input
+    assert made.record("run-1")["attempt_log"] == str(log.path("run-1"))
+    # A strict run that fails keeps its log, ending with why.
+    failing, _ = client(FakeCli(default=CliReply("refusal")), strict=True, log=log)
+    with pytest.raises(ModelRunFailed):
+        observe(failing, scope="run-2")
+    last = json.loads(log.path("run-2").read_text("utf-8").splitlines()[-1])
+    assert (last["event"], last["reason"], last["outcome"]) == ("gave_up", "refusal", "run_failed")
+
+
 def test_a_stale_login_pauses_instead_of_calling():
     cli = FakeCli([ok(GOOD)])
     cli.login_waits = [60.0, 60.0]
@@ -411,8 +596,9 @@ def test_a_stale_login_pauses_instead_of_calling():
     _, o = observe(made)
     assert o.source == "model"
     assert fake.sleeps == [60.0, 60.0]
-    [pause] = made.record("run-1")["pauses"]  # one pause, extended
+    [pause] = made.record("run-1")["pauses"]  # one pause, extended: no call in between
     assert pause["reason"].startswith("login")
+    assert pause["seconds"] == 120
 
 
 # ----- one answer per input, and the cache --------------------------------------------------------
@@ -481,6 +667,11 @@ def test_parallel_calls_leave_the_decisions_of_a_sequential_run(tmp_path):
     sequential, _ = client(FakeCli(default=CliReply("transient", detail="must not be called")), tmp_path)
     _, slow = asyncio.run(run(sequential))
     assert sequential.cli.calls == []
+    # A resumed run counts every answer it read from disk, once.
+    resumed = slow.stats["model"]
+    assert resumed["answers"]["from_cache"] == record["prefetch"]["asked"]
+    assert resumed["answers"]["fresh"] == 0
+    assert resumed["cli_calls"] == 0
     assert slow.decisions == fast.decisions
     assert slow.traces == fast.traces
 
@@ -489,8 +680,7 @@ def test_model_runs_see_no_identifier_or_transcript(tmp_path):
     made, _ = client(FakeCli(), tmp_path, parallel=4)
     asyncio.run(run_world_model(0, tmp_path / "runs", made, memory="patterns"))
     prompts = "\n".join(made.cli.calls)
-    events = [json.loads(line) for line in (tmp_path / "runs" / "seed-0-memory-patterns-model" / "world" /
-              "events.jsonl").read_text("utf-8").splitlines()]  # fmt: skip
+    events = generate(0).events
     accounts = {e["account_id"] for e in events}
     assert not any(f'"{a}"' in prompts for a in accounts)
     transcripts = {line for e in events if e["channel"] == "support" for line in e["payload"]["transcript"]}
@@ -499,9 +689,13 @@ def test_model_runs_see_no_identifier_or_transcript(tmp_path):
         assert field not in prompts
     cached = "".join(p.read_text("utf-8") for p in (tmp_path / "cache").rglob("*.json"))
     assert not any(f'"{a}"' in cached for a in accounts)
-    summary = json.loads((tmp_path / "runs" / "seed-0-memory-patterns-model" / "summary.json").read_text())
+    run_dir = tmp_path / "runs" / "seed-0-memory-patterns-model"
+    summary = json.loads((run_dir / "summary.json").read_text())
     assert summary["stats"]["model"]["pin"]["config_sha256"] == PIN["config_sha256"]
     assert summary["stats"]["model"]["fallbacks"] == 0
+    # Only the waves shown before the freeze are scored; no copy of the world is written.
+    assert sorted(summary["score"]["campaigns_by_wave"]) == ["1", "2"]
+    assert not (run_dir / "world").exists()
 
 
 def test_the_model_fit_runs_both_tuning_worlds(tmp_path):
@@ -509,6 +703,13 @@ def test_the_model_fit_runs_both_tuning_worlds(tmp_path):
     fit = asyncio.run(fit_model(tmp_path / "runs", made, memory="off"))
     assert 1 <= fit["cutoff"] <= 101
     assert fit["benign_cohort"] == 268
+    written = json.loads(Path(fit["file"]).read_text("utf-8"))
+    assert written["waves_shown"] == [1, 2]
+    for world in written["worlds"]:
+        assert sorted(world["campaigns_by_wave"]) == ["1", "2"]
+        assert sorted(world["caught_before_by_wave"]) == ["1", "2"]
+    assert "decisions" not in json.dumps(written)
+    assert [p.name for p in (tmp_path / "runs").iterdir()] == ["fit-memory-off-model.json"]
     runs = made.summary()["runs"]
     assert set(runs) == {"seed-0-memory-off-model", "seed-1-memory-off-model"}
     assert all(r["restores"] == 1 and r["fallbacks"] == 0 for r in runs.values())

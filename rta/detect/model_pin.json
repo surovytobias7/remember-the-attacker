@@ -1,10 +1,10 @@
 {
   "cli_version": "2.1.346",
   "config_sha256": {
-    "device": "7a66346924a09076041c4c38456a0e9beac1c9bebf93e9e90104b34495245d70",
-    "login": "5c518ce8e610a29a091e0e778b9d3af9ee28cca41dd1befa01f28041320a5828",
-    "support": "1ee3ae2772221394fda9483b63f4cd756133f4f1ac307372891cc72cd986cee5",
-    "transaction": "f471a9c7c82a7785cac46b4596ba23fa6fe972dad99bf470733d99833e0bec83"
+    "device": "579e04e08e2608e60975b08cebd6e62ea496c009b7e8061f79dbf38adeb1c153",
+    "login": "7c92b9e69be6419e9522012c151444fcfed5039c1cd486c36db7821fa08e60f0",
+    "support": "c17ea1cca3e958fcee2a54d74815f3c4b74dd6d2aa125ece75145cce1f23296a",
+    "transaction": "9e73b9f286c5dbb1e2600ba46ae5d8a7d0f28a3d14efa7037ea882f7ce400066"
   },
   "effort": "medium",
   "env": {
@@ -53,6 +53,7 @@
     "retried": "transport errors, timeouts, CLI and server errors, invalid answers",
     "timeout_seconds": 300,
     "usage_limit_margin_seconds": 60,
+    "usage_limit_stops": "a call's stop number 50 ends its retries, with no pause",
     "usage_limit_unknown_reset_seconds": 900,
     "waits_seconds": [
       10,
@@ -67,9 +68,9 @@
     "disableAllHooks": true
   },
   "system_prompt_sha256": {
-    "device": "70c7507c45960e8911a213a8d74d0b068683bd234a42a516d94a413bdbd48bbe",
-    "login": "7c791a8898d8a0098c010c4fce07d39445d023270ecba46e4fb06707e724ec4b",
-    "support": "5951ec31711e5e5fe581eef6cd61529b6b7ed418a13995a23b7d159784a0129c",
-    "transaction": "e89184a334b74864de07e52599a5b4b18b2bab1ca126eec514cb2f2976bd7590"
+    "device": "fd811df39ae92b643a192ce7a0382e6db761c648e92b89e9760e5243e9cc3a8d",
+    "login": "5df7f528c37a35cd845efb25a03c0fe640cc199f171e83d96980b4c5d7d7542d",
+    "support": "fc9330b99ee88935166bcfe23fb64253ef90cd92cc5fed0f91afcb5df0db6e2f",
+    "transaction": "e7059fffe19a02f162a9d79ba57352526d9ecfd3fc6a6417da4e2cd14a84effc"
   }
 }

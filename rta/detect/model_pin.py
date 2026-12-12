@@ -41,8 +41,9 @@ PIN_FILE = Path(__file__).with_name("model_pin.json")
 # the same input up to three times, after these waits.
 RETRY_WAITS_SECONDS = (10, 60, 300)
 # A usage-limit stop waits until the window resets plus this margin, or, when the CLI gives no
-# reset time, this long; then the same call runs again. It is not a retry and never runs out
-# before MAX_USAGE_LIMIT_STOPS stops of the same call.
+# reset time, this long; then the same call runs again. It is not a retry. The
+# MAX_USAGE_LIMIT_STOPS-th stop of the same call (after that many minus one pauses) ends its
+# retries: the call counts as one whose retries ran out.
 USAGE_LIMIT_MARGIN_SECONDS = 60
 USAGE_LIMIT_UNKNOWN_RESET_SECONDS = 15 * 60
 MAX_USAGE_LIMIT_STOPS = 50
@@ -71,6 +72,9 @@ def from_code() -> dict[str, Any]:
             "usage_limit_margin_seconds": USAGE_LIMIT_MARGIN_SECONDS,
             "usage_limit_unknown_reset_seconds": USAGE_LIMIT_UNKNOWN_RESET_SECONDS,
             "max_usage_limit_stops_per_call": MAX_USAGE_LIMIT_STOPS,
+            "usage_limit_stops": (
+                f"a call's stop number {MAX_USAGE_LIMIT_STOPS} ends its retries, with no pause"
+            ),
             "login_margin_seconds": LOGIN_MARGIN_SECONDS,
         },
     }

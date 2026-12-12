@@ -118,6 +118,7 @@ def _eval(args: argparse.Namespace) -> int:
     except ModelRunFailed as exc:
         print(f"model run failed (infrastructure failure): {exc}")
         print("Start the same command again: answered calls are kept and not asked again.")
+        print("Every attempt is logged under data/generated/model-calls/.")
         return 3
     if client is not None:
         report["model_calls"] = client.summary()

@@ -32,6 +32,9 @@ bounded parallel calls that cannot change a decision.
 from __future__ import annotations
 
 import asyncio
+import json
+import os
+import re
 import sys
 import time
 from collections import Counter
@@ -55,6 +58,29 @@ from rta.detect.claude_cli import (
 
 CacheMode = Literal["run", "shared", "off"]
 Validate = Callable[[Mapping[str, Any]], Observation | None]
+DEFAULT_LOG_DIR = Path("data/generated/model-calls")
+
+
+class CallLog:
+    """The durable log of a run's model calls: one append-only JSON-lines file per run (scope), each
+    line written, flushed and synced as it happens, so a run that fails or is killed keeps every
+    attempt it made. Lines hold times, the agent, a hash of the case input (never the input, an
+    identifier or a credential), the outcome, the answering model and token counts; pauses with
+    their actual start and end."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def path(self, scope: str) -> Path:
+        return self.root / f"{re.sub(r'[^A-Za-z0-9._-]', '_', scope)}.jsonl"
+
+    def write(self, scope: str, event: Mapping[str, Any]) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        line = json.dumps({"scope": scope, **event}, sort_keys=True, ensure_ascii=True) + "\n"
+        with self.path(scope).open("a", encoding="utf-8") as handle:
+            handle.write(line)
+            handle.flush()
+            os.fsync(handle.fileno())
 
 
 class Cli(Protocol):
@@ -120,6 +146,13 @@ class _Stats:
     init: Mapping[str, Any] = field(default_factory=dict)
 
 
+def _answering(reply: CliReply) -> str | None:
+    """The model with the most output tokens in a reply's usage, if any (as ``parse_envelope``)."""
+    if not reply.usage:
+        return None
+    return max(reply.usage, key=lambda model: reply.usage[model].get("outputTokens", 0))
+
+
 def _iso(epoch: float) -> str:
     return datetime.fromtimestamp(epoch, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -143,6 +176,7 @@ class ModelClient:
         sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
         clock: Callable[[], float] = time.time,
         notify: Callable[[str], None] = _stderr,
+        log: CallLog | None = None,
     ) -> None:
         if parallel < 1:
             raise ValueError("parallel must be at least 1")
@@ -156,7 +190,11 @@ class ModelClient:
         self.clock = clock
         self.notify = notify
         self._stats: dict[str, _Stats] = {}
+        self.log = log
         self._memo: dict[str, Mapping[str, Any]] = {}
+        self._memo_origin: dict[str, Literal["run", "cache"]] = {}
+        self._open_pause: tuple[str, dict[str, Any]] | None = None
+        self._closed_pause: tuple[str, dict[str, Any]] | None = None  # just ended, no call since
         self._failed: dict[str, str] = {}
         self._collecting = False
         self._collected: dict[str, _Request] = {}
@@ -173,13 +211,18 @@ class ModelClient:
         parallel: int = 1,
         cache_mode: CacheMode = "run",
         cache_dir: Path = DEFAULT_CACHE_DIR,
+        log_dir: Path = DEFAULT_LOG_DIR,
     ) -> ModelClient:
         from rta.config import load
 
         pin = model_pin.load()
         cli = IsolatedCli(load(ClaudeCliSettings), cli_version=pin["cli_version"])
         return cls(cli, cache=AnswerCache(cache_dir), cache_mode=cache_mode, strict=strict,
-                   parallel=parallel, pin=pin)  # fmt: skip
+                   parallel=parallel, pin=pin, log=CallLog(log_dir))  # fmt: skip
+
+    def _log(self, scope: str, event: str, **fields: Any) -> None:
+        if self.log is not None:
+            self.log.write(scope, {"event": event, "at": _iso(self.clock()), **fields})
 
     # ----- runs ---------------------------------------------------------------------------------
 
@@ -195,12 +238,18 @@ class ModelClient:
         version = self.cli.version()
         problems = model_pin.mismatches(self.pin, version)
         if problems:
+            self._log(scope, "run_refused", reason="pin mismatch", fields=problems, cli_version=version)
             raise PinMismatch(
                 f"the model configuration differs from rta/detect/model_pin.json in: {', '.join(problems)}"
                 " (after a deliberate change, run `rta model pin` and commit the file)"
             )
         self._current = scope
         stats.restores += 1
+        self._log(
+            scope, "run_start", cli_version=version, model=self.pin["model"], effort=self.pin["effort"],
+            config_sha256=self.pin["config_sha256"], login=self.cli.login, strict=self.strict,
+            parallel=self.parallel, cache=self.cache_mode,
+        )  # fmt: skip
 
     def _determinants(self, scope: str, channel: str, system: str, prompt: str,
                       schema: Mapping[str, Any]) -> dict[str, Any]:  # fmt: skip
@@ -237,16 +286,20 @@ class ModelClient:
             stats.asked_keys.add(key)
         else:
             self.collected_asks += 1
-        reply, origin = self._memo.get(key), "run"
+        reply, origin = self._memo.get(key), self._memo_origin.get(key, "run")
         if reply is None and self.cache is not None:
             reply, origin = self.cache.get(request.determinants), "cache"
         if reply is not None:
             observation = validate(reply)
             if observation is not None:
                 self._memo[key] = reply
+                # An answer read from disk (by the prefetch, too) counts as a disk hit when the run
+                # first asks for it; a later identical view is answered within the run.
+                self._memo_origin.setdefault(key, origin)
                 if counted:
                     if origin == "cache":
                         stats.from_cache += 1
+                        self._memo_origin[key] = "run"
                     else:
                         stats.from_run += 1
                 return Answer(observation, "cached")
@@ -317,6 +370,7 @@ class ModelClient:
         stats = self._stats[request.scope]
         failures = 0
         stops = 0
+        attempt = 0
         while True:
             await self._wait_for_pause()
             wait = self.cli.login_wait(self.clock())
@@ -324,20 +378,36 @@ class ModelClient:
                 self._pause(request.scope, self.clock() + wait, "login: waiting for a fresh login")
                 continue
             stats.cli_calls += 1
+            self._closed_pause = None
+            attempt += 1
+            started = self.clock()
             self._inflight += 1
             try:
                 reply = await asyncio.to_thread(self.cli.call, request.system, request.prompt, request.schema)
             finally:
                 self._inflight -= 1
+            valid = None
+            if reply.kind == "ok" and reply.model == MODEL:
+                valid = request.validate({"answer": reply.answer, "model": reply.model}) is not None
+            self._log(
+                request.scope, "attempt", started=_iso(started), channel=request.channel,
+                input_sha256=model_pin.sha256(request.prompt), attempt=attempt, prefetch=prefetch,
+                kind=reply.kind, detail=reply.detail, answering_model=reply.model or _answering(reply),
+                valid=valid, seconds=round(reply.seconds, 2), usage=reply.usage,
+                resets_at=_iso(reply.resets_at) if reply.resets_at else None,
+            )  # fmt: skip
             self.cli.after_call()
             self._account(stats, reply)
             if reply.kind == "mismatch":
+                self._log(request.scope, "run_failed", reason="configuration mismatch", detail=reply.detail)
                 raise PinMismatch(f"a model call's configuration differs from the pin: {reply.detail}")
             if reply.kind == "login":
+                self._log(request.scope, "run_failed", reason="login", detail=reply.detail)
                 raise ModelRunFailed(f"the isolated CLI could not log in: {reply.detail}")
             if reply.kind == "usage_limit":
                 stops += 1
-                if stops > model_pin.MAX_USAGE_LIMIT_STOPS:
+                # The MAX_USAGE_LIMIT_STOPS-th stop of one call ends its retries, with no further pause.
+                if stops >= model_pin.MAX_USAGE_LIMIT_STOPS:
                     return self._give_up(request, "usage_limit_unresolved", prefetch)
                 now = self.clock()
                 until = (
@@ -355,7 +425,7 @@ class ModelClient:
                 if reply.model != MODEL:
                     return self._give_up(request, "wrong_model", prefetch)
                 payload = {"answer": reply.answer, "model": reply.model}
-                observation = request.validate(payload)
+                observation = request.validate(payload) if valid else None
                 if observation is not None:
                     self._remember(request, payload, attempts=failures + 1, reply=reply)
                     stats.fresh_answers += 1
@@ -381,6 +451,7 @@ class ModelClient:
         self, request: _Request, payload: Mapping[str, Any], *, attempts: int, reply: CliReply
     ) -> None:
         self._memo[request.key] = payload
+        self._memo_origin[request.key] = "run"
         if self.cache is not None:
             meta = {
                 "answered_at": _iso(self.clock()),
@@ -393,6 +464,9 @@ class ModelClient:
     def _give_up(self, request: _Request, reason: str, prefetch: bool) -> Answer:
         """A call whose retries ran out. In a prefetch it is counted when the run asks for it."""
         self._failed[request.key] = reason
+        self._log(request.scope, "gave_up", channel=request.channel,
+                  input_sha256=model_pin.sha256(request.prompt), reason=reason,
+                  outcome="run_failed" if self.strict else "rules_fallback")  # fmt: skip
         if self.strict:
             raise ModelRunFailed(
                 f"a {request.channel} agent call failed after its retries ({reason}); the run fails"
@@ -416,18 +490,37 @@ class ModelClient:
         if until <= self._paused_until:
             return
         now = self.clock()
-        pauses = self._stats[scope].pauses
-        if pauses and pauses[-1]["reason"] == reason and pauses[-1]["_until"] >= now - 1:
-            pauses[-1].update(resume_at=_iso(until), _until=until)  # one pause, extended
+        open_pause = self._open_pause
+        closed = self._closed_pause
+        if open_pause is None and closed is not None and closed[0] == scope and closed[1]["reason"] == reason:
+            # The same wait again with no call in between: the pause that just ended goes on.
+            closed[1].update(ended=None)
+            closed[1].pop("_end", None)
+            open_pause = self._open_pause = closed
+        self._closed_pause = None
+        if open_pause is not None and open_pause[0] == scope and open_pause[1]["reason"] == reason:
+            open_pause[1].update(planned_until=_iso(until), _until=until)  # one pause, extended
+            self._log(scope, "pause_extended", reason=reason, planned_until=_iso(until))
         else:
-            pauses.append({"reason": reason, "started": _iso(now), "resume_at": _iso(until), "_start": now,
-                           "_until": until})  # fmt: skip
+            entry = {"reason": reason, "started": _iso(now), "planned_until": _iso(until), "ended": None,
+                     "_start": now, "_until": until}  # fmt: skip
+            self._stats[scope].pauses.append(entry)
+            self._open_pause = (scope, entry)
+            self._log(scope, "pause_start", reason=reason, planned_until=_iso(until))
             self.notify(f"model calls paused ({reason}) until {_iso(until)}; the run resumes by itself")
         self._paused_until = until
 
     async def _wait_for_pause(self) -> None:
         while (delay := self._paused_until - self.clock()) > 0:
             await self.sleep(delay)
+        if self._open_pause is not None:  # the first caller past the end closes the pause
+            scope, entry = self._open_pause
+            self._closed_pause = self._open_pause
+            self._open_pause = None
+            now = self.clock()
+            entry.update(ended=_iso(now), _end=now)
+            self._log(scope, "pause_end", reason=entry["reason"], started=entry["started"],
+                      seconds=round(now - entry["_start"], 1))  # fmt: skip
 
     # ----- record -------------------------------------------------------------------------------
 
@@ -475,9 +568,10 @@ class ModelClient:
             "fallback_reasons": dict(stats.fallback_reasons),
             "pauses": [
                 {k: v for k, v in p.items() if not k.startswith("_")}
-                | {"seconds": round(p["_until"] - p["_start"])}
+                | {"seconds": round(p.get("_end", p["_until"]) - p["_start"])}
                 for p in stats.pauses
             ],
+            "attempt_log": str(self.log.path(scope)) if self.log is not None else None,
             "tokens": {model: dict(counts) for model, counts in stats.tokens.items()},
             "call_seconds": round(stats.call_seconds, 1),
             "calling_seconds": round(stats.calling_seconds, 1),

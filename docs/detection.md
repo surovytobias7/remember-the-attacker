@@ -31,7 +31,8 @@ Code is in [`rta/detect/`](../rta/detect/).
    through the existing replayer and bus (`rta/replay.py`), in timestamp and event-id order.
    `replay_world` does this in memory and writes no output (the evaluation harness uses it;
    model agents cache only their answers, [`docs/model-mode.md`](model-mode.md));
-   `run_world` then writes the world, the decisions, the traces and a scored summary.
+   `run_world` then writes the world, the decisions, the traces and a scored summary (model
+   agents: `run_world_model`, which writes no world and scores only the shown waves 1 and 2).
 2. **Analyst feed** (`feed.py`). At each confirmed wave-1 campaign's `confirmed_at`, the arm gets
    that campaign's event ids, as the protocol's "What each arm sees" defines. Only an opaque feed id,
    the time and the event ids leave the module; the playbook, victim, completion and indicators do
@@ -59,7 +60,8 @@ Code is in [`rta/detect/`](../rta/detect/).
      directory restored before every run, safe mode, no tools or MCP servers, a cut-down
      environment, a new neutral working directory, and a pin file (`rta/detect/model_pin.json`)
      of the model, CLI version, flags, settings and prompt hashes, checked at the start of every
-     run and against every call's init message. The answer is validated (schema, evidence ids
+     run and against every call's init message. The answer is validated (strictly against the
+     schema, evidence ids
      that exist in the case, known signal names, the answering model is the pinned one; the
      CLI's small extra Haiku call is ignored by taking the model with most output tokens). A
      failed or invalid answer is retried after 10, 60 and 300 seconds, and a usage-limit stop

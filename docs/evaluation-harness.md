@@ -18,7 +18,8 @@ Output goes to `data/generated/eval/` (ignored by git): `eval.json` with every n
 replacing either fails (a file open in another program, say), the previous pair is put back, so
 the two never describe different runs. Nothing else is written, except that model agents
 (`--agents arm`) keep their validated answers in the answer cache under
-`data/generated/model-cache`, so a stopped run resumes ([`docs/model-mode.md`](model-mode.md)).
+`data/generated/model-cache`, so a stopped run resumes, and log every attempt (no input, answer or
+identifier) under `data/generated/model-calls` ([`docs/model-mode.md`](model-mode.md)).
 The replays run in memory (`rta.detect.run.replay_world`), so even a run that is stopped halfway
 leaves no decision or score on disk: a replay's decisions and unfiltered counts, next to the
 world's labels, would let a withheld wave's results be worked out (see "Wave 3 is withheld before

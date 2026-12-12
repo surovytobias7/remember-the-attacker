@@ -2,7 +2,9 @@
 
 It reads its script from ``stub.json`` next to the configuration directory (the only place it can
 find through the cut-down environment), records what it was given in ``seen.jsonl`` there, and
-prints the scripted ``stream-json`` lines. No network, no model.
+prints the scripted ``stream-json`` lines. No network, no model. Of its environment it records the
+variable names, and values only for the variables the tests check (``RECORDED``), so a proxy URL
+or anything else the caller had never reaches the file.
 """
 
 import json
@@ -18,9 +20,18 @@ if sys.argv[1:] == ["--version"]:
     print(f"{control.get('version', '0.0.0')} (Claude Code)")
     sys.exit(0)
 prompt = sys.stdin.read()
+RECORDED = (
+    "CLAUDE_CONFIG_DIR",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+    "DISABLE_AUTOUPDATER",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+)
 seen = {
     "argv": sys.argv[1:],
-    "env": dict(os.environ),
+    "env_names": sorted(os.environ),
+    "env": {name: os.environ[name] for name in RECORDED if name in os.environ},
     "cwd": os.getcwd(),
     "prompt": prompt,
     "config": sorted(p.name for p in config.iterdir()),

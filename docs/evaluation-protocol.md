@@ -852,12 +852,17 @@ direction.
   run as "Model calls", "Isolated CLI configuration", "Failed calls and usage limits" and
   "Usage-limit pauses" require ([`docs/model-mode.md`](model-mode.md)). A committed pin file
   (`rta/detect/model_pin.json`) holds the full model id, the CLI version (2.1.346), the effort
-  (`medium`; the first live run used the calling session's), every flag, the isolated
+  (`medium`, the owner's decision for the study; the first live run used the calling session's),
+  every flag, the isolated
   configuration's settings and variables, the expected init message of every call, the hashes of
   the schema and of each agent's system prompt, one configuration hash per agent, and the retry
-  schedule. Every run restores the configuration directory (pinned settings and the login only)
-  and gets a new working directory with a neutral random name, outside the repository with no
-  CLAUDE.md, AGENTS.md or repository above it. It checks the CLI version and the hashes at its
+  schedule. The system prompts ask for the structured answer only, with no text before or after it
+  (the owner's decision; the first live calls wrote a prose answer first). Every run restores the
+  configuration directory (pinned settings and the login only) and gets a new working directory
+  with a neutral random name, outside the repository with no CLAUDE.md, AGENTS.md or repository
+  above it. The directory that holds both is checked before anything in it is deleted or written,
+  is emptied only when rta created it (a marker file), and is private to the current user. It
+  checks the CLI version and the hashes at its
   start, and refuses to run on any difference. Every call's init message is checked as well (the
   model, the CLI version, no API key, only the structured-output tool, no MCP server, skill, slash
   command or installed plugin), and so is any paid overage. The left-out parts are the case input,
@@ -865,9 +870,12 @@ direction.
   still load in safe mode. They add no tool, and the one that reads AGENTS.md found none. Choices
   this entry adds to the protocol's text: a failed call and an answer that fails validation are
   both retried after 10, 60 and 300 seconds. An answer from another model and a refusal are not
-  retried, because they are infrastructure failures. A usage-limit stop waits until the CLI's
-  reported reset plus 60 seconds (15 minutes when none is given), and after 50 stops of one call
-  it counts as a call whose retries ran out. With a copied login, calls also pause while its
+  retried, because they are infrastructure failures, and they take precedence over an error the
+  same call reports. Answers are validated strictly against the pinned schema. A usage-limit stop
+  waits until the CLI's reported reset plus 60 seconds (15 minutes when none is given), and the
+  50th stop of one call (after 49 pauses) ends its retries: it counts as a call whose retries ran
+  out. Every attempt, its answering model and every pause's actual start and end are written to an
+  append-only log as they happen, with no case input, identifier or credential. With a copied login, calls also pause while its
   access token is within 15 minutes of expiry, so the isolated CLI never rotates the owner's
   login. Within one run, the same agent with the same case input gets the answer it got first,
   with no second call: 42-46% of a tuning world's case views repeat an earlier input. Answers
@@ -875,7 +883,11 @@ direction.
   repeating answered calls. A repeat after an infrastructure failure reuses them, which this
   protocol does not yet address. Parallel calls ask a run's inputs before the replay, and the
   decisions are those of a sequential run with the same answers. `--no-fallback` fails a run on
-  a call whose retries ran out, the setting for tuning and reported runs. This was verified on a
-  fake CLI and with one live smoke run of 20 calls on tuning world 0. The run printed no risk,
+  a call whose retries ran out, the setting for tuning and reported runs. A model fit, like the
+  harness's, sets the cutoff from benign scores only, and model runs and fits score and write the
+  shown waves 1 and 2 only. For long runs, the login is a `claude setup-token` token, and the CLI
+  is a copy of the pinned binary that no updater changes (both recommended in the model-mode
+  document). This was verified on a fake CLI and, before the prompt change, with one live smoke run
+  of 20 calls on tuning world 0. The run printed no risk,
   score, case or campaign, and nothing was changed because of it. No world has been run in model
   mode since the first run described in the 12 Dec 2026 disclosure above.
