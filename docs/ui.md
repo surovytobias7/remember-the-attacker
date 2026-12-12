@@ -18,20 +18,23 @@ It needs no API key and spends no Meko quota: both replays use rules agents on F
 cutoff the pilot fitted for both arms on the tuning worlds). The demo builds its own FakeMeko
 settings and reads no settings file, so it stays on FakeMeko even when `RTA_MEKO_MODE` says
 otherwise. A replay takes a few seconds; the outputs go to `data/generated/demo/` (ignored by
-git), one `rta run` directory per arm. Streamlit and Plotly are the optional `ui` extra, so the
+git), one `rta run` output per arm in a directory named `demo-seed-<n>-memory-<arm>-rules`, so
+the demo never takes an `rta run` directory for one of its own. Streamlit and Plotly are the optional `ui` extra, so the
 detector, its tests and CI do not install them.
 
 **Only complete, current replays are shown.** Each replay is written to a temporary directory,
 stamped (`demo-stamp.json`: seed, arm, rules agents, cutoff, generator version and a SHA-256 of
 the code that produces a replay: `rta/world`, `rta/detect`, `rta/memory` and `rta/replay.py`) and
-only then moved into place, so a replay that stopped half-way is never shown. The app refuses a
-replay whose stamp differs from what this code would write, whose summary or manifest names
-another world or arm, or whose decisions do not cover every event; `rta demo` replays such an arm
-again, and `--refresh` replays both.
+only then moved into place, so a replay that stopped half-way is never shown; the previous
+replay is kept until its replacement is in place. The app refuses a replay whose stamp differs
+from what this code would write, whose summary or manifest names another world or arm, or whose
+decisions and trace lines are not exactly one per event and one per agent call; `rta demo`
+replays such an arm again, and `--refresh` replays both. A directory under a demo name without a
+demo stamp is never replaced: `rta demo` stops and says so.
 
 **Nothing leaves the machine.** `rta demo` starts Streamlit on 127.0.0.1 only, with usage
-statistics off and with its secrets search pointed at a file in the demo's own directory that is
-never written, so Streamlit reads no `~/.streamlit/secrets.toml` or `.streamlit/secrets.toml`
+statistics off and with its secrets search pointed at a file name in a new private temporary
+directory, which is empty and removed when the app stops, so Streamlit reads no `~/.streamlit/secrets.toml` or `.streamlit/secrets.toml`
 (it would otherwise copy their values into the environment). A set address also keeps a headless
 Streamlit from looking up the machine's external IP address online. `.streamlit/config.toml`
 sets the same for a direct `streamlit run` from the repository root (`[secrets] files = []`).
@@ -58,13 +61,14 @@ evaluator's view and say so. Then five tabs:
    indicator looked up in process, or a search candidate code verified because the case showed
    all its signals), the feed item it was learned from, where the case first counted it (a case
    keeps a verified match on later updates, which carry the evidence ids of that first update)
-   and whether it enters the score (only the strongest match does: an indicator match over a
-   behaviour match). Recalled signals are listed for transparency only: they are not passed to the
+   and what it adds to the score (one pattern weight per update: the indicator weight if any
+   match is an indicator match, else the behaviour weight, however many patterns match). Recalled signals are listed for transparency only: they are not passed to the
    agents and change no score. An event without new signals shows the case update whose standing
    score applies; an event outside a case says so.
 2. **Memory on vs off.** Campaigns caught before the harm per wave and arm (waves 1 and 2), the
    genuine customers flagged and stepped up per arm before wave 3, and every wave-1 and wave-2
-   campaign with each arm's outcome, first flag and lead. A genuine customer is any customer who
+   campaign with each arm's outcome, first flag and lead (with what the lead is measured
+   against). A genuine customer is any customer who
    is not the victim of a wave-1 or wave-2 campaign; they count as flagged (or stepped up) when an
    event of theirs before wave 3, not labelled as an attack, got a hold or block (or a step-up).
    This is not the protocol's whole-month benign figure in `summary.json`, which reaches into
@@ -72,7 +76,9 @@ evaluator's view and say so. Then five tabs:
 3. **Analyst queue.** Every case an arm opened before wave 3, in the order it opened (the
    protocol's analyst cases are alerts for review whatever the cutoff), with the most severe
    action so far, first hold or block, peak score, updates, confirmed patterns and signals. A
-   toggle keeps only the cases with a hold or block, another adds the evaluator's verdict; a case
+   toggle keeps only the cases with a hold or block, another adds the evaluator's verdict (the
+   campaigns among the case's events, or "no labelled attack events in this case", which may still
+   be ordinary activity on a victim's account); a case
    opens in the Why panel at its first hold or block, or at its highest-scoring update.
 4. **Activity feed.** What an arm did, newest first: analyst confirmations (kept as a pattern, or
    "nowhere to keep it" with memory off), cases opened, actions raised and confirmed patterns

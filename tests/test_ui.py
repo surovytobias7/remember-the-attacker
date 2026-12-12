@@ -106,6 +106,47 @@ def test_a_replay_that_fails_half_way_is_never_published(
     D.load_demo(target, SEED)  # the earlier, complete replays still load
 
 
+def test_the_previous_replay_stays_until_its_replacement_is_in_place(
+    runs: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = _copy(runs, tmp_path / "runs")
+    final = D.run_directory(target, SEED, D.OFF)
+    before = (final / "decisions.jsonl").read_bytes()
+    rename = Path.rename
+
+    def failing(self: Path, to: Path) -> Path:
+        if Path(to) == final and not self.name.startswith(".previous-"):
+            raise OSError("cannot move the new replay into place")
+        return rename(self, to)
+
+    monkeypatch.setattr(Path, "rename", failing)
+    with pytest.raises(OSError, match="into place"):
+        asyncio.run(R.replay(target, SEED, D.OFF))
+    monkeypatch.undo()
+    assert (final / "decisions.jsonl").read_bytes() == before
+    assert sorted(p.name for p in target.iterdir()) == sorted(
+        D.run_directory(target, SEED, arm).name for arm in D.ARMS
+    )
+    assert is_current(target, SEED, D.OFF)
+
+
+def test_the_demo_never_replaces_a_directory_it_did_not_make(tmp_path: Path) -> None:
+    # An `rta run` replay of the same world sits beside the demo's under its own name.
+    other = tmp_path / D.replay_name(SEED, D.OFF)
+    other.mkdir()
+    (other / "decisions.jsonl").write_text("mine\n", "utf-8")
+    assert D.run_directory(tmp_path, SEED, D.OFF) != other
+    # A directory under the demo's name without a demo stamp is refused, not deleted.
+    foreign = D.run_directory(tmp_path, SEED, D.OFF)
+    foreign.mkdir()
+    (foreign / "notes.txt").write_text("keep me\n", "utf-8")
+    with pytest.raises(D.DemoDataError, match="not a demo replay"):
+        asyncio.run(prepare(tmp_path, SEED))
+    assert (foreign / "notes.txt").read_text("utf-8") == "keep me\n"
+    assert (other / "decisions.jsonl").read_text("utf-8") == "mine\n"
+    assert main(["demo", "--prepare-only", "--runs", str(tmp_path)]) == 2
+
+
 def test_demo_settings_are_fake_whatever_the_environment_says(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RTA_MEKO_MODE", "live")
     monkeypatch.setenv("MEKO_API_KEY", "not-a-real-key")
@@ -157,14 +198,27 @@ def test_an_empty_mislabelled_or_differently_made_replay_is_refused(runs: Path, 
     assert D.stale_reason(directory, SEED, D.OFF) == f"the off run of world {SEED} is incomplete"
     decisions.write_bytes(kept)
     assert D.stale_reason(directory, SEED, D.OFF) is None
+    # A duplicate decision in place of another keeps the line count but not one decision per event.
+    lines = kept.decode("utf-8").splitlines(keepends=True)
+    decisions.write_text("".join([lines[1], *lines[1:]]), "utf-8")
+    assert D.stale_reason(directory, SEED, D.OFF) == f"the off run of world {SEED} is incomplete"
+    decisions.write_bytes(kept)
+    # Every decision that called the agents needs its trace line.
+    trace = directory / "trace.jsonl"
+    traces = trace.read_bytes()
+    for broken in ("", "".join(traces.decode("utf-8").splitlines(keepends=True)[1:])):
+        trace.write_text(broken, "utf-8")
+        assert D.stale_reason(directory, SEED, D.OFF) == f"the off run of world {SEED} is incomplete"
+    trace.write_bytes(traces)
+    assert D.stale_reason(directory, SEED, D.OFF) is None
     # The off replay is not the patterns replay, whatever directory it sits in.
     assert D.stale_reason(directory, SEED, D.ON) is not None
     stamp = directory / D.STAMP
     stamp.write_text(json.dumps({**D.run_stamp(SEED, D.OFF), "code": "0" * 64}), "utf-8")
     assert "other code" in D.stale_reason(directory, SEED, D.OFF)
+    assert asyncio.run(prepare(target, SEED)) == [D.OFF]  # a stale demo replay is replaced
     stamp.unlink()
     assert D.stale_reason(directory, SEED, D.OFF) == f"no complete off run of world {SEED}"
-    assert asyncio.run(prepare(target, SEED)) == [D.OFF]
 
 
 def test_the_code_digest_covers_the_replay_code() -> None:
@@ -358,6 +412,7 @@ def test_showcase_ranking_prefers_decisive_then_lead_then_id(demo: D.Demo) -> No
         assert s.recall.index <= s.flag.index
         assert not s.lead.off_never_flagged
         assert D.lead_text(s.lead) == D.plural(s.lead.steps, "step") + " before memory off"
+        assert D.lead_summary(s.lead) == f"{D.fmt_minutes(s.lead.minutes)}, {D.lead_text(s.lead)}"
 
 
 def test_a_pattern_counted_only_after_the_first_flag_is_no_showcase(demo: D.Demo) -> None:
@@ -397,6 +452,7 @@ def test_a_baseline_that_never_flags_is_measured_to_the_harm(demo: D.Demo) -> No
     harm = show.campaign.event_ids.index(show.campaign.completion_event_id) + 1
     assert gain.steps == harm - show.flag.index
     assert D.lead_text(gain) == D.plural(gain.steps, "step") + " before the harm; memory off never flags it"
+    assert D.lead_summary(gain).endswith("before the harm; memory off never flags it")
     picked = next(s for s in D.showcase_candidates(changed) if s.campaign == show.campaign)
     assert picked.decisive
     beats = D.story(changed, picked)
@@ -479,23 +535,32 @@ def test_pattern_matches_say_where_they_were_counted_and_whether_they_score(demo
         assert first["case_id"] == view.case_id
         assert run.position[match.counted_at] < run.position[view.event_id]
         assert f"Counted at {match.counted_at} and kept by the case since." in D.match_text(match)
+    ties = 0
     for view in views:
-        scored = [m for m in view.pattern_matches if m.scored]
-        assert len(scored) == 1
-        hows = {m.how for m in view.pattern_matches}
-        assert scored[0].how == ("indicator" if "indicator" in hows else "behaviour")
+        hows = [m.how for m in view.pattern_matches]
+        strongest = "indicator" if "indicator" in hows else "behaviour"
+        for m in view.pattern_matches:
+            # score_case adds one weight per update: indicator if any match is one, else behaviour.
+            assert m.scored == (m.how == strongest)
+            assert m.alongside == hows.count(m.how) - 1
+            if m.scored and m.alongside:
+                ties += 1
+                assert "the weight counts once per update, however many patterns match" in D.match_text(m)
+    assert ties  # world 100 has updates with two indicator matches (W1-05)
     show = D.pick_showcase(demo)
     assert show is not None
     text = D.match_text(D.why(demo, D.ON, show.recall.event_id).pattern_matches[0])
     assert text.startswith(f"{show.pattern_id} (learned from the analyst's {show.feed_id}): ")
-    assert text.endswith("It enters the score.")
+    assert text.endswith("It adds the indicator weight to the score, once per update.")
 
 
 def test_match_text_for_behaviour_and_unscored_matches() -> None:
-    match = D.PatternMatchView("pattern-2", "behaviour", (), None, "ev-1", False, False)
+    match = D.PatternMatchView("pattern-2", "behaviour", (), None, "ev-1", False, False, 0)
     text = D.match_text(match)
     assert text.startswith("pattern-2: behaviour match: a search candidate that code verified")
-    assert "Only the strongest match enters the score" in text
+    assert text.endswith(
+        "An indicator match on this update already sets the pattern weight, so it adds nothing."
+    )
 
 
 def test_guard_text_follows_the_guard(demo: D.Demo) -> None:
@@ -506,6 +571,11 @@ def test_guard_text_follows_the_guard(demo: D.Demo) -> None:
         )
         if view.action == "block":
             assert view.guard_allows_block
+        if len(view.pattern_matches) > 1:
+            assert f"{len(view.pattern_matches)} verified confirmed-pattern matches" in D.guard_text(view)
+        if len(view.independent_channels) >= 2:
+            count = len(view.independent_channels)
+            assert f"{count} independent channels with risk ≥ 30 (" in D.guard_text(view)
 
 
 # ----- comparison, queue, feed, learning -----------------------------------------------------------
@@ -584,7 +654,17 @@ def test_analyst_queue_holds_every_case_once(demo: D.Demo) -> None:
             else:
                 assert item.first_flag is None
             truth = D.queue_truth(demo, run, item.case_id)
-            assert truth == "genuine customer" or truth.startswith("attack: W")
+            assert truth == D.NO_ATTACK_EVENTS or truth.startswith("attack: W")
+    # A case of ordinary activity on a victim's account is not called a genuine customer.
+    victims = {c.victim for c in demo.world.campaigns}
+    run = demo.runs[D.ON]
+    plain = [
+        i
+        for i in D.analyst_queue(run)
+        if i.account_id in victims and D.queue_truth(demo, run, i.case_id) == D.NO_ATTACK_EVENTS
+    ]
+    assert plain
+    assert "genuine" not in D.NO_ATTACK_EVENTS
 
 
 def test_activity_feed_is_in_time_order_and_names_the_memory_difference(demo: D.Demo) -> None:
@@ -711,10 +791,18 @@ def test_demo_launches_streamlit_without_usage_statistics(
     import importlib.util
 
     calls = []
-    monkeypatch.setattr(subprocess, "call", lambda command: calls.append(command) or 0)
+
+    def call(command: list[str]) -> int:
+        secrets = Path(command[command.index("--secrets.files") + 1])
+        # While the app runs, the secrets path is in a private, empty temporary directory.
+        calls.append((command, secrets.parent.is_dir() and not any(secrets.parent.iterdir())))
+        return 0
+
+    monkeypatch.setattr(subprocess, "call", call)
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
     assert main(["demo", "--runs", str(runs), "--seed", str(SEED), "--no-browser", "--port", "9001"]) == 0
-    (command,) = calls
+    ((command, empty),) = calls
+    assert empty
     assert command[:3] == [sys.executable, "-m", "streamlit"]
     assert Path(command[4]).name == "app.py"
     assert Path(command[4]).is_file()
@@ -725,10 +813,11 @@ def test_demo_launches_streamlit_without_usage_statistics(
     assert flags["--server.port"] == "9001"
     # Loopback only, so Streamlit also never looks up the machine's external address.
     assert flags["--server.address"] == flags["--browser.serverAddress"] == "127.0.0.1"
-    # No secrets file is read: the only one named is in the demo's own directory and never written.
+    # No secrets file is read: the only one named is in a temporary directory removed afterwards.
     secrets = Path(flags["--secrets.files"])
-    assert secrets.parent == runs.resolve()
-    assert not secrets.exists()
+    assert secrets.name == "no-secrets.toml"
+    assert not secrets.parent.exists()
+    assert runs.resolve() not in secrets.parents
     assert command[end:] == ["--", "--runs", str(runs.resolve()), "--seed", str(SEED)]
 
 

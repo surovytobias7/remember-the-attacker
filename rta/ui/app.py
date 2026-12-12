@@ -529,9 +529,7 @@ def comparison_tab(demo: D.Demo) -> None:
         }
         for arm in D.ARMS:
             entry[D.ARM_NAMES[arm]] = D.outcome_text(row, arm)
-        entry["Memory flagged earlier by"] = (
-            D.fmt_minutes(row.lead.minutes) if row.lead and row.lead.minutes > 0 else ""
-        )
+        entry["Memory on's lead"] = D.lead_summary(row.lead) if row.lead and row.lead.minutes > 0 else ""
         table.append(entry)
     st.dataframe(table, hide_index=True, width="stretch")
 
@@ -551,7 +549,7 @@ def queue_tab(demo: D.Demo) -> None:
     st.caption(
         f"{len(cases)} cases opened before wave 3, {flagged} of them with a hold or block (score ≥ "
         f"{run.cutoff}). Cases are alerts for an analyst whatever the cutoff; a hold is temporary, and a "
-        "block needs a confirmed pattern or two independent channels."
+        "block needs a confirmed pattern or at least two independent channels."
     )
     rows = []
     for item in items:

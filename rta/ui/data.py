@@ -20,8 +20,8 @@ shown days only, not taken from its whole-month figures.
 
 **Only complete, current replays are shown.** ``prepare`` (``rta.ui.runs``) writes a stamp next to
 each finished replay (seed, arm, agents, cutoff, generator version and a digest of the code that
-produces the replay), and ``load_demo`` refuses a replay whose stamp, seed, arm or decision count
-does not match.
+produces the replay), and ``load_demo`` refuses a replay whose stamp, seed or arm does not match,
+or whose decisions and trace lines are not exactly one per event and one per agent call.
 """
 
 from __future__ import annotations
@@ -119,9 +119,15 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
 
 
+def replay_name(seed: int, arm: str) -> str:
+    """The run id ``rta.detect.run.run_world`` gives one arm's replay of one world."""
+    return f"seed-{seed}-memory-{arm}-{AGENTS}"
+
+
 def run_directory(runs: Path, seed: int, arm: str) -> Path:
-    """Where ``rta run`` writes one arm's replay of one world."""
-    return Path(runs) / f"seed-{seed}-memory-{arm}-{AGENTS}"
+    """Where ``rta demo`` keeps one arm's replay of one world: a name of its own, so the demo never
+    takes an ``rta run`` directory for one of its replays."""
+    return Path(runs) / f"demo-{replay_name(seed, arm)}"
 
 
 def code_digest() -> str:
@@ -155,25 +161,50 @@ def run_stamp(seed: int, arm: str) -> dict[str, Any]:
 def stale_reason(directory: Path, seed: int, arm: str) -> str | None:
     """Why the replay in ``directory`` cannot be shown as ``arm``'s run of ``seed``; None if it can."""
     directory = Path(directory)
-    names = ("decisions.jsonl", "trace.jsonl", "summary.json", "world/manifest.json", STAMP)
+    names = (
+        "decisions.jsonl",
+        "trace.jsonl",
+        "summary.json",
+        "world/manifest.json",
+        "world/events.jsonl",
+        STAMP,
+    )
     if not all((directory / name).is_file() for name in names):
         return f"no complete {arm} run of world {seed}"
     try:
         stamp = json.loads((directory / STAMP).read_text("utf-8"))
         summary = json.loads((directory / "summary.json").read_text("utf-8"))
         manifest = json.loads((directory / "world" / "manifest.json").read_text("utf-8"))
-        decisions = sum(
-            1 for line in (directory / "decisions.jsonl").read_text("utf-8").split("\n") if line.strip()
-        )
-    except (OSError, ValueError):
+        if stamp != run_stamp(seed, arm) or manifest.get("generator_version") != GENERATOR_VERSION:
+            return f"the {arm} run of world {seed} was made by other code or settings"
+        if (summary.get("seed"), summary.get("run_id"), manifest.get("seed")) != (
+            seed,
+            replay_name(seed, arm),
+            seed,
+        ):
+            return f"{directory.name} does not hold the {arm} run of world {seed}"
+        if summary.get("stats", {}).get("memory_mode") != arm or not _complete(directory):
+            return f"the {arm} run of world {seed} is incomplete"
+    except (OSError, ValueError, KeyError, TypeError):
         return f"the {arm} run of world {seed} is unreadable"
-    if stamp != run_stamp(seed, arm) or manifest.get("generator_version") != GENERATOR_VERSION:
-        return f"the {arm} run of world {seed} was made by other code or settings"
-    if (summary.get("seed"), summary.get("run_id"), manifest.get("seed")) != (seed, directory.name, seed):
-        return f"{directory.name} does not hold the {arm} run of world {seed}"
-    if summary.get("stats", {}).get("memory_mode") != arm or decisions != manifest.get("events"):
-        return f"the {arm} run of world {seed} is incomplete"
     return None
+
+
+def _complete(directory: Path) -> bool:
+    """Exactly one decision per event of the world, and exactly one trace line per decision that
+    called the agents (and none for any other)."""
+    events = [e["event_id"] for e in _read_jsonl(directory / "world" / "events.jsonl")]
+    decisions = _read_jsonl(directory / "decisions.jsonl")
+    traces = [t["event_id"] for t in _read_jsonl(directory / "trace.jsonl")]
+    decided = [d["event_id"] for d in decisions]
+    called = {d["event_id"] for d in decisions if d["agent_called"]}
+    return (
+        len(decided) == len(set(decided))
+        and set(decided) == set(events)
+        and len(decided) == len(events)
+        and len(traces) == len(set(traces))
+        and set(traces) == called
+    )
 
 
 def holdout_start(start: datetime) -> datetime:
@@ -506,6 +537,11 @@ def lead_text(gain: Lead) -> str:
     return f"{gain.steps} {unit} before memory off"
 
 
+def lead_summary(gain: Lead) -> str:
+    """The lead with its endpoint, for a table cell: ``59 min, 4 steps before memory off``."""
+    return f"{fmt_minutes(gain.minutes)}, {lead_text(gain)}"
+
+
 def lead(demo: Demo, campaign: Campaign) -> Lead | None:
     on = arm_on_campaign(demo.runs[ON], campaign).first_flag
     off = arm_on_campaign(demo.runs[OFF], campaign).first_flag
@@ -761,7 +797,8 @@ class PatternMatchView:
     feed_id: str | None
     counted_at: str  # the case update where the case first counted this pattern
     carried: bool  # counted at an earlier update; the case keeps a verified match
-    scored: bool  # the match that enters the score (only the strongest one does)
+    scored: bool  # of the kind that sets the pattern weight: indicator, else behaviour
+    alongside: int  # other matches of its kind on this update (they share the one weight)
 
 
 @dataclass(frozen=True)
@@ -868,9 +905,10 @@ def why(demo: Demo, arm: str, event_id: str) -> WhyView:
         for o in trace["observations"]
     )
     raw = trace["guard"]["pattern_matches"]
-    # The score counts one match: an indicator match if there is one, else a behaviour match
-    # (rta.detect.pipeline.score_case).
-    scored = next((m for m in raw if m["how"] == "indicator"), raw[0] if raw else None)
+    # The score adds one pattern weight per update: the indicator weight if any match is an
+    # indicator match, else the behaviour weight (rta.detect.pipeline.score_case).
+    strongest = "indicator" if any(m["how"] == "indicator" for m in raw) else "behaviour"
+    kinds = Counter(m["how"] for m in raw)
     matches = tuple(
         PatternMatchView(
             m["pattern_id"],
@@ -879,7 +917,8 @@ def why(demo: Demo, arm: str, event_id: str) -> WhyView:
             run.pattern_feed.get(m["pattern_id"]),
             counted := _first_counted(run, trace, m["pattern_id"]),
             counted != trace["event_id"],
-            m is scored,
+            m["how"] == strongest,
+            kinds[m["how"]] - 1,
         )
         for m in raw
     )
@@ -933,11 +972,15 @@ def match_text(match: PatternMatchView) -> str:
         if match.carried
         else " Counted at this update."
     )
-    weight = (
-        " It enters the score."
-        if match.scored
-        else " Only the strongest match enters the score, so this one adds nothing."
-    )
+    if not match.scored:
+        weight = " An indicator match on this update already sets the pattern weight, so it adds nothing."
+    elif match.alongside:
+        weight = (
+            f" It and {plural(match.alongside, f'other {match.how} match')} here add one {match.how} "
+            "weight to the score: the weight counts once per update, however many patterns match."
+        )
+    else:
+        weight = f" It adds the {match.how} weight to the score, once per update."
     return f"{match.pattern_id}{learned}: {how}.{when}{weight}"
 
 
@@ -946,10 +989,15 @@ def guard_text(view: WhyView) -> str:
     if view.kind == "outside":
         return "No case, so no block is possible."
     reasons = []
-    if view.pattern_matches:
+    if len(view.pattern_matches) == 1:
         reasons.append("a verified confirmed-pattern match")
+    elif view.pattern_matches:
+        reasons.append(f"{len(view.pattern_matches)} verified confirmed-pattern matches")
     if len(view.independent_channels) >= 2:
-        reasons.append(f"two independent channels ({', '.join(view.independent_channels)})")
+        count = len(view.independent_channels)
+        reasons.append(
+            f"{count} independent channels with risk ≥ 30 ({', '.join(view.independent_channels)})"
+        )
     if view.guard_allows_block:
         return "Block allowed: " + " and ".join(reasons) + "."
     return (
@@ -1128,15 +1176,20 @@ def analyst_queue(run: Run) -> list[QueueItem]:
 
 
 def queue_truth(demo: Demo, run: Run, case_id: str) -> str:
-    """Evaluator's view of a case, after the run: the campaigns among its events, if any."""
+    """Evaluator's view of a case, after the run: the campaigns among its events, if any. A case
+    without them may still be on a victim's account (ordinary activity before or after an attack),
+    so it is not called a genuine customer."""
     found = dict.fromkeys(
         demo.world.attack_of[d["event_id"]]
         for d in run.decisions
         if d["case_id"] == case_id and d["event_id"] in demo.world.attack_of
     )
     if not found:
-        return "genuine customer"
+        return NO_ATTACK_EVENTS
     return "attack: " + ", ".join(f"{c} ({demo.world.campaign(c).playbook_name})" for c in found)
+
+
+NO_ATTACK_EVENTS = "no labelled attack events in this case"
 
 
 @dataclass(frozen=True)
