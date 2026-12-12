@@ -54,9 +54,10 @@ Two lessons from step 2 shaped the design:
   or used for anything before the tuning freeze commit, and the generator refuses them until
   then. Seeds 2-6 keep their role as the first worlds to run live.
 - **Development worlds:** seeds 100 and up, for checking the generator and this protocol only,
-  including pilots of the arms' comparison (`rta pilot`, seeds 100-119). Nothing is set on them:
-  a pilot's numbers never change a prompt, rule, prefilter, weight or cutoff, and each pilot run
-  is listed under [Changes](#changes) with its numbers.
+  including pilots of the arms' comparison (`rta pilot`, seeds 100-119) and the demo UI
+  (`rta demo`, which replays one of seeds 100-119 and shows waves 1 and 2 only). Nothing is set
+  on them: a pilot's or the demo's numbers never change a prompt, rule, prefilter, weight or
+  cutoff, and each pilot run is listed under [Changes](#changes) with its numbers.
 - **Wave-3 playbooks are held out of the design, not of calibration.** The wave-3 playbooks (A3
   cookie theft, A6 push bombing, A5-slow and A2-reordered) appear in no prompt, rule, playbook
   passage or hand-written memory, and during tuning nobody examines the wave-3 campaign events of
@@ -848,46 +849,53 @@ direction.
   agents, D and D-naive decide every event of these 22 worlds exactly as arm C does. These worlds are not reported, rules
   agents and FakeMeko are not the confirmatory setup, and nothing was changed because of these
   numbers.
-- **12 Dec 2026, how model arms run (before any reported world existed).** Model calls now
-  run as "Model calls", "Isolated CLI configuration", "Failed calls and usage limits" and
-  "Usage-limit pauses" require ([`docs/model-mode.md`](model-mode.md)). A committed pin file
+- **12 Dec 2026, how model arms run (before any reported world existed).** Model calls now run as
+  "Model calls", "Isolated CLI configuration", "Failed calls and usage limits" and "Usage-limit
+  pauses" require ([`docs/model-mode.md`](model-mode.md)). A committed pin file
   (`rta/detect/model_pin.json`) holds the full model id, the CLI version (2.1.346), the effort
   (`medium`, the owner's decision for the study; the first live run used the calling session's),
-  every flag, the isolated
-  configuration's settings and variables, the expected init message of every call, the hashes of
-  the schema and of each agent's system prompt, one configuration hash per agent, and the retry
-  schedule. The system prompts ask for the structured answer only, with no text before or after it
-  (the owner's decision; the first live calls wrote a prose answer first). Every run restores the
-  configuration directory (pinned settings and the login only) and gets a new working directory
-  with a neutral random name, outside the repository with no CLAUDE.md, AGENTS.md or repository
-  above it. The directory that holds both is checked before anything in it is deleted or written,
-  is emptied only when rta created it (a marker file), and is private to the current user. It
-  checks the CLI version and the hashes at its
-  start, and refuses to run on any difference. Every call's init message is checked as well (the
-  model, the CLI version, no API key, only the structured-output tool, no MCP server, skill, slash
-  command or installed plugin), and so is any paid overage. The left-out parts are the case input,
-  both directories' paths, the session id, the login and the date. The CLI's four built-in plugins
-  still load in safe mode. They add no tool, and the one that reads AGENTS.md found none. Choices
-  this entry adds to the protocol's text: a failed call and an answer that fails validation are
-  both retried after 10, 60 and 300 seconds. An answer from another model and a refusal are not
-  retried, because they are infrastructure failures, and they take precedence over an error the
-  same call reports. Answers are validated strictly against the pinned schema. A usage-limit stop
-  waits until the CLI's reported reset plus 60 seconds (15 minutes when none is given), and the
-  50th stop of one call (after 49 pauses) ends its retries: it counts as a call whose retries ran
-  out. Every attempt, its answering model and every pause's actual start and end are written to an
-  append-only log as they happen, with no case input, identifier or credential. With a copied login, calls also pause while its
-  access token is within 15 minutes of expiry, so the isolated CLI never rotates the owner's
-  login. Within one run, the same agent with the same case input gets the answer it got first,
-  with no second call: 42-46% of a tuning world's case views repeat an earlier input. Answers
-  are cached per run, keyed by everything that determines them, so a stopped run resumes without
-  repeating answered calls. A repeat after an infrastructure failure reuses them, which this
-  protocol does not yet address. Parallel calls ask a run's inputs before the replay, and the
-  decisions are those of a sequential run with the same answers. `--no-fallback` fails a run on
-  a call whose retries ran out, the setting for tuning and reported runs. A model fit, like the
-  harness's, sets the cutoff from benign scores only, and model runs and fits score and write the
-  shown waves 1 and 2 only. For long runs, the login is a `claude setup-token` token, and the CLI
-  is a copy of the pinned binary that no updater changes (both recommended in the model-mode
-  document). This was verified on a fake CLI and, before the prompt change, with one live smoke run
-  of 20 calls on tuning world 0. The run printed no risk,
-  score, case or campaign, and nothing was changed because of it. No world has been run in model
-  mode since the first run described in the 12 Dec 2026 disclosure above.
+  every flag, the isolated configuration's settings and variables, the expected init message of
+  every call, the hashes of the schema and of each agent's system prompt, one configuration hash per
+  agent, and the retry schedule. The system prompts ask for the structured answer only, with no text
+  before or after it (the owner's decision; the first live calls wrote a prose answer first). Every
+  run restores the configuration directory (pinned settings and the login only) and gets a new
+  working directory with a neutral random name, outside the repository with no CLAUDE.md, AGENTS.md
+  or repository above it. The directory that holds both is checked before anything in it is deleted
+  or written, is emptied only when rta created it (a marker file), and is private to the current
+  user. It checks the CLI version and the hashes at its start, and refuses to run on any difference.
+  Every call's init message is checked as well (the model, the CLI version, no API key, only the
+  structured-output tool, no MCP server, skill, slash command or installed plugin), and so is any
+  paid overage. The left-out parts are the case input, both directories' paths, the session id, the
+  login and the date. The CLI's four built-in plugins still load in safe mode. They add no tool, and
+  the one that reads AGENTS.md found none. Choices this entry adds to the protocol's text: a failed
+  call and an answer that fails validation are both retried after 10, 60 and 300 seconds. An answer
+  from another model and a refusal are not retried, because they are infrastructure failures, and
+  they take precedence over an error the same call reports. Answers are validated strictly against
+  the pinned schema. A usage-limit stop waits until the CLI's reported reset plus 60 seconds (15
+  minutes when none is given), and the 50th stop of one call (after 49 pauses) ends its retries: it
+  counts as a call whose retries ran out. Every attempt, its answering model and every pause's
+  actual start and end are written to an append-only log as they happen, with no case input,
+  identifier or credential. With a copied login, calls also pause while its access token is within
+  15 minutes of expiry, so the isolated CLI never rotates the owner's login. Within one run, the
+  same agent with the same case input gets the answer it got first, with no second call: 42-46% of a
+  tuning world's case views repeat an earlier input. Answers are cached per run, keyed by everything
+  that determines them, so a stopped run resumes without repeating answered calls. A repeat after an
+  infrastructure failure reuses them, which this protocol does not yet address. Parallel calls ask a
+  run's inputs before the replay, and the decisions are those of a sequential run with the same
+  answers. `--no-fallback` fails a run on a call whose retries ran out, the setting for tuning and
+  reported runs. A model fit, like the harness's, sets the cutoff from benign scores only, and model
+  runs and fits score and write the shown waves 1 and 2 only. For long runs, the login is a `claude
+  setup-token` token, and the CLI is a copy of the pinned binary that no updater changes (both
+  recommended in the model-mode document). This was verified on a fake CLI and, before the prompt
+  change, with one live smoke run of 20 calls on tuning world 0. The run printed no risk, score,
+  case or campaign, and nothing was changed because of it. No world has been run in model mode since
+  the first run described in the 12 Dec 2026 disclosure above.
+- **12 Dec 2026, demo UI on development worlds (before any reported world existed).** `rta demo`
+  ([`docs/ui.md`](ui.md)) replays one development world (default 100) with arm A's and arm C's
+  shapes, rules agents on FakeMeko at the cutoff 72, as the pilot ran that world.
+  It shows waves 1 and 2 only; its loader drops every wave-3 event, campaign, decision and
+  outcome before anything is displayed, and it shows no tuning world. The showcase campaign is
+  picked by a fixed rule (`docs/ui.md`), written after the author had looked at world 100's
+  wave-1 and wave-2 campaigns and the arms' decisions on them; no wave-3 campaign event or
+  outcome was looked at. The demo only displays runs: nothing in the detector was changed
+  because of what it shows. The "Development worlds" bullet above was widened to cover it.
