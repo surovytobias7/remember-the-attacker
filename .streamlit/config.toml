@@ -1,0 +1,8 @@
+# The demo UI (docs/ui.md). Streamlit reads this when started from the repository root.
+
+[browser]
+# Streamlit sends usage statistics unless told not to; the demo sends nothing anywhere.
+gatherUsageStats = false
+
+[theme]
+base = "light"

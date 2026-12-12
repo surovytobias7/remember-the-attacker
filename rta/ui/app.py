@@ -1,0 +1,701 @@
+"""The demo UI: ``uv run --extra ui rta demo`` (or ``streamlit run rta/ui/app.py``).
+
+A thin layout over ``rta.ui.data``: every number and sentence shown comes from a view model there.
+Arguments after ``--``: ``--runs <dir>`` (default data/generated/demo) and ``--seed <100-119>``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+from pathlib import Path
+
+from rta.detect.run import DEVELOPMENT_SEEDS
+from rta.ui import data as D
+from rta.ui.runs import prepare
+
+try:
+    import plotly.graph_objects as go
+    import streamlit as st
+except ModuleNotFoundError:  # the ui extra is missing: the module imports, but cannot run
+    go = st = None  # type: ignore[assignment]
+
+# Categorical slots 1 and 2 of the validated palette: memory off is blue, memory on is orange.
+# Lines also differ by dash and every action by marker shape, so colour never carries meaning alone.
+ARM_COLORS = {D.OFF: "#257de0", D.ON: "#f47230"}
+ARM_DASH = {D.OFF: "dot", D.ON: "solid"}
+WRITTEN, RECALLED = "#00b894", "#6a4ce2"  # slots 3 and 7: memory written and memory recalled
+INK, INK_2, GRID, AXIS, HARM = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#dc3c3d"
+SYMBOLS = {"allow": "circle-open", "step_up": "diamond", "hold": "square", "block": "x"}
+ICONS = {"allow": "○", "step_up": "◆", "hold": "■", "block": "✕"}
+FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
+
+CSS = """
+<style>
+.block-container {padding-top: 2.2rem; max-width: 1380px;}
+.rta-step-when {color: #666666; font-size: 0.82rem; margin-bottom: 0.1rem;}
+.rta-step-title {font-weight: 650; font-size: 1.02rem; margin-bottom: 0.25rem;}
+.rta-chip {display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8rem;
+           font-weight: 600; color: #ffffff;}
+</style>
+"""
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--runs", type=Path, default=Path("data/generated/demo"))
+    parser.add_argument("--seed", type=int, default=D.DEFAULT_SEED)
+    args, _ = parser.parse_known_args(sys.argv[1:])
+    if args.seed not in DEVELOPMENT_SEEDS:
+        args.seed = D.DEFAULT_SEED
+    return args
+
+
+def get_demo(runs: str, seed: int) -> D.Demo:
+    """Replay the world if needed (two rules-agent runs on FakeMeko, a few seconds), then load it.
+    ``main`` caches it per world with ``st.cache_resource``."""
+    asyncio.run(prepare(Path(runs), seed))
+    return D.load_demo(Path(runs), seed)
+
+
+def action_label(action: str) -> str:
+    return f"{ICONS[action]} {D.ACTION_NAMES[action]}"
+
+
+def chip(arm: str) -> str:
+    return f'<span class="rta-chip" style="background:{ARM_COLORS[arm]}">{D.ARM_NAMES[arm]}</span>'
+
+
+def base_layout(fig: go.Figure, *, height: int, y_title: str = "", x_title: str = "") -> go.Figure:
+    fig.update_layout(
+        template="plotly_white",
+        height=height,
+        margin={"l": 10, "r": 10, "t": 40, "b": 10},
+        font={"family": FONT, "color": INK, "size": 13},
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0, "font": {"color": INK_2}},
+        hoverlabel={"font": {"family": FONT}},
+        paper_bgcolor="#ffffff",
+        plot_bgcolor="#ffffff",
+    )
+    fig.update_xaxes(title=x_title, gridcolor=GRID, linecolor=AXIS, tickfont={"color": INK_2})
+    fig.update_yaxes(title=y_title, gridcolor=GRID, linecolor=AXIS, tickfont={"color": INK_2}, zeroline=False)
+    return fig
+
+
+# ----- charts --------------------------------------------------------------------------------------
+
+
+def timeline_figure(
+    rows: list[D.TimelineRow], campaign: D.Campaign, cutoff: int, show: D.Showcase | None
+) -> go.Figure:
+    fig = go.Figure()
+    for arm in D.ARMS:
+        cells = [r.cells[arm] for r in rows]
+        fig.add_trace(
+            go.Scatter(
+                x=[r.ts for r in rows],
+                y=[c.score for c in cells],
+                name=D.ARM_NAMES[arm],
+                mode="lines+markers",
+                line={"color": ARM_COLORS[arm], "width": 2, "dash": ARM_DASH[arm]},
+                marker={
+                    "size": 11,
+                    "symbol": [SYMBOLS[c.action] for c in cells],
+                    "color": ARM_COLORS[arm],
+                    "line": {"width": 2, "color": ARM_COLORS[arm]},
+                },
+                customdata=[
+                    [r.index, r.summary, D.ACTION_NAMES[c.action]] for r, c in zip(rows, cells, strict=True)
+                ],
+                hovertemplate=(
+                    f"<b>{D.ARM_NAMES[arm]}</b><br>step %{{customdata[0]}} · %{{x|%a %d %b %H:%M}}<br>"
+                    "%{customdata[1]}<br>score <b>%{y}</b> → %{customdata[2]}<extra></extra>"
+                ),
+            )
+        )
+    fig.add_hline(
+        y=cutoff,
+        line={"color": INK_2, "width": 1, "dash": "dash"},
+        annotation={"text": f"cutoff {cutoff}: hold or block", "font": {"color": INK_2}},
+        annotation_position="top left",
+    )
+    fig.add_hline(
+        y=50,
+        line={"color": AXIS, "width": 1, "dash": "dot"},
+        annotation={"text": "step-up at 50", "font": {"color": INK_2}},
+        annotation_position="bottom left",
+    )
+    harm = next(r for r in rows if r.harm)
+    _vline(fig, harm.ts, HARM, f"harm: {campaign.completion_name}", y=1.0)
+    if show is not None and show.campaign.campaign_id == campaign.campaign_id:
+        _vline(fig, show.recall.ts, ARM_COLORS[D.ON], f"memory on matches {show.pattern_id}", y=0.12)
+    fig.update_yaxes(range=[-3, 103])
+    return base_layout(fig, height=420, y_title="risk score")
+
+
+def _vline(fig: go.Figure, when: object, color: str, text: str, *, y: float) -> None:
+    fig.add_shape(
+        type="line",
+        x0=when,
+        x1=when,
+        y0=0,
+        y1=1,
+        yref="paper",
+        line={"color": color, "width": 2, "dash": "dashdot"},
+    )
+    fig.add_annotation(
+        x=when,
+        y=y,
+        yref="paper",
+        text=text,
+        showarrow=False,
+        xanchor="left",
+        xshift=4,
+        font={"color": INK, "size": 12},
+        bgcolor="rgba(255,255,255,0.85)",
+    )
+
+
+def comparison_figure(result: dict[str, D.ArmComparison]) -> go.Figure:
+    fig = go.Figure()
+    names = {1: "Wave 1 · first attacks (learning)", 2: "Wave 2 · repeat attackers"}
+    for arm in D.ARMS:
+        waves = result[arm].waves
+        fig.add_trace(
+            go.Bar(
+                x=[names[w.wave] for w in waves],
+                y=[w.before for w in waves],
+                name=D.ARM_NAMES[arm],
+                marker={"color": ARM_COLORS[arm], "cornerradius": 4},
+                text=[f"{w.before} of {w.campaigns}" for w in waves],
+                textposition="outside",
+                textfont={"color": INK},
+                hovertemplate=(
+                    f"<b>{D.ARM_NAMES[arm]}</b><br>%{{x}}<br>%{{text}} caught before the harm<extra></extra>"
+                ),
+            )
+        )
+    top = max(w.campaigns for r in result.values() for w in r.waves)
+    fig.update_layout(barmode="group", bargap=0.35, bargroupgap=0.08)
+    fig.update_yaxes(range=[0, top + 1], dtick=1)
+    return base_layout(fig, height=360, y_title="campaigns caught before the harm")
+
+
+def learning_figure(learned: D.Learning) -> go.Figure:
+    fig = go.Figure()
+    points = learned.timeline
+    fig.add_trace(
+        go.Scatter(
+            x=[p.ts for p in points],
+            y=[p.patterns_counted for p in points],
+            name="case updates that counted a pattern",
+            mode="lines",
+            line={"color": ARM_COLORS[D.ON], "width": 2, "shape": "hv"},
+            hovertemplate="%{x|%a %d %b %H:%M}<br>%{y} case updates counted a pattern<extra></extra>",
+        )
+    )
+    for n, p in enumerate(learned.patterns):
+        _vline(fig, p.learned_at, INK_2, p.pattern_id, y=0.98 - 0.09 * n)
+    return base_layout(fig, height=300, y_title="case updates (cumulative)")
+
+
+def agents_figure(learned: D.Learning) -> go.Figure:
+    fig = go.Figure()
+    channels = list(D.CHANNELS)
+    series = (
+        ("signals written", learned.writes_by_channel, WRITTEN),
+        ("recalled by other cases", learned.recalls_by_writer, RECALLED),
+    )
+    for name, counts, color in series:
+        fig.add_trace(
+            go.Bar(
+                x=[f"{c} agent" for c in channels],
+                y=[counts[c] for c in channels],
+                name=name,
+                marker={"color": color, "cornerradius": 4},
+                text=[counts[c] for c in channels],
+                textposition="outside",
+                textfont={"color": INK},
+                hovertemplate=f"%{{x}}<br>%{{y}} {name}<extra></extra>",
+            )
+        )
+    top = max([*learned.writes_by_channel.values(), *learned.recalls_by_writer.values(), 1])
+    fig.update_layout(barmode="group", bargap=0.3, bargroupgap=0.08)
+    fig.update_yaxes(range=[0, top * 1.15])
+    return base_layout(fig, height=320, y_title="memories")
+
+
+# ----- sections ------------------------------------------------------------------------------------
+
+
+def header(demo: D.Demo, show: D.Showcase | None) -> None:
+    st.title("Remember the Attacker")
+    st.markdown(
+        "Four channel agents (login, device, transaction, support) watch a bank's events and share "
+        "what they learn through **Meko** shared memory. When an analyst confirms an attack, the "
+        "memory arm keeps it as a pattern, and catches the same attacker when they come back."
+    )
+    st.caption(
+        f"Replay of development world {demo.seed} ({demo.world.generator_version}, "
+        f"{len(demo.world.events):,} events shown) with rules agents on FakeMeko: no API keys, no Meko "
+        f"quota. Both arms use the cutoff {demo.cutoff} fitted on the tuning worlds."
+    )
+    st.info(
+        f'**Wave 3 is held out until the tuning freeze** (evaluation protocol, "Worlds"): its '
+        f"campaigns are hidden from every view, and every view ends at {D.fmt_ts(demo.world.holdout_start)}, "
+        "when wave 3 begins.",
+        icon="🔒",
+    )
+    result = D.comparison(demo)
+    off, on = result[D.OFF], result[D.ON]
+    cols = st.columns(4)
+    w_off, w_on = off.wave(2), on.wave(2)
+    text, color, arrow = versus(w_on.before - w_off.before, w_off.before, better="up")
+    cols[0].metric(
+        "Wave 2 caught early",
+        f"{w_on.before} of {w_on.campaigns}",
+        text,
+        delta_color=color,
+        delta_arrow=arrow,
+        help="Repeat attackers in wave 2, flagged (hold or block) before their first irreversible harm.",
+        border=True,
+    )
+    if show is not None:
+        cols[1].metric(
+            f"{show.campaign.campaign_id} flagged earlier",
+            D.fmt_minutes(show.lead.minutes),
+            f"{show.lead.steps} steps before memory off",
+            delta_color="off",
+            delta_arrow="off",
+            help="The memory arm's first hold or block, against the arm without memory, on the showcase.",
+            border=True,
+        )
+    else:
+        cols[1].metric("Showcase", "none", help="Memory gained nothing on this world's wave 2.", border=True)
+    text, color, arrow = versus(
+        on.benign_fp_customers - off.benign_fp_customers, off.benign_fp_customers, better="down"
+    )
+    cols[2].metric(
+        "Genuine customers flagged",
+        f"{on.benign_fp_customers} of {on.benign_cohort}",
+        text,
+        delta_color=color,
+        delta_arrow=arrow,
+        help="Genuine customers (never attacked) with at least one hold or block in the whole month.",
+        border=True,
+    )
+    cols[3].metric(
+        "Patterns learned",
+        f"{len(demo.runs[D.ON].pattern_feed)}",
+        "memory off keeps none",
+        delta_color="off",
+        delta_arrow="off",
+        help="Each confirmed wave-1 campaign becomes one pattern in shared memory (memory on only).",
+        border=True,
+    )
+
+
+def versus(diff: int, base: int, *, better: str) -> tuple[str, str, str]:
+    """(delta text, colour, arrow) for a metric against memory off; no change is grey, no arrow."""
+    if diff == 0:
+        return f"same as memory off ({base})", "off", "off"
+    return f"{diff:+d} vs memory off ({base})", "normal" if better == "up" else "inverse", "auto"
+
+
+def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
+    if show is None:
+        st.warning("On this world memory flagged no wave-2 campaign earlier; pick a campaign below.")
+    else:
+        st.subheader("One attacker, two arms")
+        beats = D.story(demo, show)
+        for col, beat in zip(st.columns(len(beats)), beats, strict=True):
+            with col.container(border=True):
+                st.markdown(
+                    f'<div class="rta-step-when">{D.fmt_ts(beat.when)}</div>'
+                    f'<div class="rta-step-title">{beat.title}</div>',
+                    unsafe_allow_html=True,
+                )
+                st.write(beat.text)
+    campaigns = list(demo.world.campaigns)
+    default = campaigns.index(show.campaign) if show else 0
+    campaign = st.selectbox(
+        "Campaign on the timeline (evaluator's choice, from the labels)",
+        campaigns,
+        index=default,
+        key="campaign",
+        format_func=lambda c: (
+            f"{c.title} · wave {c.wave}" + ("  ← showcase" if show and c == show.campaign else "")
+        ),
+    )
+    rows = D.timeline(demo, campaign)
+    st.plotly_chart(
+        timeline_figure(rows, campaign, demo.cutoff, show), width="stretch", config={"displaylogo": False}
+    )
+    st.caption(
+        "Each point is one event of the campaign; the line is each arm's risk score, the marker its action "
+        "(○ allow, ◆ step-up, ■ hold, ✕ block). The arms saw these events unlabelled, mixed with every "
+        "other customer's; the evaluator picked them out from the labels after the run."
+    )
+    table = [
+        {
+            "Step": r.index,
+            "Time (UTC)": D.fmt_ts(r.ts),
+            "Channel": r.channel,
+            "What happened (seen by both arms)": r.summary,
+            "Memory off": f"{r.cells[D.OFF].score} · {action_label(r.cells[D.OFF].action)}",
+            "Memory on": f"{r.cells[D.ON].score} · {action_label(r.cells[D.ON].action)}",
+            "Confirmed pattern (memory on)": ", ".join(f"{p} by {h}" for p, h in r.cells[D.ON].patterns)
+            or "",
+            "Harm (evaluator)": f"⚠ {campaign.completion_name}" if r.harm else "",
+        }
+        for r in rows
+    ]
+    st.dataframe(
+        table,
+        hide_index=True,
+        width="stretch",
+        column_config={
+            "Step": st.column_config.NumberColumn(width=40),
+            "Channel": st.column_config.TextColumn(width=80),
+            "What happened (seen by both arms)": st.column_config.TextColumn(width="large"),
+        },
+    )
+
+    st.subheader("Why? The decision trace")
+    on = D.arm_on_campaign(demo.runs[D.ON], campaign)
+    start = (on.first_flag or on.first_match or D.Step(1, rows[0].event_id, rows[0].ts, 0, "allow")).index
+    step = st.select_slider(
+        "Event to explain",
+        options=[r.index for r in rows],
+        value=start,
+        format_func=lambda i: f"step {i}",
+        key=f"why-{campaign.campaign_id}",
+    )
+    row = rows[step - 1]
+    st.markdown(f"**Step {row.index} · {D.fmt_ts(row.ts)} · {row.summary}**")
+    left, right = st.columns(2, gap="large")
+    for col, arm in ((left, D.OFF), (right, D.ON)):
+        with col:
+            render_why(demo, D.why(demo, arm, row.event_id))
+
+    with st.expander("Evaluator's view of this campaign (labels, after the run)", expanded=show is not None):
+        render_campaign_truth(demo, campaign, show)
+
+
+def render_why(demo: D.Demo, view: D.WhyView) -> None:
+    st.markdown(chip(view.arm) + f" &nbsp; <small>{D.ARM_SHAPES[view.arm]}</small>", unsafe_allow_html=True)
+    a, b = st.columns(2)
+    a.metric("Risk score", view.score, help=f"0-100; the cutoff is {view.cutoff}")
+    b.metric("Action", action_label(view.action))
+    st.caption(view.note)
+    if view.kind == "outside":
+        return
+    st.markdown(f"**Guard.** {D.guard_text(view)}")
+    if view.pattern_matches:
+        for m in view.pattern_matches:
+            learned = f", learned from the analyst's {m.feed_id}" if m.feed_id else ""
+            how = (
+                "exact indicator match: an identifier on this event belongs to a confirmed attack "
+                "(looked up in process, not by search)"
+                if m.how == "indicator"
+                else "verified behaviour match: the case shows every signal of the pattern"
+            )
+            st.markdown(f"**{m.pattern_id}**{learned}: {how}. Evidence: `{', '.join(m.evidence_ids)}`")
+    elif view.arm == D.ON:
+        st.markdown("No confirmed pattern applies yet.")
+    st.markdown("**Channel agents' observations**")
+    st.dataframe(
+        [
+            {
+                "Agent": o.channel,
+                "Risk": o.risk,
+                "Signals": "; ".join(p for _, p in o.signals) or "none",
+                "Evidence": ", ".join(o.evidence_ids),
+            }
+            for o in view.observations
+        ],
+        hide_index=True,
+        width="stretch",
+        column_config={
+            "Agent": st.column_config.TextColumn(width=85),
+            "Risk": st.column_config.ProgressColumn(
+                "Risk", min_value=0, max_value=100, format="%d", width=90
+            ),
+            "Signals": st.column_config.TextColumn(width="large"),
+        },
+    )
+    st.markdown("**Memories used**")
+    if view.memories_used:
+        st.dataframe(
+            [
+                {
+                    "Datapack": u.pack,
+                    "Pattern": u.pattern_id or "",
+                    "Search score": round(u.search_score, 3),
+                    "Verdict": u.verdict,
+                    "Written by": u.written_by or ("analyst feed" if u.pack == "patterns" else ""),
+                }
+                for u in view.memories_used
+            ],
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "Datapack": st.column_config.TextColumn(width=75),
+                "Pattern": st.column_config.TextColumn(width=75),
+                "Search score": st.column_config.NumberColumn(width=90, format="%.3f"),
+                "Verdict": st.column_config.TextColumn(width="large"),
+            },
+        )
+        st.caption(
+            "A recalled pattern counts only when code finds every one of its signals (at least three) "
+            "in the case; the search score plays no part. Recalled signals are context only."
+        )
+    else:
+        st.caption("Memory off: nothing is recalled." if view.arm == D.OFF else "No memory recalled.")
+    written = len(view.memories_written)
+    st.caption(
+        f"Memories written at this update: {written}. "
+        f"Evidence cited: {', '.join(view.evidence_ids) or 'none'}."
+    )
+
+
+def render_campaign_truth(demo: D.Demo, campaign: D.Campaign, show: D.Showcase | None) -> None:
+    on = D.arm_on_campaign(demo.runs[D.ON], campaign)
+    off = D.arm_on_campaign(demo.runs[D.OFF], campaign)
+    ring = f", ring {campaign.ring_id}" if campaign.ring_id else ""
+    lines = [
+        f"**{campaign.campaign_id}**: {campaign.playbook_name} ({campaign.playbook}) by crew "
+        f"*{campaign.crew}*{ring}, victim {campaign.victim}, wave {campaign.wave}.",
+        f"Harm: {campaign.completion_name} at {campaign.completion_event_id}.",
+        f"Outcome: memory off **{D.OUTCOME_NAMES[off.outcome]}**, "
+        f"memory on **{D.OUTCOME_NAMES[on.outcome]}**.",
+    ]
+    if campaign.confirmed and campaign.confirmed_at:
+        lines.append(f"The analyst confirmed it at {D.fmt_ts(campaign.confirmed_at)}.")
+    if show is not None and show.campaign == campaign and show.source is not None:
+        shared = (
+            "; ".join(f"{D.INDICATOR_NAMES[k]} {', '.join(v)}" for k, v in show.shared.items())
+            or "no identifier (a behaviour match)"
+        )
+        lines.append(
+            f"The matched {show.pattern_id} was learned from **{show.source.campaign_id}** "
+            f"({show.source.playbook_name} on {show.source.victim}). Both campaigns used: {shared}."
+        )
+    with st.container(border=True):
+        st.markdown("  \n".join(lines))
+
+
+def comparison_tab(demo: D.Demo) -> None:
+    result = D.comparison(demo)
+    st.subheader("Memory on vs memory off, waves 1 and 2")
+    left, right = st.columns([3, 2], gap="large")
+    with left:
+        st.plotly_chart(comparison_figure(result), width="stretch", config={"displaylogo": False})
+    with right:
+        st.markdown("**False alarms on genuine customers** (whole month)")
+        for arm in D.ARMS:
+            r = result[arm]
+            st.markdown(
+                f"{chip(arm)} &nbsp; **{r.benign_fp_customers} of {r.benign_cohort}** flagged "
+                f"({r.benign_fp_rate * 100:.1f}%), {r.benign_stepped_up} asked to step up",
+                unsafe_allow_html=True,
+            )
+        st.caption(
+            f"Both arms flag at the cutoff {demo.cutoff}, fitted on the tuning worlds so that at most 5% of "
+            "genuine customers are flagged. Memory on learns each confirmation as it arrives (the first "
+            "comes a day after the first wave-1 attack), so it can already help late in wave 1. "
+            "One world is an example; the pilot over the 20 development worlds is in docs/detection.md."
+        )
+    st.markdown("**Every campaign of waves 1 and 2** (evaluator's view: outcomes from the labels)")
+    table = []
+    for row in D.campaign_rows(demo):
+        c = row.campaign
+        entry = {
+            "Campaign": c.campaign_id,
+            "Playbook": c.playbook_name,
+            "Victim": c.victim,
+            "Confirmed by analyst": "yes" if c.confirmed else "",
+        }
+        for arm in D.ARMS:
+            entry[D.ARM_NAMES[arm]] = D.outcome_text(row, arm)
+        entry["Memory flagged earlier by"] = (
+            D.fmt_minutes(row.lead.minutes) if row.lead and row.lead.minutes > 0 else ""
+        )
+        table.append(entry)
+    st.dataframe(table, hide_index=True, width="stretch")
+
+
+def queue_tab(demo: D.Demo) -> None:
+    st.subheader("Analyst queue")
+    arm = (
+        st.segmented_control("Arm", D.ARMS, default=D.ON, format_func=D.ARM_NAMES.get, key="queue-arm")
+        or D.ON
+    )
+    truth = st.toggle("Show the evaluator's verdict (labels, after the run)", value=False)
+    run = demo.runs[arm]
+    items = D.analyst_queue(run)
+    st.caption(
+        f"{len(items)} cases reached a hold or block (score ≥ {run.cutoff}) before wave 3. A hold is "
+        "temporary and goes to an analyst; a block needs a confirmed pattern or two independent channels."
+    )
+    rows = []
+    for item in items:
+        row = {
+            "Case": item.case_id,
+            "Account": item.account_id,
+            "First flagged": D.fmt_ts(item.first_flag),
+            "Status": action_label(item.status),
+            "Peak score": item.peak_score,
+            "Updates": item.updates,
+            "Confirmed patterns": ", ".join(item.patterns),
+            "Signals": "; ".join(D.signal_phrase(s) for s in item.signals),
+        }
+        if truth:
+            row["Evaluator's verdict"] = D.queue_truth(demo, run, item.case_id)
+        rows.append(row)
+    st.dataframe(
+        rows,
+        hide_index=True,
+        width="stretch",
+        column_config={
+            "Peak score": st.column_config.ProgressColumn(
+                "Peak score", min_value=0, max_value=100, format="%d"
+            )
+        },
+    )
+    if items:
+        chosen = st.selectbox("Open a case", items, format_func=lambda i: f"{i.case_id} · {i.account_id}")
+        render_why(demo, D.why(demo, arm, chosen.first_flag_event))
+
+
+def activity_tab(demo: D.Demo) -> None:
+    st.subheader("Activity feed")
+    arm = (
+        st.segmented_control("Arm", D.ARMS, default=D.ON, format_func=D.ARM_NAMES.get, key="feed-arm") or D.ON
+    )
+    kinds = st.pills(
+        "Show",
+        list(D.ACTIVITY_KINDS),
+        default=list(D.ACTIVITY_KINDS),
+        selection_mode="multi",
+        format_func=D.ACTIVITY_KINDS.get,
+    )
+    newest = st.toggle("Newest first", value=True)
+    items = [a for a in D.activity_feed(demo, arm) if a.kind in (kinds or [])]
+    if newest:
+        items.reverse()
+    st.dataframe(
+        [
+            {
+                "Time (UTC)": D.fmt_ts(a.ts),
+                "Kind": D.ACTIVITY_KINDS[a.kind],
+                "What": a.title,
+                "Detail": a.detail,
+            }
+            for a in items
+        ],
+        hide_index=True,
+        width="stretch",
+        height=520,
+    )
+
+
+def learning_tab(demo: D.Demo) -> None:
+    learned = D.learning(demo, D.ON)
+    st.subheader("What shared memory learned (memory on)")
+    st.markdown(
+        "Two kinds of memory, both through the Meko gateway. **Confirmed patterns**: when the analyst "
+        "confirms a wave-1 attack, code turns its events into a pattern; the behaviour (signal names) goes "
+        "to the patterns datapack, the identifiers stay in process for exact lookups. A recalled pattern is "
+        "only a candidate until code verifies it against the case; search scores never count. **Shared "
+        "signals**: each channel agent writes what it saw, and the decider recalls similar signals from "
+        "other cases. Recalled signals are listed in the trace but change no score, since nothing "
+        "verifies them."
+    )
+    cols = st.columns(max(len(learned.patterns), 1))
+    for col, p in zip(cols, learned.patterns, strict=False):
+        with col.container(border=True):
+            st.markdown(f"**{p.pattern_id}** · from {p.feed_id}")
+            st.caption(f"learned {D.fmt_ts(p.learned_at)} from {p.confirmed_events} confirmed events")
+            st.markdown(
+                f"Counted in **{D.plural(len(set(p.indicator_cases) | set(p.behaviour_cases)), 'case')}**: "
+                f"{len(p.indicator_cases)} by indicator, {len(p.behaviour_cases)} by behaviour.  \n"
+                f"Search candidates: {p.candidates_verified} verified, {p.candidates_rejected} rejected."
+            )
+    a, b = st.columns(2, gap="large")
+    with a:
+        st.markdown("**Confirmed patterns at work**")
+        st.plotly_chart(learning_figure(learned), width="stretch", config={"displaylogo": False})
+    with b:
+        st.markdown("**Agents building on each other's signals**")
+        st.plotly_chart(agents_figure(learned), width="stretch", config={"displaylogo": False})
+    st.caption(
+        f"Code verification kept {learned.candidates_verified} of "
+        f"{learned.candidates_verified + learned.candidates_rejected} pattern candidates that search "
+        "returned: memory is checked before it is trusted."
+    )
+    with st.expander("Evaluator's view: which campaign each pattern came from (labels, after the run)"):
+        for p in learned.patterns:
+            source = D.source_campaign(demo, p.pattern_id)
+            if source:
+                st.markdown(f"**{p.pattern_id}** ← {source.title} (wave 1)")
+
+
+def main() -> None:
+    if st is None:
+        raise SystemExit("The demo UI needs the ui extra: uv run --extra ui rta demo")
+    args = parse_args()
+    load = st.cache_resource(show_spinner=False)(get_demo)
+    st.set_page_config(page_title="Remember the Attacker · demo", page_icon="🛡️", layout="wide")
+    st.markdown(CSS, unsafe_allow_html=True)
+    with st.sidebar:
+        st.header("Replay")
+        seed = st.selectbox(
+            "Development world",
+            DEVELOPMENT_SEEDS,
+            index=DEVELOPMENT_SEEDS.index(args.seed),
+            help="Seeds 100-119. The reported worlds 2-21 do not exist before the tuning freeze.",
+        )
+        st.markdown(
+            f"**{D.ARM_NAMES[D.OFF]}**: {D.ARM_SHAPES[D.OFF]}.  \n"
+            f"**{D.ARM_NAMES[D.ON]}**: {D.ARM_SHAPES[D.ON]}."
+        )
+        st.markdown("**Actions**  \n○ allow · ◆ step-up · ■ hold · ✕ block  \nA flag is a hold or a block.")
+        st.caption(
+            "What the arms saw: events, the analyst feed, their own decisions and traces. The evaluator's "
+            "view (campaigns, outcomes, verdicts) comes from the labels, read only after the run, and is "
+            "always marked as such."
+        )
+    try:
+        with st.spinner(f"Replaying world {seed} with memory off and on (rules agents, FakeMeko)…"):
+            demo = load(str(args.runs), seed)
+    except D.DemoDataError as exc:
+        st.error(f"The replays cannot be shown: {exc}")
+        st.stop()
+    show = D.pick_showcase(demo)
+    header(demo, show)
+    tabs = st.tabs(
+        [
+            "The attacker's journey",
+            "Memory on vs off",
+            "Analyst queue",
+            "Activity feed",
+            "What memory learned",
+        ]
+    )
+    with tabs[0]:
+        journey_tab(demo, show)
+    with tabs[1]:
+        comparison_tab(demo)
+    with tabs[2]:
+        queue_tab(demo)
+    with tabs[3]:
+        activity_tab(demo)
+    with tabs[4]:
+        learning_tab(demo)
+
+
+# Streamlit runs this file as the main script; importing it (as the tests do) runs nothing.
+if __name__ == "__main__":
+    main()
