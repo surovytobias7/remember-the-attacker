@@ -13,7 +13,9 @@ uv run rta eval --agents arm             # each arm's own agents: A-D call Claud
 ```
 
 Output goes to `data/generated/eval/` (ignored by git): `eval.json` with every number, and
-`eval.md` with the tables printed to the console. Code is in [`rta/eval/`](../rta/eval/).
+`eval.md` with the tables printed to the console. Each replay's own directory under `fit/` and
+`worlds/` holds its decisions and trace, and a `summary.json` with the run's counts only: no
+outcome against the labels is written there. Code is in [`rta/eval/`](../rta/eval/).
 
 ## Arms
 
@@ -23,7 +25,7 @@ Output goes to `data/generated/eval/` (ignored by git): `eval.json` with every n
 | A | model | none | built |
 | B | model | raw signals | built |
 | C | model | signals plus confirmed patterns | built |
-| D | model | C plus scripted poisoning, governed | not built: H6 enters the family with p = 1 |
+| D | model | C plus scripted poisoning, governed | not built: reported as unavailable, H6 enters with p = 1 |
 | D-naive | model | C plus scripted poisoning, raw transcripts logged | not built |
 
 **Rules shape (the default).** Model agents run through the developer's Claude Code subscription
@@ -34,12 +36,20 @@ B also equals A, because recalled raw signals change no score yet
 ([`docs/detection.md`](detection.md), "Shared memory"). Nothing in the rules shape describes the
 arms as the protocol defines them; the report says so in its header.
 
+**Model calls that fail.** A model call that fails or returns an invalid answer falls back to
+the rules observation (`rules-fallback` in the trace). The protocol counts any such fallback as
+an infrastructure failure, so the harness counts them in every tuning and evaluation replay of an
+arm. An arm with any fallback is reported with the count, and every test that uses it enters the
+family with p = 1 (for the primary test: unavailable). Retries come with the live machinery.
+
 ## What it computes
 
 1. **Operating point.** For each arm, both tuning worlds are replayed once, and τ is the
    smallest cutoff from 1 to 100 at which at most 5% of the pooled benign cohort (268 customers)
    is flagged (`rta.detect.score.pooled_cutoff`). τ = 101 never flags; an arm that needs it is
    infeasible at the budget, and every test that uses it enters with p = 1.
+   The evaluation worlds must be distinct: worlds are the test's independent units, so a
+   repeated seed is refused before any run.
 2. **Evaluation worlds.** Each arm replays every evaluation world once. No arm's state depends on
    τ, so one replay serves every cutoff. The sweep over the grid and "arm C at arm A's cutoff"
    are read from the same replays. Labels are read only after a world's runs end, to score them.
@@ -50,12 +60,21 @@ arms as the protocol defines them; the report says so in its header.
 4. **Family H2-H6.** The five sign-flip tests with Holm's step-down adjustment. A test that
    cannot run (a missing or infeasible arm, the poisoning arms not built, or a withheld wave)
    enters with p = 1, so the family always has five members.
-5. **Descriptive results.** The cutoff sweep (wave 2 caught early against the benign rate, for
-   every τ), arm C at arm A's cutoff, the smallest benign rate at which arm A matches arm C's
-   wave-2 count, false positives per campaign caught, time early (minutes and steps, with misses
-   counted as zero), potentially avoidable transfer value, and analyst load (cases per day, and
-   the share that touch campaign events). Step-ups, ring accounts, and cost and latency per
-   1,000 events come in a later change.
+5. **Descriptive results.**
+   - The cutoff sweep: for every τ on the grid, campaigns caught early per shown wave against
+     the benign rate.
+   - Arm C at arm A's cutoff, and the smallest benign rate at which arm A matches arm C's
+     wave-2 count.
+   - False positives per campaign caught, time early (minutes and steps, with misses counted
+     as zero) and potentially avoidable transfer value.
+   - Analyst load: cases opened per day, and the mean over days of each day's share of cases
+     that touch campaign events. A case is dated by its first decision.
+   - The per-world spread: every metric per world, with its mean and standard deviation over
+     worlds.
+
+   Three of the protocol's descriptive rows come in a later change: step-ups per 100 benign
+   sessions, ring accounts flagged after the first confirmation, and cost and latency per 1,000
+   events.
 
 Two parts of the protocol are not covered yet: the live-Meko machinery (allocations, probes,
 retries and usage-limit pauses) and the poisoning arms.
@@ -65,7 +84,9 @@ retries and usage-limit pauses) and the poisoning arms.
 The protocol holds the wave-3 playbooks out of the design ("Worlds"). Until the tuning freeze,
 the harness therefore counts only waves 1 and 2. It computes and shows no wave-3 count, test or
 description, and it leaves wave-3 campaigns out of the summed descriptive results (false
-positives per campaign caught, avoidable transfers and analyst load). H2 is reported as withheld
+positives per campaign caught and avoidable transfers). Analyst load leaves out every case that
+touches a wave-3 event, from the count and from every share. The replays' `summary.json` files
+hold no outcomes at all. H2 is reported as withheld
 and enters the family with p = 1, which can only raise the other tests' adjusted p-values. The
 switch is the `waves` argument of `rta.eval.harness.evaluate`. `run_eval` passes waves 1 and 2,
 because before the freeze it only runs development worlds.
@@ -90,8 +111,11 @@ and are never evaluation worlds.
   0.000076. H3 and H5 are zero by construction in the rules shape. H2 is withheld and H6 cannot
   run.
 - **Descriptive:** time early on wave 2 is 52.8 minutes and 3.67 steps for C, against 16.3 and
-  1.88 for A. Arm A needs a benign rate of 7.8% to match C's wave-2 count. Analyst load is the
-  same for every arm (2.64 cases per day), because cases do not depend on memory.
+  1.88 for A. Arm A needs a benign rate of 7.8% to match C's wave-2 count. Per world, C catches
+  5.10 ± 0.85 wave-2 campaigns early and A 4.00 ± 1.12. On these worlds analyst load comes out
+  the same for every arm: 2.47 cases per day, of which 13.1% touch campaign events, on the mean
+  day. That is an observation, not a rule: a memory match can open a case, so memory could
+  change it.
 
 These are development worlds, in the rules shape on FakeMeko: not the confirmatory setup, and not
 a result.

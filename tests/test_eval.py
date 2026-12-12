@@ -98,12 +98,12 @@ def test_eval_report_shape(small_eval):
     assert {"guard_passes", "benign_fp_rate", "verdict"} <= set(primary)
     sweep = report["descriptive"]["sweep"]["C"]
     assert [row["cutoff"] for row in sweep] == list(GRID)
-    assert sweep[-1]["wave2_caught_before"] == 0
+    assert sweep[-1]["caught_before_by_wave"]["2"] == 0
     assert sweep[-1]["benign_fp_rate"] == 0.0
     # The sweep at the arm's own cutoff is the arm's own result.
     c = report["arms"]["C"]
     at_tau = sweep[c["cutoff"] - 1]
-    assert at_tau["wave2_caught_before"] == c["caught_before_by_wave"]["2"]
+    assert at_tau["caught_before_by_wave"]["2"] == c["caught_before_by_wave"]["2"]
     assert at_tau["benign_fp_rate"] == c["benign_fp_rate"]
     # A memory arm never catches fewer wave-2 campaigns here than the same agents without memory.
     assert c["caught_before_by_wave"]["2"] >= report["arms"]["A"]["caught_before_by_wave"]["2"]
@@ -207,3 +207,106 @@ def test_wave_three_is_tested_once_shown(small_eval):
     assert h2["runnable"] is True
     assert "withheld" not in h2
     assert h2["campaigns"] == 10
+
+
+def test_repeated_worlds_are_refused(tmp_path):
+    # Worlds are the independent units: six copies of one world must not look like six worlds.
+    with pytest.raises(ValueError, match="only once"):
+        asyncio.run(run_eval(tmp_path, arms=("B0", "C"), seeds=(103,) * 6, agents="rules"))
+
+
+def test_replay_summaries_hold_no_outcomes(small_eval):
+    _, out = small_eval
+    import json
+
+    summaries = list(out.glob("*/*/seed-*/summary.json"))
+    assert len(summaries) == 3 * 4  # three replays (B0=A, B, C), two tuning and two evaluation worlds
+    for path in summaries:
+        summary = json.loads(path.read_text("utf-8"))
+        assert set(summary) == {"run_id", "seed", "agents", "stats"}
+
+
+def test_model_fallbacks_make_an_arm_ineligible(tmp_path):
+    def failing(system, prompt, schema):
+        return {"error": "transport"}
+
+    report = asyncio.run(run_eval(tmp_path, arms=("B0", "A"), seeds=(100,), agents=None, runner=failing))
+    assert report["agents"] == {"B0": "rules", "A": "model"}
+    assert report["arms"]["A"]["model_fallbacks"] > 0
+    assert report["arms"]["B0"]["model_fallbacks"] == 0
+    h5 = next(h for h in report["family"] if h["name"] == "H5")
+    assert h5["runnable"] is False
+    assert h5["p"] == 1.0
+    assert "fall back" in h5["reason"]
+
+
+def test_analyst_load_leaves_out_withheld_cases(small_eval):
+    report, out = small_eval
+    import json
+
+    expected_cases = 0
+    for seed in (100, 101):
+        world = generate(seed)
+        wave = {label["event_id"]: label["wave"] for label in world.labels if label["is_attack"]}
+        path = next((out / "worlds" / "rules-patterns").glob(f"seed-{seed}-*")) / "decisions.jsonl"
+        touched: dict[str, set] = {}
+        for line in path.read_text("utf-8").splitlines():
+            d = json.loads(line)
+            if d.get("case_id"):
+                touched.setdefault(d["case_id"], set()).add(wave.get(d["event_id"]))
+        expected_cases += sum(1 for waves in touched.values() if 3 not in waves)
+    load = report["descriptive"]["analyst_load"]["C"]
+    assert load["cases"] == expected_cases
+    assert 0 <= load["share_with_campaign_events"] <= 1
+
+
+def test_per_world_spread(small_eval):
+    report, _ = small_eval
+    per_world = report["descriptive"]["per_world"]["C"]
+    assert [w["seed"] for w in per_world["worlds"]] == [100, 101]
+    caught = [w["wave2_caught_before"] for w in per_world["worlds"]]
+    spread = per_world["spread"]["wave2_caught_before"]
+    assert spread["mean"] == sum(caught) / 2
+    assert spread["worlds"] == 2
+    assert not any(k.startswith("wave3") for k in per_world["worlds"][0])
+
+
+def test_fast_counts_agree_on_random_scores_at_every_cutoff():
+    import random
+
+    for seed in (100, 101):
+        world = generate(seed)
+        rng = random.Random(seed)
+        decisions = [{"event_id": e["event_id"], "score": rng.choice((0, 1, 50, 99, 100, rng.randrange(101))),
+                      "action": "allow", "account_id": e["account_id"]} for e in world.events]  # fmt: skip
+        run = WorldRun(seed, world, decisions)
+        for cutoff in GRID:
+            assert check_against_score_run(run, cutoff), (seed, cutoff)
+
+
+def test_campaign_completed_on_its_first_event_is_never_caught_before():
+    import copy
+
+    world = copy.deepcopy(generate(100))
+    campaign = world.campaigns[0]
+    campaign["completion"] = {**campaign["completion"], "event_id": campaign["event_ids"][0]}
+    decisions = [{"event_id": e["event_id"], "score": 100, "action": "block", "account_id": e["account_id"]}
+                 for e in world.events]  # fmt: skip
+    run = WorldRun(100, world, decisions)
+    assert run.campaign_before_max[campaign["campaign_id"]] == 0
+    for cutoff in (1, 50, 100, 101):
+        assert check_against_score_run(run, cutoff)
+
+
+def test_cli_survives_a_console_that_cannot_encode(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    env = {**os.environ, "PYTHONIOENCODING": "cp1250:strict", "RTA_ENV_FILE": str(tmp_path / "none.env")}
+    done = subprocess.run(  # noqa: S603 - fixed arguments
+        [sys.executable, "-m", "rta", "eval", "--arms", "B0,✓", "--out", str(tmp_path)],
+        env=env, capture_output=True, check=False, cwd=tmp_path,
+    )  # fmt: skip
+    assert done.returncode == 2, done.stderr.decode("utf-8", "replace")
+    assert b"unknown arm" in done.stdout

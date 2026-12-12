@@ -23,6 +23,7 @@ them.
 from __future__ import annotations
 
 import json
+import statistics
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -37,7 +38,7 @@ from rta.detect.run import DEVELOPMENT_SEEDS, fit_world_pair, run_world
 from rta.detect.score import score_run
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.stats import holm, primary_verdict, secondary_verdict, sign_flip_p
-from rta.world import WorldData, generate
+from rta.world import TUNING_SEEDS, WorldData, generate
 
 GRID = tuple(range(1, 102))  # τ = 101 never flags
 NEVER_FLAGS = 101
@@ -129,6 +130,8 @@ async def _run_arm(
     budget: float,
 ) -> dict[str, Any]:
     tag = f"{arm.agents}-{arm.memory}"
+    # score_summary=False: the replays' summary.json files hold counts only, never outcomes
+    # against the labels, so no wave-3 outcome is written before the tuning freeze.
     fit = await fit_world_pair(
         out / "fit" / tag,
         memory=arm.memory,
@@ -136,21 +139,39 @@ async def _run_arm(
         settings=settings,
         runner=runner,
         budget=budget,
+        score_summary=False,
+    )
+    fallbacks = sum(
+        _fallbacks(out / "fit" / tag / f"seed-{seed}-memory-{arm.memory}-{arm.agents}")
+        for seed in TUNING_SEEDS
     )
     worlds = []
     for seed in seeds:
         result = await run_world(
             seed, out / "worlds" / tag, memory=arm.memory, agents=arm.agents, cutoff=fit["cutoff"],
-            settings=settings, runner=runner,
+            settings=settings, runner=runner, score_summary=False,
         )  # fmt: skip
-        lines = (Path(result["directory"]) / "decisions.jsonl").read_text("utf-8").splitlines()
+        directory = Path(result["directory"])
+        fallbacks += _fallbacks(directory)
+        lines = (directory / "decisions.jsonl").read_text("utf-8").splitlines()
         worlds.append(WorldRun(seed, generate(seed), [json.loads(line) for line in lines if line]))
     return {
         "cutoff": fit["cutoff"],
         "tuning_benign_fp_customers": fit["benign_fp_customers"],
         "tuning_benign_cohort": fit["benign_cohort"],
+        "model_fallbacks": fallbacks,
         "worlds": worlds,
     }
+
+
+def _fallbacks(directory: Path) -> int:
+    """Channel observations in a run whose model call failed and fell back to the rules. The
+    protocol counts any such fallback as an infrastructure failure of the run."""
+    count = 0
+    for line in (directory / "trace.jsonl").read_text("utf-8").splitlines():
+        if line:
+            count += sum(1 for o in json.loads(line)["observations"] if o.get("source") == "rules-fallback")
+    return count
 
 
 async def run_eval(
@@ -168,6 +189,9 @@ async def run_eval(
     wanted = [arm_by_name(name).with_agents(agents) for name in dict.fromkeys(arms)]
     if not seeds:
         raise ValueError("no evaluation worlds")
+    if len(set(seeds)) != len(seeds):
+        # Worlds are the test's independent units: a repeated world would count as several.
+        raise ValueError("each evaluation world may appear only once")
     if not set(seeds) <= set(DEVELOPMENT_SEEDS):
         # Checked before any run: the tuning worlds fit τ and are never evaluation worlds, and
         # the reported seeds 2-21 must not exist before the tuning freeze.
@@ -195,7 +219,10 @@ def evaluate(
 ) -> dict[str, Any]:
     """Every test and description from the arms' fitted cutoffs and replays. Only campaigns of
     ``waves`` are counted; a test of another wave is withheld and enters the family with p = 1."""
-    feasible = {name: run["cutoff"] < NEVER_FLAGS for name, run in by_arm.items()}
+    feasible = {
+        name: run["cutoff"] < NEVER_FLAGS and not run.get("model_fallbacks", 0)
+        for name, run in by_arm.items()
+    }
     arms_out = {name: _arm_summary(run, budget, waves) for name, run in by_arm.items()}
 
     def contrast(name: str, treatment: str, baseline: str, wave: int | None) -> dict[str, Any]:
@@ -210,7 +237,7 @@ def evaluate(
             reason = (
                 "needs the poisoning arms D and D-naive (not built yet)"
                 if wave is None
-                else "an arm is missing or infeasible at the budget"
+                else "an arm is missing, infeasible at the budget, or had model calls fall back to the rules"
             )
             return {**row, "reason": reason, "p": Fraction(1)}
         t, b = by_arm[treatment], by_arm[baseline]
@@ -295,6 +322,8 @@ def _arm_summary(run: Mapping[str, Any], budget: float, shown: frozenset[int]) -
     return {
         "cutoff": cutoff,
         "feasible": cutoff < NEVER_FLAGS,
+        # Any fallback is an infrastructure failure: the arm's runs are not eligible for a test.
+        "model_fallbacks": run.get("model_fallbacks", 0),
         "tuning_benign_fp": [run["tuning_benign_fp_customers"], run["tuning_benign_cohort"]],
         "caught_before_by_wave": {str(w): sum(x.caught(cutoff, w) for x in worlds) for w in waves},
         "campaigns_by_wave": {str(w): sum(x.campaigns(w) for x in worlds) for w in waves},
@@ -315,26 +344,31 @@ def _arm_summary(run: Mapping[str, Any], budget: float, shown: frozenset[int]) -
 
 
 def _descriptive(by_arm: Mapping[str, Mapping[str, Any]], waves: frozenset[int]) -> dict[str, Any]:
-    out: dict[str, Any] = {"sweep": {}, "time_early": {}, "fp_per_campaign_caught": {}}
-    out["avoidable_transfer_value"] = {}
-    out["analyst_load"] = {}
+    shown = sorted(waves)
+    out: dict[str, Any] = {
+        "sweep": {},
+        "time_early": {},
+        "fp_per_campaign_caught": {},
+        "avoidable_transfer_value": {},
+        "analyst_load": {},
+        "per_world": {},
+    }
     for name, run in by_arm.items():
         worlds, cutoff = run["worlds"], run["cutoff"]
         cohort = sum(w.cohort for w in worlds)
         out["sweep"][name] = [
             {
                 "cutoff": tau,
-                "wave2_caught_before": sum(w.caught(tau, 2) for w in worlds),
+                "caught_before_by_wave": {str(v): sum(w.caught(tau, v) for w in worlds) for v in shown},
                 "benign_fp_rate": float(Fraction(sum(w.fp_customers(tau) for w in worlds), cohort)),
             }
             for tau in GRID
         ]
-        caught = sum(w.caught(cutoff, wave) for w in worlds for wave in waves)
-        flagged = sum(w.fp_customers(cutoff) for w in worlds)
-        out["fp_per_campaign_caught"][name] = float(Fraction(flagged, caught)) if caught else None
+        out["fp_per_campaign_caught"][name] = _fp_per_caught(worlds, cutoff, waves)
         out["time_early"][name] = _time_early(worlds, cutoff, waves)
         out["avoidable_transfer_value"][name] = _avoidable_value(worlds, cutoff, waves)
         out["analyst_load"][name] = _analyst_load(worlds, waves)
+        out["per_world"][name] = _per_world(worlds, cutoff, waves)
 
     if "A" in by_arm and "C" in by_arm:
         a, c = by_arm["A"], by_arm["C"]
@@ -354,9 +388,56 @@ def _descriptive(by_arm: Mapping[str, Mapping[str, Any]], waves: frozenset[int])
         }
         # The smallest achieved rate on A's sweep at which A catches at least as many wave-2
         # campaigns early as C does at its frozen cutoff, or None ("not reached within the grid").
-        reach = [row["benign_fp_rate"] for row in out["sweep"]["A"] if row["wave2_caught_before"] >= c_caught]
+        reach = [
+            row["benign_fp_rate"]
+            for row in out["sweep"]["A"]
+            if row["caught_before_by_wave"]["2"] >= c_caught
+        ]
         out["a_rate_to_match_c"] = min(reach) if reach else None
     return out
+
+
+def _fp_per_caught(worlds: Sequence[WorldRun], cutoff: int, waves: frozenset[int]) -> float | None:
+    """Benign-cohort customers flagged per campaign (of ``waves``) caught before completion."""
+    caught = sum(w.caught(cutoff, wave) for w in worlds for wave in waves)
+    flagged = sum(w.fp_customers(cutoff) for w in worlds)
+    return float(Fraction(flagged, caught)) if caught else None
+
+
+def _mean_sd(values: list[float]) -> dict[str, float]:
+    return {
+        "mean": round(statistics.fmean(values), 4),
+        "sd": round(statistics.stdev(values), 4) if len(values) > 1 else 0.0,
+    }
+
+
+def _per_world(worlds: Sequence[WorldRun], cutoff: int, waves: frozenset[int]) -> dict[str, Any]:
+    """Every descriptive metric per world, with the mean and standard deviation over worlds (the
+    protocol's "Per-world spread"). A metric undefined in a world (no campaign caught, no
+    attacker-payee transfer) is left out of that metric's mean."""
+    rows = []
+    for w in worlds:
+        early = _time_early([w], cutoff, waves).get("2", {})
+        value = _avoidable_value([w], cutoff, waves)
+        load = _analyst_load([w], waves)
+        row: dict[str, Any] = {
+            "seed": w.seed,
+            **{f"wave{v}_caught_before": w.caught(cutoff, v) for v in sorted(waves)},
+            "benign_fp_rate": float(Fraction(w.fp_customers(cutoff), w.cohort)),
+            "fp_per_campaign_caught": _fp_per_caught([w], cutoff, waves),
+            "wave2_minutes_early": early.get("mean_minutes"),
+            "wave2_steps_early": early.get("mean_steps"),
+            "avoidable_share": value["share"],
+            "cases_per_day": load["cases_per_day"],
+            "case_share_with_campaign_events": load["share_with_campaign_events"],
+        }
+        rows.append(row)
+    metrics = [k for k in rows[0] if k != "seed"] if rows else []
+    spread = {}
+    for metric in metrics:
+        values = [r[metric] for r in rows if r[metric] is not None]
+        spread[metric] = {**_mean_sd(values), "worlds": len(values)} if values else None
+    return {"worlds": rows, "spread": spread}
 
 
 def _time_early(worlds: Sequence[WorldRun], cutoff: int, waves: frozenset[int]) -> dict[str, Any]:
@@ -412,26 +493,36 @@ def _avoidable_value(worlds: Sequence[WorldRun], cutoff: int, waves: frozenset[i
 
 
 def _analyst_load(worlds: Sequence[WorldRun], waves: frozenset[int]) -> dict[str, Any]:
-    """Cases opened per day, and the share of cases that touch an event of a campaign of ``waves``.
-    Cases never depend on τ."""
-    opened = 0
-    with_attack = 0
+    """Cases opened per day, and each day's share of cases that touch an event of a campaign.
+
+    A case is dated by its first decision. Before the tuning freeze a case that touches an event
+    of a withheld wave is left out entirely (from the count and from every share), so nothing about
+    a withheld wave is shown. Cases never depend on τ."""
+    per_day: dict[str, list[bool]] = defaultdict(list)
     days = 0
     for w in worlds:
-        attack = {
-            label["event_id"] for label in w.world.labels if label["is_attack"] and label["wave"] in waves
-        }
-        cases: dict[str, bool] = {}
+        attack_wave = {label["event_id"]: label["wave"] for label in w.world.labels if label["is_attack"]}
+        cases: dict[str, dict[str, Any]] = {}
         for d in w.decisions:
-            if d.get("case_id"):
-                cases[d["case_id"]] = cases.get(d["case_id"], False) or d["event_id"] in attack
-        opened += len(cases)
-        with_attack += sum(cases.values())
+            case_id = d.get("case_id")
+            if not case_id:
+                continue
+            case = cases.setdefault(case_id, {"day": d["ts"][:10], "shown": False, "withheld": False})
+            wave = attack_wave.get(d["event_id"])
+            if wave is not None:
+                case["shown" if wave in waves else "withheld"] = True
+        for case in cases.values():
+            if not case["withheld"]:
+                per_day[f"{w.seed}:{case['day']}"].append(case["shown"])
         days += w.world.config.world.days if w.world.config else 30
+    opened = sum(len(v) for v in per_day.values())
+    shares = [sum(v) / len(v) for v in per_day.values()]
     return {
         "cases": opened,
         "cases_per_day": round(opened / days, 2) if days else None,
-        "share_with_campaign_events": round(with_attack / opened, 4) if opened else None,
+        "days_with_cases": len(per_day),
+        # The mean over days with cases of each day's share; days without a case have no share.
+        "share_with_campaign_events": round(statistics.fmean(shares), 4) if shares else None,
     }
 
 

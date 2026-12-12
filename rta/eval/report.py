@@ -87,7 +87,7 @@ def render(report: dict[str, Any]) -> str:
         "## Descriptive",
         "",
         "| Arm | FP per campaign caught (waves shown) | Time early, wave 2"
-        " | Avoidable transfers (waves shown) | Cases per day (with campaign events) |",
+        " | Avoidable transfers (waves shown) | Cases per day (daily share with campaign events) |",
         "|---|---|---|---|---|",
     ]
     for name in report["arms"]:
@@ -100,6 +100,20 @@ def render(report: dict[str, Any]) -> str:
             f" | {early.get('mean_minutes', 0)} min, {early.get('mean_steps', 0)} steps"
             f" | {value['avoidable_eur']:.0f} of {value['total_eur']:.0f} EUR ({_pct(value['share'])})"
             f" | {load['cases_per_day']} ({_pct(load['share_with_campaign_events'])}) |"
+        )
+    lines += ["", "Per-world spread (mean +/- sd over worlds):", ""]
+    lines += ["| Arm | Wave 2 caught early | Benign FP rate | Wave-2 minutes early | Avoidable share |"]
+    lines += ["|---|---|---|---|---|"]
+    for name in report["arms"]:
+        spread = d["per_world"][name]["spread"]
+
+        def cell(metric: str, scale: float = 1.0, spread: dict = spread) -> str:
+            m = spread.get(metric)
+            return "n/a" if m is None else f"{m['mean'] * scale:.2f} +/- {m['sd'] * scale:.2f}"
+
+        lines.append(
+            f"| {name} | {cell('wave2_caught_before')} | {cell('benign_fp_rate', 100)} %"
+            f" | {cell('wave2_minutes_early')} | {cell('avoidable_share', 100)} % |"
         )
     if "c_at_a_cutoff" in d:
         c = d["c_at_a_cutoff"]

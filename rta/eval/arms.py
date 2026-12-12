@@ -9,9 +9,9 @@
 | D       | model          | C plus scripted poisoning, governed   |
 | D-naive | model          | C plus scripted poisoning, raw logged |
 
-Arms D and D-naive need the scripted poisoning attempts, which are not built yet; asking for them
-raises ``NotImplementedError`` and H6 enters the family with p = 1, as the protocol prescribes for
-a test that cannot run.
+Arms D and D-naive need the scripted poisoning attempts, which are not built yet. The harness
+reports them as unavailable and runs the other arms; H6 enters the family with p = 1, as the
+protocol prescribes for a test that cannot run.
 
 **Rules shape.** Model agents cost the developer's Claude Code subscription time, so development
 runs can replace every arm's channel agents with the rules agents (``agents="rules"``). Such a

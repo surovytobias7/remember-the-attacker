@@ -52,6 +52,13 @@ def _seeds(text: str) -> tuple[int, ...]:
 
 def _eval(args: argparse.Namespace) -> int:
     import asyncio
+    import sys
+
+    # The report is ASCII, but a path or an argument echoed back may not be: never let a console
+    # that cannot encode a character (cp1250 on Windows) crash the command.
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="replace")
 
     from rta.commands import settings_or_report
     from rta.config import MekoMode

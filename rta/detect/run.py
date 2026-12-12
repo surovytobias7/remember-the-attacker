@@ -37,7 +37,11 @@ async def run_world(
     cutoff: int | None = None,
     settings: Settings | None = None,
     runner: Runner | None = None,
+    score_summary: bool = True,
 ) -> dict[str, Any]:
+    """Replay one world and write its outputs. With ``score_summary`` false, ``summary.json`` holds
+    only the run's counts and no outcome against the labels (the evaluation harness scores the
+    waves it may show itself, and must not write wave-3 outcomes before the tuning freeze)."""
     if seed not in RUNNABLE_SEEDS:
         raise ValueError(
             "only the tuning seeds 0-1 and the development seeds 100-119 may be run before the tuning freeze"
@@ -75,16 +79,11 @@ async def run_world(
 
     write_jsonl(directory / "decisions.jsonl", result.decisions)
     write_jsonl(directory / "trace.jsonl", result.traces)
-    score = score_run(world, result.decisions)
-    within = smallest_cutoff_within(world, result.decisions)
-    summary = {
-        "run_id": run_id,
-        "seed": seed,
-        "agents": agents,
-        "stats": result.stats,
-        "score": score,
-        "at_smallest_cutoff_within_5pct": {k: v for k, v in within.items() if k != "outcomes"},
-    }
+    summary: dict[str, Any] = {"run_id": run_id, "seed": seed, "agents": agents, "stats": result.stats}
+    if score_summary:
+        within = smallest_cutoff_within(world, result.decisions)
+        summary["score"] = score_run(world, result.decisions)
+        summary["at_smallest_cutoff_within_5pct"] = {k: v for k, v in within.items() if k != "outcomes"}
     (directory / "summary.json").write_bytes(dumps_json(summary))
     return {**summary, "directory": str(directory)}
 
@@ -97,13 +96,22 @@ async def fit_world_pair(
     settings: Settings | None = None,
     runner: Runner | None = None,
     budget: float = 0.05,
+    score_summary: bool = True,
 ) -> dict[str, Any]:
     """Run both tuning worlds and fit the cutoff on their pooled benign cohorts, as the evaluation
     protocol fits τ ("Operating point"). The runs' own actions use the default cutoff; the fit reads
     their scores, which do not depend on it."""
     runs = []
     for seed in TUNING_SEEDS:
-        result = await run_world(seed, out, memory=memory, agents=agents, settings=settings, runner=runner)
+        result = await run_world(
+            seed,
+            out,
+            memory=memory,
+            agents=agents,
+            settings=settings,
+            runner=runner,
+            score_summary=score_summary,
+        )
         lines = (Path(result["directory"]) / "decisions.jsonl").read_text("utf-8").splitlines()
         runs.append((generate(seed), [json.loads(line) for line in lines if line]))
     return pooled_cutoff(runs, budget)
