@@ -39,7 +39,7 @@ def render(report: dict[str, Any]) -> str:
             " so A equals B0 and nothing here describes the arms as the protocol defines them."
         )
     if report["unavailable_arms"]:
-        lines.append(f"Not built yet: {', '.join(report['unavailable_arms'])}.")
+        lines.append(f"Not run by the harness yet: {', '.join(report['unavailable_arms'])}.")
     fell_back = [name for name, arm in report["arms"].items() if arm["model_fallbacks"]]
     if fell_back:
         lines.append(
