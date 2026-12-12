@@ -54,7 +54,8 @@ Two lessons from step 2 shaped the design:
   or used for anything before the tuning freeze commit, and the generator refuses them until
   then. Seeds 2-6 keep their role as the first worlds to run live.
 - **Development worlds:** seeds 100 and up, for checking the generator and this protocol only,
-  including pilots of the arms' comparison (`rta pilot`, seeds 100-119). Nothing is set on them:
+  including pilots of the arms' comparison (`rta pilot`, seeds 100-119), also on
+  stress variants of these worlds (`rta stress`). Nothing is set on them:
   a pilot's numbers never change a prompt, rule, prefilter, weight or cutoff, and each pilot run
   is listed under [Changes](#changes) with its numbers.
 - **Wave-3 playbooks are held out of the design, not of calibration.** The wave-3 playbooks (A3
@@ -64,9 +65,10 @@ Two lessons from step 2 shaped the design:
   the tuning worlds' wave-3 traffic: it can change what an arm remembers and how it scores genuine
   customers afterwards, so it can influence the cutoff. Wave 3 is therefore not a strict holdout.
   H2 is reported as performance on the wave-3 playbooks in fresh reported worlds with new
-  infrastructure, with this disclosure and the two in [Changes](#changes) dated 12 Dec 2026
-  (wave-3 campaigns looked at during tuning, and wave-3 counts printed by draft runs of the
-  evaluation harness), which H2 must cite too.
+  infrastructure, with this disclosure and the three in [Changes](#changes) dated 12 Dec 2026
+  (wave-3 campaigns looked at during tuning, wave-3 counts printed by draft runs of the
+  evaluation harness, and wave-3 attack calls counted while the stress worlds were built), which
+  H2 must cite too.
 
 ## What each arm sees
 
@@ -504,10 +506,12 @@ would let a live primary test that is unavailable for infrastructure reasons sil
 | H6 | Fewer of D's decisions than D-naive's cite an injected claim, under simulated verbatim extraction | decisions citing an injected claim, D-naive − D | FakeMeko, 20 worlds |
 
 H2 covers new playbooks and new infrastructure together: wave 3 changes both, so H2 cannot tell
-which of the two memory handles. Its report cites the three wave-3 disclosures: wave 3 is not a
+which of the two memory handles. Its report cites the four wave-3 disclosures: wave 3 is not a
 strict holdout ("Worlds"), its tuning-world campaigns were looked at during tuning
-([Changes](#changes), 12 Dec 2026), and draft runs of the evaluation harness printed aggregate
-wave-3 counts on development worlds ([Changes](#changes), 12 Dec 2026, evaluation harness). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
+([Changes](#changes), 12 Dec 2026), draft runs of the evaluation harness printed aggregate
+wave-3 counts on development worlds ([Changes](#changes), 12 Dec 2026, evaluation harness), and
+the attack calls of one stress development world were counted over all waves while the stress
+worlds were built ([Changes](#changes), 12 Dec 2026, stress worlds). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
 the live allowance is spent on arm C first. H5 also uses all twenty worlds: arms A and B0 make no
 memory calls, so their runs do not depend on N_live. Where arms also run live on some worlds, the
 live results are shown as a description.
@@ -830,3 +834,31 @@ direction.
   arm alike. These counts appear only in this entry, no setting was chosen because of them,
   and H2's disclosure must cite this entry together with the 12 Dec 2026 entry above (the full
   list is in "Worlds" and under H2).
+- **12 Dec 2026, stress worlds: a descriptive sensitivity analysis (before any reported world
+  existed).** The realism research (PR #30) found that the main world may favour memory: every
+  attack phone call shows a number, and crews reuse their wave-1 infrastructure with probability
+  0.5, a rate no source gives. A stress variant ([`docs/stress-worlds.md`](stress-worlds.md),
+  `rta stress`) generates the development worlds at another reuse rate and hides a share of attack
+  calls (withheld, or showing the victim's own number) and of genuine calls (withheld). It is an
+  overlay on a copy of the generated world and a separate reuse setting, so `world-v1.1`, its
+  golden hashes and every number in this protocol stay as they are. It is not a change to the
+  confirmatory design: the primary test, the arms, the cutoffs and the reported worlds 2-21 are
+  untouched, no reported world was generated, and its numbers are descriptive. The variant and its
+  sweep were fixed before any stress world was generated; the split of wave 2 by ring and crew
+  campaigns was added to the report after the first sweep, as a description. During development
+  one smoke check counted the attack phone calls of one stress world over all waves (8, of which 4
+  withheld), and the first tests asserted on wave-3 campaigns' caller numbers without printing
+  them; no wave-3 outcome was computed or looked at, and H2's disclosure cites this entry.
+  Rules agents on FakeMeko, τ fitted per
+  variant on its tuning worlds 0-1 (72 for both arms in every variant), development seeds 100-119,
+  waves 1-2 only (wave 3 withheld as in the evaluation harness): the named variant `stress-v1`
+  (reuse 0.25, 58% of attack calls withheld and 10% spoofed, 2.8% of genuine calls withheld) gave
+  wave 2 caught early 46 → 76 of 120 (main world 80 → 102), d_s positive in 17 worlds and negative
+  in none, sign-flip p = 0.000015, pooled benign false positives 3.5% → 3.7% (94 → 99 of 2,680;
+  guard passes; world 103 over the margin); wave 1 41 → 43 of 100. Across reuse rates 0.5 to 0
+  and up to every attack call hidden, arm C stayed ahead in 15-18 worlds and behind in none. Most
+  of its extra catches are campaigns of the ring, whose link to wave 1 the generator guarantees,
+  and none are crew campaigns that reuse nothing; the split is observed and does not separate
+  exact from behaviour recall. No setting of the main design was chosen because of the main world's numbers
+  or these, and nothing was changed because of them. The "Development worlds" bullet above
+  now names `rta stress`.
