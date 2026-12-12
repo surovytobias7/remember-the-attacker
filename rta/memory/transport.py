@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
@@ -151,7 +152,7 @@ def decode(
 
 _UNEXPECTED = "unexpected reply (details withheld)"
 # The fields of a row (a memory, or a knowledge base passage) the gateway reads (``gateway._hit``).
-ROW_FIELDS = ("id", "memory", "text", "content", "score", "metadata")
+ROW_FIELDS = ("id", "memory", "text", "content", "chunk_text", "score", "metadata")
 _SURROGATE = re.compile("[\ud800-\udfff]")
 
 
@@ -255,9 +256,10 @@ REPLY_FORMS: dict[str, Callable[[Mapping[str, Any]], dict[str, Any] | None]] = {
 
 def _rows(value: Any) -> list[dict[str, Any]] | None:
     """A list of rows, each cut down to :data:`ROW_FIELDS`: an object with its id (a non-empty
-    string), and where present its text (``memory``, ``text`` or ``content``: a string or
-    null), its ``score`` (a number that is finite as a float, or null) and its ``metadata`` (a
-    JSON object or null). None if ``value`` is anything else."""
+    string), and where present its text (``memory``, ``text``, ``content`` or, for a
+    knowledge-base passage, ``chunk_text``: a string or null), its ``score`` (a number that is
+    finite as a float, or null) and its ``metadata`` (a JSON object or null). None if ``value``
+    is anything else."""
     if not isinstance(value, list):
         return None
     rows: list[dict[str, Any]] = []
@@ -265,7 +267,7 @@ def _rows(value: Any) -> list[dict[str, Any]] | None:
         if not isinstance(row, dict) or not _name(row.get("id")):
             return None
         kept = {field: row[field] for field in ROW_FIELDS if field in row}
-        texts = (kept.get(field) for field in ("memory", "text", "content"))
+        texts = (kept.get(field) for field in ("memory", "text", "content", "chunk_text"))
         if not all(text is None or _unicode(text) for text in texts):
             return None
         score = kept.get("score")
@@ -722,9 +724,23 @@ class Cassette:
         self._answers[(entry["key"], ordinal)] = entry
 
     def _write(self, line: bytes) -> None:
+        """Append ``line`` whole or not at all: if writing fails part-way (a full disk), cut off
+        what reached the file (a truncation needs no free space), so no partial line is left for
+        the next entry to be glued to."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("ab") as handle:
-            handle.write(line)
+        with self.path.open("ab", buffering=0) as handle:
+            start = handle.seek(0, os.SEEK_END)
+            try:
+                rest = memoryview(line)
+                while rest:
+                    count = handle.write(rest)
+                    if not count:
+                        raise OSError("nothing was written")
+                    rest = rest[count:]
+            except OSError:
+                with contextlib.suppress(OSError):
+                    os.ftruncate(handle.fileno(), start)
+                raise
 
     def take(self, tool: str, args: Mapping[str, Any], ordinal: int) -> dict[str, Any]:
         entry = self._answers.get((cassette_key(tool, args), ordinal))
