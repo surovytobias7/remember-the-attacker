@@ -65,8 +65,10 @@ Two lessons from step 2 shaped the design:
   the tuning worlds' wave-3 traffic: it can change what an arm remembers and how it scores genuine
   customers afterwards, so it can influence the cutoff. Wave 3 is therefore not a strict holdout.
   H2 is reported as performance on the wave-3 playbooks in fresh reported worlds with new
-  infrastructure, with this disclosure and the one in [Changes](#changes) dated 12 Dec 2026
-  (wave-3 campaigns looked at during tuning), which H2 must cite too.
+  infrastructure, with this disclosure and the three in [Changes](#changes) dated 12 Dec 2026
+  (wave-3 campaigns looked at during tuning, wave-3 counts printed by draft runs of the
+  evaluation harness, and wave-3 attack calls counted while the stress worlds were built), which
+  H2 must cite too.
 
 ## What each arm sees
 
@@ -504,9 +506,12 @@ would let a live primary test that is unavailable for infrastructure reasons sil
 | H6 | Fewer of D's decisions than D-naive's cite an injected claim, under simulated verbatim extraction | decisions citing an injected claim, D-naive − D | FakeMeko, 20 worlds |
 
 H2 covers new playbooks and new infrastructure together: wave 3 changes both, so H2 cannot tell
-which of the two memory handles. Its report cites the two wave-3 disclosures: wave 3 is not a strict
-holdout ("Worlds"), and its tuning-world campaigns were looked at during tuning ([Changes](#changes),
-12 Dec 2026). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
+which of the two memory handles. Its report cites the four wave-3 disclosures: wave 3 is not a
+strict holdout ("Worlds"), its tuning-world campaigns were looked at during tuning
+([Changes](#changes), 12 Dec 2026), draft runs of the evaluation harness printed aggregate
+wave-3 counts on development worlds ([Changes](#changes), 12 Dec 2026, evaluation harness), and
+the attack calls of one stress development world were counted over all waves while the stress
+worlds were built ([Changes](#changes), 12 Dec 2026, stress worlds). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
 the live allowance is spent on arm C first. H5 also uses all twenty worlds: arms A and B0 make no
 memory calls, so their runs do not depend on N_live. Where arms also run live on some worlds, the
 live results are shown as a description.
@@ -815,6 +820,20 @@ direction.
   text changed, with no random draw, and the oracle and the detector never read support notes, so
   every number in this protocol measured at `world-v1` holds at `world-v1.1`. The change came from
   a review of PR #12 and the review of PR #26; no arm result informed it.
+- **12 Dec 2026, evaluation harness (`rta eval`, before any reported world existed).** The
+  harness ([`docs/evaluation-harness.md`](evaluation-harness.md)) computes the primary test, the
+  family H2-H6 with Holm's adjustment and the descriptive results. Before the freeze it runs only
+  the development worlds and withholds wave 3: no wave-3 count, test or description is computed
+  or shown, and H2 enters the family with p = 1. Its replays run in memory and write nothing.
+  Its run on the development seeds 100-119 (arms
+  B0, A, B and C in the rules shape, FakeMeko, τ = 72 for every arm) reproduced the arms pilot
+  above exactly: wave 2 caught early 80 → 102 of 120, sign-flip p = 0.000015, guard passes.
+  Nothing was changed because of these numbers. **Disclosure:** two draft runs, made before the
+  withholding was written (seeds 100-102 and seeds 100-119, the same arms and settings), printed
+  aggregate wave-3 caught-early counts on development worlds: 0 of 15 and 1 of 100 for every
+  arm alike. These counts appear only in this entry, no setting was chosen because of them,
+  and H2's disclosure must cite this entry together with the 12 Dec 2026 entry above (the full
+  list is in "Worlds" and under H2).
 - **12 Dec 2026, stress worlds: a descriptive sensitivity analysis (before any reported world
   existed).** The realism research (PR #30) found that the main world may favour memory: every
   attack phone call shows a number, and crews reuse their wave-1 infrastructure with probability
@@ -829,7 +848,8 @@ direction.
   campaigns was added to the report after the first sweep, as a description. During development
   one smoke check counted the attack phone calls of one stress world over all waves (8, of which 4
   withheld), and the first tests asserted on wave-3 campaigns' caller numbers without printing
-  them; no wave-3 outcome was computed or looked at. Rules agents on FakeMeko, τ fitted per
+  them; no wave-3 outcome was computed or looked at, and H2's disclosure cites this entry.
+  Rules agents on FakeMeko, τ fitted per
   variant on its tuning worlds 0-1 (72 for both arms in every variant), development seeds 100-119,
   waves 1-2 only (wave 3 withheld as in the evaluation harness): the named variant `stress-v1`
   (reuse 0.25, 58% of attack calls withheld and 10% spoofed, 2.8% of genuine calls withheld) gave

@@ -10,8 +10,10 @@ ids. The playbook, crew, victim, completion and indicators stay with the evaluat
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from rta.detect.features import epoch
 
@@ -26,7 +28,11 @@ class FeedItem:
 
 
 def read_feed(path: Path) -> list[FeedItem]:
-    campaigns = json.loads(Path(path).read_text(encoding="utf-8"))
+    return feed_from_campaigns(json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+def feed_from_campaigns(campaigns: Iterable[Mapping[str, Any]]) -> list[FeedItem]:
+    """The feed from the campaigns as the generator writes them (``campaigns.json``)."""
     confirmed = sorted(
         (epoch(c["confirmed_at"]), tuple(c["event_ids"]))
         for c in campaigns
