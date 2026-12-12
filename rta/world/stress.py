@@ -104,7 +104,12 @@ STRESS_V1 = StressVariant(
 
 
 def check_stress_seed(seed: int) -> None:
-    """Refuse every seed but the tuning seeds 0-1 and the development seeds 100-119."""
+    """Refuse every seed but the tuning seeds 0-1 and the development seeds 100-119.
+
+    A seed must be a plain int: `True == 1` and `100.0 == 100` would pass the set test, but the
+    generator seeds its random streams from the seed's text, so they would make other worlds."""
+    if type(seed) is not int:
+        raise ValueError(f"seed {seed!r} is not a plain integer")
     check_seed(seed)
     if seed not in STRESS_SEEDS:
         raise ValueError(

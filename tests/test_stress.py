@@ -192,9 +192,22 @@ def test_only_tuning_and_development_seeds_are_generated(seed: int) -> None:
         generate_stress(seed)
 
 
+@pytest.mark.parametrize("seed", [True, False, 1.0, 100.0, "100"])
+def test_seeds_that_only_compare_equal_are_refused(seed: object) -> None:
+    # True == 1 and 100.0 == 100, but the generator seeds its streams from the seed's text.
+    with pytest.raises(ValueError, match="not a plain integer"):
+        generate_stress(seed)  # type: ignore[arg-type]
+
+
 def test_the_pilot_runs_development_seeds_only() -> None:
     with pytest.raises(ValueError, match="development seeds"):
         asyncio.run(run_variant(STRESS_V1, seeds=(0,)))
+
+
+@pytest.mark.parametrize("seed", [100.0, True])
+def test_the_pilot_refuses_seeds_that_only_compare_equal(seed: object) -> None:
+    with pytest.raises(ValueError, match="development seeds"):
+        asyncio.run(run_variant(STRESS_V1, seeds=(seed,)))  # type: ignore[arg-type]
 
 
 def test_invalid_shares_are_refused() -> None:

@@ -141,7 +141,7 @@ async def run_variant(
 ) -> dict[str, Any]:
     """Fit both arms on the variant's tuning worlds and compare them on its development worlds,
     waves 1 and 2 only."""
-    if not seeds or any(seed not in DEVELOPMENT_SEEDS for seed in seeds):
+    if not seeds or any(type(seed) is not int or seed not in DEVELOPMENT_SEEDS for seed in seeds):
         raise ValueError("the stress pilot runs the development seeds 100-119 only")
     tuning = {seed: generate_stress(seed, variant) for seed in TUNING_SEEDS}
     worlds = {seed: generate_stress(seed, variant) for seed in seeds}
