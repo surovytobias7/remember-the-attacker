@@ -261,6 +261,42 @@ def test_a_refusal_or_another_models_answer_wins_over_every_other_outcome():
     assert parse_stream(stream(init_message(), unknown), VERSION).detail == "bad_model_usage"
 
 
+def test_the_init_message_is_recorded_as_validated_values_only():
+    marker = "INJECTED-MARKER"
+    init = init_message(agents=["claude", marker], fast_mode_state=marker,
+                        plugins=[{"name": marker, "path": "builtin", "extra": marker}])  # fmt: skip
+    reply = parse_stream(stream(init, result_message(GOOD)), VERSION)
+    assert reply.kind == "ok"
+    assert marker not in json.dumps(reply.init)
+    assert reply.init["tools"] == ["StructuredOutput"]
+    assert reply.init["claude_code_version"] == VERSION
+    assert (reply.init["agents_count"], reply.init["plugins_count"]) == (2, 1)
+    # A refused init: the differing field is named, its value is not recorded.
+    bad = parse_stream(stream(init_message(tools=[marker]), result_message(GOOD)), VERSION)
+    assert bad.kind == "mismatch"
+    assert marker not in json.dumps(bad.init) + bad.detail
+    assert bad.init["tools"] == "differs"
+    # Two runs with the same CLI record the same hash; another built-in set, another hash.
+    same = parse_stream(stream(init, result_message(GOOD)), VERSION)
+    assert same.init["unchecked_sha256"] == reply.init["unchecked_sha256"]
+    plain = parse_stream(stream(init_message(), result_message(GOOD)), VERSION)
+    assert plain.init["unchecked_sha256"] != reply.init["unchecked_sha256"]
+
+
+def test_a_usage_limit_stop_keeps_its_counts_and_answering_model():
+    rejected = {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": 1797102000}}
+    reply = parse_stream(stream(init_message(), rejected, result_message(None)), VERSION)
+    assert (reply.kind, reply.model) == ("usage_limit", MODEL)
+    assert reply.usage[MODEL]["outputTokens"] == 200
+    texted = result_message(None, is_error=True, result="Claude AI usage limit reached|1797105600")
+    reply = parse_stream(stream(init_message(), texted), VERSION)
+    assert (reply.kind, reply.model, reply.usage[MODEL]["inputTokens"]) == ("usage_limit", MODEL, 3)
+    # The client counts them.
+    made, _ = client(FakeCli([reply, ok(GOOD)]))
+    observe(made)
+    assert made.record("run-1")["tokens"][MODEL]["inputTokens"] == 3
+
+
 def test_what_the_cli_reports_reaches_no_record_unchecked():
     marker = "INJECTED-MARKER"
     for changes in ({"api_error_status": marker}, {"api_error_status": True, "subtype": marker},
@@ -702,6 +738,46 @@ def test_a_strict_failure_leaves_a_record_of_every_started_attempt(tmp_path):
     _, o = observe(again, v=other)
     assert o.source == "model"
     assert again.cli.calls == []
+
+
+class LimitedAndRefusing(FakeCli):
+    """One case hits the usage limit at once; another is refused a moment later."""
+
+    def call(self, system, prompt, schema) -> CliReply:
+        self.calls.append(prompt)
+        if '"case-0001"' in prompt:
+            return CliReply("usage_limit")
+        time.sleep(0.1)
+        return CliReply("refusal")
+
+
+def test_a_pause_the_run_ends_during_is_closed_at_that_time(tmp_path):
+    log = CallLog(tmp_path / "log")
+    fake = FakeTime()
+
+    async def never(seconds):  # the pause would last 15 minutes: it never ends by itself here
+        await asyncio.Event().wait()
+
+    made = ModelClient(LimitedAndRefusing(), sleep=never, clock=fake.clock, notify=lambda m: None,
+                       parallel=2, strict=True, log=log)  # fmt: skip
+    made.begin_run("run-1")
+    agent = ModelAgent("login", made, "run-1")
+    other = CaseView("case-0002", "login", view().signals, view().facts)
+
+    async def replay():
+        await agent.observe(view())
+        await agent.observe(other)
+
+    with pytest.raises(ModelRunFailed, match="refusal"):
+        asyncio.run(made.prefetch(replay))
+    [pause] = made.record("run-1")["pauses"]
+    assert pause["ended"] is not None
+    assert pause["interrupted"] is True
+    assert pause["seconds"] == 0  # the actual time (the fake clock did not move), not 900
+    events = [json.loads(line) for line in log.path("run-1").read_text("utf-8").splitlines()]
+    ends = [e for e in events if e["event"] == "pause_end"]
+    assert len(ends) == 1
+    assert ends[0]["interrupted"] is True
 
 
 def test_a_configuration_mismatch_fails_the_run_even_with_fallbacks():

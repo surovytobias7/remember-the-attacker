@@ -54,8 +54,10 @@ isolated configuration, asks the installed CLI for its version (`claude --versio
 and recomputes the pin from the code. Any difference from the committed file refuses the run: a
 prompt, schema, flag or setting changed without `rta model pin`, or the CLI updated itself. A test
 also compares the committed file with the code, so CI fails on a prompt change without a new pin.
-A run's `summary.json` records the pin under `stats.model.pin`, with the init message the CLI
-reported.
+A run's `summary.json` records the pin under `stats.model.pin`, and under `init_seen` what the CLI's
+init message showed, as fixed or validated values only: each pinned field as its pinned value or
+`differs`, the CLI version the same way, and the unchecked parts (the built-in agents and plugins,
+the fast-mode state) as counts and one SHA-256, never their text.
 
 **Checked on every call.** The CLI's `stream-json` init message must show the pinned CLI version
 and model, `apiKeySource: none` (no API key, so nothing billed to the API), the single
@@ -173,13 +175,16 @@ recommended setup:
   `cli_error_max_turns`, `cli_error_max_budget`, `cli_error_structured_output`,
   `cli_error_unknown`). Model names must look like model ids (`claude-...`), else the token counts
   count as malformed, and a reset time must be a plausible epoch time, else it counts as not given.
-  Only these values reach the record, the attempt log and error messages.
+  The init message is recorded as above (`init_seen`). Only these values reach the record, the
+  attempt log and error messages. A usage-limit stop keeps the call's validated token counts and
+  answering model, so they are counted and logged like any other attempt's.
 - **Usage limit.** When the subscription's limit stops a call (a `rate_limit_event` with status
   `rejected`, or an error result that says so), every call waits until the window resets (the
   CLI's `resetsAt`, plus 60 seconds; 15 minutes when no reset time is given). Then the same call
   runs again. A stop is neither a retry nor a fallback. Every pause is logged in the run's record
   with its reason, its start, its planned end and its actual end and length, and announced on
-  stderr. The 50th stop of the same call ends its retries, with no further pause (so at most 49
+  stderr. If the run ends during a pause (a strict failure elsewhere, say), the pause is closed at
+  that moment and marked `interrupted`. The 50th stop of the same call ends its retries, with no further pause (so at most 49
   pauses per call): the call counts as one whose retries ran out (`usage_limit_unresolved`).
 - **Fallbacks.** A call whose retries ran out uses the agent's rules observation, marked
   `rules-fallback` in the trace, and the run's record counts fallbacks by reason. With
@@ -253,8 +258,12 @@ With `--parallel N` above 1, each run first replays its world without calling: e
 records its case input and returns its rules observation. The recorded inputs are then asked
 with at most N calls at a time, and the real replay follows in event order, served from those
 answers. Decisions stay those of a sequential run because no agent's case input depends on an
-earlier answer. Cases, windows, signals and verified patterns come from rules and the analyst feed,
-and recalled memories are not passed to the agents. The state is therefore a function of the
+earlier answer. Cases, windows and signals come from rules. In arm C, the verified patterns in the
+case input are recalled pattern candidates that code checked (the pattern id is one the run
+learned from the analyst feed, and the case shows the pattern's signals); the recall itself, its
+search results, texts and scores, is never passed to the agents, and arm B's recalled signals are
+kept in the trace only. Memory is written from rules and the feed and searched with the case's
+signals, never with an answer. The state is therefore a function of the
 input-to-answer map, whatever order the calls finished in. A test checks this on tuning world 0
 in arm C's shape. It makes the answers depend on call order and finish in a scrambled order, then
 replays sequentially from the same answers and gets identical decisions and traces. If a later

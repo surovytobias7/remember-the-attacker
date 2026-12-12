@@ -23,12 +23,12 @@ is refused too. A mismatch is an infrastructure failure, never retried.
 
 The login is either a long-lived token from ``claude setup-token`` (``RTA_CLAUDE_OAUTH_TOKEN``,
 passed as ``CLAUDE_CODE_OAUTH_TOKEN``; nothing is written) or a copy of the subscription login of
-the user's own Claude Code (``claudeAiOauth`` in ``RTA_CLAUDE_LOGIN_FILE``): its access token and
-expiry only, never its refresh token. OAuth refresh tokens rotate, so a refresh here could sign the
-user's own Claude Code out; without the refresh token the isolated CLI cannot refresh at all.
-``login_wait`` makes the caller wait while the copied access token is close to expiry, and takes
-the user's newer token as soon as their Claude Code refreshes it. ``after_call`` stops the run if
-the copy changed inside the isolated configuration.
+the user's own Claude Code (``claudeAiOauth`` in ``RTA_CLAUDE_LOGIN_FILE``): its access token,
+expiry and subscription fields (``COPIED_LOGIN_FIELDS``), never its refresh token. OAuth refresh
+tokens rotate, so a refresh here could sign the user's own Claude Code out; without the refresh
+token the isolated CLI cannot refresh at all. ``login_wait`` makes the caller wait while the copied
+access token is close to expiry, and takes the user's newer token as soon as their Claude Code
+refreshes it. ``after_call`` stops the run if the copy changed inside the isolated configuration.
 """
 
 from __future__ import annotations
@@ -85,8 +85,10 @@ EXPECTED_INIT: dict[str, Any] = {
     "slash_commands": [],
     "tools": ["StructuredOutput"],
 }
-# Recorded with every run (not checked: they come with the pinned CLI version).
-RECORDED_INIT = ("agents", "plugins", "claude_code_version", "fast_mode_state")
+# Parts of the init message that come with the pinned CLI version and are not checked. A run records
+# no text of theirs (the CLI's output is untrusted): only their count and a SHA-256 of them, so two
+# runs can still be compared (``recorded_init``).
+UNCHECKED_INIT = ("agents", "plugins", "fast_mode_state")
 
 # Variables of the caller that the CLI may see: what the operating system, the TLS stack and a
 # proxy need. Everything else, ANTHROPIC_* and CLAUDE_* above all, is dropped.
@@ -291,6 +293,21 @@ def check_init(init: Mapping[str, Any], cli_version: str) -> list[str]:
     return problems
 
 
+def recorded_init(init: Mapping[str, Any], cli_version: str) -> dict[str, Any]:
+    """What a run records of a call's init message: only fixed or validated values. Each pinned
+    field is its pinned value, or ``"differs"``; the CLI version only if it is the pinned one; the
+    unchecked parts only as counts and one SHA-256, never their text."""
+    out: dict[str, Any] = {key: value if init.get(key) == value else "differs"
+                           for key, value in EXPECTED_INIT.items()}  # fmt: skip
+    out["claude_code_version"] = cli_version if init.get("claude_code_version") == cli_version else "differs"
+    unchecked = {key: init.get(key) for key in UNCHECKED_INIT}
+    out["unchecked_sha256"] = _sha256(canonical(unchecked))
+    for key in ("agents", "plugins"):
+        value = unchecked[key]
+        out[f"{key}_count"] = len(value) if isinstance(value, list) else None
+    return out
+
+
 def parse_stream(text: str, cli_version: str) -> CliReply:
     """Classify the CLI's ``stream-json`` output. Never raises."""
     init: dict[str, Any] | None = None
@@ -317,17 +334,18 @@ def parse_stream(text: str, cli_version: str) -> CliReply:
                     rejected_reset = last_reset if last_reset is not None else 0.0
         elif kind == "result":
             result = message
-    seen = {k: init.get(k) for k in (*EXPECTED_INIT, *RECORDED_INIT)} if init else {}
+    seen = recorded_init(init, cli_version) if init else {}
     if overage:
         return CliReply("mismatch", detail="the call used paid overage", init=seen)
     if init is not None:
         problems = check_init(init, cli_version)
         if problems:
             return CliReply("mismatch", detail="init differs from the pin: " + ", ".join(problems), init=seen)
-    limited = CliReply("usage_limit", detail="rate_limit_event rejected", resets_at=rejected_reset or None)
     if result is None:
-        missing = CliReply("transient", detail="no result message", init=seen)
-        return limited if rejected_reset is not None else missing
+        if rejected_reset is not None:
+            return CliReply("usage_limit", detail="rate_limit_event rejected",
+                            resets_at=rejected_reset or None, init=seen)  # fmt: skip
+        return CliReply("transient", detail="no result message", init=seen)
     usage = _usage(result)
     # A refusal and an answer from another model are infrastructure failures, never retried: they
     # take precedence over every other outcome of the call (an error, a usage limit, bad counts).
@@ -338,8 +356,9 @@ def parse_stream(text: str, cli_version: str) -> CliReply:
     if result.get("structured_output") is not None and answering is not None and answering != MODEL:
         return CliReply("wrong_model", detail="answered by another model", model=answering,
                         usage=usage or {}, init=seen)  # fmt: skip
-    if rejected_reset is not None:
-        return limited
+    if rejected_reset is not None:  # the call's validated counts and answering model are kept
+        return CliReply("usage_limit", detail="rate_limit_event rejected", resets_at=rejected_reset or None,
+                        model=answering, usage=usage or {}, init=seen)  # fmt: skip
     if usage is None:
         return CliReply("transient", detail="bad_model_usage", init=seen)
     text_out = f"{result.get('result') or ''} {result.get('subtype') or ''}"
@@ -347,7 +366,8 @@ def parse_stream(text: str, cli_version: str) -> CliReply:
         if _USAGE_LIMIT.search(text_out):
             match = _RESET_EPOCH.search(text_out)
             reset = (_reset_time(int(match.group(1))) if match else None) or last_reset
-            return CliReply("usage_limit", detail="usage limit reached", resets_at=reset, usage=usage)
+            return CliReply("usage_limit", detail="usage limit reached", resets_at=reset, model=answering,
+                            usage=usage, init=seen)  # fmt: skip
         if _LOGIN_FAILED.search(text_out) or result.get("api_error_status") == 401:
             return CliReply("login", detail="the CLI is not logged in", usage=usage)
         return CliReply("transient", detail=_error_detail(result), usage=usage, init=seen)

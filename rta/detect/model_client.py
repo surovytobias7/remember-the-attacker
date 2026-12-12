@@ -13,7 +13,8 @@ bounded parallel calls that cannot change a decision.
   record counts it by reason. With ``strict`` the run fails instead (``ModelRunFailed``).
 - **Usage limit.** When the subscription's usage limit stops a call, every call waits until the
   window resets (the CLI reports when), then the same call runs again. A stop is not a retry and
-  not a fallback. Each pause is logged with its reason, start and planned end.
+  not a fallback. Each pause is logged with its reason, start, planned end and actual end (also
+  when the run ends during it).
 - **One answer per case input.** Within a run, the same agent with the same case input gets the
   answer it got the first time (an agent whose channel saw nothing new since the last case update
   makes no second call). With the disk cache (``rta.detect.answer_cache``), a stopped run that is
@@ -21,9 +22,10 @@ bounded parallel calls that cannot change a decision.
 - **Parallel calls.** With ``parallel`` above 1, ``prefetch`` first replays the run without calling
   (each agent records its case input and returns its rules observation), asks all recorded inputs
   with at most ``parallel`` calls at a time, and then the real replay runs in event order, served
-  from those answers. An agent's case input never depends on an earlier answer (cases, windows,
-  signals and verified patterns come from rules and the feed; recalled memories are not passed to
-  the agents), so the decisions are those of a sequential run with the same answers, whatever
+  from those answers. An agent's case input never depends on an earlier answer (cases, windows
+  and signals come from rules; the verified patterns are recalled candidates that code checked
+  against the patterns learned from the feed and the case's signals, and the raw recall is never
+  passed to the agents), so the decisions are those of a sequential run with the same answers, whatever
   order the calls finished in. If a later change made an input depend on an answer, the real
   replay would ask that input itself, in order (counted as ``prefetch.misses``), so the result
   would still not depend on completion order.
@@ -369,6 +371,15 @@ class ModelClient:
     async def _call(self, request: _Request, *, prefetch: bool = False) -> Answer:
         if self.cli is None:
             raise RuntimeError("this client only plans calls; it has no CLI")
+        try:
+            return await self._call_until_done(request, prefetch=prefetch)
+        except BaseException:
+            # The run ends here (a strict failure, a mismatch, a cancellation by a sibling call that
+            # failed): a pause still open is closed at the actual time, not its planned end.
+            self._end_pause_early()
+            raise
+
+    async def _call_until_done(self, request: _Request, *, prefetch: bool) -> Answer:
         stats = self._stats[request.scope]
         failures = 0
         stops = 0
@@ -543,6 +554,19 @@ class ModelClient:
             self._log(scope, "pause_start", reason=reason, planned_until=_iso(until))
             self.notify(f"model calls paused ({reason}) until {_iso(until)}; the run resumes by itself")
         self._paused_until = until
+
+    def _end_pause_early(self) -> None:
+        """Close the open pause, if any, at the current time, marked ``interrupted``; the client
+        no longer waits for its planned end (a later call that hits the limit pauses again)."""
+        if self._open_pause is None:
+            return
+        scope, entry = self._open_pause
+        self._open_pause = None
+        now = self.clock()
+        entry.update(ended=_iso(now), _end=now, interrupted=True)
+        self._paused_until = min(self._paused_until, now)
+        self._log(scope, "pause_end", reason=entry["reason"], started=entry["started"],
+                  seconds=round(now - entry["_start"], 1), interrupted=True)  # fmt: skip
 
     async def _wait_for_pause(self) -> None:
         while (delay := self._paused_until - self.clock()) > 0:
