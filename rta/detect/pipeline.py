@@ -85,6 +85,9 @@ class RunResult:
     decisions: list[dict[str, Any]]
     traces: list[dict[str, Any]]
     stats: dict[str, Any]
+    # The poisoning arms' decisions on their injected contacts, kept out of ``decisions``
+    # (``rta.detect.run.replay_world``); empty for every other arm.
+    injected_decisions: list[dict[str, Any]] = field(default_factory=list)
 
 
 def score_case(observations: list[Observation], patterns: list[PatternMatch]) -> tuple[int, bool]:

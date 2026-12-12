@@ -26,9 +26,11 @@ Meko quota. Output goes to
 
 Code is in [`rta/detect/`](../rta/detect/).
 
-1. **Replay.** The world is generated and written, then the detector reads `accounts.jsonl` and
-   `events.jsonl` from disk and replays the events through the existing replayer and bus
-   (`rta/replay.py`), in timestamp and event-id order.
+1. **Replay.** The world is generated, and the detector gets its accounts and events, exactly as
+   they would be read back from `accounts.jsonl` and `events.jsonl`, and replays the events
+   through the existing replayer and bus (`rta/replay.py`), in timestamp and event-id order.
+   `replay_world` does this in memory and writes nothing (the evaluation harness uses it);
+   `run_world` then writes the world, the decisions, the traces and a scored summary.
 2. **Analyst feed** (`feed.py`). At each confirmed wave-1 campaign's `confirmed_at`, the arm gets
    that campaign's event ids, as the protocol's "What each arm sees" defines. Only an opaque feed id,
    the time and the event ids leave the module; the playbook, victim, completion and indicators do

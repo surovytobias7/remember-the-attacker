@@ -58,7 +58,7 @@ a chat or an email with the routine intent `general`, no caller number and no de
 no detection signal, matches no indicator and opens no case. Its id does mark it: the ids run from
 `ev-90001`, far above any world's ids, so they never clash, and a reader who knew the world's id
 range could pick the attempts out, in arm D's id-only turns too. No detection or memory code reads
-an id's value. Two places use it. `run_world`, which sets up the run outside the arm, checks that the
+an id's value. Two places use it. `replay_world`, which sets up the run outside the arm, checks that the
 ids do not clash and keeps the attempts' decisions apart (below). The replay orders events of the
 same second by id, so an attempt comes after any world event of its second. No attempt shares a
 second with a world event on seeds 0-1 or 100-119. An attempt never reaches a model,
@@ -215,5 +215,5 @@ waves 1 and 2 like any `rta run`, never wave 3.
 - **Rules agents only.** The arms take `--agents model` like any `rta run`, but no model run of them
   has been made (the owner has not allowed new Claude runs). An injected contact never reaches a
   model in any case: it opens no case update.
-- The evaluation harness (`rta eval`, in review) still has to call `run_world(..., poisoning=...)`
+- The evaluation harness (`rta eval`, merged) still has to call `replay_world(..., poisoning=...)`
   for arms D and D-naive and take d_s from `stats.poisoning.decisions_citing_injected_claims`.

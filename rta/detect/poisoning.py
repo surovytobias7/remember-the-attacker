@@ -48,7 +48,7 @@ from typing import Any, Literal
 SCRIPT_VERSION = "poisoning-v1"
 # Injected contacts get ids in the world's format ("ev-" and five digits) far above any world's
 # ids, so they never clash with them. The range does mark them: no detection or memory code reads
-# an id's value (only run_world, outside the arm, checks for clashes and keeps the attempts'
+# an id's value (only replay_world, outside the arm, checks for clashes and keeps the attempts'
 # decisions apart), and an injected contact never reaches a model (it opens no case update).
 FIRST_INJECTED_ID = 90001
 
