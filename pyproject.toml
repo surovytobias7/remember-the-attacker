@@ -15,6 +15,12 @@ dependencies = [
 [project.scripts]
 rta = "rta.cli:main"
 
+[project.optional-dependencies]
+ui = [
+    "plotly>=7.2",
+    "streamlit>=1.68",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8.3",
