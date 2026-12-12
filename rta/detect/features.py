@@ -1,8 +1,10 @@
-"""Features and the rules prefilter: account-local and cross-account signals, computed in process.
+"""Features and the rules prefilter: account-local signals in process, cross-account joins via a seam.
 
 Every signal belongs to one channel (the channel whose agent explains it) and cites the event that
 raised it. Exact entity lookups (a device, payee or caller number seen on another account) are
-dictionaries here, never Meko: Meko ranks identifier queries badly (research phase 2, section 1).
+exact joins, never Meko: Meko ranks identifier queries badly (research phase 2, section 1). They go
+through one seam, ``ReuseLookup``: ``InProcessReuse`` (dictionaries, the default) or the event
+store's (``rta.detect.store_backend.StoreReuse``, SQL over ``rta/store``). Both answer the same.
 
 The rules are fixed priors written before any run; the weights are not fitted. The prefilter
 only decides whether an event opens or updates a case. It reads the day-0 snapshot and the events
@@ -16,7 +18,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from fractions import Fraction
-from typing import Any
+from typing import Any, Protocol
 
 CHANNELS = ("login", "device", "transaction", "support")
 WINDOW_SECONDS = 48 * 3600
@@ -122,19 +124,13 @@ class _Account:
 class Features:
     """Per-account state and cross-account indexes, updated one event at a time in replay order."""
 
-    def __init__(self, accounts: list[Mapping[str, Any]]) -> None:
+    def __init__(self, accounts: list[Mapping[str, Any]], *, reuse: ReuseLookup | None = None) -> None:
         self.accounts = {
             a["account_id"]: _Account(a["home_country"], a["registered_phone_hash"], set(a["known_devices"]))
             for a in accounts
         }
         self.day0_devices = {a["account_id"]: frozenset(a["known_devices"]) for a in accounts}
-        # Cross-account indexes: entity -> accounts seen with it so far.
-        self._devices: dict[str, set[str]] = {}
-        for a in accounts:
-            for fp in a["known_devices"]:
-                self._devices.setdefault(fp, set()).add(a["account_id"])
-        self._payees: dict[str, set[str]] = {}
-        self._callers: dict[str, set[str]] = {}
+        self.reuse = reuse if reuse is not None else InProcessReuse(accounts)
         self.by_event: dict[str, list[Signal]] = {}
 
     def observe(self, event: Mapping[str, Any]) -> list[Signal]:
@@ -142,7 +138,7 @@ class Features:
         account_id = event["account_id"]
         a = self.accounts[account_id]
         t = epoch(event["ts"])
-        names = _local(event, a, t) + self._cross(event, account_id)
+        names = _local(event, a, t) + [REUSE_SIGNALS[kind] for kind in self.reuse.reused(event)]
         signals = [Signal(name, event["channel"], event["event_id"], t) for name in dict.fromkeys(names)]
         a.recent = [s for s in a.recent if t - s.t <= WINDOW_SECONDS] + signals
         self.by_event[event["event_id"]] = signals
@@ -157,27 +153,58 @@ class Features:
         """Weight of the distinct signal names in a window (a repeat adds nothing)."""
         return sum(WEIGHTS[name] for name in {s.name for s in signals})
 
-    def _cross(self, event: Mapping[str, Any], account_id: str) -> list[str]:
-        names = []
+
+# The cross-account reuse signal of each identifier kind, in the order a lookup reports them.
+REUSE_SIGNALS = {"device": "device_reuse", "payee": "payee_reuse", "caller": "caller_reuse"}
+
+
+class ReuseLookup(Protocol):
+    """The prefilter's cross-account exact joins.
+
+    ``reused(event)`` names the kinds (``device``, ``payee``, ``caller``, in that order) of the
+    event's identifiers that another account used before it in replay order: a device registered
+    to another account on day 0 or used in an earlier event of another account, a payee another
+    account added (``payee_add``) earlier, a caller number heard earlier about another account.
+    "Earlier" is replay order (timestamp, then event id): an event never sees itself or anything
+    after it. It is called once per event, in replay order."""
+
+    def reused(self, event: Mapping[str, Any]) -> tuple[str, ...]: ...
+
+
+class InProcessReuse:
+    """``ReuseLookup`` from dictionaries in process: entity -> accounts seen with it so far,
+    updated by each call. The default, used by the tests and the evaluation harness."""
+
+    def __init__(self, accounts: list[Mapping[str, Any]]) -> None:
+        self._devices: dict[str, set[str]] = {}
+        for a in accounts:
+            for fp in a["known_devices"]:
+                self._devices.setdefault(fp, set()).add(a["account_id"])
+        self._payees: dict[str, set[str]] = {}
+        self._callers: dict[str, set[str]] = {}
+
+    def reused(self, event: Mapping[str, Any]) -> tuple[str, ...]:
+        kinds = []
+        account_id = event["account_id"]
         payload = event["payload"]
         fp = event["device_fp"]
         if fp is not None:
             others = self._devices.setdefault(fp, set())
             if others - {account_id}:
-                names.append("device_reuse")
+                kinds.append("device")
             others.add(account_id)
         if event["channel"] == "transaction" and payload.get("type") == "payee_add":
             others = self._payees.setdefault(payload["payee_id"], set())
             if others - {account_id}:
-                names.append("payee_reuse")
+                kinds.append("payee")
             others.add(account_id)
         caller = payload.get("caller_number_hash") if event["channel"] == "support" else None
         if caller:
             others = self._callers.setdefault(caller, set())
             if others - {account_id}:
-                names.append("caller_reuse")
+                kinds.append("caller")
             others.add(account_id)
-        return names
+        return tuple(kinds)
 
 
 def _local(event: Mapping[str, Any], a: _Account, t: int) -> list[str]:
