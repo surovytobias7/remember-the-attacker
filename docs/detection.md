@@ -177,10 +177,14 @@ Off against patterns, both at the fitted cutoff 72:
   72 fits the rules agents only, and model mode needs its own fit (and its own runs).
 - **Live Meko.** FakeMeko only; no per-run quota cap, probe searches, settle time or retry
   schedule from the protocol.
-- **Model mode for real.** It is wired and tested with a scripted runner; it has never been run
-  against the CLI. There is no isolated `CLAUDE_CONFIG_DIR`, no CLI version or prompt hash check,
-  no usage-limit pause, and a fallback does not fail the run. Seed 0 would need 522 model calls (agents
-  with a signal in their channel), about 78 minutes at the 9 s per call measured in research.
+- **Model mode for real.** It has run once against the CLI: seed 0, patterns mode, at the
+  scoring of PR #25 (12 Dec 2026). 522 calls took 65 minutes (about 7.5 s each); 514 answers
+  came from `claude-opus-5-5` and 8 fell back to the rules (1.5%). The model's risks sit on
+  another scale: at the rules' cutoff 72 it flags 22 of 134 benign customers (16.4%), and the
+  smallest cutoff within 5% on this world alone is 92, where it catches 5 of 6 wave-2 campaigns
+  early with 6 false positives. Model mode needs its own pooled fit on both tuning worlds. There
+  is still no isolated `CLAUDE_CONFIG_DIR`, no CLI version or prompt hash check, no usage-limit
+  pause, and a fallback does not fail the run.
 - **The memory tools of the protocol.** The model gets no memory tools; recall is done by code
   and passed in as verified patterns.
 - **The evaluation harness.** The pooled τ fit (`--fit`) has been run with rules agents only
