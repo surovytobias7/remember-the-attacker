@@ -54,9 +54,10 @@ Two lessons from step 2 shaped the design:
   or used for anything before the tuning freeze commit, and the generator refuses them until
   then. Seeds 2-6 keep their role as the first worlds to run live.
 - **Development worlds:** seeds 100 and up, for checking the generator and this protocol only,
-  including pilots of the arms' comparison (`rta pilot`, seeds 100-119). Nothing is set on them:
-  a pilot's numbers never change a prompt, rule, prefilter, weight or cutoff, and each pilot run
-  is listed under [Changes](#changes) with its numbers.
+  including pilots of the arms' comparison (`rta pilot`, seeds 100-119) and the demo UI
+  (`rta demo`, which replays one of seeds 100-119 and shows waves 1 and 2 only). Nothing is set
+  on them: a pilot's or the demo's numbers never change a prompt, rule, prefilter, weight or
+  cutoff, and each pilot run is listed under [Changes](#changes) with its numbers.
 - **Wave-3 playbooks are held out of the design, not of calibration.** The wave-3 playbooks (A3
   cookie theft, A6 push bombing, A5-slow and A2-reordered) appear in no prompt, rule, playbook
   passage or hand-written memory, and during tuning nobody examines the wave-3 campaign events of
@@ -814,3 +815,12 @@ direction.
   text changed, with no random draw, and the oracle and the detector never read support notes, so
   every number in this protocol measured at `world-v1` holds at `world-v1.1`. The change came from
   a review of PR #12 and the review of PR #26; no arm result informed it.
+- **12 Dec 2026, demo UI on development worlds (before any reported world existed).** `rta demo`
+  ([`docs/ui.md`](ui.md)) replays one development world (default 100) with arm A's and arm C's
+  shapes, rules agents on FakeMeko at the cutoff 72, as the pilot ran that world.
+  It shows waves 1 and 2 only; its loader drops every wave-3 event, campaign, decision and
+  outcome before anything is displayed, and it shows no tuning world. The showcase campaign is
+  picked by a fixed rule (`docs/ui.md`), written after the author had looked at world 100's
+  wave-1 and wave-2 campaigns and the arms' decisions on them; no wave-3 campaign event or
+  outcome was looked at. The demo only displays runs: nothing in the detector was changed
+  because of what it shows. The "Development worlds" bullet above was widened to cover it.
