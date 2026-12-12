@@ -337,7 +337,8 @@ def test_wave_3_never_leaves_the_loader(runs: Path, demo: D.Demo) -> None:
     ]
     assert "W3-" not in repr(views)
     summary = _summary(runs, D.ON)["score"]
-    assert any(k.startswith("W3-") for k in summary["outcomes"])  # what the loader dropped
+    # The run's own scoring leaves wave 3 out too (rta.detect.score scores waves 1 and 2 only).
+    assert not any(k.startswith("W3-") for k in summary["outcomes"])
 
 
 def _scramble_held_out(runs: Path) -> int:
