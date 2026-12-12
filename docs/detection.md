@@ -210,8 +210,9 @@ Off against patterns, both at the fitted cutoff 72:
   views (280 to 303 distinct inputs depending on the memory mode). Since then, model mode runs as
   [`docs/model-mode.md`](model-mode.md) describes, verified by tests on a fake CLI and one live
   smoke run of 20 calls; no world has been run in it yet.
-- **The memory tools of the protocol.** The model gets no memory tools; recall is done by code
-  and passed in as verified patterns.
+- **Memory tools, by design.** The model gets no memory tools, and the protocol no longer asks for
+  them ([`docs/evaluation-protocol.md`](evaluation-protocol.md), "Memory and the model"): recall
+  is done by code and passed in as verified patterns.
 - **The evaluation harness.** The pooled τ fit (`--fit`) has been run with rules agents only
   (`--agents model` is tested on a fake CLI, not run live), and the pilot runs rules agents on FakeMeko only; no
   arm B0, no H2-H5, no live runs, no frozen tuning. Arms D and D-naive and a pilot of H6 are in
