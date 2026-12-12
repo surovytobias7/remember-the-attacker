@@ -22,9 +22,9 @@ hide callers on the same calls (common random numbers). The campaigns' recorded 
 them, and the manifest's file hashes follow. A variant with zero shares and ``reuse_prob`` 0.5
 gives exactly the main world's files, and only the manifest says which variant it is.
 
-Only the tuning seeds 0-1 and the development seeds 100 and up may be generated, as for the main
-world; the reported seeds 2-21 are refused before the tuning freeze, and nobody may generate a
-stress variant of them for anything the protocol reports.
+Only the tuning seeds 0-1 and the development seeds 100-119 of the protocol's pilot may be
+generated; the reported seeds 2-21 are refused before the tuning freeze, and so is every other
+seed.
 """
 
 from __future__ import annotations
@@ -46,7 +46,11 @@ from rta.world.generator import (
     generate,
 )
 
-FIRST_DEVELOPMENT_SEED = 100
+# The development seeds of the protocol's pilot ("Pilot on development worlds"), as in
+# rta.detect.run.DEVELOPMENT_SEEDS, which this module does not import (the world never depends on
+# the detector).
+DEVELOPMENT_SEEDS = tuple(range(100, 120))
+STRESS_SEEDS = (*TUNING_SEEDS, *DEVELOPMENT_SEEDS)
 
 
 class StressVariant(BaseModel):
@@ -100,11 +104,11 @@ STRESS_V1 = StressVariant(
 
 
 def check_stress_seed(seed: int) -> None:
-    """Refuse every seed but the tuning seeds and the development seeds (100 and up)."""
+    """Refuse every seed but the tuning seeds 0-1 and the development seeds 100-119."""
     check_seed(seed)
-    if seed not in TUNING_SEEDS and seed < FIRST_DEVELOPMENT_SEED:
+    if seed not in STRESS_SEEDS:
         raise ValueError(
-            f"seed {seed} is neither a tuning seed (0-1) nor a development seed (100 and up); "
+            f"seed {seed} is neither a tuning seed (0-1) nor a development seed (100-119); "
             "stress variants are generated on those only"
         )
 

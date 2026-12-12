@@ -826,15 +826,19 @@ direction.
   confirmatory design: the primary test, the arms, the cutoffs and the reported worlds 2-21 are
   untouched, no reported world was generated, and its numbers are descriptive. The variant and its
   sweep were fixed before any stress world was generated; the split of wave 2 by ring and crew
-  campaigns was added to the report after the first sweep, as a description. Rules agents on FakeMeko, τ fitted per
+  campaigns was added to the report after the first sweep, as a description. During development
+  one smoke check counted the attack phone calls of one stress world over all waves (8, of which 4
+  withheld), and the first tests asserted on wave-3 campaigns' caller numbers without printing
+  them; no wave-3 outcome was computed or looked at. Rules agents on FakeMeko, τ fitted per
   variant on its tuning worlds 0-1 (72 for both arms in every variant), development seeds 100-119,
   waves 1-2 only (wave 3 withheld as in the evaluation harness): the named variant `stress-v1`
   (reuse 0.25, 58% of attack calls withheld and 10% spoofed, 2.8% of genuine calls withheld) gave
   wave 2 caught early 46 → 76 of 120 (main world 80 → 102), d_s positive in 17 worlds and negative
-  in none, sign-flip p = 0.000015, pooled benign false positives 3.5% → 3.7% (guard passes; world
-  103 over the margin); wave 1 41 → 43 of 100. Across reuse rates 0.5 to 0 and up to every attack
-  call hidden, arm C stayed ahead in 15-18 worlds and behind in none, but most of its lead comes
-  from the ring, whose link to wave 1 the generator guarantees, and none from the crews' campaigns
-  that reuse nothing. No setting of the main design was chosen because of the main world's numbers
+  in none, sign-flip p = 0.000015, pooled benign false positives 3.5% → 3.7% (94 → 99 of 2,680;
+  guard passes; world 103 over the margin); wave 1 41 → 43 of 100. Across reuse rates 0.5 to 0
+  and up to every attack call hidden, arm C stayed ahead in 15-18 worlds and behind in none. Most
+  of its extra catches are campaigns of the ring, whose link to wave 1 the generator guarantees,
+  and none are crew campaigns that reuse nothing; the split is observed and does not separate
+  exact from behaviour recall. No setting of the main design was chosen because of the main world's numbers
   or these, and nothing was changed because of them. The "Development worlds" bullet above
   now names `rta stress`.

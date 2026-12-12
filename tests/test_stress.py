@@ -1,4 +1,7 @@
-"""Stress variants of the world (rta.world.stress) and their arms pilot (rta.detect.stress)."""
+"""Stress variants of the world (rta.world.stress) and their arms pilot (rta.detect.stress).
+
+Wave 3 is withheld before the tuning freeze, so the checks on attack calls and campaigns read the
+shown waves 1-2 only (``shown_world``), never a wave-3 campaign's events."""
 
 from __future__ import annotations
 
@@ -40,9 +43,11 @@ def _files(w: WorldData) -> dict[str, bytes]:
 
 
 def _calls(w: WorldData) -> list[tuple[dict, dict]]:
+    """The phone calls of the shown waves: wave-3 attack events and wave-3 victims are left out."""
+    shown = shown_world(w)
     return [
         (e, label)
-        for e, label in zip(w.events, w.labels, strict=True)
+        for e, label in zip(shown.events, shown.labels, strict=True)
         if e["event_type"] == "support_contact" and e["payload"]["medium"] == "phone"
     ]
 
@@ -87,7 +92,7 @@ def test_withheld_attack_calls_carry_no_number(seed: int) -> None:
     attack = [e for e, label in _calls(w) if label["is_attack"]]
     assert attack
     assert all(e["payload"]["caller_number_hash"] is None for e in attack)
-    for campaign in w.campaigns:
+    for campaign in shown_world(w).campaigns:
         assert campaign["indicators"]["caller_numbers"] == []
         assert campaign["reused_indicators"]["caller_numbers"] == []
     # Genuine calls keep their numbers when only attack calls are withheld.
@@ -98,7 +103,7 @@ def test_withheld_attack_calls_carry_no_number(seed: int) -> None:
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_spoofed_attack_calls_show_the_victims_registered_number(seed: int) -> None:
-    w = stress(seed, _variant(attack_victim_number_share=1.0))
+    w = shown_world(stress(seed, _variant(attack_victim_number_share=1.0)))
     registered = {a["account_id"]: a["registered_phone_hash"] for a in w.accounts}
     shown = 0
     for e, label in zip(w.events, w.labels, strict=True):
@@ -114,10 +119,10 @@ def test_spoofed_attack_calls_show_the_victims_registered_number(seed: int) -> N
 
 @pytest.mark.parametrize("seed", SEEDS)
 def test_campaign_caller_numbers_are_the_numbers_the_bank_heard(seed: int) -> None:
-    w = stress(seed)
+    w = shown_world(stress(seed))
     events = {e["event_id"]: e for e in w.events}
     earlier: set[str] = set()
-    for wave in (1, 2, 3):
+    for wave in (1, 2):
         in_wave = [c for c in w.campaigns if c["wave"] == wave]
         for c in in_wave:
             heard = {
@@ -181,7 +186,7 @@ def test_reported_seeds_are_refused(seed: int) -> None:
         generate_stress(seed)
 
 
-@pytest.mark.parametrize("seed", [22, 50, 99])
+@pytest.mark.parametrize("seed", [22, 50, 99, 120, 160])
 def test_only_tuning_and_development_seeds_are_generated(seed: int) -> None:
     with pytest.raises(ValueError, match="neither a tuning seed"):
         generate_stress(seed)
@@ -218,6 +223,13 @@ def test_shown_world_drops_wave_3_and_keeps_the_cohort() -> None:
     assert len([a for a in shown.accounts if a["account_id"] not in shown_victims]) == len(
         [a for a in w.accounts if a["account_id"] not in victims]
     )
+
+
+def test_shown_world_drops_the_attack_events_of_other_waves() -> None:
+    shown = shown_world(stress(100), frozenset({2}))
+    assert {c["wave"] for c in shown.campaigns} == {2}
+    assert all(label["wave"] == 2 for label in shown.labels if label["is_attack"])
+    assert any(label["is_attack"] for label in shown.labels)
 
 
 def test_the_stress_pilot_reports_no_wave_3(

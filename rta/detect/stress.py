@@ -5,7 +5,7 @@ stress variants of ``rta.world.stress``. For each variant, each arm's cutoff τ 
 variant's tuning worlds 0-1 (pooled benign cohort, 5%), then both arms replay the variant's
 development worlds 100-119 at their own τ, and the comparison has the shape of the protocol's
 primary endpoint (``rta.detect.pilot.compare``). The oracle of the world check (rules plus exact
-knowledge of confirmed wave-1 infrastructure) is run on the same worlds as a reference.
+knowledge of confirmed wave-1 infrastructure) is run on the same shown worlds as a reference.
 
 Rules agents and FakeMeko only, built here without settings, so no run spends Meko quota or calls
 a model. Wave 3 is withheld, as in the evaluation harness (PR #29): every world is scored on a
@@ -77,17 +77,19 @@ def sweep_variants() -> list[StressVariant]:
 
 
 def shown_world(world: WorldData, waves: frozenset[int] = SHOWN_WAVES) -> WorldData:
-    """A copy of ``world`` without the campaigns of the other waves, so that scoring it computes no
-    withheld outcome. A customer who is a victim only in a dropped campaign is dropped too, with
-    their events, so the benign cohort stays the same as in the whole world. The same rule as the
-    evaluation harness's ``shown_world`` (PR #29)."""
+    """A copy of ``world`` without the campaigns of the other waves and without their attack
+    events, so that scoring it computes no withheld outcome. A customer who is a victim only in a
+    dropped campaign is dropped too, with all their events, so the benign cohort and every benign
+    customer's events stay the same as in the whole world. The same rule as the evaluation
+    harness's ``shown_world`` (PR #29)."""
     kept = [c for c in world.campaigns if c["wave"] in waves]
     dropped = {c["victim_account_id"] for c in world.campaigns} - {c["victim_account_id"] for c in kept}
     shown_events = {i for c in kept for i in c["event_ids"]}
     pairs = [
         (e, label)
         for e, label in zip(world.events, world.labels, strict=True)
-        if e["account_id"] not in dropped or e["event_id"] in shown_events
+        if (e["account_id"] not in dropped and not (label["is_attack"] and label["wave"] not in waves))
+        or e["event_id"] in shown_events
     ]
     return WorldData(
         seed=world.seed,
@@ -139,7 +141,7 @@ async def run_variant(
 ) -> dict[str, Any]:
     """Fit both arms on the variant's tuning worlds and compare them on its development worlds,
     waves 1 and 2 only."""
-    if any(seed not in DEVELOPMENT_SEEDS for seed in seeds):
+    if not seeds or any(seed not in DEVELOPMENT_SEEDS for seed in seeds):
         raise ValueError("the stress pilot runs the development seeds 100-119 only")
     tuning = {seed: generate_stress(seed, variant) for seed in TUNING_SEEDS}
     worlds = {seed: generate_stress(seed, variant) for seed in seeds}
@@ -165,6 +167,9 @@ async def run_variant(
         (wa["caught_before_by_wave"].get("1", 0), wc["caught_before_by_wave"].get("1", 0))
         for wa, wc in zip(arms[BASELINE]["worlds"], arms[TREATMENT]["worlds"], strict=True)
     ]
+    # On the shown world, so no wave-3 outcome is computed. Its threshold is calibrated on the days
+    # before wave 2 without the customers who are victims only in wave 3, so its calibration cohort
+    # is smaller than in `rta world oracle` (docs/stress-worlds.md, "How it is measured").
     oracle = [oracle_check(shown_world(world), budget) for world in worlds.values()]
     report.update(
         variant=variant.model_dump(),

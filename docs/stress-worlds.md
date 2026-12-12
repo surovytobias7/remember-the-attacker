@@ -34,6 +34,10 @@ generator has no new code path, so `generate(seed)` and its golden hashes stay a
 | Genuine phone calls with no number | 0 | 2.8% | Vendor share of all inbound calls that were withheld (S18) |
 
 These values and the sweep below were fixed in the code before any stress world was generated.
+During development, before the wave-3 rule was applied to the tests, one smoke check counted the
+attack phone calls of stress-v1's seed 100 over all three waves (8, of which 4 withheld), and the
+first version of the tests asserted on wave-3 campaigns' caller numbers without printing them. No
+wave-3 outcome was computed or looked at, and nothing was set because of either.
 The split of wave 2 by ring and crew campaigns ("Where memory's catches come from") was added to
 the report after the first run of the sweep, to explain its numbers; no parameter changed.
 
@@ -49,9 +53,12 @@ Details:
   every (intent, security-question result) of a withheld attack call also occurs in a withheld
   genuine call, pooled over seeds 100-119.
 - **A spoofed call shows the number registered at that moment**, so it looks like the customer's
-  own call: the rules' "support call from an unregistered number" signal does not fire on it.
-  A withheld call still differs from the registered number, so that signal fires on it, for
-  attackers and genuine customers alike.
+  own call. The rules' "support call from an unregistered number" signal (`unregistered_caller`)
+  is raised only on phone calls about a sensitive intent (`mfa_reset`, `phone_change`,
+  `email_change`), and every attack call has one of these intents. The signal does not fire on a
+  spoofed call. A withheld call about a sensitive intent still differs from the registered number,
+  so the signal fires on it, for attackers and genuine customers alike. A withheld call about
+  another intent (a card issue, a general question) raises no signal, as before.
 - **The ground truth follows.** A campaign's recorded caller numbers (`indicators`,
   `reused_indicators` in `campaigns.json`) are recomputed from the calls as the bank heard them.
   A spoofed call records the victim's own number, which is what the bank heard; the oracle then
@@ -60,8 +67,8 @@ Details:
 - **The manifest names the variant** (`manifest.json` key `variant`), and its file hashes follow
   the hidden callers. With zero shares and reuse 0.5 a variant gives exactly the main world's files
   (a test checks this for seeds 0, 100 and 101).
-- **Seeds.** Only the tuning seeds 0-1 and the development seeds 100 and up can be generated. The
-  reported seeds 2-21 are refused, as by the main generator.
+- **Seeds.** Only the tuning seeds 0-1 and the development seeds 100-119 can be generated. The
+  reported seeds 2-21 are refused, as by the main generator, and so is every other seed.
 
 ### What the variants leave out
 
@@ -93,15 +100,19 @@ and the pilot entry under "Changes"):
    way, as a description.
 4. As a reference, the oracle of the world check (`rta world oracle`: the oracle's rules plus exact
    knowledge of the confirmed wave-1 indicators, with its threshold calibrated in each world on the
-   days before wave 2) runs on the same worlds. Its calibration differs from the arms' τ, so its
-   numbers compare with each other, not with the arms'.
+   days before wave 2) runs on the same shown worlds (below). Its calibration differs from the
+   arms' τ, so its numbers compare with each other, not with the arms'. On a shown world, the
+   calibration leaves out the customers who are victims only in wave 3, so its cohort is smaller
+   than in `rta world oracle`. The first review of this PR checked that the full cohort gives the
+   same thresholds in all twelve variants.
 
 No live Meko, no model agent and no paid call is used: the gateways are built on FakeMeko directly,
 without settings.
 
-**Wave 3 is withheld.** Every world is scored on a copy without its wave-3 campaigns and the
-customers who are victims only there (`shown_world`, the rule of the evaluation harness in PR #29),
-so no wave-3 count is computed, printed or written. The replays read the whole world, as every
+**Wave 3 is withheld.** Every world is scored on a copy without its wave-3 campaigns, their attack
+events and the customers who are victims only there (`shown_world`, the rule of the evaluation
+harness in PR #29), so no wave-3 count is computed, printed or written. The tests read attack calls
+and campaigns through the same copy. The replays read the whole world, as every
 replay does; the fit of τ reads no campaign outcome. A test checks that the report holds no wave-3
 campaign or count.
 
@@ -120,7 +131,7 @@ variant. Generator `world-v1.1` with each variant's overlay.
 | Worlds with d_s > 0 / = 0 / < 0 | 17 / 3 / 0 | 17 / 3 / 0 |
 | Exact two-sided sign-flip p over 20 worlds | 0.000015 | 0.000015 |
 | Campaign cells: both / only C / only A / neither | 80 / 22 / 0 / 18 | 46 / 30 / 0 / 44 |
-| Pooled benign false positives, A / C | 3.5% / 3.7% (94 and 99 of 2,680) | 3.5% / 3.7% (94 and 99 of 2,680) |
+| Pooled benign false positives, A / C | 3.5% / 3.7% (93 and 98 of 2,680) | 3.5% / 3.7% (94 and 99 of 2,680) |
 | False-alarm guard (C at most 1 point above A) | passes; world 103 over the margin | passes; world 103 over the margin |
 | Worlds over 5%, A / C | 1 / 2 | 2 / 3 |
 | Oracle reference, wave 2: rules → oracle | 50 → 102 | 48 → 94 |
@@ -137,9 +148,11 @@ stress-v1 per world, d_s = k_s(C) − k_s(A) for seeds 100-119:
 
 "Hidden" is the share of attack calls without the attacker's number: 0 (every call shown), 0.68
 (stress-v1: 58% withheld, 10% spoofed) or 1.00 (90% withheld, 10% spoofed). Genuine calls are
-withheld at 2.8% whenever attack calls are hidden. Every variant fitted τ = 72 for both arms, and
-every variant has pooled benign false positives of 3.5% (A) and 3.7% (C), so the false-alarm
-guard passes in all twelve, with world 103 over the margin in each.
+withheld at 2.8% whenever attack calls are hidden. Every variant fitted τ = 72 for both arms. The
+pooled benign false positives, of 2,680 cohort customers, are 93 (A) and 98 (C) with every call
+shown, 94 and 99 with stress-v1's hidden callers and 94 and 100 with every attack call hidden, at
+every reuse rate: 3.5% and 3.7% when rounded. The false-alarm guard passes in all twelve, with
+world 103 over the margin in each.
 
 | Variant | Reuse | Hidden | Wave 1, A → C | Wave 2, A → C | Lift (points) | d_s > 0 / < 0 | Sign-flip p | Oracle wave 2 |
 |---|---|---|---|---|---|---|---|---|
@@ -178,8 +191,8 @@ campaigns that reuse none.
 
 1. **Memory still helps in every variant, and its lead does not shrink.** Arm C catches more
    wave-2 campaigns early than arm A in 15 to 18 of the 20 worlds and fewer in none, with p ≤
-   0.000061 everywhere and the same benign false-positive rates. In stress-v1 the gap is 30
-   campaigns (46 → 76), against 22 in the main world.
+   0.000061 everywhere and 5 or 6 more flagged genuine customers than arm A (of 2,680). In stress-v1
+   the gap is 30 campaigns (46 → 76), against 22 in the main world.
 2. **The harder world costs both arms, and arm A more.** Fewer campaigns are caught by either arm
    as reuse falls and callers hide: arm C falls from 102 to 76 in stress-v1 and to 54 at reuse 0,
    arm A from 80 to 46 and to 22. Arm A loses more because the rules have no memory, but they do
@@ -189,23 +202,27 @@ campaigns that reuse none.
    arms, and the gap was smaller than the reuse alone would suggest.
 3. **Hidden callers hurt the rules most, and mostly in wave 1.** Hiding 68% of attack calls costs
    both arms 8 wave-1 catches (49 → 41 and 51 → 43) and arm A 12 wave-2 catches at reuse 0.5
-   (80 → 68). A spoofed call removes the "unregistered number" signal, and a withheld one removes
-   the crew's caller join. Memory's lead on wave 1 stays at 2 campaigns, which is not
+   (80 → 68). A spoofed call removes the "unregistered number" signal (every attack call is about a
+   sensitive intent), and a withheld one removes the crew's caller join. Memory's lead on wave 1 stays at 2 campaigns, which is not
    distinguishable from zero (p = 0.5 in every variant).
-4. **Most of memory's lead comes from the ring, whose link to wave 1 is built in.** In the main
-   world 17 of the 22 extra catches are ring campaigns; in stress-v1 24 of 30; at reuse 0 all 32.
-   The generator links every wave-2 ring campaign to wave 1 through mule M1 or phone FP-X (see
-   "Details"), so these catches do not depend on the reuse rate. Among the crews' campaigns, memory
-   gains only where an indicator is reused (+5 in the main world, +6 in stress-v1) and nothing on
-   the crews' fresh campaigns (0 → 0, or 1 → 1, in every variant): in the rules shape, behaviour
-   recall alone adds no early catch.
+4. **Most of the extra catches are ring campaigns.** In the main world 17 of the 22 extra catches
+   are ring campaigns; in stress-v1 24 of 30; at reuse 0 all 32. The generator links every wave-2
+   ring campaign to wave 1 through mule M1 or phone FP-X (see "Details") at every reuse rate, but
+   the reuse rate still changes the ring's campaigns: a member that pays M1 reuses FP-X only with
+   the reuse rate, and other draws change the timing and steps of many of them. So arm A's ring
+   catches fall too (40 → 21 from reuse 0.5 to 0, every call shown), while arm C's stay between 53
+   and 57. Among the crews' campaigns, arm C gains only on those that reuse an indicator (+5 in the
+   main world, +6 in stress-v1). On the crews' fresh campaigns it gains nothing in any variant
+   (0 → 0, or 1 → 1). This split is an observed breakdown. It does not separate what exact recall
+   and behaviour recall each contribute.
 
-So the claim "memory helps" survives a lower reuse rate and hidden callers in this world, but its
-size and its p-value rest on one structural assumption that this stress test does not vary: an
-organised ring that keeps one mule or one phone across its victims. The FCA's finding that mule
-accounts "had been used multiple times" (research note, row W5) supports that in kind, with no
-rate. A world in which the ring also breaks its link with some probability would show how much of
-the lead is left; the crew rows above suggest little, in the rules shape.
+So the claim "memory helps" survives a lower reuse rate and hidden callers in this world. Its size
+and its p-value come mostly from the ring's campaigns, whose link to wave 1 this stress test does
+not vary: an organised ring that keeps one mule or one phone across its victims. The FCA's finding
+that mule accounts "had been used multiple times" (research note, row W5) supports that in kind,
+with no rate. A world in which the ring also breaks its link with some probability would show how
+much of the lead is left. The crew rows above, where arm C gains nothing without a reused
+indicator, suggest that the lead would shrink, but they do not measure it.
 
 ## Limits
 
@@ -218,9 +235,9 @@ the lead is left; the crew rows above suggest little, in the rules shape.
   the bank nor foreign destinations.
 - Memory cannot add false positives here the way it could in a real bank: no genuine customer
   ever touches a remembered mule, device or caller number (see [`docs/world.md`](world.md), oracle
-  check), so arm C's 5 extra flagged genuine customers come from other routes. The identical
-  rates across variants show only that the hidden callers changed neither arm's count of flagged
-  genuine customers at τ = 72.
+  check), so arm C's 5 or 6 extra flagged genuine customers come from other routes. The hidden
+  callers add one flagged genuine customer to arm A and one or two to arm C, through the withheld
+  genuine calls.
 - The oracle's threshold is calibrated in each world on the days before wave 2 (`rta world
   oracle`), not fitted on the tuning worlds, so its numbers compare only with each other.
 
