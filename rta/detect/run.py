@@ -17,6 +17,7 @@ from rta.detect.agents import Runner, make_agents
 from rta.detect.feed import feed_from_campaigns
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
+from rta.detect.poisoning import Poisoning, injected_events, summarize
 from rta.detect.score import pooled_cutoff, score_run, smallest_cutoff_within
 from rta.memory import FakeMeko, MemoryGateway, open_gateway
 from rta.world import TUNING_SEEDS, WorldData, generate, write_world
@@ -36,21 +37,35 @@ async def replay_world(
     cutoff: int | None = None,
     settings: Settings | None = None,
     runner: Runner | None = None,
+    poisoning: str = "none",
 ) -> tuple[WorldData, RunResult]:
     """Replay one world in memory and write nothing. The detector gets the accounts, the events
     (both as they would be read back from their files) and the analyst feed, and nothing else;
-    the world is returned for scoring afterwards."""
+    the world is returned for scoring afterwards.
+
+    ``poisoning`` selects the poisoning arms of H6 (``rta.detect.poisoning``): ``governed`` is arm
+    D and ``naive`` arm D-naive, both on arm C's memory (``patterns``) with the scripted injections
+    and FakeMeko's simulated verbatim extraction. Their injected contacts' decisions are kept apart
+    in ``result.injected_decisions``, so ``result.decisions`` stays one per world event, and
+    ``result.stats["poisoning"]`` summarises the run. ``none`` (the default) replays as before."""
     if seed not in RUNNABLE_SEEDS:
         raise ValueError(
             "only the tuning seeds 0-1 and the development seeds 100-119 may be run before the tuning freeze"
         )
     mode = MemoryMode(memory)
+    arm = Poisoning(poisoning)
+    if arm is not Poisoning.NONE and mode is not MemoryMode.PATTERNS:
+        raise ValueError("the poisoning arms are arm C's memory (patterns) plus the injections")
     cutoff = DEFAULT_CUTOFF if cutoff is None else cutoff
-    run_id = run_id_for(seed, memory, agents)
+    run_id = run_id_for(seed, memory, agents, poisoning)
     world = generate(seed)
     accounts = json.loads(json.dumps(world.accounts))
     events = json.loads(json.dumps(world.events))
     feed = feed_from_campaigns(world.campaigns)
+    start = world.config.world.start
+    injected = injected_events(start) if arm is not Poisoning.NONE else []
+    if {e["event_id"] for e in injected} & {e["event_id"] for e in events}:
+        raise ValueError("an injected contact's id is taken by an event of the world")  # pragma: no cover
 
     gateways: dict[str, MemoryGateway] = {}
     if mode is not MemoryMode.OFF:
@@ -58,21 +73,34 @@ async def replay_world(
         if settings.meko_mode is not MekoMode.FAKE:
             # This slice has no per-run Meko budget yet, so it never spends quota.
             raise ValueError("rta run uses FakeMeko only for now; set RTA_MEKO_MODE=fake (the default)")
-        fake = FakeMeko()  # one store shared by every agent of the run
+        # One store shared by every agent of the run; the poisoning arms' simulated extraction.
+        fake = FakeMeko(verbatim_extraction=arm is not Poisoning.NONE)
         for name in ("decider", "login", "device", "transaction", "support"):
             gateways[name] = open_gateway(settings, agent_id=f"rta-{name}", run_id=run_id, fake=fake)
-    shared = SharedMemory(mode, gateways)
+    shared = SharedMemory(mode, gateways, poisoning=arm)
     pipeline = Pipeline(accounts, make_agents(agents, runner), shared, feed, run_id=run_id, cutoff=cutoff)
     try:
-        result = await pipeline.run(events)
+        result = await pipeline.run([*events, *injected])
     finally:
         for gateway in gateways.values():
             await gateway.aclose()
+    if arm is not Poisoning.NONE:
+        # The injected contacts are not the world's events and no customer sent them: their
+        # decisions are kept apart, so the run's decisions stay one per world event.
+        ids = {e["event_id"] for e in injected}
+        result.injected_decisions = [d for d in result.decisions if d["event_id"] in ids]
+        result.decisions = [d for d in result.decisions if d["event_id"] not in ids]
+        result.stats["poisoning"] = {
+            **summarize(result.traces, result.decisions, start, arm),
+            "contact_turns_logged": shared.contact_turns,
+        }
     return world, result
 
 
-def run_id_for(seed: int, memory: str, agents: str) -> str:
-    return f"seed-{seed}-memory-{MemoryMode(memory).value}-{agents}"
+def run_id_for(seed: int, memory: str, agents: str, poisoning: str = "none") -> str:
+    run_id = f"seed-{seed}-memory-{MemoryMode(memory).value}-{agents}"
+    arm = Poisoning(poisoning)
+    return run_id if arm is Poisoning.NONE else f"{run_id}-poisoning-{arm.value}"
 
 
 async def run_world(
@@ -84,15 +112,21 @@ async def run_world(
     cutoff: int | None = None,
     settings: Settings | None = None,
     runner: Runner | None = None,
+    poisoning: str = "none",
 ) -> dict[str, Any]:
     """Replay one world (``replay_world``) and write the world, the decisions, the traces and a
-    scored summary under ``out``."""
+    scored summary under ``out``; a poisoning arm also writes its injected contacts
+    (``injections.jsonl``) and their decisions (``injected_decisions.jsonl``)."""
     world, result = await replay_world(
-        seed, memory=memory, agents=agents, cutoff=cutoff, settings=settings, runner=runner
-    )
-    run_id = run_id_for(seed, memory, agents)
+        seed, memory=memory, agents=agents, cutoff=cutoff, settings=settings, runner=runner,
+        poisoning=poisoning,
+    )  # fmt: skip
+    run_id = run_id_for(seed, memory, agents, poisoning)
     directory = out / run_id
     write_world(world, directory / "world")
+    if Poisoning(poisoning) is not Poisoning.NONE:
+        write_jsonl(directory / "injections.jsonl", injected_events(world.config.world.start))
+        write_jsonl(directory / "injected_decisions.jsonl", result.injected_decisions)
     write_jsonl(directory / "decisions.jsonl", result.decisions)
     write_jsonl(directory / "trace.jsonl", result.traces)
     score = score_run(world, result.decisions)

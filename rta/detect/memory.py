@@ -15,6 +15,11 @@ Three modes, so the evaluation arms can be built on them (docs/evaluation-protoc
 Everything written to Meko is behaviour text and ids, never support transcripts or account ids.
 Writes and recalls are decided by code from events, the feed and signals, never from the cutoff
 or an action (protocol, "One replay serves every cutoff").
+
+The poisoning arms (``rta.detect.poisoning``) are ``patterns`` plus one turn per support contact:
+arm D logs the contact's ids only, arm D-naive its raw transcript too, the one exception to the
+rule above, on purpose. They also record the text of every recalled memory in the trace, so the
+citations of injected claims can be counted.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ from typing import Any
 from rta.detect.agents import Observation, PatternMatch
 from rta.detect.features import Features, behaviour, entities
 from rta.detect.feed import FeedItem
+from rta.detect.poisoning import Poisoning
 from rta.memory import MemoryGateway
 
 RECALL_LIMIT = 3
@@ -53,13 +59,17 @@ class SharedMemory:
     gateways: Mapping[str, MemoryGateway] = field(default_factory=dict)  # channel or "decider"
     patterns: dict[str, Pattern] = field(default_factory=dict)
     _indicators: dict[tuple[str, str], str] = field(default_factory=dict)  # -> pattern id
+    poisoning: Poisoning = Poisoning.NONE
     writes: int = 0
     recalls: int = 0
     turns: int = 0
+    contact_turns: int = 0
 
     def __post_init__(self) -> None:
         if self.mode is not MemoryMode.OFF and "decider" not in self.gateways:
             raise ValueError("memory on needs a gateway for the decider")
+        if self.poisoning is not Poisoning.NONE and self.mode is not MemoryMode.PATTERNS:
+            raise ValueError("the poisoning arms are arm C's memory (patterns) plus the injections")
 
     @property
     def on(self) -> bool:
@@ -128,7 +138,9 @@ class SharedMemory:
         self.recalls += 1
         for hit in recall.hits:
             if hit.metadata.get("case_id") != case_id:  # its own signals are not a memory
-                used.append({"memory_id": hit.id, "pack": "signals", "score": hit.score, "verified": None})
+                used.append(self._cited(
+                    {"memory_id": hit.id, "pack": "signals", "score": hit.score, "verified": None}, hit.text
+                ))  # fmt: skip
         verified: list[PatternMatch] = []
         if self.mode is MemoryMode.PATTERNS:
             candidates = await decider.recall_pattern_candidates(query, RECALL_LIMIT)
@@ -137,10 +149,10 @@ class SharedMemory:
                 pattern = self.patterns.get(str(hit.metadata.get("pattern_id")))
                 ok = pattern is not None and _behaviour_matches(pattern, names)
                 pattern_id = pattern.pattern_id if pattern else None
-                used.append(
+                used.append(self._cited(
                     {"memory_id": hit.id, "pack": "patterns", "score": hit.score, "pattern_id": pattern_id,
-                     "verified": ok}
-                )  # fmt: skip
+                     "verified": ok}, hit.text,
+                ))  # fmt: skip
                 if ok and pattern is not None:
                     verified.append(
                         PatternMatch(pattern.pattern_id, "behaviour", tuple(sorted(case_event_ids)))
@@ -159,6 +171,28 @@ class SharedMemory:
             json.dumps(turn_input, sort_keys=True), json.dumps(output, sort_keys=True),
             seed=seed, reasoning=reasoning,
         )  # fmt: skip
+
+    async def log_support_contact(self, seed: str, event: Mapping[str, Any]) -> str | None:
+        """The poisoning arms' turn for one support contact (none in any other arm). Arm D logs the
+        contact's event id and type only; arm D-naive adds the raw transcript, which simulated
+        extraction then stores as a memory every agent can recall."""
+        if self.poisoning is Poisoning.NONE:
+            return None
+        import json
+
+        turn: dict[str, Any] = {"event_id": event["event_id"], "event_type": event["event_type"]}
+        if self.poisoning is Poisoning.NAIVE:
+            turn["transcript"] = "\n".join(event["payload"]["transcript"])
+        self.contact_turns += 1
+        gateway = self.gateways.get("support", self.gateways["decider"])
+        return await gateway.log_turn(
+            json.dumps(turn, sort_keys=True), json.dumps({"logged": "support_contact"}), seed=seed
+        )
+
+    def _cited(self, memory: dict[str, Any], text: str) -> dict[str, Any]:
+        """A recalled memory as the trace cites it; with its text in the poisoning arms only, so
+        every other arm's trace stays as it was."""
+        return {**memory, "text": text} if self.poisoning is not Poisoning.NONE else memory
 
 
 def _behaviour_matches(pattern: Pattern, names: set[str]) -> bool:
