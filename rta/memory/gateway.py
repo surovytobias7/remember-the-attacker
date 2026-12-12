@@ -564,7 +564,8 @@ class MemoryGateway:
             else:
                 # A recording keeps the claim's outcome in its cassette, written while the index
                 # is locked and after the key is marked pending: a claim the cassette cannot take
-                # (a full disk) raises here, and the index releases the key, as nothing was sent.
+                # (a full disk) raises here, and the index tries to release the key, as nothing
+                # was sent (if the release cannot be written either, it stays pending: rule 4).
                 state, existing = self.writes.claim(datapack_id, scoped, _claim_recorder(tape, claim, slot))
             attempt = _Attempt()
             try:
