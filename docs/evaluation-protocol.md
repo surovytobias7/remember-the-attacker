@@ -963,7 +963,8 @@ direction.
   matches by the old rules and counted an upgraded indicator match from the earlier behaviour
   match; it now follows the rules above. (d) Documentation now names the three metadata fields
   read (case id, event id, pattern id), says that a case's own signal hits are dropped before the
-  trace, and that both searches run on every case update. **Runs after the corrections, in order:**
+  trace, and that both searches run on every case update with at least one signal in the current
+  window. **Runs after the corrections, in order:**
   the earlier runs, including both development pilots, had been seen before them. On seeds 0-1,
   `rta recall`, `rta run --fit` per memory mode and `rta poisoning --seeds tuning` gave exactly
   the numbers above; the seed-0 digests of signals and patterns changed because one decision cites

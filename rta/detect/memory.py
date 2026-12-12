@@ -153,7 +153,8 @@ class SharedMemory:
         """Behaviour-level recall for a case: (memories used, for the trace; verified patterns;
         the strongest verified corroboration by another account's case, if any).
 
-        Called on every case update: one signals search, and in patterns mode one pattern search.
+        Called on every case update; with at least one signal name in the window it makes one signals
+        search, and in patterns mode one pattern search. Without signal names it searches nothing.
         Code decides how much to read: when the case has enough steps over enough channels to be
         corroborated at all, the signals recall asks for ``CORROBORATION_LIMIT`` hits instead of
         ``RECALL_LIMIT``. Three metadata fields are read. A signal hit's case id only drops the

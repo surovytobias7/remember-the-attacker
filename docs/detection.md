@@ -77,9 +77,11 @@ Code is in [`rta/detect/`](../rta/detect/).
    counts only if code verifies it: the pattern id in its metadata names a pattern this run
    learned (an unknown id is rejected), and the case follows that pattern's steps, kept in
    process (below). Every candidate is listed in the trace with its verdict. So with memory on,
-   every case update makes one signals search, and in patterns mode also one pattern search: two
-   Meko searches per case update, not per case. Search scores play no part. Exact indicator
-   matches are checked in process on every event. See "Behaviour-level recall" below.
+   every case update with at least one signal in the current window makes one signals search, and
+   in patterns mode also one pattern search: two Meko searches per such case update, not per case.
+   A case update opened by an exact indicator alone, with no signal in the window, makes no
+   search. Search scores play no part. Exact indicator matches are checked in process on every
+   event. See "Behaviour-level recall" below.
 6. **Decision** (`pipeline.py`). Case score: channels and confirmed patterns combine noisy-OR
    style. Each channel leaves `100 - risk` percent of the remaining doubt, a verified indicator
    match leaves `0.9 ** 8` of it (weight 8, about 2.7 of the strongest signals, which weigh 3)
@@ -238,7 +240,7 @@ channels. The runs, in order, all on the tuning seeds 0-1 unless stated:
 5. The chosen setting (the tables below), the traces of seed 1's corroborated campaign, the test
    suite, `rta run --fit` per memory mode and `rta poisoning --seeds tuning`.
 6. Only then, once, the development worlds as a pilot (below): `rta recall --seeds development`,
-   `rta poisoning` and `rta eval`. Nothing was changed after them.
+   `rta poisoning` and `rta eval`. Nothing was changed because of those results.
 7. Review round 1 found two matching defects (the chain choice and the indicator upgrade above)
    and that the pre-freeze commands wrote wave-3 scores into `summary.json` (protocol, Changes).
    The first development pilot (run 6) had been seen before these fixes. After them, on the tuning
@@ -268,7 +270,7 @@ harness's `WorldRun`, so no wave-3 campaign is scored.
 
 ## Measured on the tuning worlds (rules agents, FakeMeko)
 
-On `world-v1` (the shared look-alike episodes of [`docs/world.md`](world.md)). `rta run --fit`
+On `world-v1.1` (the shared look-alike episodes of [`docs/world.md`](world.md)). `rta run --fit`
 runs both tuning worlds and applies the protocol's operating-point rule to them: the smallest
 cutoff at which at most 5% of the pooled benign cohort (268 customers) is flagged. Each memory
 mode is fitted separately; all three get 72.
@@ -303,8 +305,9 @@ flag and by how the campaign links to wave 1:
   payees too (the shared look-alike episodes), so a join alone is weak.
 - **Signals mode now counts**: seed 1's fresh help-desk takeover follows, step for step, the case
   of a wave-1 help-desk takeover on another account six days earlier, one the analyst never
-  confirmed, recalled from the signals datapack. The corroboration lifts it from 68 to 74 at the new payee. Arm B gets no analyst
-  feed, so this is one agent's memory of another case helping a later one with no confirmation.
+  confirmed, recalled from the signals datapack. The corroboration lifts it from 68 to 74 at the new payee. Arm B receives the
+  analyst feed like every arm but learns no confirmed patterns from it, so this is one agent's
+  memory of another case helping a later one with no confirmation.
 - **Wave 3** is held out of the design (protocol, "Worlds"), so this page reports no wave-3
   numbers per arm and the commands print none: a per-arm count on the tuning worlds is H2's
   contrast in small. Earlier versions of this page reported wave-3 counts and, in a draft, the
@@ -359,8 +362,8 @@ Before this change C caught 102 of 120 at 98 false positives (3.7%), and B equal
   (before: 0) and B 2. So about a quarter of the lift is now behaviour-level, and the blocklist part
   is still most of it: the ring is linked to wave 1 by construction.
 - **B − A:** 3 more wave-2 campaigns early (H3's shape: sum d = 3, p = 0.25, not confirmed), at 8
-  more flagged genuine customers. Arm B has no analyst feed; its catches come from one case's
-  memory corroborating another's.
+  more flagged genuine customers. Arm B receives the analyst feed but learns no confirmed
+  patterns from it; its catches come from one case's memory corroborating another's.
 - **The poisoning arms:** D 0 and D-naive 57 decisions citing an injected claim (19 worlds positive,
   p = 0.000004; [`docs/poisoning.md`](poisoning.md)). Their scores differ from C's on 38 decisions
   ("Known weakness" above), with no action changed.
