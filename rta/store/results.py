@@ -131,7 +131,8 @@ def finish_run(
     Safe against a concurrent writer of the same id: the existing run is locked before it is
     checked, the delete names the world as well, so it can never remove another world's run
     even if one was committed after the check, and the insert does nothing on a conflict, which
-    is then refused."""
+    is then refused: as a run of another world, or as the same run finished concurrently by
+    another writer (whose results stay; this run's are not written)."""
     refused = f"Run '{run_id}' is stored for another world; refusing to replace it."
     try:
         with conn.transaction(), conn.cursor() as cursor:
@@ -151,9 +152,14 @@ def finish_run(
                 (run_id, staging, world_id),
             ).rowcount
             if moved != 1:
-                taken = cursor.execute("SELECT 1 FROM runs WHERE run_id = %s", (run_id,)).fetchone()
-                if taken is not None:  # committed by another writer after the check
+                taken = cursor.execute("SELECT world_id FROM runs WHERE run_id = %s", (run_id,)).fetchone()
+                if taken is not None and taken[0] != world_id:  # committed by another writer after the check
                     raise StoreError(refused)
+                if taken is not None:
+                    raise StoreError(
+                        f"Run '{run_id}' was finished concurrently by another writer for the same world;"
+                        " its results stay and this run's were not written."
+                    )
                 raise StoreError(f"The staged run of '{run_id}' is missing; nothing was replaced.")
             cursor.execute("UPDATE pattern_registry SET run_id = %s WHERE run_id = %s", (run_id, staging))
             with cursor.copy(

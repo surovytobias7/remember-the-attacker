@@ -384,3 +384,39 @@ def test_a_run_of_another_world_committed_during_the_finish_is_never_deleted(
     assert stored[1] is not None
     # A's staged run was rolled back with the transaction, not lost: it can still be abandoned.
     assert conn.execute("SELECT count(*) FROM runs WHERE run_id = %s", (staging,)).fetchone()[0] == 1
+
+
+def test_a_run_of_the_same_world_finished_concurrently_is_reported_as_such(
+    settings: Settings, conn, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    # A and B finish the same run of the same world; B commits right after A's delete, so A's
+    # insert meets B's run. B's run stays and A is told it lost the race, not "another world".
+    world_id = _load(conn, tmp_path, [account("C1")], [event("ev-1", 0, "C1", "login", "login")])
+    run_id = f"r-{secrets.token_hex(4)}"
+    staging = begin_run(conn, run_id, world_id, arm="off", meko_mode="none", config={})
+    real_execute = psycopg.Cursor.execute
+    raced: list[bool] = []
+
+    with session(settings) as other:
+
+        def execute(cursor, query, *args, **kwargs):
+            result = real_execute(cursor, query, *args, **kwargs)
+            if cursor.connection is conn and not raced and str(query).startswith("DELETE FROM runs"):
+                raced.append(True)  # B commits between A's delete and A's insert
+                real_execute(
+                    other.cursor(),
+                    "INSERT INTO runs (run_id, world_id, arm, meko_mode, finished_at)"
+                    " VALUES (%s, %s, 'off', 'none', now())",
+                    (run_id, world_id),
+                )
+            return result
+
+        monkeypatch.setattr(psycopg.Cursor, "execute", execute)
+        with pytest.raises(StoreError, match="finished concurrently by another writer") as raised:
+            finish_run(conn, staging, run_id, world_id, [], [])
+        monkeypatch.undo()
+    assert raced
+    assert "another world" not in str(raised.value)
+    stored = conn.execute("SELECT world_id, finished_at FROM runs WHERE run_id = %s", (run_id,)).fetchone()
+    assert stored[0] == world_id  # B's finished run survives
+    assert stored[1] is not None
