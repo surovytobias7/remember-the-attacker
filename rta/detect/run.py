@@ -1,4 +1,4 @@
-"""Run the pipeline on one generated tuning world and write its outputs.
+"""Run the pipeline on one generated tuning or development world and write its outputs.
 
 The detector reads ``accounts.jsonl`` and ``events.jsonl`` from disk, the analyst feed from the
 confirmed campaigns (``rta.detect.feed``), and nothing else. Scoring against the labels happens
@@ -22,6 +22,11 @@ from rta.replay import read_events
 from rta.world import TUNING_SEEDS, generate, write_world
 from rta.world.generator import dumps_json
 
+# The development worlds of the protocol's pilot ("Pilot on development worlds"). Seeds 2-21 are
+# the reported worlds and must not be generated before the tuning freeze, so no run accepts them.
+DEVELOPMENT_SEEDS = tuple(range(100, 120))
+RUNNABLE_SEEDS = (*TUNING_SEEDS, *DEVELOPMENT_SEEDS)
+
 
 async def run_world(
     seed: int,
@@ -33,8 +38,10 @@ async def run_world(
     settings: Settings | None = None,
     runner: Runner | None = None,
 ) -> dict[str, Any]:
-    if seed not in TUNING_SEEDS:
-        raise ValueError("only the tuning seeds 0 and 1 may be run before the tuning freeze")
+    if seed not in RUNNABLE_SEEDS:
+        raise ValueError(
+            "only the tuning seeds 0-1 and the development seeds 100-119 may be run before the tuning freeze"
+        )
     mode = MemoryMode(memory)
     cutoff = DEFAULT_CUTOFF if cutoff is None else cutoff
     run_id = f"seed-{seed}-memory-{mode.value}-{agents}"

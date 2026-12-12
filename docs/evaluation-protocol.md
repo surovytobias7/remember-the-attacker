@@ -53,7 +53,10 @@ Two lessons from step 2 shaped the design:
 - **Reported worlds:** seeds 2-21, twenty independent worlds. They are not generated, examined
   or used for anything before the tuning freeze commit, and the generator refuses them until
   then. Seeds 2-6 keep their role as the first worlds to run live.
-- **Development worlds:** seeds 100 and up, for checking the generator and this protocol only.
+- **Development worlds:** seeds 100 and up, for checking the generator and this protocol only,
+  including pilots of the arms' comparison (`rta pilot`, seeds 100-119). Nothing is set on them:
+  a pilot's numbers never change a prompt, rule, prefilter, weight or cutoff, and each pilot run
+  is listed under [Changes](#changes) with its numbers.
 - **Wave-3 playbooks are held out of the design, not of calibration.** The wave-3 playbooks (A3
   cookie theft, A6 push bombing, A5-slow and A2-reordered) appear in no prompt, rule, playbook
   passage or hand-written memory, and during tuning nobody examines the wave-3 campaign events of
@@ -61,7 +64,8 @@ Two lessons from step 2 shaped the design:
   the tuning worlds' wave-3 traffic: it can change what an arm remembers and how it scores genuine
   customers afterwards, so it can influence the cutoff. Wave 3 is therefore not a strict holdout.
   H2 is reported as performance on the wave-3 playbooks in fresh reported worlds with new
-  infrastructure, with this disclosure.
+  infrastructure, with this disclosure and the one in [Changes](#changes) dated 12 Dec 2026
+  (wave-3 campaigns looked at during tuning), which H2 must cite too.
 
 ## What each arm sees
 
@@ -499,7 +503,9 @@ would let a live primary test that is unavailable for infrastructure reasons sil
 | H6 | Fewer of D's decisions than D-naive's cite an injected claim, under simulated verbatim extraction | decisions citing an injected claim, D-naive − D | FakeMeko, 20 worlds |
 
 H2 covers new playbooks and new infrastructure together: wave 3 changes both, so H2 cannot tell
-which of the two memory handles. H3, H4 and H6 run on FakeMeko over all twenty worlds, because
+which of the two memory handles. Its report cites the two wave-3 disclosures: wave 3 is not a strict
+holdout ("Worlds"), and its tuning-world campaigns were looked at during tuning ([Changes](#changes),
+12 Dec 2026). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
 the live allowance is spent on arm C first. H5 also uses all twenty worlds: arms A and B0 make no
 memory calls, so their runs do not depend on N_live. Where arms also run live on some worlds, the
 live results are shown as a description.
@@ -785,8 +791,23 @@ direction.
   the fit never reads campaign outcomes. The draft also gave wave 3 as one reason to keep the
   behaviour-match weight at 4; that weight is the prior set from the signal scale before the
   sweep, and the reason was removed. The first review of PR #25 found the breach. The wave-3
-  details were removed from the docs, and `rta run` no longer prints wave-3 counts. H2's
+  details were removed from the docs, and `rta run` no longer prints wave-3 counts. Before that,
+  `docs/detection.md` also published wave-3 caught-early counts on the tuning worlds at the
+  saturating score, the same for every memory mode: 4/5 and 4/5 per world on `world-v0` (PR
+  #22) and 4/5 and 5/5 on `world-v1` (PR #24); and 0/10 for every arm after calibration (PR
+  #25). The next detection PR (#27) removed them, and later tuning reports no wave-3 numbers per
+  arm. One more slip followed: a model-agent run of seed 0 (arm C's shape), started at commit `0c7234a` on
+  PR #25's branch before `rta run` stopped printing wave 3, printed its aggregate wave-3 count when it
+  ended. The count is not repeated anywhere, and nothing was changed because of it. H2's
   disclosure must cite this entry: wave 3 is less of a holdout than planned.
+- **12 Dec 2026, first arms pilot on development worlds (before any reported world existed).**
+  `rta pilot` (PR #27) ran arm A's and arm C's shapes, with rules agents on FakeMeko and each
+  arm's cutoff fitted on the tuning worlds (72 for both), on the development seeds 100-119:
+  wave 2 caught early 80 → 102 of 120, d_s positive in 17 worlds and zero in 3, sign-flip p =
+  0.000015, pooled benign false positives 3.5% → 3.7% (guard passes; one world, 103, has C more
+  than 1 point above A). These worlds are not reported, rules agents and FakeMeko are not the
+  confirmatory setup, and nothing was changed because of these numbers. The "Development
+  worlds" bullet above was widened to cover such pilots.
 - **12 Dec 2026, world-v1.1 (before any reported world existed).** Support notes now agree with
   `kba_passed` ([`docs/world.md`](world.md)): "Passed the security questions" only on a phone
   call that passed them, and no "Agent verifies identity" on a call that failed them. Only the
