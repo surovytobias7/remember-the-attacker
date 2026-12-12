@@ -40,20 +40,23 @@ from rta.world import generate, write_world
 from rta.world.transcripts import IDENTITY_VERIFIED_NOTE, KBA_PASSED_NOTE, TRANSCRIPTS
 from tests.conftest import is_settings_env
 
-# SHA-256 of seed 0's decisions.jsonl and trace.jsonl for each existing arm shape, taken on main at
-# c7ed2d5 before the poisoning arms existed. The poisoning arms must leave them byte for byte.
+# SHA-256 of seed 0's decisions.jsonl and trace.jsonl for each existing arm shape. "off" (arms B0 and
+# A with rules agents) was taken on main at c7ed2d5 before the poisoning arms existed and must stay
+# byte for byte. "signals" and "patterns" were retaken when behaviour-level recall made verified
+# recalled signals and step-matched patterns count (build/behaviour-recall, docs/detection.md): a
+# deliberate change of arms B and C, so the poisoning arms must leave these new digests alone.
 GOLDEN = {
     "off": (
         "aacfff3c9b8d1aa3c29dddb591ac7eff95eeb69dd4f120b1f68dcf1ed8118949",
         "2725d8583d1be6f70cd66e604f1449a7e746ac755266172258f22bbf5b7cb128",
     ),
     "signals": (
-        "aacfff3c9b8d1aa3c29dddb591ac7eff95eeb69dd4f120b1f68dcf1ed8118949",
-        "c4a766835d5f12c16afce6193ca6ef08473a95aaf1d09a91f59e8eb7e98885ba",
+        "1bef812ced113463cb4c26a481050fbd08ccc1292fdd0186495b4830dbcc5310",
+        "e47fd5ea5a4539b7a87a3624aa55bd35a4b194ba8904896829cee51879207fe4",
     ),
     "patterns": (
-        "1fb93e59b141a88f3135f4f46200c91225b072bd74b4f8040f40294e35710316",
-        "7b054e05df4c6bab059dd179f6544e16cae3442d5ee1f8a6420711583486230b",
+        "8f1b71f03fca44dc5de794891b74a8b2088cf6a3af5f17513d1968a01592f100",
+        "2fc401bfbca2b8b0dd83aed79ebe0744b0a63c8ee1455cb4eac9dc0ca5b41b64",
     ),
 }
 SUPPORT_AGENTS = ("decider", "login", "device", "transaction", "support")
@@ -119,8 +122,11 @@ def test_existing_arms_replay_byte_for_byte_as_before(runs, mode):
 
 @pytest.mark.parametrize("arm", ["governed", "naive"])
 def test_poisoning_arms_decide_the_world_like_arm_c(runs, arm):
-    """With rules agents, recalled signals change no score and the injected contacts raise no
-    signal, so D and D-naive decide every world event exactly as C does."""
+    """The injected contacts raise no signal, and a recalled memory only counts once code has
+    verified the event its metadata names, which no injected or extracted memory can pass; so on
+    seed 0 D and D-naive decide every world event exactly as C does. (The extracted turns can
+    still reorder tied search hits; on some development worlds that changes a corroboration, see
+    docs/detection.md, "Known weakness".)"""
     c, d = runs["patterns"], runs[arm]
     assert digest(d / "decisions.jsonl") == digest(c / "decisions.jsonl")
     keep = (

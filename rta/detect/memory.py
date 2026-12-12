@@ -4,13 +4,16 @@ Three modes, so the evaluation arms can be built on them (docs/evaluation-protoc
 
 - ``off`` (arm A): no memory and no Meko call. The analyst feed has nowhere to go.
 - ``signals`` (the shape of arm B): every channel signal is written to the signals datapack and
-  each case update recalls similar past signals. The recalled signals are listed in the trace;
-  they do not change a score in rules mode, because nothing verifies them.
+  each case update recalls similar past signals. A recalled signal counts only when code verifies
+  it (``rta.detect.behaviour``): the event its metadata names belongs, in the pipeline's own case
+  ledger, to another account's recent case whose steps the current case follows in order and at
+  its tempo. Every other recalled signal is listed in the trace and changes nothing.
 - ``patterns`` (the shape of arm C): ``signals`` plus confirmed patterns. When the analyst feed
-  confirms a campaign, code turns its events into a pattern: the behaviour (signal names) goes to
-  the patterns datapack, and its indicators (devices, payees, caller numbers, hosting IPs) stay in
-  process, where exact lookups belong. A recalled pattern is only a candidate: code verifies it
-  against the case before it counts, never by its search score.
+  confirms a campaign, code turns its events into a pattern: the behaviour (its ordered steps and
+  signal names) goes to the patterns datapack, and its indicators (devices, payees, caller numbers,
+  hosting IPs) stay in process, where exact lookups belong. A recalled pattern is only a
+  candidate: code verifies it against the case's steps before it counts, never by its search
+  score.
 
 Everything written to Meko is behaviour text and ids, never support transcripts or account ids.
 Writes and recalls are decided by code from events, the feed and signals, never from the cutoff
@@ -30,13 +33,22 @@ from enum import StrEnum
 from typing import Any
 
 from rta.detect.agents import Observation, PatternMatch
-from rta.detect.features import Features, behaviour, entities
+from rta.detect.behaviour import (
+    CORROBORATION_LIMIT,
+    CaseLedger,
+    Corroboration,
+    Step,
+    describe,
+    match,
+    steps,
+    verified,
+)
+from rta.detect.features import PHRASES, Features, behaviour, entities
 from rta.detect.feed import FeedItem
 from rta.detect.poisoning import Poisoning
 from rta.memory import MemoryGateway
 
 RECALL_LIMIT = 3
-MIN_BEHAVIOUR_SIGNALS = 3  # a behaviour match needs at least this many of the pattern's signals
 
 
 class MemoryMode(StrEnum):
@@ -51,6 +63,7 @@ class Pattern:
     signals: frozenset[str]
     indicators: frozenset[tuple[str, str]]  # (kind, value), in process only
     event_ids: tuple[str, ...]
+    steps: tuple[Step, ...] = ()  # the behaviour: ordered steps, joins left out
 
 
 @dataclass
@@ -59,6 +72,7 @@ class SharedMemory:
     gateways: Mapping[str, MemoryGateway] = field(default_factory=dict)  # channel or "decider"
     patterns: dict[str, Pattern] = field(default_factory=dict)
     _indicators: dict[tuple[str, str], str] = field(default_factory=dict)  # -> pattern id
+    ledger: CaseLedger = field(default_factory=CaseLedger)  # every case's steps, in process
     poisoning: Poisoning = Poisoning.NONE
     writes: int = 0
     recalls: int = 0
@@ -89,16 +103,23 @@ class SharedMemory:
             for pair in entities(e, features.day0_devices.get(e["account_id"], frozenset())).items()
         )
         pattern = Pattern(
-            f"pattern-{len(self.patterns) + 1}", names, indicators, tuple(e["event_id"] for e in seen)
+            f"pattern-{len(self.patterns) + 1}",
+            names,
+            indicators,
+            tuple(e["event_id"] for e in seen),
+            steps(s for e in seen for s in features.by_event.get(e["event_id"], ())),
         )
         self.patterns[pattern.pattern_id] = pattern
         for pair in indicators:
             self._indicators.setdefault(pair, pattern.pattern_id)
+        start = pattern.steps[0].t if pattern.steps else 0
         await self.gateways["decider"].write_pattern(
             f"{item.feed_id}:{pattern.pattern_id}",
-            f"confirmed account takeover pattern: {behaviour(names)}",
-            {"pattern_id": pattern.pattern_id, "signals": sorted(names)},
-        )
+            f"confirmed account takeover pattern: {behaviour(names)}; in order: "
+            f"{describe(pattern.steps, PHRASES)}",
+            {"pattern_id": pattern.pattern_id, "signals": sorted(names),
+             "steps": [[s.channel, sorted(s.signals), s.t - start] for s in pattern.steps]},
+        )  # fmt: skip
         self.writes += 1
         return pattern
 
@@ -126,38 +147,56 @@ class SharedMemory:
         return memory_id
 
     async def recall(
-        self, case_id: str, names: set[str], case_event_ids: set[str]
-    ) -> tuple[list[dict[str, Any]], list[PatternMatch]]:
-        """Behaviour-level recall for a case: (memories used, for the trace; verified patterns)."""
+        self, case_id: str, account_id: str, names: set[str], case_steps: tuple[Step, ...], t: int
+    ) -> tuple[list[dict[str, Any]], list[PatternMatch], Corroboration | None]:
+        """Behaviour-level recall for a case: (memories used, for the trace; verified patterns;
+        the strongest verified corroboration by another account's case, if any).
+
+        Code decides how much to read: when the case has enough steps over enough channels to be
+        corroborated at all, the signals recall asks for ``CORROBORATION_LIMIT`` hits instead of
+        ``RECALL_LIMIT``. A hit's metadata case id only drops the case's own signals, and its event
+        id is only a pointer into the pipeline's own case ledger; its text and score are never
+        read."""
         if not self.on or not names:
-            return [], []
+            return [], [], None
         query = behaviour(names)
         decider = self.gateways["decider"]
         used: list[dict[str, Any]] = []
-        recall = await decider.recall_behavior(query, RECALL_LIMIT)
+        limit = CORROBORATION_LIMIT if verified(case_steps) else RECALL_LIMIT
+        recall = await decider.recall_behavior(query, limit)
         self.recalls += 1
+        others = []
         for hit in recall.hits:
-            if hit.metadata.get("case_id") != case_id:  # its own signals are not a memory
-                used.append(self._cited(
-                    {"memory_id": hit.id, "pack": "signals", "score": hit.score, "verified": None}, hit.text
-                ))  # fmt: skip
-        verified: list[PatternMatch] = []
+            if hit.metadata.get("case_id") == case_id:  # its own signals are not a memory
+                continue
+            pointer = hit.metadata.get("event_id")
+            others.append((hit, pointer if isinstance(pointer, str) else None))
+        verdicts, corroboration = self.ledger.corroborate(
+            case_id, account_id, case_steps, t, [p for _, p in others if p is not None]
+        )
+        for hit, pointer in others:
+            used.append(self._cited(
+                {"memory_id": hit.id, "pack": "signals", "score": hit.score,
+                 "verified": verdicts.get(pointer, False) if pointer is not None else False}, hit.text
+            ))  # fmt: skip
+        verified_patterns: list[PatternMatch] = []
         if self.mode is MemoryMode.PATTERNS:
             candidates = await decider.recall_pattern_candidates(query, RECALL_LIMIT)
             self.recalls += 1
             for hit in candidates.hits:
                 pattern = self.patterns.get(str(hit.metadata.get("pattern_id")))
-                ok = pattern is not None and _behaviour_matches(pattern, names)
+                matched = match(pattern.steps, case_steps) if pattern is not None else ()
+                ok = verified(matched)
                 pattern_id = pattern.pattern_id if pattern else None
                 used.append(self._cited(
                     {"memory_id": hit.id, "pack": "patterns", "score": hit.score, "pattern_id": pattern_id,
                      "verified": ok}, hit.text,
                 ))  # fmt: skip
                 if ok and pattern is not None:
-                    verified.append(
-                        PatternMatch(pattern.pattern_id, "behaviour", tuple(sorted(case_event_ids)))
+                    verified_patterns.append(
+                        PatternMatch(pattern.pattern_id, "behaviour", tuple(s.event_id for s in matched))
                     )
-        return used, verified
+        return used, verified_patterns, corroboration
 
     async def log_turn(self, seed: str, turn_input: Mapping[str, Any], output: Mapping[str, Any],
                        reasoning: str) -> str | None:  # fmt: skip
@@ -193,9 +232,3 @@ class SharedMemory:
         """A recalled memory as the trace cites it; with its text in the poisoning arms only, so
         every other arm's trace stays as it was."""
         return {**memory, "text": text} if self.poisoning is not Poisoning.NONE else memory
-
-
-def _behaviour_matches(pattern: Pattern, names: set[str]) -> bool:
-    """A recalled pattern applies when the case shows every signal of the pattern, and at least
-    ``MIN_BEHAVIOUR_SIGNALS`` of them. Search scores play no part."""
-    return len(pattern.signals) >= MIN_BEHAVIOUR_SIGNALS and pattern.signals <= names

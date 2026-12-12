@@ -848,3 +848,36 @@ direction.
   agents, D and D-naive decide every event of these 22 worlds exactly as arm C does. These worlds are not reported, rules
   agents and FakeMeko are not the confirmatory setup, and nothing was changed because of these
   numbers.
+- **12 Dec 2026, behaviour-level recall in arms B and C (before any reported world existed).**
+  ([`docs/detection.md`](detection.md), "Behaviour-level recall".) Two changes to the arms' memory,
+  both verified by code from in-process state, never by search scores or memory text. Arm C's
+  confirmed patterns now keep their ordered steps (joins left out) and a candidate counts when the
+  case follows them (first step, order, tempo of 1.5 times plus 30 minutes, at least 4 steps over 3
+  channels), replacing "every signal of the pattern and at least three". Arms B and C now count a
+  recalled signal as a corroboration (weight 2, never allowing a block alone) when the event its
+  metadata names belongs, in the pipeline's case ledger, to another account's case of the last 7
+  days whose steps the current case follows; such a case update recalls 10 signals hits instead of
+  3. Arm A, the prefilter and its joins are unchanged (seed 0's arm-A outputs are byte-identical).
+  **Tuning (seeds 0-1 only), in order:** the existing arms' wave-1 and wave-2 campaigns and benign
+  cases were printed (no wave-3 campaign); the priors (3 steps over 2 channels, weight 2) gave
+  wave 2 A 7/12, B 8/12, C 12/12 at 10, 10 and 13 of 268 benign false positives (τ 72, 75, 80); a
+  catch-versus-false-positive curve over cutoffs; a sweep over 3 or 4 steps, 2 or 3 channels and
+  corroboration weight 0 or 2, under a selection rule fixed before it (most C wave-2 catches with B
+  and C at most arm A's false positives plus 2, ties to the stricter rule). The rule as written
+  picked weight 0, which removes arm B's mechanism; the weight was kept at its prior 2 and the rule
+  applied to the minimum match alone, giving 4 steps over 3 channels: A 7/12, B 8/12, C 12/12 at
+  10, 10 and 11 false positives, τ 72 for all; H6 on the tuning worlds unchanged (D 0, D-naive 6).
+  **This change favours the hoped direction:** it raises the memory arms' catches, and the tuning
+  worlds' arm results chose the minimum match. **Development pilot, run once afterwards, nothing
+  changed because of it:** `rta recall --seeds development`, `rta poisoning` and `rta eval` on
+  seeds 100-119: wave 2 A 80, B 83, C 110 of 120; benign 93, 101 and 102 of 2,680; C − A d_s
+  positive in 18 worlds and zero in 2, p = 0.000008, guard passes (world 106 over the margin);
+  B − A sum d 3, p = 0.25; of C's 30 extra wave-2 catches 22 are exact indicators, 7 behaviour
+  matches and 1 a corroboration, and C catches 6 of the 9 crew campaigns that reuse nothing (B 2,
+  A 0); H6 D 0 and D-naive 57 (19 worlds positive, p = 0.000004; 40 before, because more hits are
+  now read). A check made after the pilot found that D and D-naive no longer decide every
+  development-world event exactly as C: 38 decisions in 13 worlds score differently (29 higher, 9
+  lower; no action changed at τ 72), identically in both arms, because their extracted turns
+  reorder FakeMeko's tied search hits and so which corroborating case is recalled. It is reported,
+  not fixed, since it was found on development worlds; a fix is proposed in docs/detection.md.
+  These worlds are not reported, and rules agents on FakeMeko are not the confirmatory setup.

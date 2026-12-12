@@ -319,7 +319,8 @@ def test_memory_learns_confirmed_patterns_and_keeps_text_out_of_meko(world_dir):
     assert not any(line in sent for line in transcripts)
     assert not any(f'"{a}"' in sent or f"{a}:" in sent for a in accounts)
     # A recalled pattern only counts when code verified it.
-    verified = {m["pattern_id"] for t in traces for m in t["memories_used"] if m.get("verified")}
+    recalled = [m for t in traces for m in t["memories_used"] if m["pack"] == "patterns"]
+    verified = {m["pattern_id"] for m in recalled if m["verified"]}
     by_behaviour = {
         p["pattern_id"] for t in traces for p in t["guard"]["pattern_matches"] if p["how"] == "behaviour"
     }
