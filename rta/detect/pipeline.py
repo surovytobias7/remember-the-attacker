@@ -46,6 +46,7 @@ from rta.detect.features import (
     OPEN_CASE_AT,
     WINDOW_SECONDS,
     Features,
+    ReuseLookup,
     behaviour,
     epoch,
     risk_of_weight,
@@ -145,8 +146,9 @@ class Pipeline:
         *,
         run_id: str,
         cutoff: int = DEFAULT_CUTOFF,
+        reuse: ReuseLookup | None = None,  # the cross-account joins; None = in process
     ) -> None:
-        self.features = Features(accounts)
+        self.features = Features(accounts, reuse=reuse)
         self.agents = agents
         self.memory = memory
         self.feed = sorted(feed, key=lambda item: item.confirmed_at)
