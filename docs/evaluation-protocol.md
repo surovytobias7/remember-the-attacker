@@ -774,6 +774,19 @@ direction.
   `world-v1`; at `world-v0` (head
   `8e0484e`) it gave τ = 8 (13 of 268, 4.9%), 80 → 109 of 120 with every d_s positive, 4.7%
   achieved and 8 worlds over 5%; at 2%, 2 → 100 (0.4%); at 10%, 89 → 114 (9.4%, all 20 over 5%).
+- **12 Dec 2026, wave-3 campaigns looked at during tuning (disclosure; before any reported world
+  existed).** While calibrating the detection score (`build/score-calibration`, PR #25), the
+  author printed, for each wave-2 and wave-3 campaign of the tuning worlds, the highest score
+  before completion, the signals at that score and the pattern matches, on `world-v0` and again
+  on `world-v1`, and a draft of `docs/detection.md` reported the wave-3 peaks and why the
+  behaviour match misses them. The rule above ("Worlds": nobody examines the wave-3 campaign
+  events of the tuning worlds during tuning) forbids this. No weight, threshold or rule was
+  chosen to change a wave-3 outcome: every setting tried caught no wave-3 campaign early, and
+  the fit never reads campaign outcomes. The draft also gave wave 3 as one reason to keep the
+  behaviour-match weight at 4; that weight is the prior set from the signal scale before the
+  sweep, and the reason was removed. The first review of PR #25 found the breach. The wave-3
+  details were removed from the docs, and `rta run` no longer prints wave-3 counts. H2's
+  disclosure must cite this entry: wave 3 is less of a holdout than planned.
 - **12 Dec 2026, world-v1.1 (before any reported world existed).** Support notes now agree with
   `kba_passed` ([`docs/world.md`](world.md)): "Passed the security questions" only on a phone
   call that passed them, and no "Agent verifies identity" on a call that failed them. Only the
