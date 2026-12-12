@@ -68,14 +68,18 @@ Code is in [`rta/detect/`](../rta/detect/).
    recalls similar signals (`recall_behavior`). A recalled signal counts only when code verifies it
    as a **corroboration**: the event id in its metadata belongs, in the pipeline's own case ledger,
    to a case on another account seen in the last 7 days, and the current case follows that case's
-   steps in order and at its tempo (below). Every other recalled signal is listed in the trace as
-   unverified and changes nothing. Patterns: also, when the feed confirms a campaign, code builds a
-   pattern from its events: its signal names and ordered steps go to the patterns datapack as
-   behaviour text, the indicators (devices new to the account, payees, caller numbers, hosting IPs)
+   steps in order and at its tempo (below). A hit written for the case itself (its metadata case
+   id) is dropped before anything else and is not in the trace; every other recalled signal is
+   listed in the trace with its verdict, and an unverified one changes nothing. Patterns: also,
+   when the feed confirms a campaign, code builds a pattern from its events: its signal names and
+   ordered steps go to the patterns datapack as behaviour text, the indicators (devices new to the account, payees, caller numbers, hosting IPs)
    stay in process. Each case update recalls candidates (`recall_pattern_candidates`); a candidate
-   counts only if code verifies it: its pattern id is one this run learned, and the case follows
-   the pattern's steps (below). Search scores play no part. Exact indicator matches are checked in
-   process on every event. See "Behaviour-level recall" below.
+   counts only if code verifies it: the pattern id in its metadata names a pattern this run
+   learned (an unknown id is rejected), and the case follows that pattern's steps, kept in
+   process (below). Every candidate is listed in the trace with its verdict. So with memory on,
+   every case update makes one signals search, and in patterns mode also one pattern search: two
+   Meko searches per case update, not per case. Search scores play no part. Exact indicator
+   matches are checked in process on every event. See "Behaviour-level recall" below.
 6. **Decision** (`pipeline.py`). Case score: channels and confirmed patterns combine noisy-OR
    style. Each channel leaves `100 - risk` percent of the remaining doubt, a verified indicator
    match leaves `0.9 ** 8` of it (weight 8, about 2.7 of the strongest signals, which weigh 3)
@@ -139,8 +143,12 @@ channel and all of its signals (it may have more), and each no later after the f
 times the reference's own delay plus 30 minutes. A match is **verified** with at least 4 steps over
 at least 3 channels. A prefix is enough, so a case can be recognised before the cash-out step.
 When several chains fit, `match` returns one that is verified whenever one exists, then the longest,
-then the earliest (the first version returned the longest chain, which could cross too few channels
-while a shorter one qualified; review round 1).
+then the earliest: the chain whose positions in the case's steps, read as a sequence, are
+lexicographically smallest. The search is exact (chains that end at the same reference step over
+the same channels have the same extensions, so only the best of them is kept). The first version
+returned the longest chain, which could cross too few channels while a shorter one qualified
+(review round 1), and on equal lengths kept the first chain it found rather than the earliest
+(review round 2).
 
 **Confirmed patterns (arm C).** When the analyst feed confirms a campaign, the pattern keeps its
 steps (in process) and writes them to the patterns datapack as behaviour text and metadata (channel,
@@ -156,7 +164,11 @@ the case (weight 8 instead of 4); the first version kept whichever came first.
 the event it was written for. Code takes only that event id and looks it up in its own case ledger
 (`CaseLedger`: every case's steps, and which case each step's event belongs to). It counts when the
 event belongs to a case on **another account**, whose last step is at most 7 days old, and the
-current case verifiably matches that case's steps as a reference. It then leaves `0.9 ** 2` of the
+current case verifiably matches that case's steps as a reference. The reference obeys the same
+48-hour rule as a case's own steps: it is the other case's steps within 48 hours of its first step
+(where every match starts); later steps of a long case are left out, so four steps a day apart
+never corroborate (review round 2: the ledger keeps every step of a case, and the first version
+used them all as the reference). It then leaves `0.9 ** 2` of the
 remaining doubt (weight 2, half a confirmed behaviour match), and it never allows a block by itself,
 because nobody confirmed the other case. The trace records it under `corroboration` with the
 evidence event ids of both cases, and the reasoning says "another account's case went through the
@@ -168,10 +180,12 @@ signals rank first and are discarded; the number of Meko calls does not change.
 trusted: the decision logic, the verification and the scoring never use a hit's text or search
 score. They are not invisible, though: the trace records each recalled hit's search score, and the
 poisoning arms pass the text to the citation count of [`docs/poisoning.md`](poisoning.md); neither
-feeds back into a score or an action. Two metadata fields are read: the case id, only to drop the
-case's own signals (as before; a forged one can only hide a hit), and the event id, only as a
-pointer into in-process state. Everything that counts is recomputed from the pipeline's own
-signals. An extracted turn or an injected claim carries no metadata, so it can never verify. Every
+feeds back into a score or an action. Three metadata fields are read: on a signal hit the case id,
+only to drop the case's own signals (as before; a forged one can only hide a hit), and the event
+id, only as a pointer into in-process state; on a pattern candidate the pattern id, only to look up
+a pattern this run learned, whose steps are kept in process (a forged id names no pattern or
+another learned pattern, which must still match the case). Everything that counts is recomputed
+from the pipeline's own signals. An extracted turn or an injected claim carries no metadata, so it can never verify. Every
 memory contribution is a factor below one on the remaining doubt, so a score with memory is never
 below the score the same case has without it, and no memory text can lower a score directly. A
 memory can still change a decision without its text being read: by being in the datapack it can
@@ -233,6 +247,15 @@ channels. The runs, in order, all on the tuning seeds 0-1 unless stated:
    so nothing was re-tuned.
 8. Then, once, the development pilot again: `rta recall --seeds development`, `rta poisoning`,
    `rta eval` and the D/D-naive-against-C comparison. Every number equals run 6's (the tables below).
+9. Review round 2 found that `match` broke ties by the first chain found instead of the earliest
+   one, and that a corroborating case's reference used all its steps instead of one 48-hour
+   window (both above). Runs 6 and 8 had been seen before these fixes. After them, on the tuning
+   seeds: `rta recall`, `rta run --fit` per memory mode and `rta poisoning --seeds tuning` gave
+   exactly the numbers of run 5. The seed-0 digests of signals and patterns changed: one decision
+   cites fewer evidence ids (the other case's steps outside the window); every score and action is
+   the same, and the test's digests were retaken. Nothing was re-tuned.
+10. Then, once, the development pilot again (`rta recall --seeds development`, `rta poisoning`,
+    `rta eval` and the D/D-naive-against-C comparison): every number equals runs 6 and 8.
 
 The owner accepted keeping the corroboration weight at its prior 2 instead of the sweep rule's
 weight 0 (run 4).
@@ -309,8 +332,9 @@ worlds over the budget. It writes `pilot.json` next to the runs (default
 days of CLI calls.
 
 With behaviour-level recall: `rta recall --seeds development` and `rta eval`, which agree. Every
-arm's cutoff is 72. The commands ran twice, before and after the round-1 review fixes (runs 6 and 8
-above); nothing was changed because of them, and both runs gave the numbers below.
+arm's cutoff is 72. The commands ran three times: before the review fixes, after the round-1 fixes
+and after the round-2 fixes (runs 6, 8 and 10 above). Nothing was changed because of them, and all
+three gave the numbers below.
 
 | Arm | Wave 1 caught early | Wave 2 caught early | Pooled benign false positives | Worlds over 5% |
 |---|---|---|---|---|

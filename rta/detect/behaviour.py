@@ -22,7 +22,8 @@ and the poisoning arms cite the text to count citations):
   metadata, the event it was written for. Code looks that event up in its own ledger of cases
   (``CaseLedger``), never trusting the memory's other fields: the event must belong to a case on
   another account, seen in the last ``CORROBORATION_SECONDS``. That case's steps, rebuilt from the
-  pipeline's own signals, are then matched against the current case like a pattern. A match says:
+  pipeline's own signals, are then matched against the current case like a pattern: its steps of
+  one 48-hour window from its first step, the same window rule as for a case's own steps. A match says:
   another account just went through the same multi-step, multi-channel sequence at the same tempo.
   The other case is unconfirmed, so this counts for less than a confirmed pattern and never
   allows a block on its own.
@@ -40,7 +41,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from rta.detect.features import Signal
+from rta.detect.features import WINDOW_SECONDS, Signal
 
 # Infrastructure joins: exact-identifier evidence, kept out of behaviour.
 JOINS = frozenset({"device_reuse", "payee_reuse", "caller_reuse"})
@@ -96,23 +97,26 @@ def match(reference: Sequence[Step], case: Sequence[Step]) -> tuple[Step, ...]:
     first step and then reference steps in their order (some may be skipped), each in tempo. Empty
     if the case never shows the first step.
 
-    A chain that ``verified`` accepts is returned whenever one exists, so a longer chain over too
-    few channels never displaces a qualifying one; among qualifying chains (or, if none qualifies,
-    among all) the longest wins, then the one with the earliest steps. The search keeps, for every
-    pair of reference and case step, the best chain per set of channels, so it is exact."""
+    Among all such chains: one that ``verified`` accepts whenever one exists, then the longest,
+    then the earliest, meaning the lexicographically smallest sequence of positions in ``case``
+    (which is in replay order). The search is exact: chains that end with the same reference step
+    and cover the same channels can be extended by exactly the same later steps, and appending the
+    same steps keeps their order by length and then by positions, so only the best of them is
+    kept."""
     if not reference:
         return ()
     first = reference[0]
-    candidates: list[tuple[Step, ...]] = []
+    best: tuple[int, ...] = ()
     for j0, start in enumerate(case):
         if not start.covers(first):
             continue
-        # done[i][channels]: the longest chain so far (over earlier case steps) that ends with
-        # reference step i and whose steps cover exactly these channels.
-        done: list[dict[frozenset[str], tuple[Step, ...]]] = [{} for _ in reference]
-        done[0][frozenset({start.channel})] = (start,)
-        for step in case[j0 + 1 :]:
-            new: list[dict[frozenset[str], tuple[Step, ...]]] = [{} for _ in reference]
+        # done[i][channels]: the best chain (as case positions) over the case steps seen so far
+        # that ends with reference step i and whose steps cover exactly these channels.
+        done: list[dict[frozenset[str], tuple[int, ...]]] = [{} for _ in reference]
+        done[0][frozenset({start.channel})] = (j0,)
+        for j in range(j0 + 1, len(case)):
+            step = case[j]
+            new: list[dict[frozenset[str], tuple[int, ...]]] = [{} for _ in reference]
             for i in range(1, len(reference)):
                 ref = reference[i]
                 if not step.covers(ref) or not _in_tempo(step.t - start.t, ref.t - first.t):
@@ -120,16 +124,25 @@ def match(reference: Sequence[Step], case: Sequence[Step]) -> tuple[Step, ...]:
                 for earlier in done[:i]:
                     for channels, prior in earlier.items():
                         key = channels | {step.channel}
-                        if len(prior) + 1 > len(new[i].get(key, ())):
-                            new[i][key] = (*prior, step)
+                        if _longer_or_earlier((*prior, j), new[i].get(key)):
+                            new[i][key] = (*prior, j)
             for i, found in enumerate(new):
                 for key, chain in found.items():
-                    if len(chain) > len(done[i].get(key, ())):
+                    if _longer_or_earlier(chain, done[i].get(key)):
                         done[i][key] = chain
-        candidates.extend(chain for by_channels in done for chain in by_channels.values())
-    if not candidates:
-        return ()
-    return min(candidates, key=lambda c: (not verified(c), -len(c), [(s.t, s.event_id) for s in c]))
+        for by_channels in done:
+            for chain in by_channels.values():
+                if not best or _rank(chain, case) < _rank(best, case):
+                    best = chain
+    return tuple(case[j] for j in best)
+
+
+def _longer_or_earlier(chain: tuple[int, ...], other: tuple[int, ...] | None) -> bool:
+    return other is None or (-len(chain), chain) < (-len(other), other)
+
+
+def _rank(chain: tuple[int, ...], case: Sequence[Step]) -> tuple[bool, int, tuple[int, ...]]:
+    return (not verified([case[j] for j in chain]), -len(chain), chain)
 
 
 def verified(matched: Sequence[Step]) -> bool:
@@ -181,18 +194,27 @@ class CaseLedger:
                 verdicts[event_id] = False
                 continue
             if other not in checked:
-                reference = self.steps_of(other)
-                recent = bool(reference) and t - reference[-1].t <= CORROBORATION_SECONDS
-                matched = match(reference, case_steps) if recent else ()
-                ids = [*(s.event_id for s in matched), *(s.event_id for s in reference)]
-                checked[other] = (
-                    Corroboration(tuple(dict.fromkeys(ids)), len(matched)) if verified(matched) else None
-                )
+                checked[other] = self._corroboration(other, case_steps, t)
             found = checked[other]
             verdicts[event_id] = found is not None
             if found is not None and (best is None or found.other_steps > best.other_steps):
                 best = found
         return verdicts, best
+
+    def _corroboration(self, other: str, case_steps: Sequence[Step], t: int) -> Corroboration | None:
+        """The other case as a reference: its steps of one 48-hour window, the same rule as for a
+        case's own steps. The window opens at the case's first step (where every match of it
+        starts) and holds the steps at most ``WINDOW_SECONDS`` after it; later steps of a long
+        case are not part of the reference."""
+        steps_of = self.steps_of(other)
+        if not steps_of or t - steps_of[-1].t > CORROBORATION_SECONDS:
+            return None
+        reference = [s for s in steps_of if s.t - steps_of[0].t <= WINDOW_SECONDS]
+        matched = match(reference, case_steps)
+        if not verified(matched):
+            return None
+        ids = [*(s.event_id for s in matched), *(s.event_id for s in reference)]
+        return Corroboration(tuple(dict.fromkeys(ids)), len(matched))
 
 
 def describe(matched: Sequence[Step], phrases: Mapping[str, str]) -> str:

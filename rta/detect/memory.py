@@ -7,7 +7,8 @@ Three modes, so the evaluation arms can be built on them (docs/evaluation-protoc
   each case update recalls similar past signals. A recalled signal counts only when code verifies
   it (``rta.detect.behaviour``): the event its metadata names belongs, in the pipeline's own case
   ledger, to another account's recent case whose steps the current case follows in order and at
-  its tempo. Every other recalled signal is listed in the trace and changes nothing.
+  its tempo. A hit written for the case itself is dropped before the trace; every other recalled
+  signal is listed in the trace with its verdict, and an unverified one changes nothing.
 - ``patterns`` (the shape of arm C): ``signals`` plus confirmed patterns. When the analyst feed
   confirms a campaign, code turns its events into a pattern: the behaviour (its ordered steps and
   signal names) goes to the patterns datapack, and its indicators (devices, payees, caller numbers,
@@ -21,8 +22,8 @@ or an action (protocol, "One replay serves every cutoff").
 
 The poisoning arms (``rta.detect.poisoning``) are ``patterns`` plus one turn per support contact:
 arm D logs the contact's ids only, arm D-naive its raw transcript too, the one exception to the
-rule above, on purpose. They also record the text of every recalled memory in the trace, so the
-citations of injected claims can be counted.
+rule above, on purpose. They also record the text of every recalled memory listed in the trace,
+so the citations of injected claims can be counted.
 """
 
 from __future__ import annotations
@@ -152,10 +153,13 @@ class SharedMemory:
         """Behaviour-level recall for a case: (memories used, for the trace; verified patterns;
         the strongest verified corroboration by another account's case, if any).
 
+        Called on every case update: one signals search, and in patterns mode one pattern search.
         Code decides how much to read: when the case has enough steps over enough channels to be
         corroborated at all, the signals recall asks for ``CORROBORATION_LIMIT`` hits instead of
-        ``RECALL_LIMIT``. A hit's metadata case id only drops the case's own signals, and its event
-        id is only a pointer into the pipeline's own case ledger. The decision logic, the
+        ``RECALL_LIMIT``. Three metadata fields are read. A signal hit's case id only drops the
+        case's own signals, which are left out of the memories used; its event id is only a pointer
+        into the pipeline's own case ledger. A pattern candidate's pattern id only looks up a
+        pattern this run learned; its steps, kept in process, decide. The decision logic, the
         verification and the scoring never use a hit's text or search score: the score is only
         recorded in the trace, and the text only cited there in the poisoning arms
         (``_cited``)."""

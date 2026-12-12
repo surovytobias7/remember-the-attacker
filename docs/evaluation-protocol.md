@@ -922,3 +922,19 @@ direction.
   pilot had been seen before these corrections. Then, once, the development pilot again (`rta
   recall --seeds development`, `rta poisoning`, `rta eval`, and the D/D-naive-against-C comparison):
   every number equals the first pilot's.
+  **Review round 2 corrections (same pull request).** (a) On equal lengths `match` kept the first
+  chain it found, not the earliest; it now returns the verifying, then longest, then earliest chain
+  exactly (earliest: the lexicographically smallest sequence of case positions). (b) A
+  corroborating case's reference held all the steps the ledger had collected for it, across
+  windows; it is now the other case's steps within 48 hours of its first step, the same 48-hour rule
+  as a case's own steps. (c) The demo UI (`rta demo`) explained recalled signals and behaviour
+  matches by the old rules and counted an upgraded indicator match from the earlier behaviour
+  match; it now follows the rules above. (d) Documentation now names the three metadata fields
+  read (case id, event id, pattern id), says that a case's own signal hits are dropped before the
+  trace, and that both searches run on every case update. **Runs after the corrections, in order:**
+  the earlier runs, including both development pilots, had been seen before them. On seeds 0-1,
+  `rta recall`, `rta run --fit` per memory mode and `rta poisoning --seeds tuning` gave exactly
+  the numbers above; the seed-0 digests of signals and patterns changed because one decision cites
+  fewer evidence ids, with every score and action the same, and were retaken; nothing was re-tuned.
+  Then, once, the development pilot again (`rta recall --seeds development`, `rta poisoning`, `rta
+  eval`, and the D/D-naive-against-C comparison): every number equals the first two pilots'.

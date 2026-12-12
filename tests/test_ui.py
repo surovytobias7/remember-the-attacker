@@ -17,6 +17,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -626,7 +627,14 @@ def test_why_explains_case_updates_standing_scores_and_events_outside_cases(demo
 def test_why_lists_memories_with_their_verdicts_and_writers(demo: D.Demo) -> None:
     uses = [u for t in demo.runs[D.ON].traces for u in D.why(demo, D.ON, t["event_id"]).memories_used]
     assert {u.pack for u in uses} == {"signals", "patterns"}
-    assert all(u.verdict.startswith("listed only") and u.written_by for u in uses if u.pack == "signals")
+    signals = [u for u in uses if u.pack == "signals"]
+    assert all(u.written_by for u in signals)
+    # A recalled signal that code verified is a corroboration (weight 2, never a block alone); every
+    # other recalled signal is listed only. World 100 has both.
+    assert all(u.verdict.startswith("verified corroboration") for u in signals if u.verified)
+    assert all(u.verdict.startswith("listed only") for u in signals if not u.verified)
+    assert any(u.verified for u in signals)
+    assert any(not u.verified for u in signals)
     assert any(u.verified and u.verdict.startswith("verified") for u in uses)
     assert any(u.verified is False and u.verdict.startswith("rejected") for u in uses)
     off = [D.why(demo, D.OFF, t["event_id"]) for t in demo.runs[D.OFF].traces]
@@ -667,10 +675,24 @@ def test_pattern_matches_say_where_they_were_counted_and_whether_they_score(demo
     assert text.endswith("It adds the indicator weight to the score, once per update.")
 
 
+def test_an_upgraded_match_is_counted_from_its_indicator_update() -> None:
+    # A behaviour match of pattern-1 at ev-1, replaced by an indicator match of it at ev-2.
+    def trace(event_id: str, how: str) -> dict:
+        match = {"pattern_id": "pattern-1", "how": how, "evidence_ids": [event_id]}
+        return {"case_id": "case-0001", "event_id": event_id, "guard": {"pattern_matches": [match]}}
+
+    traces = [trace("ev-1", "behaviour"), trace("ev-2", "indicator"), trace("ev-3", "indicator")]
+    run = SimpleNamespace(traces=traces)
+    assert D._first_counted(run, traces[2], "pattern-1", "indicator") == "ev-2"
+    assert D._first_counted(run, traces[0], "pattern-1", "behaviour") == "ev-1"
+
+
 def test_match_text_for_behaviour_and_unscored_matches() -> None:
     match = D.PatternMatchView("pattern-2", "behaviour", (), None, "ev-1", False, False, 0)
     text = D.match_text(match)
     assert text.startswith("pattern-2: behaviour match: a search candidate that code verified")
+    assert "ordered steps" in text
+    assert "every signal" not in text
     assert text.endswith(
         "An indicator match on this update already sets the pattern weight, so it adds nothing."
     )

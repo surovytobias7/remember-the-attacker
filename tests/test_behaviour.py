@@ -125,6 +125,45 @@ def test_the_match_returns_a_qualifying_chain_whenever_one_exists():
     assert not verified(match(reference, two_channels))
 
 
+def test_the_match_breaks_ties_by_the_earliest_positions():
+    # Review round 2: two verifying chains of five steps; the one with the lexicographically
+    # smallest case positions wins, even though the search meets the other one first.
+    channel = {"S": "support", "D": "device", "L": "login", "T": "transaction"}
+    reference = tuple(step(channel[c], i * 60, c) for i, c in enumerate("SDLDLT"))
+    case = tuple(step(channel[c], i * 60, c, event=f"ev-{i}") for i, c in enumerate("SLDLDT"))
+    matched = match(reference, case)
+    assert [s.event_id for s in matched] == ["ev-0", "ev-1", "ev-2", "ev-3", "ev-5"]
+    assert verified(matched)
+
+
+def test_a_corroborating_case_counts_with_one_48_hour_window_only():
+    # Review round 2: four steps 24 hours apart span 72 hours; no 48-hour window holds them all.
+    def spread(t0: int, prefix: str) -> tuple[Step, ...]:
+        return (
+            step("support", t0, "sensitive_support", event=f"{prefix}0"),
+            step("device", t0 + 24 * H, "credential_change", event=f"{prefix}1"),
+            step("login", t0 + 48 * H, "new_device_login", event=f"{prefix}2"),
+            step("transaction", t0 + 72 * H, "new_payee", event=f"{prefix}3"),
+        )
+
+    ledger = CaseLedger()
+    ledger.record("case-0001", "C1", spread(1_000_000, "ev-o"))
+    now = 1_000_000 + 4 * 86400
+    case = spread(now, "ev-c")
+    assert verified(match(spread(0, "x"), case))  # the same four steps would match as a reference
+    verdicts, found = ledger.corroborate("case-0002", "C2", case, case[-1].t, ["ev-o3"])
+    assert found is None
+    assert verdicts == {"ev-o3": False}
+    # Within one window the same case corroborates.
+    tight = CaseLedger()
+    tight.record("case-0001", "C1", tuple(Step(s.channel, s.signals, s.t // 2, s.event_id)
+                                          for s in spread(2_000_000, "ev-o")))  # fmt: skip
+    case = tuple(Step(s.channel, s.signals, s.t // 2 + 86400, s.event_id) for s in spread(2_000_000, "ev-c"))
+    verdicts, found = tight.corroborate("case-0002", "C2", case, case[-1].t, ["ev-o3"])
+    assert found is not None
+    assert found.other_steps == 4
+
+
 def test_an_indicator_match_replaces_a_behaviour_match_of_the_same_pattern():
     patterns: dict[str, PatternMatch] = {}
     behaviour = PatternMatch("pattern-1", "behaviour", ("ev-1", "ev-2"))

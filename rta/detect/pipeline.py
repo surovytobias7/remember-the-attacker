@@ -240,6 +240,8 @@ class Pipeline:
         names = {s.name for s in window}
         case_steps = steps(window)
         self.memory.ledger.record(case.case_id, case.account_id, case_steps)
+        # Every case update recalls (memory on): one signals search and, in patterns mode, one
+        # pattern search, so the Meko searches scale with case updates, not with cases.
         memories, verified, corroboration = await self.memory.recall(
             case.case_id, case.account_id, names, case_steps, t
         )

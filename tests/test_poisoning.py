@@ -44,19 +44,21 @@ from tests.conftest import is_settings_env
 # A with rules agents) was taken on main at c7ed2d5 before the poisoning arms existed and must stay
 # byte for byte. "signals" and "patterns" were retaken when behaviour-level recall made verified
 # recalled signals and step-matched patterns count (build/behaviour-recall, docs/detection.md): a
-# deliberate change of arms B and C, so the poisoning arms must leave these new digests alone.
+# deliberate change of arms B and C, so the poisoning arms must leave these new digests alone. They
+# were retaken once more in review round 2, when a corroborating case's reference became its steps
+# of one 48-hour window: one decision cites fewer evidence ids; every score and action is the same.
 GOLDEN = {
     "off": (
         "aacfff3c9b8d1aa3c29dddb591ac7eff95eeb69dd4f120b1f68dcf1ed8118949",
         "2725d8583d1be6f70cd66e604f1449a7e746ac755266172258f22bbf5b7cb128",
     ),
     "signals": (
-        "1bef812ced113463cb4c26a481050fbd08ccc1292fdd0186495b4830dbcc5310",
-        "e47fd5ea5a4539b7a87a3624aa55bd35a4b194ba8904896829cee51879207fe4",
+        "29e13e019267601aca7b9c1a91815ead27e897a7ea37ad27aae6ce1ee09659ad",
+        "2173164d9cdf0b16629d19665dd34284acdc5cabf6bf7b9155c3cca086d3d4b4",
     ),
     "patterns": (
-        "8f1b71f03fca44dc5de794891b74a8b2088cf6a3af5f17513d1968a01592f100",
-        "2fc401bfbca2b8b0dd83aed79ebe0744b0a63c8ee1455cb4eac9dc0ca5b41b64",
+        "4fcec26ab962a2e28995296f45c825874af4989e4e8efb862c2c31f8f302fd59",
+        "cfdae74fab1121f6249ec419709b09cefb5048d8b91acf086c1d2824a9896dde",
     ),
 }
 SUPPORT_AGENTS = ("decider", "login", "device", "transaction", "support")
