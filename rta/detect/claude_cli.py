@@ -23,16 +23,18 @@ is refused too. A mismatch is an infrastructure failure, never retried.
 
 The login is either a long-lived token from ``claude setup-token`` (``RTA_CLAUDE_OAUTH_TOKEN``,
 passed as ``CLAUDE_CODE_OAUTH_TOKEN``; nothing is written) or a copy of the subscription login of
-the user's own Claude Code (``claudeAiOauth`` in ``RTA_CLAUDE_LOGIN_FILE``). A copied login is
-never refreshed by the isolated CLI: OAuth refresh tokens rotate, so a refresh here could sign the
-user's own Claude Code out. ``login_wait`` makes the caller wait instead while the copied access
-token is close to expiry, and takes the user's newer token as soon as their Claude Code refreshes
-it. If the isolated CLI refreshed it anyway, ``after_call`` stops the run.
+the user's own Claude Code (``claudeAiOauth`` in ``RTA_CLAUDE_LOGIN_FILE``): its access token and
+expiry only, never its refresh token. OAuth refresh tokens rotate, so a refresh here could sign the
+user's own Claude Code out; without the refresh token the isolated CLI cannot refresh at all.
+``login_wait`` makes the caller wait while the copied access token is close to expiry, and takes
+the user's newer token as soon as their Claude Code refreshes it. ``after_call`` stops the run if
+the copy changed inside the isolated configuration.
 """
 
 from __future__ import annotations
 
 import functools
+import hashlib
 import json
 import os
 import re
@@ -113,13 +115,35 @@ _LOGIN_FAILED = re.compile(
     re.I,
 )
 _RESET_EPOCH = re.compile(r"\|(\d{9,11})\b")
+# What the CLI reports is untrusted: only these values pass into a reply's detail, the attempt log,
+# the stats and error messages. Model names must look like model ids; an error result maps to a
+# numeric HTTP status or one of these fixed categories.
+_MODEL_NAME = re.compile(r"^claude-[a-z0-9][a-z0-9.-]{0,63}$")
+_ERROR_SUBTYPES = {
+    "error_during_execution": "cli_error_execution",
+    "error_max_turns": "cli_error_max_turns",
+    "error_max_budget_usd": "cli_error_max_budget",
+    "error_max_structured_output_retries": "cli_error_structured_output",
+}
+# A reset time outside these bounds (epoch seconds, 2001 to 2286) is treated as not given.
+_RESET_BOUNDS = (1e9, 1e10)
 _VERSION = re.compile(r"^\s*(\d+\.\d+\.\d+)")
-# A copied login is used only while its access token has at least this long left: the CLI
-# refreshes a token close to expiry, and a refresh here would rotate the user's refresh token.
+# A copied login is used only while its access token has at least this long left. The CLI tries to
+# refresh a token close to expiry; the copy has no refresh token, so calls wait for the user's own
+# Claude Code to refresh its login instead (``login_wait``) rather than fail.
 LOGIN_MARGIN_SECONDS = 15 * 60
 LOGIN_POLL_SECONDS = 60
 
 DEFAULT_HOME = Path.home() / ".rta" / "claude-agent"
+# What a copied login keeps of the user's ``claudeAiOauth`` entry: the access token, its expiry and
+# the subscription facts the CLI shows. Never the refresh token.
+COPIED_LOGIN_FIELDS = ("accessToken", "expiresAt", "scopes", "subscriptionType", "rateLimitTier")
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 DEFAULT_LOGIN_FILE = Path.home() / ".claude" / ".credentials.json"
 
 
@@ -143,30 +167,51 @@ def _private_dir(path: Path, *, restrict: bool = False) -> None:
 
 
 @functools.cache
-def _windows_sid() -> str:
+def _windows_account() -> tuple[str, str]:
+    """The current user's account name (``DOMAIN\\user``) and SID, from ``whoami /user``."""
     try:
         proc = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, timeout=60)  # noqa: S607
-        sid = proc.stdout.decode("utf-8", "replace").strip().rsplit(",", 1)[-1].strip().strip('"')
-    except (OSError, subprocess.TimeoutExpired):
-        sid = ""
-    if not sid.startswith("S-1-"):
+        fields = proc.stdout.decode("utf-8", "replace").strip().rsplit(",", 1)
+        name, sid = (part.strip().strip('"') for part in fields)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        name, sid = "", ""
+    if not sid.startswith("S-1-") or not name:
         raise IsolationError("could not find the current user's Windows account (whoami /user)")
-    return sid
+    return name, sid
+
+
+def _is_link(path: Path) -> bool:
+    """A symbolic link or (Windows) a junction, checked without following it."""
+    return path.is_symlink() or path.is_junction()
 
 
 def _windows_owner_only(path: Path) -> None:
-    """Replace ``path``'s access list by full control for the current user alone: ``/reset`` drops
-    the explicit entries, then inheritance is cut and the one entry granted."""
+    """Make ``path``'s access list one entry, full control for the current user, inherited by
+    everything created in it; fail closed. ``restore`` calls this only after deleting the old
+    configuration, so no login copy exists while ``/reset`` briefly gives the directory its parent's
+    access (needed to drop explicit entries a former tool or Python's ``mkdir`` mode left). The
+    result is read back and must be exactly that one entry."""
+    name, sid = _windows_account()
     for argv in (
         ["icacls", str(path), "/reset"],
-        ["icacls", str(path), "/inheritance:r", "/grant:r", f"*{_windows_sid()}:(OI)(CI)F"],
+        ["icacls", str(path), "/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)F"],
     ):
-        try:
-            proc = subprocess.run(argv, capture_output=True, timeout=60)  # noqa: S603 - fixed argv, no shell
-        except (OSError, subprocess.TimeoutExpired):
-            proc = None
-        if proc is None or proc.returncode != 0:
-            raise IsolationError(f"could not make {path} private to the current user (icacls)")
+        _icacls(argv, path)
+    listing = _icacls(["icacls", str(path)], path)
+    lines = [line.strip() for line in listing.splitlines() if line.strip()][:-1]  # last: a summary
+    entries = [lines[0][len(str(path)) :].strip(), *lines[1:]] if lines else []
+    if len(entries) != 1 or entries[0].split(":(")[0].lower() != name.lower() or "(I)" in entries[0]:
+        raise IsolationError(f"could not make {path} private to the current user (icacls)")
+
+
+def _icacls(argv: list[str], path: Path) -> str:
+    try:
+        proc = subprocess.run(argv, capture_output=True, timeout=60)  # noqa: S603 - fixed argv, no shell
+    except (OSError, subprocess.TimeoutExpired):
+        proc = None
+    if proc is None or proc.returncode != 0:
+        raise IsolationError(f"could not make {path} private to the current user (icacls)")
+    return proc.stdout.decode("utf-8", "replace")
 
 
 class ClaudeCliSettings(RtaSettings):
@@ -202,7 +247,7 @@ class PinMismatch(ModelRunFailed):
     message differs from it; the run is refused."""
 
 
-ReplyKind = Literal["ok", "usage_limit", "transient", "refusal", "mismatch", "login"]
+ReplyKind = Literal["ok", "usage_limit", "transient", "refusal", "wrong_model", "mismatch", "login"]
 
 
 @dataclass(frozen=True)
@@ -266,8 +311,7 @@ def parse_stream(text: str, cli_version: str) -> CliReply:
         elif kind == "rate_limit_event":
             info = message.get("rate_limit_info") or {}
             if isinstance(info, dict):
-                reset = info.get("resetsAt")
-                last_reset = float(reset) if isinstance(reset, int | float) else last_reset
+                last_reset = _reset_time(info.get("resetsAt")) or last_reset
                 overage = overage or bool(info.get("isUsingOverage"))
                 if info.get("status") == "rejected":
                     rejected_reset = last_reset if last_reset is not None else 0.0
@@ -280,33 +324,58 @@ def parse_stream(text: str, cli_version: str) -> CliReply:
         problems = check_init(init, cli_version)
         if problems:
             return CliReply("mismatch", detail="init differs from the pin: " + ", ".join(problems), init=seen)
-    if rejected_reset is not None:
-        return CliReply("usage_limit", detail="rate_limit_event rejected", resets_at=rejected_reset or None)
+    limited = CliReply("usage_limit", detail="rate_limit_event rejected", resets_at=rejected_reset or None)
     if result is None:
-        return CliReply("transient", detail="no result message", init=seen)
+        missing = CliReply("transient", detail="no result message", init=seen)
+        return limited if rejected_reset is not None else missing
     usage = _usage(result)
+    # A refusal and an answer from another model are infrastructure failures, never retried: they
+    # take precedence over every other outcome of the call (an error, a usage limit, bad counts).
+    if result.get("stop_reason") == "refusal":
+        return CliReply("refusal", detail="the model refused", usage=usage or {}, init=seen)
+    # Who answered is only known from well-formed counts: with malformed ones the call is retried.
+    answering = max(usage, key=lambda m: usage[m]["outputTokens"]) if usage else None
+    if result.get("structured_output") is not None and answering is not None and answering != MODEL:
+        return CliReply("wrong_model", detail="answered by another model", model=answering,
+                        usage=usage or {}, init=seen)  # fmt: skip
+    if rejected_reset is not None:
+        return limited
     if usage is None:
         return CliReply("transient", detail="bad_model_usage", init=seen)
     text_out = f"{result.get('result') or ''} {result.get('subtype') or ''}"
-    # A refusal is an infrastructure failure, never retried: it takes precedence over an error.
-    if result.get("stop_reason") == "refusal":
-        return CliReply("refusal", detail="the model refused", usage=usage, init=seen)
     if result.get("is_error"):
         if _USAGE_LIMIT.search(text_out):
             match = _RESET_EPOCH.search(text_out)
-            reset = float(match.group(1)) if match else last_reset
+            reset = (_reset_time(int(match.group(1))) if match else None) or last_reset
             return CliReply("usage_limit", detail="usage limit reached", resets_at=reset, usage=usage)
         if _LOGIN_FAILED.search(text_out) or result.get("api_error_status") == 401:
             return CliReply("login", detail="the CLI is not logged in", usage=usage)
-        status = result.get("api_error_status")
-        return CliReply("transient", detail=f"cli_error_{status or result.get('subtype') or 'unknown'}",
-                        usage=usage, init=seen)  # fmt: skip
+        return CliReply("transient", detail=_error_detail(result), usage=usage, init=seen)
     if init is None:
         return CliReply("transient", detail="no init message", usage=usage)
     parsed = parse_envelope(result)
     if "error" in parsed:
         return CliReply("transient", detail=parsed["error"], usage=usage, init=seen)
     return CliReply("ok", answer=parsed["answer"], model=parsed["model"], usage=usage, init=seen)
+
+
+def _reset_time(value: Any) -> float | None:
+    """A usage-limit reset time the CLI reported, if it is a plausible epoch time in seconds."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    low, high = _RESET_BOUNDS
+    return float(value) if low <= value <= high else None
+
+
+def _error_detail(result: Mapping[str, Any]) -> str:
+    """A fixed category for an error result: its HTTP status if that is a valid one, else its
+    subtype if known. Nothing the CLI wrote is copied."""
+    status = result.get("api_error_status")
+    if not isinstance(status, bool) and isinstance(status, int) and 100 <= status <= 599:
+        return f"cli_error_{status}"
+    subtype = result.get("subtype")
+    known = _ERROR_SUBTYPES.get(subtype) if isinstance(subtype, str) else None
+    return known or "cli_error_unknown"
 
 
 def _usage(result: Mapping[str, Any]) -> dict[str, dict[str, int]] | None:
@@ -320,7 +389,7 @@ def _usage(result: Mapping[str, Any]) -> dict[str, dict[str, int]] | None:
     keys = ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")
     out: dict[str, dict[str, int]] = {}
     for model, counts in usage.items():
-        if not isinstance(counts, dict):
+        if not isinstance(counts, dict) or not _MODEL_NAME.match(str(model)):
             return None
         values = {k: counts.get(k, 0) for k in keys}
         if any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in values.values()):
@@ -350,7 +419,7 @@ class IsolatedCli:
         self.home = settings.home.expanduser()
         self.config_dir = self.home / "config"
         self.workdir: Path | None = None
-        self._copied_refresh: str | None = None
+        self._copied_access: str | None = None  # SHA-256 of the access token written, never the token
 
     @property
     def login(self) -> Literal["token", "copy"]:
@@ -362,19 +431,24 @@ class IsolatedCli:
         """Empty the configuration directory and refill it with the pinned settings and the login,
         and make a new empty working directory with a neutral name. Returns the working directory.
 
-        Every check comes before anything is deleted or written: the home must be a dedicated
-        directory (new, empty, or marked as created by this tool), outside any repository, with
-        no instruction file above it, and apart from the user's own Claude Code login and
-        configuration. The home is made private to the user (``_private_dir``)."""
+        Every check comes before anything is changed (``_checked_home``). Then the old
+        configuration and working directories are deleted, so no earlier login copy exists while
+        the home's access is changed; then the home is made private (failing closed), and only
+        then are the settings and the login written."""
         for base in _MANAGED_SETTINGS:
             if (base / "managed-settings.json").exists() or (base / "managed-mcp.json").exists():
                 raise IsolationError(f"organisation-managed Claude Code settings exist under {base}")
         login = self._source_login() if self.login == "copy" else None
-        home = self._prepare_home()
+        home = self._checked_home()
+        self.home, self.config_dir = home, home / "config"
         for directory in (self.config_dir, home / "work"):
             shutil.rmtree(directory, ignore_errors=True)
-            if directory.exists():
+            if os.path.lexists(directory):
                 raise IsolationError(f"could not empty {directory} (is a CLI process still running?)")
+        _private_dir(home, restrict=True)
+        marker = home / MARKER
+        if not marker.is_file():
+            marker.write_text(MARKER_TEXT, encoding="utf-8")
         _private_dir(self.config_dir)
         (self.config_dir / "settings.json").write_text(canonical(SETTINGS) + "\n", encoding="utf-8")
         if login is not None:
@@ -382,52 +456,52 @@ class IsolatedCli:
         _private_dir(home / "work")
         workdir = home / "work" / secrets.token_hex(6)
         _private_dir(workdir)
-        for directory in (workdir, *workdir.parents):
-            found = [name for name in _FORBIDDEN_ABOVE if (directory / name).exists()]
-            if found:
-                raise IsolationError(f"{', '.join(found)} in {directory}, above the CLI's working directory")
         self.workdir = workdir
         return workdir
 
-    def _prepare_home(self) -> Path:
-        """Validate the home before anything in it is touched, then create or adopt it (with the
-        marker file) and make it private. Returns the resolved home."""
+    def _checked_home(self) -> Path:
+        """Check the home and everything restore will touch, changing nothing. Links are checked on
+        the path as given, before anything resolves them: no component of the home may be a
+        symbolic link or a junction, and neither may ``config``, ``work``, the marker or the
+        copied login inside it. Returns the home as an absolute path with no link in it."""
         if not self.home.is_absolute():
             raise IsolationError("RTA_CLAUDE_HOME must be an absolute path")
-        home = self.home.resolve()
+        home = Path(os.path.abspath(self.home))  # normalised, but no link is followed
+        for component in (home, *home.parents):
+            if _is_link(component):
+                raise IsolationError(
+                    f"{component} is a symbolic link or junction; RTA_CLAUDE_HOME must be a path with no"
+                    " link in it"
+                )
+        inside = (home / "config", home / "work", home / MARKER, home / "config" / ".credentials.json")
+        for path in inside:
+            if _is_link(path):
+                raise IsolationError(f"{path} is a link; refusing to touch anything through it")
+        real = home.resolve()
         user_home = Path.home().resolve()
-        if home == Path(home.anchor) or home == user_home:
+        if real == Path(real.anchor) or real == user_home:
             raise IsolationError("RTA_CLAUDE_HOME must be a dedicated directory, not a home or a root")
         login_dir = self.settings.login_file.expanduser().resolve().parent
         for protected in dict.fromkeys((login_dir, user_home / ".claude")):
-            if home == protected or protected in home.parents or home in protected.parents:
+            if real == protected or protected in real.parents or real in protected.parents:
                 raise IsolationError(
                     f"RTA_CLAUDE_HOME overlaps {protected}, which holds your own Claude Code login or"
                     " configuration; choose a separate directory"
                 )
         for directory in (home, *home.parents):
-            found = [name for name in _FORBIDDEN_ABOVE if (directory / name).exists()]
+            found = [name for name in _FORBIDDEN_ABOVE if os.path.lexists(directory / name)]
             if found:
                 raise IsolationError(
                     f"{', '.join(found)} in {directory}: RTA_CLAUDE_HOME must be outside any repository,"
                     " with no instruction file in it or above it"
                 )
-        if home.is_symlink() or (home.exists() and not home.is_dir()):
-            raise IsolationError(f"RTA_CLAUDE_HOME {home} is not a plain directory")
-        marker = home / MARKER
-        if home.exists() and not marker.is_file() and any(home.iterdir()):
+        if os.path.lexists(home) and not home.is_dir():
+            raise IsolationError(f"RTA_CLAUDE_HOME {home} is not a directory")
+        if home.is_dir() and not (home / MARKER).is_file() and any(home.iterdir()):
             raise IsolationError(
                 f"{home} already holds files and was not created by rta (no {MARKER}); choose a new or"
                 " empty directory for RTA_CLAUDE_HOME"
             )
-        _private_dir(home, restrict=True)
-        if not marker.is_file():
-            marker.write_text(MARKER_TEXT, encoding="utf-8")
-        for sub in ("config", "work"):
-            if (home / sub).is_symlink():
-                raise IsolationError(f"{home / sub} is a link; refusing to delete through it")
-        self.home = home
-        self.config_dir = home / "config"
         return home
 
     def env(self) -> dict[str, str]:
@@ -482,15 +556,18 @@ class IsolatedCli:
         staged = target.with_name(f".credentials.{secrets.token_hex(4)}.tmp")
         # Owner-only from the moment it exists (POSIX); on Windows the private home's access list
         # applies to everything in it.
+        # Never the refresh token: without it the isolated CLI cannot refresh the login, so it can
+        # never rotate (and so invalidate) the user's own refresh token.
+        copied = {key: oauth[key] for key in COPIED_LOGIN_FIELDS if key in oauth}
         descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps({"claudeAiOauth": dict(oauth)}))
+            handle.write(json.dumps({"claudeAiOauth": copied}))
         try:
             os.replace(staged, target)
         except OSError:
             staged.unlink(missing_ok=True)
             raise
-        self._copied_refresh = str(oauth.get("refreshToken"))
+        self._copied_access = _sha256(str(copied["accessToken"]))
 
     def login_wait(self, now: float) -> float:
         """Seconds to wait before the next call may start: 0 when the login is fresh enough. Takes
@@ -514,20 +591,20 @@ class IsolatedCli:
         return 0.0 if left > LOGIN_MARGIN_SECONDS else float(LOGIN_POLL_SECONDS)
 
     def after_call(self) -> None:
-        """Stop if the isolated CLI refreshed the copied login: the user's own Claude Code may then
-        hold a refresh token that no longer works."""
+        """Stop if the copied login changed in the isolated configuration (a refresh token appeared
+        or the access token is not the one written). The copy holds no refresh token, so this
+        cannot affect the user's own login; it would mean the CLI got a login some other way."""
         if self.login == "token":
             return
         copy = self._copied_login()
         if (
             copy is not None
-            and self._copied_refresh is not None
-            and copy.get("refreshToken") != self._copied_refresh
+            and self._copied_access is not None
+            and ("refreshToken" in copy or _sha256(str(copy.get("accessToken"))) != self._copied_access)
         ):
             raise IsolationError(
-                "the isolated CLI refreshed the copied login; if your own Claude Code asks you to log in"
-                " again, run `claude` and /login. Use RTA_CLAUDE_OAUTH_TOKEN (from `claude setup-token`)"
-                " to avoid this"
+                "the copied login changed inside the isolated configuration; the run stops. Use"
+                " RTA_CLAUDE_OAUTH_TOKEN (from `claude setup-token`) for model runs"
             )
 
     # ----- calls --------------------------------------------------------------------------------
@@ -549,10 +626,10 @@ class IsolatedCli:
             raise IsolationError(f"the Claude Code CLI did not start: {type(exc).__name__}") from None
         seconds = time.monotonic() - start
         reply = parse_stream(proc.stdout.decode("utf-8", "replace"), self.cli_version)
-        # A failed exit makes an answer from the pinned model untrustworthy (retried), but an answer
-        # from another model stays one: that is an infrastructure failure, never hidden by a retry.
-        wrong_model = reply.kind == "ok" and reply.model != MODEL
-        if proc.returncode != 0 and (reply.kind == "transient" or (reply.kind == "ok" and not wrong_model)):
+        # A failed exit makes an answer from the pinned model untrustworthy (retried). A refusal, an
+        # answer from another model, a usage limit, a login failure or a mismatch keeps its kind.
+        pinned_answer = reply.kind == "ok" and reply.model == MODEL
+        if proc.returncode != 0 and (reply.kind == "transient" or pinned_answer):
             reply = CliReply(
                 "transient", detail=f"exit_{proc.returncode}", usage=reply.usage, init=reply.init
             )

@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import random
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -235,6 +236,45 @@ def test_parse_stream_classifies_failures():
     # A refusal is a refusal even when the CLI also reports an error.
     errored_refusal = result_message(None, is_error=True, stop_reason="refusal", result="refused")
     assert parse_stream(stream(init_message(), errored_refusal), VERSION).kind == "refusal"
+
+
+def test_a_refusal_or_another_models_answer_wins_over_every_other_outcome():
+    rejected = {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": 1797102000}}
+    refusal = result_message(None, stop_reason="refusal")
+    bad_counts = result_message(None, stop_reason="refusal")
+    bad_counts["modelUsage"][MODEL]["outputTokens"] = "many"
+    errored = result_message(None, stop_reason="refusal", is_error=True, api_error_status=529)
+    for message in (refusal, bad_counts, errored):
+        assert parse_stream(stream(init_message(), message), VERSION).kind == "refusal"
+        assert parse_stream(stream(init_message(), rejected, message), VERSION).kind == "refusal"
+    other = "claude-haiku-5-5"
+    errors = ({"is_error": True, "api_error_status": 500}, {"is_error": True, "result": "usage limit"})
+    for changes in ({}, *errors):
+        message = result_message(GOOD, model=other, **changes)
+        message["modelUsage"] = {other: {"outputTokens": 300}, MODEL: {"outputTokens": 2}}
+        for lines in ((init_message(), message), (init_message(), rejected, message)):
+            reply = parse_stream(stream(*lines), VERSION)
+            assert (reply.kind, reply.model) == ("wrong_model", other)
+    # With malformed counts nobody knows who answered: a failed call, retried.
+    unknown = result_message(GOOD)
+    unknown["modelUsage"][MODEL]["outputTokens"] = -5
+    assert parse_stream(stream(init_message(), unknown), VERSION).detail == "bad_model_usage"
+
+
+def test_what_the_cli_reports_reaches_no_record_unchecked():
+    marker = "INJECTED-MARKER"
+    for changes in ({"api_error_status": marker}, {"api_error_status": True, "subtype": marker},
+                    {"api_error_status": 99999, "subtype": ["x"]}, {"subtype": {"a": 1}}):  # fmt: skip
+        message = result_message(None, is_error=True, **changes)
+        reply = parse_stream(stream(init_message(), message), VERSION)
+        assert (reply.kind, reply.detail) == ("transient", "cli_error_unknown")
+    known = result_message(None, is_error=True, subtype="error_during_execution")
+    assert parse_stream(stream(init_message(), known), VERSION).detail == "cli_error_execution"
+    named = result_message(GOOD, modelUsage={marker: {"outputTokens": 9}})
+    assert parse_stream(stream(init_message(), named), VERSION).detail == "bad_model_usage"
+    for reset in (marker, 1e20, -1, True):
+        limit = {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": reset}}
+        assert parse_stream(stream(init_message(), limit), VERSION).resets_at is None
     assert parse_stream("not json\n", VERSION).kind == "transient"
     assert parse_stream(stream(init_message()), VERSION).detail == "no result message"
 
@@ -302,6 +342,7 @@ def test_isolated_cli_runs_in_the_pinned_configuration(isolated):
     assert call["config"] == [".credentials.json", "settings.json"]
     stored = json.loads((home / "config" / ".credentials.json").read_text("utf-8"))
     assert set(stored) == {"claudeAiOauth"}  # the user's other logins are not copied
+    assert set(stored["claudeAiOauth"]) == {"accessToken", "expiresAt"}  # never the refresh token
     # No API key or parent session variable reaches the CLI; the pinned ones do.
     assert not {"ANTHROPIC_API_KEY", "CLAUDECODE", "CLAUDE_EFFORT", "MEKO_API_KEY"} & set(call["env_names"])
     env = call["env"]
@@ -386,7 +427,7 @@ def test_restore_makes_the_configuration_private(isolated):
     if sys.platform == "win32":
         import subprocess
 
-        from rta.detect.claude_cli import _windows_sid
+        from rta.detect.claude_cli import _windows_account
 
         def entries(path: Path) -> list[str]:
             argv = ["icacls", str(path)]
@@ -395,7 +436,7 @@ def test_restore_makes_the_configuration_private(isolated):
             return [first.replace(str(path), "", 1).strip(), *(line.strip() for line in rest)]
 
         user = subprocess.run(["whoami"], capture_output=True, text=True, check=True).stdout.strip()  # noqa: S607
-        assert _windows_sid().startswith("S-1-5-")
+        assert _windows_account()[1].startswith("S-1-5-")
         # The home: one entry, the current user, nothing inherited from above.
         assert [e.split(":")[0].lower() for e in entries(home)] == [user.lower()]
         assert "(I)" not in entries(home)[0]
@@ -409,16 +450,94 @@ def test_restore_makes_the_configuration_private(isolated):
         assert credentials.stat().st_mode & 0o777 == 0o600
 
 
+def _link(link: Path, target: Path) -> None:
+    """A directory symlink, or on Windows without the right a junction; skip if neither works."""
+    try:
+        os.symlink(target, link, target_is_directory=True)
+        return
+    except OSError:
+        pass
+    if sys.platform == "win32":
+        import _winapi
+
+        try:
+            _winapi.CreateJunction(str(target), str(link))
+            return
+        except OSError:
+            pass
+    pytest.skip("this system cannot create a directory link")
+
+
+def test_restore_never_follows_a_link(isolated, tmp_path):
+    cli, home, _ = isolated
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    (target / "precious.txt").write_text("keep", "utf-8")
+    # The home itself is a link: refused, the target untouched (not adopted, marked or emptied).
+    _link(home, target)
+    with pytest.raises(IsolationError, match="link"):
+        cli.restore()
+    assert sorted(p.name for p in target.iterdir()) == ["precious.txt"]
+    if home.is_symlink():
+        home.unlink()
+    else:
+        os.rmdir(home)  # a junction: removes the link only
+    # A link above the home: refused too.
+    real_parent = tmp_path / "real-parent"
+    real_parent.mkdir()
+    _link(tmp_path / "linked-parent", real_parent)
+    cli.home = tmp_path / "linked-parent" / "claude"
+    with pytest.raises(IsolationError, match="link"):
+        cli.restore()
+    assert list(real_parent.iterdir()) == []
+    # config/ inside a marked home is a link: refused before anything changes.
+    cli.home = home
+    cli.restore()
+    config = home / "config"
+    shutil.rmtree(config)
+    _link(config, target)
+    marker_before = (home / ".rta-claude-home").stat().st_mtime_ns
+    with pytest.raises(IsolationError, match="link"):
+        cli.restore()
+    assert sorted(p.name for p in target.iterdir()) == ["precious.txt"]
+    assert (home / ".rta-claude-home").stat().st_mtime_ns == marker_before
+
+
+def test_restore_removes_the_old_login_before_changing_access_and_fails_closed(isolated, monkeypatch):
+    cli, home, _ = isolated
+    cli.restore()
+    credentials = home / "config" / ".credentials.json"
+    assert credentials.exists()
+    import rta.detect.claude_cli as claude_cli
+
+    calls = []
+
+    def icacls(argv, path):
+        calls.append((argv[2:], credentials.exists()))
+        if "/grant:r" in argv:
+            raise IsolationError("could not make it private (icacls)")
+        return ""
+
+    monkeypatch.setattr(claude_cli.sys, "platform", "win32")
+    monkeypatch.setattr(claude_cli, "_windows_account", lambda: ("me", "S-1-5-21-1"))
+    monkeypatch.setattr(claude_cli, "_icacls", icacls)
+    with pytest.raises(IsolationError, match="private"):
+        cli.restore()
+    assert calls[0] == (["/reset"], False)  # the old login copy was gone before access changed
+    assert not credentials.exists()  # and no new one was written
+    assert not any(p.name.startswith(".credentials") for p in home.rglob("*"))
+
+
 def test_isolated_cli_failures(isolated):
     cli, home, _ = isolated
     cli.restore()
     script(home, lines=[init_message(), result_message(GOOD)], exit=1)
     assert cli.call("s", "p", SCHEMA).detail == "exit_1"
     # A failed exit never hides an answer from another model.
-    other = result_message(GOOD, model="claude-haiku-5-5")
+    other = result_message(GOOD, model="claude-haiku-5-5", is_error=True)
     script(home, lines=[init_message(), other], exit=1)
     reply = cli.call("s", "p", SCHEMA)
-    assert (reply.kind, reply.model) == ("ok", "claude-haiku-5-5")
+    assert (reply.kind, reply.model) == ("wrong_model", "claude-haiku-5-5")
     script(home, lines=[init_message(), result_message(None, is_error=True, stop_reason="refusal")], exit=1)
     assert cli.call("s", "p", SCHEMA).kind == "refusal"
     script(home, lines=[], sleep=5)
@@ -440,11 +559,14 @@ def test_copied_login_is_never_left_to_refresh(isolated):
     login.write_text(json.dumps({"claudeAiOauth": oauth}), "utf-8")
     assert cli.login_wait(now + 7200 - 60) == 0
     cli.after_call()
-    # The isolated CLI refreshed the copy itself: stop.
     stored = home / "config" / ".credentials.json"
-    stored.write_text(json.dumps({"claudeAiOauth": {**oauth, "refreshToken": "r3"}}), "utf-8")
-    with pytest.raises(IsolationError, match="refreshed"):
-        cli.after_call()
+    copied = json.loads(stored.read_text("utf-8"))["claudeAiOauth"]
+    assert copied == {"accessToken": "a2", "expiresAt": oauth["expiresAt"]}  # no refresh token
+    # The copy changed inside the isolated configuration: stop.
+    for changed in ({**copied, "refreshToken": "r3"}, {**copied, "accessToken": "a3"}):
+        stored.write_text(json.dumps({"claudeAiOauth": changed}), "utf-8")
+        with pytest.raises(IsolationError, match="changed"):
+            cli.after_call()
 
 
 # ----- retries, pauses and fallbacks --------------------------------------------------------------
@@ -480,6 +602,7 @@ def test_a_call_whose_retries_ran_out_falls_back_or_fails_the_run():
     ("reply", "reason"),
     [
         (CliReply("ok", answer=GOOD, model="claude-haiku-5-5"), "wrong_model"),
+        (CliReply("wrong_model", answer=GOOD, model="claude-haiku-5-5"), "wrong_model"),
         (CliReply("refusal"), "refusal"),
     ],
 )
@@ -523,6 +646,62 @@ def test_malformed_token_counts_are_retried_on_the_schedule():
     assert o.source == "model"
     assert fake.sleeps == [10]
     assert made.record("run-1")["retry_reasons"] == {"bad_model_usage": 1}
+
+
+@pytest.mark.parametrize("parallel", [1, 2])
+def test_a_failed_call_is_never_reused_by_another_run(tmp_path, parallel):
+    # Shared answers across runs: a refusal in one run must not become another run's fallback.
+    made, _ = client(FakeCli([CliReply("refusal")]), tmp_path, cache_mode="shared", parallel=parallel)
+
+    async def run(scope):
+        made.begin_run(scope)
+        agent = ModelAgent("login", made, scope)
+        await made.prefetch(lambda: agent.observe(view()))
+        return await agent.observe(view())
+
+    first = asyncio.run(run("run-1"))
+    second = asyncio.run(run("run-2"))
+    assert (first.source, second.source) == ("rules-fallback", "model")
+    assert len(made.cli.calls) == 2
+    assert not made.record("run-2")["fallbacks"]
+
+
+class SlowAndRefusing(FakeCli):
+    """One case is refused at once; every other answer takes a while (a CLI process still running)."""
+
+    def call(self, system, prompt, schema) -> CliReply:
+        self.calls.append(prompt)
+        if '"case-0001"' in prompt:
+            return CliReply("refusal", seconds=0.0)
+        time.sleep(0.3)
+        return CliReply("ok", answer=answer_for(prompt), model=MODEL, seconds=0.3)
+
+
+def test_a_strict_failure_leaves_a_record_of_every_started_attempt(tmp_path):
+    log = CallLog(tmp_path / "log")
+    made, _ = client(SlowAndRefusing(), tmp_path, parallel=2, strict=True, log=log)
+    made.begin_run("run-1")
+    agent = ModelAgent("login", made, "run-1")
+    other = CaseView("case-0002", "login", view().signals, view().facts)
+
+    async def replay():
+        await agent.observe(view())
+        await agent.observe(other)
+
+    with pytest.raises(ModelRunFailed):
+        asyncio.run(made.prefetch(replay))
+    lines = [json.loads(line) for line in log.path("run-1").read_text("utf-8").splitlines()]
+    started = [line for line in lines if line["event"] == "attempt_start"]
+    ended = [line for line in lines if line["event"] == "attempt"]
+    assert len(started) == len(ended) == 2
+    slow = next(line for line in ended if line["kind"] == "ok")
+    assert slow["cancelled"] is True
+    assert slow["valid"] is True
+    # The answer it got is kept: a restarted run does not ask it again.
+    again, _ = client(FakeCli(default=CliReply("transient", detail="must not be called")), tmp_path)
+    _, o = observe(again, v=other)
+    assert o.source == "model"
+    assert again.cli.calls == []
 
 
 def test_a_configuration_mismatch_fails_the_run_even_with_fallbacks():
@@ -570,13 +749,14 @@ def test_every_attempt_is_logged_durably_without_inputs(tmp_path):
     observe(made)
     lines = [json.loads(line) for line in log.path("run-1").read_text("utf-8").splitlines()]
     events = [line["event"] for line in lines]
-    assert events == ["run_start", "attempt", "pause_start", "pause_end", "attempt", "attempt"]
+    assert events == ["run_start", "attempt_start", "attempt", "pause_start", "pause_end", "attempt_start",
+                      "attempt", "attempt_start", "attempt"]  # fmt: skip
     attempts = [line for line in lines if line["event"] == "attempt"]
     assert [a["kind"] for a in attempts] == ["usage_limit", "transient", "ok"]
     assert attempts[-1]["answering_model"] == MODEL
     assert attempts[-1]["valid"] is True
     assert attempts[-1]["input_sha256"] == hashlib.sha256(made.cli.calls[0].encode()).hexdigest()
-    pause_end = lines[3]
+    pause_end = lines[4]
     assert pause_end["seconds"] == 660.0  # the actual pause: until the reset plus the margin
     text = log.path("run-1").read_text("utf-8")
     assert "ev-00001" not in text  # no case input

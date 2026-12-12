@@ -73,32 +73,49 @@ encodes no arm, world or seed. A run is refused if `CLAUDE.md`, `CLAUDE.local.md
 `.git` exists in the home or any directory above it, or if the machine has organisation-managed
 Claude Code settings (they would apply even in safe mode).
 
-Because the restore deletes, the home is checked before anything is deleted or written: it must
-be an absolute path; it must not be the user's home directory, a filesystem root, or overlap the
-source login's directory or `~/.claude` (neither inside nor above them); it must not be a link;
-and it must not sit in or under a repository or below an instruction file. rta marks a home it
-created with the file `.rta-claude-home` and only ever empties a marked home. An existing empty
-directory is adopted (marked). A directory that holds anything without the marker is refused and
-left as it is, so a mistyped `RTA_CLAUDE_HOME` cannot delete anything. `config/` and `work/` are
-refused if they are links.
+Because the restore deletes, every check comes before anything is deleted, written or has its
+permissions changed:
+
+- Links first, on the path as given, before anything resolves it: no component of the home may be
+  a symbolic link or (on Windows) a junction, and neither may `config/`, `work/`, the marker or the
+  copied login inside it. So the tool never adopts, empties or changes the permissions of a link's
+  target.
+- The home must be an absolute path; it must not be the user's home directory, a filesystem root,
+  or overlap the source login's directory or `~/.claude` (neither inside nor above them); and it
+  must not sit in or under a repository or below an instruction file.
+- rta marks a home it created with the file `.rta-claude-home` and only ever empties a marked
+  home. An existing empty directory is adopted (marked). A directory that holds anything without
+  the marker is refused and left as it is, so a mistyped `RTA_CLAUDE_HOME` cannot delete anything.
+
+Then, in this order: the old `config/` and `work/` are deleted, so no earlier login copy exists
+while the home's access changes; the home is made private (below); the marker, the settings and
+the login are written.
 
 The home is private to the current user. On Linux and macOS, every directory is created with mode
 `0700` and the copied login with `0600`. Windows has no such modes: the home's access list is
 replaced by one entry, full control for the current user (`icacls /reset`, then `/inheritance:r
 /grant:r *<SID>:(OI)(CI)F`, with the SID from `whoami /user`), and everything in it inherits that
-entry and nothing else. SYSTEM, the Administrators group and other users get no entry. A run is
-refused if the access list cannot be set. The CLI's environment is cut down to what the
+entry and nothing else. `/reset` briefly gives the home its parent's access; it is needed to drop
+explicit entries an earlier tool or Python's own `mkdir` left, and it runs only once the old login
+copy is gone, when the home holds nothing but the marker. The access list is then read back and
+must be exactly that one entry. SYSTEM, the Administrators group and other users get no entry. If
+any step fails, the run is refused before the login is written. The CLI's environment is cut down to what the
 operating system, TLS and a proxy need: no `ANTHROPIC_*` or `CLAUDE_*` variable of the caller
 reaches it (a parent Claude Code session sets about a dozen, including its effort level).
 
 **The login.** Either a long-lived token from `claude setup-token`, put in the secrets file as
 `RTA_CLAUDE_OAUTH_TOKEN` and passed as `CLAUDE_CODE_OAUTH_TOKEN` (nothing is written), or, when no
 token is set, a copy of the subscription login of the owner's own Claude Code (only `claudeAiOauth`
-from `~/.claude/.credentials.json`; the owner's other logins are not copied). OAuth refresh tokens
-rotate, so the isolated CLI must never refresh a copied login: that could sign the owner's own
-Claude Code out. Calls therefore wait (a pause logged as `login`) while the copied access token has
-less than 15 minutes left. The copy takes the owner's newer token as soon as their own Claude Code
-refreshes it, and a run stops if the isolated CLI refreshed the copy anyway.
+from `~/.claude/.credentials.json`; the owner's other logins are not copied). The copy holds the
+access token, its expiry and the subscription facts (`scopes`, `subscriptionType`,
+`rateLimitTier`), never the refresh token. OAuth refresh tokens rotate, so a refresh by the
+isolated CLI could sign the owner's own Claude Code out; without the refresh token it cannot
+refresh at all, so it never changes the owner's login. Calls wait (a pause logged as `login`)
+while the copied access token has less than 15 minutes left, and the copy takes the owner's newer
+token as soon as their own Claude Code refreshes it. A run stops if the copy changes inside the
+isolated configuration (a refresh token appears, or the access token is not the one written).
+Whether the CLI accepts a login without a refresh token has not been tried live yet; if it does
+not, the first call fails with a login error and the run stops, before any answer.
 
 **For long runs (the fits and `rta eval`), use the setup token.** It does not expire within a run
 and never touches the owner's own login. The owner creates it with `claude setup-token` before the
@@ -144,9 +161,19 @@ recommended setup:
   rationale of at most 600 characters. An invalid answer is never cached.
 - **Not retried.** An answer from another model than the pinned one, or a refusal: the protocol
   makes both an infrastructure failure, so a retry must not hide them. Both take precedence over
-  the call's other outcomes: a refusal counts as a refusal even when the CLI also reports an error,
-  and an answer from another model counts as `wrong_model` even when the CLI exits with an error.
-  A configuration mismatch or a failed login fails the run at once.
+  every other outcome of the call except a configuration mismatch (which fails the run): a refusal
+  counts as a refusal even when the CLI also reports an error, a usage limit or malformed token
+  counts, or exits with an error. An answer from another model (a structured answer whose largest
+  output-token count belongs to another model) counts as `wrong_model` even when the CLI also
+  reports an error or a usage limit, or exits with an error; with malformed counts, who answered is
+  unknown, so that call is retried like any malformed reply. A
+  configuration mismatch or a failed login fails the run at once.
+- **What the CLI reports is not copied.** An error result becomes `cli_error_<status>` only for a
+  valid HTTP status (100-599), else one of a few fixed categories (`cli_error_execution`,
+  `cli_error_max_turns`, `cli_error_max_budget`, `cli_error_structured_output`,
+  `cli_error_unknown`). Model names must look like model ids (`claude-...`), else the token counts
+  count as malformed, and a reset time must be a plausible epoch time, else it counts as not given.
+  Only these values reach the record, the attempt log and error messages.
 - **Usage limit.** When the subscription's limit stops a call (a `rate_limit_event` with status
   `rejected`, or an error result that says so), every call waits until the window resets (the
   CLI's `resetsAt`, plus 60 seconds; 15 minutes when no reset time is given). Then the same call
@@ -159,9 +186,12 @@ recommended setup:
   `--no-fallback`, such a call fails the run instead (`model run failed (infrastructure failure)`,
   exit code 3). Since every answered call is cached, starting the same command again resumes the
   run. The harness counts any fallback in an arm as an infrastructure failure, as before.
-- **The attempt log.** Every attempt is also written, as it happens, to
+- **The attempt log.** Every attempt is also written to
   `data/generated/model-calls/<run id>.jsonl` (ignored by git): one JSON line per event, appended,
-  flushed and synced, so a run that fails or is killed keeps it. It records the run's start (CLI
+  flushed and synced, so a run that fails or is killed keeps it. Each attempt gets a line before
+  the CLI starts (`attempt_start`) and one when it ends. When a strict run fails, the calls still
+  in flight are not abandoned: each one's CLI process is waited for, its outcome logged (marked
+  `cancelled`) and a valid answer cached, before the run ends. The log records the run's start (CLI
   version, model, effort, configuration hashes, login kind), each attempt (start time, agent, the
   SHA-256 of the case input, attempt number, outcome, the answering model, whether the answer was
   valid, duration, token counts), each pause's actual start and end, each call given up (reason,
@@ -182,7 +212,9 @@ under the hash of everything that determines it: the run (its run id, e.g.
 `seed-0-memory-patterns-model`), the model id, the CLI version, the effort, the agent's
 configuration hash (flags, settings, schema, system prompt) and the exact case input. The full
 determinants are stored with the answer and compared on every read, so a changed prompt, schema,
-CLI or input never gets an old answer. Failed calls are not cached. A stopped run started again gets
+CLI or input never gets an old answer. Failed, refused and invalid answers are never cached or
+reused, in any cache mode: a call whose retries ran out in a run's prefetch makes that run fall
+back, and another run asks the same input again. A stopped run started again gets
 every answer it already had and asks only the rest. Because the scoring reads answers but never
 feeds into an input, a change to the scoring (weights, the guard, the cutoff) can be refitted from
 the cache with no new call.

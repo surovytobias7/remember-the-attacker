@@ -195,7 +195,9 @@ class ModelClient:
         self._memo_origin: dict[str, Literal["run", "cache"]] = {}
         self._open_pause: tuple[str, dict[str, Any]] | None = None
         self._closed_pause: tuple[str, dict[str, Any]] | None = None  # just ended, no call since
-        self._failed: dict[str, str] = {}
+        # Calls whose retries ran out in a run's prefetch, by (run, input key), so the replay falls
+        # back on them. Per run in every cache mode: a failure is never reused by another run.
+        self._failed: dict[tuple[str, str], str] = {}
         self._collecting = False
         self._collected: dict[str, _Request] = {}
         self.collected_asks = 0  # case views seen while collecting (a planning client counts them)
@@ -306,8 +308,8 @@ class ModelClient:
         if self._collecting:
             self._collected.setdefault(key, request)
             return Answer(None, "collected")
-        if key in self._failed:  # its retries ran out in the prefetch
-            return self._fallback(request, self._failed[key])
+        if (scope, key) in self._failed:  # its retries ran out in this run's prefetch
+            return self._fallback(request, self._failed[scope, key])
         if self.cli is None:
             raise RuntimeError("this client only plans calls; it has no CLI")
         if stats.prefetched_keys:
@@ -380,24 +382,10 @@ class ModelClient:
             stats.cli_calls += 1
             self._closed_pause = None
             attempt += 1
-            started = self.clock()
-            self._inflight += 1
-            try:
-                reply = await asyncio.to_thread(self.cli.call, request.system, request.prompt, request.schema)
-            finally:
-                self._inflight -= 1
-            valid = None
-            if reply.kind == "ok" and reply.model == MODEL:
-                valid = request.validate({"answer": reply.answer, "model": reply.model}) is not None
-            self._log(
-                request.scope, "attempt", started=_iso(started), channel=request.channel,
-                input_sha256=model_pin.sha256(request.prompt), attempt=attempt, prefetch=prefetch,
-                kind=reply.kind, detail=reply.detail, answering_model=reply.model or _answering(reply),
-                valid=valid, seconds=round(reply.seconds, 2), usage=reply.usage,
-                resets_at=_iso(reply.resets_at) if reply.resets_at else None,
-            )  # fmt: skip
-            self.cli.after_call()
+            reply, cancelled = await self._attempt(request, attempt, prefetch)
             self._account(stats, reply)
+            if cancelled:
+                raise asyncio.CancelledError
             if reply.kind == "mismatch":
                 self._log(request.scope, "run_failed", reason="configuration mismatch", detail=reply.detail)
                 raise PinMismatch(f"a model call's configuration differs from the pin: {reply.detail}")
@@ -421,11 +409,11 @@ class ModelClient:
                 continue
             if reply.kind == "refusal":
                 return self._give_up(request, "refusal", prefetch)
+            if reply.kind == "wrong_model" or (reply.kind == "ok" and reply.model != MODEL):
+                return self._give_up(request, "wrong_model", prefetch)
             if reply.kind == "ok":
-                if reply.model != MODEL:
-                    return self._give_up(request, "wrong_model", prefetch)
                 payload = {"answer": reply.answer, "model": reply.model}
-                observation = request.validate(payload) if valid else None
+                observation = request.validate(payload)
                 if observation is not None:
                     self._remember(request, payload, attempts=failures + 1, reply=reply)
                     stats.fresh_answers += 1
@@ -439,6 +427,52 @@ class ModelClient:
             stats.retry_reasons[reason] += 1
             await self.sleep(model_pin.RETRY_WAITS_SECONDS[failures])
             failures += 1
+
+    async def _attempt(self, request: _Request, attempt: int, prefetch: bool) -> tuple[CliReply, bool]:
+        """One CLI call, logged before it starts and when it ends. If the task is cancelled (in a
+        strict run, another call failed), the CLI process is left to finish, its outcome logged, and
+        a valid answer kept in the cache; then the caller re-raises the cancellation."""
+        started = self.clock()
+        input_sha = model_pin.sha256(request.prompt)
+        self._log(request.scope, "attempt_start", started=_iso(started), channel=request.channel,
+                  input_sha256=input_sha, attempt=attempt, prefetch=prefetch)  # fmt: skip
+        self._inflight += 1
+        future = asyncio.ensure_future(
+            asyncio.to_thread(self.cli.call, request.system, request.prompt, request.schema)
+        )
+        cancelled = False
+        try:
+            while not future.done():
+                try:
+                    await asyncio.shield(future)
+                except asyncio.CancelledError:
+                    cancelled = True  # wait for the process anyway, so its outcome is logged
+                except Exception:  # noqa: S110 - the outcome is read from the future below
+                    pass
+        finally:
+            self._inflight -= 1
+        if future.exception() is not None:
+            exc = future.exception()
+            self._log(request.scope, "attempt", started=_iso(started), channel=request.channel,
+                      input_sha256=input_sha, attempt=attempt, prefetch=prefetch, kind="error",
+                      detail=type(exc).__name__, cancelled=cancelled)  # fmt: skip
+            raise exc
+        reply = future.result()
+        valid = None
+        if reply.kind == "ok" and reply.model == MODEL:
+            valid = request.validate({"answer": reply.answer, "model": reply.model}) is not None
+        self._log(
+            request.scope, "attempt", started=_iso(started), channel=request.channel,
+            input_sha256=input_sha, attempt=attempt, prefetch=prefetch, kind=reply.kind,
+            detail=reply.detail, answering_model=reply.model or _answering(reply), valid=valid,
+            seconds=round(reply.seconds, 2), usage=reply.usage,
+            resets_at=_iso(reply.resets_at) if reply.resets_at else None, cancelled=cancelled,
+        )  # fmt: skip
+        self.cli.after_call()
+        if cancelled and valid:
+            self._remember(request, {"answer": reply.answer, "model": reply.model}, attempts=attempt,
+                           reply=reply)  # fmt: skip
+        return reply, cancelled
 
     def _account(self, stats: _Stats, reply: CliReply) -> None:
         stats.call_seconds += reply.seconds
@@ -463,7 +497,7 @@ class ModelClient:
 
     def _give_up(self, request: _Request, reason: str, prefetch: bool) -> Answer:
         """A call whose retries ran out. In a prefetch it is counted when the run asks for it."""
-        self._failed[request.key] = reason
+        self._failed[request.scope, request.key] = reason
         self._log(request.scope, "gave_up", channel=request.channel,
                   input_sha256=model_pin.sha256(request.prompt), reason=reason,
                   outcome="run_failed" if self.strict else "rules_fallback")  # fmt: skip
