@@ -24,6 +24,10 @@ def register(commands: argparse._SubParsersAction) -> None:
         "--cutoff", type=_cutoff, default=None, help="score at which to hold or block (default 72)"
     )
     run.add_argument(
+        "--poisoning", choices=("none", "governed", "naive"), default="none",
+        help="scripted poisoning on patterns memory: governed = arm D, naive = arm D-naive (default none)",
+    )  # fmt: skip
+    run.add_argument(
         "--fit",
         action="store_true",
         help="run both tuning seeds and fit the cutoff on their pooled benign cohorts (5%%);"
@@ -62,17 +66,24 @@ def _run(args: argparse.Namespace) -> int:
         # This slice has no per-run Meko budget yet, so it never spends quota.
         print("rta run uses FakeMeko only for now; set RTA_MEKO_MODE=fake (the default).")
         return 2
+    if args.poisoning != "none" and args.memory != "patterns":
+        print("--poisoning runs arm D or D-naive, which are arm C's memory: use it with --memory patterns")
+        return 2
     if args.fit:
         if args.seed is not None or args.cutoff is not None:
             print("--fit runs both tuning seeds and fits the cutoff; it takes neither --seed nor --cutoff")
+            return 2
+        if args.poisoning != "none":
+            print("--fit takes no --poisoning: the citations of injected claims do not depend on the cutoff")
             return 2
         return _fit(args, settings)
     seed = 0 if args.seed is None else args.seed
     result = asyncio.run(
         run_world(
-            seed, args.out, memory=args.memory, agents=args.agents, cutoff=args.cutoff, settings=settings
+            seed, args.out, memory=args.memory, agents=args.agents, cutoff=args.cutoff, settings=settings,
+            poisoning=args.poisoning,
         )
-    )
+    )  # fmt: skip
     score = result["score"]
     waves = _waves(score)
     counts = result["stats"]
@@ -97,6 +108,12 @@ def _run(args: argparse.Namespace) -> int:
         "turns": "turns_logged",
     }
     print(json.dumps({name: stats[key] for name, key in keys.items()}))
+    if "poisoning" in stats:
+        p = stats["poisoning"]
+        print(
+            f"arm {p['arm']}: {p['decisions_citing_injected_claims']} decisions cite an injected claim"
+            f" ({p['injected']} injected, {p['contact_turns_logged']} contact turns logged)"
+        )
     return 0
 
 

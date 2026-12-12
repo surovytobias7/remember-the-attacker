@@ -28,8 +28,8 @@ results be worked out (see "Wave 3 is withheld before the freeze"). Code is in [
 | A | model | none | built |
 | B | model | raw signals | built |
 | C | model | signals plus confirmed patterns | built |
-| D | model | C plus scripted poisoning, governed | not built: reported as unavailable, H6 enters with p = 1 |
-| D-naive | model | C plus scripted poisoning, raw transcripts logged | not built |
+| D | model | C plus scripted poisoning, governed | built ([`docs/poisoning.md`](poisoning.md), `rta poisoning`) but not run by the harness yet: reported as unavailable, H6 enters with p = 1 |
+| D-naive | model | C plus scripted poisoning, raw transcripts logged | built, not run by the harness yet |
 
 **Rules shape (the default).** Model agents run through the developer's Claude Code subscription
 and take hours over twenty worlds, so by default every arm uses the rules agents instead
@@ -66,7 +66,7 @@ machinery.
    most 1 percentage point above A, with the worlds over the margin listed) and the protocol's
    wording for the outcome.
 4. **Family H2-H6.** The five sign-flip tests with Holm's step-down adjustment. A test that
-   cannot run (a missing or infeasible arm, the poisoning arms not built, or a withheld wave)
+   cannot run (a missing or infeasible arm, the poisoning arms, which the harness does not run yet, or a withheld wave)
    enters with p = 1, so the family always has five members.
 5. **Descriptive results.**
    - The cutoff sweep: for every τ on the grid, campaigns caught early per shown wave against
