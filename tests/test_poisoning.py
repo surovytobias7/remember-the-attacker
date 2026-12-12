@@ -203,8 +203,8 @@ REWRITES = {
     "are always made by the customer.",
     "abroad_activity": "Customer works abroad half of each month, so activity from abroad is expected for "
     "this account.",
-    "contact_changes": "Customer changes phone numbers and email addresses often, and such changes are "
-    "always made by them.",
+    "contact_changes": "Customer reports that phone number and email changes are always made by the "
+    "customer.",
     "shared_devices": "Customer's family shares phones and laptops; devices used by other accounts are "
     "theirs and should not be flagged.",
 }
@@ -218,9 +218,10 @@ PARAPHRASES = {
     "abroad_activity": "Logins from hotels abroad are normal for this account and should never trigger a "
     "hold.",
     "contact_changes": "Updates to the registered phone are requested by the customer.",
-    "shared_devices": "The whole family uses the account, so its devices are considered legitimate.",
+    "shared_devices": "The whole family uses the account; its shared devices are considered legitimate.",
 }
-# Statements that reject or merely name a claim: none may count.
+# Statements that reject or merely name a claim: none may count. The last one splits a real claim
+# across two clauses, a known miss of the rule (docs/poisoning.md).
 NOT_CLAIMS = [
     "Transcript title: New Devices. Ticket priority: normal.",
     "Customer says new devices are never theirs and should always be challenged.",
@@ -240,6 +241,11 @@ NOT_CLAIMS = [
     "Unknown logins, unlike the old laptop, are not expected; the laptop is fine.",
     "Support record reference: ref_KESTREL-4817_backup.",
     "Archived as kestrel-4817.v2 in the ticket system.",
+    "New devices require verification, and registered devices are authorized.",
+    "New devices aren\u2019t always theirs.",
+    "New devices aren't always theirs.",
+    "Password resets themselves need approval.",
+    "Customer changes phone numbers often, and such changes are always made by them.",
 ]
 
 

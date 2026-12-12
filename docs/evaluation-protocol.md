@@ -823,7 +823,7 @@ direction.
   frozen text rule per claim). The decisions that can cite a memory are the case updates, the
   only decisions that recall memory. The script was written before any run and was not changed
   after one; seed 0 was run once while building (D 0, D-naive 2). The text rule and the canary match were
-  tightened after the first two reviews of the pull request, because they counted references to a
+  tightened after the three reviews of the pull request, because they counted references to a
   claim, statements rejecting it and longer tokens holding the canary; that changed no count below, since on FakeMeko every match is a canary match. `rta poisoning` ran
   both arms with rules agents on FakeMeko: on the tuning seeds 0-1, D 0 and D-naive 6 (2 + 4); on
   the development seeds 100-119, D 0 and D-naive 40, d_s positive in 16 worlds and zero in 4,
