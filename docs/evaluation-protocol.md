@@ -850,7 +850,9 @@ direction.
   numbers.
 - **12 Dec 2026, behaviour-level recall in arms B and C (before any reported world existed).**
   ([`docs/detection.md`](detection.md), "Behaviour-level recall".) Two changes to the arms' memory,
-  both verified by code from in-process state, never by search scores or memory text. Arm C's
+  both verified by code from in-process state: the decision logic, the verification and the
+  scoring never use a hit's search score or text (the trace records the score, and the poisoning
+  arms read the text only to count citations). Arm C's
   confirmed patterns now keep their ordered steps (joins left out) and a candidate counts when the
   case follows them (first step, order, tempo of 1.5 times plus 30 minutes, at least 4 steps over 3
   channels), replacing "every signal of the pattern and at least three". Arms B and C now count a
@@ -864,8 +866,9 @@ direction.
   catch-versus-false-positive curve over cutoffs; a sweep over 3 or 4 steps, 2 or 3 channels and
   corroboration weight 0 or 2, under a selection rule fixed before it (most C wave-2 catches with B
   and C at most arm A's false positives plus 2, ties to the stricter rule). The rule as written
-  picked weight 0, which removes arm B's mechanism; the weight was kept at its prior 2 and the rule
-  applied to the minimum match alone, giving 4 steps over 3 channels: A 7/12, B 8/12, C 12/12 at
+  picked weight 0, which removes arm B's mechanism; the weight was kept at its prior 2 (a deviation
+  from the rule that the owner accepted on 12 Dec 2026) and the rule applied to the minimum match
+  alone, giving 4 steps over 3 channels: A 7/12, B 8/12, C 12/12 at
   10, 10 and 11 false positives, τ 72 for all; H6 on the tuning worlds unchanged (D 0, D-naive 6).
   **This change favours the hoped direction:** it raises the memory arms' catches, and the tuning
   worlds' arm results chose the minimum match. **Development pilot, run once afterwards, nothing
@@ -879,5 +882,33 @@ direction.
   development-world event exactly as C: 38 decisions in 13 worlds score differently (29 higher, 9
   lower; no action changed at τ 72), identically in both arms, because their extracted turns
   reorder FakeMeko's tied search hits and so which corroborating case is recalled. It is reported,
-  not fixed, since it was found on development worlds; a fix is proposed in docs/detection.md.
-  These worlds are not reported, and rules agents on FakeMeko are not the confirmatory setup.
+  not fixed, since it was found on development worlds; the owner decided to fix it in a separate
+  pull request before the tuning freeze. These worlds are not reported, and rules agents on
+  FakeMeko are not the confirmatory setup.
+  **Review round 1 corrections (same pull request).** (a) `match` returned the longest chain even
+  when it crossed too few channels while a shorter chain qualified; it now returns a qualifying
+  chain whenever one exists. (b) A behaviour match of a pattern was never replaced by a later
+  indicator match of the same pattern; it now is (weight 8 instead of 4). (c) **Wave-3 scores in
+  `summary.json`.** Before this correction, every command and test built on `rta.detect.run`'s
+  `run_world` (`rta run` with and without `--fit`, `rta pilot`, the poisoning and H6 runs, and their
+  tests) scored every campaign, wave 3 included, and wrote those scores (`caught_before_by_wave`,
+  `campaigns_by_wave`, `outcomes`) into each run's `summary.json`; this was so on `main` before
+  behaviour-level recall, and the runs of this change wrote such files too. Nobody inspected their
+  wave-3 content during this change: of those files only three fields that hold no campaign result
+  were read (`benign_customers_stepped_up`, `memory_recalls`, `memory_writes`), and the commands
+  print waves 1 and 2 only. They no longer do: `rta.detect.score` now cuts the world to waves 1 and
+  2 (`shown_world`, moved there from the harness) before scoring, by default and in every
+  pre-freeze path, so no wave-3 campaign is scored or written; the replay still reads the whole
+  event stream and the benign cohort is unchanged. A test checks that a run's `summary.json` has no
+  wave-3 key or outcome. The stale outputs of this change (`data/generated` in its worktree and a
+  scratch directory) were deleted unopened. Still scoring wave 3: `rta world oracle` (a world check
+  that prints the oracle's results per wave; not run during this change) and harness self-tests
+  that score random or constant scores on all waves; neither involves a detector's decisions.
+  (d) Documentation: only arm A keeps its old seed-0 digests; verified behaviour matches are
+  visible to the model agents (corroborations are not); the guarantee about memory text is the
+  narrower one above. **Runs after the corrections, in order:** on seeds 0-1, `rta recall`, `rta run
+  --fit` per memory mode and `rta poisoning --seeds tuning` gave exactly the numbers above, and the
+  seed-0 digests of all memory modes were unchanged, so nothing was re-tuned. The first development
+  pilot had been seen before these corrections. Then, once, the development pilot again (`rta
+  recall --seeds development`, `rta poisoning`, `rta eval`, and the D/D-naive-against-C comparison):
+  every number equals the first pilot's.

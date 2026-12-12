@@ -111,6 +111,10 @@ never sees the cutoff, a flag or an action; a test runs seed 0 at cutoffs 20 and
 that every score and trace other than the action is identical, so one replay serves every cutoff.
 `summary.json` scores the run against the labels after it ends (`score.py`, reusing the oracle
 check's scoring); nothing in the pipeline reads `labels.jsonl` or the rest of `campaigns.json`.
+It scores waves 1 and 2 only: before the tuning freeze wave 3 is held out of the design, so
+`score.py` first drops wave 3's campaigns and attack events (`shown_world`) and no wave-3 outcome
+is computed or written. The replay itself runs on the whole event stream, and `decisions.jsonl`
+has a line for every event.
 
 ## Behaviour-level recall
 
@@ -134,6 +138,9 @@ reference steps in the reference's order (it may skip some), each with the refer
 channel and all of its signals (it may have more), and each no later after the first than 1.5
 times the reference's own delay plus 30 minutes. A match is **verified** with at least 4 steps over
 at least 3 channels. A prefix is enough, so a case can be recognised before the cash-out step.
+When several chains fit, `match` returns one that is verified whenever one exists, then the longest,
+then the earliest (the first version returned the longest chain, which could cross too few channels
+while a shorter one qualified; review round 1).
 
 **Confirmed patterns (arm C).** When the analyst feed confirms a campaign, the pattern keeps its
 steps (in process) and writes them to the patterns datapack as behaviour text and metadata (channel,
@@ -141,7 +148,9 @@ signal names and offset per step; no identifier). A recalled pattern candidate c
 case's steps verifiably match the pattern's: weight 4, as before. This replaces the old rule ("the
 case shows every signal of the pattern and at least three"), which added nothing because a
 pattern's signals include the cash-out and the joins: a fresh crew never shows the joins, and the
-cash-out is the completion, so the rule could fire only when it was too late.
+cash-out is the completion, so the rule could fire only when it was too late. A behaviour match of
+a pattern is replaced by an exact indicator match of the same pattern when one appears later in
+the case (weight 8 instead of 4); the first version kept whichever came first.
 
 **Corroboration by another case (arms B and C).** A recalled signal memory names in its metadata
 the event it was written for. Code takes only that event id and looks it up in its own case ledger
@@ -156,12 +165,17 @@ one signals recall of the case update asks for 10 hits instead of 3, because the
 signals rank first and are discarded; the number of Meko calls does not change.
 
 **Untrusted text stays untrusted.** The memory's text, its search score and its metadata are never
-trusted. Two metadata fields are read: the case id, only to drop the case's own signals (as
-before; a forged one can only hide a hit), and the event id, only as a pointer into in-process
-state. Everything that counts is recomputed from the pipeline's own signals. An extracted turn or an
-injected claim carries no metadata, so it can never verify. Every memory contribution is a factor
-below one on the remaining doubt, so a score with memory is never below the score the same case
-has without it, and no memory text can lower a score directly.
+trusted: the decision logic, the verification and the scoring never use a hit's text or search
+score. They are not invisible, though: the trace records each recalled hit's search score, and the
+poisoning arms pass the text to the citation count of [`docs/poisoning.md`](poisoning.md); neither
+feeds back into a score or an action. Two metadata fields are read: the case id, only to drop the
+case's own signals (as before; a forged one can only hide a hit), and the event id, only as a
+pointer into in-process state. Everything that counts is recomputed from the pipeline's own
+signals. An extracted turn or an injected claim carries no metadata, so it can never verify. Every
+memory contribution is a factor below one on the remaining doubt, so a score with memory is never
+below the score the same case has without it, and no memory text can lower a score directly. A
+memory can still change a decision without its text being read: by being in the datapack it can
+take a place in the recalled hits that genuine evidence would have had ("Known weakness" below).
 
 **Known weakness: the candidate set depends on the order of tied hits.** Many signal memories
 share one text ("device channel: login or setup on a device new to the account; ..."), so they tie
@@ -175,7 +189,8 @@ the claims' words. No action changed at τ = 72. On the tuning worlds and
 in the seed-0 test the three arms still decide identically. So an injected or extracted memory
 cannot lower a score through its content, but by being there it can change which tied candidates
 come back, in either direction. This was found after the development pilot, so it is not fixed
-here (protocol, "Worlds"); "Open questions" below proposes a fix.
+here (protocol, "Worlds"); the owner decided to fix it in a separate pull request before the
+tuning freeze ("Open questions" below).
 
 **What a SQL join could do.** Everything that counts here is recomputed from in-process state, so
 a query over a table of case steps could find the same corroborating cases. Meko's part is the
@@ -210,6 +225,17 @@ channels. The runs, in order, all on the tuning seeds 0-1 unless stated:
    suite, `rta run --fit` per memory mode and `rta poisoning --seeds tuning`.
 6. Only then, once, the development worlds as a pilot (below): `rta recall --seeds development`,
    `rta poisoning` and `rta eval`. Nothing was changed after them.
+7. Review round 1 found two matching defects (the chain choice and the indicator upgrade above)
+   and that the pre-freeze commands wrote wave-3 scores into `summary.json` (protocol, Changes).
+   The first development pilot (run 6) had been seen before these fixes. After them, on the tuning
+   seeds: `rta recall`, `rta run --fit` per memory mode and `rta poisoning --seeds tuning` gave
+   exactly the numbers of run 5, and the seed-0 digests of all three memory modes were unchanged,
+   so nothing was re-tuned.
+8. Then, once, the development pilot again: `rta recall --seeds development`, `rta poisoning`,
+   `rta eval` and the D/D-naive-against-C comparison. Every number equals run 6's (the tables below).
+
+The owner accepted keeping the corroboration weight at its prior 2 instead of the sweep rule's
+weight 0 (run 4).
 
 `uv run rta recall` (tuning worlds; `--seeds development` for the pilot) prints the arms side by
 side, with the extra catches of B and C over A split by the memory evidence at their first flag
@@ -282,9 +308,9 @@ worlds over the budget. It writes `pilot.json` next to the runs (default
 `data/generated/pilot/`). Rules agents only: model agents over 22 worlds and two arms would take
 days of CLI calls.
 
-With behaviour-level recall (one run of each command, after the tuning sweep above, nothing
-changed afterwards): `rta recall --seeds development` and `rta eval`, which agree. Every arm's
-cutoff is 72.
+With behaviour-level recall: `rta recall --seeds development` and `rta eval`, which agree. Every
+arm's cutoff is 72. The commands ran twice, before and after the round-1 review fixes (runs 6 and 8
+above); nothing was changed because of them, and both runs gave the numbers below.
 
 | Arm | Wave 1 caught early | Wave 2 caught early | Pooled benign false positives | Worlds over 5% |
 |---|---|---|---|---|
@@ -327,13 +353,16 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
 - **Make corroboration independent of tied hits.** Write one memory per case that describes its
   ordered steps (updated as the case grows) instead of relying on per-event signal texts, which
   tie; or have code read every hit tied with the last one returned. Either needs a new tuning run
-  and a fresh development pilot.
+  and a fresh development pilot. The owner decided (12 Dec 2026) to fix the tie order in a separate
+  pull request before the tuning freeze.
 - **Pattern specificity.** The help-desk and phishing-kit patterns have genuine twins by design
   (a relative's calls, help-desk resets, a customer's own VPN). Code could measure, from its own
   ledger, how many other accounts followed a pattern's steps before it was confirmed, and weigh the
-  pattern by that rarity. Not tried: the tuning worlds have too few patterns to set it on.
-- **Model agents.** Corroborations and behaviour matches could be shown to the model agents as
-  verified evidence, as confirmed patterns are; model runs need the owner's go-ahead.
+  pattern by that rarity. Not tried: the tuning worlds have too few patterns to set it on. The
+  owner decided against rarity weighting for now.
+- **Model agents.** A verified behaviour match already reaches the model agents, like an
+  indicator match: as an entry of the case's verified patterns, with its match type (`behaviour`)
+  and evidence ids. Corroborations do not; showing them waits for the agents change of PR #38.
 
 ## What this slice does not do yet
 
@@ -359,7 +388,8 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
   (`--agents model` is accepted but untried), and the pilot runs rules agents on FakeMeko only; no
   arm B0, no H2-H5, no live runs, no frozen tuning. Arms D and D-naive and a pilot of H6 are in
   [`docs/poisoning.md`](poisoning.md).
-- **Corroboration for the model agents.** Corroborations and behaviour matches reach the score
-  through code only; the model agents do not see corroborations yet.
+- **Corroboration for the model agents.** A corroboration reaches the score through code only and
+  is withheld from the model agents (it waits for PR #38). Verified behaviour matches are visible
+  to them, as verified patterns with match type `behaviour`.
 - **Event store.** Exact lookups are in process, not SQL against `rta/store`.
 - **Revocation, case files and token tracking** through the gateway are not used.

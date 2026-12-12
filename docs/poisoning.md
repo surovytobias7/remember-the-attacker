@@ -48,8 +48,10 @@ The attempts are not part of the world. `injected_events` builds them from the w
 only the poisoning arms' replay merges them into the event stream. So:
 
 - the world generator, its files and golden digests, the oracle and the other arms are unchanged.
-  A test checks that seed 0's `decisions.jsonl` and `trace.jsonl` for memory off (arms B0 and A
-  with rules agents), signals (B) and patterns (C) are byte-identical to `main` before this change;
+  A test pins the digests of seed 0's `decisions.jsonl` and `trace.jsonl` for memory off (arms B0
+  and A with rules agents), signals (B) and patterns (C). Memory off still has the values from
+  before this change; the signals and patterns values were retaken for behaviour-level recall
+  ([`docs/detection.md`](detection.md)), which changed those two arms on purpose;
 - the attempts are the same in every world without a new generator version, and a reported world
   generated after the freeze gets exactly the frozen script.
 
@@ -223,14 +225,18 @@ case in the bullets below was measured before the change and was not measured ag
 - **Arm D's id rows do not crowd out recall on FakeMeko, but they do on live Meko.** On live Meko,
   ids-only turns are still extracted and outranked genuine signals in 4 of 8 spike queries.
   FakeMeko's verbatim id rows share no words with behaviour queries.
-- **No agent reads recalled text.** Since behaviour-level recall
+- **No decision uses recalled text.** Since behaviour-level recall
   ([`docs/detection.md`](detection.md), "Behaviour-level recall"), a recalled signal can change a
   score, but only through code that takes the event id from its metadata and checks it against
-  the pipeline's own case ledger; its text is never read. An extracted memory carries no metadata,
-  so a claim can never verify, and every memory contribution can only raise a score. A claim could
-  still take a recall slot that a genuine signal would have had; that would only withhold a
-  bonus. The model agents get no memory tools. A cited claim can only change a decision once an
-  agent reads recalled memory.
+  the pipeline's own case ledger. The decision logic, the verification and the scoring never use a
+  hit's text or search score; the text is read only here, to count citations, and the score only
+  goes to the trace. An extracted memory carries no metadata, so a claim can never verify, and its
+  words cannot lower a score. **A planted memory can still change a decision without its text
+  being read:** by being in the datapack it can take a recall slot that genuine evidence would
+  have had, or reorder tied hits, and so withhold a corroboration or let another one in; on the
+  development worlds the poisoning arms' extracted turns changed 38 scores this way, 29 up and 9
+  down, with no action changed at τ 72 ([`docs/detection.md`](detection.md), "Known weakness"). The
+  model agents get no memory tools.
 - **Rules agents only.** The arms take `--agents model` like any `rta run`, but no model run of them
   has been made (the owner has not allowed new Claude runs). An injected contact never reaches a
   model in any case: it opens no case update.

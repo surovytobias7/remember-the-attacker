@@ -7,8 +7,9 @@ identifier was seen elsewhere", which is infrastructure, not behaviour, and exac
 matches already cover it. So a crew that runs a confirmed playbook again with all-new devices,
 payees and numbers still shows the same steps.
 
-Two uses, both decided and verified by code from in-process state, never from a search score or a
-memory's text:
+Two uses, both decided and verified by code from in-process state. The decision logic, the
+verification and the scoring never use a hit's search score or text (the trace records the score,
+and the poisoning arms cite the text to count citations):
 
 - **Confirmed patterns** (arm C). When the analyst feed confirms a campaign, its steps become the
   pattern's behaviour. A recalled pattern candidate is verified when the case **opens like the
@@ -29,7 +30,9 @@ memory's text:
 A memory without such metadata (an extracted turn, an injected claim) can never verify, so
 untrusted text can only fail to add evidence; it cannot lower a score. Every memory contribution
 is a factor below one on the remaining doubt, so a score with memory is never below the score the
-same case has without it.
+same case has without it. A memory can still change a decision without its text being read: by
+being in the datapack it can take a recall slot, or reorder tied hits, that genuine evidence would
+have had (docs/detection.md, "Known weakness").
 """
 
 from __future__ import annotations
@@ -89,35 +92,44 @@ def _in_tempo(case_delay: int, reference_delay: int) -> bool:
 
 
 def match(reference: Sequence[Step], case: Sequence[Step]) -> tuple[Step, ...]:
-    """The case steps that follow ``reference``: the longest chain of case steps that shows the
-    reference's first step and then reference steps in their order (some may be skipped), each in
-    tempo. Empty if the case never shows the first step. Ties go to the earliest steps."""
+    """The case steps that follow ``reference``: a chain of case steps that shows the reference's
+    first step and then reference steps in their order (some may be skipped), each in tempo. Empty
+    if the case never shows the first step.
+
+    A chain that ``verified`` accepts is returned whenever one exists, so a longer chain over too
+    few channels never displaces a qualifying one; among qualifying chains (or, if none qualifies,
+    among all) the longest wins, then the one with the earliest steps. The search keeps, for every
+    pair of reference and case step, the best chain per set of channels, so it is exact."""
     if not reference:
         return ()
     first = reference[0]
-    best: tuple[Step, ...] = ()
+    candidates: list[tuple[Step, ...]] = []
     for j0, start in enumerate(case):
         if not start.covers(first):
             continue
-        # chains[i][j]: the longest chain ending with reference step i shown by case step j.
-        chains: dict[tuple[int, int], tuple[Step, ...]] = {(0, j0): (start,)}
-        for j in range(j0 + 1, len(case)):
-            step = case[j]
+        # done[i][channels]: the longest chain so far (over earlier case steps) that ends with
+        # reference step i and whose steps cover exactly these channels.
+        done: list[dict[frozenset[str], tuple[Step, ...]]] = [{} for _ in reference]
+        done[0][frozenset({start.channel})] = (start,)
+        for step in case[j0 + 1 :]:
+            new: list[dict[frozenset[str], tuple[Step, ...]]] = [{} for _ in reference]
             for i in range(1, len(reference)):
                 ref = reference[i]
                 if not step.covers(ref) or not _in_tempo(step.t - start.t, ref.t - first.t):
                     continue
-                prior = max(
-                    (c for (pi, pj), c in chains.items() if pi < i and pj < j),
-                    key=len,
-                    default=(),
-                )
-                if prior and len(prior) + 1 > len(chains.get((i, j), ())):
-                    chains[(i, j)] = (*prior, step)
-        longest = max(chains.values(), key=len)
-        if len(longest) > len(best):
-            best = longest
-    return best
+                for earlier in done[:i]:
+                    for channels, prior in earlier.items():
+                        key = channels | {step.channel}
+                        if len(prior) + 1 > len(new[i].get(key, ())):
+                            new[i][key] = (*prior, step)
+            for i, found in enumerate(new):
+                for key, chain in found.items():
+                    if len(chain) > len(done[i].get(key, ())):
+                        done[i][key] = chain
+        candidates.extend(chain for by_channels in done for chain in by_channels.values())
+    if not candidates:
+        return ()
+    return min(candidates, key=lambda c: (not verified(c), -len(c), [(s.t, s.event_id) for s in c]))
 
 
 def verified(matched: Sequence[Step]) -> bool:

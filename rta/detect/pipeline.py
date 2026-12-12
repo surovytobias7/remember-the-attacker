@@ -117,6 +117,15 @@ def score_case(
     return math.floor(100 * (1 - keep)), independent >= 2 or bool(patterns)
 
 
+def keep_stronger(patterns: dict[str, PatternMatch], match: PatternMatch) -> None:
+    """Record a verified match of a confirmed pattern in a case. An exact indicator match is
+    stronger than a behaviour match: it replaces a behaviour match of the same pattern (weight 8
+    instead of 4, with its own evidence). An earlier match of equal strength is kept."""
+    known = patterns.get(match.pattern_id)
+    if known is None or (known.how == "behaviour" and match.how == "indicator"):
+        patterns[match.pattern_id] = match
+
+
 def action_for(score: int, cutoff: int, *, guard_ok: bool, in_case: bool) -> str:
     """The action policy: one cutoff, then the step-up rule below it."""
     if score >= cutoff:
@@ -227,7 +236,7 @@ class Pipeline:
         t, event_id = epoch(event["ts"]), event["event_id"]
         case.last_signal_t = t
         for hit in hits:
-            case.patterns.setdefault(hit.pattern_id, hit)
+            keep_stronger(case.patterns, hit)
         names = {s.name for s in window}
         case_steps = steps(window)
         self.memory.ledger.record(case.case_id, case.account_id, case_steps)
@@ -235,7 +244,7 @@ class Pipeline:
             case.case_id, case.account_id, names, case_steps, t
         )
         for match in verified:
-            case.patterns.setdefault(match.pattern_id, match)
+            keep_stronger(case.patterns, match)
         if corroboration is not None and (
             case.corroboration is None or corroboration.other_steps > case.corroboration.other_steps
         ):

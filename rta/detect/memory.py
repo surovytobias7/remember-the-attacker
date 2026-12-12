@@ -155,8 +155,10 @@ class SharedMemory:
         Code decides how much to read: when the case has enough steps over enough channels to be
         corroborated at all, the signals recall asks for ``CORROBORATION_LIMIT`` hits instead of
         ``RECALL_LIMIT``. A hit's metadata case id only drops the case's own signals, and its event
-        id is only a pointer into the pipeline's own case ledger; its text and score are never
-        read."""
+        id is only a pointer into the pipeline's own case ledger. The decision logic, the
+        verification and the scoring never use a hit's text or search score: the score is only
+        recorded in the trace, and the text only cited there in the poisoning arms
+        (``_cited``)."""
         if not self.on or not names:
             return [], [], None
         query = behaviour(names)

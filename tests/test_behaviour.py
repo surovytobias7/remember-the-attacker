@@ -25,7 +25,7 @@ from rta.detect.behaviour import (
 )
 from rta.detect.features import Signal
 from rta.detect.memory import MemoryMode, SharedMemory
-from rta.detect.pipeline import score_case
+from rta.detect.pipeline import keep_stronger, score_case
 from rta.detect.recall_report import classify, link
 from rta.memory import FakeMeko, open_gateway
 
@@ -97,6 +97,46 @@ def test_verified_needs_enough_steps_over_enough_channels():
     assert not verified(many_in_one)
     assert MIN_CHANNELS <= 3
     assert verified(PLAYBOOK[:MIN_STEPS])
+
+
+def test_the_match_returns_a_qualifying_chain_whenever_one_exists():
+    # Review round 1: the longest chain S D S D crosses two channels only, while the shorter
+    # S D S L crosses three. The match must prefer the chain that verifies.
+    reference = (
+        step("support", 0, "sensitive_support"),
+        step("device", 600, "credential_change"),
+        step("support", 1200, "sensitive_support"),
+        step("transaction", 1800, "new_payee"),
+        step("device", 2400, "credential_change"),
+    )
+    case = (
+        step("support", 0, "sensitive_support"),
+        step("device", 600, "credential_change"),
+        step("support", 1200, "sensitive_support"),
+        step("device", 1500, "credential_change"),
+        step("transaction", 1800, "new_payee"),
+    )
+    matched = match(reference, case)
+    assert [s.channel for s in matched] == ["support", "device", "support", "transaction"]
+    assert verified(matched)
+    # Without a qualifying chain the longest one is still returned (for the trace).
+    two_channels = case[:4]
+    assert [s.channel for s in match(reference, two_channels)] == ["support", "device", "support", "device"]
+    assert not verified(match(reference, two_channels))
+
+
+def test_an_indicator_match_replaces_a_behaviour_match_of_the_same_pattern():
+    patterns: dict[str, PatternMatch] = {}
+    behaviour = PatternMatch("pattern-1", "behaviour", ("ev-1", "ev-2"))
+    indicator = PatternMatch("pattern-1", "indicator", ("ev-3",))
+    keep_stronger(patterns, behaviour)
+    keep_stronger(patterns, indicator)
+    assert patterns == {"pattern-1": indicator}
+    keep_stronger(patterns, PatternMatch("pattern-1", "behaviour", ("ev-4",)))  # never downgraded
+    keep_stronger(patterns, PatternMatch("pattern-1", "indicator", ("ev-5",)))  # equal: the first stays
+    assert patterns == {"pattern-1": indicator}
+    observations = [Observation(channel="device", risk=52), Observation(channel="support", risk=27)]
+    assert score_case(observations, [indicator])[0] > score_case(observations, [behaviour])[0]
 
 
 def ledger_with_other_case(t_other: int) -> CaseLedger:

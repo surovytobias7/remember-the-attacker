@@ -353,7 +353,12 @@ def test_run_world_writes_outputs_and_refuses_other_seeds(tmp_path):
     directory = Path(result["directory"])
     assert (directory / "decisions.jsonl").is_file()
     assert (directory / "trace.jsonl").is_file()
-    assert result["score"]["campaigns_by_wave"] == {"1": 5, "2": 6, "3": 5}
+    # Only waves 1 and 2 are scored before the tuning freeze; the withheld wave is never scored.
+    assert result["score"]["campaigns_by_wave"] == {"1": 5, "2": 6}
+    summary = json.loads((directory / "summary.json").read_text("utf-8"))
+    for part in (summary["score"], summary["at_smallest_cutoff_within_5pct"]):
+        assert set(part["caught_before_by_wave"]) == {"1", "2"}
+    assert not any(c.startswith("W3-") for c in summary["score"]["outcomes"])
     with pytest.raises(ValueError, match="tuning seeds"):
         asyncio.run(run_world(5, tmp_path))
 
