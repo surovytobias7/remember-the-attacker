@@ -346,3 +346,41 @@ def test_a_run_over_another_world_is_never_replaced(conn, tmp_path) -> None:
     stored = conn.execute("SELECT world_id, finished_at FROM runs WHERE run_id = %s", (run_id,)).fetchone()
     assert stored[0] == one_world
     assert stored[1] is not None
+
+
+def test_a_run_of_another_world_committed_during_the_finish_is_never_deleted(
+    settings: Settings, conn, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    # Two connections race for one final id: A finishes a run over one world while B commits a
+    # finished run of the same id over another world right after A has checked for one.
+    one_world = _load(conn, tmp_path / "a", [account("C1")], [event("ev-1", 0, "C1", "login", "login")])
+    other_world = _load(conn, tmp_path / "b", [account("C1")], [event("ev-1", 5, "C1", "login", "login")])
+    run_id = f"r-{secrets.token_hex(4)}"
+    staging = begin_run(conn, run_id, one_world, arm="off", meko_mode="none", config={})
+    real_execute = psycopg.Cursor.execute
+    raced: list[bool] = []
+
+    with session(settings) as other:
+
+        def execute(cursor, query, *args, **kwargs):
+            result = real_execute(cursor, query, *args, **kwargs)
+            if cursor.connection is conn and not raced and "FOR UPDATE" in str(query):
+                raced.append(True)  # B commits between A's check and A's delete
+                real_execute(
+                    other.cursor(),
+                    "INSERT INTO runs (run_id, world_id, arm, meko_mode, finished_at)"
+                    " VALUES (%s, %s, 'off', 'none', now())",
+                    (run_id, other_world),
+                )
+            return result
+
+        monkeypatch.setattr(psycopg.Cursor, "execute", execute)
+        with pytest.raises(StoreError, match="another world"):
+            finish_run(conn, staging, run_id, one_world, [], [])
+        monkeypatch.undo()
+    assert raced
+    stored = conn.execute("SELECT world_id, finished_at FROM runs WHERE run_id = %s", (run_id,)).fetchone()
+    assert stored[0] == other_world  # B's finished run survives
+    assert stored[1] is not None
+    # A's staged run was rolled back with the transaction, not lost: it can still be abandoned.
+    assert conn.execute("SELECT count(*) FROM runs WHERE run_id = %s", (staging,)).fetchone()[0] == 1

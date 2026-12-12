@@ -8,8 +8,10 @@ Three modes, so the evaluation arms can be built on them (docs/evaluation-protoc
   they do not change a score in rules mode, because nothing verifies them.
 - ``patterns`` (the shape of arm C): ``signals`` plus confirmed patterns. When the analyst feed
   confirms a campaign, code turns its events into a pattern: the behaviour (signal names) goes to
-  the patterns datapack, and its indicators (devices, payees, caller numbers, hosting IPs) stay in
-  process, where exact lookups belong. A recalled pattern is only a candidate: code verifies it
+  the patterns datapack, and its indicators (devices, payees, caller numbers, hosting IPs) never go
+  to Meko: they stay in process in the default backend, and with ``--store postgres`` they are
+  also persisted in PostgreSQL (``rta.detect.store_backend``), where exact lookups belong. A
+  recalled pattern is only a candidate: code verifies it
   against the case before it counts, never by its search score.
 
 Everything written to Meko is behaviour text and ids, never support transcripts or account ids.
@@ -49,7 +51,7 @@ class MemoryMode(StrEnum):
 class Pattern:
     pattern_id: str
     signals: frozenset[str]
-    indicators: frozenset[tuple[str, str]]  # (kind, value), in process only
+    indicators: frozenset[tuple[str, str]]  # (kind, value); never Meko (PostgreSQL with --store postgres)
     event_ids: tuple[str, ...]
 
 

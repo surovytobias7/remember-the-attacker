@@ -126,24 +126,34 @@ def finish_run(
     """Replace the finished run ``run_id`` with the staged run, in one transaction: delete the old
     run and everything it wrote, move the staged run and its patterns to ``run_id``, copy the
     cases, the events in them and the decisions, and mark the run finished. A run with this id
-    over another world is refused, never replaced."""
+    over another world is refused, never replaced.
+
+    Safe against a concurrent writer of the same id: the existing run is locked before it is
+    checked, the delete names the world as well, so it can never remove another world's run
+    even if one was committed after the check, and the insert does nothing on a conflict, which
+    is then refused."""
+    refused = f"Run '{run_id}' is stored for another world; refusing to replace it."
     try:
         with conn.transaction(), conn.cursor() as cursor:
-            other = cursor.execute(
-                "SELECT 1 FROM runs WHERE run_id = %s AND world_id <> %s", (run_id, world_id)
+            existing = cursor.execute(
+                "SELECT world_id FROM runs WHERE run_id = %s FOR UPDATE", (run_id,)
             ).fetchone()
-            if other is not None:
-                raise StoreError(f"Run '{run_id}' is stored for another world; refusing to replace it.")
-            cursor.execute("DELETE FROM runs WHERE run_id = %s", (run_id,))
+            if existing is not None and existing[0] != world_id:
+                raise StoreError(refused)
+            cursor.execute("DELETE FROM runs WHERE run_id = %s AND world_id = %s", (run_id, world_id))
             moved = cursor.execute(
                 """
                 INSERT INTO runs (run_id, world_id, arm, meko_mode, started_at, config)
                 SELECT %s, world_id, arm, meko_mode, started_at, config
                 FROM runs WHERE run_id = %s AND world_id = %s AND finished_at IS NULL
+                ON CONFLICT (run_id) DO NOTHING
                 """,
                 (run_id, staging, world_id),
             ).rowcount
             if moved != 1:
+                taken = cursor.execute("SELECT 1 FROM runs WHERE run_id = %s", (run_id,)).fetchone()
+                if taken is not None:  # committed by another writer after the check
+                    raise StoreError(refused)
                 raise StoreError(f"The staged run of '{run_id}' is missing; nothing was replaced.")
             cursor.execute("UPDATE pattern_registry SET run_id = %s WHERE run_id = %s", (run_id, staging))
             with cursor.copy(
