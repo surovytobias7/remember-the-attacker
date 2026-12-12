@@ -563,8 +563,8 @@ class MemoryGateway:
                     self.writes.claim(datapack_id, scoped)  # so this index ends as the recording's did
             else:
                 # A recording keeps the claim's outcome in its cassette, written while the index
-                # is locked and before the key is marked pending: a claim the cassette cannot
-                # take (a full disk) raises here and leaves the key free, as nothing was sent.
+                # is locked and after the key is marked pending: a claim the cassette cannot take
+                # (a full disk) raises here, and the index releases the key, as nothing was sent.
                 state, existing = self.writes.claim(datapack_id, scoped, _claim_recorder(tape, claim, slot))
             attempt = _Attempt()
             try:
@@ -765,7 +765,9 @@ def _json(value: Mapping[str, Any]) -> str:
 
 def _hit(row: Mapping[str, Any], source: str) -> MemoryHit:
     metadata = row.get("metadata")
-    text = row.get("memory") or row.get("text") or row.get("content") or ""
+    # Memories carry their text as ``memory`` (or ``text``/``content``), knowledge-base passages as
+    # ``chunk_text`` (context_search's knowledge_base bucket).
+    text = row.get("memory") or row.get("text") or row.get("content") or row.get("chunk_text") or ""
     score = row.get("score")
     return MemoryHit(
         id=str(row.get("id", "")),

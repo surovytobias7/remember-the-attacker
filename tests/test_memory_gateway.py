@@ -2336,10 +2336,61 @@ def test_an_unreadable_reply_is_refused_before_anything_records_it(
     assert run(replay()).args == error.args  # replayed as recorded, without a key
 
 
+def test_a_cassette_line_that_fails_part_way_is_cut_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A full disk can stop an append part-way. The cassette cuts off what reached the file, so
+    no partial line is left for the next entry to be glued to (follow-up of PR #18's review)."""
+    import errno
+
+    from rta.memory import StorageFailed
+
+    path = tmp_path / "arm-c.jsonl"
+    cassette = Cassette(path)
+    cassette.append("memory_search", {"query": "a"}, 0, response={"results": []})
+    before = path.read_bytes()
+    real_open = Path.open
+
+    class HalfThenFull:
+        def __init__(self, handle: Any) -> None:
+            self.handle = handle
+
+        def __enter__(self) -> HalfThenFull:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            self.handle.close()
+
+        def seek(self, *args: Any) -> int:
+            return self.handle.seek(*args)
+
+        def fileno(self) -> int:
+            return self.handle.fileno()
+
+        def write(self, data: memoryview) -> int:
+            self.handle.write(bytes(data[: len(data) // 2]))
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+    def failing_open(self: Path, *args: Any, **kwargs: Any) -> Any:
+        handle = real_open(self, *args, **kwargs)
+        return HalfThenFull(handle) if self == path else handle
+
+    monkeypatch.setattr(Path, "open", failing_open)
+    with pytest.raises(StorageFailed):
+        cassette.append("memory_search", {"query": "b"}, 0, response={"results": []})
+    monkeypatch.setattr(Path, "open", real_open)
+    assert path.read_bytes() == before
+    cassette.append("memory_search", {"query": "c"}, 0, response={"results": []})
+    assert [json.loads(line)["key"] for line in path.read_text(encoding="utf-8").splitlines()] == [
+        cassette_key("memory_search", {"query": "a"}),
+        cassette_key("memory_search", {"query": "c"}),
+    ]
+
+
 def test_a_claim_the_cassette_cannot_take_releases_the_write(tmp_path: Path) -> None:
-    # The cassette takes a write's claim before the write index marks the key pending. When it
-    # cannot (a full disk), nothing has been sent and the key was never marked: once there is
-    # room again, the same key is sent, exactly once.
+    # The cassette takes a write's claim after the write index marks the key pending, with the
+    # index locked. When it cannot (a full disk), nothing has been sent and the key is released
+    # again: once there is room again, the same key is sent, exactly once.
     import errno
 
     from rta.memory import StorageFailed
@@ -2556,7 +2607,7 @@ def test_a_recording_keeps_only_the_fields_the_gateway_reads(tmp_path: Path) -> 
         "raw_similarity_score": 0.68,
         "role": "user",
     }
-    passage = {"id": "kb1", "chunk_text": _WIRE, "document_id": _WIRE, "distance": 0.4}
+    passage = {"id": "kb1", "chunk_text": "card testing ring", "document_id": _WIRE, "distance": 0.4}
     replies: dict[str, list[Any]] = {
         "conversation_create": [
             {"id": "c" * 32, "title": _WIRE},
@@ -2593,12 +2644,13 @@ def test_a_recording_keeps_only_the_fields_the_gateway_reads(tmp_path: Path) -> 
     recorded = run(scenario(gateway(RecordingTransport(Scripted(replies), Cassette(path)))))
     hit = MemoryHit("m1", "push bombing at night", 0.68, {"kind": "signal"}, "memory")
     assert recorded[0] == Recall((hit,))
-    assert recorded[1] == Recall((hit, MemoryHit("kb1", "", None, {}, "knowledge_base")))
+    # A knowledge-base passage's text is its chunk_text.
+    assert recorded[1] == Recall((hit, MemoryHit("kb1", "card testing ring", None, {}, "knowledge_base")))
     assert recorded[2:4] == ["m2", "t1"]
     assert recorded[4].artifact_id == "a1"
     text = path.read_text(encoding="utf-8")
     assert _WIRE not in text
-    for field in ("hash", "agent_hint", "chunk_text", "status", "event", "conversation_id", "title"):
+    for field in ("hash", "agent_hint", "document_id", "status", "event", "conversation_id", "title"):
         assert f'"{field}"' not in text, field
     assert run(scenario(gateway(ReplayTransport(Cassette(path))))) == recorded
     # A cassette recorded before kept whole answers (scrubbed): it replays the same.
