@@ -13,6 +13,7 @@ uv run rta run --seed 0 --agents model      # channel agents through the local C
 uv run rta run --memory off --fit           # both tuning worlds, then the pooled 5% cutoff
 uv run rta pilot                            # arms off and patterns on development worlds 100-119
 uv run rta run --seed 0 --poisoning naive   # poisoning arm D-naive (governed = arm D), docs/poisoning.md
+uv run rta run --seed 0 --store postgres    # exact joins and results on the event store (RTA_DATABASE)
 ```
 
 `rta run` accepts the tuning seeds 0 and 1; the pilot also runs the development seeds 100-119.
@@ -40,7 +41,9 @@ Code is in [`rta/detect/`](../rta/detect/).
    fingerprint, credential change, credential change within 72 hours of a sensitive support
    contact, contact change, support call from an unregistered number, new payee, large transfer to
    a payee added in the last 7 days, limit change, hosting network, abroad) and cross-account reuse
-   of a device, a payee or a caller number. Exact lookups are dictionaries in process, never Meko.
+   of a device, a payee or a caller number. Exact lookups are never Meko: they go through one seam
+   (`ReuseLookup`), answered by dictionaries in process (the default) or by SQL on the event store
+   (`--store postgres`, [below](#on-the-event-store---store-postgres)), with the same answers.
    Weights are fixed priors on the oracle's scale. An event with signals opens a case when the
    account's distinct signals of the last 48 hours weigh at least 4, or when it touches a confirmed
    indicator; a case closes after 48 hours without a signal. Most events raise no signal outside
@@ -67,11 +70,12 @@ Code is in [`rta/detect/`](../rta/detect/).
    signals (`recall_behavior`); recalled signals are listed in the trace but change no score,
    since nothing verifies them. Patterns: also, when the feed confirms a campaign, code builds a
    pattern from its events: the signal names go to the patterns datapack as behaviour text, the
-   indicators (devices new to the account, payees, caller numbers, hosting IPs) stay in process.
+   indicators (devices new to the account, payees, caller numbers, hosting IPs) stay out of Meko:
+   in process, or in the event store's pattern registry with `--store postgres`.
    Each case update recalls candidates (`recall_pattern_candidates`); a candidate counts only if
    code verifies it: its pattern id is one this run learned, and the case shows every signal of
    the pattern and at least three. Search scores play no part. Exact indicator matches are
-   checked in process on every event.
+   checked on every event, in process or in SQL against the registry.
 6. **Decision** (`pipeline.py`). Case score: channels and confirmed patterns combine noisy-OR
    style. Each channel leaves `100 - risk` percent of the remaining doubt, a verified indicator
    match leaves `0.9 ** 8` of it (weight 8, about 2.7 of the strongest signals, which weigh 3)
@@ -103,6 +107,70 @@ never sees the cutoff, a flag or an action; a test runs seed 0 at cutoffs 20 and
 that every score and trace other than the action is identical, so one replay serves every cutoff.
 `summary.json` scores the run against the labels after it ends (`score.py`, reusing the oracle
 check's scoring); nothing in the pipeline reads `labels.jsonl` or the rest of `campaigns.json`.
+
+## On the event store (`--store postgres`)
+
+The project's split is "exact entity joins live in Postgres, Meko holds what SQL cannot". With
+`--store postgres` the detector runs that way: the exact joins and the confirmed indicators are
+answered by the event store ([`docs/event-store.md`](event-store.md)), and the run's results are
+written there. The code is [`rta/detect/store_backend.py`](../rta/detect/store_backend.py); the
+SQL is in [`rta/store/queries.py`](../rta/store/queries.py) (reads) and
+[`rta/store/results.py`](../rta/store/results.py) (writes). The target is `RTA_DATABASE`: a
+PostgreSQL URL (local, CI) or Meko AMP, through the same connection code as `rta store`.
+
+- **World.** Before the replay, the world's accounts and events go into the store through the
+  store's checked loader (labels and campaigns never do), under
+  `seed-<n>-<first 12 hex digits of the events' SHA-256>`; loading the same world again is a
+  no-op. The replay itself still reads the generated events in memory, in replay order.
+- **Cross-account reuse.** `features.ReuseLookup` is the seam: `InProcessReuse` (dictionaries,
+  the default, used by the tests, the evaluation harness and the pilot) or `StoreReuse`
+  (`queries.reuse_as_of`). For an event, a device counts if another account had it on day 0 or
+  used it in an earlier event; a payee if another account added it (`payee_add`) earlier; a caller
+  number if it was heard earlier about another account. "Earlier" is replay order: timestamp,
+  then event id compared byte by byte (`COLLATE "C"`), so an event sees earlier events of the same
+  second, never itself or anything after it, exactly like the dictionaries.
+- **Confirmed indicators.** When the feed confirms a campaign, the pattern is also written to
+  `pattern_registry` (status `confirmed`) with its provenance in `evidence`: `confirmed_by`
+  (`analyst feed`), `feed_id`, the order it was learned in, its signal names, its indicators as
+  (kind, value) pairs and its event ids; `confirmed_at` and `created_at` are the feed item's time.
+  Every event's identifiers are then matched in SQL (`queries.indicator_hits`) against the
+  patterns the run confirmed before the event. Meko still gets the behaviour text only.
+- **Results.** At the end, one transaction copies the cases (trigger event, opening time, and a
+  closing time 48 hours after the last signal if the replay went on past it), the events in each
+  case (every event it decided and every evidence id its decisions cite) and one decision per
+  event: action, the score as `risk_score` (score / 100) and as an integer in `evidence`, the
+  evidence ids, whether agents were called, and the trace's reasoning as the rationale. Running
+  the same run id again replaces the run. Traces stay in `trace.jsonl`.
+- **Batches.** Each query answers a batch of 512 upcoming events at once, each event against its
+  own past only; a new confirmation empties the indicator batch. A seed-0 world takes 5 reuse
+  queries, 5 indicator queries and 3 registry writes, instead of thousands of single lookups:
+  AMP is remote (a round trip took 108 ms from a home connection) and has at most one vCPU.
+- **Same decisions.** With `--store postgres`, `decisions.jsonl` and `trace.jsonl` are byte
+  identical to the in-process run on seeds 0 and 1 in every memory mode
+  (`tests/test_detect_store_db.py`, run in CI against PostgreSQL 16). A second test compares
+  every event's reuse answer with the dictionaries on a synthetic world of 2,000 events with many
+  events per second, at batch sizes 1, 97 and 5,000. `summary.json` gains a `store` entry with
+  the world id, the query counts and the rows written.
+
+Wall time of one seed-0 replay (rules agents, FakeMeko; world generation included, outputs not
+written), on the Windows laptop with local PostgreSQL 16.2 (`pgserver`), three runs each, on 12
+Dec 2026:
+
+| Backend | Memory off | Memory patterns |
+|---|---|---|
+| in process (`--store memory`) | 202-224 ms | 448-548 ms |
+| local PostgreSQL, world already loaded | 617-681 ms | 917-1,046 ms |
+| local PostgreSQL, first run (loads the world) | 888 ms | not measured |
+
+In a profiled patterns run with the world already loaded, the store's share was about 400 ms:
+reading and checking the world files again before the no-op load 130 ms, the five reuse queries
+70-90 ms, the indicator queries about 20 ms, the final copy of 2,159 decisions and the cases
+105-137 ms, connecting 25 ms. **Meko AMP is still to be measured**: its endpoint is down until the
+owner re-creates it. From the store's AMP benchmark (a load of 2,000 events took 2-2.6 s and a
+round trip 108 ms), expect a few seconds per run, mostly round trips.
+
+The poisoning arms run in process only (`--poisoning` refuses `--store postgres`): their injected
+contacts are not events of the stored world.
 
 ## Measured on the tuning worlds (rules agents, FakeMeko)
 
@@ -201,5 +269,8 @@ Off against patterns, both at the fitted cutoff 72:
   arm B0, no H2-H5, no live runs, no frozen tuning. Arms D and D-naive and a pilot of H6 are in
   [`docs/poisoning.md`](poisoning.md).
 - **Signals mode influence.** Recalled signals never change a score; arm B's use of them is open.
-- **Event store.** Exact lookups are in process, not SQL against `rta/store`.
+- **Event store everywhere.** `rta run --store postgres` runs the joins and writes the results
+  on the store (above), but the evaluation harness, the pilot and the poisoning arms still use the
+  in-process joins, the replay reads the events from memory rather than from the store, traces
+  are not stored, and the run on Meko AMP is still to be measured.
 - **Revocation, case files and token tracking** through the gateway are not used.

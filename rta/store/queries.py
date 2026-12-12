@@ -184,6 +184,145 @@ def sightings(
     )
 
 
+# Replay order: timestamp, then event id compared byte by byte (``COLLATE "C"``), as Python
+# compares the ids in ``rta.replay.order``. A database collation could order them otherwise.
+_EARLIER = '(e.ts < c.ts OR (e.ts = c.ts AND e.event_id COLLATE "C" < c.event_id COLLATE "C"))'
+# The next ``limit`` events of a world in replay order, from (start ts, start event id) inclusive.
+_CHUNK = """
+    SELECT event_id, ts, account_id, channel, device_fp, ip, asn_type, payload
+    FROM events
+    WHERE world_id = %(world)s
+      AND (ts > %(ts)s OR (ts = %(ts)s AND event_id COLLATE "C" >= %(event)s COLLATE "C"))
+    ORDER BY ts, event_id COLLATE "C"
+    LIMIT %(limit)s
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class Reuse:
+    """Which of an event's identifiers another account used before it, in replay order."""
+
+    event_id: str
+    device: bool  # registered to another account on day 0, or in an earlier event of another account
+    payee: bool  # a payee_add: another account added the same payee earlier
+    caller: bool  # a support contact: the same caller number was heard about another account earlier
+
+
+REUSE_AS_OF = f"""
+WITH c AS ({_CHUNK})
+SELECT
+    c.event_id,
+    c.device_fp IS NOT NULL AND (
+        EXISTS (
+            SELECT 1 FROM devices AS d
+            WHERE d.world_id = %(world)s AND d.device_fp = c.device_fp AND d.account_id <> c.account_id
+        )
+        OR EXISTS (
+            SELECT 1 FROM events AS e
+            WHERE e.world_id = %(world)s AND e.device_fp = c.device_fp
+              AND e.account_id <> c.account_id AND {_EARLIER}
+        )
+    ) AS device,
+    c.channel = 'transaction' AND c.payload ->> 'type' = 'payee_add' AND EXISTS (
+        SELECT 1 FROM events AS e
+        WHERE e.world_id = %(world)s AND e.channel = 'transaction' AND e.payload ->> 'type' = 'payee_add'
+          AND e.payload ->> 'payee_id' IS NOT DISTINCT FROM c.payload ->> 'payee_id'
+          AND e.account_id <> c.account_id AND {_EARLIER}
+    ) AS payee,
+    c.channel = 'support' AND coalesce(c.payload ->> 'caller_number_hash', '') <> '' AND EXISTS (
+        SELECT 1 FROM events AS e
+        WHERE e.world_id = %(world)s AND e.channel = 'support'
+          AND e.payload ->> 'caller_number_hash' IS NOT NULL
+          AND e.payload ->> 'caller_number_hash' = c.payload ->> 'caller_number_hash'
+          AND e.account_id <> c.account_id AND {_EARLIER}
+    ) AS caller
+FROM c
+ORDER BY c.ts, c.event_id COLLATE "C"
+"""  # noqa: S608  # constant SQL; every value is bound
+
+
+def reuse_as_of(
+    conn: psycopg.Connection, world_id: str, *, start: tuple[datetime, str], limit: int
+) -> list[Reuse]:
+    """Cross-account reuse for the next ``limit`` events in replay order, from the event ``start``
+    (its timestamp and id) on, one row per event. Each event's answer counts only day-0
+    snapshots and events strictly before it in replay order (timestamp, then event id), never
+    itself or anything after it, so a batch gives every event the answer a lookup at its own
+    time would. One statement per batch keeps the round trips few (Meko AMP is remote)."""
+    params = {"world": world_id, "ts": start[0], "event": start[1], "limit": limit}
+    with conn.cursor(row_factory=class_row(Reuse)) as cursor:
+        return cursor.execute(REUSE_AS_OF, params).fetchall()  # type: ignore[arg-type]
+
+
+@dataclass(frozen=True, slots=True)
+class IndicatorHit:
+    """One identifier of an event that a confirmed pattern of the run lists as an indicator."""
+
+    event_id: str
+    kind: str  # device (not on the account's day-0 list), payee, caller or ip (hosting)
+    pattern_id: str
+    learned: int  # the pattern's place in the order the run confirmed patterns (1, 2, ...)
+
+
+# The identifiers an event uses that could be attacker infrastructure, as
+# ``rta.detect.features.entities`` finds them, matched against the run's confirmed indicators
+# (``pattern_registry.evidence -> 'indicators'``, pairs of kind and value). A pattern counts for
+# an event only if it was confirmed before the event's timestamp.
+INDICATOR_HITS = f"""
+WITH c AS ({_CHUNK}),
+found AS (
+    SELECT c.event_id, c.ts, 'device' AS kind, c.device_fp AS value
+    FROM c
+    WHERE c.device_fp IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM devices AS d
+        WHERE d.world_id = %(world)s AND d.account_id = c.account_id AND d.device_fp = c.device_fp
+    )
+    UNION ALL
+    SELECT c.event_id, c.ts, 'payee', c.payload ->> 'payee_id'
+    FROM c WHERE c.channel = 'transaction' AND coalesce(c.payload ->> 'payee_id', '') <> ''
+    UNION ALL
+    SELECT c.event_id, c.ts, 'caller', c.payload ->> 'caller_number_hash'
+    FROM c WHERE c.channel = 'support' AND coalesce(c.payload ->> 'caller_number_hash', '') <> ''
+    UNION ALL
+    SELECT c.event_id, c.ts, 'ip', c.ip
+    FROM c WHERE c.asn_type = 'hosting' AND coalesce(c.ip, '') <> ''
+),
+indicators AS (
+    SELECT p.pattern_id, p.confirmed_at, (p.evidence ->> 'learned')::integer AS learned,
+           i.pair ->> 0 AS kind, i.pair ->> 1 AS value
+    FROM pattern_registry AS p
+    CROSS JOIN LATERAL jsonb_array_elements(p.evidence -> 'indicators') AS i (pair)
+    WHERE p.run_id = %(run)s AND p.status = 'confirmed'
+),
+hits AS (
+    SELECT f.event_id, f.kind, i.pattern_id, i.learned
+    FROM found AS f
+    JOIN indicators AS i ON i.kind = f.kind AND i.value = f.value AND i.confirmed_at < f.ts
+)
+SELECT c.event_id, h.kind, h.pattern_id, h.learned
+FROM c LEFT JOIN hits AS h ON h.event_id = c.event_id
+ORDER BY c.ts, c.event_id COLLATE "C", h.learned
+"""  # noqa: S608  # constant SQL; every value is bound
+
+
+def indicator_hits(
+    conn: psycopg.Connection, world_id: str, run_id: str, *, start: tuple[datetime, str], limit: int
+) -> tuple[list[str], list[IndicatorHit]]:
+    """(the next ``limit`` event ids in replay order from ``start`` on, their hits): the
+    identifiers of those events that a pattern the run has confirmed before the event lists as an
+    indicator. The answer for an event is only valid while the registry is unchanged; a caller
+    asks again after each new confirmation."""
+    params = {"world": world_id, "run": run_id, "ts": start[0], "event": start[1], "limit": limit}
+    ids: list[str] = []
+    hits: list[IndicatorHit] = []
+    for event_id, kind, pattern_id, learned in conn.execute(INDICATOR_HITS, params).fetchall():
+        if not ids or ids[-1] != event_id:
+            ids.append(event_id)
+        if pattern_id is not None:
+            hits.append(IndicatorHit(event_id, kind, pattern_id, int(learned)))
+    return ids, hits
+
+
 @dataclass(frozen=True)
 class Timing:
     rows: int

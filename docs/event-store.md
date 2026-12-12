@@ -2,7 +2,8 @@
 
 The event store keeps the raw facts in PostgreSQL: the generated worlds that detectors read
 (the day-0 account snapshot and the event stream), and the results of detection runs (cases,
-decisions, learned patterns). Meko holds what SQL cannot: behaviour-level memory shared between
+decisions, learned patterns), which `rta run --store postgres` writes while it answers the
+detector's exact joins from here ([below](#detection-runs)). Meko holds what SQL cannot: behaviour-level memory shared between
 agents. Exact-entity questions belong here instead. Examples: which other accounts used this
 device, address, payee or caller number? They are exact, cheap and spend no Meko quota (see section "Architecture keeps exact joins in SQL and semantic recall in Meko"
 of the [research report](research/reports/Meko%20výskum%20Remember%20the%20Attacker.md)).
@@ -72,6 +73,29 @@ loads in one transaction: all of it or none.
 - `sightings`: the accounts that used a device, address, payee or caller number before a point
   in time, including day-0 devices and payees (a shared family laptop is registered to both
   accounts).
+- `reuse_as_of`: the detector's cross-account joins for a batch of events in replay order: whether
+  another account had the event's device (on day 0 or in an earlier event), added its payee
+  earlier (`payee_add` only) or was the subject of a call from its caller number earlier.
+  "Earlier" is replay order, timestamp then event id (`COLLATE "C"`, byte order, as Python
+  sorts the ids in `rta/replay.py`), so unlike the windows an event sees earlier events of its own
+  second, exactly as the detector's in-process dictionaries do; never itself or a later event.
+- `indicator_hits`: for a batch of events, the identifiers (a device not on the account's day-0
+  list, a payee, a caller number, a hosting IP) that a pattern the run confirmed before the event
+  lists as an indicator in `pattern_registry`.
+
+## Detection runs
+
+`rta run --store postgres` ([`docs/detection.md`](detection.md#on-the-event-store---store-postgres),
+[`rta/detect/store_backend.py`](../rta/detect/store_backend.py)) migrates the schema, loads the
+world under `seed-<n>-<first 12 hex digits of the events' SHA-256>` (a no-op when it is there),
+creates the run in `runs` (replacing a run with the same id), records each confirmed pattern in
+`pattern_registry` with its provenance as the analyst feed confirms it, answers the prefilter's
+joins with the two queries above, and at the end copies `cases`, `case_events` and `decisions`
+in one transaction ([`rta/store/results.py`](../rta/store/results.py)). Its decisions and traces
+are byte-identical to the in-process run. No migration was needed: the provenance (who
+confirmed, the feed item, signals, indicators, events) is in `pattern_registry.evidence`, the
+integer score and the evidence ids in `decisions.evidence`. The run on Meko AMP is still to be
+measured (the endpoint is down); local timings are in the detection docs.
 
 ## Commands
 
@@ -122,7 +146,7 @@ machine and for synthetic data only. `stop` stops it.
 ## Tests and the gate
 
 `tests/test_store.py` needs no database (settings, file checks, migrations, error messages).
-`tests/test_store_db.py` runs when `RTA_TEST_DATABASE_URL` is set and names a server on this
+`tests/test_store_db.py` and `tests/test_detect_store_db.py` (the detector on the store) run when `RTA_TEST_DATABASE_URL` is set and names a server on this
 machine (a numeric loopback address or a socket; the tests create and drop schemas, so they
 skip a remote URL). The check follows libpq: a `hostaddr` (or `PGHOSTADDR`) must be a loopback
 address, `PGHOST` counts when the URL names no host (a value the URL gives, even an empty one,
@@ -132,7 +156,8 @@ because it could name any server. The checked host and address are then pinned i
 test connection uses, set-up and teardown alike. The tests build their settings only from that URL
 and a schema name, never from the environment or the secrets files, and each run uses a
 throwaway schema that the same settings drop afterwards. CI
-runs both against a `postgres:16` container and fails if any database test was skipped.
+runs them against a `postgres:16` container and fails if any database test was skipped; it also
+runs `rta run --seed 0 --store postgres` there.
 
 Gate of build sub-problem 3: load 2,000 events and run the first window query in under a
 second, timed in one span (`rta store bench --load` and `test_load_and_first_query_meet_the_gate`).

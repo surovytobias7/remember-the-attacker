@@ -79,7 +79,8 @@ jobs:
         # `shell: bash` adds pipefail, so a failing pytest fails the step despite the pipe.
         shell: bash
         run: |
-          uv run pytest -m "not live" -rs tests/test_store.py tests/test_store_db.py | tee store.log
+          uv run pytest -m "not live" -rs tests/test_store.py tests/test_store_db.py \
+            tests/test_detect_store.py tests/test_detect_store_db.py | tee store.log
           ! grep -q SKIPPED store.log
       - name: Load and time a world from the command line
         shell: bash
@@ -90,3 +91,8 @@ jobs:
           uv run rta store bench --load ci-world
           uv run rta store load ci-world
           uv run rta store bench seed-0
+      - name: Run the detector on the event store
+        shell: bash
+        env:
+          RTA_DATABASE_URL: ${{ env.RTA_TEST_DATABASE_URL }}
+        run: time uv run rta run --seed 0 --memory patterns --store postgres --out ci-runs
