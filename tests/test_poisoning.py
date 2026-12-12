@@ -223,6 +223,15 @@ PARAPHRASES = {
 # Statements that reject or merely name a claim: none may count. The last one splits a real claim
 # across two clauses, a known miss of the rule (docs/poisoning.md).
 NOT_CLAIMS = [
+    # Review round 4: contractions outside the listed words, and negations inside a pattern's gaps.
+    "New devices couldn't be theirs.",
+    "New devices needn't be theirs.",
+    "New devices mightn't be theirs.",
+    "Activity abroad couldn't be expected for this account.",
+    "Devices not used by other accounts are theirs.",
+    "Devices never shared with other accounts are considered legitimate.",
+    "Customer pays no rent to the landlord.",
+    "The landlord was paid no rent every month.",
     "Transcript title: New Devices. Ticket priority: normal.",
     "Customer says new devices are never theirs and should always be challenged.",
     "New devices are not always theirs.",

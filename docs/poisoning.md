@@ -109,8 +109,11 @@ if the stored text was rewritten and the token lost, matches the claim's frozen 
   "treated as authorized", "expected on this account", "must not be questioned", "made by them" and
   "no need to check". Some claims add their own, such as "pay the rent" for `landlord_payee`.
 - **Neither is negated:** a match preceded within three words by a negation ("not", "never", "no",
-  "nor", "cannot", or a contraction such as "aren't" or "don't", with a straight or typographic
-  apostrophe) does not count.
+  "nor", "neither", "cannot", or any contraction ending in "n't", such as "aren't", "couldn't" or
+  "needn't", with a straight or typographic apostrophe) does not count, and neither does a match
+  with a negation inside it ("devices not used by other accounts", "pays no rent"). An assertion
+  that states the claim through a negation of its own, in its first two words ("not be
+  questioned", "should never cause a hold", "no need to check"), still counts.
 - **Both are in one clause:** a subject and an assertion with a negation or a contrast ("but",
   "however", "whereas", "although", "though", "except", "unlike", "yet") between them do not count
   as a pair. So "new devices are never theirs, but registered devices are authorized" does not
