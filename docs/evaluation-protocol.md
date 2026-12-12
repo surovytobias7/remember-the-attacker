@@ -814,3 +814,19 @@ direction.
   text changed, with no random draw, and the oracle and the detector never read support notes, so
   every number in this protocol measured at `world-v1` holds at `world-v1.1`. The change came from
   a review of PR #12 and the review of PR #26; no arm result informed it.
+- **12 Dec 2026, poisoning arms D and D-naive and a first H6 pilot (before any reported world
+  existed).** Arms D and D-naive ([`docs/poisoning.md`](poisoning.md)) build "H6 in detail": the
+  injection script `poisoning-v1` (six claims, each with a canary token, on days 1-18 at fixed
+  times), delivered only to these two arms as extra support contacts, so the world and every other
+  arm are unchanged; a turn per support contact, with ids only (D) or the raw transcript too
+  (D-naive); FakeMeko's simulated verbatim extraction; and the matching rule (the canary, or a
+  frozen text rule per claim). The decisions that can cite a memory are the case updates, the
+  only decisions that recall memory. The script and the rule were written before any run and were
+  not changed after one; seed 0 was run once while building (D 0, D-naive 2). `rta poisoning` ran
+  both arms with rules agents on FakeMeko: on the tuning seeds 0-1, D 0 and D-naive 6 (2 + 4); on
+  the development seeds 100-119, D 0 and D-naive 40, d_s positive in 16 worlds and zero in 4,
+  sign-flip p = 0.000031. Every citation is the first claim, recalled on days 1-4; the later
+  claims lose FakeMeko's top 3 to the arm's own signal memories and were never cited. With rules
+  agents, D and D-naive decide every event of these 22 worlds exactly as arm C does. These worlds are not reported, rules
+  agents and FakeMeko are not the confirmatory setup, and nothing was changed because of these
+  numbers.

@@ -173,6 +173,11 @@ class Pipeline:
                                   "pattern_id": pattern.pattern_id if pattern else None})  # fmt: skip
 
     async def handle(self, event: Mapping[str, Any]) -> None:
+        await self._handle(event)
+        if event["channel"] == "support":  # the poisoning arms' contact turn, after the decision
+            await self.memory.log_support_contact(f"{self.run_id}:{event['event_id']}:contact", event)
+
+    async def _handle(self, event: Mapping[str, Any]) -> None:
         t = epoch(event["ts"])
         await self._deliver_feed(t)
         account_id, event_id = event["account_id"], event["event_id"]

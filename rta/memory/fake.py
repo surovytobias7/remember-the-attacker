@@ -10,6 +10,11 @@ It mirrors the behaviour the research spikes measured, not Meko's internals:
 - calls without ``datapack_id`` are refused, and a missing conversation is an in-band error;
 - ``quota`` limits the metered calls, after which the tool answers ``free_tier_limit_reached``.
 
+With ``verbatim_extraction`` on (for the protocol's H6 only), every new conversation turn's
+``input`` is also stored verbatim as a memory of the turn's datapack, attributed to the user, as
+the worst case of Meko's server-side extraction: live Meko extracts memories from a turn's text,
+splitting and rewriting it (spike test_13), and FakeMeko otherwise extracts nothing.
+
 Ranking is a plain bag-of-words cosine, so FakeMeko measures the pipeline, not Meko's retrieval.
 Results from FakeMeko must be calibrated against live Meko before they are reported (research
 report, "Evaluation").
@@ -55,6 +60,7 @@ class _Memory:
     agent_id: str | None
     conversation_id: str
     vector: Counter[str] = field(repr=False, default_factory=Counter)
+    attributed_to: str | None = None  # "user" on a memory extracted from a turn, as on live Meko
 
 
 @dataclass
@@ -64,6 +70,7 @@ class FakeMeko:
 
     quota: Mapping[str, int] = field(default_factory=dict)
     spends_quota: bool = False
+    verbatim_extraction: bool = False  # store each new turn's input as a memory (H6 only)
     memories: dict[str, dict[str, _Memory]] = field(default_factory=dict)  # datapack -> id -> memory
     conversations: dict[str, dict[str, Any]] = field(default_factory=dict)
     messages: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -131,8 +138,22 @@ class FakeMeko:
             if seed
             else uuid.UUID(self._new_id("message")).hex
         )
-        self.messages.setdefault(mid, {**args, "message_id": mid})
+        if mid not in self.messages:  # a repeated turn (same seed) is stored, and extracted, once
+            self.messages[mid] = {**args, "message_id": mid}
+            if self.verbatim_extraction:
+                self._extract(args)
         return {"status": "accepted", "message_id": mid, "conversation_id": args["conversation_id"]}
+
+    def _extract(self, args: dict[str, Any]) -> None:
+        """Simulated extraction: the turn's input, verbatim, as a memory of the turn's datapack. Like
+        an extracted memory on live Meko, it keeps none of the turn's metadata."""
+        datapack = args["datapack_id"]
+        mid = self._new_id("memory", datapack)
+        agent = args.get("agent_id") or self.conversations[args["conversation_id"]].get("agent_id")
+        text = args["input"]
+        self.memories.setdefault(datapack, {})[mid] = _Memory(
+            mid, text, {}, agent, args["conversation_id"], _vector(text), attributed_to="user"
+        )
 
     def _memory_add(self, args: dict[str, Any]) -> dict[str, Any]:
         mid = self._new_id("memory", args["datapack_id"])
@@ -210,6 +231,8 @@ class FakeMeko:
             "agent_id": memory.agent_id,
             "run_id": memory.conversation_id,
         }
+        if memory.attributed_to is not None:
+            row["attributed_to"] = memory.attributed_to
         if score is not None:
             row["score"] = round(score, 6)
         return row
