@@ -127,7 +127,7 @@ def timeline_figure(
         annotation_position="bottom left",
     )
     harm = next(r for r in rows if r.harm)
-    _vline(fig, harm.ts, HARM, f"harm: {campaign.completion_name}", y=1.0)
+    _vline(fig, harm.ts, HARM, f"harm (evaluator): {campaign.completion_name}", y=1.0)
     if show is not None and show.campaign.campaign_id == campaign.campaign_id:
         _vline(fig, show.recall.ts, ARM_COLORS[D.ON], f"memory on matches {show.pattern_id}", y=0.12)
     fig.update_yaxes(range=[-3, 103])
@@ -265,7 +265,7 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
         cols[1].metric(
             f"{show.campaign.campaign_id} flagged earlier",
             D.fmt_minutes(show.lead.minutes),
-            f"{show.lead.steps} steps before memory off",
+            D.lead_text(show.lead),
             delta_color="off",
             delta_arrow="off",
             help="The memory arm's first hold or block, against the arm without memory, on the showcase.",
@@ -273,16 +273,15 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
         )
     else:
         cols[1].metric("Showcase", "none", help="Memory gained nothing on this world's wave 2.", border=True)
-    text, color, arrow = versus(
-        on.benign_fp_customers - off.benign_fp_customers, off.benign_fp_customers, better="down"
-    )
+    text, color, arrow = versus(on.genuine_flagged - off.genuine_flagged, off.genuine_flagged, better="down")
     cols[2].metric(
         "Genuine customers flagged",
-        f"{on.benign_fp_customers} of {on.benign_cohort}",
+        f"{on.genuine_flagged} of {on.genuine_cohort}",
         text,
         delta_color=color,
         delta_arrow=arrow,
-        help="Genuine customers (never attacked) with at least one hold or block in the whole month.",
+        help="Customers who are not victims of a wave-1 or wave-2 campaign, with a hold or block on "
+        "their own activity before wave 3.",
         border=True,
     )
     cols[3].metric(
@@ -293,6 +292,10 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
         delta_arrow="off",
         help="Each confirmed wave-1 campaign becomes one pattern in shared memory (memory on only).",
         border=True,
+    )
+    st.caption(
+        "The first three figures are the evaluator's view: campaigns, outcomes and genuine customers "
+        "come from the labels, read after the run. The patterns are what memory on itself kept."
     )
 
 
@@ -308,6 +311,10 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
         st.warning("On this world memory flagged no wave-2 campaign earlier; pick a campaign below.")
     else:
         st.subheader("One attacker, two arms")
+        st.caption(
+            "Evaluator's view: campaigns, victims and outcomes come from the labels, read after the run. "
+            "The arms saw only events and the analyst's confirmations."
+        )
         beats = D.story(demo, show)
         for col, beat in zip(st.columns(len(beats)), beats, strict=True):
             with col.container(border=True):
@@ -394,14 +401,7 @@ def render_why(demo: D.Demo, view: D.WhyView) -> None:
     st.markdown(f"**Guard.** {D.guard_text(view)}")
     if view.pattern_matches:
         for m in view.pattern_matches:
-            learned = f", learned from the analyst's {m.feed_id}" if m.feed_id else ""
-            how = (
-                "exact indicator match: an identifier on this event belongs to a confirmed attack "
-                "(looked up in process, not by search)"
-                if m.how == "indicator"
-                else "verified behaviour match: the case shows every signal of the pattern"
-            )
-            st.markdown(f"**{m.pattern_id}**{learned}: {how}. Evidence: `{', '.join(m.evidence_ids)}`")
+            st.markdown(D.match_text(m))
     elif view.arm == D.ON:
         st.markdown("No confirmed pattern applies yet.")
     st.markdown("**Channel agents' observations**")
@@ -449,7 +449,8 @@ def render_why(demo: D.Demo, view: D.WhyView) -> None:
         )
         st.caption(
             "A recalled pattern counts only when code finds every one of its signals (at least three) "
-            "in the case; the search score plays no part. Recalled signals are context only."
+            "in the case; the search score plays no part. Recalled signals are listed in the trace "
+            "only: they are not passed to the channel agents and change no score."
         )
     else:
         st.caption("Memory off: nothing is recalled." if view.arm == D.OFF else "No memory recalled.")
@@ -489,23 +490,32 @@ def render_campaign_truth(demo: D.Demo, campaign: D.Campaign, show: D.Showcase |
 def comparison_tab(demo: D.Demo) -> None:
     result = D.comparison(demo)
     st.subheader("Memory on vs memory off, waves 1 and 2")
+    st.caption("Evaluator's view: campaigns and outcomes come from the labels, read after the run.")
     left, right = st.columns([3, 2], gap="large")
     with left:
         st.plotly_chart(comparison_figure(result), width="stretch", config={"displaylogo": False})
     with right:
-        st.markdown("**False alarms on genuine customers** (whole month)")
+        st.markdown("**False alarms on genuine customers** (before wave 3)")
         for arm in D.ARMS:
             r = result[arm]
             st.markdown(
-                f"{chip(arm)} &nbsp; **{r.benign_fp_customers} of {r.benign_cohort}** flagged "
-                f"({r.benign_fp_rate * 100:.1f}%), {r.benign_stepped_up} asked to step up",
+                f"{chip(arm)} &nbsp; **{r.genuine_flagged} of {r.genuine_cohort}** flagged "
+                f"({r.genuine_rate * 100:.1f}%), {r.genuine_stepped_up} asked to step up",
                 unsafe_allow_html=True,
             )
+        first = D.first_confirmation(demo)
+        learned = (
+            f"The first confirmation arrived {D.fmt_ts(first[0])}, "
+            f"{D.fmt_minutes(D.minutes_between(first[1].end, first[0]))} after {first[1].campaign_id} ended; "
+            "memory on uses each confirmation from then on, so it can already help later in wave 1. "
+            if first
+            else ""
+        )
         st.caption(
-            f"Both arms flag at the cutoff {demo.cutoff}, fitted on the tuning worlds so that at most 5% of "
-            "genuine customers are flagged. Memory on learns each confirmation as it arrives (the first "
-            "comes a day after the first wave-1 attack), so it can already help late in wave 1. "
-            "One world is an example; the pilot over the 20 development worlds is in docs/detection.md."
+            f"Both arms flag at the cutoff {demo.cutoff}, fitted on the tuning worlds so that at most 5% "
+            "of genuine customers are flagged over the whole month; this count covers the shown days "
+            f"only. {learned}One world is an example; the pilot over the 20 development worlds is in "
+            "docs/detection.md."
         )
     st.markdown("**Every campaign of waves 1 and 2** (evaluator's view: outcomes from the labels)")
     table = []
@@ -532,21 +542,26 @@ def queue_tab(demo: D.Demo) -> None:
         st.segmented_control("Arm", D.ARMS, default=D.ON, format_func=D.ARM_NAMES.get, key="queue-arm")
         or D.ON
     )
-    truth = st.toggle("Show the evaluator's verdict (labels, after the run)", value=False)
+    only_flagged = st.toggle("Only cases with a hold or block", value=False, key="queue-flagged")
+    truth = st.toggle("Show the evaluator's verdict (labels, after the run)", value=False, key="queue-truth")
     run = demo.runs[arm]
-    items = D.analyst_queue(run)
+    cases = D.analyst_queue(run)
+    items = [i for i in cases if i.flagged] if only_flagged else cases
+    flagged = sum(i.flagged for i in cases)
     st.caption(
-        f"{len(items)} cases reached a hold or block (score ≥ {run.cutoff}) before wave 3. A hold is "
-        "temporary and goes to an analyst; a block needs a confirmed pattern or two independent channels."
+        f"{len(cases)} cases opened before wave 3, {flagged} of them with a hold or block (score ≥ "
+        f"{run.cutoff}). Cases are alerts for an analyst whatever the cutoff; a hold is temporary, and a "
+        "block needs a confirmed pattern or two independent channels."
     )
     rows = []
     for item in items:
         row = {
             "Case": item.case_id,
             "Account": item.account_id,
-            "First flagged": D.fmt_ts(item.first_flag),
-            "Status": action_label(item.status),
+            "Opened": D.fmt_ts(item.opened),
+            "Highest action": action_label(item.status),
             "Peak score": item.peak_score,
+            "First flagged": D.fmt_ts(item.first_flag) if item.first_flag else "",
             "Updates": item.updates,
             "Confirmed patterns": ", ".join(item.patterns),
             "Signals": "; ".join(D.signal_phrase(s) for s in item.signals),
@@ -558,15 +573,22 @@ def queue_tab(demo: D.Demo) -> None:
         rows,
         hide_index=True,
         width="stretch",
+        height=420,
         column_config={
             "Peak score": st.column_config.ProgressColumn(
-                "Peak score", min_value=0, max_value=100, format="%d"
-            )
+                "Peak score", min_value=0, max_value=100, format="%d", width="small"
+            ),
+            "First flagged": st.column_config.TextColumn("First flagged", width="medium"),
         },
     )
     if items:
-        chosen = st.selectbox("Open a case", items, format_func=lambda i: f"{i.case_id} · {i.account_id}")
-        render_why(demo, D.why(demo, arm, chosen.first_flag_event))
+        chosen = st.selectbox(
+            "Open a case",
+            items,
+            format_func=lambda i: f"{i.case_id} · {i.account_id} · {D.ACTION_NAMES[i.status]}",
+            key="queue-case",
+        )
+        render_why(demo, D.why(demo, arm, chosen.focus_event))
 
 
 def activity_tab(demo: D.Demo) -> None:
@@ -581,7 +603,7 @@ def activity_tab(demo: D.Demo) -> None:
         selection_mode="multi",
         format_func=D.ACTIVITY_KINDS.get,
     )
-    newest = st.toggle("Newest first", value=True)
+    newest = st.toggle("Newest first", value=True, key="feed-newest")
     items = [a for a in D.activity_feed(demo, arm) if a.kind in (kinds or [])]
     if newest:
         items.reverse()

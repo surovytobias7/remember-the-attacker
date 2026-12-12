@@ -4,20 +4,23 @@ Both arms run with rules agents on FakeMeko through ``rta.detect.run.run_world``
 ``rta run`` and ``rta pilot`` do, at the default cutoff (72, the pilot's fitted cutoff for both
 arms). The settings are built here, not read: FakeMeko needs no other setting, so the demo reads
 no settings file, needs no key and can never spend Meko quota, whatever ``RTA_MEKO_MODE`` says.
+
+A replay is written to a temporary directory next to its final place, stamped
+(``rta.ui.data.run_stamp``) and only then moved into place, so a replay that stopped half-way is
+never shown, and a replay made by other code (a changed detector, generator or FakeMeko) is
+replayed again.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from pathlib import Path
 
 from rta.config import MekoMode, Settings
-from rta.detect.pipeline import DEFAULT_CUTOFF
 from rta.detect.run import run_world
-from rta.ui.data import AGENTS, ARMS, run_directory
-from rta.world.generator import GENERATOR_VERSION
-
-OUTPUTS = ("decisions.jsonl", "trace.jsonl", "summary.json", "world/manifest.json")
+from rta.ui.data import AGENTS, ARMS, STAMP, run_directory, run_stamp, stale_reason
 
 
 def demo_settings() -> Settings:
@@ -25,29 +28,35 @@ def demo_settings() -> Settings:
     return Settings.model_construct(meko_mode=MekoMode.FAKE)
 
 
-def is_current(directory: Path) -> bool:
-    """Whether a run directory holds a complete run of this generator at the default cutoff.
-    ``summary.json`` is written last, so a run that stopped half-way has none."""
-    if not all((directory / name).is_file() for name in OUTPUTS):
-        return False
+def is_current(runs: Path, seed: int, arm: str) -> bool:
+    """Whether ``runs`` holds a complete replay of ``seed`` by ``arm``, made by this code."""
+    return stale_reason(run_directory(runs, seed, arm), seed, arm) is None
+
+
+async def replay(runs: Path, seed: int, arm: str) -> Path:
+    """Replay one arm into a temporary directory, stamp it, then move it into place."""
+    runs = Path(runs)
+    final = run_directory(runs, seed, arm)
+    partial = runs / f".partial-{final.name}-{os.getpid()}"
+    shutil.rmtree(partial, ignore_errors=True)
     try:
-        manifest = json.loads((directory / "world" / "manifest.json").read_text("utf-8"))
-        summary = json.loads((directory / "summary.json").read_text("utf-8"))
-    except (OSError, ValueError):
-        return False
-    return (
-        manifest.get("generator_version") == GENERATOR_VERSION
-        and summary.get("agents") == AGENTS
-        and summary.get("stats", {}).get("cutoff") == DEFAULT_CUTOFF
-    )
+        result = await run_world(seed, partial, memory=arm, agents=AGENTS, settings=demo_settings())
+        made = Path(result["directory"])
+        (made / STAMP).write_text(json.dumps(run_stamp(seed, arm), indent=2) + "\n", "utf-8")
+        if final.exists():
+            shutil.rmtree(final)
+        made.rename(final)
+    finally:
+        shutil.rmtree(partial, ignore_errors=True)
+    return final
 
 
 async def prepare(runs: Path, seed: int, *, refresh: bool = False) -> list[str]:
-    """Run each arm whose replay is missing or stale (every arm with ``refresh``); returns the
+    """Replay each arm whose replay is missing or stale (every arm with ``refresh``); returns the
     arms that ran."""
     ran = []
     for arm in ARMS:
-        if refresh or not is_current(run_directory(runs, seed, arm)):
-            await run_world(seed, Path(runs), memory=arm, agents=AGENTS, settings=demo_settings())
+        if refresh or not is_current(runs, seed, arm):
+            await replay(runs, seed, arm)
             ran.append(arm)
     return ran

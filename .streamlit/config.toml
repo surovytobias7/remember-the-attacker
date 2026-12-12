@@ -1,8 +1,18 @@
-# The demo UI (docs/ui.md). Streamlit reads this when started from the repository root.
+# The demo UI (docs/ui.md). Streamlit reads this when started from the repository root; `rta demo`
+# passes the same settings on its command line.
+
+[server]
+# Loopback only; a set address also keeps Streamlit from looking up the external IP address online.
+address = "127.0.0.1"
 
 [browser]
+serverAddress = "127.0.0.1"
 # Streamlit sends usage statistics unless told not to; the demo sends nothing anywhere.
 gatherUsageStats = false
+
+[secrets]
+# Read no secrets file: Streamlit would copy its top-level values into the environment.
+files = []
 
 [theme]
 base = "light"

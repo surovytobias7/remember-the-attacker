@@ -14,12 +14,19 @@ that carries evaluator facts says so in its name or docstring (``Campaign``, ``q
 design, and no wave-3 outcome may be shown before the tuning freeze. So the loader drops wave 3
 before anything else sees it: every event from the first day of wave 3 on (from the world
 config, not from the campaigns), every event labelled wave 3, every wave-3 campaign, and every
-decision and trace line of those events. ``summary.json`` is never passed on whole: only the
-wave-1 and wave-2 outcomes and the benign figures leave ``load_run``.
+decision and trace line of those events. Of ``summary.json`` only the wave-1 and wave-2 outcomes
+and the feed log leave ``load_run``; the genuine customers flagged are counted here, over the
+shown days only, not taken from its whole-month figures.
+
+**Only complete, current replays are shown.** ``prepare`` (``rta.ui.runs``) writes a stamp next to
+each finished replay (seed, arm, agents, cutoff, generator version and a digest of the code that
+produces the replay), and ``load_demo`` refuses a replay whose stamp, seed, arm or decision count
+does not match.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import Counter
 from collections.abc import Mapping
@@ -30,6 +37,7 @@ from typing import Any
 
 from rta.detect.features import PHRASES
 from rta.detect.feed import FeedItem, read_feed
+from rta.detect.pipeline import DEFAULT_CUTOFF
 from rta.detect.run import DEVELOPMENT_SEEDS
 from rta.world.config import load_config
 from rta.world.generator import GENERATOR_VERSION
@@ -62,6 +70,12 @@ INDICATOR_NAMES = {
     "ips": "hosting IP",
     "scripts": "support script",
 }
+
+
+STAMP = "demo-stamp.json"
+# The code a replay depends on: the world generator and its config, the replayer, the detector and
+# FakeMeko. A change to any of these files makes every prepared replay stale.
+REPLAY_SOURCES = ("rta/world", "rta/detect", "rta/memory", "rta/replay.py")
 
 
 class DemoDataError(Exception):
@@ -108,6 +122,58 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
 def run_directory(runs: Path, seed: int, arm: str) -> Path:
     """Where ``rta run`` writes one arm's replay of one world."""
     return Path(runs) / f"seed-{seed}-memory-{arm}-{AGENTS}"
+
+
+def code_digest() -> str:
+    """SHA-256 over the source files of ``REPLAY_SOURCES`` (paths and contents, in path order)."""
+    root = Path(__file__).resolve().parent.parent.parent
+    files: list[Path] = []
+    for source in REPLAY_SOURCES:
+        path = root / source
+        files += (
+            sorted(p for p in path.rglob("*") if p.suffix in (".py", ".toml")) if path.is_dir() else [path]
+        )
+    digest = hashlib.sha256()
+    for path in sorted(files):
+        digest.update(path.relative_to(root).as_posix().encode("utf-8") + b"\0")
+        digest.update(path.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return digest.hexdigest()
+
+
+def run_stamp(seed: int, arm: str) -> dict[str, Any]:
+    """What a current replay of ``seed`` by ``arm`` must have been made with."""
+    return {
+        "seed": seed,
+        "arm": arm,
+        "agents": AGENTS,
+        "cutoff": DEFAULT_CUTOFF,
+        "generator_version": GENERATOR_VERSION,
+        "code": code_digest(),
+    }
+
+
+def stale_reason(directory: Path, seed: int, arm: str) -> str | None:
+    """Why the replay in ``directory`` cannot be shown as ``arm``'s run of ``seed``; None if it can."""
+    directory = Path(directory)
+    names = ("decisions.jsonl", "trace.jsonl", "summary.json", "world/manifest.json", STAMP)
+    if not all((directory / name).is_file() for name in names):
+        return f"no complete {arm} run of world {seed}"
+    try:
+        stamp = json.loads((directory / STAMP).read_text("utf-8"))
+        summary = json.loads((directory / "summary.json").read_text("utf-8"))
+        manifest = json.loads((directory / "world" / "manifest.json").read_text("utf-8"))
+        decisions = sum(
+            1 for line in (directory / "decisions.jsonl").read_text("utf-8").split("\n") if line.strip()
+        )
+    except (OSError, ValueError):
+        return f"the {arm} run of world {seed} is unreadable"
+    if stamp != run_stamp(seed, arm) or manifest.get("generator_version") != GENERATOR_VERSION:
+        return f"the {arm} run of world {seed} was made by other code or settings"
+    if (summary.get("seed"), summary.get("run_id"), manifest.get("seed")) != (seed, directory.name, seed):
+        return f"{directory.name} does not hold the {arm} run of world {seed}"
+    if summary.get("stats", {}).get("memory_mode") != arm or decisions != manifest.get("events"):
+        return f"the {arm} run of world {seed} is incomplete"
+    return None
 
 
 def holdout_start(start: datetime) -> datetime:
@@ -164,6 +230,8 @@ class World:
     event_by_id: Mapping[str, Mapping[str, Any]]
     campaigns: tuple[Campaign, ...]
     attack_of: Mapping[str, str]  # event id -> campaign id (evaluator)
+    attack_events: frozenset[str]  # shown events labelled as attacks (evaluator)
+    accounts: tuple[str, ...]
     feed: tuple[FeedItem, ...]
 
     def campaign(self, campaign_id: str) -> Campaign:
@@ -178,8 +246,8 @@ class World:
 
 @dataclass(frozen=True)
 class Run:
-    """What one arm did: its decisions and trace on the shown events, plus its scores on waves 1
-    and 2 and on the benign cohort (from ``summary.json``, wave 3 dropped)."""
+    """What one arm did: its decisions and trace on the shown events, plus its outcomes on waves 1
+    and 2 (from ``summary.json``, wave 3 dropped)."""
 
     arm: str
     run_id: str
@@ -192,10 +260,6 @@ class Run:
     pattern_feed: Mapping[str, str]  # pattern id -> feed id
     memory_writes: Mapping[str, tuple[str, str, str]]  # memory id -> (case, channel, event)
     outcomes: Mapping[str, str]  # campaign id -> before / at / missed (waves 1-2, evaluator)
-    benign_cohort: int
-    benign_fp_customers: int
-    benign_fp_rate: float
-    benign_stepped_up: int
 
 
 @dataclass(frozen=True)
@@ -255,6 +319,7 @@ def load_world(directory: Path) -> World:
             )
         )
     attack_of = {i: c.campaign_id for c in campaigns for i in c.event_ids}
+    accounts = tuple(row["account_id"] for row in _read_jsonl(directory / "accounts.jsonl"))
     return World(
         seed=seed,
         generator_version=manifest["generator_version"],
@@ -264,6 +329,8 @@ def load_world(directory: Path) -> World:
         event_by_id=event_by_id,
         campaigns=tuple(sorted(campaigns, key=lambda c: (c.wave, c.start, c.campaign_id))),
         attack_of=attack_of,
+        attack_events=frozenset(i for i in event_by_id if labels[i]["is_attack"]),
+        accounts=accounts,
         # The analyst feed holds wave-1 campaigns only; it is what every arm received.
         feed=tuple(read_feed(directory / "campaigns.json")),
     )
@@ -295,23 +362,24 @@ def load_run(directory: Path, world: World, arm: str) -> Run:
         pattern_feed={f["pattern_id"]: f["feed_id"] for f in stats["feed_items"] if f["pattern_id"]},
         memory_writes=writes,
         outcomes={k: v for k, v in score["outcomes"].items() if k in shown},
-        benign_cohort=int(score["benign_cohort"]),
-        benign_fp_customers=int(score["benign_fp_customers"]),
-        benign_fp_rate=float(score["benign_fp_rate"]),
-        benign_stepped_up=int(score["benign_customers_stepped_up"]),
     )
 
 
 def load_demo(runs: Path, seed: int = DEFAULT_SEED) -> Demo:
     """Both arms' replays of one development world, checked to be of the same world."""
+    if seed not in DEVELOPMENT_SEEDS:
+        raise DemoDataError("the demo shows development worlds 100-119 only")
     directories = {arm: run_directory(runs, seed, arm) for arm in ARMS}
     for arm, directory in directories.items():
-        if not (directory / "summary.json").is_file():
-            raise DemoDataError(f"no {arm} run of world {seed} in {runs}; run `rta demo` to produce it")
+        reason = stale_reason(directory, seed, arm)
+        if reason is not None:
+            raise DemoDataError(f"{reason} in {runs}; run `rta demo` (with --refresh if it exists)")
     manifests = [json.loads((d / "world" / "manifest.json").read_text("utf-8")) for d in directories.values()]
     if manifests[0]["sha256"] != manifests[1]["sha256"]:
         raise DemoDataError("the two runs replayed different worlds; rerun the demo with --refresh")
     world = load_world(directories[ON] / "world")
+    if world.seed != seed:
+        raise DemoDataError(f"the replays in {runs} are of world {world.seed}, not {seed}")
     runs_by_arm = {arm: load_run(directories[arm], world, arm) for arm in ARMS}
     if runs_by_arm[OFF].cutoff != runs_by_arm[ON].cutoff:
         raise DemoDataError("the two runs used different cutoffs")
@@ -430,6 +498,14 @@ class Lead:
     off_never_flagged: bool
 
 
+def lead_text(gain: Lead) -> str:
+    """What the lead is measured against, in words."""
+    unit = "step" if gain.steps == 1 else "steps"
+    if gain.off_never_flagged:
+        return f"{gain.steps} {unit} before the harm; memory off never flags it"
+    return f"{gain.steps} {unit} before memory off"
+
+
 def lead(demo: Demo, campaign: Campaign) -> Lead | None:
     on = arm_on_campaign(demo.runs[ON], campaign).first_flag
     off = arm_on_campaign(demo.runs[OFF], campaign).first_flag
@@ -505,8 +581,8 @@ def showcase_candidates(demo: Demo) -> list[Showcase]:
             or on.match_how is None
         ):
             continue
-        if gain is None or gain.minutes <= 0:
-            continue
+        if gain is None or gain.minutes <= 0 or on.first_match.index > on.first_flag.index:
+            continue  # the story credits the pattern, so it must count by the first flag
         source = source_campaign(demo, on.match_pattern)
         feed_id = demo.runs[ON].pattern_feed.get(on.match_pattern)
         item = next((f for f in demo.world.feed if f.feed_id == feed_id), None)
@@ -527,22 +603,14 @@ def showcase_candidates(demo: Demo) -> list[Showcase]:
                 shared=shared_indicators(campaign, source) if source else {},
             )
         )
-    return sorted(
-        found,
-        key=lambda s: (
-            not s.decisive,
-            s.recall.index > s.flag.index,
-            -s.lead.minutes,
-            s.campaign.campaign_id,
-        ),
-    )
+    return sorted(found, key=lambda s: (not s.decisive, -s.lead.minutes, s.campaign.campaign_id))
 
 
 def pick_showcase(demo: Demo) -> Showcase | None:
-    """Deterministic choice: among wave-2 campaigns where memory counted a confirmed pattern and
-    flagged earlier, prefer one memory caught before the harm while the arm without memory did
-    not; then one where the pattern counted no later than the first flag; then the longest lead;
-    then the campaign id. None when memory gained nothing on this world."""
+    """Deterministic choice among wave-2 campaigns where memory on counted a confirmed pattern no
+    later than its first flag and flagged earlier than memory off: prefer one memory on caught
+    before the harm while memory off did not; then the longest lead; then the campaign id. None
+    when memory gained nothing on this world."""
     candidates = showcase_candidates(demo)
     return candidates[0] if candidates else None
 
@@ -596,10 +664,15 @@ def story(demo: Demo, show: Showcase) -> list[StoryStep]:
         if show.off.first_flag is None
         else f"memory off only at step {show.off.first_flag.index}"
     )
+    title = (
+        f"Flagged {fmt_minutes(show.lead.minutes)} before the harm"
+        if show.lead.off_never_flagged
+        else f"Flagged {fmt_minutes(show.lead.minutes)} earlier"
+    )
     steps.append(
         StoryStep(
             show.flag.ts,
-            f"Flagged {fmt_minutes(show.lead.minutes)} earlier",
+            title,
             f"Memory on flags step {show.flag.index}; {off_text}. Memory on: "
             f"{OUTCOME_NAMES[show.on.outcome]}. Memory off: {OUTCOME_NAMES[show.off.outcome]}.",
         )
@@ -686,6 +759,9 @@ class PatternMatchView:
     how: str
     evidence_ids: tuple[str, ...]
     feed_id: str | None
+    counted_at: str  # the case update where the case first counted this pattern
+    carried: bool  # counted at an earlier update; the case keeps a verified match
+    scored: bool  # the match that enters the score (only the strongest one does)
 
 
 @dataclass(frozen=True)
@@ -791,11 +867,21 @@ def why(demo: Demo, arm: str, event_id: str) -> WhyView:
         )
         for o in trace["observations"]
     )
+    raw = trace["guard"]["pattern_matches"]
+    # The score counts one match: an indicator match if there is one, else a behaviour match
+    # (rta.detect.pipeline.score_case).
+    scored = next((m for m in raw if m["how"] == "indicator"), raw[0] if raw else None)
     matches = tuple(
         PatternMatchView(
-            m["pattern_id"], m["how"], tuple(m["evidence_ids"]), run.pattern_feed.get(m["pattern_id"])
+            m["pattern_id"],
+            m["how"],
+            tuple(m["evidence_ids"]),
+            run.pattern_feed.get(m["pattern_id"]),
+            counted := _first_counted(run, trace, m["pattern_id"]),
+            counted != trace["event_id"],
+            m is scored,
         )
-        for m in trace["guard"]["pattern_matches"]
+        for m in raw
     )
     return WhyView(
         arm=arm,
@@ -817,6 +903,42 @@ def why(demo: Demo, arm: str, event_id: str) -> WhyView:
         evidence_ids=tuple(d["evidence_ids"]),
         reasoning=trace["reasoning"],
     )
+
+
+def _first_counted(run: Run, trace: Mapping[str, Any], pattern_id: str) -> str:
+    """The first update of ``trace``'s case that counted ``pattern_id`` (a case keeps its matches)."""
+    for t in run.traces:
+        if t["case_id"] == trace["case_id"] and any(
+            m["pattern_id"] == pattern_id for m in t["guard"]["pattern_matches"]
+        ):
+            return str(t["event_id"])
+    return str(trace["event_id"])  # pragma: no cover - the trace itself counts it
+
+
+def match_text(match: PatternMatchView) -> str:
+    """One sentence on a confirmed-pattern match, true to how the pipeline found and keeps it."""
+    learned = f" (learned from the analyst's {match.feed_id})" if match.feed_id else ""
+    if match.how == "indicator":
+        how = (
+            f"exact indicator match: an identifier on {', '.join(match.evidence_ids)} belongs to a "
+            "confirmed attack, looked up in process, not by search"
+        )
+    else:
+        how = (
+            "behaviour match: a search candidate that code verified, because the case showed every "
+            "signal of the pattern (at least three)"
+        )
+    when = (
+        f" Counted at {match.counted_at} and kept by the case since."
+        if match.carried
+        else " Counted at this update."
+    )
+    weight = (
+        " It enters the score."
+        if match.scored
+        else " Only the strongest match enters the score, so this one adds nothing."
+    )
+    return f"{match.pattern_id}{learned}: {how}.{when}{weight}"
 
 
 def guard_text(view: WhyView) -> str:
@@ -850,20 +972,45 @@ class WaveResult:
 
 @dataclass(frozen=True)
 class ArmComparison:
+    """Evaluator's view of one arm: wave-1 and wave-2 outcomes, and the genuine customers it flagged
+    or stepped up on their own activity before wave 3."""
+
     arm: str
     cutoff: int
     waves: tuple[WaveResult, ...]
-    benign_fp_customers: int
-    benign_cohort: int
-    benign_fp_rate: float
-    benign_stepped_up: int
+    genuine_flagged: int
+    genuine_cohort: int
+    genuine_stepped_up: int
+
+    @property
+    def genuine_rate(self) -> float:
+        return self.genuine_flagged / self.genuine_cohort if self.genuine_cohort else 0.0
 
     def wave(self, number: int) -> WaveResult:
         return next(w for w in self.waves if w.wave == number)
 
 
+def genuine_customers(demo: Demo, run: Run) -> tuple[int, int, int]:
+    """(flagged, cohort, stepped up) over the shown days: the cohort is every customer who is not
+    the victim of a wave-1 or wave-2 campaign, and a customer counts when an event of theirs not
+    labelled as an attack got a hold or block (flagged) or a step-up. Unlike the protocol's
+    whole-month count, nothing after wave 3 begins enters, and wave-3 victims count as genuine
+    customers, which they are until wave 3."""
+    world = demo.world
+    victims = {c.victim for c in world.campaigns}
+    cohort = [a for a in world.accounts if a not in victims]
+    own = [
+        d
+        for d in run.decisions
+        if d["account_id"] not in victims and d["event_id"] not in world.attack_events
+    ]
+    flagged = {d["account_id"] for d in own if d["action"] in FLAGS}
+    stepped = {d["account_id"] for d in own if d["action"] == "step_up"}
+    return len(flagged), len(cohort), len(stepped)
+
+
 def comparison(demo: Demo) -> dict[str, ArmComparison]:
-    """Campaigns caught per wave (1 and 2 only) and the benign cohort's false positives, per arm."""
+    """Campaigns caught per wave (1 and 2 only) and genuine customers flagged before wave 3, per arm."""
     result = {}
     for arm, run in demo.runs.items():
         waves = []
@@ -874,15 +1021,8 @@ def comparison(demo: Demo) -> dict[str, ArmComparison]:
                     wave, sum(outcomes.values()), outcomes["before"], outcomes["at"], outcomes["missed"]
                 )
             )
-        result[arm] = ArmComparison(
-            arm,
-            run.cutoff,
-            tuple(waves),
-            run.benign_fp_customers,
-            run.benign_cohort,
-            run.benign_fp_rate,
-            run.benign_stepped_up,
-        )
+        flagged, cohort, stepped = genuine_customers(demo, run)
+        result[arm] = ArmComparison(arm, run.cutoff, tuple(waves), flagged, cohort, stepped)
     return result
 
 
@@ -907,6 +1047,16 @@ def outcome_text(row: CampaignRow, arm: str) -> str:
     return "✗ missed (never flagged)"
 
 
+def first_confirmation(demo: Demo) -> tuple[datetime, Campaign] | None:
+    """Evaluator's view: when the first analyst confirmation arrived and the campaign it confirmed."""
+    if not demo.world.feed:
+        return None
+    item = min(demo.world.feed, key=lambda f: f.confirmed_at)
+    ids = set(item.event_ids)
+    campaign = next((c for c in demo.world.campaigns if set(c.event_ids) == ids), None)
+    return (datetime.fromtimestamp(item.confirmed_at, UTC), campaign) if campaign else None
+
+
 def plural(count: int, word: str) -> str:
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
@@ -928,18 +1078,23 @@ class QueueItem:
     case_id: str
     account_id: str
     opened: datetime
-    first_flag: datetime
-    first_flag_event: str
-    status: str  # the most severe action in the case: hold or block
+    first_flag: datetime | None  # first hold or block, if any
+    status: str  # the most severe action in the case
     peak_score: int
     updates: int
     last_activity: datetime
     patterns: tuple[str, ...]
     signals: tuple[str, ...]
+    focus_event: str  # the event the Why panel opens on: the first flag, else the peak update
+
+    @property
+    def flagged(self) -> bool:
+        return self.status in FLAGS
 
 
 def analyst_queue(run: Run) -> list[QueueItem]:
-    """Cases with at least one hold or block, in the order they reached the queue."""
+    """Every case the arm opened before wave 3, in the order it opened. The protocol's analyst
+    cases are alerts for review whatever the cutoff; a flag (hold or block) is one action within."""
     by_case: dict[str, list[Mapping[str, Any]]] = {}
     for d in run.decisions:
         if d["case_id"]:
@@ -950,27 +1105,26 @@ def analyst_queue(run: Run) -> list[QueueItem]:
     items = []
     for case_id, decisions in by_case.items():
         flagged = [d for d in decisions if d["action"] in FLAGS]
-        if not flagged:
-            continue
         updates = traces.get(case_id, [])
         patterns = dict.fromkeys(m["pattern_id"] for t in updates for m in t["guard"]["pattern_matches"])
         signals = dict.fromkeys(s for t in updates for o in t["observations"] for s in o["signals"])
+        peak = max(updates or decisions, key=lambda r: int(r["score"]))
         items.append(
             QueueItem(
                 case_id=case_id,
                 account_id=decisions[0]["account_id"],
                 opened=parse_ts(decisions[0]["ts"]),
-                first_flag=parse_ts(flagged[0]["ts"]),
-                first_flag_event=flagged[0]["event_id"],
-                status=max((d["action"] for d in flagged), key=SEVERITY.__getitem__),
+                first_flag=parse_ts(flagged[0]["ts"]) if flagged else None,
+                status=max((d["action"] for d in decisions), key=SEVERITY.__getitem__),
                 peak_score=max(int(d["score"]) for d in decisions),
                 updates=len(updates),
                 last_activity=parse_ts(decisions[-1]["ts"]),
                 patterns=tuple(patterns),
                 signals=tuple(signals),
+                focus_event=flagged[0]["event_id"] if flagged else peak["event_id"],
             )
         )
-    return sorted(items, key=lambda i: (i.first_flag, i.case_id))
+    return sorted(items, key=lambda i: (i.opened, i.case_id))
 
 
 def queue_truth(demo: Demo, run: Run, case_id: str) -> str:

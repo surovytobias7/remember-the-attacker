@@ -43,11 +43,39 @@ def _seed(text: str) -> int:
     return value
 
 
+# Loopback only: the demo is for this machine, and a set address also keeps Streamlit from looking
+# up the machine's external IP address online when it runs headless.
+ADDRESS = "127.0.0.1"
+# Streamlit reads secrets files (~/.streamlit/secrets.toml, ./.streamlit/secrets.toml) at start-up
+# and copies their top-level values into the environment. The demo needs none, so it points the
+# search at a file in its own output directory that it never writes.
+NO_SECRETS = "streamlit-secrets-unused.toml"
+
+
+def streamlit_command(runs: Path, seed: int, *, port: int, headless: bool) -> list[str]:
+    """The command that starts the app: our own interpreter, no shell, no usage statistics, no
+    secrets files, loopback only."""
+    import sys
+
+    runs = runs.resolve()
+    return [
+        sys.executable, "-m", "streamlit", "run", str(APP),
+        "--server.address", ADDRESS,
+        "--server.port", str(port),
+        "--server.headless", "true" if headless else "false",
+        "--browser.serverAddress", ADDRESS,
+        # Streamlit sends usage statistics unless told not to; the demo sends nothing anywhere.
+        "--browser.gatherUsageStats", "false",
+        "--secrets.files", str(runs / NO_SECRETS),
+        "--theme.base", "light",
+        "--", "--runs", str(runs), "--seed", str(seed),
+    ]  # fmt: skip
+
+
 def _demo(args: argparse.Namespace) -> int:
     import asyncio
     import importlib.util
     import subprocess
-    import sys
 
     from rta.ui.data import DEFAULT_SEED, DemoDataError, load_demo
     from rta.ui.runs import prepare
@@ -70,15 +98,7 @@ def _demo(args: argparse.Namespace) -> int:
     if importlib.util.find_spec("streamlit") is None:
         print("The UI needs the ui extra: uv run --extra ui rta demo")
         return 2
-    command = [
-        sys.executable, "-m", "streamlit", "run", str(APP),
-        "--server.port", str(args.port),
-        "--server.headless", "true" if args.no_browser else "false",
-        # Streamlit sends usage statistics unless told not to; the demo sends nothing anywhere.
-        "--browser.gatherUsageStats", "false",
-        "--theme.base", "light",
-        "--", "--runs", str(args.runs.resolve()), "--seed", str(seed),
-    ]  # fmt: skip
+    command = streamlit_command(args.runs, seed, port=args.port, headless=args.no_browser)
     try:
         return subprocess.call(command)  # noqa: S603 - our own interpreter and app, no shell
     except KeyboardInterrupt:
