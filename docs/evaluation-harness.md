@@ -10,15 +10,20 @@ uv run rta eval                          # arms B0, A, B, C in the rules shape o
 uv run rta eval --seeds 100-104          # fewer worlds
 uv run rta eval --arms B0,C              # some arms (the tests that need others enter with p = 1)
 uv run rta eval --agents arm             # each arm's own agents: A-D call Claude Opus (slow)
+uv run rta eval --agents arm --no-fallback --parallel 4   # as the protocol runs them (docs/model-mode.md)
 ```
 
 Output goes to `data/generated/eval/` (ignored by git): `eval.json` with every number, and
 `eval.md` with the tables printed to the console. Both are published as one generation: if
 replacing either fails (a file open in another program, say), the previous pair is put back, so
-the two never describe different runs. Nothing else is written. The replays run in
-memory (`rta.detect.run.replay_world`), so even a run that is stopped halfway leaves no file: a
-replay's decisions and unfiltered counts, next to the world's labels, would let a withheld wave's
-results be worked out (see "Wave 3 is withheld before the freeze"). Code is in [`rta/eval/`](../rta/eval/).
+the two never describe different runs. Nothing else is written, except that model agents
+(`--agents arm`) keep their validated answers in the answer cache under
+`data/generated/model-cache`, so a stopped run resumes ([`docs/model-mode.md`](model-mode.md)).
+The replays run in memory (`rta.detect.run.replay_world`), so even a run that is stopped halfway
+leaves no decision or score on disk: a replay's decisions and unfiltered counts, next to the
+world's labels, would let a withheld wave's results be worked out (see "Wave 3 is withheld before
+the freeze"). The cache holds only what the model saw (safe event fields) and what it answered per
+agent, never a decision, score, label or campaign. Code is in [`rta/eval/`](../rta/eval/).
 
 ## Arms
 
@@ -39,13 +44,22 @@ B also equals A, because recalled raw signals change no score yet
 ([`docs/detection.md`](detection.md), "Shared memory"). Nothing in the rules shape describes the
 arms as the protocol defines them; the report says so in its header.
 
-**Model calls that fail.** A model call that fails or returns an invalid answer falls back to
+**Model calls that fail.** With `--agents arm`, model calls go through the pinned, isolated CLI
+of [`docs/model-mode.md`](model-mode.md): the pin is checked before every replay, a failed or
+invalid answer is retried after 10, 60 and 300 seconds, and a usage-limit stop pauses the replay
+until the window resets, then retries the same call. A call whose retries ran out falls back to
 the rules observation (`rules-fallback` in the trace). The protocol counts any such fallback as
 an infrastructure failure, so the harness counts them in every tuning and evaluation replay of an
 arm. The arms table shows the count for every arm. An arm with any fallback is named in a warning
 under the report's header, its descriptive rows are marked "(fallbacks)", and every test that uses
-it enters the family with p = 1 (for the primary test: unavailable). Retries come with the live
-machinery.
+it enters the family with p = 1 (for the primary test: unavailable). With `--no-fallback`, the
+first such call ends the whole command instead (exit code 3). Answered calls are cached under
+`data/generated/model-cache`, so the same command started again resumes where it stopped.
+`eval.json` gets every model run's record under `model_calls`: its pin, calls, retries, pauses,
+fallbacks and calls per minute. The cache holds model inputs and answers, never a decision, score
+or label. `--parallel N` (default 4) asks each replay's inputs N at a time; decisions stay
+those of a sequential run. `rta eval --agents arm` has not been run live: on the 20 development
+worlds, arms A, B and C need 17,714 calls on top of their fits, about 10 hours at 4 at a time.
 
 ## What it computes
 
@@ -85,7 +99,8 @@ machinery.
    events.
 
 Two parts of the protocol are not covered yet: the live-Meko machinery (allocations, probes,
-retries and usage-limit pauses) and the poisoning arms.
+and Meko's retries) and the poisoning arms. Retries and usage-limit pauses of model calls are in
+place ([`docs/model-mode.md`](model-mode.md)).
 
 ## Wave 3 is withheld before the freeze
 
@@ -95,7 +110,8 @@ description: `WorldRun` keeps only the campaigns of the shown waves, so a wave-3
 scored, and the τ fit scores no campaign at all. Wave-3 campaigns are also left out of the summed
 descriptive results (false positives per campaign caught and avoidable transfers). Analyst load
 uses the labels to find wave-3 events only to leave out every case that touches one, from the
-count and from every share. The replays write nothing. The tests follow the same rule: they
+count and from every share. The replays write no decision or score (model agents cache only their
+answers). The tests follow the same rule: they
 compute all-wave outcomes only on synthetic scores, never on an arm's replay, and compare the
 harness with the shared scoring on a copy of the run without the withheld campaigns, their
 events and decisions (`shown_run`). The runs that `run_eval` hands to tests (`keep`) are cut down

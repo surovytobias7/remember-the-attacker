@@ -5,9 +5,12 @@ modes share the interface:
 
 - **rules**: risk from the channel's signal weights; no model, no cost, deterministic.
 - **model**: Claude Opus through the local Claude Code CLI (``claude -p --json-schema``), on the
-  developer's subscription with no API key. The answer is validated; an invalid answer or a failed
-  call falls back to the rules observation and is marked ``rules-fallback``, so a run can tell
-  (the evaluation protocol counts a fallback as an infrastructure failure in reported runs).
+  developer's subscription with no API key, in the pinned isolated configuration of
+  ``rta.detect.claude_cli``. ``rta.detect.model_client`` adds the retry schedule, usage-limit
+  pauses, the answer cache and parallel prefetching. The answer is validated; a call whose retries
+  ran out falls back to the rules observation and is marked ``rules-fallback``, so a run can tell
+  (the evaluation protocol counts a fallback as an infrastructure failure), or, with the client's
+  ``strict`` option, fails the run.
 
 The model never sees identifiers beyond event ids, and never sees support transcripts: they are
 untrusted text written by whoever called.
@@ -17,18 +20,18 @@ from __future__ import annotations
 
 import asyncio
 import json
-import subprocess
-import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from rta.detect.features import PHRASES, WEIGHTS, Signal, risk_of_weight
 
+if TYPE_CHECKING:
+    from rta.detect.model_client import ModelClient
+
 MODEL = "claude-opus-5-5"  # the full id, never an alias (evaluation protocol, "Model calls")
-CLI_TIMEOUT_SECONDS = 300
 # Event fields an agent may see: no identifiers (account, session, device, IP, payee, caller
 # numbers) and no free text.
 _ENVELOPE = ("ts", "channel", "event_type", "asn_type", "geo_country", "ua_family", "os")
@@ -130,34 +133,30 @@ SYSTEM = (
 )
 
 
+# A bare runner (tests): one call, no retries, no cache. The CLI goes through ``ModelClient``.
 Runner = Callable[[str, str, Mapping[str, Any]], Mapping[str, Any]]
 
 
-def claude_cli(system: str, prompt: str, schema: Mapping[str, Any]) -> dict[str, Any]:
-    """One ``claude -p`` call with a JSON schema, no tools and no MCP servers, from an empty
-    temporary directory (so no CLAUDE.md or AGENTS.md is loaded). Never raises; a failure is
-    ``{"error": <category>}``. Not an isolated ``CLAUDE_CONFIG_DIR`` yet (see docs/detection.md)."""
-    cmd = [
-        "claude", "-p", "--model", MODEL, "--tools", "", "--strict-mcp-config",
-        "--system-prompt", system, "--no-session-persistence",
-        "--json-schema", json.dumps(schema), "--output-format", "json",
-    ]  # fmt: skip
-    with tempfile.TemporaryDirectory(prefix="rta-agent-") as workdir:
-        try:
-            proc = subprocess.run(  # noqa: S603 - fixed argv, no shell
-                cmd, input=prompt.encode(), capture_output=True, cwd=workdir, timeout=CLI_TIMEOUT_SECONDS
-            )
-        except subprocess.TimeoutExpired:
-            return {"error": "timeout"}
-        except OSError:
-            return {"error": "cli_not_started"}
-    if proc.returncode != 0:
-        return {"error": f"exit_{proc.returncode}"}
-    try:
-        envelope = json.loads(proc.stdout.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return {"error": "bad_json"}
-    return parse_envelope(envelope)
+def system_prompt(channel: str) -> str:
+    """The frozen system prompt of one channel agent (its hash is pinned, ``rta.detect.model_pin``)."""
+    return SYSTEM.format(channel=channel)
+
+
+def case_prompt(view: CaseView) -> str:
+    """The exact case input of one agent call: safe fields only (``safe_facts``)."""
+    return json.dumps(
+        {
+            "case_id": view.case_id,
+            "channel": view.channel,
+            "signals": [{"name": s.name, "event_id": s.event_id} for s in view.signals],
+            "events": view.facts,
+            "verified_patterns": [
+                {"pattern_id": p.pattern_id, "matched_by": p.how, "evidence_ids": list(p.evidence_ids)}
+                for p in view.patterns
+            ],
+        },
+        sort_keys=True,
+    )
 
 
 def parse_envelope(envelope: Any) -> dict[str, Any]:
@@ -175,29 +174,28 @@ def parse_envelope(envelope: Any) -> dict[str, Any]:
 @dataclass
 class ModelAgent:
     channel: str
-    runner: Runner = claude_cli
-    calls: int = 0
+    runner: Runner | ModelClient
+    scope: str = "default"  # the run whose answers the client caches (``rta.detect.model_client``)
+    calls: int = 0  # case views asked (the client counts CLI calls and cache hits)
     fallbacks: int = 0
 
     async def observe(self, view: CaseView) -> Observation:
         if not view.signals:
             return rules_observation(view)  # nothing to explain: no call
-        prompt = json.dumps(
-            {
-                "case_id": view.case_id,
-                "channel": view.channel,
-                "signals": [{"name": s.name, "event_id": s.event_id} for s in view.signals],
-                "events": view.facts,
-                "verified_patterns": [
-                    {"pattern_id": p.pattern_id, "matched_by": p.how, "evidence_ids": list(p.evidence_ids)}
-                    for p in view.patterns
-                ],
-            },
-            sort_keys=True,
-        )
-        self.calls += 1
-        reply = await asyncio.to_thread(self.runner, SYSTEM.format(channel=self.channel), prompt, SCHEMA)
-        observation = self._checked(view, reply)
+        prompt = case_prompt(view)
+        system = system_prompt(self.channel)
+        if callable(self.runner):
+            self.calls += 1
+            reply = await asyncio.to_thread(self.runner, system, prompt, SCHEMA)
+            observation = self._checked(view, reply)
+        else:
+            answer = await self.runner.ask(
+                self.scope, self.channel, system, prompt, SCHEMA, lambda reply: self._checked(view, reply)
+            )
+            if answer.status == "collected":  # the prefetch pass: no call yet, nothing counted
+                return rules_observation(view)
+            self.calls += 1
+            observation = answer.observation
         if observation is None:
             self.fallbacks += 1
             return rules_observation(view).model_copy(update={"source": "rules-fallback"})
@@ -225,9 +223,37 @@ class ModelAgent:
         return observation
 
 
-def make_agents(mode: Literal["rules", "model"], runner: Runner | None = None) -> dict[str, ChannelAgent]:
+def make_agents(
+    mode: Literal["rules", "model"], runner: Runner | ModelClient | None = None, *, run_id: str | None = None
+) -> dict[str, ChannelAgent]:
+    """The four channel agents. In model mode, ``runner`` is a ``ModelClient`` (the default builds one
+    from the settings) or a bare runner for tests; a client restores its isolated configuration
+    and checks the pin for the run ``run_id`` before any call."""
     from rta.detect.features import CHANNELS
 
     if mode == "rules":
         return {c: RulesAgent(c) for c in CHANNELS}
-    return {c: ModelAgent(c, runner or claude_cli) for c in CHANNELS}
+    scope = run_id or "default"
+    if runner is None:
+        from rta.detect.model_client import ModelClient
+
+        runner = ModelClient.from_settings()
+    if not callable(runner):
+        runner.begin_run(scope)
+    return {c: ModelAgent(c, runner, scope) for c in CHANNELS}
+
+
+def model_stats(agents: Mapping[str, ChannelAgent]) -> dict[str, Any] | None:
+    """A model run's record for its summary: views asked and fallbacks, and with a client the pin,
+    CLI calls, retries, pauses, cache hits, tokens and throughput."""
+    model_agents = [a for a in agents.values() if isinstance(a, ModelAgent)]
+    if not model_agents:
+        return None
+    stats: dict[str, Any] = {
+        "views_asked": sum(a.calls for a in model_agents),
+        "fallbacks": sum(a.fallbacks for a in model_agents),
+    }
+    runner = model_agents[0].runner
+    if not callable(runner):
+        stats.update(runner.record(model_agents[0].scope))
+    return stats

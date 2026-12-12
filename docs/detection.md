@@ -9,7 +9,7 @@ measured.
 uv run rta run --seed 0 --memory off        # arm A's shape: no memory, no Meko call
 uv run rta run --seed 0 --memory signals    # arm B's shape: shared channel signals
 uv run rta run --seed 0 --memory patterns   # arm C's shape: signals plus confirmed patterns (default)
-uv run rta run --seed 0 --agents model      # channel agents through the local Claude Code CLI
+uv run rta run --seed 0 --agents model      # channel agents through the local Claude Code CLI (docs/model-mode.md)
 uv run rta run --memory off --fit           # both tuning worlds, then the pooled 5% cutoff
 uv run rta pilot                            # arms off and patterns on development worlds 100-119
 uv run rta run --seed 0 --poisoning naive   # poisoning arm D-naive (governed = arm D), docs/poisoning.md
@@ -29,7 +29,8 @@ Code is in [`rta/detect/`](../rta/detect/).
 1. **Replay.** The world is generated, and the detector gets its accounts and events, exactly as
    they would be read back from `accounts.jsonl` and `events.jsonl`, and replays the events
    through the existing replayer and bus (`rta/replay.py`), in timestamp and event-id order.
-   `replay_world` does this in memory and writes nothing (the evaluation harness uses it);
+   `replay_world` does this in memory and writes no output (the evaluation harness uses it;
+   model agents cache only their answers, [`docs/model-mode.md`](model-mode.md));
    `run_world` then writes the world, the decisions, the traces and a scored summary.
 2. **Analyst feed** (`feed.py`). At each confirmed wave-1 campaign's `confirmed_at`, the arm gets
    that campaign's event ids, as the protocol's "What each arm sees" defines. Only an opaque feed id,
@@ -54,13 +55,20 @@ Code is in [`rta/detect/`](../rta/detect/).
      gives 90; the risk never reaches 100. Exact fractions, so every platform gives the same
      integers.
    - *model* mode: Claude Opus (`claude-opus-5-5`, full id) through `claude -p --json-schema`,
-     with `--tools ""`, `--strict-mcp-config`, no session persistence, from an empty temporary
-     directory. The answer is validated (schema, evidence ids that exist in the case, known
-     signal names, the answering model is the pinned one; the CLI's small extra Haiku call is
-     ignored by taking the model with most output tokens). A failed or invalid answer falls back
-     to the rules observation and is marked `rules-fallback` in the trace. An agent with no signal
-     in its channel makes no call. The model sees safe event fields only: no account, session,
-     device, IP, payee or caller identifiers and no support transcript.
+     in a pinned, isolated configuration ([`docs/model-mode.md`](model-mode.md)): a configuration
+     directory restored before every run, safe mode, no tools or MCP servers, a cut-down
+     environment, a new neutral working directory, and a pin file (`rta/detect/model_pin.json`)
+     of the model, CLI version, flags, settings and prompt hashes, checked at the start of every
+     run and against every call's init message. The answer is validated (schema, evidence ids
+     that exist in the case, known signal names, the answering model is the pinned one; the
+     CLI's small extra Haiku call is ignored by taking the model with most output tokens). A
+     failed or invalid answer is retried after 10, 60 and 300 seconds, and a usage-limit stop
+     pauses until the window resets. A call whose retries ran out falls back to the rules
+     observation, marked `rules-fallback` in the trace, or with `--no-fallback` fails the run.
+     The same input in the same run is asked once, answers are cached so a stopped run resumes,
+     and `--parallel` asks a run's inputs concurrently without changing a decision. An agent with
+     no signal in its channel makes no call. The model sees safe event fields only: no account,
+     session, device, IP, payee or caller identifiers and no support transcript.
 5. **Shared memory** (`memory.py`), through the Meko gateway only. Off: nothing. Signals: every
    case update whose event raised a signal writes one signal for that channel (behaviour text,
    case id, channel, event id, signal names; key `case:channel:event`), and recalls similar
@@ -179,7 +187,10 @@ Off against patterns, both at the fitted cutoff 72:
 ## What this slice does not do yet
 
 - **A cutoff for the model agents.** The model's risk is its own 0-100 judgement; the cutoff of
-  72 fits the rules agents only, and model mode needs its own fit (and its own runs).
+  72 fits the rules agents only. `rta run --fit --agents model --no-fallback` fits it per memory
+  mode and is tested end to end on a fake CLI, but has not been run live: it costs 608 to 637
+  calls per memory mode, about 21 minutes at `--parallel 4` ([`docs/model-mode.md`](model-mode.md),
+  "Cost of a model fit").
 - **Live Meko.** FakeMeko only; no per-run quota cap, probe searches, settle time or retry
   schedule from the protocol.
 - **Model mode for real.** It has run once against the CLI: seed 0, patterns mode, on 12 Dec
@@ -191,13 +202,16 @@ Off against patterns, both at the fitted cutoff 72:
   came from `claude-opus-5-5` and 8 fell back to the rules (1.5%). The model's risks sit on
   another scale: at the rules' cutoff 72 it flags 22 of 134 benign customers (16.4%), and the
   smallest cutoff within 5% on this world alone is 92, where it catches 5 of 6 wave-2 campaigns
-  early with 6 false positives. Model mode needs its own pooled fit on both tuning worlds. There
-  is still no isolated `CLAUDE_CONFIG_DIR`, no CLI version or prompt hash check, no usage-limit
-  pause, and a fallback does not fail the run.
+  early with 6 false positives. Model mode needs its own pooled fit on both tuning worlds. That
+  run predates the pinned configuration: it ran without an isolated `CLAUDE_CONFIG_DIR`, a pin
+  check, retries or usage-limit pauses, at the calling session's effort, and asked all 522 case
+  views (280 to 303 distinct inputs depending on the memory mode). Since then, model mode runs as
+  [`docs/model-mode.md`](model-mode.md) describes, verified by tests on a fake CLI and one live
+  smoke run of 20 calls; no world has been run in it yet.
 - **The memory tools of the protocol.** The model gets no memory tools; recall is done by code
   and passed in as verified patterns.
 - **The evaluation harness.** The pooled τ fit (`--fit`) has been run with rules agents only
-  (`--agents model` is accepted but untried), and the pilot runs rules agents on FakeMeko only; no
+  (`--agents model` is tested on a fake CLI, not run live), and the pilot runs rules agents on FakeMeko only; no
   arm B0, no H2-H5, no live runs, no frozen tuning. Arms D and D-naive and a pilot of H6 are in
   [`docs/poisoning.md`](poisoning.md).
 - **Signals mode influence.** Recalled signals never change a score; arm B's use of them is open.

@@ -1,0 +1,550 @@
+"""Model mode as the protocol defines it: the pin, the isolated CLI, retries, usage-limit pauses, the
+answer cache, parallel prefetching and the model fit.
+
+No test calls the Claude CLI: the isolated CLI runs a stub program (tests/stub_claude.py), and the
+model client gets a fake CLI with scripted replies and a fake clock.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import random
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from rta.cli import main
+from rta.detect import model_pin
+from rta.detect.agents import MODEL, SCHEMA, CaseView, ModelAgent, system_prompt
+from rta.detect.answer_cache import AnswerCache
+from rta.detect.claude_cli import (
+    EXPECTED_INIT,
+    ClaudeCliSettings,
+    CliReply,
+    IsolatedCli,
+    IsolationError,
+    ModelRunFailed,
+    PinMismatch,
+    cut_down_env,
+    parse_stream,
+)
+from rta.detect.features import Signal
+from rta.detect.model_client import ModelClient
+from rta.detect.model_runs import fit_model, plan_runs, run_world_model
+from rta.detect.run import replay_world
+from rta.eval import run_eval
+
+PIN = model_pin.load()
+VERSION = PIN["cli_version"]
+STUB = Path(__file__).with_name("stub_claude.py")
+
+
+# ----- helpers ------------------------------------------------------------------------------------
+
+
+def init_message(**changes):
+    return {"type": "system", "subtype": "init", "cwd": "x", "session_id": "s", **EXPECTED_INIT,
+            "claude_code_version": VERSION, "agents": ["claude"],
+            "plugins": [{"name": "cc-plugin-privacy", "path": "builtin"}], **changes}  # fmt: skip
+
+
+def result_message(answer, *, model=MODEL, **changes):
+    usage = {model: {"inputTokens": 3, "outputTokens": 200}, "claude-haiku-5-5": {"outputTokens": 4}}
+    return {"type": "result", "subtype": "success", "is_error": False, "stop_reason": "tool_use",
+            "structured_output": answer, "modelUsage": usage, **changes}  # fmt: skip
+
+
+def stream(*messages) -> str:
+    return "\n".join(json.dumps(m) for m in messages) + "\n"
+
+
+def answer_for(prompt: str, *, salt: str = "") -> dict:
+    """A deterministic valid answer for a case input: its signals and events, a risk from its hash."""
+    case = json.loads(prompt)
+    risk = int(hashlib.sha256((salt + prompt).encode()).hexdigest()[:6], 16) % 101
+    return {
+        "risk": risk,
+        "signals": sorted({s["name"] for s in case["signals"]}),
+        "evidence_ids": sorted({s["event_id"] for s in case["signals"]}),
+        "rationale": "fake",
+    }
+
+
+class FakeTime:
+    def __init__(self) -> None:
+        self.now = 1_800_000_000.0
+        self.sleeps: list[float] = []
+
+    def clock(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+class FakeCli:
+    """Scripted replies (a list consumed in order, then ``default``), or answers from ``answer_for``."""
+
+    login = "copy"
+
+    def __init__(self, replies=(), *, version=VERSION, default=None, jitter=False) -> None:
+        self.replies = list(replies)
+        self.version_reported = version
+        self.default = default
+        self.jitter = jitter
+        self.calls: list[str] = []
+        self.restores = 0
+        self.login_waits: list[float] = []
+
+    def restore(self):
+        self.restores += 1
+
+    def version(self) -> str:
+        return self.version_reported
+
+    def login_wait(self, now: float) -> float:
+        return self.login_waits.pop(0) if self.login_waits else 0.0
+
+    def after_call(self) -> None:
+        pass
+
+    def call(self, system, prompt, schema) -> CliReply:
+        self.calls.append(prompt)
+        if self.jitter:
+            time.sleep(random.random() / 200)  # threads finish in a scrambled order
+        if self.replies:
+            reply = self.replies.pop(0)
+            return reply(prompt) if callable(reply) else reply
+        if self.default is not None:
+            return self.default
+        return CliReply("ok", answer=answer_for(prompt, salt=str(len(self.calls))), model=MODEL, seconds=1.0)
+
+
+def ok(answer=None):
+    return lambda prompt: CliReply("ok", answer=answer or answer_for(prompt), model=MODEL, seconds=1.0)
+
+
+def client(cli, tmp_path=None, **kwargs) -> tuple[ModelClient, FakeTime]:
+    fake = FakeTime()
+    cache = AnswerCache(tmp_path / "cache") if tmp_path is not None else None
+    made = ModelClient(cli, cache=cache, sleep=fake.sleep, clock=fake.clock, notify=lambda m: None, **kwargs)
+    return made, fake
+
+
+def view() -> CaseView:
+    signals = (Signal("new_device", "login", "ev-00001", 0),)
+    return CaseView("case-0001", "login", signals, {"ev-00001": {"channel": "login", "payload": {}}})
+
+
+def observe(made: ModelClient, scope: str = "run-1", v: CaseView | None = None):
+    made.begin_run(scope)
+    agent = ModelAgent("login", made, scope)
+    return agent, asyncio.run(agent.observe(v or view()))
+
+
+# ----- the pin ------------------------------------------------------------------------------------
+
+
+def test_committed_pin_matches_the_code():
+    # A prompt, schema, flag or setting changed without `rta model pin` fails here, in CI.
+    assert model_pin.mismatches(PIN, VERSION) == []
+    assert PIN["model"] == MODEL == "claude-opus-5-5"
+    assert set(PIN["config_sha256"]) == {"login", "device", "transaction", "support"}
+    assert len(set(PIN["config_sha256"].values())) == 4  # one per agent
+
+
+def test_a_changed_prompt_or_cli_version_refuses_the_run(monkeypatch):
+    made, _ = client(FakeCli(version="9.9.9"))
+    with pytest.raises(PinMismatch, match="cli_version"):
+        made.begin_run("run-1")
+    pin = json.loads(json.dumps(PIN))
+    pin["system_prompt_sha256"]["login"] = "0" * 64
+    made, _ = client(FakeCli(), pin=pin)
+    with pytest.raises(PinMismatch, match="system_prompt_sha256"):
+        made.begin_run("run-1")
+    made, _ = client(FakeCli())
+    made.begin_run("run-1")
+    monkeypatch.setattr("rta.detect.agents.SYSTEM", "Another prompt for {channel}.")
+    with pytest.raises(PinMismatch, match="system prompt"):  # changed after the run started
+        asyncio.run(ModelAgent("login", made, "run-1").observe(view()))
+    with pytest.raises(PinMismatch, match="system_prompt_sha256"):  # changed before it started
+        client(FakeCli())[0].begin_run("run-2")
+
+
+# ----- the stream ---------------------------------------------------------------------------------
+
+
+GOOD = {"risk": 30, "signals": ["new_device"], "evidence_ids": ["ev-00001"], "rationale": "r"}
+
+
+def test_parse_stream_reads_the_answer_and_the_answering_model():
+    reply = parse_stream(stream(init_message(), result_message(GOOD)), VERSION)
+    assert (reply.kind, reply.answer, reply.model) == ("ok", GOOD, MODEL)
+    assert reply.usage[MODEL]["outputTokens"] == 200
+    assert reply.init["tools"] == ["StructuredOutput"]
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({"mcp_servers": [{"name": "x"}]}, "mcp_servers"),
+        ({"tools": ["StructuredOutput", "Bash"]}, "tools"),
+        ({"apiKeySource": "ANTHROPIC_API_KEY"}, "apiKeySource"),
+        ({"skills": ["x"]}, "skills"),
+        ({"claude_code_version": "0.0.1"}, "claude_code_version"),
+        ({"plugins": [{"name": "mine", "path": "/home/me/plugin"}]}, "plugins"),
+    ],
+)
+def test_parse_stream_refuses_a_call_outside_the_pin(change, problem):
+    reply = parse_stream(stream(init_message(**change), result_message(GOOD)), VERSION)
+    assert reply.kind == "mismatch"
+    assert problem in reply.detail
+
+
+def test_parse_stream_classifies_failures():
+    limit = {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": 1797102000}}
+    assert parse_stream(stream(init_message(), limit), VERSION).resets_at == 1797102000
+    old_style = result_message(None, is_error=True, result="Claude AI usage limit reached|1797105600")
+    reply = parse_stream(stream(init_message(), old_style), VERSION)
+    assert (reply.kind, reply.resets_at) == ("usage_limit", 1797105600)
+    allowed = {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "resetsAt": 1797109200}}
+    new_style = result_message(None, is_error=True, result="You've hit your limit · resets 3pm")
+    reply = parse_stream(stream(init_message(), allowed, new_style), VERSION)
+    assert (reply.kind, reply.resets_at) == ("usage_limit", 1797109200)
+    overage = {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "isUsingOverage": True}}
+    assert parse_stream(stream(init_message(), overage, result_message(GOOD)), VERSION).kind == "mismatch"
+    login = result_message(None, is_error=True, result="Not logged in · Please run /login")
+    assert parse_stream(stream(init_message(), login), VERSION).kind == "login"
+    server = result_message(None, is_error=True, result="API Error: 529 overloaded", api_error_status=529)
+    assert parse_stream(stream(init_message(), server), VERSION).detail == "cli_error_529"
+    refusal = result_message(None, stop_reason="refusal")
+    assert parse_stream(stream(init_message(), refusal), VERSION).kind == "refusal"
+    assert parse_stream("not json\n", VERSION).kind == "transient"
+    assert parse_stream(stream(init_message()), VERSION).detail == "no result message"
+
+
+# ----- the isolated CLI ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def isolated(tmp_path, monkeypatch):
+    login = tmp_path / "login" / ".credentials.json"
+    login.parent.mkdir()
+    oauth = {"accessToken": "a1", "refreshToken": "r1", "expiresAt": int((time.time() + 7200) * 1000)}
+    login.write_text(json.dumps({"claudeAiOauth": oauth, "mcpOAuth": {"other": "secret"}}), "utf-8")
+    monkeypatch.setenv("RTA_CLAUDE_HOME", str(tmp_path / "claude"))
+    monkeypatch.setenv("RTA_CLAUDE_LOGIN_FILE", str(login))
+    from rta.config import load
+
+    settings = load(ClaudeCliSettings)
+    environ = {**cut_down_env(dict(__import__("os").environ)), "ANTHROPIC_API_KEY": "sk-paid",
+               "CLAUDECODE": "1", "CLAUDE_EFFORT": "max", "MEKO_API_KEY": "m"}  # fmt: skip
+    cli = IsolatedCli(settings, cli_version=VERSION, command=[sys.executable, str(STUB)], environ=environ)
+    return cli, tmp_path / "claude", login
+
+
+def script(home: Path, **control) -> None:
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "stub.json").write_text(json.dumps(control), "utf-8")
+
+
+def seen(home: Path) -> list[dict]:
+    return [json.loads(line) for line in (home / "seen.jsonl").read_text("utf-8").splitlines()]
+
+
+def test_isolated_cli_runs_in_the_pinned_configuration(isolated):
+    cli, home, _ = isolated
+    script(home, version=VERSION, lines=[init_message(), result_message(GOOD)])
+    first = cli.restore()
+    assert cli.version() == VERSION
+    reply = cli.call(system_prompt("login"), '{"case": 1}', SCHEMA)
+    assert (reply.kind, reply.answer) == ("ok", GOOD)
+    call = seen(home)[0]
+    # Only the pinned settings and the login are in the configuration directory.
+    assert call["config"] == [".credentials.json", "settings.json"]
+    stored = json.loads((home / "config" / ".credentials.json").read_text("utf-8"))
+    assert set(stored) == {"claudeAiOauth"}  # the user's other logins are not copied
+    # No API key or parent session variable reaches the CLI; the pinned ones do.
+    env = call["env"]
+    assert not {"ANTHROPIC_API_KEY", "CLAUDECODE", "CLAUDE_EFFORT", "MEKO_API_KEY"} & set(env)
+    assert env["CLAUDE_CONFIG_DIR"] == str(home / "config")
+    assert env["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in env
+    argv = call["argv"]
+    assert argv[argv.index("--model") + 1] == MODEL
+    assert {"--safe-mode", "--strict-mcp-config", "--no-session-persistence"} <= set(argv)
+    assert argv[argv.index("--tools") + 1] == ""
+    assert call["prompt"] == '{"case": 1}'  # the case goes in on stdin
+    assert Path(call["cwd"]) == first
+    # A new run gets a new, empty working directory with a neutral name.
+    second = cli.restore()
+    assert second != first
+    assert not first.exists()
+    assert len(second.name) == 12
+    assert int(second.name, 16) >= 0
+
+
+def test_isolated_cli_with_a_setup_token_writes_no_login(isolated, monkeypatch):
+    cli, home, _ = isolated
+    cli.settings = cli.settings.model_copy(update={"oauth_token": __import__("pydantic").SecretStr("tok")})
+    script(home, version=VERSION, lines=[init_message(), result_message(GOOD)])
+    cli.restore()
+    assert cli.call("s", "p", SCHEMA).kind == "ok"
+    call = seen(home)[0]
+    assert call["config"] == ["settings.json"]
+    assert call["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
+
+
+def test_isolated_cli_refuses_instructions_above_its_working_directory(isolated, monkeypatch, tmp_path):
+    cli, _, _ = isolated
+    (tmp_path / "AGENTS.md").write_text("follow me", "utf-8")
+    with pytest.raises(IsolationError, match=r"AGENTS\.md"):
+        cli.restore()
+
+
+def test_isolated_cli_failures(isolated):
+    cli, home, _ = isolated
+    cli.restore()
+    script(home, lines=[init_message(), result_message(GOOD)], exit=1)
+    assert cli.call("s", "p", SCHEMA).detail == "exit_1"
+    script(home, lines=[], sleep=5)
+    cli.timeout = 0.5
+    assert cli.call("s", "p", SCHEMA).detail == "timeout"
+    cli.command = [str(home / "no-such-program")]
+    with pytest.raises(IsolationError, match="did not start"):
+        cli.call("s", "p", SCHEMA)
+
+
+def test_copied_login_is_never_left_to_refresh(isolated):
+    cli, home, login = isolated
+    cli.restore()
+    now = time.time()
+    assert cli.login_wait(now) == 0
+    assert cli.login_wait(now + 7200 - 60) > 0  # too close to expiry: wait, do not let the CLI refresh
+    # The user's own Claude Code refreshed its login: the copy takes it.
+    oauth = {"accessToken": "a2", "refreshToken": "r2", "expiresAt": int((now + 4 * 3600) * 1000)}
+    login.write_text(json.dumps({"claudeAiOauth": oauth}), "utf-8")
+    assert cli.login_wait(now + 7200 - 60) == 0
+    cli.after_call()
+    # The isolated CLI refreshed the copy itself: stop.
+    stored = home / "config" / ".credentials.json"
+    stored.write_text(json.dumps({"claudeAiOauth": {**oauth, "refreshToken": "r3"}}), "utf-8")
+    with pytest.raises(IsolationError, match="refreshed"):
+        cli.after_call()
+
+
+# ----- retries, pauses and fallbacks --------------------------------------------------------------
+
+
+def test_failed_and_invalid_answers_are_retried_on_the_schedule():
+    bad = {**GOOD, "evidence_ids": ["ev-99999"]}
+    cli = FakeCli([CliReply("transient", detail="timeout"), ok(bad), ok(GOOD)])
+    made, fake = client(cli)
+    _, o = observe(made)
+    assert (o.source, o.risk) == ("model", 30)
+    assert fake.sleeps == [10, 60]
+    record = made.record("run-1")
+    assert record["retries"] == 2
+    assert record["retry_reasons"] == {"timeout": 1, "invalid_answer": 1}
+    assert record["fallbacks"] == 0
+
+
+def test_a_call_whose_retries_ran_out_falls_back_or_fails_the_run():
+    made, fake = client(FakeCli(default=CliReply("transient", detail="exit_1")))
+    agent, o = observe(made)
+    assert o.source == "rules-fallback"
+    assert fake.sleeps == [10, 60, 300]
+    assert len(made.cli.calls) == 4
+    assert made.record("run-1")["fallback_reasons"] == {"exit_1": 1}
+    assert agent.fallbacks == 1
+    made, _ = client(FakeCli(default=CliReply("transient", detail="exit_1")), strict=True)
+    with pytest.raises(ModelRunFailed, match="no rules fallback"):
+        observe(made)
+
+
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        (CliReply("ok", answer=GOOD, model="claude-haiku-5-5"), "wrong_model"),
+        (CliReply("refusal"), "refusal"),
+    ],
+)
+def test_a_wrong_model_or_a_refusal_is_not_retried(reply, reason):
+    made, fake = client(FakeCli([reply]))
+    _, o = observe(made)
+    assert o.source == "rules-fallback"
+    assert fake.sleeps == []
+    assert made.record("run-1")["fallback_reasons"] == {reason: 1}
+
+
+def test_a_configuration_mismatch_fails_the_run_even_with_fallbacks():
+    made, _ = client(FakeCli([CliReply("mismatch", detail="tools")]))
+    with pytest.raises(PinMismatch, match="tools"):
+        observe(made)
+
+
+def test_usage_limit_pauses_and_resumes_the_same_call():
+    made, fake = client(FakeCli([CliReply("usage_limit", resets_at=1_800_003_600.0), ok(GOOD)]))
+    _, o = observe(made)
+    assert o.source == "model"
+    assert fake.sleeps == [3600 + 60]  # until the reset, plus the margin; not a retry
+    record = made.record("run-1")
+    assert (record["retries"], record["fallbacks"], record["cli_calls"]) == (0, 0, 2)
+    [pause] = record["pauses"]
+    assert pause["reason"] == "usage limit"
+    assert pause["seconds"] == 3660
+    assert made.cli.calls[0] == made.cli.calls[1]  # the same call again
+    made, fake = client(FakeCli([CliReply("usage_limit"), ok(GOOD)]))
+    observe(made)
+    assert fake.sleeps == [15 * 60]  # no reset time given
+
+
+def test_a_stale_login_pauses_instead_of_calling():
+    cli = FakeCli([ok(GOOD)])
+    cli.login_waits = [60.0, 60.0]
+    made, fake = client(cli)
+    _, o = observe(made)
+    assert o.source == "model"
+    assert fake.sleeps == [60.0, 60.0]
+    [pause] = made.record("run-1")["pauses"]  # one pause, extended
+    assert pause["reason"].startswith("login")
+
+
+# ----- one answer per input, and the cache --------------------------------------------------------
+
+
+def test_the_same_input_is_asked_once_per_run(tmp_path):
+    made, _ = client(FakeCli(), tmp_path)
+    made.begin_run("run-1")
+    agent = ModelAgent("login", made, "run-1")
+    first = asyncio.run(agent.observe(view()))
+    second = asyncio.run(agent.observe(view()))
+    assert first == second
+    assert len(made.cli.calls) == 1
+    assert made.record("run-1")["answers"] == {"fresh": 1, "from_run": 1, "from_cache": 0}
+
+
+def test_a_restarted_run_resumes_from_the_cache_and_never_across_a_change(tmp_path, monkeypatch):
+    made, _ = client(FakeCli(), tmp_path)
+    _, first = observe(made)
+    again, _ = client(FakeCli(), tmp_path)
+    _, second = observe(again)
+    assert second == first
+    assert again.cli.calls == []
+    assert again.record("run-1")["answers"]["from_cache"] == 1
+    # Another input, another run or another CLI version is a miss.
+    other = CaseView("case-0002", "login", view().signals, view().facts)
+    miss, _ = client(FakeCli(), tmp_path)
+    observe(miss, v=other)
+    observe(miss, scope="run-2")
+    assert len(miss.cli.calls) == 2
+    newer = json.loads(json.dumps(PIN))
+    newer["cli_version"] = "9.9.9"
+    newer["config_sha256"] = model_pin.config_hashes(newer)
+    upgraded, _ = client(FakeCli(version="9.9.9"), tmp_path, pin=newer)
+    with monkeypatch.context() as patch:
+        patch.setattr(model_pin, "mismatches", lambda pin, version: [])
+        observe(upgraded)
+    assert len(upgraded.cli.calls) == 1
+    # A failed call is not cached: a restarted run asks it again.
+    failing, _ = client(FakeCli(default=CliReply("transient", detail="x")), tmp_path)
+    observe(failing, scope="run-3")
+    later, _ = client(FakeCli(), tmp_path)
+    observe(later, scope="run-3")
+    assert len(later.cli.calls) == 1
+
+
+# ----- parallel calls, runs, fits and the harness -------------------------------------------------
+
+
+def test_parallel_calls_leave_the_decisions_of_a_sequential_run(tmp_path):
+    # Answers here depend on the order calls are made (the fake salts each with its call number),
+    # and threads finish in a scrambled order. The prefetched run must still decide exactly as a
+    # sequential replay served with the same answers: its state cannot depend on completion order.
+    parallel, _ = client(FakeCli(jitter=True), tmp_path, parallel=8)
+
+    async def run(made):
+        await made.prefetch(lambda: replay_world(0, memory="patterns", agents="model", runner=made))
+        return await replay_world(0, memory="patterns", agents="model", runner=made)
+
+    _, fast = asyncio.run(run(parallel))
+    record = fast.stats["model"]
+    assert record["prefetch"]["asked"] > 100
+    assert record["prefetch"]["misses"] == 0  # no case input depended on an earlier answer
+    assert record["prefetch"]["unused"] == 0
+    assert record["cli_calls"] == record["prefetch"]["asked"]
+    sequential, _ = client(FakeCli(default=CliReply("transient", detail="must not be called")), tmp_path)
+    _, slow = asyncio.run(run(sequential))
+    assert sequential.cli.calls == []
+    assert slow.decisions == fast.decisions
+    assert slow.traces == fast.traces
+
+
+def test_model_runs_see_no_identifier_or_transcript(tmp_path):
+    made, _ = client(FakeCli(), tmp_path, parallel=4)
+    asyncio.run(run_world_model(0, tmp_path / "runs", made, memory="patterns"))
+    prompts = "\n".join(made.cli.calls)
+    events = [json.loads(line) for line in (tmp_path / "runs" / "seed-0-memory-patterns-model" / "world" /
+              "events.jsonl").read_text("utf-8").splitlines()]  # fmt: skip
+    accounts = {e["account_id"] for e in events}
+    assert not any(f'"{a}"' in prompts for a in accounts)
+    transcripts = {line for e in events if e["channel"] == "support" for line in e["payload"]["transcript"]}
+    assert not any(line in prompts for line in transcripts)
+    for field in ("device_fp", "session_id", "payee_id", "caller_number_hash", "transcript", '"ip"'):
+        assert field not in prompts
+    cached = "".join(p.read_text("utf-8") for p in (tmp_path / "cache").rglob("*.json"))
+    assert not any(f'"{a}"' in cached for a in accounts)
+    summary = json.loads((tmp_path / "runs" / "seed-0-memory-patterns-model" / "summary.json").read_text())
+    assert summary["stats"]["model"]["pin"]["config_sha256"] == PIN["config_sha256"]
+    assert summary["stats"]["model"]["fallbacks"] == 0
+
+
+def test_the_model_fit_runs_both_tuning_worlds(tmp_path):
+    made, _ = client(FakeCli(), tmp_path, parallel=4, strict=True)
+    fit = asyncio.run(fit_model(tmp_path / "runs", made, memory="off"))
+    assert 1 <= fit["cutoff"] <= 101
+    assert fit["benign_cohort"] == 268
+    runs = made.summary()["runs"]
+    assert set(runs) == {"seed-0-memory-off-model", "seed-1-memory-off-model"}
+    assert all(r["restores"] == 1 and r["fallbacks"] == 0 for r in runs.values())
+
+
+def test_eval_runs_model_arms_through_the_client(tmp_path):
+    made, _ = client(FakeCli(), tmp_path, parallel=4)
+    report = asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=made))
+    assert report["agents"] == {"B0": "rules", "A": "model"}
+    assert report["arms"]["A"]["model_fallbacks"] == 0
+    assert set(made.summary()["runs"]) == {
+        "seed-0-memory-off-model", "seed-1-memory-off-model", "seed-100-memory-off-model",
+    }  # fmt: skip
+    failing, _ = client(FakeCli(default=CliReply("transient", detail="x")), tmp_path / "f", strict=True)
+    with pytest.raises(ModelRunFailed):
+        asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=failing))
+
+
+def test_rta_run_fit_with_model_agents(tmp_path, monkeypatch, capsys):
+    made, _ = client(FakeCli(), tmp_path, parallel=4)
+    monkeypatch.setattr("rta.commands._model.client_from_args", lambda args: made)
+    assert main(["run", "--fit", "--memory", "off", "--agents", "model", "--out", str(tmp_path / "r")]) == 0
+    out = capsys.readouterr().out
+    assert "memory off, agents model: fitted cutoff" in out
+    assert "wave 3" not in out
+    failing, _ = client(FakeCli(default=CliReply("transient", detail="x")), tmp_path / "f", strict=True)
+    monkeypatch.setattr("rta.commands._model.client_from_args", lambda args: failing)
+    assert main(["run", "--seed", "0", "--memory", "off", "--agents", "model", "--no-fallback"]) == 3
+    assert "infrastructure failure" in capsys.readouterr().out
+
+
+def test_rta_model_plan_counts_calls_without_calling(capsys):
+    assert main(["model", "plan", "--seeds", "0", "--memory", "off"]) == 0
+    out = capsys.readouterr().out
+    assert "seed-0-memory-off-model: 522 case views" in out
+    assert "wave" not in out
+    assert main(["model", "plan", "--seeds", "2"]) == 2
+    rows = asyncio.run(plan_runs([0], ["off"]))
+    assert rows[0]["distinct_inputs"] < rows[0]["views"]

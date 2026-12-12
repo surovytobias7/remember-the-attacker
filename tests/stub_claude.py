@@ -1,0 +1,33 @@
+"""A stand-in for the ``claude`` executable, run by tests/test_model_mode.py through ``IsolatedCli``.
+
+It reads its script from ``stub.json`` next to the configuration directory (the only place it can
+find through the cut-down environment), records what it was given in ``seen.jsonl`` there, and
+prints the scripted ``stream-json`` lines. No network, no model.
+"""
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+config = Path(os.environ["CLAUDE_CONFIG_DIR"])
+home = config.parent
+control = json.loads((home / "stub.json").read_text("utf-8")) if (home / "stub.json").exists() else {}
+if sys.argv[1:] == ["--version"]:
+    print(f"{control.get('version', '0.0.0')} (Claude Code)")
+    sys.exit(0)
+prompt = sys.stdin.read()
+seen = {
+    "argv": sys.argv[1:],
+    "env": dict(os.environ),
+    "cwd": os.getcwd(),
+    "prompt": prompt,
+    "config": sorted(p.name for p in config.iterdir()),
+}
+with (home / "seen.jsonl").open("a", encoding="utf-8") as f:
+    f.write(json.dumps(seen) + "\n")
+time.sleep(control.get("sleep", 0))
+for line in control.get("lines", []):
+    print(json.dumps(line))
+sys.exit(control.get("exit", 0))

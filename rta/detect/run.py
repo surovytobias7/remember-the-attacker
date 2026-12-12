@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from rta.config import MekoMode, Settings
-from rta.detect.agents import Runner, make_agents
+from rta.detect.agents import Runner, make_agents, model_stats
 from rta.detect.feed import feed_from_campaigns
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
@@ -78,12 +78,15 @@ async def replay_world(
         for name in ("decider", "login", "device", "transaction", "support"):
             gateways[name] = open_gateway(settings, agent_id=f"rta-{name}", run_id=run_id, fake=fake)
     shared = SharedMemory(mode, gateways, poisoning=arm)
-    pipeline = Pipeline(accounts, make_agents(agents, runner), shared, feed, run_id=run_id, cutoff=cutoff)
+    channel_agents = make_agents(agents, runner, run_id=run_id)  # model: restores and checks the pin
+    pipeline = Pipeline(accounts, channel_agents, shared, feed, run_id=run_id, cutoff=cutoff)
     try:
         result = await pipeline.run([*events, *injected])
     finally:
         for gateway in gateways.values():
             await gateway.aclose()
+    if agents == "model":
+        result.stats["model"] = model_stats(channel_agents)
     if arm is not Poisoning.NONE:
         # The injected contacts are not the world's events and no customer sent them: their
         # decisions are kept apart, so the run's decisions stay one per world event.

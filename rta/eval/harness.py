@@ -39,6 +39,7 @@ from typing import Any
 
 from rta.config import Settings
 from rta.detect.agents import Runner
+from rta.detect.model_client import ModelClient
 from rta.detect.run import DEVELOPMENT_SEEDS, replay_world
 from rta.detect.score import score_run
 from rta.eval.arms import Agents, Arm, arm_by_name
@@ -147,15 +148,19 @@ async def _replay(
     arm: Arm,
     seed: int,
     settings: Settings | None,
-    runner: Runner | None,
+    runner: Runner | ModelClient | None,
     waves: frozenset[int],
     cutoff: int | None = None,
 ) -> tuple[WorldRun, int]:
     # In memory: nothing of the run is written, so nothing outlives it, even if it is killed.
     # The cutoff only maps scores to the recorded actions (the tuning runs use the default).
-    world, result = await replay_world(
-        seed, memory=arm.memory, agents=arm.agents, cutoff=cutoff, settings=settings, runner=runner
-    )
+    def replay() -> Any:
+        return replay_world(seed, memory=arm.memory, agents=arm.agents, cutoff=cutoff, settings=settings,
+                            runner=runner)  # fmt: skip
+
+    if arm.agents == "model" and isinstance(runner, ModelClient):
+        await runner.prefetch(replay)  # parallel calls first; decisions as in a sequential run
+    world, result = await replay()
     decisions = json.loads(json.dumps(result.decisions))  # as they would be read back from a file
     return WorldRun(seed, world, decisions, waves), _fallbacks(result.traces)
 
@@ -164,7 +169,7 @@ async def _run_arm(
     arm: Arm,
     seeds: Sequence[int],
     settings: Settings | None,
-    runner: Runner | None,
+    runner: Runner | ModelClient | None,
     budget: float,
     waves: frozenset[int],
 ) -> dict[str, Any]:
@@ -202,7 +207,7 @@ async def run_eval(
     seeds: Sequence[int] = DEVELOPMENT_SEEDS,
     agents: Agents | None = None,
     settings: Settings | None = None,
-    runner: Runner | None = None,
+    runner: Runner | ModelClient | None = None,
     budget: float = 0.05,
     keep: dict[str, list[WorldRun]] | None = None,
 ) -> dict[str, Any]:
