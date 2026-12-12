@@ -209,7 +209,8 @@ async def run_eval(
     """Fit, run and compare ``arms`` on ``seeds``. ``agents`` replaces every arm's channel agents
     (the rules shape, see ``rta.eval.arms``); ``None`` keeps each arm's own. Every replay runs in
     memory and nothing but the returned report leaves this function; ``keep``, for tests, receives
-    each arm's evaluation runs (shown waves only) by arm name."""
+    each arm's evaluation runs by arm name, cut down to the shown waves (``shown_run``): no
+    withheld campaign, label or decision is in them."""
     wanted = [arm_by_name(name).with_agents(agents) for name in dict.fromkeys(arms)]
     if not seeds:
         raise ValueError("no evaluation worlds")
@@ -227,7 +228,7 @@ async def run_eval(
             runs[arm.run_key] = await _run_arm(arm, seeds, settings, runner, budget, PRE_FREEZE_WAVES)
     by_arm = {arm.name: runs[arm.run_key] for arm in wanted if arm.available}
     if keep is not None:
-        keep.update({name: run["worlds"] for name, run in by_arm.items()})
+        keep.update({name: [shown_run(w) for w in run["worlds"]] for name, run in by_arm.items()})
     return evaluate(by_arm, wanted, unavailable, seeds=list(seeds), budget=budget, waves=PRE_FREEZE_WAVES)
 
 
@@ -561,9 +562,10 @@ def _plain(value: Any) -> Any:
 
 
 def shown_world(world: WorldData, waves: frozenset[int]) -> WorldData:
-    """A copy of ``world`` without the campaigns of the other waves, so that scoring it computes no
-    withheld outcome. A customer who is a victim only in a dropped campaign is dropped too, with
-    their events, so the benign cohort stays the same as in the whole world."""
+    """A copy of ``world`` without the campaigns of the other waves and without their attack
+    events, so that scoring it computes no withheld outcome. A customer who is a victim only in a
+    dropped campaign is dropped too, with all their events, so the benign cohort and every benign
+    customer's events stay the same as in the whole world."""
     kept = [c for c in world.campaigns if c["wave"] in waves]
     shown_victims = {c["victim_account_id"] for c in kept}
     dropped = {c["victim_account_id"] for c in world.campaigns} - shown_victims
@@ -571,7 +573,8 @@ def shown_world(world: WorldData, waves: frozenset[int]) -> WorldData:
     pairs = [
         (e, label)
         for e, label in zip(world.events, world.labels, strict=True)
-        if e["account_id"] not in dropped or e["event_id"] in shown_events
+        if (e["account_id"] not in dropped and not (label["is_attack"] and label["wave"] not in waves))
+        or e["event_id"] in shown_events
     ]
     return WorldData(
         seed=world.seed,
@@ -584,10 +587,19 @@ def shown_world(world: WorldData, waves: frozenset[int]) -> WorldData:
     )
 
 
+def shown_run(run: WorldRun) -> WorldRun:
+    """``run`` cut down to its shown waves: the world as ``shown_world`` and only the decisions on
+    its remaining events. Its counts are the same as ``run``'s."""
+    world = shown_world(run.world, run.waves)
+    ids = {e["event_id"] for e in world.events}
+    return WorldRun(run.seed, world, [d for d in run.decisions if d["event_id"] in ids], run.waves)
+
+
 def check_against_score_run(run: WorldRun, cutoff: int) -> bool:
     """The fast per-cutoff counts agree with the shared scoring (``score_run``) of the shown waves
-    (``shown_world``); used by tests."""
-    reference = score_run(shown_world(run.world, run.waves), run.decisions, cutoff)
+    (``shown_run``); used by tests."""
+    shown = shown_run(run)
+    reference = score_run(shown.world, shown.decisions, cutoff)
     return (
         reference["benign_fp_customers"] == run.fp_customers(cutoff)
         and reference["benign_cohort"] == run.cohort

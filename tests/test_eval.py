@@ -247,19 +247,27 @@ def test_model_fallbacks_make_an_arm_ineligible():
     assert "fall back" in h5["reason"]
 
 
-def test_analyst_load_leaves_out_withheld_cases(small_eval):
-    report, keep = small_eval
-    expected_cases = 0
-    for run in keep["C"]:
-        wave = {label["event_id"]: label["wave"] for label in run.world.labels if label["is_attack"]}
-        touched: dict[str, set] = {}
-        for d in run.decisions:
-            if d.get("case_id"):
-                touched.setdefault(d["case_id"], set()).add(wave.get(d["event_id"]))
-        expected_cases += sum(1 for waves in touched.values() if 3 not in waves)
-    load = report["descriptive"]["analyst_load"]["C"]
-    assert load["cases"] == expected_cases
-    assert 0 <= load["share_with_campaign_events"] <= 1
+def test_analyst_load_leaves_out_withheld_cases():
+    # Synthetic cases on a whole world: one per campaign (its events), plus benign ones.
+    from rta.eval.harness import _analyst_load
+
+    world = generate(100)
+    case_of = {}
+    for campaign in world.campaigns:
+        for event_id in campaign["event_ids"]:
+            case_of[event_id] = campaign["campaign_id"]
+    benign = [e for e, label in zip(world.events, world.labels, strict=True) if not label["is_attack"]]
+    for i, e in enumerate(benign[::50]):
+        case_of[e["event_id"]] = f"benign-{i}"
+    decisions = [{"event_id": e["event_id"], "ts": e["ts"], "score": 0, "action": "allow",
+                  "account_id": e["account_id"], "case_id": case_of.get(e["event_id"])}
+                 for e in world.events]  # fmt: skip
+    run = WorldRun(100, world, decisions, SHOWN)
+    withheld = sum(1 for c in world.campaigns if c["wave"] == 3)
+    assert withheld
+    load = _analyst_load([run], SHOWN)
+    assert load["cases"] == len(set(case_of.values())) - withheld
+    assert _analyst_load([run], ALL_WAVES)["cases"] == len(set(case_of.values()))
 
 
 def test_per_world_spread(small_eval):
@@ -314,14 +322,26 @@ def test_cli_survives_a_console_that_cannot_encode(tmp_path):
     assert b"unknown arm" in done.stdout
 
 
-def test_withheld_campaigns_are_never_scored(small_eval):
-    _, keep = small_eval
-    run = keep["C"][0]
-    wave3 = {c["campaign_id"] for c in run.world.campaigns if c["wave"] == 3}
+def test_withheld_campaigns_are_never_scored():
+    world = generate(100)
+    decisions = [{"event_id": e["event_id"], "score": 100, "action": "block", "account_id": e["account_id"]}
+                 for e in world.events]  # fmt: skip
+    run = WorldRun(100, world, decisions, SHOWN)
+    wave3 = {c["campaign_id"] for c in world.campaigns if c["wave"] == 3}
     assert wave3
     assert not wave3 & set(run.campaign_before_max)
     assert not wave3 & set(run.campaign_wave)
     assert run.campaigns(3) == 0
+
+
+def test_kept_runs_hold_nothing_of_a_withheld_wave(small_eval):
+    _, keep = small_eval
+    for runs in keep.values():
+        for run in runs:
+            assert {c["wave"] for c in run.world.campaigns} == {1, 2}
+            assert not any(label["is_attack"] and label["wave"] == 3 for label in run.world.labels)
+            ids = {e["event_id"] for e in run.world.events}
+            assert {d["event_id"] for d in run.decisions} == ids
 
 
 def test_shown_world_drops_withheld_campaigns_and_keeps_the_cohort():
@@ -417,3 +437,28 @@ def test_report_names_the_exact_worlds():
     assert _worlds([119, 100, 103]) == "Worlds 119, 100, 103 (3)"
     assert _worlds([100, 102]) == "Worlds 100, 102 (2)"
     assert _worlds([105]) == "World 105 (1)"
+
+
+def test_a_failed_publication_keeps_the_previous_report(tmp_path, monkeypatch):
+    import os
+
+    from rta.commands import eval as command
+
+    command._publish(tmp_path, {"eval.json": "old json", "eval.md": "old md"})
+    real = os.replace
+
+    def locked(src, dst):
+        if str(dst).endswith(".eval.md.old"):  # eval.md is open elsewhere and cannot be moved
+            raise PermissionError("locked")
+        return real(src, dst)
+
+    monkeypatch.setattr(os, "replace", locked)
+    with pytest.raises(PermissionError):
+        command._publish(tmp_path, {"eval.json": "new json", "eval.md": "new md"})
+    monkeypatch.setattr(os, "replace", real)
+    assert (tmp_path / "eval.json").read_text("utf-8") == "old json"
+    assert (tmp_path / "eval.md").read_text("utf-8") == "old md"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["eval.json", "eval.md"]
+    command._publish(tmp_path, {"eval.json": "new json", "eval.md": "new md"})
+    assert (tmp_path / "eval.md").read_text("utf-8") == "new md"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["eval.json", "eval.md"]

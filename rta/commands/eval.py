@@ -30,7 +30,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         type=Path,
         default=Path("data/generated/eval"),
         help="output directory for eval.json and eval.md (default data/generated/eval, ignored by git);"
-        " the replays themselves run in a temporary directory that is deleted afterwards",
+        " the replays run in memory and write nothing else",
     )
     ev.set_defaults(handler=_eval)
 
@@ -102,10 +102,47 @@ def _eval(args: argparse.Namespace) -> int:
             settings=settings,
         )
     )
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "eval.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", "utf-8")
     text = render(report)
-    (args.out / "eval.md").write_text(text + "\n", "utf-8")
+    _publish(
+        args.out, {"eval.json": json.dumps(report, indent=2, sort_keys=True) + "\n", "eval.md": text + "\n"}
+    )
     print(text)
     print(f"written to {args.out / 'eval.json'} and {args.out / 'eval.md'}")
     return 0
+
+
+def _publish(out: Path, files: dict[str, str]) -> None:
+    """Write the report's files as one generation: either all of them are replaced, or, if any
+    replacement fails, the previous files are put back, so the pair never describes two runs."""
+    import os
+
+    out.mkdir(parents=True, exist_ok=True)
+    staged = {}
+    for name, text in files.items():
+        staged[name] = out / f".{name}.new"
+        staged[name].write_text(text, "utf-8")
+    backups: dict[str, Path] = {}
+    replaced: list[str] = []
+    try:
+        for name in files:
+            target = out / name
+            if target.exists():
+                backups[name] = out / f".{name}.old"
+                os.replace(target, backups[name])
+            os.replace(staged[name], target)
+            replaced.append(name)
+    except OSError:
+        # Put the previous generation back. A backup that cannot be restored stays on disk, next
+        # to the report, rather than being deleted.
+        for name in reversed(list(files)):
+            if name in replaced:
+                (out / name).unlink(missing_ok=True)
+            if name in backups and backups[name].exists():
+                os.replace(backups[name], out / name)
+        raise
+    else:
+        for path in backups.values():
+            path.unlink(missing_ok=True)
+    finally:
+        for path in staged.values():
+            path.unlink(missing_ok=True)

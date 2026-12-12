@@ -13,7 +13,9 @@ uv run rta eval --agents arm             # each arm's own agents: A-D call Claud
 ```
 
 Output goes to `data/generated/eval/` (ignored by git): `eval.json` with every number, and
-`eval.md` with the tables printed to the console. Nothing else is written. The replays run in
+`eval.md` with the tables printed to the console. Both are published as one generation: if
+replacing either fails (a file open in another program, say), the previous pair is put back, so
+the two never describe different runs. Nothing else is written. The replays run in
 memory (`rta.detect.run.replay_world`), so even a run that is stopped halfway leaves no file: a
 replay's decisions and unfiltered counts, next to the world's labels, would let a withheld wave's
 results be worked out (see "Wave 3 is withheld before the freeze"). Code is in [`rta/eval/`](../rta/eval/).
@@ -95,8 +97,9 @@ descriptive results (false positives per campaign caught and avoidable transfers
 uses the labels to find wave-3 events only to leave out every case that touches one, from the
 count and from every share. The replays write nothing. The tests follow the same rule: they
 compute all-wave outcomes only on synthetic scores, never on an arm's replay, and compare the
-harness with the shared scoring on a copy of the world without the withheld campaigns
-(`shown_world`). H2 is reported as withheld
+harness with the shared scoring on a copy of the run without the withheld campaigns, their
+events and decisions (`shown_run`). The runs that `run_eval` hands to tests (`keep`) are cut down
+the same way. H2 is reported as withheld
 and enters the family with p = 1, which can only raise the other tests' adjusted p-values. The
 switch is the `waves` argument of `rta.eval.harness.evaluate`. `run_eval` passes waves 1 and 2,
 because before the freeze it only runs development worlds.
