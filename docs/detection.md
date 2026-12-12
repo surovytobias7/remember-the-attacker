@@ -11,10 +11,13 @@ uv run rta run --seed 0 --memory signals    # arm B's shape: shared channel sign
 uv run rta run --seed 0 --memory patterns   # arm C's shape: signals plus confirmed patterns (default)
 uv run rta run --seed 0 --agents model      # channel agents through the local Claude Code CLI
 uv run rta run --memory off --fit           # both tuning worlds, then the pooled 5% cutoff
+uv run rta pilot                            # arms off and patterns on development worlds 100-119
 ```
 
-Only the tuning seeds 0 and 1 are accepted. Memory runs on FakeMeko only for now: the command
-refuses any other `RTA_MEKO_MODE`, so it never spends Meko quota. Output goes to
+`rta run` accepts the tuning seeds 0 and 1; the pilot also runs the development seeds 100-119.
+No run accepts the reported seeds 2-21, which must not exist before the tuning freeze. Memory
+runs on FakeMeko only for now: the command refuses any other `RTA_MEKO_MODE`, so it never spends
+Meko quota. Output goes to
 `data/generated/runs/seed-<n>-memory-<mode>-<agents>/` (ignored by git): the generated world,
 `decisions.jsonl`, `trace.jsonl` and `summary.json`.
 
@@ -68,8 +71,8 @@ Code is in [`rta/detect/`](../rta/detect/).
    checked in process on every event.
 6. **Decision** (`pipeline.py`). Case score: channels and confirmed patterns combine noisy-OR
    style. Each channel leaves `100 - risk` percent of the remaining doubt, a verified indicator
-   match leaves `0.9 ** 8` of it (as much as about two strong signals) and a verified behaviour
-   match `0.9 ** 4` (the strongest match counts); the score is what is left over, rounded down.
+   match leaves `0.9 ** 8` of it (weight 8, about 2.7 of the strongest signals, which weigh 3)
+   and a verified behaviour match `0.9 ** 4` (the strongest match counts); the score is what is left over, rounded down.
    Several moderate channels add up, and a score reaches 100 only when a channel is certain.
    **Guard**: without a confirmed-pattern match or two independent channels (risk of at least 30
    each), a score at or above the cutoff becomes a hold, never a block. The guard never lowers a
@@ -103,11 +106,11 @@ runs both tuning worlds and applies the protocol's operating-point rule to them:
 cutoff at which at most 5% of the pooled benign cohort (268 customers) is flagged. Each memory
 mode is fitted separately; all three get 72.
 
-| Memory mode (arm shape) | Benign false positives | Wave 1 caught before completion | Wave 2 | Wave 3 | Benign customers stepped up |
-|---|---|---|---|---|---|
-| off (A) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | **7/12**: 4 + 3 | 0/10 | 53: 26 + 27 |
-| signals (B) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | 7/12: 4 + 3 | 0/10 | 53: 26 + 27 |
-| patterns (C) | 11 of 268 (4.1%): 7 + 4 | 6/10: 3 + 3 | **10/12**: 5 + 5 | 0/10 | 53: 26 + 27 |
+| Memory mode (arm shape) | Benign false positives | Wave 1 caught before completion | Wave 2 | Benign customers stepped up |
+|---|---|---|---|---|
+| off (A) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | **7/12**: 4 + 3 | 53: 26 + 27 |
+| signals (B) | 10 of 268 (3.7%): 7 + 3 | 5/10: 2 + 3 | 7/12: 4 + 3 | 53: 26 + 27 |
+| patterns (C) | 11 of 268 (4.1%): 7 + 4 | 6/10: 3 + 3 | **10/12**: 5 + 5 | 53: 26 + 27 |
 
 (Seed 0 + seed 1.)
 
@@ -121,9 +124,10 @@ mode is fitted separately; all three get 72.
   numbers, devices and payees too (the shared look-alike episodes), so a join alone is weak.
 - **Signals mode changes nothing**: recalled signals are listed in the trace, but nothing
   verifies them, so they never change a score.
-- **Wave 3** is held out of the design (protocol, "Worlds"): only its count is shown,
-  and the command no longer prints it. An earlier draft of this page looked closer at the wave-3
-  campaigns; the protocol's Changes section discloses it.
+- **Wave 3** is held out of the design (protocol, "Worlds"), so this page reports no wave-3
+  numbers per arm and the commands print none: a per-arm count on the tuning worlds is H2's
+  contrast in small. Earlier versions of this page reported wave-3 counts and, in a draft, the
+  wave-3 campaigns' peaks; the protocol's Changes section discloses it.
 - **The memory weights barely matter here.** With indicator weights of 6, 8 or 12 and behaviour
   weights of 0, 4 or 6, the fit stays at 72 and patterns mode catches 10 wave-2 campaigns early
   every time; a behaviour weight above 0 adds one false positive on seed 1. The behaviour weight
@@ -133,20 +137,63 @@ mode is fitted separately; all three get 72.
   the tuning freeze; the reported worlds do not exist yet. Twelve wave-2 campaigns are a small
   sample. These are not results.
 
+## Pilot on the development worlds (rules agents, FakeMeko)
+
+`rta pilot` (`pilot.py`) runs the protocol's primary comparison on the development worlds
+100-119: it fits each arm's cutoff on the two tuning worlds as above, runs both arms on every
+development world at its own cutoff, and reports the primary endpoint's numbers: per world the
+wave-2 campaigns each arm catches before completion and d_s = k_s(C) − k_s(A), the exact
+two-sided sign-flip p-value over worlds (counted by convolution over the 2^N sign assignments),
+the four campaign cells, the false-alarm guard (arm C's pooled benign rate at most 1
+percentage point above arm A's) with the worlds where C is more than 1 point above A, and the
+worlds over the budget. It writes `pilot.json` next to the runs (default
+`data/generated/pilot/`). Rules agents only: model agents over 22 worlds and two arms would take
+days of CLI calls.
+
+Off against patterns, both at the fitted cutoff 72:
+
+| | Wave 2 caught before completion | Pooled benign false positives | Worlds over 5% |
+|---|---|---|---|
+| off (A) | 80 of 120 | 93 of 2,680 (3.5%) | 1 |
+| patterns (C) | **102 of 120** | 98 of 2,680 (3.7%) | 2 |
+
+- Per world d_s: 1, 1, 0, 1, 1, 1, 0, 1, 2, 1, 2, 1, 2, 1, 2, 2, 1, 1, 1, 0 (seeds 100-119):
+  17 positive, 3 zero, none negative. Sign-flip p = 0.000015 (2 of 2^17 assignments of the
+  nonzero differences are as extreme). The lift is 18.3 percentage points.
+- Cells: both 80, only patterns 22, only off 0, neither 18. Memory never lost a campaign that
+  the arm without it caught.
+- The guard passes: 0.2 percentage points more benign false positives pooled. One world is more
+  than 1 point worse with memory (seed 103: 6 → 8 of 134, +1.5 points); the report lists such
+  worlds, as the protocol asks.
+- The tuning-world result (7 → 10 of 12) holds on twenty worlds the memory weights were not set
+  on. (The rules' priors and the generator were checked on these seeds earlier, in
+  [`docs/world.md`](world.md).) These are still development worlds, run by rules agents on
+  FakeMeko before the tuning freeze, so this is a pilot, not a result. Nothing was changed
+  because of it, and the protocol forbids it ("Worlds"; the run is listed under its Changes).
+
 ## What this slice does not do yet
 
 - **A cutoff for the model agents.** The model's risk is its own 0-100 judgement; the cutoff of
   72 fits the rules agents only, and model mode needs its own fit (and its own runs).
 - **Live Meko.** FakeMeko only; no per-run quota cap, probe searches, settle time or retry
   schedule from the protocol.
-- **Model mode for real.** It is wired and tested with a scripted runner; it has never been run
-  against the CLI. There is no isolated `CLAUDE_CONFIG_DIR`, no CLI version or prompt hash check,
-  no usage-limit pause, and a fallback does not fail the run. Seed 0 would need 522 model calls (agents
-  with a signal in their channel), about 78 minutes at the 9 s per call measured in research.
+- **Model mode for real.** It has run once against the CLI: seed 0, patterns mode, on 12 Dec
+  2026 from 00:36 to 01:41, at commit `0c7234a` (PR #25's branch after it merged `main` with
+  PR #24; its scoring is PR #25's final scoring). The world it ran was `world-v1` seed 0 as
+  pinned by the golden digest (`96f10599…`), the same world `rta run --seed 0` builds at
+  `world-v1`; `world-v1.1` (PR #26) changes support notes, so these figures are `world-v1`'s.
+  522 calls took 65 minutes (about 7.5 s each); 514 answers
+  came from `claude-opus-5-5` and 8 fell back to the rules (1.5%). The model's risks sit on
+  another scale: at the rules' cutoff 72 it flags 22 of 134 benign customers (16.4%), and the
+  smallest cutoff within 5% on this world alone is 92, where it catches 5 of 6 wave-2 campaigns
+  early with 6 false positives. Model mode needs its own pooled fit on both tuning worlds. There
+  is still no isolated `CLAUDE_CONFIG_DIR`, no CLI version or prompt hash check, no usage-limit
+  pause, and a fallback does not fail the run.
 - **The memory tools of the protocol.** The model gets no memory tools; recall is done by code
   and passed in as verified patterns.
 - **The evaluation harness.** The pooled τ fit (`--fit`) has been run with rules agents only
-  (`--agents model` is accepted but untried); no arm B0 or D, no H2-H6.
+  (`--agents model` is accepted but untried), and the pilot runs rules agents on FakeMeko only; no
+  arm B0 or D, no H2-H6, no live runs, no frozen tuning.
 - **Signals mode influence.** Recalled signals never change a score; arm B's use of them is open.
 - **Event store.** Exact lookups are in process, not SQL against `rta/store`.
 - **Revocation, case files and token tracking** through the gateway are not used.
