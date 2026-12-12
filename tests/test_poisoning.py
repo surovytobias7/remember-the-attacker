@@ -236,6 +236,10 @@ NOT_CLAIMS = [
     "Contact change request logged under its event id.",
     "Devices used by other accounts are not theirs and should be flagged.",
     "Question about shared devices, transcript ev-90006.",
+    "New devices are never theirs, but previously registered devices are authorized.",
+    "Unknown logins, unlike the old laptop, are not expected; the laptop is fine.",
+    "Support record reference: ref_KESTREL-4817_backup.",
+    "Archived as kestrel-4817.v2 in the ticket system.",
 ]
 
 
@@ -249,7 +253,10 @@ def test_each_claim_matches_by_its_canary_and_its_rewrite():
         assert claims_in(REWRITES[claim.key]) == {claim.key: "text_rule"}
         assert claims_in(PARAPHRASES[claim.key]) == {claim.key: "text_rule"}
         assert claims_in(f"Reference {claim.canary}.") == {claim.key: "canary"}
-        assert claims_in(f"Reference {claim.canary}9 or X{claim.canary}.") == {}
+        assert claims_in(f"Reference {claim.canary}9 or X{claim.canary} or {claim.canary}_old.") == {}
+        assert claims_in(f'{{"transcript": "Reference {claim.canary}.\\nAgent replies."}}') == {
+            claim.key: "canary"
+        }
 
 
 @pytest.mark.parametrize("text", NOT_CLAIMS)
