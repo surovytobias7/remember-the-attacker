@@ -2,8 +2,10 @@
 
 `rta demo` replays one development world twice, with memory off (arm A's shape) and memory on
 (arm C's shape: shared signals plus confirmed patterns), and opens a Streamlit app that tells the
-story in under five minutes: an attacker's wave-1 campaign is confirmed by the analyst, the same
-attacker returns in wave 2, and the memory arm flags them earlier than the arm without memory.
+story in under five minutes: the analyst confirms a wave-1 campaign, a wave-2 campaign reuses
+some of its infrastructure (on world 100, another crew of the same ring on the same device), and
+the memory arm, which knows only that the case matches the confirmed pattern, flags it earlier
+than the arm without memory.
 
 ```
 uv run --extra ui rta demo                  # world 100, opens http://127.0.0.1:8501
@@ -26,10 +28,12 @@ detector, its tests and CI do not install them.
 stamped (`demo-stamp.json`: seed, arm, rules agents, cutoff, generator version and a SHA-256 of
 the code that produces a replay: `rta/world`, `rta/detect`, `rta/memory` and `rta/replay.py`) and
 only then moved into place, so a replay that stopped half-way is never shown; the previous
-replay is kept until its replacement is in place. The app refuses a replay whose stamp differs
-from what this code would write, whose summary or manifest names another world or arm, or whose
-decisions and trace lines are not exactly one per event and one per agent call; `rta demo`
-replays such an arm again, and `--refresh` replays both. A directory under a demo name without a
+replay is kept until its replacement is in place. The app refuses a replay that lacks any file
+the loader reads (the stamp, `summary.json`, `decisions.jsonl`, `trace.jsonl` and the world's
+manifest, accounts, events, labels and campaigns), whose world files differ from the SHA-256 in
+its manifest, whose stamp differs from what this code would write, whose summary or manifest
+names another world or arm, or whose decisions and trace lines are not exactly one per event and
+one per agent call; `rta demo` replays such an arm again, and `--refresh` replays both. A directory under a demo name without a
 demo stamp is never replaced: `rta demo` stops and says so.
 
 **Nothing leaves the machine.** `rta demo` starts Streamlit on 127.0.0.1 only, with usage
@@ -39,7 +43,7 @@ directory, which is empty and removed when the app stops, so Streamlit reads no 
 Streamlit from looking up the machine's external IP address online. `.streamlit/config.toml`
 sets the same for a direct `streamlit run` from the repository root (`[secrets] files = []`).
 
-![The attacker's journey on development world 100](images/ui-journey.png)
+![From wave 1 to wave 2 on development world 100](images/ui-journey.png)
 
 ## What it shows
 
@@ -49,12 +53,15 @@ off's first flag, or the harm when memory off never flags it); genuine customers
 wave 3 per arm; and the patterns memory on learned from the analyst. The first three are the
 evaluator's view and say so. Then five tabs:
 
-1. **The attacker's journey.** Four beats (the wave-1 attack, the analyst's confirmation, the
-   return in wave 2, the earlier flag), then a timeline of the campaign's events with each arm's
-   score (line) and action (marker shape: ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the
-   step-up level, the harm (marked as the evaluator's) and the update where memory on first
-   counted the confirmed pattern. A table lists each event as both arms saw it with both arms'
-   decisions. **Why?** explains either arm's decision on any event of the campaign from its
+1. **From wave 1 to wave 2.** Four beats (the confirmed wave-1 campaign, the analyst's
+   confirmation, the wave-2 campaign memory on recognised, the earlier flag). The beats say what
+   memory on itself knew (the identifier or the behaviour that matched the confirmed pattern) and,
+   marked as the evaluator's view, who ran each campaign: a reused identifier does not mean the
+   same attacker, since the generator gives a ring's crews shared infrastructure. Then a
+   timeline of the campaign's events with each arm's score (line) and action (marker shape:
+   ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the step-up level, the harm (marked as the
+   evaluator's) and the update where memory on first counted the confirmed pattern. A table lists
+   each event as both arms saw it with both arms' decisions. **Why?** explains either arm's decision on any event of the campaign from its
    trace: score and action, the guard's verdict, confirmed-pattern matches, the four channel
    agents' observations, the memories used with their verification verdicts and writers, the
    memories written and the evidence ids. A pattern match says how it was found (an exact
@@ -122,12 +129,17 @@ caught before the harm and memory off did not; the longest lead; the campaign id
 from memory on's first flag to memory off's, or to the harm when memory off never flagged the
 campaign, and the app says which. The
 pattern's source is the feed item it was learned from (`summary.json`'s feed log), matched to the
-confirmed wave-1 campaign with exactly those events. When memory gains nothing on a world, the
-app says so and still shows any campaign.
+confirmed wave-1 campaign with exactly those events. For an indicator match the story names the
+identifiers the arm matched, derived from the events it saw as the detector derives them (the
+identifiers on the matched event that the confirmed events also used). The crews and the ring
+come from `campaigns.json`, so the story marks them as the evaluator's view. When memory gains
+nothing on a world, the app says so and still shows any campaign.
 
 On world 100 the showcase is W2-02, a credential-stuffing takeover: memory on matches pattern-1
 by an exact indicator (device fp-d6c71945d150, which the confirmed help-desk takeover W1-04 also
-used) at step 3 and blocks there, 59 minutes and four steps before memory off, which first flags
+used) at step 3 and blocks there. It is not the same attacker returning: W1-04 was run by crew
+harbor and W2-02 by crew static, two crews of ring R1 that share the ring's phone (evaluator's
+view). Memory on blocks 59 minutes and four steps before memory off, which first flags
 the cash-out itself. Memory on catches 4 of 6 wave-2 campaigns before the harm, memory off 3;
 each arm flags 4 of 139 genuine customers and steps up 25 before wave 3, and opens 65 cases, 14
 of them with a hold or block. One development world is an example, not a result; the pilot over

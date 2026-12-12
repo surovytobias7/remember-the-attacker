@@ -21,7 +21,9 @@ shown days only, not taken from its whole-month figures.
 **Only complete, current replays are shown.** ``prepare`` (``rta.ui.runs``) writes a stamp next to
 each finished replay (seed, arm, agents, cutoff, generator version and a digest of the code that
 produces the replay), and ``load_demo`` refuses a replay whose stamp, seed or arm does not match,
-or whose decisions and trace lines are not exactly one per event and one per agent call.
+or whose decisions and trace lines are not exactly one per event and one per agent call. It also
+needs every file the loader reads (``REPLAY_FILES``), with each world file exactly as its manifest
+hashes it, so an incomplete or altered replay is reported stale and replayed, never half-loaded.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from rta.detect.features import PHRASES
+from rta.detect.features import PHRASES, entities
 from rta.detect.feed import FeedItem, read_feed
 from rta.detect.pipeline import DEFAULT_CUTOFF
 from rta.detect.run import DEVELOPMENT_SEEDS
@@ -73,6 +75,19 @@ INDICATOR_NAMES = {
 
 
 STAMP = "demo-stamp.json"
+# The world files the loader reads (``load_world``); the manifest holds each one's SHA-256.
+WORLD_FILES = ("accounts.jsonl", "events.jsonl", "labels.jsonl", "campaigns.json")
+# Every file the loader reads from one replay directory (``load_demo``, ``load_world``, ``load_run``).
+REPLAY_FILES = (
+    STAMP,
+    "summary.json",
+    "decisions.jsonl",
+    "trace.jsonl",
+    "world/manifest.json",
+    *(f"world/{name}" for name in WORLD_FILES),
+)
+# Identifier kinds as ``rta.detect.features.entities`` names them (what the detector matches on).
+ENTITY_NAMES = {"device": "device", "payee": "payee", "caller": "caller number", "ip": "hosting IP"}
 # The code a replay depends on: the world generator and its config, the replayer, the detector and
 # FakeMeko. A change to any of these files makes every prepared replay stale.
 REPLAY_SOURCES = ("rta/world", "rta/detect", "rta/memory", "rta/replay.py")
@@ -161,15 +176,7 @@ def run_stamp(seed: int, arm: str) -> dict[str, Any]:
 def stale_reason(directory: Path, seed: int, arm: str) -> str | None:
     """Why the replay in ``directory`` cannot be shown as ``arm``'s run of ``seed``; None if it can."""
     directory = Path(directory)
-    names = (
-        "decisions.jsonl",
-        "trace.jsonl",
-        "summary.json",
-        "world/manifest.json",
-        "world/events.jsonl",
-        STAMP,
-    )
-    if not all((directory / name).is_file() for name in names):
+    if not all((directory / name).is_file() for name in REPLAY_FILES):
         return f"no complete {arm} run of world {seed}"
     try:
         stamp = json.loads((directory / STAMP).read_text("utf-8"))
@@ -183,11 +190,21 @@ def stale_reason(directory: Path, seed: int, arm: str) -> str | None:
             seed,
         ):
             return f"{directory.name} does not hold the {arm} run of world {seed}"
+        if not _world_intact(directory / "world", manifest):
+            return f"the {arm} run of world {seed} has world files that differ from its manifest"
         if summary.get("stats", {}).get("memory_mode") != arm or not _complete(directory):
             return f"the {arm} run of world {seed} is incomplete"
     except (OSError, ValueError, KeyError, TypeError):
         return f"the {arm} run of world {seed} is unreadable"
     return None
+
+
+def _world_intact(world: Path, manifest: Mapping[str, Any]) -> bool:
+    """Every world file the loader reads is exactly as the generator wrote it (its manifest hash)."""
+    hashes = manifest["sha256"]
+    return all(
+        hashlib.sha256((world / name).read_bytes()).hexdigest() == hashes[name] for name in WORLD_FILES
+    )
 
 
 def _complete(directory: Path) -> bool:
@@ -263,6 +280,7 @@ class World:
     attack_of: Mapping[str, str]  # event id -> campaign id (evaluator)
     attack_events: frozenset[str]  # shown events labelled as attacks (evaluator)
     accounts: tuple[str, ...]
+    known_devices: Mapping[str, frozenset[str]]  # account id -> its day-0 devices (what arms saw)
     feed: tuple[FeedItem, ...]
 
     def campaign(self, campaign_id: str) -> Campaign:
@@ -350,7 +368,8 @@ def load_world(directory: Path) -> World:
             )
         )
     attack_of = {i: c.campaign_id for c in campaigns for i in c.event_ids}
-    accounts = tuple(row["account_id"] for row in _read_jsonl(directory / "accounts.jsonl"))
+    snapshot = _read_jsonl(directory / "accounts.jsonl")
+    accounts = tuple(row["account_id"] for row in snapshot)
     return World(
         seed=seed,
         generator_version=manifest["generator_version"],
@@ -362,6 +381,7 @@ def load_world(directory: Path) -> World:
         attack_of=attack_of,
         attack_events=frozenset(i for i in event_by_id if labels[i]["is_attack"]),
         accounts=accounts,
+        known_devices={row["account_id"]: frozenset(row["known_devices"]) for row in snapshot},
         # The analyst feed holds wave-1 campaigns only; it is what every arm received.
         feed=tuple(read_feed(directory / "campaigns.json")),
     )
@@ -490,6 +510,7 @@ class ArmOnCampaign:
     match_pattern: str | None
     match_how: str | None
     peak_before_harm: int
+    match_evidence: tuple[str, ...] = ()  # the events the first match cites (its trace)
 
 
 def _steps(run: Run, campaign: Campaign) -> list[Step]:
@@ -503,16 +524,19 @@ def _steps(run: Run, campaign: Campaign) -> list[Step]:
 def arm_on_campaign(run: Run, campaign: Campaign) -> ArmOnCampaign:
     steps = _steps(run, campaign)
     first_flag = next((s for s in steps if s.action in FLAGS), None)
-    first_match, pattern, how = None, None, None
+    first_match, pattern, how, evidence = None, None, None, ()
     for s in steps:
         trace = run.trace_by_event.get(s.event_id)
         if trace and trace["guard"]["pattern_matches"]:
             match = trace["guard"]["pattern_matches"][0]
             first_match, pattern, how = s, match["pattern_id"], match["how"]
+            evidence = tuple(match["evidence_ids"])
             break
     harm = campaign.event_ids.index(campaign.completion_event_id)
     peak = max((s.score for s in steps[:harm]), default=0)
-    return ArmOnCampaign(run.outcomes[campaign.campaign_id], first_flag, first_match, pattern, how, peak)
+    return ArmOnCampaign(
+        run.outcomes[campaign.campaign_id], first_flag, first_match, pattern, how, peak, evidence
+    )
 
 
 def minutes_between(earlier: datetime, later: datetime) -> float:
@@ -577,6 +601,48 @@ def shared_indicators(a: Campaign, b: Campaign) -> dict[str, tuple[str, ...]]:
     return shared
 
 
+def matched_identifiers(
+    demo: Demo, feed_id: str | None, evidence_ids: tuple[str, ...]
+) -> tuple[tuple[str, str], ...]:
+    """What the memory arm itself knew of an exact indicator match: the identifiers on the matched
+    events that the events of the confirmed feed item also used, derived as ``rta.detect.memory``
+    derives them (``entities``, with each account's day-0 devices left out). No evaluator fact."""
+    item = next((f for f in demo.world.feed if f.feed_id == feed_id), None)
+    if item is None:
+        return ()
+    world = demo.world
+
+    def used(event_ids: tuple[str, ...]) -> set[tuple[str, str]]:
+        found: set[tuple[str, str]] = set()
+        for event_id in event_ids:
+            event = world.event_by_id.get(event_id)
+            if event is not None:
+                day0 = world.known_devices.get(event["account_id"], frozenset())
+                found |= set(entities(event, day0).items())
+        return found
+
+    return tuple(sorted(used(evidence_ids) & used(item.event_ids)))
+
+
+def crew_relation(campaign: Campaign, source: Campaign) -> str:
+    """Evaluator's view: who ran ``campaign`` relative to the confirmed ``source`` campaign. The
+    generator gives a ring's crews shared infrastructure, so a reused identifier does not mean
+    the same crew."""
+    if campaign.crew == source.crew:
+        return f"{campaign.campaign_id} is by crew {campaign.crew}, the crew of {source.campaign_id}"
+    if campaign.ring_id is not None and campaign.ring_id == source.ring_id:
+        return (
+            f"{campaign.campaign_id} is by crew {campaign.crew}, another crew of ring {campaign.ring_id} "
+            f"than {source.campaign_id}'s crew {source.crew}"
+        )
+    return f"{campaign.campaign_id} is by crew {campaign.crew}, not {source.campaign_id}'s crew {source.crew}"
+
+
+def shared_text(shared: Mapping[str, tuple[str, ...]]) -> str:
+    """Evaluator's view: the identifiers two campaigns both used, in words."""
+    return "; ".join(f"{INDICATOR_NAMES[k]} {', '.join(v)}" for k, v in shared.items())
+
+
 # ----- the showcase --------------------------------------------------------------------------------
 
 
@@ -598,6 +664,7 @@ class Showcase:
     learned_at: datetime | None
     source: Campaign | None  # evaluator: the confirmed campaign the pattern came from
     shared: Mapping[str, tuple[str, ...]]  # evaluator: identifiers both campaigns used
+    matched: tuple[tuple[str, str], ...] = ()  # the arm's view: identifiers its indicator match used
 
 
 def showcase_candidates(demo: Demo) -> list[Showcase]:
@@ -637,6 +704,11 @@ def showcase_candidates(demo: Demo) -> list[Showcase]:
                 learned_at=datetime.fromtimestamp(item.confirmed_at, UTC) if item else None,
                 source=source,
                 shared=shared_indicators(campaign, source) if source else {},
+                matched=(
+                    matched_identifiers(demo, feed_id, on.match_evidence)
+                    if on.match_how == "indicator"
+                    else ()
+                ),
             )
         )
     return sorted(found, key=lambda s: (not s.decisive, -s.lead.minutes, s.campaign.campaign_id))
@@ -659,7 +731,9 @@ class StoryStep:
 
 
 def story(demo: Demo, show: Showcase) -> list[StoryStep]:
-    """The attacker's journey in three or four beats, for the top of the demo."""
+    """From a confirmed wave-1 campaign to the wave-2 campaign memory on recognised, in three or four
+    beats, for the top of the demo. Who ran the campaigns (crew, ring) is the evaluator's view and
+    is said to be; the arm only knew that the case matched a confirmed pattern."""
     steps = []
     c = show.campaign
     if show.source is not None:
@@ -674,7 +748,8 @@ def story(demo: Demo, show: Showcase) -> list[StoryStep]:
             StoryStep(
                 src.start,
                 f"Wave 1 · {src.playbook_name}",
-                f"{src.campaign_id} hits {src.victim}. No arm remembers this attacker yet ({result}).",
+                f"{src.campaign_id} by crew {src.crew} hits {src.victim}. Neither arm has a pattern for it "
+                f"yet ({result}).",
             )
         )
     if show.learned_at is not None:
@@ -686,15 +761,29 @@ def story(demo: Demo, show: Showcase) -> list[StoryStep]:
                 f"{show.pattern_id}; memory off has nowhere to keep them.",
             )
         )
-    how = "an exact indicator match" if show.how == "indicator" else "a verified behaviour match"
-    steps.append(
-        StoryStep(
-            show.recall.ts,
-            f"Wave 2 · the attacker returns ({c.playbook_name})",
-            f"{c.campaign_id} hits {c.victim}. Memory on counts {show.pattern_id} by {how} "
-            f"at step {show.recall.index} of {len(c.event_ids)}.",
-        )
-    )
+    at = f"step {show.recall.index} of {len(c.event_ids)}"
+    if show.how != "indicator":
+        seen = f"{at} shows every signal of confirmed {show.pattern_id} (a verified behaviour match)"
+    elif show.matched:
+        ids = " and ".join(f"{ENTITY_NAMES[kind]} {value}" for kind, value in show.matched)
+        verb = "belongs" if len(show.matched) == 1 else "belong"
+        seen = f"the {ids} at {at} {verb} to confirmed {show.pattern_id} (an exact indicator match)"
+    else:
+        seen = f"an identifier at {at} belongs to confirmed {show.pattern_id} (an exact indicator match)"
+    text = f"{c.campaign_id} hits {c.victim}. What memory on knows: {seen}."
+    if show.source is None:
+        title = "Wave 2 · a campaign memory on recognises"
+    else:
+        src = show.source
+        if c.crew == src.crew:
+            title = "Wave 2 · the same crew again"
+        elif c.ring_id is not None and c.ring_id == src.ring_id:
+            title = "Wave 2 · another crew of the same ring"
+        else:
+            title = "Wave 2 · another crew"
+        reuse = f", and both used {shared_text(show.shared)}" if show.shared else ""
+        text += f" Evaluator's view: {crew_relation(c, src)}{reuse}."
+    steps.append(StoryStep(show.recall.ts, f"{title} ({c.playbook_name})", text))
     off_text = (
         "memory off never flags it"
         if show.off.first_flag is None

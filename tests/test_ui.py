@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import hashlib
 import itertools
 import json
 import shutil
@@ -50,6 +51,15 @@ def _jsonl(path: Path) -> list[dict]:
 
 def _write_jsonl(path: Path, rows: list[dict]) -> None:
     path.write_text("".join(json.dumps(r) + "\n" for r in rows), "utf-8")
+
+
+def _rehash(world: Path) -> None:
+    """Write the current SHA-256 of each world file into the manifest, as if the generator had
+    written the files as they are now."""
+    manifest = json.loads((world / "manifest.json").read_text("utf-8"))
+    for name in D.WORLD_FILES:
+        manifest["sha256"][name] = hashlib.sha256((world / name).read_bytes()).hexdigest()
+    (world / "manifest.json").write_text(json.dumps(manifest), "utf-8")
 
 
 def _copy(runs: Path, target: Path, seed: int = SEED) -> Path:
@@ -231,12 +241,67 @@ def test_the_code_digest_covers_the_replay_code() -> None:
 
 def test_runs_of_different_worlds_are_refused(tmp_path: Path) -> None:
     asyncio.run(prepare(tmp_path, SEED))
-    manifest = D.run_directory(tmp_path, SEED, D.OFF) / "world" / "manifest.json"
-    data = json.loads(manifest.read_text("utf-8"))
-    data["sha256"]["events.jsonl"] = "0" * 64
-    manifest.write_text(json.dumps(data), "utf-8")
+    # The off replay's world differs in one event, and its manifest hashes it as it now is.
+    world = D.run_directory(tmp_path, SEED, D.OFF) / "world"
+    events = _jsonl(world / "events.jsonl")
+    events[0]["geo_city"] = "Elsewhere"
+    _write_jsonl(world / "events.jsonl", events)
+    _rehash(world)
+    assert D.stale_reason(world.parent, SEED, D.OFF) is None
     with pytest.raises(D.DemoDataError, match="different worlds"):
         D.load_demo(tmp_path, SEED)
+
+
+@pytest.mark.parametrize("name", D.REPLAY_FILES)
+def test_a_replay_missing_any_file_the_loader_reads_is_stale_and_replayed(
+    runs: Path, tmp_path: Path, name: str
+) -> None:
+    target = _copy(runs, tmp_path / "runs")
+    (D.run_directory(target, SEED, D.ON) / name).unlink()
+    assert D.stale_reason(D.run_directory(target, SEED, D.ON), SEED, D.ON) == (
+        f"no complete {D.ON} run of world {SEED}"
+    )
+    assert not is_current(target, SEED, D.ON)
+    with pytest.raises(D.DemoDataError, match=f"no complete {D.ON} run"):
+        D.load_demo(target, SEED)
+    if name == D.STAMP:  # without its stamp it may not be the demo's: never replaced
+        with pytest.raises(D.DemoDataError, match="not a demo replay"):
+            asyncio.run(prepare(target, SEED))
+        return
+    assert asyncio.run(prepare(target, SEED)) == [D.ON]
+    assert D.load_demo(target, SEED) == D.load_demo(runs, SEED)
+
+
+def test_the_check_requires_exactly_the_files_the_loader_reads(
+    runs: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read: set[str] = set()
+    root = runs.resolve()
+    for method in ("read_text", "read_bytes"):
+        original = getattr(Path, method)
+
+        def recording(self, *args, _original=original, **kwargs):
+            path = self.resolve()
+            if path.is_relative_to(root):
+                read.add(path.relative_to(root).as_posix().split("/", 1)[1])
+            return _original(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, method, recording)
+    D.load_demo(runs, SEED)
+    assert read == set(D.REPLAY_FILES)
+
+
+@pytest.mark.parametrize("name", D.WORLD_FILES)
+def test_a_world_file_that_differs_from_its_manifest_is_stale(runs: Path, tmp_path: Path, name: str) -> None:
+    target = _copy(runs, tmp_path / "runs")
+    path = D.run_directory(target, SEED, D.ON) / "world" / name
+    path.write_bytes(path.read_bytes()[:-2])  # cut short, as by an interrupted copy
+    assert D.stale_reason(D.run_directory(target, SEED, D.ON), SEED, D.ON) == (
+        f"the {D.ON} run of world {SEED} has world files that differ from its manifest"
+    )
+    with pytest.raises(D.DemoDataError, match="differ from its manifest"):
+        D.load_demo(target, SEED)
+    assert asyncio.run(prepare(target, SEED)) == [D.ON]
 
 
 def test_wave_3_never_leaves_the_loader(runs: Path, demo: D.Demo) -> None:
@@ -336,6 +401,7 @@ def _scramble_held_out(runs: Path) -> int:
         score["caught_before_by_wave"]["3"] = 99
         score["benign_fp_customers"] += 100
         (directory / "summary.json").write_text(json.dumps(summary), "utf-8")
+        _rehash(directory / "world")  # held-out data that a current replay could hold
     return changed
 
 
@@ -469,6 +535,52 @@ def test_story_tells_the_journey_in_time_order(demo: D.Demo) -> None:
     assert show.campaign.campaign_id in beats[2].text
     assert show.pattern_id in beats[2].text
     assert D.fmt_minutes(show.lead.minutes) in beats[3].title
+
+
+def test_the_story_never_calls_another_crew_the_same_attacker(demo: D.Demo) -> None:
+    show = D.pick_showcase(demo)
+    assert show is not None
+    # World 100: W1-04 (crew harbor) and W2-02 (crew static) are two crews of ring R1 that share
+    # a device; the arm only knows that the device belongs to the confirmed pattern.
+    assert (show.campaign.campaign_id, show.campaign.crew, show.campaign.ring_id) == ("W2-02", "static", "R1")
+    assert show.source is not None
+    assert (show.source.campaign_id, show.source.crew, show.source.ring_id) == ("W1-04", "harbor", "R1")
+    assert show.matched == (("device", "fp-d6c71945d150"),)
+    beats = D.story(demo, show)
+    wave2 = beats[2]
+    assert wave2.title.startswith("Wave 2 · another crew of the same ring")
+    arm_part, evaluator_part = wave2.text.split("Evaluator's view:")
+    assert "device fp-d6c71945d150" in arm_part
+    assert "pattern-1" in arm_part
+    assert "crew" not in arm_part
+    assert "ring" not in arm_part
+    assert "crew static" in evaluator_part
+    assert "crew harbor" in evaluator_part
+    assert "ring R1" in evaluator_part
+    assert "device fp-d6c71945d150" in evaluator_part
+    for beat in beats:
+        text = f"{beat.title} {beat.text}".lower()
+        assert "same attacker" not in text
+        assert "returns" not in text
+        assert "remembers this attacker" not in text
+
+
+def test_the_story_says_how_crews_relate(demo: D.Demo) -> None:
+    show = D.pick_showcase(demo)
+    assert show is not None
+    assert show.source is not None
+    same = dataclasses.replace(show.campaign, crew=show.source.crew)
+    assert D.crew_relation(same, show.source) == "W2-02 is by crew harbor, the crew of W1-04"
+    other = dataclasses.replace(show.campaign, ring_id=None)
+    assert D.crew_relation(other, show.source) == "W2-02 is by crew static, not W1-04's crew harbor"
+    titles = {
+        "same": D.story(demo, dataclasses.replace(show, campaign=same))[2].title,
+        "other": D.story(demo, dataclasses.replace(show, campaign=other))[2].title,
+        "unknown": D.story(demo, dataclasses.replace(show, source=None))[-2].title,  # no wave-1 beat
+    }
+    assert titles["same"].startswith("Wave 2 · the same crew again")
+    assert titles["other"].startswith("Wave 2 · another crew (")
+    assert titles["unknown"].startswith("Wave 2 · a campaign memory on recognises")
 
 
 # ----- timeline and "Why?" ---------------------------------------------------------------------------

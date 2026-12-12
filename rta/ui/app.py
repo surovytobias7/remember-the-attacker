@@ -159,7 +159,7 @@ def _vline(fig: go.Figure, when: object, color: str, text: str, *, y: float) -> 
 
 def comparison_figure(result: dict[str, D.ArmComparison]) -> go.Figure:
     fig = go.Figure()
-    names = {1: "Wave 1 · first attacks (learning)", 2: "Wave 2 · repeat attackers"}
+    names = {1: "Wave 1 · first attacks (learning)", 2: "Wave 2 · after learning"}
     for arm in D.ARMS:
         waves = result[arm].waves
         fig.add_trace(
@@ -234,7 +234,8 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
     st.markdown(
         "Four channel agents (login, device, transaction, support) watch a bank's events and share "
         "what they learn through **Meko** shared memory. When an analyst confirms an attack, the "
-        "memory arm keeps it as a pattern, and catches the same attacker when they come back."
+        "memory arm keeps it as a pattern, and recognises a later campaign that reuses its device, "
+        "payee, caller number or hosting IP, or shows its behaviour."
     )
     st.caption(
         f"Replay of development world {demo.seed} ({demo.world.generator_version}, "
@@ -258,7 +259,10 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
         text,
         delta_color=color,
         delta_arrow=arrow,
-        help="Repeat attackers in wave 2, flagged (hold or block) before their first irreversible harm.",
+        help=(
+            "Wave-2 campaigns (the crews' later campaigns, which may reuse wave-1 infrastructure), "
+            "flagged (hold or block) before their first irreversible harm."
+        ),
         border=True,
     )
     if show is not None:
@@ -310,10 +314,11 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
     if show is None:
         st.warning("On this world memory flagged no wave-2 campaign earlier; pick a campaign below.")
     else:
-        st.subheader("One attacker, two arms")
+        st.subheader("One confirmed attack, a later campaign, two arms")
         st.caption(
-            "Evaluator's view: campaigns, victims and outcomes come from the labels, read after the run. "
-            "The arms saw only events and the analyst's confirmations."
+            "Evaluator's view: campaigns, crews, rings, victims and outcomes come from the labels, read "
+            "after the run. The arms saw only events and the analyst's confirmations: memory on knew "
+            "only that the case matched a confirmed pattern."
         )
         beats = D.story(demo, show)
         for col, beat in zip(st.columns(len(beats)), beats, strict=True):
@@ -475,13 +480,11 @@ def render_campaign_truth(demo: D.Demo, campaign: D.Campaign, show: D.Showcase |
     if campaign.confirmed and campaign.confirmed_at:
         lines.append(f"The analyst confirmed it at {D.fmt_ts(campaign.confirmed_at)}.")
     if show is not None and show.campaign == campaign and show.source is not None:
-        shared = (
-            "; ".join(f"{D.INDICATOR_NAMES[k]} {', '.join(v)}" for k, v in show.shared.items())
-            or "no identifier (a behaviour match)"
-        )
+        shared = D.shared_text(show.shared) or "no identifier (a behaviour match)"
         lines.append(
             f"The matched {show.pattern_id} was learned from **{show.source.campaign_id}** "
-            f"({show.source.playbook_name} on {show.source.victim}). Both campaigns used: {shared}."
+            f"({show.source.playbook_name} by crew *{show.source.crew}* on {show.source.victim}). "
+            f"{D.crew_relation(campaign, show.source)}. Both campaigns used: {shared}."
         )
     with st.container(border=True):
         st.markdown("  \n".join(lines))
@@ -697,7 +700,7 @@ def main() -> None:
     header(demo, show)
     tabs = st.tabs(
         [
-            "The attacker's journey",
+            "From wave 1 to wave 2",
             "Memory on vs off",
             "Analyst queue",
             "Activity feed",
