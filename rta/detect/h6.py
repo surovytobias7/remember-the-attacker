@@ -36,6 +36,11 @@ async def run_h6(
     settings: Settings | None = None,
     runner: Runner | None = None,
 ) -> dict[str, Any]:
+    """Both poisoning arms on every world of ``seeds``, one run per arm and world. A seed given twice
+    is refused: each world enters the sign-flip test once (the protocol counts a repeated run's final
+    run only), and a second run would overwrite the first's files."""
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("each world runs once: a seed is given twice")
     worlds = []
     for seed in seeds:
         row: dict[str, Any] = {"seed": seed}
