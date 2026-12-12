@@ -4,11 +4,15 @@ The detector reads the accounts and the events, the analyst feed from the confir
 (``rta.detect.feed``), and nothing else. ``replay_world`` runs in memory; ``run_world`` also writes
 the outputs. Scoring against the labels happens
 afterwards, from the in-memory world, and never feeds back into the run.
+
+``store`` picks where the exact joins and results live: ``memory`` (the default) keeps them in
+process, ``postgres`` in the event store (``rta.detect.store_backend``), with identical decisions.
 """
 
 from __future__ import annotations
 
 import json
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal
 
@@ -29,6 +33,13 @@ DEVELOPMENT_SEEDS = tuple(range(100, 120))
 RUNNABLE_SEEDS = (*TUNING_SEEDS, *DEVELOPMENT_SEEDS)
 
 
+class Store(StrEnum):
+    """Where the prefilter's exact joins, the confirmed indicators and the results live."""
+
+    MEMORY = "memory"  # dictionaries in process; nothing is written to a database
+    POSTGRES = "postgres"  # the event store (RTA_DATABASE: a URL or Meko AMP)
+
+
 async def replay_world(
     seed: int,
     *,
@@ -38,24 +49,37 @@ async def replay_world(
     settings: Settings | None = None,
     runner: Runner | None = None,
     poisoning: str = "none",
+    store: str = "memory",
 ) -> tuple[WorldData, RunResult]:
-    """Replay one world in memory and write nothing. The detector gets the accounts, the events
-    (both as they would be read back from their files) and the analyst feed, and nothing else;
-    the world is returned for scoring afterwards.
+    """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
+    at all; ``store="postgres"`` writes the run to the event store, see below). The detector gets
+    the accounts, the events (both as they would be read back from their files) and the analyst
+    feed, and nothing else; the world is returned for scoring afterwards.
 
     ``poisoning`` selects the poisoning arms of H6 (``rta.detect.poisoning``): ``governed`` is arm
     D and ``naive`` arm D-naive, both on arm C's memory (``patterns``) with the scripted injections
     and FakeMeko's simulated verbatim extraction. Their injected contacts' decisions are kept apart
     in ``result.injected_decisions``, so ``result.decisions`` stays one per world event, and
-    ``result.stats["poisoning"]`` summarises the run. ``none`` (the default) replays as before."""
+    ``result.stats["poisoning"]`` summarises the run. ``none`` (the default) replays as before.
+
+    ``store="postgres"`` runs the exact joins and the confirmed indicators on the event store and
+    writes the run's cases, decisions and pattern registry there (``rta.detect.store_backend``);
+    ``result.stats["store"]`` says what it wrote. Decisions and traces are the same as in
+    process. The poisoning arms' injected contacts are not world events, so they run in process
+    only."""
     if seed not in RUNNABLE_SEEDS:
         raise ValueError(
             "only the tuning seeds 0-1 and the development seeds 100-119 may be run before the tuning freeze"
         )
     mode = MemoryMode(memory)
     arm = Poisoning(poisoning)
+    backend_kind = Store(store)
     if arm is not Poisoning.NONE and mode is not MemoryMode.PATTERNS:
         raise ValueError("the poisoning arms are arm C's memory (patterns) plus the injections")
+    if arm is not Poisoning.NONE and backend_kind is not Store.MEMORY:
+        raise ValueError(
+            "the poisoning arms run in process only: their injected contacts are not in the world"
+        )
     cutoff = DEFAULT_CUTOFF if cutoff is None else cutoff
     run_id = run_id_for(seed, memory, agents, poisoning)
     world = generate(seed)
@@ -77,13 +101,37 @@ async def replay_world(
         fake = FakeMeko(verbatim_extraction=arm is not Poisoning.NONE)
         for name in ("decider", "login", "device", "transaction", "support"):
             gateways[name] = open_gateway(settings, agent_id=f"rta-{name}", run_id=run_id, fake=fake)
-    shared = SharedMemory(mode, gateways, poisoning=arm)
-    pipeline = Pipeline(accounts, make_agents(agents, runner), shared, feed, run_id=run_id, cutoff=cutoff)
+    backend = None
+    if backend_kind is Store.POSTGRES:
+        from rta.detect.store_backend import StoreBackend, StoreMemory
+
+        try:
+            settings = settings or Settings()
+            backend = StoreBackend.open(
+                settings, world, run_id, arm=mode.value,
+                meko_mode=settings.meko_mode.value if mode is not MemoryMode.OFF else "none",
+                config={"memory": mode.value, "agents": agents, "cutoff": cutoff, "store": "postgres"},
+            )  # fmt: skip
+        except BaseException:
+            for gateway in gateways.values():
+                await gateway.aclose()
+            raise
+        shared: SharedMemory = StoreMemory(mode, gateways, poisoning=arm, registry=backend.registry)
+    else:
+        shared = SharedMemory(mode, gateways, poisoning=arm)
+    pipeline = Pipeline(
+        accounts, make_agents(agents, runner), shared, feed, run_id=run_id, cutoff=cutoff,
+        reuse=backend.reuse if backend else None,
+    )  # fmt: skip
     try:
         result = await pipeline.run([*events, *injected])
+        if backend is not None:
+            result.stats["store"] = backend.finish(result)
     finally:
         for gateway in gateways.values():
             await gateway.aclose()
+        if backend is not None:
+            backend.close()
     if arm is not Poisoning.NONE:
         # The injected contacts are not the world's events and no customer sent them: their
         # decisions are kept apart, so the run's decisions stay one per world event.
@@ -113,13 +161,14 @@ async def run_world(
     settings: Settings | None = None,
     runner: Runner | None = None,
     poisoning: str = "none",
+    store: str = "memory",
 ) -> dict[str, Any]:
     """Replay one world (``replay_world``) and write the world, the decisions, the traces and a
     scored summary under ``out``; a poisoning arm also writes its injected contacts
     (``injections.jsonl``) and their decisions (``injected_decisions.jsonl``)."""
     world, result = await replay_world(
         seed, memory=memory, agents=agents, cutoff=cutoff, settings=settings, runner=runner,
-        poisoning=poisoning,
+        poisoning=poisoning, store=store,
     )  # fmt: skip
     run_id = run_id_for(seed, memory, agents, poisoning)
     directory = out / run_id
@@ -151,13 +200,16 @@ async def fit_world_pair(
     settings: Settings | None = None,
     runner: Runner | None = None,
     budget: float = 0.05,
+    store: str = "memory",
 ) -> dict[str, Any]:
     """Run both tuning worlds and fit the cutoff on their pooled benign cohorts, as the evaluation
     protocol fits τ ("Operating point"). The runs' own actions use the default cutoff; the fit reads
     their scores, which do not depend on it."""
     runs = []
     for seed in TUNING_SEEDS:
-        result = await run_world(seed, out, memory=memory, agents=agents, settings=settings, runner=runner)
+        result = await run_world(
+            seed, out, memory=memory, agents=agents, settings=settings, runner=runner, store=store
+        )
         lines = (Path(result["directory"]) / "decisions.jsonl").read_text("utf-8").splitlines()
         runs.append((generate(seed), [json.loads(line) for line in lines if line]))
     return pooled_cutoff(runs, budget)

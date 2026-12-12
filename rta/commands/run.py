@@ -28,6 +28,11 @@ def register(commands: argparse._SubParsersAction) -> None:
         help="scripted poisoning on patterns memory: governed = arm D, naive = arm D-naive (default none)",
     )  # fmt: skip
     run.add_argument(
+        "--store", choices=("memory", "postgres"), default="memory",
+        help="where the exact joins and results live: memory (default) or postgres, the event store"
+        " (RTA_DATABASE); the decisions are the same",
+    )  # fmt: skip
+    run.add_argument(
         "--fit",
         action="store_true",
         help="run both tuning seeds and fit the cutoff on their pooled benign cohorts (5%%);"
@@ -53,11 +58,11 @@ def _cutoff(text: str) -> int:
 
 
 def _run(args: argparse.Namespace) -> int:
-    import asyncio
+    import psycopg
 
     from rta.commands import settings_or_report
     from rta.config import MekoMode
-    from rta.detect.run import run_world
+    from rta.store import StoreError, describe
 
     settings = settings_or_report()
     if settings is None:
@@ -69,6 +74,24 @@ def _run(args: argparse.Namespace) -> int:
     if args.poisoning != "none" and args.memory != "patterns":
         print("--poisoning runs arm D or D-naive, which are arm C's memory: use it with --memory patterns")
         return 2
+    if args.poisoning != "none" and args.store != "memory":
+        print("--poisoning runs in process only: the injected contacts are not events of the stored world")
+        return 2
+    try:
+        return _run_checked(args, settings)
+    except StoreError as exc:  # messages are safe to print: they never name the host or a password
+        print(f"Event store: {exc}")
+        return 2
+    except psycopg.Error as exc:  # a query failed after connecting: the category only, never the message
+        print(f"Event store: database: {describe(exc)}.")
+        return 2
+
+
+def _run_checked(args: argparse.Namespace, settings: object) -> int:
+    import asyncio
+
+    from rta.detect.run import run_world
+
     if args.fit:
         if args.seed is not None or args.cutoff is not None:
             print("--fit runs both tuning seeds and fits the cutoff; it takes neither --seed nor --cutoff")
@@ -81,7 +104,7 @@ def _run(args: argparse.Namespace) -> int:
     result = asyncio.run(
         run_world(
             seed, args.out, memory=args.memory, agents=args.agents, cutoff=args.cutoff, settings=settings,
-            poisoning=args.poisoning,
+            poisoning=args.poisoning, store=args.store,
         )
     )  # fmt: skip
     score = result["score"]
@@ -108,6 +131,13 @@ def _run(args: argparse.Namespace) -> int:
         "turns": "turns_logged",
     }
     print(json.dumps({name: stats[key] for name, key in keys.items()}))
+    if "store" in stats:
+        s = stats["store"]
+        print(
+            f"event store: run {s['run_id']} on world {s['world_id']}, {s['reuse_queries']} reuse and"
+            f" {s['indicator_queries']} indicator queries; wrote {s['patterns_recorded']} patterns,"
+            f" {s['cases_written']} cases, {s['decisions_written']} decisions"
+        )
     if "poisoning" in stats:
         p = stats["poisoning"]
         print(
@@ -123,7 +153,9 @@ def _fit(args: argparse.Namespace, settings: object) -> int:
 
     from rta.detect.run import fit_world_pair
 
-    fit = asyncio.run(fit_world_pair(args.out, memory=args.memory, agents=args.agents, settings=settings))
+    fit = asyncio.run(
+        fit_world_pair(args.out, memory=args.memory, agents=args.agents, settings=settings, store=args.store)
+    )
     rate = fit["benign_fp_customers"] / fit["benign_cohort"] * 100
     print(
         f"memory {args.memory}, agents {args.agents}: fitted cutoff {fit['cutoff']} "
