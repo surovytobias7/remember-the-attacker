@@ -796,8 +796,8 @@ direction.
   saturating score, the same for every memory mode: 4/5 and 4/5 per world on `world-v0` (PR
   #22) and 4/5 and 5/5 on `world-v1` (PR #24); and 0/10 for every arm after calibration (PR
   #25). The next detection PR (#27) removed them, and later tuning reports no wave-3 numbers per
-  arm. One more slip followed: a model-agent run of seed 0 (arm C's shape), started at PR #25's
-  first head before `rta run` stopped printing wave 3, printed its aggregate wave-3 count when it
+  arm. One more slip followed: a model-agent run of seed 0 (arm C's shape), started at commit `0c7234a` on
+  PR #25's branch before `rta run` stopped printing wave 3, printed its aggregate wave-3 count when it
   ended. The count is not repeated anywhere, and nothing was changed because of it. H2's
   disclosure must cite this entry: wave 3 is less of a holdout than planned.
 - **12 Dec 2026, first arms pilot on development worlds (before any reported world existed).**

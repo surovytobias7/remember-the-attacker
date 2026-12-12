@@ -177,8 +177,12 @@ Off against patterns, both at the fitted cutoff 72:
   72 fits the rules agents only, and model mode needs its own fit (and its own runs).
 - **Live Meko.** FakeMeko only; no per-run quota cap, probe searches, settle time or retry
   schedule from the protocol.
-- **Model mode for real.** It has run once against the CLI: seed 0, patterns mode, at the
-  scoring of PR #25 (12 Dec 2026). 522 calls took 65 minutes (about 7.5 s each); 514 answers
+- **Model mode for real.** It has run once against the CLI: seed 0, patterns mode, on 12 Dec
+  2026 from 00:36 to 01:41, at commit `0c7234a` (PR #25's branch after it merged `main` with
+  PR #24; its scoring is PR #25's final scoring). The world it ran was `world-v1` seed 0 as
+  pinned by the golden digest (`96f10599…`), the same world `rta run --seed 0` builds at
+  `world-v1`; `world-v1.1` (PR #26) changes support notes, so these figures are `world-v1`'s.
+  522 calls took 65 minutes (about 7.5 s each); 514 answers
   came from `claude-opus-5-5` and 8 fell back to the rules (1.5%). The model's risks sit on
   another scale: at the rules' cutoff 72 it flags 22 of 134 benign customers (16.4%), and the
   smallest cutoff within 5% on this world alone is 92, where it catches 5 of 6 wave-2 campaigns
