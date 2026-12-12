@@ -6,8 +6,9 @@ endpoint ("Primary endpoint", "The test: worlds, not campaigns, are the unit"): 
 wave-2 campaigns each arm catches before completion, d_s = k_s(C) - k_s(A), the exact two-sided
 sign-flip p-value over worlds, the four campaign cells and the false-alarm guard.
 
-These are development worlds, never the reported seeds 2-21, so a pilot is not a result. Its
-numbers may guide development; a change they inform is logged under "Changes" in the protocol.
+These are development worlds, never the reported seeds 2-21, so a pilot is not a result. The
+protocol sets nothing on development worlds ("Worlds"): a pilot's numbers never change a prompt,
+rule, prefilter, weight or cutoff, and each pilot run is listed under its "Changes".
 """
 
 from __future__ import annotations
@@ -57,6 +58,8 @@ async def run_pilot(
 ) -> dict[str, Any]:
     """Fit both arms on the tuning worlds, run them on ``seeds`` and compare them as the protocol's
     primary test does. ``seeds`` must be development seeds (run_world refuses any other)."""
+    if baseline == treatment:
+        raise ValueError("the baseline and treatment arms must differ")
     arms: dict[str, dict[str, Any]] = {}
     for memory in (baseline, treatment):
         fit = await fit_world_pair(
@@ -82,13 +85,17 @@ async def run_pilot(
             "tuning_benign_cohort": fit["benign_cohort"],
             "worlds": worlds,
         }
-    return compare(arms[baseline], arms[treatment], baseline=baseline, treatment=treatment)
+    return compare(arms[baseline], arms[treatment], baseline=baseline, treatment=treatment, budget=budget)
 
 
-def compare(a: dict[str, Any], c: dict[str, Any], *, baseline: str, treatment: str) -> dict[str, Any]:
-    """The primary endpoint's numbers for two arms' runs of the same worlds."""
+def compare(
+    a: dict[str, Any], c: dict[str, Any], *, baseline: str, treatment: str, budget: float = 0.05
+) -> dict[str, Any]:
+    """The primary endpoint's numbers for two arms' runs of the same worlds. ``budget`` is the
+    false-positive budget the cutoffs were fitted at; worlds over it are counted per arm."""
     wave = str(PRIMARY_WAVE)
-    rows, cells = [], Counter()
+    rows = []
+    cells = dict.fromkeys(("both", "only_treatment", "only_baseline", "neither"), 0)
     for wa, wc in zip(a["worlds"], c["worlds"], strict=True):
         if wa["seed"] != wc["seed"]:
             raise ValueError("the arms ran different worlds")
@@ -133,11 +140,20 @@ def compare(a: dict[str, Any], c: dict[str, Any], *, baseline: str, treatment: s
         "campaigns": campaigns,
         "lift_pp": float(Fraction(sum(diffs) * 100, campaigns)) if campaigns else 0.0,
         "sign_flip_p": float(p),
-        "cells": dict(cells),
+        "cells": cells,
         "benign_fp_rate": {baseline: float(rate_a), treatment: float(rate_c)},
         "guard_passes": rate_c - rate_a <= GUARD_MARGIN,
+        # The protocol lists the worlds where C's rate exceeds A's by more than the margin, so a
+        # pooled pass cannot hide a bad world.
+        "worlds_over_guard_margin": [
+            r["seed"]
+            for r in rows
+            if Fraction(r[f"{treatment}_benign_fp"] - r[f"{baseline}_benign_fp"], r["benign_cohort"])
+            > GUARD_MARGIN
+        ],
+        "budget": budget,
         "worlds_over_budget": {
-            baseline: sum(r[f"{baseline}_benign_fp"] > 0.05 * r["benign_cohort"] for r in rows),
-            treatment: sum(r[f"{treatment}_benign_fp"] > 0.05 * r["benign_cohort"] for r in rows),
+            baseline: sum(r[f"{baseline}_benign_fp"] > budget * r["benign_cohort"] for r in rows),
+            treatment: sum(r[f"{treatment}_benign_fp"] > budget * r["benign_cohort"] for r in rows),
         },
     }

@@ -53,7 +53,10 @@ Two lessons from step 2 shaped the design:
 - **Reported worlds:** seeds 2-21, twenty independent worlds. They are not generated, examined
   or used for anything before the tuning freeze commit, and the generator refuses them until
   then. Seeds 2-6 keep their role as the first worlds to run live.
-- **Development worlds:** seeds 100 and up, for checking the generator and this protocol only.
+- **Development worlds:** seeds 100 and up, for checking the generator and this protocol only,
+  including pilots of the arms' comparison (`rta pilot`, seeds 100-119). Nothing is set on them:
+  a pilot's numbers never change a prompt, rule, prefilter, weight or cutoff, and each pilot run
+  is listed under [Changes](#changes) with its numbers.
 - **Wave-3 playbooks are held out of the design, not of calibration.** The wave-3 playbooks (A3
   cookie theft, A6 push bombing, A5-slow and A2-reordered) appear in no prompt, rule, playbook
   passage or hand-written memory, and during tuning nobody examines the wave-3 campaign events of
@@ -789,7 +792,16 @@ direction.
   behaviour-match weight at 4; that weight is the prior set from the signal scale before the
   sweep, and the reason was removed. The first review of PR #25 found the breach. The wave-3
   details were removed from the docs, and `rta run` no longer prints wave-3 counts. Before that,
-  `docs/detection.md` also published wave-3 caught-early counts on the tuning worlds: 4/5 and
-  5/5 per world at the saturating score (PR #22, rerun in PR #24, the same for every memory
-  mode), and 0/10 for every arm after calibration (PR #25); the next detection PR removed them, and later tuning reports no wave-3 numbers
-  per arm. H2's disclosure must cite this entry: wave 3 is less of a holdout than planned.
+  `docs/detection.md` also published wave-3 caught-early counts on the tuning worlds at the
+  saturating score, the same for every memory mode: 4/5 and 4/5 per world on `world-v0` (PR
+  #22) and 4/5 and 5/5 on `world-v1` (PR #24); and 0/10 for every arm after calibration (PR
+  #25). The next detection PR (#27) removed them, and later tuning reports no wave-3 numbers per
+  arm. H2's disclosure must cite this entry: wave 3 is less of a holdout than planned.
+- **12 Dec 2026, first arms pilot on development worlds (before any reported world existed).**
+  `rta pilot` (PR #27) ran arm A's and arm C's shapes, with rules agents on FakeMeko and each
+  arm's cutoff fitted on the tuning worlds (72 for both), on the development seeds 100-119:
+  wave 2 caught early 80 → 102 of 120, d_s positive in 17 worlds and zero in 3, sign-flip p =
+  0.000015, pooled benign false positives 3.5% → 3.7% (guard passes; one world, 103, has C more
+  than 1 point above A). These worlds are not reported, rules agents and FakeMeko are not the
+  confirmatory setup, and nothing was changed because of these numbers. The "Development
+  worlds" bullet above was widened to cover such pilots.

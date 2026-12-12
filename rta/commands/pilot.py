@@ -82,6 +82,9 @@ def _render(report: dict) -> str:
         f"exact two-sided sign-flip p over worlds: {report['sign_flip_p']:.6f}",
         f"pooled benign false positives: {a} {rate[a] * 100:.1f}%, {c} {rate[c] * 100:.1f}%;"
         f" false-alarm guard (at most 1 pp more) {'passes' if report['guard_passes'] else 'fails'}",
-        f"worlds over 5%: {a} {report['worlds_over_budget'][a]}, {c} {report['worlds_over_budget'][c]}",
+        f"worlds where {c} is more than 1 pp above {a}: "
+        f"{', '.join(map(str, report['worlds_over_guard_margin'])) or 'none'}",
+        f"worlds over {report['budget'] * 100:g}%: {a} {report['worlds_over_budget'][a]},"
+        f" {c} {report['worlds_over_budget'][c]}",
     ]
     return "\n".join(lines)

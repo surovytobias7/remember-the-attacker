@@ -71,13 +71,20 @@ def test_compare_counts_worlds_cells_and_the_guard():
     assert [r["d"] for r in report["worlds"]] == [1, -1]
     assert report["caught"] == {"off": 2, "patterns": 2}
     assert report["cells"] == {"both": 1, "only_treatment": 1, "only_baseline": 1, "neither": 1}
+    none_lost = compare(a, a, baseline="off", treatment="patterns")
+    assert none_lost["cells"] == {"both": 2, "only_treatment": 0, "only_baseline": 0, "neither": 2}
     assert report["cutoffs"] == {"off": 70, "patterns": 72}
     assert report["lift_pp"] == 0.0
     assert report["sign_flip_p"] == 1.0
     assert report["benign_fp_rate"] == {"off": 0.025, "patterns": 0.03}
     assert report["guard_passes"]  # 0.5 pp more
-    c["worlds"][1]["benign_fp_customers"] = 5  # 1.5 pp more
-    assert not compare(a, c, baseline="off", treatment="patterns")["guard_passes"]
+    assert report["worlds_over_guard_margin"] == []  # world 100: +1 pp, not more
+    assert report["worlds_over_budget"] == {"off": 0, "patterns": 0}
+    c["worlds"][1]["benign_fp_customers"] = 5  # 1.5 pp more pooled, +2 pp in world 101
+    worse = compare(a, c, baseline="off", treatment="patterns", budget=0.04)
+    assert not worse["guard_passes"]
+    assert worse["worlds_over_guard_margin"] == [101]
+    assert worse["worlds_over_budget"] == {"off": 0, "patterns": 1}  # 5 of 100 is over 4%
     c["worlds"][1]["seed"] = 102
     with pytest.raises(ValueError, match="different worlds"):
         compare(a, c, baseline="off", treatment="patterns")
@@ -92,6 +99,11 @@ def test_run_world_refuses_reported_and_unknown_seeds(tmp_path, seed):
 def test_development_seeds_never_include_reported_worlds():
     assert tuple(range(100, 120)) == DEVELOPMENT_SEEDS
     assert not set(DEVELOPMENT_SEEDS) & set(range(2, 22))
+
+
+def test_run_pilot_refuses_equal_arms(tmp_path):
+    with pytest.raises(ValueError, match="must differ"):
+        asyncio.run(run_pilot(tmp_path, baseline="patterns", treatment="patterns", seeds=(100,)))
 
 
 def test_run_pilot_on_one_development_world(tmp_path):
@@ -115,6 +127,7 @@ def test_cli_pilot_writes_a_report(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "sign-flip p" in out
     assert "not a result" in out
+    assert "more than 1 pp above" in out
     report = json.loads((tmp_path / "pilot.json").read_text("utf-8"))
     assert [r["seed"] for r in report["worlds"]] == [100, 101]
 
