@@ -47,8 +47,12 @@ Details:
   FP-X ([`docs/world.md`](world.md), "Attacks"), whatever the reuse rate. A lower rate removes the
   crews' (`harbor`, `static`) reuse, not the ring's.
 - **One draw per phone call.** The callers are hidden from a random stream of their own, one draw
-  per call whatever the shares, so two variants with the same reuse rate hide callers on the same
-  calls. Hiding callers changes nothing else: the same events, ids and times.
+  per call whatever the shares, so two variants with the same reuse rate share every call's draw
+  (common random numbers). The shares are thresholds on that draw: a call is withheld when its draw
+  is below the withheld share, and spoofed when it falls between that share and the withheld plus
+  spoofed share. So a larger withheld share withholds every call a smaller one withheld, plus more,
+  and a call spoofed under one variant can be withheld under another. Hiding callers changes
+  nothing else: the same events, ids and times.
 - **A withheld call is not attack-only.** Genuine calls are withheld too, and a test checks that
   every (intent, security-question result) of a withheld attack call also occurs in a withheld
   genuine call, pooled over seeds 100-119.

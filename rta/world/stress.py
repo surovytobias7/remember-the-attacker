@@ -17,7 +17,9 @@ memory:
 
 The callers are changed after generation, on a copy of the world, from a random stream of their
 own: one draw per phone call, whatever the shares, so variants that differ only in their shares
-hide callers on the same calls (common random numbers). The campaigns' recorded caller numbers
+share every call's draw (common random numbers). The shares are thresholds on that draw, so the
+withheld calls of a smaller withheld share are a subset of a larger one's, and a call spoofed
+under one variant can be withheld under another. The campaigns' recorded caller numbers
 (``indicators`` and ``reused_indicators``) are then recomputed from the calls as the bank heard
 them, and the manifest's file hashes follow. A variant with zero shares and ``reuse_prob`` 0.5
 gives exactly the main world's files, and only the manifest says which variant it is.
