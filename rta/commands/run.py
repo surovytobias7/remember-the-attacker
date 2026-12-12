@@ -58,9 +58,11 @@ def _cutoff(text: str) -> int:
 
 
 def _run(args: argparse.Namespace) -> int:
+    import psycopg
+
     from rta.commands import settings_or_report
     from rta.config import MekoMode
-    from rta.store import StoreError
+    from rta.store import StoreError, describe
 
     settings = settings_or_report()
     if settings is None:
@@ -79,6 +81,9 @@ def _run(args: argparse.Namespace) -> int:
         return _run_checked(args, settings)
     except StoreError as exc:  # messages are safe to print: they never name the host or a password
         print(f"Event store: {exc}")
+        return 2
+    except psycopg.Error as exc:  # a query failed after connecting: the category only, never the message
+        print(f"Event store: database: {describe(exc)}.")
         return 2
 
 
@@ -129,9 +134,9 @@ def _run_checked(args: argparse.Namespace, settings: object) -> int:
     if "store" in stats:
         s = stats["store"]
         print(
-            f"event store: world {s['world_id']}, {s['reuse_queries']} reuse and {s['indicator_queries']}"
-            f" indicator queries; wrote {s['patterns_recorded']} patterns, {s['cases_written']} cases,"
-            f" {s['decisions_written']} decisions"
+            f"event store: run {s['run_id']} on world {s['world_id']}, {s['reuse_queries']} reuse and"
+            f" {s['indicator_queries']} indicator queries; wrote {s['patterns_recorded']} patterns,"
+            f" {s['cases_written']} cases, {s['decisions_written']} decisions"
         )
     if "poisoning" in stats:
         p = stats["poisoning"]

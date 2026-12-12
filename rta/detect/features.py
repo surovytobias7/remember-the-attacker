@@ -1,4 +1,4 @@
-"""Features and the rules prefilter: account-local and cross-account signals, computed in process.
+"""Features and the rules prefilter: account-local signals in process, cross-account joins via a seam.
 
 Every signal belongs to one channel (the channel whose agent explains it) and cites the event that
 raised it. Exact entity lookups (a device, payee or caller number seen on another account) are

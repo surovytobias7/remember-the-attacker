@@ -51,9 +51,10 @@ async def replay_world(
     poisoning: str = "none",
     store: str = "memory",
 ) -> tuple[WorldData, RunResult]:
-    """Replay one world in memory and write nothing. The detector gets the accounts, the events
-    (both as they would be read back from their files) and the analyst feed, and nothing else;
-    the world is returned for scoring afterwards.
+    """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
+    at all; ``store="postgres"`` writes the run to the event store, see below). The detector gets
+    the accounts, the events (both as they would be read back from their files) and the analyst
+    feed, and nothing else; the world is returned for scoring afterwards.
 
     ``poisoning`` selects the poisoning arms of H6 (``rta.detect.poisoning``): ``governed`` is arm
     D and ``naive`` arm D-naive, both on arm C's memory (``patterns``) with the scripted injections

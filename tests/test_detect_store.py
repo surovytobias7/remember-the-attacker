@@ -5,14 +5,16 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
+import psycopg
 import pytest
 
 from rta.cli import main
 from rta.detect import store_backend
 from rta.detect.pipeline import RunResult
 from rta.detect.run import replay_world
-from rta.detect.store_backend import StoreRegistry, result_rows
+from rta.detect.store_backend import StoreBackend, StoreRegistry, result_rows, store_run_id
 from rta.store.queries import IndicatorHit
 
 
@@ -37,6 +39,30 @@ def test_an_unreachable_store_is_reported_without_the_url(tmp_path, monkeypatch,
     assert "someone" not in out
     assert "127.0.0.1" not in out
     assert not list(tmp_path.iterdir())  # nothing written
+
+
+def test_a_database_error_is_reported_by_category_only(tmp_path, monkeypatch, capsys):
+    def failing(*args, **kwargs):
+        raise psycopg.errors.InsufficientPrivilege(
+            "permission denied at 10.1.2.3 for someone, password hunter2"
+        )
+
+    monkeypatch.setattr(StoreBackend, "open", failing)
+    assert main(["run", "--memory", "off", "--store", "postgres", "--out", str(tmp_path)]) == 2
+    out = capsys.readouterr().out
+    assert out.strip() == "Event store: database: database error 42501 (InsufficientPrivilege)."
+
+
+def test_the_stored_run_id_names_the_world():
+    def world(digest: str) -> SimpleNamespace:
+        return SimpleNamespace(seed=0, manifest={"sha256": {"events.jsonl": digest * 64}})
+
+    one, other = (
+        store_run_id("seed-0-memory-off-rules", world("a")),
+        store_run_id("seed-0-memory-off-rules", world("b")),
+    )
+    assert one == "seed-0-memory-off-rules.aaaaaaaaaaaa"
+    assert other == "seed-0-memory-off-rules.bbbbbbbbbbbb"
 
 
 def _decision(event_id: str, ts: str, case_id: str | None, *, called: bool, evidence=()) -> dict:

@@ -1,15 +1,19 @@
 """Writes of detection results: runs, the confirmed-pattern registry, cases and decisions.
 
 A run is written in three steps, so it costs few round trips (Meko AMP is remote and has a small
-CPU budget): ``start_run`` creates the run row (replacing an earlier run with the same id), each
-confirmation is one ``confirm_pattern`` while the run goes on (the indicator lookups of later
-events read it), and ``finish_run`` copies the cases, the events in them and one decision per
-event in one transaction. Times are world (simulated) time, except the run's own start and end.
+CPU budget): ``begin_run`` creates the run under a staging id of its own, each confirmation is
+one ``confirm_pattern`` under that id while the run goes on (the indicator lookups of later
+events read it), and ``finish_run`` replaces the finished run of the same id in one transaction:
+it deletes the old run, moves the staged run and its patterns to the final id and copies the
+cases, the events in them and one decision per event. Until that commit the old run and its
+results stay as they were; a run that fails leaves at most its unfinished staging run, which
+``abandon_run`` deletes. Times are world (simulated) time, except the run's own start and end.
 """
 
 from __future__ import annotations
 
 import json
+import secrets
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -46,7 +50,10 @@ def _json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
-def start_run(
+STAGING = ".part-"  # a staging id is the final id, this marker and 8 hex digits
+
+
+def begin_run(
     conn: psycopg.Connection,
     run_id: str,
     world_id: str,
@@ -54,19 +61,34 @@ def start_run(
     arm: str,
     meko_mode: str,
     config: Mapping[str, Any],
-) -> None:
-    """Create the run, replacing an earlier run with the same id and everything it wrote."""
-    if not WORLD_ID.fullmatch(run_id):
-        raise StoreError("A run id may use letters, digits, '.', '_' and '-' (at most 64 characters).")
+) -> str:
+    """Create the run under a fresh staging id and return it. A finished run with the final id
+    is left alone until ``finish_run`` replaces it."""
+    staging = f"{run_id}{STAGING}{secrets.token_hex(4)}"
+    if not WORLD_ID.fullmatch(run_id) or not WORLD_ID.fullmatch(staging):
+        raise StoreError(
+            "A run id may use letters, digits, '.', '_' and '-' (at most 50 characters, so a staging"
+            " suffix fits)."
+        )
     try:
-        with conn.transaction():
-            conn.execute("DELETE FROM runs WHERE run_id = %s", (run_id,))
-            conn.execute(
-                "INSERT INTO runs (run_id, world_id, arm, meko_mode, config) VALUES (%s, %s, %s, %s, %s)",
-                (run_id, world_id, arm, meko_mode, _json(config)),
-            )
+        conn.execute(
+            "INSERT INTO runs (run_id, world_id, arm, meko_mode, config) VALUES (%s, %s, %s, %s, %s)",
+            (staging, world_id, arm, meko_mode, _json(config)),
+        )
     except psycopg.Error as exc:
         raise StoreError(f"Starting run '{run_id}' failed: {describe(exc)}.") from None
+    return staging
+
+
+def abandon_run(conn: psycopg.Connection, staging: str) -> None:
+    """Delete an unfinished staging run and the patterns it recorded. The finished run with the
+    final id, if any, is not touched."""
+    if STAGING not in staging:
+        raise StoreError("Only a staging run can be abandoned.")
+    try:
+        conn.execute("DELETE FROM runs WHERE run_id = %s AND finished_at IS NULL", (staging,))
+    except psycopg.Error as exc:
+        raise StoreError(f"Abandoning a run failed: {describe(exc)}.") from None
 
 
 def confirm_pattern(
@@ -95,15 +117,35 @@ def confirm_pattern(
 
 def finish_run(
     conn: psycopg.Connection,
+    staging: str,
     run_id: str,
     world_id: str,
     cases: Sequence[CaseRow],
     decisions: Iterable[DecisionRow],
 ) -> None:
-    """Copy the run's cases, the events in them and its decisions, and mark the run finished; all
-    of it in one transaction."""
+    """Replace the finished run ``run_id`` with the staged run, in one transaction: delete the old
+    run and everything it wrote, move the staged run and its patterns to ``run_id``, copy the
+    cases, the events in them and the decisions, and mark the run finished. A run with this id
+    over another world is refused, never replaced."""
     try:
         with conn.transaction(), conn.cursor() as cursor:
+            other = cursor.execute(
+                "SELECT 1 FROM runs WHERE run_id = %s AND world_id <> %s", (run_id, world_id)
+            ).fetchone()
+            if other is not None:
+                raise StoreError(f"Run '{run_id}' is stored for another world; refusing to replace it.")
+            cursor.execute("DELETE FROM runs WHERE run_id = %s", (run_id,))
+            moved = cursor.execute(
+                """
+                INSERT INTO runs (run_id, world_id, arm, meko_mode, started_at, config)
+                SELECT %s, world_id, arm, meko_mode, started_at, config
+                FROM runs WHERE run_id = %s AND world_id = %s AND finished_at IS NULL
+                """,
+                (run_id, staging, world_id),
+            ).rowcount
+            if moved != 1:
+                raise StoreError(f"The staged run of '{run_id}' is missing; nothing was replaced.")
+            cursor.execute("UPDATE pattern_registry SET run_id = %s WHERE run_id = %s", (run_id, staging))
             with cursor.copy(
                 "COPY cases (run_id, world_id, case_id, account_id, trigger_event_id, opened_at, status,"
                 " closed_at) FROM STDIN"
@@ -128,5 +170,6 @@ def finish_run(
                          d.risk_score, d.rationale, _json(d.evidence))
                     )  # fmt: skip
             cursor.execute("UPDATE runs SET finished_at = now() WHERE run_id = %s", (run_id,))
+            cursor.execute("DELETE FROM runs WHERE run_id = %s", (staging,))
     except psycopg.Error as exc:
         raise StoreError(f"Writing the results of run '{run_id}' failed: {describe(exc)}.") from None

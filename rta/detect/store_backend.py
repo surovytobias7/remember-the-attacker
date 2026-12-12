@@ -14,8 +14,13 @@ identical (a test compares the files byte for byte):
   to ``pattern_registry`` with its provenance (who confirmed it, when, from which feed item, its
   signals, indicators and events), and every event's identifiers are matched against the
   registry in SQL (``rta.store.queries.indicator_hits``). Meko keeps the behaviour text only.
-- **Results**: at the end, the run's cases, the events in them and one decision per event (with
-  the evidence ids) are copied into ``cases``, ``case_events`` and ``decisions``.
+- **Results**: the run is stored as ``<run id>.<first 12 hex digits of the events' SHA-256>``
+  (``store_run_id``), so a run over another world, a new generator version say, never replaces
+  it. While it runs it lives under a staging id (``rta.store.results.begin_run``); at the end one
+  transaction replaces the finished run of the same id, moves the patterns over and copies the
+  cases, the events in them and one decision per event (with the evidence ids) into ``cases``,
+  ``case_events`` and ``decisions``. A run that fails leaves the previous finished run as it was
+  and deletes its staging run.
 
 Time: a lookup for an event sees only the day-0 snapshot and events before it in replay order
 (timestamp, then event id), and a confirmed indicator only from its confirmation on, as in
@@ -45,7 +50,7 @@ from rta.detect.memory import Pattern, SharedMemory
 from rta.detect.pipeline import RunResult
 from rta.store import StoreError, connect, load_world, migrate, read_world
 from rta.store.queries import indicator_hits, reuse_as_of
-from rta.store.results import CaseRow, DecisionRow, confirm_pattern, finish_run, start_run
+from rta.store.results import CaseRow, DecisionRow, abandon_run, begin_run, confirm_pattern, finish_run
 from rta.world import WorldData
 
 # Events answered per query. A seed-0 world (about 2,200 events) takes five reuse queries and a
@@ -60,7 +65,16 @@ def _ts(text: str) -> datetime:
 
 
 def world_id_for(world: WorldData) -> str:
-    return f"seed-{world.seed}-{world.manifest['sha256']['events.jsonl'][:12]}"
+    return f"seed-{world.seed}-{_digest(world)}"
+
+
+def store_run_id(run_id: str, world: WorldData) -> str:
+    """The run's id in the store: the run id of the output directory plus the world's digest."""
+    return f"{run_id}.{_digest(world)}"
+
+
+def _digest(world: WorldData) -> str:
+    return world.manifest["sha256"]["events.jsonl"][:12]
 
 
 class _Batches:
@@ -178,11 +192,14 @@ class StoreMemory(SharedMemory):
 class StoreBackend:
     """One run on the event store: the connection, the world, the lookups and the result writes."""
 
-    def __init__(self, conn: psycopg.Connection, world_id: str, run_id: str, *, batch: int = BATCH) -> None:
-        self.conn, self.world_id, self.run_id = conn, world_id, run_id
+    def __init__(
+        self, conn: psycopg.Connection, world_id: str, run_id: str, staging: str, *, batch: int = BATCH
+    ) -> None:
+        self.conn, self.world_id, self.run_id, self.staging = conn, world_id, run_id, staging
         self.reuse = StoreReuse(conn, world_id, batch=batch)
-        self.registry = StoreRegistry(conn, world_id, run_id, batch=batch)
+        self.registry = StoreRegistry(conn, world_id, staging, batch=batch)  # patterns staged too
         self.loaded = False
+        self.finished = False
 
     @classmethod
     def open(
@@ -197,27 +214,32 @@ class StoreBackend:
         batch: int = BATCH,
     ) -> StoreBackend:
         """Connect (``RTA_DATABASE``: a URL or Meko AMP), bring the schema up to date, load the
-        world if it is not there yet and start the run."""
+        world if it is not there yet and start the run under a staging id. ``run_id`` is the
+        output directory's; the store keeps it with the world's digest (``store_run_id``)."""
         conn = connect(settings)
         try:
             migrate(conn)
             world_id = world_id_for(world)
-            backend = cls(conn, world_id, run_id, batch=batch)
-            backend.loaded = load_world_data(conn, world, world_id)
-            start_run(conn, run_id, world_id, arm=arm, meko_mode=meko_mode, config=config)
+            loaded = load_world_data(conn, world, world_id)
+            final = store_run_id(run_id, world)
+            staging = begin_run(conn, final, world_id, arm=arm, meko_mode=meko_mode, config=config)
         except BaseException:
             conn.close()
             raise
+        backend = cls(conn, world_id, final, staging, batch=batch)
+        backend.loaded = loaded
         return backend
 
     def finish(self, result: RunResult) -> dict[str, Any]:
         """Write the run's cases and decisions; returns what was written and how many queries the
         lookups took."""
         cases, decisions = result_rows(result)
-        finish_run(self.conn, self.run_id, self.world_id, cases, decisions)
+        finish_run(self.conn, self.staging, self.run_id, self.world_id, cases, decisions)
+        self.finished = True
         return {
             "backend": "postgres",
             "world_id": self.world_id,
+            "run_id": self.run_id,
             "world_loaded_now": self.loaded,
             "reuse_queries": self.reuse.queries,
             "indicator_queries": self.registry.queries,
@@ -228,7 +250,16 @@ class StoreBackend:
         }
 
     def close(self) -> None:
-        self.conn.close()
+        """Close the connection. An unfinished run's staging rows are deleted first, best effort:
+        the error that stopped the run is the one the caller sees, and the finished run with the
+        same id was never touched."""
+        try:
+            if not self.finished and not self.conn.closed:
+                abandon_run(self.conn, self.staging)
+        except (StoreError, psycopg.Error):
+            pass
+        finally:
+            self.conn.close()
 
 
 def load_world_data(conn: psycopg.Connection, world: WorldData, world_id: str) -> bool:

@@ -13,18 +13,22 @@ import secrets
 from datetime import timedelta
 from pathlib import Path
 
+import psycopg
 import pytest
 from psycopg import sql
 
+from rta import commands
+from rta.cli import main
 from rta.config import Settings
+from rta.detect import store_backend
 from rta.detect.features import InProcessReuse
 from rta.detect.feed import FeedItem
 from rta.detect.memory import Pattern
 from rta.detect.run import replay_world, run_world
 from rta.detect.store_backend import StoreRegistry, StoreReuse
 from rta.replay import order
-from rta.store import load_world, migrate, read_world, session
-from rta.store.results import start_run
+from rta.store import StoreError, load_world, migrate, read_world, session
+from rta.store.results import begin_run, finish_run
 from tests.dbguard import explicit_settings, local_conninfo
 from tests.worlds import START, account, event, synthetic, write_world
 
@@ -101,10 +105,14 @@ def test_a_run_writes_cases_decisions_and_the_pattern_registry(settings: Setting
     for _ in range(2):  # a second run with the same id replaces the first
         world, result = asyncio.run(replay_world(0, memory="patterns", settings=settings, store="postgres"))
     stats = result.stats["store"]
-    run_id = "seed-0-memory-patterns-rules"
+    run_id = stats["run_id"]
     world_id = stats["world_id"]
+    digest = world.manifest["sha256"]["events.jsonl"][:12]
+    assert (run_id, world_id) == (f"seed-0-memory-patterns-rules.{digest}", f"seed-0-{digest}")
     assert stats["world_loaded_now"] is False  # loaded by the first run
     one = lambda q, *p: conn.execute(q, p).fetchone()  # noqa: E731
+    # No staging run is left behind, and the finished run exists once.
+    assert one("SELECT count(*) FROM runs WHERE run_id LIKE %s", f"{run_id}%")[0] == 1
 
     finished, arm, config = one("SELECT finished_at, arm, config FROM runs WHERE run_id = %s", run_id)
     assert finished is not None
@@ -219,9 +227,10 @@ def test_registry_matches_only_after_the_confirmation_and_the_first_pattern_wins
         event("ev-4", 12, "C2", "login", "login", device_fp="fp-C2"),  # day-0 device: never an indicator
     ]
     world_id = _load(conn, tmp_path, accounts, events)
-    run_id = f"r-{secrets.token_hex(4)}"
-    start_run(conn, run_id, world_id, arm="patterns", meko_mode="fake", config={})
-    registry = StoreRegistry(conn, world_id, run_id, batch=10)
+    staging = begin_run(
+        conn, f"r-{secrets.token_hex(4)}", world_id, arm="patterns", meko_mode="fake", config={}
+    )
+    registry = StoreRegistry(conn, world_id, staging, batch=10)
     delivered = list(order(events))
     assert registry.matches(delivered[0].event) == []  # nothing confirmed yet: no query at all
     assert registry.queries == 0
@@ -239,3 +248,101 @@ def test_registry_matches_only_after_the_confirmation_and_the_first_pattern_wins
         ("pattern-2", "indicator", ("ev-3",))
     ]
     assert registry.matches(delivered[3].event) == []
+
+
+def test_a_confirmation_empties_the_cached_batch(conn, tmp_path) -> None:
+    accounts = [account("C1"), account("C2")]
+    events = [
+        event("ev-1", 0, "C1", "login", "login", device_fp="fp-evil"),
+        event("ev-2", 10, "C2", "login", "login", device_fp="fp-evil"),
+        event("ev-3", 20, "C2", "transaction", "payee_add", {"type": "payee_add", "payee_id": "py-m"}),
+    ]
+    world_id = _load(conn, tmp_path, accounts, events)
+    staging = begin_run(
+        conn, f"r-{secrets.token_hex(4)}", world_id, arm="patterns", meko_mode="fake", config={}
+    )
+    registry = StoreRegistry(conn, world_id, staging, batch=10)
+    delivered = list(order(events))
+    at = int(START.timestamp())
+    registry.confirm(
+        Pattern("pattern-1", frozenset(), frozenset({("device", "fp-evil")}), ("ev-1",)),
+        FeedItem("confirmed-1", at, ("ev-1",)),
+    )
+    # One query answers ev-2 and caches ev-3, which matches nothing yet.
+    assert [m.pattern_id for m in registry.matches(delivered[1].event)] == ["pattern-1"]
+    assert registry.queries == 1
+    assert registry._batches.cache == {"ev-3": []}
+    # A new confirmation lists ev-3's payee: the cached answer must not be used.
+    registry.confirm(
+        Pattern("pattern-2", frozenset(), frozenset({("payee", "py-m")}), ("ev-1",)),
+        FeedItem("confirmed-2", at, ("ev-1",)),
+    )
+    assert [m.pattern_id for m in registry.matches(delivered[2].event)] == ["pattern-2"]
+    assert registry.queries == 2
+
+
+# ----- replacing a run -------------------------------------------------------------------------
+
+
+def _fail_on_second_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the second reuse query fail mid-run, with a message that must never be printed."""
+    real, calls = store_backend.reuse_as_of, []
+
+    def failing(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise psycopg.errors.UndefinedTable("relation at 10.9.8.7 failed, password hunter2")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(store_backend, "reuse_as_of", failing)
+
+
+def test_a_failed_run_leaves_the_finished_run_as_it_was(
+    settings: Settings, conn, monkeypatch: pytest.MonkeyPatch, capsys, tmp_path
+) -> None:
+    _, done = asyncio.run(replay_world(0, memory="patterns", settings=settings, store="postgres"))
+    run_id = done.stats["store"]["run_id"]
+
+    def snapshot() -> tuple:
+        count = lambda table: conn.execute(  # noqa: E731
+            sql.SQL("SELECT count(*) FROM {} WHERE run_id = %s").format(sql.Identifier(table)), (run_id,)
+        ).fetchone()[0]
+        finished = conn.execute("SELECT finished_at FROM runs WHERE run_id = %s", (run_id,)).fetchone()
+        return finished, *(count(t) for t in ("decisions", "cases", "case_events", "pattern_registry"))
+
+    before = snapshot()
+    assert before[0] is not None
+    assert before[1] == len(done.decisions)
+    assert before[4] > 0
+
+    _fail_on_second_query(monkeypatch)
+    with pytest.raises(psycopg.errors.UndefinedTable):
+        asyncio.run(replay_world(0, memory="patterns", settings=settings, store="postgres"))
+    assert snapshot() == before
+    assert (
+        conn.execute("SELECT count(*) FROM runs WHERE run_id LIKE %s", (f"{run_id}.part-%",)).fetchone()[0]
+        == 0
+    )
+
+    # The command line reports the failure by category only.
+    monkeypatch.setattr(commands, "load_settings", lambda: settings)
+    _fail_on_second_query(monkeypatch)  # a fresh count for this run
+    out_dir = tmp_path / "out"
+    assert main(["run", "--memory", "patterns", "--store", "postgres", "--out", str(out_dir)]) == 2
+    out = capsys.readouterr().out
+    assert out.strip() == "Event store: database: database error 42P01 (UndefinedTable)."
+    assert snapshot() == before
+
+
+def test_a_run_over_another_world_is_never_replaced(conn, tmp_path) -> None:
+    one_world = _load(conn, tmp_path / "a", [account("C1")], [event("ev-1", 0, "C1", "login", "login")])
+    other_world = _load(conn, tmp_path / "b", [account("C1")], [event("ev-1", 5, "C1", "login", "login")])
+    run_id = f"r-{secrets.token_hex(4)}"
+    first = begin_run(conn, run_id, one_world, arm="off", meko_mode="none", config={})
+    finish_run(conn, first, run_id, one_world, [], [])
+    second = begin_run(conn, run_id, other_world, arm="off", meko_mode="none", config={})
+    with pytest.raises(StoreError, match="another world"):
+        finish_run(conn, second, run_id, other_world, [], [])
+    stored = conn.execute("SELECT world_id, finished_at FROM runs WHERE run_id = %s", (run_id,)).fetchone()
+    assert stored[0] == one_world
+    assert stored[1] is not None

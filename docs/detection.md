@@ -30,8 +30,10 @@ Code is in [`rta/detect/`](../rta/detect/).
 1. **Replay.** The world is generated, and the detector gets its accounts and events, exactly as
    they would be read back from `accounts.jsonl` and `events.jsonl`, and replays the events
    through the existing replayer and bus (`rta/replay.py`), in timestamp and event-id order.
-   `replay_world` does this in memory and writes nothing (the evaluation harness uses it);
-   `run_world` then writes the world, the decisions, the traces and a scored summary.
+   `replay_world` does this in memory and writes no file (the evaluation harness uses it); with
+   the default `--store memory` it writes nothing at all, with `--store postgres` it writes the
+   run to the event store ([below](#on-the-event-store---store-postgres)). `run_world` then
+   writes the world, the decisions, the traces and a scored summary.
 2. **Analyst feed** (`feed.py`). At each confirmed wave-1 campaign's `confirmed_at`, the arm gets
    that campaign's event ids, as the protocol's "What each arm sees" defines. Only an opaque feed id,
    the time and the event ids leave the module; the playbook, victim, completion and indicators do
@@ -139,8 +141,16 @@ PostgreSQL URL (local, CI) or Meko AMP, through the same connection code as `rta
   closing time 48 hours after the last signal if the replay went on past it), the events in each
   case (every event it decided and every evidence id its decisions cite) and one decision per
   event: action, the score as `risk_score` (score / 100) and as an integer in `evidence`, the
-  evidence ids, whether agents were called, and the trace's reasoning as the rationale. Running
-  the same run id again replaces the run. Traces stay in `trace.jsonl`.
+  evidence ids, whether agents were called, and the trace's reasoning as the rationale. Traces
+  stay in `trace.jsonl`.
+- **Replacing a run.** The store keeps a run as `<run id>.<first 12 hex digits of the events'
+  SHA-256>` (for example `seed-0-memory-patterns-rules.22f899f6a920`), so a run over another
+  world (a new generator version, say) never replaces it. While it runs, the run and its patterns
+  live under a staging id (`<that id>.part-<8 hex digits>`); the final transaction deletes the
+  finished run of the same id, moves the staged run and its patterns to the final id and writes
+  the cases and decisions. Until that commit the previous finished run is untouched; a run that
+  fails deletes its staging rows (best effort: if the connection is lost, an unfinished staging
+  run stays behind, visible by its empty `finished_at`, and does no harm).
 - **Batches.** Each query answers a batch of 512 upcoming events at once, each event against its
   own past only; a new confirmation empties the indicator batch. A seed-0 world takes 5 reuse
   queries, 5 indicator queries and 3 registry writes, instead of thousands of single lookups:
@@ -150,7 +160,7 @@ PostgreSQL URL (local, CI) or Meko AMP, through the same connection code as `rta
   (`tests/test_detect_store_db.py`, run in CI against PostgreSQL 16). A second test compares
   every event's reuse answer with the dictionaries on a synthetic world of 2,000 events with many
   events per second, at batch sizes 1, 97 and 5,000. `summary.json` gains a `store` entry with
-  the world id, the query counts and the rows written.
+  the stored run and world ids, the query counts and the rows written.
 
 Wall time of one seed-0 replay (rules agents, FakeMeko; world generation included, outputs not
 written), on the Windows laptop with local PostgreSQL 16.2 (`pgserver`), three runs each, on 12

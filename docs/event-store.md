@@ -88,10 +88,13 @@ loads in one transaction: all of it or none.
 `rta run --store postgres` ([`docs/detection.md`](detection.md#on-the-event-store---store-postgres),
 [`rta/detect/store_backend.py`](../rta/detect/store_backend.py)) migrates the schema, loads the
 world under `seed-<n>-<first 12 hex digits of the events' SHA-256>` (a no-op when it is there),
-creates the run in `runs` (replacing a run with the same id), records each confirmed pattern in
+creates the run in `runs` under a staging id, records each confirmed pattern in
 `pattern_registry` with its provenance as the analyst feed confirms it, answers the prefilter's
-joins with the two queries above, and at the end copies `cases`, `case_events` and `decisions`
-in one transaction ([`rta/store/results.py`](../rta/store/results.py)). Its decisions and traces
+joins with the two queries above, and at the end, in one transaction, replaces the finished run
+of the same id with the staged one and copies `cases`, `case_events` and `decisions`
+([`rta/store/results.py`](../rta/store/results.py)). The stored run id carries the world's
+digest (`seed-0-memory-patterns-rules.22f899f6a920`), so a run over another world never
+replaces it, and a run that fails leaves the previous finished run as it was. Its decisions and traces
 are byte-identical to the in-process run. No migration was needed: the provenance (who
 confirmed, the feed item, signals, indicators, events) is in `pattern_registry.evidence`, the
 integer score and the evidence ids in `decisions.evidence`. The run on Meko AMP is still to be
