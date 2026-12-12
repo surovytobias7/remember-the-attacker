@@ -1,0 +1,157 @@
+# Demo UI: `rta demo`
+
+`rta demo` replays one development world twice, with memory off (arm A's shape) and memory on
+(arm C's shape: shared signals plus confirmed patterns), and opens a Streamlit app that tells the
+story in under five minutes: an attacker's wave-1 campaign is confirmed by the analyst, the same
+attacker returns in wave 2, and the memory arm flags them earlier than the arm without memory.
+
+```
+uv run --extra ui rta demo                  # world 100, opens http://127.0.0.1:8501
+uv run --extra ui rta demo --seed 107       # another development world (100-119)
+uv run rta demo --prepare-only              # only produce the two replays (no Streamlit needed)
+uv run --extra ui rta demo --refresh        # replay both arms again
+uv run --extra ui streamlit run rta/ui/app.py -- --seed 100   # the app alone; replays if needed
+```
+
+It needs no API key and spends no Meko quota: both replays use rules agents on FakeMeko through
+`rta.detect.run.run_world`, as `rta run` and `rta pilot` do, at the default cutoff 72 (the
+cutoff the pilot fitted for both arms on the tuning worlds). The demo builds its own FakeMeko
+settings and reads no settings file, so it stays on FakeMeko even when `RTA_MEKO_MODE` says
+otherwise. A replay takes a few seconds; the outputs go to `data/generated/demo/` (ignored by
+git), one `rta run` output per arm in a directory named `demo-seed-<n>-memory-<arm>-rules`, so
+the demo never takes an `rta run` directory for one of its own. Streamlit and Plotly are the optional `ui` extra, so the
+detector, its tests and CI do not install them.
+
+**Only complete, current replays are shown.** Each replay is written to a temporary directory,
+stamped (`demo-stamp.json`: seed, arm, rules agents, cutoff, generator version and a SHA-256 of
+the code that produces a replay: `rta/world`, `rta/detect`, `rta/memory` and `rta/replay.py`) and
+only then moved into place, so a replay that stopped half-way is never shown; the previous
+replay is kept until its replacement is in place. The app refuses a replay whose stamp differs
+from what this code would write, whose summary or manifest names another world or arm, or whose
+decisions and trace lines are not exactly one per event and one per agent call; `rta demo`
+replays such an arm again, and `--refresh` replays both. A directory under a demo name without a
+demo stamp is never replaced: `rta demo` stops and says so.
+
+**Nothing leaves the machine.** `rta demo` starts Streamlit on 127.0.0.1 only, with usage
+statistics off and with its secrets search pointed at a file name in a new private temporary
+directory, which is empty and removed when the app stops, so Streamlit reads no `~/.streamlit/secrets.toml` or `.streamlit/secrets.toml`
+(it would otherwise copy their values into the environment). A set address also keeps a headless
+Streamlit from looking up the machine's external IP address online. `.streamlit/config.toml`
+sets the same for a direct `streamlit run` from the repository root (`[secrets] files = []`).
+
+![The attacker's journey on development world 100](images/ui-journey.png)
+
+## What it shows
+
+The header has four figures: wave-2 campaigns caught before the harm with memory on, against
+memory off; how much earlier memory on flagged the showcase campaign, and against what (memory
+off's first flag, or the harm when memory off never flags it); genuine customers flagged before
+wave 3 per arm; and the patterns memory on learned from the analyst. The first three are the
+evaluator's view and say so. Then five tabs:
+
+1. **The attacker's journey.** Four beats (the wave-1 attack, the analyst's confirmation, the
+   return in wave 2, the earlier flag), then a timeline of the campaign's events with each arm's
+   score (line) and action (marker shape: ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the
+   step-up level, the harm (marked as the evaluator's) and the update where memory on first
+   counted the confirmed pattern. A table lists each event as both arms saw it with both arms'
+   decisions. **Why?** explains either arm's decision on any event of the campaign from its
+   trace: score and action, the guard's verdict, confirmed-pattern matches, the four channel
+   agents' observations, the memories used with their verification verdicts and writers, the
+   memories written and the evidence ids. A pattern match says how it was found (an exact
+   indicator looked up in process, or a search candidate code verified because the case showed
+   all its signals), the feed item it was learned from, where the case first counted it (a case
+   keeps a verified match on later updates, which carry the evidence ids of that first update)
+   and what it adds to the score (one pattern weight per update: the indicator weight if any
+   match is an indicator match, else the behaviour weight, however many patterns match). Recalled signals are listed for transparency only: they are not passed to the
+   agents and change no score. An event without new signals shows the case update whose standing
+   score applies; an event outside a case says so.
+2. **Memory on vs off.** Campaigns caught before the harm per wave and arm (waves 1 and 2), the
+   genuine customers flagged and stepped up per arm before wave 3, and every wave-1 and wave-2
+   campaign with each arm's outcome, first flag and lead (with what the lead is measured
+   against). A genuine customer is any customer who
+   is not the victim of a wave-1 or wave-2 campaign; they count as flagged (or stepped up) when an
+   event of theirs before wave 3, not labelled as an attack, got a hold or block (or a step-up).
+   This is not the protocol's whole-month benign figure in `summary.json`, which reaches into
+   wave 3 and leaves out wave-3 victims.
+3. **Analyst queue.** Every case an arm opened before wave 3, in the order it opened (the
+   protocol's analyst cases are alerts for review whatever the cutoff), with the most severe
+   action so far, first hold or block, peak score, updates, confirmed patterns and signals. A
+   toggle keeps only the cases with a hold or block, another adds the evaluator's verdict (the
+   campaigns among the case's events, or "no labelled attack events in this case", which may still
+   be ordinary activity on a victim's account); a case
+   opens in the Why panel at its first hold or block, or at its highest-scoring update.
+4. **Activity feed.** What an arm did, newest first: analyst confirmations (kept as a pattern, or
+   "nowhere to keep it" with memory off), cases opened, actions raised and confirmed patterns
+   counted for the first time in a case.
+5. **What memory learned.** Each pattern: when it was learned, in how many cases it counted (by
+   indicator or behaviour), and how many search candidates code verified or rejected; the case
+   updates that counted a pattern over time; and how many signals each channel agent wrote and how
+   often other cases recalled them.
+
+## Two views, kept apart
+
+What the arms saw and did comes from the events, the analyst feed, `decisions.jsonl`,
+`trace.jsonl` and the run statistics in `summary.json`. What really happened (which events form
+a campaign, playbooks, crews, victims, outcomes, a case's verdict) comes from the labels and
+`campaigns.json`, which the protocol keeps with the evaluator; the UI reads them after the run
+and marks every such element as the evaluator's view: the header figures, the story's caption,
+the campaign picker, the harm marker on the timeline, the "Harm (evaluator)" column, the outcomes
+and the comparison, the queue's verdict toggle and the expanders.
+
+## Wave 3 is held out
+
+The protocol ("Worlds") holds the wave-3 playbooks out of the design, and no wave-3 outcome may
+be shown before the tuning freeze. The loader (`rta.ui.data.load_world`, `load_run`) drops wave 3
+before any view model is built: every event from the first day of wave 3 on (day 22, from
+`world.toml`, never from the campaigns), every event labelled wave 3, every wave-3 campaign and
+every decision and trace line of those events. Of `summary.json` only the wave-1 and wave-2
+outcomes and the feed log leave the loader; the genuine customers are counted from the shown
+decisions, not taken from its whole-month figures. Every view therefore ends when wave 3 begins,
+and the header says so. Tests scramble every held-out input in both replays (wave-3 and later
+decisions, trace lines, labels and events, the wave-3 campaigns and the summaries' wave-3 and
+whole-month figures) and check that every view model and everything the app renders (text,
+tables and the Plotly figures) stays the same. The demo shows development worlds only (100-119):
+the tuning worlds are not shown, and the reported worlds do not exist before the freeze.
+
+## The showcase campaign
+
+`pick_showcase` chooses deterministically among the wave-2 campaigns on which memory on counted a
+confirmed pattern no later than its first flag (hold or block), so the story can credit the
+pattern, and flagged earlier than memory off. It prefers, in this order: a campaign memory on
+caught before the harm and memory off did not; the longest lead; the campaign id. The lead runs
+from memory on's first flag to memory off's, or to the harm when memory off never flagged the
+campaign, and the app says which. The
+pattern's source is the feed item it was learned from (`summary.json`'s feed log), matched to the
+confirmed wave-1 campaign with exactly those events. When memory gains nothing on a world, the
+app says so and still shows any campaign.
+
+On world 100 the showcase is W2-02, a credential-stuffing takeover: memory on matches pattern-1
+by an exact indicator (device fp-d6c71945d150, which the confirmed help-desk takeover W1-04 also
+used) at step 3 and blocks there, 59 minutes and four steps before memory off, which first flags
+the cash-out itself. Memory on catches 4 of 6 wave-2 campaigns before the harm, memory off 3;
+each arm flags 4 of 139 genuine customers and steps up 25 before wave 3, and opens 65 cases, 14
+of them with a hold or block. One development world is an example, not a result; the pilot over
+the twenty development worlds is in [`docs/detection.md`](detection.md).
+
+## Code
+
+- [`rta/ui/data.py`](../rta/ui/data.py): the data layer. Pure Python, no Streamlit or Plotly
+  import (a test checks): the replay stamp, loading and checking the two runs (current stamp,
+  same world, same cutoff), the wave-3 filter, the showcase, the story, the timeline, the Why view, the
+  comparison, the queue, the activity feed and the learning summary.
+- [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
+  each in a temporary directory that is stamped and then moved into place.
+- [`rta/ui/app.py`](../rta/ui/app.py): the Streamlit app, a layout over the view models.
+  Colours follow the arms (memory off blue, memory on orange); lines also differ by dash and
+  actions by marker shape, so colour never carries meaning alone, and every chart has a table or
+  direct labels beside it.
+- [`rta/commands/demo.py`](../rta/commands/demo.py): `rta demo`.
+- [`tests/test_ui.py`](../tests/test_ui.py): the data layer on real replays of world 100, the
+  command, and the app through Streamlit's `AppTest` (skipped without the `ui` extra; run it with
+  `uv run --extra ui pytest tests/test_ui.py`).
+
+## Not yet
+
+- Model agents: the demo replays rules agents only (model mode needs its own cutoff fit).
+- Live Meko: FakeMeko only, like every run so far.
+- Arm B's and D's shapes, the poisoning arm and the evaluation harness's reports.
