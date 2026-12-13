@@ -478,9 +478,10 @@ The gaps:
   fallback, one world takes 75-91 hours, so the budget's three worlds may or may not finish by an
   early-January end date. Step 6 now also lowers the number of descriptive worlds until they finish
   by the end date, and the replication does not run past it.
-- **G14, overlapping live worlds** (steps 5 and 6). **Open.** Step 5 runs arm C "in seed order";
-  step 6 says only "starting at seed 2". It is not said whether live worlds may run at the same
-  time, each with its own datapacks and allocation, while they share the rate limit and the
+- **G14, overlapping live worlds** (step 6). **Open.** Step 5 ran a live primary test's arm C "in
+  seed order", but it no longer applies (decision 2); step 6, which now governs every live run of a
+  reported world, says only "starting at seed 2". It is not said whether live worlds may run at the
+  same time, each with its own datapacks and allocation, while they share the rate limit and the
   subscription.
 
 ## Measured for this plan

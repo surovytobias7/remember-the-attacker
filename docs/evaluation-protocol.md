@@ -344,8 +344,10 @@ step-up, hold or block.
   on the primary test's backend, H3, H4 and H6 on FakeMeko). Arms without memory calls (B0, A)
   give the same run on both backends. Arms D and D-naive are compared on FakeMeko only (H6), so
   each gets its own cutoff, τ(D, FakeMeko) and τ(D-naive, FakeMeko), fitted by this procedure from
-  its own tuning runs; their citations, and so H6, do not depend on τ, but the actions reported for
-  the events an injected claim targets do.
+  its own tuning runs. Their citation counts, H6's per-world differences, do not depend on τ. Two
+  things do: the actions reported for the events an injected claim targets, and whether H6 can be
+  tested at all, since an arm infeasible at the budget (τ = 101) enters H6 with p = 1, as for every
+  secondary test ("A fixed family of five tests").
 - Each arm's false-positive rate is the share of the **benign cohort** (customers who are never
   campaign victims, 134 of 150 per world) with at least one flag on their own genuine events over
   the 30 days, pooled over both tuning worlds (268 customers).
