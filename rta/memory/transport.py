@@ -41,14 +41,19 @@ from rta.memory.scrub import scrub
 # silently uses the account's default datapack, so a call without one is refused (research report,
 # "Meko gateway"). Any other tool is refused outright: a new tool joins this list, with its quota
 # bucket in ``ledger.TOOL_BUCKETS`` if it is metered, before it can be used.
+# ``datapack_create`` names a datapack too: the gateway's own, which Meko uses only to route the
+# call's trace (the new datapack's id comes back in the answer).
 DATAPACK_TOOLS = frozenset(
     {
         "artifact_put",
         "context_search",
         "conversation_add_message",
         "conversation_create",
+        "datapack_create",
+        "datapack_describe",
         "knowledgebase_search",
         "memory_add",
+        "memory_get_all",
         "memory_get_by_id",
         "memory_search",
         "memory_update",
@@ -57,6 +62,30 @@ DATAPACK_TOOLS = frozenset(
     }
 )
 SUPPORTED_TOOLS = DATAPACK_TOOLS
+# Tools whose call can be sent again with the same input after its outcome became unknown, because
+# a repeat changes nothing Meko stores: reads, a conversation created under its ``session_id``
+# (Meko's dedup key), a turn sent with its ``seed`` (Meko returns the same message id) and an
+# artifact (identical bytes return the same artifact). Every other tool is a write that Meko may
+# have stored (``memory_add``, ``memory_update``, ``datapack_create``, ``track_token_usage``): it is
+# sent again only when no attempt of it left the gateway ("Memory writes in doubt" in the
+# evaluation protocol).
+REPEATABLE_TOOLS = frozenset(
+    {
+        "artifact_put",
+        "context_search",
+        "conversation_add_message",
+        "conversation_create",
+        "datapack_describe",
+        "knowledgebase_search",
+        "memory_get_all",
+        "memory_get_by_id",
+        "memory_search",
+        "selflearning_verify",
+    }
+)
+# Tools whose input schema has no ``agent_id`` (and refuses unknown fields): the gateway keys their
+# calls by its agent like every other call, but does not send it.
+AGENTLESS_TOOLS = frozenset({"datapack_create", "datapack_describe", "track_token_usage"})
 # Loggers that see raw MCP traffic: whole requests and SSE messages at DEBUG, and response bodies in
 # the tracebacks of parse errors at ERROR (``logger.exception``), all before scrubbing. The MCP
 # session logs under the bare name ``client`` (for example a notification that fails validation),
@@ -241,6 +270,52 @@ def _track_token_usage(data: Mapping[str, Any]) -> dict[str, Any] | None:
     return {}
 
 
+def _datapack_create(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The new datapack's id, as ``datapack_id`` (or inside ``data``, as Meko's REST answer has
+    it): a UUID. Meko's MCP answer to this tool has not been recorded yet; the forms accepted are
+    those of its REST answer and of ``datapack_describe``."""
+    inner = data.get("data")
+    datapack = data.get("datapack_id")
+    if datapack is None and isinstance(inner, dict):
+        datapack = inner.get("datapack_id")
+    if not _name(datapack):
+        return None
+    try:
+        UUID(datapack)
+    except ValueError:
+        return None
+    return {"datapack_id": datapack}
+
+
+def _datapack_describe(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The datapack's ``memory_count``: a whole number, 0 or more (spike test_02)."""
+    count = data.get("memory_count")
+    if type(count) is not int or count < 0:
+        return None
+    return {"memory_count": count}
+
+
+def _memory_get_all(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """One page of the datapack's memories: ``{"memories": [row, ...], "total": n, "total_pages":
+    n}`` (spikes test_03, test_11), each row with its ``id`` (a non-empty string) and its text as
+    ``data`` (a string or null). Only those are kept: a listed row also names the writing
+    account's user and email, which no recording may hold."""
+    rows, total, pages = data.get("memories"), data.get("total"), data.get("total_pages")
+    if not isinstance(rows, list) or type(total) is not int or type(pages) is not int:
+        return None
+    if total < 0 or pages < 0:
+        return None
+    kept: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, dict) or not _name(row.get("id")):
+            return None
+        text = row.get("data")
+        if text is not None and not _unicode(text):
+            return None
+        kept.append({"id": row["id"], "data": text})
+    return {"memories": kept, "total": total, "total_pages": pages}
+
+
 # The documented form of the answer of each tool the gateway calls, as a function that returns
 # the fields the gateway reads, or None when the answer is not in that form.
 REPLY_FORMS: dict[str, Callable[[Mapping[str, Any]], dict[str, Any] | None]] = {
@@ -248,7 +323,10 @@ REPLY_FORMS: dict[str, Callable[[Mapping[str, Any]], dict[str, Any] | None]] = {
     "context_search": _context_search,
     "conversation_add_message": _conversation_add_message,
     "conversation_create": _conversation_create,
+    "datapack_create": _datapack_create,
+    "datapack_describe": _datapack_describe,
     "memory_add": _memory_add,
+    "memory_get_all": _memory_get_all,
     "memory_search": _memory_search,
     "track_token_usage": _track_token_usage,
 }
