@@ -35,11 +35,13 @@ generator has no new code path, so `generate(seed)` and its golden hashes stay a
 
 These values and the sweep below were fixed in the code before any stress world was generated.
 During development, before the wave-3 rule was applied to the tests, one smoke check counted the
-attack phone calls of stress-v1's seed 100 over all three waves (8, of which 4 withheld), and the
+attack phone calls of stress-v1's seed 100 over all three waves, and the
 first version of the tests asserted on wave-3 campaigns' caller numbers without printing them. No
 wave-3 outcome was computed or looked at, and nothing was set because of either.
 The split of wave 2 by ring and crew campaigns ("Where memory's catches come from") was added to
-the report after the first run of the sweep, to explain its numbers; no parameter changed.
+the report after the first run of the sweep, to explain its numbers; no parameter changed. The
+split of arm C's extra catches by memory evidence was added on 13 Dec 2026 in the same way (see
+"Changes to these numbers").
 
 Details:
 
@@ -107,8 +109,11 @@ and the pilot entry under "Changes"):
    days before wave 2) runs on the same shown worlds (below). Its calibration differs from the
    arms' τ, so its numbers compare with each other, not with the arms'. On a shown world, the
    calibration leaves out the customers who are victims only in wave 3, so its cohort is smaller
-   than in `rta world oracle`. The first review of this PR checked that the full cohort gives the
+   than in `rta world oracle`. The first review of PR #34 checked that the full cohort gives the
    same thresholds in all twelve variants.
+5. Arm C's extra wave-2 catches over arm A are split by how the campaign links to wave 1 and by
+   the memory evidence in force at C's first flag on it, read from the replay's own traces, as
+   `rta recall` does.
 
 No live Meko, no model agent and no paid call is used: the gateways are built on FakeMeko directly,
 without settings.
@@ -120,113 +125,174 @@ and campaigns through the same copy. The replays read the whole world, as every
 replay does; the fit of τ reads no campaign outcome. A test checks that the report holds no wave-3
 campaign or count.
 
-## Results (measured 12 Dec 2026)
+## Results (measured 13 Dec 2026)
 
 Rules agents on FakeMeko, development worlds 100-119, 120 wave-2 and 100 wave-1 campaigns per
-variant. Generator `world-v1.1` with each variant's overlay.
+variant. Generator `world-v1.1` with each variant's overlay. Arm C's shape is the one on `main`
+after behaviour-level recall (PR #37: verified behaviour matches and corroboration by another
+case, [`docs/detection.md`](detection.md)) and FakeMeko's write-order ties (PR #40). The first
+measurement, of 12 Dec 2026, came before both and is replaced here (see "Changes to these
+numbers").
 
 ### stress-v1 against the main world
 
 | | Main world (reuse 0.5, every call shown) | stress-v1 (reuse 0.25, 68% of attack calls hidden) |
 |---|---|---|
 | τ fitted on tuning worlds 0-1, arm A / arm C | 72 / 72 (10 and 11 of 268 flagged) | 72 / 72 (10 and 11 of 268 flagged) |
-| Wave 1 caught before completion, A → C | 49 → 51 of 100 (p = 0.5) | 41 → 43 of 100 (p = 0.5) |
-| **Wave 2 caught before completion, A → C** | **80 → 102 of 120** (+18.3 points) | **46 → 76 of 120** (+25.0 points) |
-| Worlds with d_s > 0 / = 0 / < 0 | 17 / 3 / 0 | 17 / 3 / 0 |
-| Exact two-sided sign-flip p over 20 worlds | 0.000015 | 0.000015 |
-| Campaign cells: both / only C / only A / neither | 80 / 22 / 0 / 18 | 46 / 30 / 0 / 44 |
-| Pooled benign false positives, A / C | 3.5% / 3.7% (93 and 98 of 2,680) | 3.5% / 3.7% (94 and 99 of 2,680) |
-| False-alarm guard (C at most 1 point above A) | passes; world 103 over the margin | passes; world 103 over the margin |
-| Worlds over 5%, A / C | 1 / 2 | 2 / 3 |
+| Wave 1 caught before completion, A → C | 49 → 53 of 100 (p = 0.25) | 41 → 48 of 100 (p = 0.031) |
+| **Wave 2 caught before completion, A → C** | **80 → 110 of 120** (+25.0 points) | **46 → 91 of 120** (+37.5 points) |
+| Worlds with d_s > 0 / = 0 / < 0 | 18 / 2 / 0 | 19 / 1 / 0 |
+| Exact two-sided sign-flip p over 20 worlds | 0.000008 | 0.000004 |
+| Campaign cells: both / only C / only A / neither | 80 / 30 / 0 / 10 | 46 / 45 / 0 / 29 |
+| Pooled benign false positives, A / C | 3.5% / 3.8% (93 and 102 of 2,680) | 3.5% / 4.0% (94 and 107 of 2,680) |
+| False-alarm guard (C at most 1 point above A) | passes; world 106 over the margin | passes; worlds 100, 101 and 106 over the margin |
+| Worlds over 5%, A / C | 1 / 2 | 2 / 5 |
 | Oracle reference, wave 2: rules → oracle | 50 → 102 | 48 → 94 |
 | Wave-2 campaigns reusing an exact wave-1 indicator | 111 of 120 | 89 of 120 |
 | Wave-2 attack calls with no number | 0 of 80 | 46 of 80 |
 
-The main world's column reproduces the first arms pilot of 12 Dec 2026 exactly (protocol,
-"Changes"), so the stress runner and `rta pilot` measure the same thing.
+Arm C now catches more wave-2 campaigns than the oracle reference in every variant. The oracle
+knows only the exact confirmed indicators and is calibrated differently, so this is not a ranking:
+the extra comes from behaviour matches and corroborations, which the oracle does not have.
+
+The main world's column reproduces the development pilot after PR #40 exactly (protocol, entry of
+13 Dec 2026: wave 2 A 80, C 110 of 120; benign 93 and 102 of 2,680), so the stress runner and
+`rta pilot` / `rta recall` measure the same thing.
 
 stress-v1 per world, d_s = k_s(C) − k_s(A) for seeds 100-119:
-1, 1, 0, 1, 3, 1, 0, 3, 2, 1, 2, 2, 3, 0, 2, 1, 2, 1, 2, 2.
+2, 3, 2, 2, 3, 3, 0, 3, 3, 2, 2, 3, 4, 1, 2, 1, 2, 2, 3, 2.
 
 ### Sweep over reuse rate and hidden callers
 
 "Hidden" is the share of attack calls without the attacker's number: 0 (every call shown), 0.68
 (stress-v1: 58% withheld, 10% spoofed) or 1.00 (90% withheld, 10% spoofed). Genuine calls are
 withheld at 2.8% whenever attack calls are hidden. Every variant fitted τ = 72 for both arms. The
-pooled benign false positives, of 2,680 cohort customers, are 93 (A) and 98 (C) with every call
-shown, 94 and 99 with stress-v1's hidden callers and 94 and 100 with every attack call hidden, at
-every reuse rate: 3.5% and 3.7% when rounded. The false-alarm guard passes in all twelve, with
-world 103 over the margin in each.
+pooled benign false positives, of 2,680 cohort customers, depend only on the hidden callers, not
+on the reuse rate: 93 (A) and 102 (C) with every call shown (3.5% and 3.8%), 94 and 107 with
+stress-v1's hidden callers (3.5% and 4.0%), and 94 and 106 with every attack call hidden (3.5% and
+4.0%). The false-alarm guard passes in all twelve. The worlds over its margin are 106 with every
+call shown, 100, 101 and 106 with stress-v1's callers, and 106, 107 and 113 with every attack call
+hidden.
 
 | Variant | Reuse | Hidden | Wave 1, A → C | Wave 2, A → C | Lift (points) | d_s > 0 / < 0 | Sign-flip p | Oracle wave 2 |
 |---|---|---|---|---|---|---|---|---|
-| main | 0.5 | 0 | 49 → 51 | 80 → 102 | +18.3 | 17 / 0 | 0.000015 | 50 → 102 |
-| reuse-0.5-hidden | 0.5 | 0.68 | 41 → 43 | 68 → 94 | +21.7 | 18 / 0 | 0.000008 | 48 → 100 |
-| reuse-0.5-all-hidden | 0.5 | 1.00 | 38 → 40 | 61 → 89 | +23.3 | 18 / 0 | 0.000008 | 48 → 97 |
-| reuse-0.25-shown | 0.25 | 0 | 49 → 51 | 55 → 82 | +22.5 | 15 / 0 | 0.000061 | 50 → 95 |
-| **stress-v1** | **0.25** | **0.68** | **41 → 43** | **46 → 76** | **+25.0** | **17 / 0** | **0.000015** | **48 → 94** |
-| reuse-0.25-all-hidden | 0.25 | 1.00 | 38 → 40 | 42 → 73 | +25.8 | 18 / 0 | 0.000008 | 48 → 92 |
-| reuse-0.1-shown | 0.1 | 0 | 49 → 51 | 34 → 66 | +26.7 | 17 / 0 | 0.000015 | 50 → 88 |
-| reuse-0.1-hidden | 0.1 | 0.68 | 41 → 43 | 31 → 64 | +27.5 | 17 / 0 | 0.000015 | 48 → 87 |
-| reuse-0.1-all-hidden | 0.1 | 1.00 | 38 → 40 | 29 → 62 | +27.5 | 17 / 0 | 0.000015 | 48 → 85 |
-| reuse-0-shown | 0 | 0 | 49 → 51 | 22 → 54 | +26.7 | 17 / 0 | 0.000015 | 50 → 81 |
-| reuse-0-hidden | 0 | 0.68 | 41 → 43 | 22 → 54 | +26.7 | 17 / 0 | 0.000015 | 48 → 81 |
-| reuse-0-all-hidden | 0 | 1.00 | 38 → 40 | 22 → 54 | +26.7 | 17 / 0 | 0.000015 | 48 → 80 |
+| main | 0.5 | 0 | 49 → 53 | 80 → 110 | +25.0 | 18 / 0 | 0.000008 | 50 → 102 |
+| reuse-0.5-hidden | 0.5 | 0.68 | 41 → 48 | 68 → 104 | +30.0 | 19 / 0 | 0.000004 | 48 → 100 |
+| reuse-0.5-all-hidden | 0.5 | 1.00 | 38 → 47 | 61 → 101 | +33.3 | 20 / 0 | 0.000002 | 48 → 97 |
+| reuse-0.25-shown | 0.25 | 0 | 49 → 53 | 55 → 97 | +35.0 | 18 / 0 | 0.000008 | 50 → 95 |
+| **stress-v1** | **0.25** | **0.68** | **41 → 48** | **46 → 91** | **+37.5** | **19 / 0** | **0.000004** | **48 → 94** |
+| reuse-0.25-all-hidden | 0.25 | 1.00 | 38 → 47 | 42 → 89 | +39.2 | 20 / 0 | 0.000002 | 48 → 92 |
+| reuse-0.1-shown | 0.1 | 0 | 49 → 53 | 34 → 84 | +41.7 | 20 / 0 | 0.000002 | 50 → 88 |
+| reuse-0.1-hidden | 0.1 | 0.68 | 41 → 48 | 31 → 82 | +42.5 | 20 / 0 | 0.000002 | 48 → 87 |
+| reuse-0.1-all-hidden | 0.1 | 1.00 | 38 → 47 | 29 → 80 | +42.5 | 20 / 0 | 0.000002 | 48 → 85 |
+| reuse-0-shown | 0 | 0 | 49 → 53 | 22 → 77 | +45.8 | 20 / 0 | 0.000002 | 50 → 81 |
+| reuse-0-hidden | 0 | 0.68 | 41 → 48 | 22 → 76 | +45.0 | 20 / 0 | 0.000002 | 48 → 81 |
+| reuse-0-all-hidden | 0 | 1.00 | 38 → 47 | 22 → 75 | +44.2 | 20 / 0 | 0.000002 | 48 → 80 |
 
-Wave 1 has 100 campaigns and wave 2 has 120 in every variant.
+Wave 1 has 100 campaigns and wave 2 has 120 in every variant. Wave 1's sign-flip p is 0.25 with
+every call shown, 0.031 with stress-v1's hidden callers and 0.0078 with every attack call hidden,
+at every reuse rate.
 
 ### Where memory's catches come from
 
 Wave-2 campaigns caught before completion, A → C, by how a campaign links to wave 1: the ring's
 campaigns (linked by construction, whatever the reuse rate), the crews' campaigns that reuse at
 least one exact indicator (mule, device, hosting server or caller number), and the crews'
-campaigns that reuse none.
+campaigns that reuse none. Arm A catches no campaign that arm C misses in any variant, so the
+difference in each cell is C's extra catches.
 
 | Variant | Ring (60) | Crew, reusing | Crew, fresh |
 |---|---|---|---|
-| main | 40 → 57 | 40 → 45 of 51 | 0 → 0 of 9 |
-| reuse-0.5-hidden | 35 → 56 | 33 → 38 of 46 | 0 → 0 of 14 |
-| reuse-0.25-shown | 32 → 54 | 23 → 28 of 34 | 0 → 0 of 26 |
-| **stress-v1** | **30 → 54** | **16 → 22 of 29** | **0 → 0 of 31** |
-| reuse-0.1-shown | 24 → 53 | 9 → 12 of 19 | 1 → 1 of 41 |
-| reuse-0-shown | 21 → 53 | none | 1 → 1 of 60 |
+| main | 40 → 57 | 40 → 47 of 51 | 0 → 6 of 9 |
+| reuse-0.5-hidden | 35 → 57 | 33 → 40 of 46 | 0 → 7 of 14 |
+| reuse-0.25-shown | 32 → 57 | 23 → 28 of 34 | 0 → 12 of 26 |
+| **stress-v1** | **30 → 57** | **16 → 22 of 29** | **0 → 12 of 31** |
+| reuse-0.1-shown | 24 → 56 | 9 → 12 of 19 | 1 → 16 of 41 |
+| reuse-0-shown | 21 → 56 | none | 1 → 21 of 60 |
+
+Arm C's extra wave-2 catches, split by the memory evidence in force at C's first flag on the
+campaign, as `rta recall` splits them (`rta.detect.recall_report.classify`, docs/detection.md):
+an exact indicator of a confirmed campaign, a verified behaviour match with no exact indicator, or
+a corroboration by another account's case with neither. Every extra catch had one of the three;
+none came without memory evidence.
+
+| Variant | Ring: indicator / behaviour / corroboration | Crew reusing | Crew fresh |
+|---|---|---|---|
+| main | 17 / 0 / 0 | 5 / 2 / 0 | 0 / 5 / 1 |
+| reuse-0.5-hidden | 21 / 1 / 0 | 5 / 2 / 0 | 0 / 6 / 1 |
+| reuse-0.5-all-hidden | 22 / 2 / 0 | 6 / 2 / 0 | 0 / 7 / 1 |
+| reuse-0.25-shown | 22 / 2 / 1 | 5 / 0 / 0 | 0 / 10 / 2 |
+| **stress-v1** | **24 / 2 / 1** | **6 / 0 / 0** | **0 / 10 / 2** |
+| reuse-0.25-all-hidden | 25 / 2 / 1 | 6 / 0 / 0 | 0 / 11 / 2 |
+| reuse-0.1-shown | 29 / 3 / 0 | 3 / 0 / 0 | 0 / 13 / 2 |
+| reuse-0.1-hidden | 30 / 3 / 0 | 3 / 0 / 0 | 0 / 13 / 2 |
+| reuse-0.1-all-hidden | 30 / 2 / 0 | 3 / 0 / 0 | 0 / 14 / 2 |
+| reuse-0-shown | 32 / 3 / 0 | none | 0 / 18 / 2 |
+| reuse-0-hidden | 32 / 3 / 0 | none | 0 / 17 / 2 |
+| reuse-0-all-hidden | 32 / 2 / 0 | none | 0 / 17 / 2 |
+
+The main world's split (22 by an exact indicator, 7 by behaviour, 1 by corroboration) is the
+development pilot's in docs/detection.md.
 
 ## What the numbers say
 
-1. **Memory still helps in every variant, and its lead does not shrink.** Arm C catches more
-   wave-2 campaigns early than arm A in 15 to 18 of the 20 worlds and fewer in none, with p ≤
-   0.000061 everywhere and 5 or 6 more flagged genuine customers than arm A (of 2,680). In stress-v1
-   the gap is 30 campaigns (46 → 76), against 22 in the main world.
-2. **The harder world costs both arms, and arm A more.** Fewer campaigns are caught by either arm
-   as reuse falls and callers hide: arm C falls from 102 to 76 in stress-v1 and to 54 at reuse 0,
-   arm A from 80 to 46 and to 22. Arm A loses more because the rules have no memory, but they do
-   join accounts: a device, payee or caller number already seen on another account
-   (`device_reuse`, `payee_reuse`, `caller_reuse` in `rta/detect/features.py`) raises their score
-   too, and those joins vanish with the reuse. So in the main world part of the reuse helped both
-   arms, and the gap was smaller than the reuse alone would suggest.
-3. **Hidden callers hurt the rules most, and mostly in wave 1.** Hiding 68% of attack calls costs
-   both arms 8 wave-1 catches (49 → 41 and 51 → 43) and arm A 12 wave-2 catches at reuse 0.5
-   (80 → 68). A spoofed call removes the "unregistered number" signal (every attack call is about a
-   sensitive intent), and a withheld one removes the crew's caller join. Memory's lead on wave 1 stays at 2 campaigns, which is not
-   distinguishable from zero (p = 0.5 in every variant).
-4. **Most of the extra catches are ring campaigns.** In the main world 17 of the 22 extra catches
-   are ring campaigns; in stress-v1 24 of 30; at reuse 0 all 32. The generator links every wave-2
-   ring campaign to wave 1 through mule M1 or phone FP-X (see "Details") at every reuse rate, but
-   the reuse rate still changes the ring's campaigns: a member that pays M1 reuses FP-X only with
-   the reuse rate, and other draws change the timing and steps of many of them. So arm A's ring
-   catches fall too (40 → 21 from reuse 0.5 to 0, every call shown), while arm C's stay between 53
-   and 57. Among the crews' campaigns, arm C gains only on those that reuse an indicator (+5 in the
-   main world, +6 in stress-v1). On the crews' fresh campaigns it gains nothing in any variant
-   (0 → 0, or 1 → 1). This split is an observed breakdown. It does not separate what exact recall
-   and behaviour recall each contribute.
+1. **Memory still helps in every variant, and its lead grows as the world gets harder.** Arm C
+   catches more wave-2 campaigns early than arm A in 18 to 20 of the 20 worlds and fewer in none,
+   with p ≤ 0.000008 everywhere. In stress-v1 the gap is 45 campaigns (46 → 91), against 30 in the
+   main world.
+2. **The harder world costs both arms, and arm A much more.** As reuse falls and callers hide,
+   arm A falls from 80 to 46 in stress-v1 and to 22 at reuse 0, arm C only from 110 to 91 and to
+   75-77. Arm A loses more because the rules have no memory, but they do join accounts: a device,
+   payee or caller number already seen on another account (`device_reuse`, `payee_reuse`,
+   `caller_reuse` in `rta/detect/features.py`) raises their score too, and those joins vanish
+   with the reuse. So in the main world part of the reuse helped both arms, and the gap was
+   smaller than the reuse alone would suggest.
+3. **Hidden callers hurt the rules most, and memory now recovers part of it in wave 1.** Hiding
+   68% of attack calls costs arm A 8 wave-1 catches (49 → 41) and 12 wave-2 catches at reuse 0.5
+   (80 → 68). A spoofed call removes the "unregistered number" signal (every attack call is about
+   a sensitive intent), and a withheld one removes the crew's caller join. Arm C loses 5 wave-1
+   catches (53 → 48), so its wave-1 lead grows from 4 campaigns (p = 0.25, not distinguishable
+   from zero) to 7 (p = 0.031), and to 9 with every attack call hidden (p = 0.0078). Wave 1 is
+   description only; the protocol tests wave 2.
+4. **Most of the extra catches are still ring campaigns, carried by an exact indicator.** In the
+   main world 17 of the 30 extra catches are ring campaigns, in stress-v1 27 of 45, at reuse 0
+   35 of 55; in every variant at least 17 of the ring's extra catches came from an exact
+   indicator. The generator links every wave-2 ring campaign to wave 1 through mule M1 or phone
+   FP-X (see "Details") at every reuse rate, so arm C's ring catches stay at 56 or 57 of 60 while
+   arm A's fall from 40 to 21 (a member that pays M1 reuses FP-X only with the reuse rate, and
+   other draws change the timing and steps of many campaigns).
+5. **Behaviour recall now catches crews that reuse nothing.** Before behaviour-level recall arm C
+   caught none of the crews' fresh campaigns that arm A missed. Now it catches 6 of 9 in the main
+   world, 12 of 31 in stress-v1 and 20 or 21 of 60 at reuse 0, against 0 or 1 for arm A. All of
+   these come from a verified behaviour match (5 to 18 per variant) or a corroboration by another
+   account's case (1 or 2), never an exact indicator, so this part of the lead does not depend on
+   reused infrastructure. Behaviour matches add few catches elsewhere (0 to 3 ring campaigns and
+   0 to 2 reusing crew campaigns per variant).
+6. **The price is a few more flagged genuine customers.** Arm C flags 9 more genuine customers
+   than arm A (of 2,680) with every call shown, 13 with stress-v1's callers and 12 with every
+   attack call hidden, up from 5 or 6 before behaviour-level recall. The pooled guard still
+   passes everywhere, but with hidden callers arm C is over 5% in 4 or 5 worlds (arm A in 2) and
+   3 worlds are over the guard's per-world margin.
 
-So the claim "memory helps" survives a lower reuse rate and hidden callers in this world. Its size
-and its p-value come mostly from the ring's campaigns, whose link to wave 1 this stress test does
-not vary: an organised ring that keeps one mule or one phone across its victims. The FCA's finding
-that mule accounts "had been used multiple times" (research note, row W5) supports that in kind,
-with no rate. A world in which the ring also breaks its link with some probability would show how
-much of the lead is left. The crew rows above, where arm C gains nothing without a reused
-indicator, suggest that the lead would shrink, but they do not measure it.
+So the claim "memory helps" survives a lower reuse rate and hidden callers in this world, and
+behaviour recall gives it a part that needs no reused indicator: about a third of the crews' fresh
+campaigns. The largest part of the lead still comes from the ring's campaigns, whose link to wave
+1 this stress test does not vary: an organised ring that keeps one mule or one phone across its
+victims. The FCA's finding that mule accounts "had been used multiple times" (research note, row
+W5) supports that in kind, with no rate. A world in which the ring also breaks its link with some
+probability would show how much of the lead is left; the fresh crew campaigns suggest that part of
+it would remain, through behaviour matches, but they do not measure it.
+
+### Changes to these numbers
+
+- **12 Dec 2026, first measurement** (PR #34), before behaviour-level recall. Arm C used exact
+  recall only: stress-v1 wave 2 46 → 76 of 120 (main world 80 → 102), wave 1 41 → 43, d_s
+  positive in 17 worlds, p = 0.000015, benign 94 and 99 of 2,680, and C caught none of the crews'
+  fresh campaigns that A missed in any variant. Arm A's numbers are unchanged since.
+- **13 Dec 2026, rerun** after PRs #37 and #40, with no change to any variant, seed, cutoff rule or
+  report field. The split by memory evidence was added to the report in the same change, after the
+  rerun's other numbers were seen and before its own were; it is a description and reads the
+  traces the replay already writes. Nothing was set on these numbers.
 
 ## Limits
 
@@ -237,11 +303,12 @@ indicator, suggest that the lead would shrink, but they do not measure it.
 - The variant leaves the ring's guaranteed link, the 3 confirmed wave-1 campaigns, the benign
   traffic and the attack share (about 11% of events) as they are, and models neither mules inside
   the bank nor foreign destinations.
-- Memory cannot add false positives here the way it could in a real bank: no genuine customer
-  ever touches a remembered mule, device or caller number (see [`docs/world.md`](world.md), oracle
-  check), so arm C's 5 or 6 extra flagged genuine customers come from other routes. The hidden
-  callers add one flagged genuine customer to arm A and one or two to arm C, through the withheld
-  genuine calls.
+- Exact recall cannot add false positives here the way it could in a real bank: no genuine
+  customer ever touches a remembered mule, device or caller number (see
+  [`docs/world.md`](world.md), oracle check), so arm C's 9 to 13 extra flagged genuine customers
+  come from other routes, such as a behaviour match or a corroboration on a genuine customer's
+  steps. The hidden callers add one flagged genuine customer to arm A and four or five to arm C,
+  through the withheld genuine calls.
 - The oracle's threshold is calibrated in each world on the days before wave 2 (`rta world
   oracle`), not fitted on the tuning worlds, so its numbers compare only with each other.
 

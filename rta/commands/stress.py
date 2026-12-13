@@ -64,4 +64,15 @@ def render(report: dict) -> str:
             f" {rate[a] * 100:>4.1f}/{rate[c] * 100:<4.1f}%"
             f" {r['oracle']['rules_caught_before']:>4}->{r['oracle']['oracle_caught_before']:<4}"
         )
+    lines.append(
+        "arm C's extra wave-2 catches over arm A, by evidence at its first flag"
+        " (indicator/behaviour/corroboration/none): ring | crew reusing | crew fresh"
+    )
+    for r in report["variants"]:
+        split = r["wave2_extra_by_evidence"]
+        cells = " | ".join(
+            "/".join(str(split[g][k]) for k in ("indicator", "behaviour", "corroboration", "none"))
+            for g in ("ring", "crew_reusing", "crew_fresh")
+        )
+        lines.append(f"{r['variant']['name']:<24} {cells}")
     return "\n".join(lines)

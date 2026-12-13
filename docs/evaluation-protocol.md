@@ -952,9 +952,8 @@ direction.
   untouched, no reported world was generated, and its numbers are descriptive. The variant and its
   sweep were fixed before any stress world was generated; the split of wave 2 by ring and crew
   campaigns was added to the report after the first sweep, as a description. During development
-  one smoke check counted the attack phone calls of one stress world over all waves (8, of which 4
-  withheld), and the first tests asserted on wave-3 campaigns' caller numbers without printing
-  them; no wave-3 outcome was computed or looked at, and H2's disclosure cites this entry.
+  one smoke check counted the attack phone calls of one stress world over all waves, and the
+  first tests asserted on wave-3 campaigns' caller numbers without printing them; no wave-3 outcome was computed or looked at, and H2's disclosure cites this entry.
   Rules agents on FakeMeko, τ fitted per
   variant on its tuning worlds 0-1 (72 for both arms in every variant), development seeds 100-119,
   waves 1-2 only (wave 3 withheld as in the evaluation harness): the named variant `stress-v1`
@@ -967,7 +966,7 @@ direction.
   and none are crew campaigns that reuse nothing; the split is observed and does not separate
   exact from behaviour recall. No setting of the main design was chosen because of the main world's numbers
   or these, and nothing was changed because of them. The "Development worlds" bullet above
-  now names `rta stress`.
+  now names `rta stress`. (Rerun after behaviour-level recall: entry of 13 Dec 2026 below.)
 - **12 Dec 2026, behaviour-level recall in arms B and C (before any reported world existed).**
   ([`docs/detection.md`](detection.md), "Behaviour-level recall".) Two changes to the arms' memory,
   both verified by code from in-process state: the decision logic, the verification and the
@@ -1071,3 +1070,18 @@ direction.
   moved slightly; arms A and C, H6 and the C − A comparison equal the earlier pilots', and D and
   D-naive now decide every event exactly as C on all 22 worlds. Nothing was changed because of
   it. How live Meko orders tied hits has not been measured.
+- **13 Dec 2026, stress worlds rerun after behaviour-level recall (before any reported world
+  existed).** ([`docs/stress-worlds.md`](stress-worlds.md).) The entry of 12 Dec 2026 on stress
+  worlds measured arm C before behaviour-level recall and the write-order ties. `rta stress
+  --sweep` was rerun on `main` after both, with no change to any variant, seed, cutoff rule or
+  report field, and gave stress-v1 wave 2 46 → 91 of 120 (main world 80 → 110), wave 1 41 → 48 of
+  100, d_s positive in 19 worlds and negative in none, p = 0.000004, pooled benign false positives
+  94 and 107 of 2,680 (guard passes; worlds 100, 101 and 106 over the margin). Across the sweep arm
+  C stays ahead in 18-20 worlds and behind in none, and now catches 6 to 21 of the crews' fresh
+  campaigns (arm A 0 or 1), through behaviour matches and corroborations only. The report gained
+  a split of arm C's extra catches by memory evidence (as `rta recall` splits them), added after
+  the rerun's other numbers were seen; the ring's extra catches still come mostly from exact
+  indicators. The runner now uses the shared `shown_world`, `feed_from_campaigns` and the world's
+  development seeds, and both changes gave a byte-identical report. The 12 Dec entry's count of a
+  stress world's attack calls over all waves was dropped from it and from the stress document,
+  since it included wave 3; what was looked at is unchanged. Nothing was set on these numbers.

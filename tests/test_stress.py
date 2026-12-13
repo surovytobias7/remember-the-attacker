@@ -266,7 +266,28 @@ def test_the_stress_pilot_reports_no_wave_3(
     assert sum(g["campaigns"] for g in groups.values()) == variant["campaigns"]
     assert sum(g["patterns"] for g in groups.values()) == variant["caught"]["patterns"]
     assert groups["ring"]["campaigns"] == 3
+    extra = variant["wave2_extra_by_evidence"]
+    assert set(extra) == set(groups)
+    assert sum(sum(row.values()) for row in extra.values()) == variant["cells"]["only_treatment"]
     text = json.dumps(report)
     assert "W3-" not in text
     assert '"3"' not in text
     assert "stress-v1" in capsys.readouterr().out
+
+
+def test_the_stress_pilot_runs_the_detectors_development_seeds() -> None:
+    import rta.detect.stress as stress_module
+    from rta.detect.run import DEVELOPMENT_SEEDS as DETECTOR_SEEDS
+
+    assert stress_module.DEVELOPMENT_SEEDS == DETECTOR_SEEDS == DEVELOPMENT_SEEDS
+
+
+def test_the_stress_feed_is_the_one_rta_run_reads(tmp_path) -> None:
+    from rta.detect.feed import feed_from_campaigns, read_feed
+
+    w = stress(100)
+    path = tmp_path / "campaigns.json"
+    path.write_bytes(dumps_json(w.campaigns))
+    feed = feed_from_campaigns(w.campaigns)
+    assert feed
+    assert feed == read_feed(path)
