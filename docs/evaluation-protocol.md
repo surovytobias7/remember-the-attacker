@@ -1078,7 +1078,8 @@ direction.
   100, d_s positive in 19 worlds and negative in none, p = 0.000004, pooled benign false positives
   94 and 107 of 2,680 (guard passes; worlds 100, 101 and 106 over the margin). Across the sweep arm
   C stays ahead in 18-20 worlds and behind in none, and now catches 6 to 21 of the crews' fresh
-  campaigns (arm A 0 or 1), through behaviour matches and corroborations only. The report gained
+  campaigns (arm A 0 or 1); each of its 6 to 20 extra catches among them came from a behaviour
+  match or a corroboration, none from an exact indicator. The report gained
   a split of arm C's extra catches by memory evidence (as `rta recall` splits them), added after
   the rerun's other numbers were seen; the ring's extra catches still come mostly from exact
   indicators. The runner now uses the shared `shown_world`, `feed_from_campaigns` and the world's

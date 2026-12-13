@@ -151,9 +151,10 @@ numbers").
 | Wave-2 campaigns reusing an exact wave-1 indicator | 111 of 120 | 89 of 120 |
 | Wave-2 attack calls with no number | 0 of 80 | 46 of 80 |
 
-Arm C now catches more wave-2 campaigns than the oracle reference in every variant. The oracle
-knows only the exact confirmed indicators and is calibrated differently, so this is not a ranking:
-the extra comes from behaviour matches and corroborations, which the oracle does not have.
+Arm C now catches more wave-2 campaigns than the oracle reference in 4 of the 12 variants (the
+three at reuse 0.5 and reuse-0.25-shown) and fewer in the other 8 (stress-v1: 91 against 94). The
+oracle knows only the exact confirmed indicators and its threshold is calibrated differently, so
+neither comparison is a ranking, and these numbers do not say where the difference comes from.
 
 The main world's column reproduces the development pilot after PR #40 exactly (protocol, entry of
 13 Dec 2026: wave 2 A 80, C 110 of 120; benign 93 and 102 of 2,680), so the stress runner and
@@ -236,10 +237,12 @@ development pilot's in docs/detection.md.
 
 ## What the numbers say
 
-1. **Memory still helps in every variant, and its lead grows as the world gets harder.** Arm C
-   catches more wave-2 campaigns early than arm A in 18 to 20 of the 20 worlds and fewer in none,
-   with p ≤ 0.000008 everywhere. In stress-v1 the gap is 45 campaigns (46 → 91), against 30 in the
-   main world.
+1. **Memory still helps in every variant, and its lead grows as reuse falls.** Arm C catches more
+   wave-2 campaigns early than arm A in 18 to 20 of the 20 worlds and fewer in none, with p ≤
+   0.000008 everywhere. In stress-v1 the gap is 45 campaigns (46 → 91), against 30 in the main
+   world. With every call shown it grows from 30 at reuse 0.5 to 42, 50 and 55 at reuse 0.25, 0.1
+   and 0. Hiding callers raises it at reuse 0.5 (30, 36, 40) and 0.25 (42, 45, 47), barely moves
+   it at 0.1 (50, 51, 51) and lowers it slightly at reuse 0 (55, 54, 53).
 2. **The harder world costs both arms, and arm A much more.** As reuse falls and callers hide,
    arm A falls from 80 to 46 in stress-v1 and to 22 at reuse 0, arm C only from 110 to 91 and to
    75-77. Arm A loses more because the rules have no memory, but they do join accounts: a device,
@@ -255,18 +258,19 @@ development pilot's in docs/detection.md.
    from zero) to 7 (p = 0.031), and to 9 with every attack call hidden (p = 0.0078). Wave 1 is
    description only; the protocol tests wave 2.
 4. **Most of the extra catches are still ring campaigns, carried by an exact indicator.** In the
-   main world 17 of the 30 extra catches are ring campaigns, in stress-v1 27 of 45, at reuse 0
-   35 of 55; in every variant at least 17 of the ring's extra catches came from an exact
+   main world 17 of the 30 extra catches are ring campaigns, in stress-v1 27 of 45, and at reuse 0
+   35 of 55 with every call shown (35 of 54 and 34 of 53 with callers hidden); in every variant at least 17 of the ring's extra catches came from an exact
    indicator. The generator links every wave-2 ring campaign to wave 1 through mule M1 or phone
-   FP-X (see "Details") at every reuse rate, so arm C's ring catches stay at 56 or 57 of 60 while
+   FP-X (see "Details") at every reuse rate, so arm C's ring catches stay between 55 and 57 of 60 while
    arm A's fall from 40 to 21 (a member that pays M1 reuses FP-X only with the reuse rate, and
    other draws change the timing and steps of many campaigns).
 5. **Behaviour recall now catches crews that reuse nothing.** Before behaviour-level recall arm C
    caught none of the crews' fresh campaigns that arm A missed. Now it catches 6 of 9 in the main
-   world, 12 of 31 in stress-v1 and 20 or 21 of 60 at reuse 0, against 0 or 1 for arm A. All of
-   these come from a verified behaviour match (5 to 18 per variant) or a corroboration by another
-   account's case (1 or 2), never an exact indicator, so this part of the lead does not depend on
-   reused infrastructure. Behaviour matches add few catches elsewhere (0 to 3 ring campaigns and
+   world, 12 of 31 in stress-v1 and 20 or 21 of 60 at reuse 0, against 0 or 1 for arm A (a
+   campaign both arms catch). Each of C's extra catches among them (6 in the main world, 12 in
+   stress-v1, 19 or 20 at reuse 0) came from a verified behaviour match (5 to 18 per variant) or a
+   corroboration by another account's case (1 or 2), never an exact indicator, so this part of the
+   lead does not depend on reused infrastructure. Behaviour matches add few catches elsewhere (0 to 3 ring campaigns and
    0 to 2 reusing crew campaigns per variant).
 6. **The price is a few more flagged genuine customers.** Arm C flags 9 more genuine customers
    than arm A (of 2,680) with every call shown, 13 with stress-v1's callers and 12 with every
@@ -275,8 +279,8 @@ development pilot's in docs/detection.md.
    3 worlds are over the guard's per-world margin.
 
 So the claim "memory helps" survives a lower reuse rate and hidden callers in this world, and
-behaviour recall gives it a part that needs no reused indicator: about a third of the crews' fresh
-campaigns. The largest part of the lead still comes from the ring's campaigns, whose link to wave
+behaviour recall gives it a part that needs no reused indicator: a third or more of the crews'
+fresh campaigns. The largest part of the lead still comes from the ring's campaigns, whose link to wave
 1 this stress test does not vary: an organised ring that keeps one mule or one phone across its
 victims. The FCA's finding that mule accounts "had been used multiple times" (research note, row
 W5) supports that in kind, with no rate. A world in which the ring also breaks its link with some
