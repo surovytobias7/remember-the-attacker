@@ -162,9 +162,12 @@ class WorldData:
 class Builder:
     """Mutable state shared by the benign and attack parts of one seed."""
 
-    def __init__(self, config: WorldConfig, seed: int) -> None:
+    def __init__(self, config: WorldConfig, seed: int, ring_link_prob: float = 1.0) -> None:
         self.config = config
         self.seed = seed
+        # Chance that a wave-2 ring campaign keeps its link to wave 1 (attacks.emit); 1 in the main
+        # world. Only the stress variants of rta.world.stress set another value.
+        self.ring_link_prob = ring_link_prob
         # Independent streams, so a change in one part (say, attacks) leaves the others intact.
         self.rng = random.Random(f"rta-world:{seed}:customers")
         self.benign_rng = random.Random(f"rta-world:{seed}:benign")
@@ -1789,13 +1792,20 @@ def _fingerprint_drift(b: Builder, rng: random.Random, c: Customer, day: int, in
 # ----- assembly ----------------------------------------------------------------------------------
 
 
-def generate(seed: int, config: WorldConfig | None = None) -> WorldData:
-    """Build one world. Refuses the reported seeds (see :data:`REPORTED_SEEDS`)."""
+def generate(seed: int, config: WorldConfig | None = None, *, ring_link_prob: float = 1.0) -> WorldData:
+    """Build one world. Refuses the reported seeds (see :data:`REPORTED_SEEDS`).
+
+    ``ring_link_prob`` is the chance that a wave-2 ring campaign keeps its link to wave 1 (mule M1
+    or the ring's phone FP-X; see :func:`rta.world.attacks.emit`). The main world keeps every link
+    (1, the default, which gives exactly the main world's files); only the stress variants of
+    :mod:`rta.world.stress` set a lower value, and the manifest then records it."""
     check_seed(seed)
     from rta.world import attacks  # local import: attacks builds on the classes above
 
+    if not 0 <= ring_link_prob <= 1:
+        raise ValueError(f"ring_link_prob must lie between 0 and 1, not {ring_link_prob!r}")
     config = config or load_config()
-    b = Builder(config, seed)
+    b = Builder(config, seed, ring_link_prob)
     build_customers(b)
     # Day-0 snapshot: what the bank knows before the event stream starts.
     accounts = [
@@ -2245,7 +2255,7 @@ def _manifest(
     channels: dict[str, int] = {}
     for event in events:
         channels[event["channel"]] = channels.get(event["channel"], 0) + 1
-    return {
+    manifest = {
         "generator_version": GENERATOR_VERSION,
         "seed": b.seed,
         "config_sha256": _sha(config.model_dump_json().encode()),
@@ -2263,3 +2273,6 @@ def _manifest(
             "campaigns.json": _sha(dumps_json(campaigns)),
         },
     }
+    if b.ring_link_prob != 1:  # only a stress variant's world; the main world's manifest has no key
+        manifest["ring_link_prob"] = b.ring_link_prob
+    return manifest

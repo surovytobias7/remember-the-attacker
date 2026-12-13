@@ -37,7 +37,8 @@ The ring is one operation behind several campaigns. It cashes out through two mu
 (M1, M2) and works from one Android phone (device FP-X). A ring help-desk campaign enrols FP-X
 when it reuses it, otherwise a fresh phone. Every wave-2 ring campaign is linked to wave 1: it
 either pays mule M1, which wave 1 used, or uses the ring's phone, with or without an enrolment.
-A test checks this.
+A test checks this. Only a stress variant can break this link (the generator's `ring_link_prob`,
+1 here; see [`docs/stress-worlds.md`](stress-worlds.md), "Breaking the ring's link").
 
 Each playbook targets the customers it can work on: credential stuffing needs an older account
 that still logs in with a password alone (8% of customers), a SIM swap needs SMS codes, push
