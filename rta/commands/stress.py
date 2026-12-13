@@ -12,10 +12,17 @@ def register(commands: argparse._SubParsersAction) -> None:
         "stress",
         help="does shared memory still help on harder worlds? (stress variants, development worlds)",
     )
-    stress.add_argument(
+    which = stress.add_mutually_exclusive_group()
+    which.add_argument(
         "--sweep",
         action="store_true",
         help="run the whole sweep over reuse rate and hidden callers, not only stress-v1",
+    )
+    which.add_argument(
+        "--ring-link",
+        action="store_true",
+        help="run the ring-link sweep, where the ring's wave-2 campaigns can lose their link to wave 1"
+        " (report stress-ring-link.json)",
     )
     stress.add_argument(
         "--out",
@@ -29,13 +36,15 @@ def register(commands: argparse._SubParsersAction) -> None:
 def _stress(args: argparse.Namespace) -> int:
     import asyncio
 
-    from rta.detect.stress import STRESS_V1, run_stress, sweep_variants
+    from rta.detect.stress import STRESS_V1, ring_link_variants, run_stress, sweep_variants
 
     # Rules agents and FakeMeko only, built without settings: nothing here spends quota.
-    variants = sweep_variants() if args.sweep else [STRESS_V1]
-    report = asyncio.run(run_stress(variants))
+    if args.ring_link:
+        report = asyncio.run(run_stress(ring_link_variants(), ring_split=True))
+    else:
+        report = asyncio.run(run_stress(sweep_variants() if args.sweep else [STRESS_V1]))
     args.out.mkdir(parents=True, exist_ok=True)
-    path = args.out / "stress.json"
+    path = args.out / ("stress-ring-link.json" if args.ring_link else "stress.json")
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", "utf-8")
     print(render(report))
     print(f"written to {path}")
@@ -70,9 +79,30 @@ def render(report: dict) -> str:
     )
     for r in report["variants"]:
         split = r["wave2_extra_by_evidence"]
-        cells = " | ".join(
-            "/".join(str(split[g][k]) for k in ("indicator", "behaviour", "corroboration", "none"))
-            for g in ("ring", "crew_reusing", "crew_fresh")
-        )
+        cells = " | ".join(_evidence(split[g]) for g in ("ring", "crew_reusing", "crew_fresh"))
         lines.append(f"{r['variant']['name']:<24} {cells}")
+    if any("wave2_ring_by_link" in r for r in report["variants"]):
+        lines.append(
+            "ring's wave-2 campaigns by whether their link to wave 1 held: A->C/campaigns"
+            " (C's extra catches indicator/behaviour/corroboration/none)"
+        )
+        for r in report["variants"]:
+            a, c = r["baseline"], r["treatment"]
+            cells = " | ".join(
+                f"{link} {row[a]}->{row[c]}/{row['campaigns']} ({_evidence(row['extra_by_evidence'])})"
+                for link, row in r["wave2_ring_by_link"].items()
+            )
+            lines.append(f"{r['variant']['name']:<24} {cells}")
+    for pair in report.get("ring_pairs", []):
+        lines.append(
+            f"ring's wave-2 campaigns paired by seed and campaign, {pair['kept']} -> {pair['broken']}"
+            " (state with every link -> state at the lower probability: campaigns)"
+        )
+        for before, moves in pair["moves"].items():
+            cells = ", ".join(f"{state} {n}" for state, n in moves.items())
+            lines.append(f"  {before:<30} -> {cells}")
     return "\n".join(lines)
+
+
+def _evidence(counts: dict[str, int]) -> str:
+    return "/".join(str(counts[k]) for k in ("indicator", "behaviour", "corroboration", "none"))

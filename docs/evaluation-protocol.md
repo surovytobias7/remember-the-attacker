@@ -1157,3 +1157,31 @@ direction.
   to the frozen settle time, and both are stated with every live result. The Meko gateway's
   module docstring still said that a degraded arm falls back to its rules; it now says that the
   arm keeps running without memory, as the gateway's rule 6 and step 7 already did.
+- **13 Dec 2026, stress worlds: breaking the ring's link to wave 1 (before any reported world
+  existed).** ([`docs/stress-worlds.md`](stress-worlds.md), "Breaking the ring's link".) The stress
+  sweep showed that most of arm C's lead comes from the ring's wave-2 campaigns, which the
+  generator always links to wave 1 (mule M1 or phone FP-X). The generator gained `ring_link_prob`:
+  a wave-2 ring campaign keeps that link only with this probability, drawn from a stream of its
+  own, and otherwise pays a fresh mule from a fresh phone whose identifiers come from a second
+  stream of its own, so nothing else in the world changes. Its default, 1, gives `world-v1.1`
+  byte for byte (golden hashes unchanged), and `rta stress --sweep` gave a byte-identical report
+  before and after the change. `rta stress --ring-link` runs seven variants: the main world's
+  settings and stress-v1's, each at ring link 1, 0.5 and 0, and reuse 0 with every call shown at
+  ring link 0. The setting, the variants and the report's split of the ring by link were fixed in
+  the code and the stress document, and committed, before any such world was generated. Rules
+  agents on FakeMeko, τ = 72 for both arms in every variant, development seeds 100-119, waves 1-2
+  only: with every ring link broken, wave 2 caught early was 60 → 91 of 120 with the main world's
+  settings (80 → 110 with every link) and 23 → 71 with stress-v1's (46 → 91), d_s positive in 16
+  and 20 worlds and negative in none, p = 0.000031 and 0.000002; with no exact link left anywhere
+  (reuse 0, ring link 0) it was 2 → 58, d_s positive in all 20 worlds. Pooled benign false
+  positives did not move with the ring link (93 and 102, and 94 and 107, of 2,680; guard passes).
+  Arm C's extra catches on broken ring campaigns all came from behaviour matches or
+  corroboration, none from an exact indicator. So arm C catches fewer campaigns without the link,
+  and its lead over arm A stays in number, but not on the same campaigns: paired by campaign
+  (added after review round 1 as a description), 14 of the 17 and 13 of the 24 ring campaigns that
+  C caught alone, with its first flag classified as an exact-indicator match, are missed by both
+  arms once the link breaks, while
+  the rules lose 20 of 40 and 23 of 30 ring campaigns both arms caught, of which C still catches
+  15 and 16 through behaviour matches or corroboration. At ring link 0.5 C catches about half of
+  the broken ring campaigns (13 and 12 of 26). These are development worlds of a variant,
+  descriptive only; nothing was set on them.

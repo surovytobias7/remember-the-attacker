@@ -14,6 +14,13 @@ FP-X, and later members pay either; a member paying M1 reuses FP-X with ``reuse_
 ring member stays linked to wave 1 through at least one exact indicator. For the crews, each
 piece of wave-1 infrastructure is reused in wave 2 with probability ``reuse_prob``.
 
+The stress variants (``rta.world.stress``, docs/stress-worlds.md) can break the ring's link: with
+``ring_link_prob`` below 1 a wave-2 ring campaign keeps it only with that probability, drawn from a
+stream of its own. A campaign whose link breaks makes every draw the linked campaign would make,
+then pays a fresh mule and works from a fresh phone whose identifiers come from another stream of
+its own. So only its mule and device differ: every other event, identifier and time of the world
+stays as it is, and the main world (``ring_link_prob`` 1) is unchanged.
+
 Residential-proxy exits sit in the victim's own country and ISP, like real residential proxies.
 A campaign draws its own (a hand-made session keeps one throughout) and none is carried over to
 another campaign, so an IP or ISP seen in one campaign says little about the next. They are not
@@ -49,7 +56,7 @@ from rta.world.generator import (
     residential_exit,
     small_online_sum,
 )
-from rta.world.infra import HOSTING_COUNTRIES, Device, Place
+from rta.world.infra import HOSTING_COUNTRIES, Device, Ids, Place
 from rta.world.transcripts import TRANSCRIPTS
 
 RING_ID = "R1"
@@ -214,14 +221,26 @@ def wave_start(b: Builder, wave: int) -> int:
 class Run:
     """Emits one campaign's events and records the infrastructure it touches."""
 
-    def __init__(self, b: Builder, campaign: Campaign, kits: dict[str, Kit], ring_kit: Kit, mules: list[str]):
+    def __init__(
+        self,
+        b: Builder,
+        campaign: Campaign,
+        kits: dict[str, Kit],
+        ring_kit: Kit,
+        mules: list[str],
+        broken_ids: Ids | None = None,
+    ):
         self.b, self.c, self.v = b, campaign, campaign.victim
         self.rng = b.attack_rng
         self.kit = kits.get(campaign.crew)
         self.ring_kit = ring_kit
         self.ring_mules = mules
+        # Set for a ring campaign whose link to wave 1 broke (emit): its fresh mule and phone take
+        # identifiers from this stream, so the world's other identifiers stay as they are.
+        self.broken_ids = broken_ids
         self._device: Device | None = None
         self._mule: str | None = None
+        self._linked_mule: str | None = None  # the ring mule the campaign pays if its link holds
         self._agents: list[str] = []
 
     # infrastructure: wave 1 uses the crew's kit, wave 2 reuses each piece with reuse_prob,
@@ -236,7 +255,10 @@ class Run:
     def device(self) -> Device:
         if self._device is None:
             base = self.ring_kit if self.c.ring else self.kit
-            if self.c.ring and self.c.wave < 3 and (self.c.wave == 1 or self.mule() != self.ring_mules[0]):
+            ring = self.c.ring and self.c.wave < 3
+            if ring:
+                self.mule()  # the ring mule, chosen before the device as always; sets _linked_mule
+            if ring and (self.c.wave == 1 or self._linked_mule != self.ring_mules[0]):
                 self._device = self.ring_kit.device  # the link that a new mule cannot provide
             elif base is not None and self._reuse():
                 self._device = base.device
@@ -244,6 +266,10 @@ class Run:
                 nova = NOVA_PHONE if self.c.playbook == "A5-slow" else NOVA_DEVICE
                 template = base.device if base is not None else nova
                 self._device = Device(self.b.ids.new("fp"), template.ua_family, template.os, template.mobile)
+            if self.broken_ids is not None:
+                # The link broke: the draws above were the linked campaign's, the phone is fresh.
+                phone = self.ring_kit.device
+                self._device = Device(self.broken_ids.new("fp"), phone.ua_family, phone.os, phone.mobile)
             self._note("device_fps", self._device.fp)
         return self._device
 
@@ -251,9 +277,11 @@ class Run:
         if self._mule is None:
             if self.c.ring and self.c.wave < 3:
                 slot = self.c.ring_slot if self.c.wave == 2 else 0
-                self._mule = (
+                self._linked_mule = (
                     self.ring_mules[slot] if slot < len(self.ring_mules) else self.rng.choice(self.ring_mules)
                 )
+                # A campaign whose link broke pays a fresh mule instead (after the same draws).
+                self._mule = self._linked_mule if self.broken_ids is None else self.broken_ids.new("py")
             elif self.kit is not None and self._reuse():
                 self._mule = self.kit.mule
             else:
@@ -645,11 +673,22 @@ def emit(b: Builder, plan: Plan) -> None:
     ring_kit = Kit(device=Device(ids.new("fp"), "BankApp-Android", "Android", mobile=True), mule="")
     ring_mules = [ids.new("py"), ids.new("py")]
     ring_slots: dict[int, int] = {}
+    # Whether each wave-2 ring campaign keeps its link to wave 1: one draw per such campaign from a
+    # stream of its own, whatever ring_link_prob, so worlds that differ only in ring_link_prob share
+    # every draw (a link that breaks at one probability breaks at every lower one). A broken
+    # campaign's fresh mule and phone take identifiers from another stream that shares the main
+    # stream's record of used tokens, so no identifier repeats and the main stream is not shifted.
+    link_rng = random.Random(f"rta-world:{b.seed}:ring-link")
+    broken_ids = Ids(random.Random(f"rta-world:{b.seed}:ring-link-ids"), seen=ids.seen)
     for campaign in plan.campaigns:
+        broken = False
         if campaign.ring:
             campaign.ring_slot = ring_slots.get(campaign.wave, 0)
             ring_slots[campaign.wave] = campaign.ring_slot + 1
-        PLAYBOOK_RUNNERS[campaign.playbook](Run(b, campaign, kits, ring_kit, ring_mules))
+            if campaign.wave == 2:
+                broken = not link_rng.random() < b.ring_link_prob
+        run = Run(b, campaign, kits, ring_kit, ring_mules, broken_ids if broken else None)
+        PLAYBOOK_RUNNERS[campaign.playbook](run)
         if campaign.stuffing_targets:
             _stuffing(b, campaign)
         _victim_reacts(b, campaign)

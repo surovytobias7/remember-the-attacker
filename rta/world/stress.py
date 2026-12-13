@@ -4,16 +4,23 @@ A stress variant is a descriptive sensitivity analysis (docs/stress-worlds.md), 
 of the main world. ``generate`` builds the main world unchanged (``world-v1.1``), and nothing here
 is called from it. A variant changes two things that the realism research (PR #30,
 ``docs/research/world-realism.md``: rows W5-W8, W10 and W6, proposals P4 and P2) found to favour
-memory:
+memory, and may change a third, the ring's link (below):
 
 * **Reuse across victims.** The main world reuses each piece of a crew's wave-1 infrastructure in
   wave 2 with ``reuse_prob`` 0.5, a design choice no source supports with a rate. A variant
   generates with its own ``reuse_prob``. The ring's structural link to wave 1 does not depend on
-  it, so it survives any rate.
+  it, so it survives any rate unless ``ring_link_prob`` breaks it.
 * **Hidden callers.** In the main world every attack phone call shows a number the crew may reuse.
   In a variant a share of attack calls is withheld (no number at all) and a share shows the
   victim's own registered number (spoofed). A share of genuine calls is withheld too, so a
   withheld call is not an attack-only shape.
+
+A third setting, ``ring_link_prob``, breaks the ring's structural link to wave 1: a wave-2 ring
+campaign keeps it (mule M1 or the ring's phone FP-X) only with that probability, and otherwise pays
+a fresh mule from a fresh phone. It is passed to the generator (``generate(..., ring_link_prob=)``,
+see ``rta.world.attacks.emit``), which draws the links from a stream of their own. Its default, 1,
+keeps every link, and a variant records it only when it differs from 1, so the variants that leave
+it alone keep their manifests and reports byte for byte.
 
 The callers are changed after generation, on a copy of the world, from a random stream of their
 own: one draw per phone call, whatever the shares, so variants that differ only in their shares
@@ -21,8 +28,9 @@ share every call's draw (common random numbers). The shares are thresholds on th
 withheld calls of a smaller withheld share are a subset of a larger one's, and a call spoofed
 under one variant can be withheld under another. The campaigns' recorded caller numbers
 (``indicators`` and ``reused_indicators``) are then recomputed from the calls as the bank heard
-them, and the manifest's file hashes follow. A variant with zero shares and ``reuse_prob`` 0.5
-gives exactly the main world's files, and only the manifest says which variant it is.
+them, and the manifest's file hashes follow. A variant with zero shares, ``reuse_prob`` 0.5 and
+``ring_link_prob`` 1 gives exactly the main world's files, and only the manifest says which
+variant it is; with ``ring_link_prob`` below 1 the broken campaigns' mule and device differ.
 
 Only the tuning seeds 0-1 and the development seeds 100-119 of the protocol's pilot may be
 generated; the reported seeds 2-21 are refused before the tuning freeze, and so is every other
@@ -69,12 +77,23 @@ class StressVariant(BaseModel):
     attack_victim_number_share: float = Field(ge=0, le=1)
     # Share of genuine phone calls with no number.
     benign_withheld_share: float = Field(ge=0, le=1)
+    # Chance that a wave-2 ring campaign keeps its link to wave 1 (mule M1 or phone FP-X); 1 keeps
+    # every link, as the main world does.
+    ring_link_prob: float = Field(default=1.0, ge=0, le=1)
 
     @model_validator(mode="after")
     def _shares(self) -> StressVariant:
         if self.attack_withheld_share + self.attack_victim_number_share > 1 + 1e-9:
             raise ValueError("the attack call shares must not add up to more than 1")
         return self
+
+    def record(self) -> dict[str, Any]:
+        """The variant as manifests and reports record it: ``ring_link_prob`` only when it is not
+        1, so a variant that keeps every link is recorded exactly as before the setting existed."""
+        data = self.model_dump()
+        if self.ring_link_prob == 1:
+            del data["ring_link_prob"]
+        return data
 
     @property
     def hides_callers(self) -> bool:
@@ -128,13 +147,13 @@ def variant_config(variant: StressVariant, base: WorldConfig | None = None) -> W
 
 
 def generate_stress(seed: int, variant: StressVariant = STRESS_V1) -> WorldData:
-    """Build one world of ``variant``: the main generator at the variant's reuse rate, then its
-    callers hidden (``hide_callers``)."""
+    """Build one world of ``variant``: the main generator at the variant's reuse rate and ring link
+    probability, then its callers hidden (``hide_callers``)."""
     check_stress_seed(seed)
-    world = generate(seed, variant_config(variant))
+    world = generate(seed, variant_config(variant), ring_link_prob=variant.ring_link_prob)
     if variant.hides_callers:
         world = hide_callers(world, variant)
-    world.manifest["variant"] = variant.model_dump()
+    world.manifest["variant"] = variant.record()
     return world
 
 

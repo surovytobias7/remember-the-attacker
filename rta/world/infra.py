@@ -119,9 +119,15 @@ class Network:
 class Ids:
     """Opaque identifiers. Hex tokens from the seeded generator; never derived from labels."""
 
-    def __init__(self, rng: random.Random) -> None:
+    def __init__(self, rng: random.Random, seen: set[str] | None = None) -> None:
         self._rng = rng
-        self._seen: set[str] = set()
+        # Two streams that share ``seen`` never hand out the same token.
+        self._seen: set[str] = set() if seen is None else seen
+
+    @property
+    def seen(self) -> set[str]:
+        """Every token handed out so far, by this stream and any stream sharing the set."""
+        return self._seen
 
     def new(self, prefix: str, length: int = 12) -> str:
         while True:
