@@ -16,6 +16,7 @@ from rta.detect.stress import (
     RING_LINK_PROBS,
     ring_link_variants,
     ring_linked,
+    ring_pairs,
     run_variant,
     shown_world,
     sweep_variants,
@@ -195,7 +196,8 @@ def test_the_ring_link_report_splits_the_ring_and_shows_no_wave_3(
 
     async def one_world(variants, ring_split=False):
         chosen = [v for v in variants if v.name == "stress-v1-ring-0"]
-        return {"variants": [await run_variant(v, seeds=(100,), ring_split=ring_split) for v in chosen]}
+        report = {"variants": [await run_variant(v, seeds=(100,), ring_split=ring_split) for v in chosen]}
+        return {**report, "ring_pairs": ring_pairs(report["variants"])}
 
     monkeypatch.setattr(stress_module, "run_stress", one_world)
     assert main(["stress", "--ring-link", "--out", str(tmp_path)]) == 0
@@ -210,6 +212,15 @@ def test_the_ring_link_report_splits_the_ring_and_shows_no_wave_3(
         assert sum(row[arm] for row in split.values()) == variant["wave2_by_group"]["ring"][arm]
     extra = sum(sum(row["extra_by_evidence"].values()) for row in split.values())
     assert extra == sum(variant["wave2_extra_by_evidence"]["ring"].values())
+    rows = variant["wave2_ring_campaigns"]
+    assert len(rows) == 3
+    assert all(row["campaign_id"].startswith("W2-") and not row["linked"] for row in rows)
+    states = [row["state"] for row in rows]
+    assert sum(s in ("both", "only_baseline") for s in states) == split["broken"]["off"]
+    assert sum(s == "both" or s.startswith("only_treatment") for s in states) == split["broken"]["patterns"]
+    for kind, count in variant["wave2_extra_by_evidence"]["ring"].items():
+        assert states.count(f"only_treatment:{kind}") == count
+    assert report["ring_pairs"] == []  # only one variant ran, so nothing to pair
     text = json.dumps(report)
     assert "W3-" not in text
     assert '"3"' not in text
@@ -220,3 +231,23 @@ def test_the_ring_link_and_sweep_flags_exclude_each_other(capsys: pytest.Capture
     with pytest.raises(SystemExit):
         main(["stress", "--sweep", "--ring-link"])
     assert "not allowed with" in capsys.readouterr().err
+
+
+def test_ring_pairs_pair_campaigns_by_seed_and_id() -> None:
+    def variant(name: str, states: list[str]) -> dict:
+        rows = [
+            {"seed": 100 + i // 3, "campaign_id": f"W2-0{i % 3 + 1}", "linked": True, "state": state}
+            for i, state in enumerate(states)
+        ]
+        return {"variant": {"name": name}, "wave2_ring_campaigns": rows}
+
+    kept = variant("main", ["both", "both", "only_treatment:indicator", "neither"])
+    broken = variant("main-ring-0", ["both", "only_treatment:behaviour", "neither", "neither"])
+    other = {"variant": {"name": "stress-v1"}}  # no ring rows: not paired
+    (pair,) = ring_pairs([kept, broken, other])
+    assert (pair["kept"], pair["broken"], pair["ring_link_prob"]) == ("main", "main-ring-0", 0.0)
+    assert pair["moves"] == {
+        "both": {"both": 1, "only_treatment:behaviour": 1},
+        "neither": {"neither": 1},
+        "only_treatment:indicator": {"neither": 1},
+    }

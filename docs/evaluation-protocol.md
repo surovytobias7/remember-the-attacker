@@ -1177,5 +1177,10 @@ direction.
   positives did not move with the ring link (93 and 102, and 94 and 107, of 2,680; guard passes).
   Arm C's extra catches on broken ring campaigns all came from behaviour matches or
   corroboration, none from an exact indicator. So arm C catches fewer campaigns without the link,
-  but its lead over arm A stays, because the rules lose their cross-account joins on the ring as
-  well. These are development worlds of a variant, descriptive only; nothing was set on them.
+  and its lead over arm A stays in number, but not on the same campaigns: paired by campaign
+  (added after review round 1 as a description), 14 of the 17 and 13 of the 24 ring campaigns that
+  C caught alone through an exact indicator are missed by both arms once the link breaks, while
+  the rules lose 20 of 40 and 23 of 30 ring campaigns both arms caught, of which C still catches
+  15 and 16 through behaviour matches or corroboration. At ring link 0.5 C catches about half of
+  the broken ring campaigns (13 and 12 of 26). These are development worlds of a variant,
+  descriptive only; nothing was set on them.

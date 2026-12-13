@@ -139,7 +139,8 @@ async def run_variant(
 ) -> dict[str, Any]:
     """Fit both arms on the variant's tuning worlds and compare them on its development worlds,
     waves 1 and 2 only. ``ring_split`` adds the split of the ring's wave-2 campaigns by whether
-    their link to wave 1 held (``wave2_ring_by_link``), as the ring-link sweep reports it."""
+    their link to wave 1 held (``wave2_ring_by_link``) and each such campaign's outcome
+    (``wave2_ring_campaigns``), as the ring-link sweep reports them."""
     if not seeds or any(type(seed) is not int or seed not in DEVELOPMENT_SEEDS for seed in seeds):
         raise ValueError("the stress pilot runs the development seeds 100-119 only")
     tuning = {seed: generate_stress(seed, variant) for seed in TUNING_SEEDS}
@@ -199,6 +200,9 @@ async def run_variant(
         report["wave2_ring_by_link"] = _ring_by_link(
             worlds, arms[BASELINE]["worlds"], arms[TREATMENT]["worlds"], evidence, arms[TREATMENT]["cutoff"]
         )
+        report["wave2_ring_campaigns"] = _ring_campaigns(
+            worlds, arms[BASELINE]["worlds"], arms[TREATMENT]["worlds"], evidence, arms[TREATMENT]["cutoff"]
+        )
     return report
 
 
@@ -252,6 +256,70 @@ def _ring_by_link(
                     raise AssertionError(f"{cid}: caught at the cutoff but never flagged before completion")
                 row["extra_by_evidence"][classify(at[campaign["event_ids"][position]])] += 1
     return split
+
+
+def _ring_campaigns(
+    worlds: dict[int, WorldData],
+    baseline: list[dict[str, Any]],
+    treatment: list[dict[str, Any]],
+    evidence: dict[int, tuple[WorldRun, dict[str, Any]]],
+    cutoff: int,
+) -> list[dict[str, Any]]:
+    """Each wave-2 ring campaign's outcome, so two variants can be paired campaign by campaign
+    (``ring_pairs``): whether its link held, and its state, ``both`` (both arms caught it before
+    completion), ``only_baseline``, ``neither`` or ``only_treatment:<evidence>`` with the memory
+    evidence in force at arm C's first flag on it (``rta.detect.recall_report.classify``)."""
+    rows = []
+    for wa, wc in zip(baseline, treatment, strict=True):
+        run, at = evidence[wc["seed"]]
+        for campaign in worlds[wc["seed"]].campaigns:
+            if campaign["wave"] != 2 or not campaign["ring_id"]:
+                continue
+            cid = campaign["campaign_id"]
+            caught_a, caught_c = wa["outcomes"][cid] == "before", wc["outcomes"][cid] == "before"
+            if caught_a and caught_c:
+                state = "both"
+            elif caught_a:
+                state = "only_baseline"
+            elif not caught_c:
+                state = "neither"
+            else:
+                position = run.first_flag(campaign, cutoff)
+                if position is None:  # pragma: no cover - caught before completion, so flagged before it
+                    raise AssertionError(f"{cid}: caught at the cutoff but never flagged before completion")
+                state = f"only_treatment:{classify(at[campaign['event_ids'][position]])}"
+            linked = ring_linked(campaign)
+            rows.append({"seed": wc["seed"], "campaign_id": cid, "linked": linked, "state": state})
+    return rows
+
+
+def ring_pairs(variants: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The ring's wave-2 campaigns paired by seed and campaign id between a variant that keeps every
+    link (``X``) and each variant of the report that breaks links from it (``X-ring-<p>``): how many
+    campaigns moved from each state at ring link 1 to each state at the lower probability. The same
+    seed and campaign id name the same campaign (victim, steps and times) in both, since breaking a
+    link changes only its mule and device."""
+    by_name = {v["variant"]["name"]: v for v in variants if "wave2_ring_campaigns" in v}
+    pairs = []
+    for name, broken in by_name.items():
+        base_name, _, prob = name.rpartition("-ring-")
+        if not base_name or base_name not in by_name:
+            continue
+        kept = {(r["seed"], r["campaign_id"]): r["state"] for r in by_name[base_name]["wave2_ring_campaigns"]}
+        moves: dict[str, dict[str, int]] = {}
+        for row in broken["wave2_ring_campaigns"]:
+            before = kept[(row["seed"], row["campaign_id"])]
+            to = moves.setdefault(before, {})
+            to[row["state"]] = to.get(row["state"], 0) + 1
+        pairs.append(
+            {
+                "kept": base_name,
+                "broken": name,
+                "ring_link_prob": float(prob),
+                "moves": {k: dict(sorted(v.items())) for k, v in sorted(moves.items())},
+            }
+        )
+    return pairs
 
 
 def _by_group(
@@ -321,7 +389,10 @@ def _reuse_counts(worlds: Iterable[WorldData]) -> dict[str, int]:
 async def run_stress(
     variants: Sequence[StressVariant] = (STRESS_V1,), ring_split: bool = False
 ) -> dict[str, Any]:
-    return {"variants": [await run_variant(v, ring_split=ring_split) for v in variants]}
+    report: dict[str, Any] = {"variants": [await run_variant(v, ring_split=ring_split) for v in variants]}
+    if ring_split:
+        report["ring_pairs"] = ring_pairs(report["variants"])
+    return report
 
 
 __all__ = [
@@ -329,6 +400,7 @@ __all__ = [
     "STRESS_V1",
     "ring_link_variants",
     "ring_linked",
+    "ring_pairs",
     "run_stress",
     "run_variant",
     "shown_world",

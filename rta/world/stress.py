@@ -4,12 +4,12 @@ A stress variant is a descriptive sensitivity analysis (docs/stress-worlds.md), 
 of the main world. ``generate`` builds the main world unchanged (``world-v1.1``), and nothing here
 is called from it. A variant changes two things that the realism research (PR #30,
 ``docs/research/world-realism.md``: rows W5-W8, W10 and W6, proposals P4 and P2) found to favour
-memory:
+memory, and may change a third, the ring's link (below):
 
 * **Reuse across victims.** The main world reuses each piece of a crew's wave-1 infrastructure in
   wave 2 with ``reuse_prob`` 0.5, a design choice no source supports with a rate. A variant
   generates with its own ``reuse_prob``. The ring's structural link to wave 1 does not depend on
-  it, so it survives any rate.
+  it, so it survives any rate unless ``ring_link_prob`` breaks it.
 * **Hidden callers.** In the main world every attack phone call shows a number the crew may reuse.
   In a variant a share of attack calls is withheld (no number at all) and a share shows the
   victim's own registered number (spoofed). A share of genuine calls is withheld too, so a
@@ -28,8 +28,9 @@ share every call's draw (common random numbers). The shares are thresholds on th
 withheld calls of a smaller withheld share are a subset of a larger one's, and a call spoofed
 under one variant can be withheld under another. The campaigns' recorded caller numbers
 (``indicators`` and ``reused_indicators``) are then recomputed from the calls as the bank heard
-them, and the manifest's file hashes follow. A variant with zero shares and ``reuse_prob`` 0.5
-gives exactly the main world's files, and only the manifest says which variant it is.
+them, and the manifest's file hashes follow. A variant with zero shares, ``reuse_prob`` 0.5 and
+``ring_link_prob`` 1 gives exactly the main world's files, and only the manifest says which
+variant it is; with ``ring_link_prob`` below 1 the broken campaigns' mule and device differ.
 
 Only the tuning seeds 0-1 and the development seeds 100-119 of the protocol's pilot may be
 generated; the reported seeds 2-21 are refused before the tuning freeze, and so is every other

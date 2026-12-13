@@ -93,6 +93,14 @@ def render(report: dict) -> str:
                 for link, row in r["wave2_ring_by_link"].items()
             )
             lines.append(f"{r['variant']['name']:<24} {cells}")
+    for pair in report.get("ring_pairs", []):
+        lines.append(
+            f"ring's wave-2 campaigns paired by seed and campaign, {pair['kept']} -> {pair['broken']}"
+            " (state with every link -> state at the lower probability: campaigns)"
+        )
+        for before, moves in pair["moves"].items():
+            cells = ", ".join(f"{state} {n}" for state, n in moves.items())
+            lines.append(f"  {before:<30} -> {cells}")
     return "\n".join(lines)
 
 
