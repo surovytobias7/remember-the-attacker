@@ -146,9 +146,17 @@ Two lessons from step 2 shaped the design:
   timeout or a server error (HTTP 5xx) is retried with the same input up to 3 times, with increasing
   waits (for example 10, 60 and 300 seconds). A Meko rate-limit refusal (`PAT_RATE_LIMITED` or
   `RATE_LIMITED`) is retried once after 60 seconds, the Meko gateway's rule; a second refusal is a
-  call whose retries ran out. The retry schedule is frozen in the tuning freeze commit. Every
-  attempt is logged, and every attempted Meko call counts against the world's allocation on live
-  Meko and against the tuning runs' cost.
+  call whose retries ran out. A Meko call is therefore sent at most five times: once, up to three
+  more times after a transport error, a timeout or a server error, and once more after a rate-limit
+  refusal. The rate-limit retry is one per call, not one per server-error retry. A model call has
+  no rate-limit retry: not counting the attempts that a usage-limit stop ends (see "Usage-limit
+  pauses"), it is sent at most four times. The gateway today makes only the rate-limit retry
+  (`rta/memory/gateway.py`, once after 60 seconds) and raises every other failure, so a Meko call
+  is now sent at most twice. The three retries after a transport error, a timeout or a server
+  error are added to the gateway before the freeze, for the calls that "Memory writes in doubt"
+  allows to be retried, and keep the one rate-limit retry per call. The retry schedule is frozen
+  in the tuning freeze commit. Every attempt is logged, and every attempted Meko call counts
+  against the world's allocation on live Meko and against the tuning runs' cost.
 - **Memory writes in doubt.** Retries apply only to calls that were not sent, or that Meko refused,
   and to reads. A memory write whose outcome is unknown after it was sent (a timeout or a lost
   connection: Meko may have stored it) is never retried. The Meko gateway keeps its key pending and
@@ -203,23 +211,57 @@ Two lessons from step 2 shaped the design:
   memory is not found by the seventh poll or a late memory appears, or if no live tuning run could
   be measured at all; live Meko is then not used for the primary test, which runs on FakeMeko (see
   "How many worlds run live", steps 5 and 6), and this is reported. The longest time-to-searchable
-  is taken over all live tuning runs. After its sample, a tuning run waits before each model call or
-  memory read, counted from its last write or turn, twice the longest time-to-searchable measured so
-  far in any live tuning run (10 minutes before the first measurement), so that tuning runs retrieve
-  what reported runs would; these waits are logged, and the frozen settle time is at least the last
-  of them. A poll that Meko or the ledger refuses, or that degrades the gateway, is not a "not
-  found": the tuning run is an infrastructure failure and is rerun like any other. Every poll and
-  every retry of one is logged as such and taken out of the per-world cost from which N_live is
-  computed (step 1), because reported runs make none.
+  is taken over all live tuning runs. Every explicit write and logged turn of a tuning run that is
+  not measured needs a wait, whether it comes after the whole sample or while the sample of a
+  datapack or of the turns is still open (for example a write to a datapack that already has its S
+  writes, or a turn after the first S turns while another datapack's sample is still filling). So
+  does a measured write that was not found by the seventh poll, and a measured turn with a memory
+  not found or with no memory at all; a measured write or turn that its measurement found (for a
+  turn, every memory listed for it) needs none. Before each model call or memory read, the run
+  waits, counted from the last write or turn that needs a wait, twice the longest time-to-searchable
+  measured so far in any live tuning run (10 minutes before the first measurement), so that tuning
+  runs retrieve what reported runs would. The wait is wall-clock time, so time in which the replay
+  is held for a later measurement counts toward it. These waits are logged, and the frozen settle
+  time is at least the last of them. The freeze commit reports S,
+  and the number of writes and turns actually measured per datapack and run, next to the frozen
+  settle time, and both are stated with every live result: S can end far below 20 (see "Poll
+  budget"), and the settle time then rests on few measurements. A poll that Meko or the ledger
+  refuses, or that degrades the gateway, is not a "not found": the tuning run is an infrastructure
+  failure and is rerun like any other. Every poll and every retry of one is logged as such and
+  taken out of the per-world cost from which N_live is computed (step 1), because reported runs
+  make none. Here a poll is every call the measurement makes: its searches, memory-count reads and
+  listings.
 - **Poll budget.** Before the first live tuning run, a number M of memories per turn is frozen (the
   largest number one turn produced in development on live Meko, and at least 10). The worst case of
-  a tuning world's polls is then, per bucket, seven polls for each sampled write and seven listings
-  and 7 × M searches for each sampled turn, each with every retry the schedule allows. S is lowered
-  until the worst case of both tuning worlds, plus their expected own cost from development runs,
-  fits the unreserved balance of the month in which the tuning runs are made. Before every later
-  live tuning run (a rerun or a run after a change), the same check is repeated on what is left; a
-  run whose worst case no longer fits makes no polls and only takes the waits above, using the
-  measurements made so far.
+  a tuning world's polls then counts, per bucket, every call the measurement can make: seven
+  searches for each sampled write; for each sampled turn, the listing taken just before it, seven
+  memory-count reads (`datapack_describe`), seven listings and 7 × M searches; and the final listing
+  after the last sampled turn. A listing counts as all of its pages (`memory_get_all` returns at
+  most 100 memories per page), for a signals datapack holding every explicit write and M memories
+  for every turn of the expected own cost below. Each call counts with every retry the schedule
+  allows, so five times (see "Failed calls and usage limits"). The quota ledger meters neither
+  `datapack_describe` nor `memory_get_all` today (`TOOL_BUCKETS` in `rta/memory/ledger.py`); if the
+  isolated test before tuning (step 1 of "How many worlds run live") shows that Meko meters either
+  tool, the ledger meters it in that bucket before the first live tuning run, and it counts in that
+  bucket's worst case. M bounds only the plan: a turn that produces more than M memories still has
+  every one of them searched at every poll until it is found, and every later check uses the
+  largest number one turn has produced in live tuning instead of M when it is larger.
+  S is lowered until the worst case of both tuning worlds, plus their expected own cost from
+  development runs, fits the unreserved balance of the month in which the tuning runs are made. S is
+  set once, by this check before the first live tuning run, and is never raised or lowered after
+  it. Before every later live tuning run (a rerun or a run after a change), the same check is
+  repeated with that S for that run's world, on the unreserved balance left at that time in the UTC
+  month in which that run is made; a run whose worst case no longer fits makes no polls and only
+  takes the waits above, using the measurements made so far.
+  **Polls and the named month.** No time-to-searchable poll is made in the month named for the
+  reported runs ("How many worlds run live", step 3), so the polls cannot lower N_live. The live
+  tuning runs that poll are planned for December 2026, which leaves January 2027 for the reported
+  runs. From 1 Jan 2027 00:00 UTC, a live tuning run makes no polls and only takes the waits above,
+  using the measurements made so far; a measurement still open at that time stops without a result,
+  and its write or turn needs a wait like an unmeasured one. A month in which any poll was made is
+  not named. If no live tuning run was measured before January 2027, no live tuning run could be
+  measured at all, and the settle-time assumption has failed in tuning ("Measuring
+  time-to-searchable").
 - **The settle-time assumption.** Meko states no upper bound on time-to-searchable, so on live Meko
   the settle time is an assumption, and reported runs cannot check it: a hit does not show when it
   became searchable. Under the assumption, everything an arm wrote is searchable before a pause can
@@ -385,7 +427,9 @@ backend of every analysis before any reported world runs:
    another world's allocation.
 3. **Available budget.** All live runs of reported worlds run in one UTC calendar month, named in
    the freeze commit. The named month ends no later than 31 Jan 2027, because the Standard plan's
-   access ends on 1 Feb 2027. Per bucket, the available budget is that month's budgeted cap, minus
+   access ends on 1 Feb 2027, and it is not a month in which a time-to-searchable poll was made
+   (see "Poll budget"), so it is January 2027 when the polls are made in December 2026 as
+   planned. Per bucket, the available budget is that month's budgeted cap, minus
    the calls already used in that month at the freeze (the larger of the ledger's count and the
    Meko portal's), minus a reserve of 500 calls for development, minus **two** extra allocations
    held for repeats (see "Runs and reruns"). Two are held, not one, because a live run can fail
@@ -1086,3 +1130,24 @@ direction.
   development seeds, and both changes gave a byte-identical report. The 12 Dec entry's count of a
   stress world's attack calls over all waves was dropped from it and from the stress document,
   since it included wave 3; what was looked at is unchanged. Nothing was set on these numbers.
+- **13 Dec 2026, clarifications deferred from the protocol's review (before any reported world
+  existed).** The non-blocking findings of the last review of PR #13, resolved before the tuning
+  freeze; no number, threshold or hypothesis changed, and no arm result informed them. (a) Every
+  explicit write and logged turn of a tuning run that is not measured, also while a datapack's or
+  the turns' sample is still open, is followed by the wait of twice the longest time measured so
+  far, and so is a measured one that its measurement did not find. (b) The poll worst case counts
+  every call of the measurement: the memory-count reads, the listing before each sampled turn and
+  the final listing, every page of a listing, and five attempts per call; a turn with more than M
+  memories still has all of them searched, and later checks use the larger number. If Meko meters
+  `datapack_describe` or `memory_get_all`, the ledger meters them before the first live tuning
+  run. (c) A Meko call is sent at most five times (three server-error retries and one rate-limit
+  retry per call), a model call at most four times apart from usage-limit stops; the gateway makes
+  only the rate-limit retry today, and the server-error retries are added before the freeze. (d)
+  S is set once before the first live tuning run and never changed; a later tuning run checks its
+  worst case against the unreserved balance of the month in which it runs. (e) No
+  time-to-searchable poll is made in the named month: polls are planned for December 2026, a
+  tuning run makes none from 1 Jan 2027 (a measurement still open then stops without a result),
+  and a month with polls is not named, so the polls cannot lower N_live. (f) The freeze commit reports S and the number of measured writes and turns next
+  to the frozen settle time, and both are stated with every live result. The Meko gateway's
+  module docstring still said that a degraded arm falls back to its rules; it now says that the
+  arm keeps running without memory, as the gateway's rule 6 and step 7 already did.
