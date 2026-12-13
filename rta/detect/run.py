@@ -1,4 +1,5 @@
-"""Run the pipeline on one generated tuning or development world and write its outputs.
+"""Run the pipeline on one generated world and write its outputs: a tuning or development world,
+or, after the tuning freeze, a reported world its record names.
 
 The detector reads the accounts and the events, the analyst feed from the confirmed campaigns
 (``rta.detect.feed``), and nothing else. ``replay_world`` runs in memory; ``run_world`` also writes
@@ -22,15 +23,45 @@ from rta.detect.feed import feed_from_campaigns
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
 from rta.detect.poisoning import Poisoning, injected_events, summarize
-from rta.detect.score import pooled_cutoff, score_run, smallest_cutoff_within
+from rta.detect.score import pooled_cutoff, score_run, shown_waves, smallest_cutoff_within
 from rta.memory import FakeMeko, MemoryGateway, open_gateway
-from rta.world import TUNING_SEEDS, WorldData, generate, write_world
+from rta.world import (
+    REPORTED_SEEDS,
+    TUNING_SEEDS,
+    SeedNotAllowedError,
+    WorldData,
+    check_seed,
+    generate,
+    write_world,
+)
 from rta.world.generator import dumps_json
 
 # The development worlds of the protocol's pilot ("Pilot on development worlds"). Seeds 2-21 are
-# the reported worlds and must not be generated before the tuning freeze, so no run accepts them.
+# the reported worlds and must not be generated before the tuning freeze, so no run accepts them
+# until the freeze record unlocks them (check_runnable).
 DEVELOPMENT_SEEDS = tuple(range(100, 120))
 RUNNABLE_SEEDS = (*TUNING_SEEDS, *DEVELOPMENT_SEEDS)
+
+
+def check_runnable(seed: int) -> None:
+    """Refuse a seed no run may use: every run accepts the tuning seeds 0-1 and the development
+    seeds 100-119, and a reported seed (2-21) only once the valid tuning freeze record names it
+    (``rta.world.check_seed`` asks the record). Raises ``ValueError``, or its subclass
+    ``SeedNotAllowedError`` for a reported seed."""
+    if seed in RUNNABLE_SEEDS:
+        return
+    if seed in REPORTED_SEEDS:
+        try:
+            check_seed(seed)
+        except SeedNotAllowedError as exc:
+            raise SeedNotAllowedError(
+                f"{exc} Until then, runs accept the tuning seeds 0-1 and the development seeds 100-119."
+            ) from None
+        return
+    raise ValueError(
+        "only the tuning seeds 0-1, the development seeds 100-119 and, after the tuning freeze, the "
+        "reported seeds its record names may be run"
+    )
 
 
 class Store(StrEnum):
@@ -67,10 +98,7 @@ async def replay_world(
     ``result.stats["store"]`` says what it wrote. Decisions and traces are the same as in
     process. The poisoning arms' injected contacts are not world events, so they run in process
     only."""
-    if seed not in RUNNABLE_SEEDS:
-        raise ValueError(
-            "only the tuning seeds 0-1 and the development seeds 100-119 may be run before the tuning freeze"
-        )
+    check_runnable(seed)
     mode = MemoryMode(memory)
     arm = Poisoning(poisoning)
     backend_kind = Store(store)
@@ -188,8 +216,9 @@ async def run_world(
         write_jsonl(directory / "injected_decisions.jsonl", result.injected_decisions)
     write_jsonl(directory / "decisions.jsonl", result.decisions)
     write_jsonl(directory / "trace.jsonl", result.traces)
-    score = score_run(world, result.decisions)
-    within = smallest_cutoff_within(world, result.decisions)
+    waves = shown_waves([seed])  # wave 3 only for a reported world, after the freeze
+    score = score_run(world, result.decisions, waves=waves)
+    within = smallest_cutoff_within(world, result.decisions, waves=waves)
     summary = {
         "run_id": run_id,
         "seed": seed,

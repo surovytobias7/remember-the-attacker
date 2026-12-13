@@ -1185,3 +1185,16 @@ direction.
   15 and 16 through behaviour matches or corroboration. At ring link 0.5 C catches about half of
   the broken ring campaigns (13 and 12 of 26). These are development worlds of a variant,
   descriptive only; nothing was set on them.
+- **13 Dec 2026, the tuning freeze record and the gated unlock (before any reported world
+  existed).** ([`docs/freeze-record.md`](freeze-record.md); items P2, W1 and W3 of
+  [`docs/tuning-freeze.md`](tuning-freeze.md), under its decision 5 (a), which the owner
+  accepted.) The freeze commit's values will live in one committed file,
+  `rta/tuning-freeze.json`, which `rta/freeze.py` reads and validates strictly: shape, the rules of
+  "How many worlds run live" and "Poll budget", and agreement with the code (generator version,
+  golden digests of seeds 0 and 1, model pin and its retry schedule). The file does not exist yet,
+  and the record-only freeze PR adds it. The reported seeds 2-21 stay refused while it is missing
+  or not valid. A valid record unlocks only the seeds that its world lists name. All refusals now
+  go through one gate (`check_seed`, which asks `rta.freeze.unlocked_seeds`). Wave 3 is shown only
+  for unlocked reported worlds (`shown_waves`). Tuning and development worlds keep waves 1-2 and
+  are unaffected. No reported world was generated, and no arm result informed this change: it is
+  process code, tested on synthetic records only.
