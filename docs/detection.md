@@ -484,7 +484,7 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
 
 - **A cutoff for the model agents.** The model's risk is its own 0-100 judgement; the cutoff of
   72 fits the rules agents only. `rta run --fit --agents model --no-fallback` fits it per memory
-  mode and is tested end to end on a fake CLI, but has not been run live: it costs 608 to 637
+  mode and is tested end to end on a fake CLI, but has not been run live: it costs 608 to 640
   calls per memory mode, about 21 minutes at `--parallel 4` ([`docs/model-mode.md`](model-mode.md),
   "Cost of a model fit").
 - **Live Meko.** FakeMeko only; no per-run quota cap, probe searches, settle time or retry

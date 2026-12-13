@@ -100,9 +100,11 @@ Two lessons from step 2 shaped the design:
 - **Memory and the model.** No arm gives the model memory tools. Memory is searched and written by
   code only, through the gateway. The channel agents of a memory arm receive code-verified recall
   in their case input: in arm C, the confirmed attack patterns that code verified against the case
-  (a recalled candidate counts only if its pattern id is one the run learned and the case shows its
-  signals). Arm B's recalled signals are not verified, so they are kept in the trace and not passed
-  to the model. Arm A's agents receive no recall.
+  (a recalled candidate counts only if its pattern id is one the run learned and the case follows
+  the pattern's ordered steps at its tempo). In arms B and C, a recalled signal that code verifies
+  as a corroboration by another account's case changes the score through code only; it is withheld
+  from the agents (the owner's decision of 12 Dec 2026), and unverified signals stay in the trace.
+  Arm A's agents receive no recall.
 - **C against A.** Arms A and C use the same pinned model and CLI settings (next item), the same
   prefilter, the same channel-agent prompts apart from the verified recall in their input, the
   same action policy and the same procedure for the operating point. The procedure is applied to
@@ -935,7 +937,9 @@ direction.
   retrieved, and memory reaches the model only after code has verified it, which leaves poisoned
   memory no path to the model through free-text search results. No reported world exists, and no arm
   result informed this change; it was raised by an independent review of the model-mode pull
-  request.
+  request. After behaviour-level recall (the entry below) merged first, "Memory and the model" was
+  aligned with it on 13 Dec 2026: a pattern candidate is verified against the case's ordered steps,
+  and a verified corroboration changes the score through code only and is withheld from the agents.
 - **12 Dec 2026, stress worlds: a descriptive sensitivity analysis (before any reported world
   existed).** The realism research (PR #30) found that the main world may favour memory: every
   attack phone call shows a number, and crews reuse their wave-1 infrastructure with probability

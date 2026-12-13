@@ -210,7 +210,7 @@ Within a run, an agent asked the same case input again gets the answer it got th
 with no second call. This happens often: a case update triggered by one channel asks all four
 agents, and the other three usually see exactly what they saw before. On the tuning worlds,
 42 to 46% of the case views repeat an earlier input in the same run (seed 0: 522 views, 280 to
-303 distinct inputs depending on the memory mode). The first live run asked all 522.
+297 distinct inputs depending on the memory mode). The first live run asked all 522.
 
 With the disk cache (`data/generated/model-cache`, ignored by git), each validated answer is stored
 under the hash of everything that determines it: the run (its run id, e.g.
@@ -260,9 +260,11 @@ with at most N calls at a time, and the real replay follows in event order, serv
 answers. Decisions stay those of a sequential run because no agent's case input depends on an
 earlier answer. Cases, windows and signals come from rules. In arm C, the verified patterns in the
 case input are recalled pattern candidates that code checked (the pattern id is one the run
-learned from the analyst feed, and the case shows the pattern's signals); the recall itself, its
-search results, texts and scores, is never passed to the agents, and arm B's recalled signals are
-kept in the trace only. Memory is written from rules and the feed and searched with the case's
+learned from the analyst feed, and the case follows the pattern's ordered steps at its tempo); the
+recall itself, its search results, texts and scores, is never passed to the agents. A recalled
+signal that code verifies as a corroboration changes the score through code only and is withheld
+from the agents; the case ledger it is checked against is built from rule steps, never from an
+answer. Memory is written from rules and the feed and searched with the case's
 signals, never with an answer. The state is therefore a function of the
 input-to-answer map, whatever order the calls finished in. A test checks this on tuning world 0
 in arm C's shape. It makes the answers depend on call order and finish in a scrambled order, then
@@ -317,19 +319,19 @@ Counted with `rta model plan` (no call), at `world-v1.1`, with the current pipel
 |---|---|---|---|
 | memory off (arm A) | 280 | 328 | 608 |
 | memory signals (arm B) | 280 | 328 | 608 |
-| memory patterns (arm C) | 303 | 334 | 637 |
-| all three fits | | | 1,853 |
+| memory patterns (arm C) | 297 | 343 | 640 |
+| all three fits | | | 1,856 |
 
 At the measured rate of about 30 calls per minute with `--parallel 4`, arm C's fit takes about
 **21 minutes** and all three fits about **62 minutes**, plus any usage-limit pauses. Sequentially
 (`--parallel 1`, 6.6 s per call), arm C's fit takes about 70 minutes and all three about 3.4
-hours. Arm C's fit needs about 637 × 2,260 ≈ 1.4 million tokens (mostly cached input) and about
+hours. Arm C's fit needs about 640 × 2,260 ≈ 1.4 million tokens (mostly cached input) and about
 310,000 output tokens. How much of the five-hour window that is was not measured. The probe call
 reported 15% of the window already used by other work. A pause, if one comes, waits for the
 reset and continues.
 
-`rta eval --agents arm` on the 20 development worlds asks, on top of the fits, 17,714 calls for
-arms A, B and C (11,854 for A and C only). That is about 10 hours at 30 calls per minute (6.6 hours
+`rta eval --agents arm` on the 20 development worlds asks, on top of the fits, 17,844 calls for
+arms A, B and C (11,984 for A and C only). That is about 10 hours at 30 calls per minute (6.7 hours
 for A and C), and almost certainly several usage-limit pauses. With the cache, it can be stopped
 and resumed at any point. The times use the rate measured with the earlier prompt; without the
 prose answer, calls should be shorter, but that has not been measured.

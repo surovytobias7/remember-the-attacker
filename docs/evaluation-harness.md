@@ -61,7 +61,7 @@ first such call ends the whole command instead (exit code 3). Answered calls are
 fallbacks and calls per minute. The cache holds model inputs and answers, never a decision, score
 or label. `--parallel N` (default 4) asks each replay's inputs N at a time; decisions stay
 those of a sequential run. `rta eval --agents arm` has not been run live: on the 20 development
-worlds, arms A, B and C need 17,714 calls on top of their fits, about 10 hours at 4 at a time.
+worlds, arms A, B and C need 17,844 calls on top of their fits, about 10 hours at 4 at a time.
 
 ## What it computes
 
