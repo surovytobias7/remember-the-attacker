@@ -241,10 +241,10 @@ Two lessons from step 2 shaped the design:
   most 100 memories per page), for a signals datapack holding every explicit write and M memories
   for every turn of the expected own cost below. Each call counts with every retry the schedule
   allows, so five times (see "Failed calls and usage limits"). The quota ledger meters both
-  `datapack_describe` and `memory_get_all` as memory searches until the isolated test before
-  tuning (step 1 of "How many worlds run live") is made (`POLL_BUCKETS` in `rta/memory/ledger.py`);
-  a tool that the test shows Meko does not meter is then left unmetered by a setting
-  (`RTA_MEKO_METER_*`, [`docs/meko-gateway.md`](meko-gateway.md), "Quota ledger"). A tool the
+  `datapack_describe` and `memory_get_all` as memory searches (`POLL_BUCKETS` in
+  `rta/memory/ledger.py`) until the isolated test before tuning (step 1 of "How many worlds run
+  live") shows that Meko does not meter one of them; that tool is then left unmetered by a
+  setting (`RTA_MEKO_METER_*`, [`docs/meko-gateway.md`](meko-gateway.md), "Quota ledger"). A tool the
   ledger meters counts in that bucket's worst case. M bounds only the plan: a turn that produces more than M memories still has
   every one of them searched at every poll until it is found, and every later check uses the
   largest number one turn has produced in live tuning instead of M when it is larger.

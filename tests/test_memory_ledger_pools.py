@@ -34,8 +34,10 @@ def test_allocation_is_the_ceiling_of_one_and_a_quarter_times_the_cost() -> None
         "memory_search": 342,
         "context_search": 340,
         "turns": 0,
+        "kb_search": 0,  # a bucket without a cost gets a cap of 0, not none
+        "memory_add": 0,
     }
-    assert allocation_for({"memory_add": 4}) == {"memory_add": 5}  # exact: 5.0, no rounding up
+    assert allocation_for({"memory_add": 4})["memory_add"] == 5  # exact: 5.0, no rounding up
     with pytest.raises(ValueError, match="bucket"):
         allocation_for({"memory_searches": 1})
     with pytest.raises(ValueError, match="whole number"):
@@ -55,7 +57,7 @@ def test_run_caps_are_checked_when_the_ledger_is_made(tmp_path: Path) -> None:
 
 def test_a_run_allocation_set_from_code_stops_that_run_only(tmp_path: Path) -> None:
     path = tmp_path / "l.jsonl"
-    caps = allocation_for({"memory_search": 1})  # 2 calls
+    caps = allocation_for({"memory_search": 1})  # 2 calls, and 0 in every other bucket
     first = ledger(path, run_caps=caps, run_id="seed-2-run-a")
     first.reserve("memory_search")
     first.reserve("memory_search")
@@ -247,11 +249,16 @@ def test_reservation_arguments_are_checked(tmp_path: Path) -> None:
         ("study", "January", {"turns": 1}, "month"),
         ("study", "2027-01", {"turnz": 1}, "bucket"),
         ("study", "2027-01", {"turns": -1}, "whole number"),
+        ("study", "2027-01\n", {"turns": 1}, "month"),  # $ alone would match before the newline
+        ("study", "\uff12\uff10\uff12\uff17-01", {"turns": 1}, "month"),  # full-width digits
+        ("study\n", "2027-01", {"turns": 1}, "pool"),
+        ("study", "2026-12", {"turns": 1}, "this month or a later one"),  # the clock is in January
     ):
         with pytest.raises(ValueError, match=match):
             book.reserve_pool(pool, month, allocations)
-    with pytest.raises(ValueError, match="pool"):
-        QuotaLedger(tmp_path / "l.jsonl", pool="has space")
+    for pool in ("has space", "study\n"):
+        with pytest.raises(ValueError, match="pool"):
+            QuotaLedger(tmp_path / "l.jsonl", pool=pool)
     book.reserve_pool("study", "2027-01", {})  # nothing to do
     assert not (tmp_path / "l.jsonl").exists()
 
@@ -277,6 +284,9 @@ _TS = '"ts": "2027-01-05T12:00:00Z", "bucket": "turns"'
     [
         '"month": "2027-01", "reserve": 5',  # no pool
         '"pool": "study", "month": "2027-1", "reserve": 5',
+        '"pool": "study", "month": "2027-13", "reserve": 5',
+        '"pool": "study", "month": "2027-01\\n", "reserve": 5',
+        '"pool": "study\\n", "month": "2027-01", "reserve": 5',
         '"pool": "study", "month": "2027-01", "reserve": -1',
         '"pool": "study", "month": "2027-01", "reserve": "5"',
         '"pool": "Study"',
@@ -317,3 +327,13 @@ def test_a_gateway_of_other_traffic_degrades_at_the_reserved_balance(tmp_path: P
     assert asyncio.run(two()) == (False, True)
     assert gw.degraded is not None
     assert "reserved" in gw.degraded
+
+
+def test_a_reservation_for_a_bucket_meko_used_up_is_refused(tmp_path: Path) -> None:
+    book = ledger(tmp_path / "l.jsonl")
+    book.mark_exhausted("memory_search")
+    with pytest.raises(BudgetExceeded) as refused:
+        book.reserve_pool("study", "2027-01", {"memory_search": 1})
+    assert refused.value.scope == "meko"
+    book.reserve_pool("study", "2027-01", {"memory_search": 0})  # releasing is still allowed
+    book.reserve_pool("study", "2027-02", {"memory_search": 1})  # another month

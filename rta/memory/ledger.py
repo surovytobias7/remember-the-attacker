@@ -97,10 +97,11 @@ ALLOCATION_FACTOR = (5, 4)
 
 
 def allocation_for(costs: Mapping[str, int]) -> dict[str, int]:
-    """The per-run caps of one live world, ceil(1.25 * cost) in every bucket of ``costs`` (the larger
-    of the two tuning worlds' counts, step 1). For ``QuotaLedger.run_caps``."""
+    """The per-run caps of one live world, ceil(1.25 * cost) in every metered bucket (the cost is
+    the larger of the two tuning worlds' counts, step 1). A bucket missing from ``costs`` cost
+    nothing and gets an allocation of 0, so every bucket has a cap. For ``QuotaLedger.run_caps``."""
     numerator, denominator = ALLOCATION_FACTOR
-    allocation: dict[str, int] = {}
+    allocation: dict[str, int] = dict.fromkeys(MONTHLY_CAPS, 0)
     for bucket, cost in costs.items():
         if bucket not in MONTHLY_CAPS:
             raise ValueError(f"not a metered bucket: {bucket!r}")
@@ -118,8 +119,10 @@ def _whole(value: object) -> bool:
 # An attempt reserved this close to midnight at a month boundary counts in both months.
 MONTH_END_MARGIN = timedelta(minutes=10)
 _STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-_MONTH = re.compile(r"^\d{4}-\d{2}$")
-_POOL = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
+# Matched whole (``fullmatch``) and in ASCII digits only: ``$`` also matches before a final
+# newline, and ``\d`` takes any script's digits, which ``int`` reads too.
+_MONTH = re.compile(r"[0-9]{4}-(?:0[1-9]|1[0-2])")
+_POOL = re.compile(r"[a-z0-9][a-z0-9_.-]{0,63}")
 
 
 def _now() -> datetime:
@@ -252,7 +255,7 @@ class QuotaLedger:
             raise ValueError("a run cap must be a whole number of calls, 0 or more")
         if self.run_caps and not self.run_id:
             raise ValueError("run caps need a run id")
-        if self.pool is not None and not _POOL.match(self.pool):
+        if self.pool is not None and not (isinstance(self.pool, str) and _POOL.fullmatch(self.pool)):
             raise ValueError("a pool name is 1-64 lower-case letters, digits, '_', '.' or '-'")
         others = sorted(set(self.unmetered) - set(POLL_BUCKETS))
         if others:
@@ -295,11 +298,14 @@ class QuotaLedger:
         Refused with :class:`BudgetExceeded` (scope ``reservation``), with nothing recorded, if in
         any bucket the month's attempts, the other pools' unspent reservations and this one's
         unspent part would exceed the monthly cap: a reservation cannot promise calls that are
-        already spent or promised."""
-        if not _POOL.match(pool):
+        already spent or promised. Refused the same way (scope ``meko``) for a bucket Meko has
+        reported used up for that month; a month already past raises ``ValueError``."""
+        if not (isinstance(pool, str) and _POOL.fullmatch(pool)):
             raise ValueError("a pool name is 1-64 lower-case letters, digits, '_', '.' or '-'")
-        if not _MONTH.match(month) or not 1 <= int(month[5:]) <= 12:
+        if not (isinstance(month, str) and _MONTH.fullmatch(month)):
             raise ValueError("a month is written YYYY-MM")
+        if month < _month_of(self.clock()):
+            raise ValueError("a reservation is for this month or a later one")
         for bucket, calls in allocations.items():
             if bucket not in MONTHLY_CAPS:
                 raise ValueError(f"not a metered bucket: {bucket!r}")
@@ -310,6 +316,9 @@ class QuotaLedger:
 
         def reserve() -> None:
             for bucket, calls in allocations.items():
+                if calls and (month, bucket) in self._exhausted:
+                    # Meko said the bucket is used up for that month: every call would be refused.
+                    raise BudgetExceeded(bucket, "meko", self._month[(month, bucket)])
                 cap = self.monthly_caps.get(bucket)
                 if cap is None:
                     continue
@@ -475,18 +484,18 @@ def _record(line: str) -> dict[str, object]:
     ts, bucket, also, run = record.get("ts"), record.get("bucket"), record.get("also"), record.get("run")
     if not (isinstance(ts, str) and _STAMP.match(ts) and isinstance(bucket, str) and bucket):
         raise _Unreadable
-    if also is not None and not (isinstance(also, str) and _MONTH.match(also)):
+    if also is not None and not (isinstance(also, str) and _MONTH.fullmatch(also)):
         raise _Unreadable
     if run is not None and not isinstance(run, str):
         raise _Unreadable
     pool = record.get("pool")
-    if pool is not None and not (isinstance(pool, str) and _POOL.match(pool)):
+    if pool is not None and not (isinstance(pool, str) and _POOL.fullmatch(pool)):
         raise _Unreadable
     if "reserve" in record:
         calls, month = record.get("reserve"), record.get("month")
         if not (type(calls) is int and calls >= 0 and pool is not None):
             raise _Unreadable
-        if not (isinstance(month, str) and _MONTH.match(month)):
+        if not (isinstance(month, str) and _MONTH.fullmatch(month)):
             raise _Unreadable
     return record
 
