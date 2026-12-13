@@ -14,8 +14,9 @@ On top of that it meters every live call in the quota ledger before sending it, 
 under the rate limit, and makes signal and pattern writes idempotent by the caller's key (Meko's
 ``memory_add`` is not). When a quota runs out, from Meko or from the ledger, the gateway switches
 to **degraded mode**: searches return empty results marked ``degraded`` and writes are skipped,
-so an arm falls back to its rules instead of failing mid-run. Persistence is decided by code, not
-by a model ("persistence is control flow, not reasoning").
+so an arm keeps running without memory instead of failing mid-run (a model-mode arm keeps calling
+the model; nothing switches to rules-only). Persistence is decided by code, not by a model
+("persistence is control flow, not reasoning").
 """
 
 from __future__ import annotations
