@@ -57,7 +57,7 @@ def test_a_stress_world_is_deterministic(seed: int) -> None:
     first, second = generate_stress(seed), generate_stress(seed)
     assert _files(first) == _files(second)
     assert first.manifest == second.manifest
-    assert first.manifest["variant"] == STRESS_V1.model_dump()
+    assert first.manifest["variant"] == STRESS_V1.record() == STRESS_V1.model_dump(exclude={"ring_link_prob"})
 
 
 @pytest.mark.parametrize("seed", SEEDS)

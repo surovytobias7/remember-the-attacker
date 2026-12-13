@@ -13,11 +13,12 @@ exact indicators to recall, with no source behind them:
   device or caller number serves (proposal P4: measure at a lower rate).
 
 A **stress variant** changes these two things and nothing else, and `rta stress` runs the arms
-pilot on it. It is a **descriptive sensitivity analysis on development worlds**, decided before
-any reported world exists. It does not change the main world, the confirmatory design or any of
-the protocol's numbers (see the entry of 12 Dec 2026 under the protocol's
-[Changes](evaluation-protocol.md#changes)). Its numbers are not results. Nothing is set on them:
-no prompt, rule, prefilter, weight or cutoff changes because of them, and no setting of the main
+pilot on it. A third setting, added on 13 Dec 2026, also breaks the ring's link to wave 1 (see
+"Breaking the ring's link"). It is a **descriptive sensitivity analysis on development worlds**,
+decided before any reported world exists. It does not change the main world, the confirmatory
+design or any of the protocol's numbers (see the entry of 12 Dec 2026 under the protocol's
+[Changes](evaluation-protocol.md#changes)). Its numbers are not results. Nothing is set on them: no
+prompt, rule, prefilter, weight or cutoff changes because of them, and no setting of the main
 design was chosen because of the main world's numbers either.
 
 ## What a variant changes
@@ -91,7 +92,8 @@ SIM swap (P3) and rotating browser fingerprints (P7) are left out for the same r
 
 Code: [`rta/detect/stress.py`](../rta/detect/stress.py), command `uv run rta stress` (stress-v1)
 or `uv run rta stress --sweep` (all twelve variants); the report goes to
-`data/generated/stress/stress.json`, which git ignores.
+`data/generated/stress/stress.json`, which git ignores. `uv run rta stress --ring-link` runs the
+ring-link sweep ("Breaking the ring's link") into `stress-ring-link.json` in the same directory.
 
 For each variant, as `rta pilot` does for the main world (protocol, "Pilot on development worlds"
 and the pilot entry under "Changes"):
@@ -284,9 +286,11 @@ behaviour recall gives it a part that needs no reused indicator: extra catches o
 of 60, reuse 0 with callers hidden) and 67% (6 of 9, the main world) of the crews' fresh campaigns. The largest part of the lead still comes from the ring's campaigns, whose link to wave
 1 this stress test does not vary: an organised ring that keeps one mule or one phone across its
 victims. The FCA's finding that mule accounts "had been used multiple times" (research note, row
-W5) supports that in kind, with no rate. A world in which the ring also breaks its link with some
-probability would show how much of the lead is left; the fresh crew campaigns suggest that part of
-it would remain, through behaviour matches, but they do not measure it.
+W5) supports that in kind, with no rate. The ring-link sweep below breaks that link too: arm C's
+lead over arm A stays (29 to 31 campaigns with the main world's settings, 45 to 48 with
+stress-v1's), because behaviour matches replace the exact indicators on the ring's campaigns and
+the rules lose their joins there as well, while arm C's own catches fall (see "Breaking the ring's
+link").
 
 ### Changes to these numbers
 
@@ -309,10 +313,10 @@ development worlds as the sweep above, measured the same way ("How it is measure
 is set on its numbers.
 
 **Fixed before any world was generated.** The setting, its values, the seven variants and the
-report's added split below were written into the code and into this section, and committed
-(13 Dec 2026), before any world with a broken ring link was generated and before any of its
-numbers was seen. The values are design choices with no source behind them, picked to span the
-range rather than to match a rate.
+report's added split below were written into the code and into this section, and committed (13 Dec
+2026, commit `dded076`), before any world with a broken ring link was generated and before any of
+its numbers was seen. The results and what they say were added afterwards. The values are design
+choices with no source behind them, picked to span the range rather than to match a rate.
 
 ### What the setting changes
 
@@ -338,7 +342,9 @@ of the same name in [`rta/world/stress.py`](../rta/world/stress.py).
   campaign would make (the attack stream's choice of mule and reuse of FP-X, and the identifier
   stream's fresh phone when the link would have used one), then replaces its mule and device with
   fresh identifiers from a second stream of its own. That stream shares the main identifier
-  stream's record of used tokens, so no identifier repeats. A broken campaign's world therefore
+  stream's record of used tokens, so no identifier repeats (were the main stream ever to draw a
+  token the second stream had taken, a chance of about one in 10^10 per world, it would draw
+  again). A broken campaign's world therefore
   differs from the linked one only in that campaign's mule (`payee_id` of its payee and transfer
   events) and device (`device_fp` of its events), in the campaigns' recorded indicators, and in the
   manifest's hashes; every other event, identifier and time is the same. A test checks this on the
@@ -380,15 +386,124 @@ whose link held and those whose link broke, with each arm's catches before compl
 extra catches by memory evidence (as `wave2_extra_by_evidence`). The other report fields are those
 of the sweep above.
 
+During development, after the design commit and before the sweep was run, the tests generated
+worlds with broken links and checked their structure (which campaigns break, which fields change),
+and one test ran the report path for `stress-v1-ring-0` on development world 100 with its output
+captured and not looked at. No wave-3 outcome or count was computed or looked at: the tests read
+the shown waves 1-2, and the two that compare whole worlds compare file hashes only.
+
+### Ring-link results (measured 13 Dec 2026)
+
+Rules agents on FakeMeko, development worlds 100-119, τ fitted per variant on its tuning worlds
+0-1, waves 1-2 only, exactly as the sweep above; the same code on `main` after PRs #37 and #40.
+Every variant fitted τ = 72 for both arms (10 and 11 of 268 tuning customers flagged). The two
+variants that keep every link reproduce the sweep's rows exactly.
+
+| Variant | Ring link | Wave 1, A → C | Wave 2, A → C | Lift (points) | d_s > 0 / = 0 / < 0 | Sign-flip p | Cells: both / only C / only A / neither | Oracle wave 2 |
+|---|---|---|---|---|---|---|---|---|
+| main | 1 | 49 → 53 | 80 → 110 | +25.0 | 18 / 2 / 0 | 0.000008 | 80 / 30 / 0 / 10 | 50 → 102 |
+| main-ring-0.5 | 0.5 | 49 → 53 | 71 → 100 | +24.2 | 17 / 3 / 0 | 0.000015 | 71 / 29 / 0 / 20 | 50 → 89 |
+| main-ring-0 | 0 | 49 → 53 | 60 → 91 | +25.8 | 16 / 4 / 0 | 0.000031 | 60 / 31 / 0 / 29 | 50 → 76 |
+| stress-v1 | 1 | 41 → 48 | 46 → 91 | +37.5 | 19 / 1 / 0 | 0.000004 | 46 / 45 / 0 / 29 | 48 → 94 |
+| stress-v1-ring-0.5 | 0.5 | 41 → 48 | 35 → 80 | +37.5 | 19 / 1 / 0 | 0.000004 | 35 / 45 / 0 / 40 | 48 → 79 |
+| stress-v1-ring-0 | 0 | 41 → 48 | 23 → 71 | +40.0 | 20 / 0 / 0 | 0.000002 | 23 / 48 / 0 / 49 | 48 → 61 |
+| reuse-0-shown-ring-0 | 0 | 49 → 53 | 2 → 58 | +46.7 | 20 / 0 / 0 | 0.000002 | 2 / 56 / 0 / 62 | 50 → 50 |
+
+Wave 1 is the same in every variant with the same callers, since the setting touches only wave 2.
+The pooled benign false positives, of 2,680 cohort customers, did not move with the ring link: 93
+(A) and 102 (C) with every call shown (3.5% and 3.8%), 94 and 107 with stress-v1's callers (3.5% and
+4.0%). The false-alarm guard passes in all seven. The worlds over 5% (A / C) are 1 / 2 with every
+call shown and 2 / 5 with stress-v1's callers, and the worlds over the guard's per-world margin are
+106, and 100, 101 and 106, exactly as in the sweep.
+
+Wave-2 campaigns reusing at least one exact indicator of wave 1: 111, 90 and 71 of 120 at ring
+link 1, 0.5 and 0 with the main world's settings; 89, 64 and 35 with stress-v1's; none in
+reuse-0-shown-ring-0.
+
+Per world, d_s for seeds 100-119:
+
+- main-ring-0.5: 1, 2, 1, 3, 1, 2, 0, 1, 3, 1, 1, 2, 3, 1, 4, 1, 0, 1, 1, 0
+- main-ring-0: 1, 2, 1, 3, 1, 3, 1, 0, 3, 1, 2, 2, 3, 2, 3, 1, 0, 0, 2, 0
+- stress-v1-ring-0.5: 2, 3, 2, 3, 2, 3, 0, 3, 3, 2, 1, 4, 4, 1, 3, 2, 1, 2, 2, 2
+- stress-v1-ring-0: 3, 3, 2, 3, 2, 4, 1, 2, 3, 2, 3, 3, 4, 1, 2, 3, 1, 1, 3, 2
+- reuse-0-shown-ring-0: 3, 3, 3, 3, 3, 4, 4, 3, 3, 2, 3, 3, 3, 1, 3, 2, 3, 2, 3, 2
+
+Wave 2 by how a campaign links to wave 1, A → C. The ring's campaigns are split by whether their
+link held; the crews' rows do not depend on the ring link, so they equal the sweep's.
+
+| Variant | Ring, link held | Ring, link broken | Crew, reusing | Crew, fresh |
+|---|---|---|---|---|
+| main | 40 → 57 of 60 | none | 40 → 47 of 51 | 0 → 6 of 9 |
+| main-ring-0.5 | 26 → 34 of 34 | 5 → 13 of 26 | 40 → 47 of 51 | 0 → 6 of 9 |
+| main-ring-0 | none | 20 → 38 of 60 | 40 → 47 of 51 | 0 → 6 of 9 |
+| stress-v1 | 30 → 57 of 60 | none | 16 → 22 of 29 | 0 → 12 of 31 |
+| stress-v1-ring-0.5 | 18 → 34 of 34 | 1 → 12 of 26 | 16 → 22 of 29 | 0 → 12 of 31 |
+| stress-v1-ring-0 | none | 7 → 37 of 60 | 16 → 22 of 29 | 0 → 12 of 31 |
+| reuse-0-shown-ring-0 | none | 1 → 37 of 60 | none | 1 → 21 of 60 |
+
+Arm C's extra wave-2 catches by the memory evidence at its first flag: indicator / behaviour /
+corroboration (none came without memory evidence in any variant).
+
+| Variant | Ring, link held | Ring, link broken | Crew, reusing | Crew, fresh |
+|---|---|---|---|---|
+| main | 17 / 0 / 0 | none | 5 / 2 / 0 | 0 / 5 / 1 |
+| main-ring-0.5 | 8 / 0 / 0 | 0 / 8 / 0 | 5 / 2 / 0 | 0 / 5 / 1 |
+| main-ring-0 | none | 0 / 16 / 2 | 5 / 2 / 0 | 0 / 5 / 1 |
+| stress-v1 | 24 / 2 / 1 | none | 6 / 0 / 0 | 0 / 10 / 2 |
+| stress-v1-ring-0.5 | 14 / 1 / 1 | 0 / 10 / 1 | 6 / 0 / 0 | 0 / 10 / 2 |
+| stress-v1-ring-0 | none | 0 / 24 / 6 | 6 / 0 / 0 | 0 / 10 / 2 |
+| reuse-0-shown-ring-0 | none | 0 / 31 / 5 | none | 0 / 18 / 2 |
+
+At ring link 0.5, 26 of the 60 ring campaigns lost their link, the same 26 in both settings
+(common random numbers).
+
+### What the ring-link numbers say
+
+1. **Arm C catches fewer campaigns without the ring's link, but its lead over arm A does not
+   shrink.** Breaking every ring link costs arm C 19 wave-2 catches with the main world's settings
+   (110 → 91) and 20 with stress-v1's (91 → 71). It costs arm A as much or more (80 → 60, 46 →
+   23), so the gap is 30, 29 and 31 campaigns at ring link 1, 0.5 and 0 with the main world's
+   settings, and 45, 45 and 48 with stress-v1's. The sign-flip p stays at 0.000031 or below, with d_s negative
+   in no world.
+2. **The rules lose the ring too.** Arm A has no memory, but its rules join accounts through a
+   device or payee already seen on another account (`device_reuse`, `payee_reuse`). The ring's M1
+   and FP-X gave them such a join on every ring campaign; without it arm A catches 20 of the 60
+   ring campaigns with the main world's settings (40 before) and 7 with stress-v1's (30 before).
+   In reuse-0-shown-ring-0, where no wave-2 campaign reuses anything, arm A catches 2 of 120.
+3. **Memory still catches most broken ring campaigns, through behaviour and corroboration.** Arm C
+   catches 38 and 37 of the 60 broken ring campaigns (63% and 62%) at ring link 0, and 13 and 12
+   of 26 (50% and 46%) at 0.5, against all 34 linked ones and 57 of 60 linked ones before. None of
+   its extra catches on a broken campaign came from an exact indicator: each came from a verified
+   behaviour match (8 to 31 per variant) or a corroboration by another account's case (0 to 6).
+4. **The floor: no exact link anywhere.** In reuse-0-shown-ring-0 no wave-2 campaign reuses an
+   exact indicator of wave 1, the oracle reference has nothing to know (50 → 50) and arm A catches
+   2 of 120. Arm C catches 58 (37 of the ring's 60, 21 of the crews' 60), d_s > 0 in all 20
+   worlds, at the same benign false-positive cost as everywhere with every call shown (102 against
+   93 of 2,680). So about half of wave 2 is still caught early when memory can recall only
+   behaviour.
+5. **What carries this lead is the repetition of playbooks.** A behaviour match needs a confirmed
+   wave-1 campaign with the same steps, and a corroboration another account's recent case with
+   the same steps: every wave-2 campaign runs a playbook that wave 1 also ran (the ring's A1 and A5
+   among them), and the three confirmed campaigns of a world cover some of them. The world
+   fixes that choice; a wave 2 with new playbooks (as wave 3 has) would test something else. These
+   are also development worlds with rules agents: nothing here was tuned on them, and they say
+   nothing about the confirmatory arms.
+
+So the share of memory's lead that the ring's built-in link carried was not lost when the link
+broke: the exact indicators behind it were replaced by behaviour matches on the same campaigns,
+and the rules lost their joins on those campaigns at the same time. Arm C's absolute recall of
+the ring falls from 95% (57 of 60) to 62-63% (37 or 38 of 60) without the link.
+
 ## Limits
 
 - Development worlds of a variant, rules agents, FakeMeko: not the confirmatory setup, not a
   result, and no reported world was generated.
 - Every value of a variant is a design choice. The vendor's 58% and 2.8% describe other
   organisations' call mixes, not this bank's.
-- The variant leaves the ring's guaranteed link, the 3 confirmed wave-1 campaigns, the benign
-  traffic and the attack share (about 11% of events) as they are, and models neither mules inside
-  the bank nor foreign destinations.
+- The variant leaves the ring's guaranteed link (except in the ring-link sweep), the 3 confirmed
+  wave-1 campaigns, the benign traffic and the attack share (about 11% of events) as they are, and
+  models neither mules inside the bank nor foreign destinations. Every wave-2 campaign repeats a
+  playbook of wave 1, which is what lets behaviour recall work without reused infrastructure.
 - Exact recall cannot add false positives here the way it could in a real bank: no genuine
   customer ever touches a remembered mule, device or caller number (see
   [`docs/world.md`](world.md), oracle check), so arm C's 9 to 13 extra flagged genuine customers
