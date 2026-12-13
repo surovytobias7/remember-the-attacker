@@ -7,9 +7,11 @@ that must come first, a dated plan to the 17 Jan 2027 deadline, the decisions th
 and the gaps found in the protocol on the way. It changes nothing: the protocol stays binding, and
 where this page and the protocol disagree, the protocol wins.
 
-State on 13 Dec 2026 (`main` at `b60788e`): nothing is frozen. Every arm run so far used rules
-agents on FakeMeko. Model mode is built ([`docs/model-mode.md`](model-mode.md)) and was tried with
-one 20-call smoke run. No code path runs an arm on live Meko.
+State on 13 Dec 2026 (`main` at `b60788e`): nothing is frozen. Every arm run since 12 Dec 2026 used
+rules agents on FakeMeko. One earlier run used model agents: seed 0 in arm C's shape, at commit
+`0c7234a`, before the pinned configuration existed (protocol, Changes, 12 Dec 2026, the wave-3
+disclosure and "how model arms run"). Since then, model mode ([`docs/model-mode.md`](model-mode.md))
+has made one 20-call smoke run and has run no world. No code path runs an arm on live Meko.
 
 ## Summary
 
@@ -28,18 +30,26 @@ one 20-call smoke run. No code path runs an arm on live Meko.
 3. **Live tuning must finish in December, from code that no longer changes.** Its own cost (about
    500 calls per search bucket for both worlds) plus its polls would leave January, the only
    possible named month, room for at most two live worlds, fewer after the polls. December's
-   balance allows about one rerun of both live tuning worlds. Any change to arm code after them requires rerunning them (step 1). So all arm
-   code, and the code that unlocks the reported worlds, has to merge before the tuning runs. The
-   freeze commit itself should then only record values.
-4. **The calendar is tight, and one rule conflicts with the deadline.** The named month has to be
-   January 2027. The protocol lets a run complete until 23:59 UTC on 31 Jan (step 8), two weeks
-   after the submission is due. The freeze commit's end date should be early January (proposed:
+   balance covers the immediate repeats an infrastructure failure needs, or about one rerun of both
+   worlds after a change. Any change to arm code after them requires rerunning them (step 1). So all
+   arm code, and the code that unlocks the reported worlds, has to merge before the tuning runs.
+   The freeze commit itself should then only record values. If the settle-time assumption fails in
+   tuning, the live runs wait 20 minutes per case update, about 75-91 hours per world.
+4. **The calendar is tight, and one rule conflicts with the deadline.** At the estimated costs and
+   durations, the named month is in practice January 2027 (December is allowed, but impractical).
+   The protocol lets a run complete until 23:59 UTC on 31 Jan (step 8), two weeks after the
+   submission is due. The freeze commit's end date should be early January (proposed:
    10 Jan) and should also be the missing-pair cutoff. That is a protocol change, so it has to be
    made before the freeze.
 5. **Model usage is large and its limit is unknown.** Tuning and confirmatory runs need about
-   34,000 Opus calls through the subscription: about 19 hours of calls at 4 at a time, plus
-   usage-limit pauses nobody has measured yet. The protocol also requires a τ for every arm, but
-   `rta run --fit` refuses a fit for the poisoning arms D and D-naive.
+   34,500 Opus calls through the subscription, D's and D-naive's tuning runs included (step 4 needs
+   their usage): about 19 hours of calls at 4 at a time, plus usage-limit pauses nobody has measured
+   yet. The protocol also requires a τ for every arm, but `rta run --fit` refuses a fit for the
+   poisoning arms D and D-naive.
+6. **`rta eval` cannot evaluate frozen runs yet.** It replays the tuning worlds, refits every cutoff
+   and replays the evaluation worlds itself (`rta/eval/harness.py`, `_run_arm`). After the freeze it
+   has to read the frozen cutoffs and the existing run records, with no replay and no refit, or it
+   would break the single-replay rule and spend the model and Meko calls twice.
 
 ## 1. Inventory
 
@@ -78,13 +88,14 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 |---|---|---|---|---|---|
 | A1 | Prefilter | Operating point: "prompts, prefilter, step-up rule ... are frozen" | Frozen by the commit | `rta/detect/features.py` | done |
 | A2 | Step-up rule, the same for A and C | Decisions and flags: "The step-up rule is part of the frozen policy" | A score of 50 or more in an open case, below τ | `STEP_UP_AT` in `rta/detect/pipeline.py` | done |
-| A3 | Memory reads and verification | What each arm sees; Measuring time-to-searchable: "the arm's frozen top-k" | Top-k 3, 10 when a corroboration is possible; tempo 1.5× plus 30 min; 4 steps over 3 channels; corroboration weight 2 and window 7 days | `RECALL_LIMIT`, `CORROBORATION_LIMIT` in `rta/detect/memory.py`; `rta/detect/behaviour.py`; `pipeline.py` | done (but see gap G3) |
+| A3 | Memory reads and verification | What each arm sees; Measuring time-to-searchable: "the arm's frozen top-k" | Top-k 3, 10 when a corroboration is possible; tempo 1.5× plus 30 min; 4 steps over 3 channels; corroboration weight 2 and window 7 days | `RECALL_LIMIT` defined and used in `rta/detect/memory.py`; `CORROBORATION_LIMIT` and `CORROBORATION_SECONDS` defined in `rta/detect/behaviour.py`, imported and used by `memory.py`; tempo and minimum match in `behaviour.py`; weights in `pipeline.py` | done (but see gap G3) |
 | A4 | τ(B0) | Operating point: "every arm's τ per backend" | τ and tuning FP | `rta run --memory off --fit` (rules); today 72 | partly: measured, not recorded |
 | A5 | τ(A), model | as A4 | τ, both worlds' benign counts, usage | `rta run --fit --memory off --agents model --no-fallback`; `fit-memory-off-model.json` (ignored by git) | partly: code done; not run |
 | A6 | τ(B, FakeMeko), model | as A4 | as A5 | `--memory signals` | partly: code done; not run |
 | A7 | τ(C, FakeMeko), model | as A4 | as A5 | `--memory patterns` | partly: code done; not run |
 | A8 | τ(C, live), model | Operating point: "τ(C, live) is fitted on live replays"; step 1 | as A5, plus the live run's ledger and portal counts | none: no live path | missing |
-| A9 | τ(D) and τ(D-naive) | as A4 | τ per backend | `rta run --fit` refuses `--poisoning` | missing; conflicts with the code (gap G9) |
+| A9 | τ(D) and τ(D-naive) | as A4 | τ per backend | `rta run --fit` refuses `--poisoning` | missing; conflicts with the code (gap G9); the tuning runs of A12 could give it with no extra call (decision 4) |
+| A12 | Model usage of D and D-naive on the tuning worlds | Step 4: "records each model-using arm's model usage per world from its tuning runs" | Calls, input and output tokens, pauses per tuning world | `rta run --seed <0,1> --poisoning <governed,naive> --agents model --no-fallback` writes a model record per run; `rta model plan` cannot count the poisoning arms | partly: code done; not run, whatever decision 4 says about τ |
 | A10 | Test that no arm's state depends on τ | One replay serves every cutoff: "a test in the tuning freeze commit checks this for every arm" | Test per arm | `tests/test_detect.py` `test_state_does_not_depend_on_the_cutoff`: rules agents, patterns mode, seed 0 only | partly: arms B0/A, B, D, D-naive and model mode not covered |
 | A11 | No rules-only fallback in tuning and reported runs | No rules-only fallback | Fallback count per run (must be 0) | `--no-fallback` in `rta/commands/_model.py`; harness counts fallbacks | partly: an option, not enforced |
 
@@ -93,7 +104,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | # | Item | Protocol | What must be recorded | Where | Status |
 |---|---|---|---|---|---|
 | F1 | Model retry schedule | Failed calls and usage limits: "The retry schedule is frozen in the tuning freeze commit" | 10, 60, 300 s; timeout 300 s; usage-limit rules | `model_pin.json` `retry`; `model_client.py` | done |
-| F2 | Meko retry schedule for transport errors, timeouts and HTTP 5xx | Failed calls and usage limits: "retried with the same input up to 3 times" | Waits; which calls (reads and unsent calls only) | `rta/memory/gateway.py` retries only `PAT_RATE_LIMITED` and `RATE_LIMITED` (once after 60 s); a `TransportFailed` read is raised | partly: rate-limit rule done; the rest missing |
+| F2 | Meko retry schedule for transport errors, timeouts and HTTP 5xx | Failed calls and usage limits: "retried with the same input up to 3 times" | Waits; which calls: reads, calls that were never sent, and calls Meko refused (writes included); never a write whose outcome is unknown after it was sent ("Memory writes in doubt") | `rta/memory/gateway.py` retries a rate-limit refusal (`PAT_RATE_LIMITED`, `RATE_LIMITED`) once after 60 s, writes included, and keeps a write whose outcome is unknown pending without resending it; a read that fails with `TransportFailed`, a call never sent (`ConnectFailed`) and a server error are raised, not retried | partly: rate-limit rule and the no-resend rule for writes in doubt done; retries for transport errors, timeouts and 5xx on reads, unsent calls and refused calls missing |
 | F3 | Every attempt logged and counted | Failed calls and usage limits | Per attempt | Ledger records every metered attempt (`rta/memory/ledger.py`); model attempt log | done for counting; a per-run Meko attempt log is missing |
 | F4 | A write in doubt fails the run; pending keys logged | Memory writes in doubt | Pending keys per run | `gateway.unresolved_writes()` | partly: listing done; failing the run and logging missing |
 | F5 | A turn with a lost acknowledgement retried under its seed | Memory writes in doubt | Attempts | `MemoryGateway.log_turn` passes a seed | partly: seed done; retry missing (as F2) |
@@ -115,6 +126,9 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | L7 | Tuning waits | Measuring time-to-searchable: "10 minutes before the first measurement" | Every wait | none | missing |
 | L8 | Which tools the portal meters | How many worlds run live, step 1: "an isolated test before tuning showed that the portal meters that tool" | Per poll tool: metered or not, with the readings | none | missing (owner reads the portal) |
 | L9 | Ledger buckets of the poll tools | Poll budget ("per bucket") | Bucket of `datapack_describe` and `memory_get_all` | `Ledger.bucket_for` knows neither | missing |
+| L10 | Measurements and failures kept over every live tuning run, superseded ones included | Measuring time-to-searchable: "in any live tuning run (superseded ones included ...)"; "The longest time-to-searchable is taken over all live tuning runs" | Every live tuning run's polls, times, non-extracting turns and late memories, also of runs a repeat or a rerun replaced; whether the assumption failed in any of them | none | missing |
+| L11 | Settle time at least the last tuning wait | Measuring time-to-searchable: "the frozen settle time is at least the last of them" | The last wait of the live tuning runs, next to twice the longest time measured; the settle time is the larger | none | missing (needs L7) |
+| L12 | The 20-minute wait of the descriptive live replication | How many worlds run live, step 6: "or, if the assumption failed, 20 minutes, twice the measurement's limit" | Which settle time the replication used, and why | none | missing; at 226-272 case updates it alone takes 75-91 hours per world (section 3) |
 
 ### Cost, budget and the backend
 
@@ -150,6 +164,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | R3 | Pauses, and tests on worlds without pauses | The settle-time assumption | Pauses per arm, backend and world | Model records hold pauses; the report shows neither | partly |
 | R4 | FakeMeko's agreement with live Meko | Step 6: "retrieval hit@3 and decision agreement on the same worlds" | Both, on the live worlds | none | missing (and hit@3 is undefined, gap G7) |
 | R5 | Failed runs and repeats next to the result | Runs and reruns | Failed run, reason, repeat | none | missing |
+| R6 | Evaluation from frozen cutoffs and existing run records | One replay serves every cutoff: "Every run of an arm, in tuning and on the reported worlds, is a single replay"; Operating point: τ "never refitted on reported worlds" | Which run record (run id, its decisions) each arm and world used; the τ read from the freeze record | `rta eval` replays both tuning worlds, refits τ and replays every evaluation world itself (`rta/eval/harness.py` `_run_arm`); `run_world_model` writes decisions but refuses the reported seeds | missing |
 
 ### Process
 
@@ -184,10 +199,13 @@ In order:
    development world, to measure how many memories one turn produces (M, L5), and an isolated test
    of which poll tools the portal meters (L8). Small cost: tens of calls per bucket from December's
    balance. Needs L1, L4 and the owner's portal readings.
-5. **FakeMeko model fits.** B0 (rules, no model), then A, B and C with model agents, and D and
-   D-naive if decision 4 asks for their own fits. About 608 + 608 + 640 calls, plus about 1,300 for
-   D and D-naive: about 1 to 2 hours at 4 at a time, plus pauses. Records τ (A4-A7) and the usage per
-   world (B8).
+5. **FakeMeko model fits and tuning runs.** B0 (rules, no model), then A, B and C with model agents,
+   and D and D-naive with model agents on both tuning worlds. Step 4 records every model-using arm's
+   usage per world from its tuning runs, so D's and D-naive's tuning runs are needed whatever
+   decision 4 says about their τ (A12). About 608 + 608 + 640 calls for A, B and C, plus about 1,300
+   for D and D-naive (estimated from arm C's 640; `rta model plan` cannot count the poisoning arms):
+   about 3,150 calls, close to 2 hours at 4 at a time, plus pauses. Records τ (A4-A7, and A9 under
+   decision 4) and the usage per world (B8, A12).
 6. **Live tuning of arm C, seed 0 then seed 1.** Each in isolation, with the owner's portal reading
    before and after, with the time-to-searchable measurement, the tuning waits and no fallback.
    Model calls run one at a time, since the parallel prefetch would replay the world against live
@@ -196,16 +214,28 @@ In order:
    (below), about 45 minutes of measurement holds (each sampled turn holds the replay at least 600 s,
    and the final listing another 600 s; with the protocol's S = 20 it would be about 3.5 hours), then
    one settle wait per case update (at least twice the longest time measured; an unmeasured guess of
-   30-60 s gives 4-8 hours), plus about 35 minutes of model calls. About 6-10 hours per world.
-   Records A8, B1, L3, L5-L7.
+   30-60 s gives 4-8 hours), plus about 35 minutes of model calls. About 6-10 hours per world. If a
+   time near the 600 s limit is measured, the tuning waits grow to almost 20 minutes per case update
+   and a tuning world takes up to 75-91 hours. Records A8, B1, L3, L5-L7, L10, L11.
+
+   Two kinds of second run must be kept apart. **A repeat** follows an infrastructure failure: at
+   most one per world, run immediately after the failed run and before anything else of the study
+   ("Runs and reruns"), so it belongs to the same slot as the failed run. **A rerun** follows a
+   change to prompts, rules or code (step 1): both worlds run again, after the poll budget is
+   checked again on what is left. Both keep every measurement and failure of the run they replace
+   (L10).
 7. **Freeze computation (no run).** Settle time, costs, allocation, available budget, N_live or
    step 6, model usage, wall-clock, end date, backend and world list.
 
 **Poll budget at December's balance.** With M = 10 and a poll tried at most 4 times, the worst case
-of a tuning world in `memory_search` is S × (7 + 7 × 10) × 4 = 308 × S; both worlds 616 × S. Their
-own cost is about 500. With about 2,000 calls left in December, S = 3 (at 5 attempts per poll, S = 2).
-The polls actually made are far fewer, since a found write stops being polled, but the protocol sizes
-S on the worst case. A rerun of both worlds is checked again on what is left and may get no polls.
+of a tuning world in `memory_search` is S × (7 + 7 × 10) × 4 = 308 × S; both worlds 616 × S.
+December's cap is 2,500, and the local ledger showed 4 calls used on 13 Dec. The two tuning worlds'
+own cost is about 500, which leaves about 2,000 for polls if little else is spent in December. Then
+S = 3 at 4 attempts per poll (worst case 1,848), and S = 2 at 5 attempts (S = 3 would need 2,310).
+If only 2,000 were left before the runs' own cost, 4 attempts would allow S = floor(1,500 / 616) = 2,
+and S = 3 would need at least 2,348 before the runs' own cost. The polls actually made are far
+fewer, since a found write stops being polled, but the protocol sizes S on the worst case. A repeat
+or a rerun is checked again on what is left and may get no polls.
 
 **Blocked on:**
 
@@ -222,37 +252,57 @@ is to submit on Saturday 16 Jan. The README and the video need the last days.
 | Dates | Work | Depends on |
 |---|---|---|
 | Sun 13 - Mon 14 Dec | This plan; owner decisions 1-7 | |
-| Mon 14 - Fri 18 Dec | Code PRs: live path and gateway tools (L1, L4, L9, W5, F2, F4, F5, F9, B3, B6, B11, B12, L2); repeats (F8); harness rows and header (R1-R5, H3); τ test for every arm (A10); freeze record and gated unlock (P2, W1, W3); a protocol PR for the gaps the owner accepts. **Arm code frozen on Fri 18 Dec** | Reviews of each PR |
+| Mon 14 - Fri 18 Dec | Code PRs: live path and gateway tools (L1, L4, L9, W5, F2, F4, F5, F9, B3, B6, B11, B12, L2); time-to-searchable bookkeeping (L10, L11); repeats (F8); harness rows and header (R1-R5, H3); evaluation from frozen cutoffs and run records (R6); fits of D and D-naive if decision 4 chooses them (A9); τ test for every arm (A10); freeze record and gated unlock (P2, W1, W3); a protocol PR for the gaps the owner accepts. **Arm code frozen on Fri 18 Dec** | Reviews of each PR |
 | by Fri 18 Dec | Owner set-up (step 2) | Owner |
 | Sat 19 Dec | Model check and smoke (step 3); live development measurement (step 4) | Step 1 code, owner |
-| Sat 19 - Mon 21 Dec | FakeMeko model fits (step 5) | Step 3 |
-| Mon 21 - Wed 23 Dec | Live tuning, seed 0 then seed 1 (step 6) | Steps 4-5, owner's portal readings |
-| Thu 24 - Sun 27 Dec | Buffer: one rerun of the live tuning, if an infrastructure failure needs it | December's balance |
+| Sat 19 - Mon 21 Dec | FakeMeko model fits and tuning runs, D and D-naive included (step 5) | Step 3 |
+| Mon 21 - Wed 23 Dec | Live tuning, seed 0 then seed 1 (step 6); a repeat after an infrastructure failure runs at once, inside this slot | Steps 4-5, owner's portal readings |
+| Thu 24 - Sun 27 Dec | Contingency for delays: code that merged late, settle waits longer than the estimate, a repeat that pushed the runs back. A rerun of both worlds after a change to arm code would also have to fit here | December's balance |
 | Mon 28 - Wed 30 Dec | Freeze computation and the record-only freeze PR, with its review rounds; merge and tag | Step 6 |
-| Wed 30 Dec - Fri 8 Jan | Generate seeds 2-21; FakeMeko runs of B0, A, B, C, D, D-naive on 20 worlds (about 30,000 model calls, about 17 hours of calls plus pauses) | Freeze |
-| Sat 2 - Fri 8 Jan | Live runs of the named month: arm C on the confirmatory or descriptive list, each world after arm A's run of it | Freeze, January's balance |
+| Wed 30 Dec - Fri 8 Jan | Generate seeds 2-21; FakeMeko runs of B0, A, B, C, D, D-naive on 20 worlds (about 29,700 model calls, about 17 hours of calls plus pauses), each writing its run record | Freeze |
+| Fri 1 - Fri 8 Jan | Live runs of the named month: arm C on the confirmatory or descriptive list, each world after arm A's run of it. Fits only if the settle time is near the estimate (5-10 hours per world); with the 20-minute fallback, see below | Freeze, January's balance |
 | Sun 10 Jan, 23:59 UTC | Proposed end date | Decision 3 |
-| Sat 9 - Tue 12 Jan | `rta eval` on the reported worlds; the report; its review | All runs |
+| Sat 9 - Tue 12 Jan | `rta eval` reading the frozen cutoffs and the existing run records, with no replay or refit (R6); the report; its review | All runs, R6 |
 | Tue 12 - Sat 16 Jan | README, video, submission | Report |
 
-**Conflicts and options.**
+**Planning constraints and options.** These follow from the estimates above (call counts, balances
+and durations), not from a rule of the protocol, unless a bullet says so. Measured values may move
+them.
 
-- **The live tuning cannot move into January.** In January it would spend about 500 calls per
-  search bucket plus polls from the named month's balance. That leaves 2,500 − 500 − 500 (reserve)
-  − 684 (two repeat allocations) ≈ 800, two live worlds at most, and step 6's descriptive replication
-  shrinks with it. If the code slips past about 26 Dec, the options are: (a) live tuning in early
-  January and a smaller live replication; (b) no live tuning, which step 1 does not allow, so no
-  live run at all. Recommendation: hold the 18 Dec code freeze; cut scope (R2's cost and latency
-  row, for example, can come after the freeze, since it reads only run records) before cutting the
-  live tuning.
-- **The named month cannot be December.** December's balance pays for the live tuning, and the
-  freeze comes at the earliest on 28 Dec. Three days would not hold the live runs and their repeats.
-- **Step 8's cutoff is after the deadline.** A live world could complete on 31 Jan and still enter
-  the test, after the submission. Recommendation: amend the protocol before the freeze, so the end
-  date written into the freeze commit is also the missing-pair cutoff (decision 3).
-- **A live primary test (8 worlds) would also need about 2-4 days of continuous live runs**, at one
-  settle wait per case update, plus arm A's runs and up to two repeats. With an end date of 10 Jan,
-  this fits only if the January runs start on 1-2 Jan.
+- **Live tuning in January.** The protocol allows it. At the estimated cost it would spend about
+  500 calls per search bucket plus polls from the named month's balance, which leaves 2,500 − 500 −
+  500 (reserve) − 684 (two repeat allocations) ≈ 800: two live worlds at most, fewer after the
+  polls. If the code slips past about 26 Dec, the options are: (a) live tuning in early January and
+  a smaller live replication; (b) no live tuning, which step 1 does not allow, so no live run at
+  all. Recommendation: hold the 18 Dec code freeze; cut scope (R2's cost and latency row, for
+  example, can come after the freeze, since it reads only run records) before moving the live
+  tuning.
+- **December as the named month.** The protocol allows it. At the estimated durations it is
+  impractical: December's balance pays for the live tuning, the freeze comes at the earliest on
+  28 Dec, and three days would not hold the live runs and their repeats.
+- **Step 8's cutoff is after the deadline** (a protocol rule). A live world could complete on
+  31 Jan and still enter the test, after the submission. Recommendation: amend the protocol before
+  the freeze, so the end date written into the freeze commit is also the missing-pair cutoff
+  (decision 3).
+- **The 20-minute fallback of the descriptive replication** (a protocol rule, step 6). If the
+  settle-time assumption fails in tuning, every live world waits 20 minutes per case update:
+  226-272 × 20 minutes ≈ 75-91 hours per world, plus about 35 minutes of model calls. Three worlds
+  in seed order take about 9.5-11.5 days and cannot finish between 1 and 10 Jan. Step 6 sizes the
+  replication by the budget only, not by time (gap G13), and does not say whether its worlds may
+  overlap (gap G14). Options: (a) amend step 6 before the freeze so the number of descriptive
+  worlds is also capped by the end date, computed at the freeze from the settle time (with the
+  fallback, one world, seed 2, from 1 Jan, done by about 5 Jan); (b) amend it to let the worlds run
+  at the same time, each with its own datapacks, allocation and process (about 4 days from 1 Jan,
+  sharing the rate limit of 50 calls per minute and the subscription); (c) let the replication run
+  past the end date, up to 31 Jan, and report it after the submission. Recommendation: (a). The
+  primary test on FakeMeko does not depend on it.
+- **A live primary test (8 worlds) would also need about 2-4 days of continuous live runs** at the
+  estimated settle time, at one settle wait per case update, plus arm A's runs and up to two
+  repeats. With an end date of 10 Jan, this fits only if the January runs start on 1-2 Jan. With
+  the 20-minute fallback it cannot run live at all: step 6 then moves the primary test to FakeMeko.
+- **A long time-to-searchable also slows the live tuning.** At a measured time near 600 s, a
+  tuning world takes up to 75-91 hours (section 2, step 6), and both worlds would not finish by
+  27 Dec. The contingency days then go to the tuning, and the freeze moves towards 31 Dec.
 - **Model usage limits are unknown.** If the subscription cannot carry about 30,000 calls between
   30 Dec and 8 Jan, the confirmatory FakeMeko runs slip. The protocol requires the freeze to confirm
   that the planned runs fit (step 4), from the usage of step 5. If they do not fit, the options are
@@ -260,8 +310,9 @@ is to submit on Saturday 16 Jan. The README and the video need the last days.
 
 ## 4. Open decisions for the owner
 
-1. **Named month.** (a) January 2027; (b) December 2026. **Recommended: (a).** December's balance
-   pays for the live tuning, and (b) leaves at most three days.
+1. **Named month.** (a) January 2027; (b) December 2026. **Recommended: (a).** The protocol allows
+   both, but at the estimated costs and durations December's balance pays for the live tuning, and
+   (b) leaves at most three days after the freeze.
 2. **Backend of the primary test.** (a) Accept step 6: the primary test and H2 run on FakeMeko over
    20 worlds, and arm C runs live on about 3 worlds (seeds 2-4) as a descriptive replication with
    FakeMeko's agreement next to it. (b) Before tuning, cut arm C's Meko reads to about 160 per world
@@ -275,12 +326,15 @@ is to submit on Saturday 16 Jan. The README and the video need the last days.
    (proposed Sun 10 Jan 2027, 23:59 UTC) is the cutoff; (b) keep 31 Jan and report whatever has
    completed by the submission as preliminary. **Recommended: (a).**
 4. **τ and agents of D and D-naive.** The protocol wants every arm's τ; the code refuses their fit,
-   because citations do not depend on τ. (a) Amend the protocol: D and D-naive use τ(C, FakeMeko)
-   for their descriptive actions; (b) fit their own τ (about 1,300 calls); (c) run D and D-naive with
-   rules agents, which saves about 12,000 calls; by design their citations should not depend on the
-   agents, since memory is searched with the case's rule signals, never with an answer (not checked
-   with model runs). **Recommended: (a).** Keep (c) as the fallback if step 5 shows the usage does
-   not fit.
+   because citations do not depend on τ. Their tuning runs on both worlds (about 1,300 calls) are
+   needed in any case, for step 4's usage record (A12). (a) Fit their own τ from those same tuning
+   runs: no extra call, but `rta run --fit` must accept `--poisoning` before the code freeze; (b)
+   amend the protocol so they use τ(C, FakeMeko) for their descriptive actions, still with their
+   tuning runs for the usage record; (c) amend the protocol to run D and D-naive with rules agents,
+   which saves about 12,000 confirmatory calls and their tuning calls; by design their citations
+   should not depend on the agents, since memory is searched with the case's rule signals, never
+   with an answer (not checked with model runs). **Recommended: (a)**, which needs no protocol
+   change. Keep (c) as the fallback if step 5 shows the usage does not fit.
 5. **What the freeze commit is.** (a) The merge commit on `main` of a record-only PR, tagged
    `tuning-freeze`, holding a committed record that code reads (τ per arm and backend, settle time,
    S, M, probes, costs, allocation, N_live, month, end date, backend and worlds), with the unlock of
@@ -328,7 +382,8 @@ These are listed, not fixed. Each needs a protocol entry before the freeze if th
   "memory searches" (5,000 a month) counts `context_search`, which the ledger caps separately.
 - **G9, τ for D and D-naive** (Operating point: "every arm's τ per backend"). `rta run --fit`
   refuses `--poisoning` because citations do not depend on τ, but the descriptive actions of H6 need
-  a cutoff (decision 4).
+  a cutoff (decision 4). Whatever is chosen, step 4 still needs D's and D-naive's usage from their
+  own tuning runs.
 - **G10, the month of FakeMeko runs** (step 4). The freeze confirms that "all planned runs of the
   study ... fit the subscription's usage limits within the named month". The named month governs
   live runs only (step 3); it is not said whether FakeMeko runs must also fall in it.
@@ -339,6 +394,13 @@ These are listed, not fixed. Each needs a protocol entry before the freeze if th
 - **G12, clearing datapacks** ("What each arm sees", State). "Fresh or cleared" allows clearing, but
   `memory_delete_all` deletes one `agent_id`'s rows only, and extracted memories are attributed to the
   user (decision 6).
+- **G13, the descriptive replication is sized by budget only** (step 6: "as many worlds as the
+  available budget allows"). Step 4 lowers N_live until the live runs finish by the end date; step 6
+  has no such cap. With the 20-minute fallback, one world takes 75-91 hours, so the budget's three
+  worlds cannot finish by an early-January end date (section 3).
+- **G14, overlapping live worlds** (steps 5 and 6). Step 5 runs arm C "in seed order"; step 6 says
+  only "starting at seed 2". It is not said whether live worlds may run at the same time, each with
+  its own datapacks and allocation, while they share the rate limit and the subscription.
 
 ## Measured for this plan
 
