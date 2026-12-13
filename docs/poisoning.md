@@ -240,5 +240,8 @@ case in the bullets below was measured before the change and was not measured ag
 - **Rules agents only.** The arms take `--agents model` like any `rta run`, but no model run of them
   has been made (the owner has not allowed new Claude runs). An injected contact never reaches a
   model in any case: it opens no case update.
-- The evaluation harness (`rta eval`, merged) still has to call `replay_world(..., poisoning=...)`
-  for arms D and D-naive and take d_s from `stats.poisoning.decisions_citing_injected_claims`.
+- The evaluation harness (`rta eval`) runs arms D and D-naive for H6 only: it calls
+  `replay_world(..., poisoning=...)` on every evaluation world and takes d_s from
+  `stats.poisoning.decisions_citing_injected_claims`. It fits no τ for them and does not report
+  the actions on targeted events yet (tuning-freeze gap G9;
+  [`docs/evaluation-harness.md`](evaluation-harness.md)).

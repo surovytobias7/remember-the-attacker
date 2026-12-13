@@ -606,9 +606,9 @@ Everything below is reported without tests, for every arm unless a row names one
 | Potentially avoidable transfer value | Euros of attacker-payee transfers made **after** a campaign's first flag, as a share of all attacker-payee transfers | Assumes a hold stops every later transfer of that campaign; transfers at or before the first flag are not avoidable; no money is actually stopped in a replay |
 | Time early | For every campaign, minutes and steps between the first flag and completion; zero for a campaign missed or caught only at completion | Mean time to detect over detected attacks leaves out the attacks that go undetected ([critique](https://medium.com/@gary.j.katz/the-limitations-of-mean-time-to-detect-b4dbacdb9078)); counting misses as zero keeps them in |
 | Analyst load | Cases opened per day, and the share of each day's cases that belong to a campaign | Investigators can check only so many alerts a day, the rationale of the Fraud Detection Handbook's top-k metrics ([handbook, chapter 4](https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_4_PerformanceMetrics/TopKBased.html)); this is a daily precision over all cases, not their top-k card precision |
-| Step-ups per 100 benign sessions | As in the research report | Friction for genuine customers |
-| Ring accounts flagged after the first confirmation | As in the research report | Cross-account memory |
-| Cost and latency per 1,000 events | As in the research report | Feasibility |
+| Step-ups per 100 benign sessions | As in the research report: step-up decisions (at the arm's frozen cutoff) on genuine events of benign-cohort customers, per 100 of their sessions (distinct session ids on those events) | Friction for genuine customers. Events without a session count as step-ups but add no session |
+| Ring accounts flagged after the first confirmation | As in the research report: of the victims of ring campaigns that still have an event after the world's first analyst confirmation of a ring campaign and before their completion, the share with such an event at or above the cutoff | Cross-account memory |
+| Cost and latency per 1,000 events | As in the research report: model calls, input and output tokens, memory calls, wall-clock replay seconds less pauses, and seconds in model calls, per 1,000 world events of the arm's runs | Feasibility. Read from the run records; on the subscription nothing is paid, so cost is calls and tokens. Definitions in full: [`docs/evaluation-harness.md`](evaluation-harness.md) |
 | Per-world spread | Every metric per world, with mean and standard deviation | As the research report planned |
 
 The oracle in the pilot below measures what knowledge of exact infrastructure reuse adds to these
@@ -1185,3 +1185,24 @@ direction.
   15 and 16 through behaviour matches or corroboration. At ring link 0.5 C catches about half of
   the broken ring campaigns (13 and 12 of 26). These are development worlds of a variant,
   descriptive only; nothing was set on them.
+- **13 Dec 2026, result header, three descriptive rows, run records and H6 in the evaluation
+  harness (before any reported world existed).** ([`docs/evaluation-harness.md`](evaluation-harness.md),
+  "What it computes" and "Run records".) Tuning-freeze items R1, R2, R3, R5 and H3. `rta eval` now
+  prints the result header of "Runs and reruns" (generator version, tuning freeze commit, model
+  id, CLI version, N_live and every arm's τ) with every result table; the values the freeze record
+  will give are a plain input of the harness and print as "not frozen" until then. The three
+  descriptive rows that said only "as in the research report" got the definitions in the table
+  above, because the research report names them without defining them: step-ups count decisions,
+  normalised by benign sessions; ring accounts are the ring campaigns' victims still under attack
+  after the first confirmed ring campaign, flagged before completion; cost is calls and tokens,
+  latency wall-clock seconds less pauses. The harness keeps one record per replay with its
+  status, failure reason, repeat field, pauses, memory calls and timings, and lists failed runs,
+  repeats and pauses per arm, backend and world next to the result. D and D-naive now run in the
+  harness for H6 only, with no τ (gap G9 stays open), so H6 enters the family with its sign-flip
+  p instead of p = 1. No arm, detector, memory or scoring code changed. The definitions were
+  written before any of the rows had been computed on any world; a run on development worlds
+  100-101, then 100-119 (rules shape, FakeMeko), checked the code, and nothing was changed after
+  it. On 100-119 it gave H6 sum d = 57 (the same counts as `rta poisoning`), H4's Holm-adjusted p
+  0.000031 instead of 0.000038, step-ups 22.20 per 100 benign sessions for A and 21.97 for C, and
+  43 and 62 of 62 ring accounts flagged after the first confirmation for A and C. No arm result
+  informed the change.

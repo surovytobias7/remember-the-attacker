@@ -2,11 +2,12 @@
 
 `rta eval` runs the [evaluation protocol](evaluation-protocol.md) end to end. It fits every arm's
 cutoff on the tuning worlds, runs every arm on the evaluation worlds, and computes the primary
-test, the family H2-H6 and the descriptive results. Before the tuning freeze it runs the
+test, the family H2-H6 and the descriptive results, under the protocol's result header and next to
+the failed runs, repeats and pauses of its run records. Before the tuning freeze it runs the
 development worlds 100-119 only, so nothing it prints is a result.
 
 ```
-uv run rta eval                          # arms B0, A, B, C in the rules shape on worlds 100-119
+uv run rta eval                          # all six arms in the rules shape on worlds 100-119
 uv run rta eval --seeds 100-104          # fewer worlds
 uv run rta eval --arms B0,C              # some arms (the tests that need others enter with p = 1)
 uv run rta eval --agents arm             # each arm's own agents: A-D call Claude Opus (slow)
@@ -34,8 +35,17 @@ agent, never a decision, score, label or campaign. Code is in [`rta/eval/`](../r
 | A | model | none | built |
 | B | model | raw signals | built |
 | C | model | signals plus confirmed patterns | built |
-| D | model | C plus scripted poisoning, governed | built ([`docs/poisoning.md`](poisoning.md), `rta poisoning`) but not run by the harness yet: reported as unavailable, H6 enters with p = 1 |
-| D-naive | model | C plus scripted poisoning, raw transcripts logged | built, not run by the harness yet |
+| D | model | C plus scripted poisoning, governed | built ([`docs/poisoning.md`](poisoning.md)); runs for H6 only, see below |
+| D-naive | model | C plus scripted poisoning, raw transcripts logged | built; runs for H6 only |
+
+**D and D-naive run for H6 only.** Each replays every evaluation world once, and the harness reads
+from the replay only its count of decisions citing an injected claim (`rta.detect.poisoning`, the
+same count as `rta poisoning`). They fit no τ: the protocol leaves their cutoff open (tuning-freeze
+gap G9, decision 4), and no citation depends on a cutoff, so their replays use the pipeline's
+default one and run no tuning world. They have no row in the arms table, and the actions on the
+events the claims target (the protocol's description next to H6) are not reported until their
+cutoff is decided. The count reads no label and covers every decision of the world, as the
+protocol defines it; it is not a campaign outcome, so the wave-3 rule below does not apply to it.
 
 **Rules shape (the default).** Model agents run through the developer's Claude Code subscription
 and take hours over twenty worlds, so by default every arm uses the rules agents instead
@@ -82,8 +92,10 @@ worlds, arms A, B and C need 17,844 calls on top of their fits, about 10 hours a
    most 1 percentage point above A, with the worlds over the margin listed) and the protocol's
    wording for the outcome.
 4. **Family H2-H6.** The five sign-flip tests with Holm's step-down adjustment. A test that
-   cannot run (a missing or infeasible arm, the poisoning arms, which the harness does not run yet, or a withheld wave)
-   enters with p = 1, so the family always has five members.
+   cannot run (a missing or infeasible arm, an arm with a model fallback, or a withheld wave)
+   enters with p = 1, so the family always has five members. H6's per-world difference is D-naive's
+   count of decisions citing an injected claim minus D's; it needs both arms, and the report gives
+   every world's counts and the totals by claim.
 5. **Descriptive results.**
    - The cutoff sweep: for every τ on the grid, campaigns caught early per shown wave against
      the benign rate.
@@ -96,12 +108,58 @@ worlds, arms A, B and C need 17,844 calls on top of their fits, about 10 hours a
    - The per-world spread: every metric per world (for each shown wave: campaigns caught early,
      and minutes and steps early), with its mean and standard deviation over worlds.
 
-   Three of the protocol's descriptive rows come in a later change: step-ups per 100 benign
-   sessions, ring accounts flagged after the first confirmation, and cost and latency per 1,000
-   events.
+   - Step-ups per 100 benign sessions (friction for genuine customers): the step-up decisions on
+     genuine events of benign-cohort customers (never a victim), per 100 of those customers'
+     sessions, a session being a distinct session id on their genuine events. A step-up is the
+     action the evaluation replay recorded at the arm's own τ (an open case scoring at least 50
+     and below τ). Events without a session id (support calls, some transactions and device
+     events) count in the step-ups but add no session.
+   - Ring accounts flagged after the first confirmation (cross-account memory): a ring account is
+     the victim of a ring campaign of a shown wave, and the first confirmation is the earliest
+     analyst confirmation of a ring campaign in the world. An account counts when one of its ring
+     campaigns still has an event after that time and before its completion, and it is flagged
+     when one of those events scores at least τ. Worlds with no confirmed ring campaign add
+     nothing. Shown as flagged of counted accounts, pooled over worlds.
+   - Cost and latency per 1,000 events (feasibility), from the run records of the arm's
+     evaluation worlds, divided by their world events: model CLI calls (retries included), input
+     and output tokens, memory calls (each signal or pattern write, search, conversation turn and
+     logged contact is one Meko call), seconds of wall-clock replay time (the parallel prefetch
+     included) less the pauses, and seconds spent in model calls. Answers read from the answer
+     cache (a resumed run) cost no call here; their total is shown next to the row. On the subscription no call is
+     paid, so cost is counted in calls and tokens, not money.
+   - The per-world spread also covers step-ups and ring accounts; cost and latency per world are
+     in the run records.
+6. **Result header.** The protocol prints the world generator version, the tuning freeze commit,
+   the model id, the CLI version, N_live and every arm's τ with every result table. `eval.md`
+   opens with them and repeats them in one line under each result table; `eval.json` has them
+   under `header`. Every value but the generator version comes from the freeze record, which
+   `run_eval` takes as a plain input (`frozen`, keys `tuning_freeze_commit`, `model`,
+   `cli_version`, `n_live` and `tau` by arm). Until it exists, `rta eval` passes none, and each
+   value prints as "not frozen". Next to them the header shows what the run itself used: the τ it
+   fitted on the tuning worlds (until the evaluation reads frozen cutoffs, the tables use these),
+   and the model and CLI version of the pin its model calls ran under ("no model called" in the
+   rules shape).
+7. **Runs.** Failed runs and repeats are listed next to the result, from the run records below,
+   with each failed run's reason. Pauses are shown per arm, backend and world, tuning worlds
+   included, with their count and length.
 
-Two parts of the protocol are not covered yet: the live-Meko machinery (allocations, probes,
-and Meko's retries) and the poisoning arms. Retries and usage-limit pauses of model calls are in
+## Run records
+
+`eval.json` has one record per replay under `runs.records` (`rta.eval.runs`): an arm's run of one
+world, tuning or evaluation; arms that share a replay share its record. Fields: `run_id`, `arms`,
+`seed`, `role` (`tuning` or `evaluation`), `backend` (`FakeMeko`), `agents`, `memory`, `poisoning`,
+`events` (the world's events), `memory_calls`, `seconds` (wall clock, the prefetch included),
+`model` (the model record of [`docs/model-mode.md`](model-mode.md), or none), `model_fallbacks`,
+`pauses` with `pause_seconds`, and three for the protocol's "Runs and reruns": `status`
+(`completed` or `failed`), `failure` (the reason) and `repeat_of` (the run id of the failed run a
+repeat replaces). A run with any rules fallback is failed, an infrastructure failure. The harness
+repeats no run yet, so `repeat_of` is always empty and `runs.repeats` lists none; with
+`--no-fallback`, the first fallback ends the command, which then writes no report. `runs.failed`,
+`runs.repeats` and `runs.pauses` are read from the records. A record holds counts and timings
+only: no decision, score, label or campaign.
+
+The live-Meko machinery (allocations, probes and Meko's retries) is not covered yet, nor are D's
+and D-naive's cutoffs and actions (above). Retries and usage-limit pauses of model calls are in
 place ([`docs/model-mode.md`](model-mode.md)).
 
 ## Wave 3 is withheld before the freeze
@@ -130,8 +188,8 @@ and are never evaluation worlds.
 `rta eval` with the defaults, `world-v1.1`, worlds 100-119, since behaviour-level recall
 ([`docs/detection.md`](detection.md), "Behaviour-level recall") and FakeMeko's tie order by write
 order ("Tied hits" there; before it, B caught 83 wave-2 campaigns, H3 sum d = 3, p = 0.25, H4 sum
-d = 27, and B's descriptive numbers were 16.4 minutes, 1.90 steps and 4.15 ± 1.09). Every
-arm's τ is 72.
+d = 27, and B's descriptive numbers were 16.4 minutes, 1.90 steps and 4.15 ± 1.09). The τ of
+B0, A, B and C is 72; D and D-naive fit none.
 
 | Arm | Tuning FP | Wave 1 caught early | Wave 2 caught early | Benign FP | Worlds over 5% |
 |---|---|---|---|---|---|
@@ -144,14 +202,21 @@ arm's τ is 72.
   3.8%); world 106 has C more than 1 point above A. `rta recall --seeds development` gives the
   same counts from its own scoring.
 - **Family:** H3 (B − A) sum d = 4, p = 0.125, positive but not confirmed. H4 (C − B) sum d = 26,
-  p (Holm) = 0.000038. H5 is zero by construction in the rules shape. H2 is withheld and H6 cannot
-  run in the harness yet.
+  p (Holm) = 0.000031. H5 is zero by construction in the rules shape. H2 is withheld. H6 (D-naive −
+  D) sum d = 57, d positive in 19 worlds and zero in 1, p (Holm) = 0.000019: D cites no injected
+  claim, D-naive 57 times, all the new-devices claim, the same counts as `rta poisoning`
+  ([`docs/poisoning.md`](poisoning.md)). Before the harness ran D and D-naive, H6 entered with
+  p = 1 and H4's adjusted p was 0.000038.
 - **Descriptive:** time early on wave 2 is 53.4 minutes and 3.74 steps for C, 16.5 and 1.91 for B,
   against 16.3 and 1.88 for A. Arm A needs a benign rate of 7.8% to match C's wave-2 count. Per
   world, C catches 5.50 ± 0.61 wave-2 campaigns early, B 4.20 ± 1.01 and A 4.00 ± 1.12. Analyst load
   is the same for every arm: 2.47 cases per day, of which 13.1% touch campaign events, on the mean
   day. On wave 1, C's campaigns are caught 27.4 ± 12.9 minutes early per world, against 11.3 ± 2.7
   for A.
+- **Rows added with the result header:** step-ups per 100 benign sessions are 22.20 for B0 and A
+  (2,242 in 10,099 sessions), 22.04 for B and 21.97 for C. Ring accounts flagged after the first
+  confirmation: 43 of 62 for B0 and A, 44 for B and 62 for C. Memory calls per 1,000 events: 344 for
+  B, 460 for C and 525 for D and D-naive; no model call in the rules shape. No run failed or paused.
 
 Before behaviour-level recall (the first run of the harness, which reproduced `rta pilot` of
 PR #27 exactly): B equalled A, and C caught 51/100 and 102/120 at 98/2680 (3.7%); lift +18.3 pp, p

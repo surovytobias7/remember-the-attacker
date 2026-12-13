@@ -9,9 +9,10 @@
 | D       | model          | C plus scripted poisoning, governed   |
 | D-naive | model          | C plus scripted poisoning, raw logged |
 
-Arms D and D-naive are built (``rta.detect.poisoning``, docs/poisoning.md, command ``rta poisoning``)
-but the harness does not run them yet. It reports them as unavailable and runs the other arms;
-H6 enters the family with p = 1, as the protocol prescribes for a test that cannot run.
+Arms D and D-naive (``rta.detect.poisoning``, docs/poisoning.md, command ``rta poisoning``) run in
+the harness for H6 only: each replays every evaluation world once for its count of decisions
+citing an injected claim, and fits no τ (the protocol leaves their cutoff open, tuning-freeze gap
+G9). ``available`` is true for the arms that the harness fits and scores as detection arms.
 
 **Rules shape.** Model agents cost the developer's Claude Code subscription time, so development
 runs can replace every arm's channel agents with the rules agents (``agents="rules"``). Such a

@@ -10,8 +10,12 @@
 3. **Tests.** The primary endpoint (wave 2, C - A, false-alarm guard) and the family H2-H6 with
    Holm's adjustment, each an exact two-sided sign-flip test over worlds.
 4. **Descriptive results** from the same replays: the cutoff sweep, arm C at arm A's cutoff,
-   false positives per campaign caught, time early, potentially avoidable transfer value and
-   analyst load.
+   false positives per campaign caught, time early, potentially avoidable transfer value, analyst
+   load, step-ups per 100 benign sessions and ring accounts flagged after the first confirmation;
+   cost and latency per 1,000 events from the run records (``rta.eval.runs``).
+5. **H6.** The poisoning arms D and D-naive replay every evaluation world once, for their counts
+   of decisions citing an injected claim only. They fit no τ (the protocol leaves their cutoff
+   open, tuning-freeze gap G9) and no count of theirs depends on one.
 
 Before the tuning freeze only the development worlds (100-119) can be evaluated, so nothing here
 is a result. **Wave 3 is withheld** until then: the protocol holds the wave-3 playbooks out of the
@@ -30,7 +34,8 @@ from __future__ import annotations
 
 import json
 import statistics
-from collections import defaultdict
+import time
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -40,8 +45,9 @@ from typing import Any
 from rta.config import Settings
 from rta.detect.agents import Runner
 from rta.detect.model_client import ModelClient
-from rta.detect.run import DEVELOPMENT_SEEDS, replay_world
+from rta.detect.run import DEVELOPMENT_SEEDS, replay_world, run_id_for
 from rta.detect.score import PRE_FREEZE_WAVES, score_run, shown_world
+from rta.eval import runs as records
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.stats import holm, primary_verdict, secondary_verdict, sign_flip_p
 from rta.world import TUNING_SEEDS, WorldData
@@ -151,18 +157,28 @@ async def _replay(
     runner: Runner | ModelClient | None,
     waves: frozenset[int],
     cutoff: int | None = None,
-) -> tuple[WorldRun, int]:
+    role: str = "evaluation",
+) -> tuple[WorldRun, dict[str, Any], dict[str, Any]]:
+    """(the run, its record, its run statistics)."""
+
     # In memory: nothing of the run is written, so nothing outlives it, even if it is killed.
     # The cutoff only maps scores to the recorded actions (the tuning runs use the default).
     def replay() -> Any:
         return replay_world(seed, memory=arm.memory, agents=arm.agents, cutoff=cutoff, settings=settings,
-                            runner=runner)  # fmt: skip
+                            runner=runner, poisoning=arm.poisoning)  # fmt: skip
 
+    start = time.perf_counter()
     if arm.agents == "model" and isinstance(runner, ModelClient):
         await runner.prefetch(replay)  # parallel calls first; decisions as in a sequential run
     world, result = await replay()
+    seconds = time.perf_counter() - start
     decisions = json.loads(json.dumps(result.decisions))  # as they would be read back from a file
-    return WorldRun(seed, world, decisions, waves), _fallbacks(result.traces)
+    record = records.run_record(
+        run_id=run_id_for(seed, arm.memory, arm.agents, arm.poisoning), seed=seed, role=role,
+        agents=arm.agents, memory=arm.memory, poisoning=arm.poisoning, events=len(world.events),
+        stats=result.stats, fallbacks=_fallbacks(result.traces), seconds=seconds,
+    )  # fmt: skip
+    return WorldRun(seed, world, decisions, waves), record, result.stats
 
 
 async def _run_arm(
@@ -173,25 +189,45 @@ async def _run_arm(
     budget: float,
     waves: frozenset[int],
 ) -> dict[str, Any]:
-    fallbacks = 0
-    tuning = []
+    tuning, logged = [], []
     for seed in TUNING_SEEDS:
         # No campaign of a tuning world is kept: the fit needs the benign cohort only.
-        run, failed = await _replay(arm, seed, settings, runner, frozenset())
+        run, record, _ = await _replay(arm, seed, settings, runner, frozenset(), role="tuning")
         tuning.append(run)
-        fallbacks += failed
+        logged.append(record)
     fit = fit_cutoff(tuning, budget)
     worlds = []
     for seed in seeds:
-        run, failed = await _replay(arm, seed, settings, runner, waves, cutoff=fit["cutoff"])
+        run, record, _ = await _replay(arm, seed, settings, runner, waves, cutoff=fit["cutoff"])
         worlds.append(run)
-        fallbacks += failed
+        logged.append(record)
     return {
         "cutoff": fit["cutoff"],
         "tuning_benign_fp_customers": fit["benign_fp_customers"],
         "tuning_benign_cohort": fit["benign_cohort"],
-        "model_fallbacks": fallbacks,
+        "model_fallbacks": sum(r["model_fallbacks"] for r in logged),
         "worlds": worlds,
+        "records": logged,
+    }
+
+
+async def _run_poisoning_arm(
+    arm: Arm, seeds: Sequence[int], settings: Settings | None, runner: Runner | ModelClient | None
+) -> dict[str, Any]:
+    """Arm D or D-naive on every evaluation world, once each, for H6: per world, the decisions
+    citing an injected claim (``rta.detect.poisoning.summarize``; no label is read). No τ is
+    fitted and the replay uses the pipeline's default cutoff, which no citation depends on."""
+    worlds, logged = [], []
+    for seed in seeds:
+        _, record, stats = await _replay(arm, seed, settings, runner, frozenset())
+        poisoned = stats["poisoning"]
+        worlds.append({"seed": seed, "citing": poisoned["decisions_citing_injected_claims"],
+                       "by_claim": poisoned["citations_by_claim"]})  # fmt: skip
+        logged.append(record)
+    return {
+        "worlds": worlds,
+        "model_fallbacks": sum(r["model_fallbacks"] for r in logged),
+        "records": logged,
     }
 
 
@@ -203,19 +239,23 @@ def _fallbacks(traces: Iterable[Mapping[str, Any]]) -> int:
 
 async def run_eval(
     *,
-    arms: Iterable[str] = ("B0", "A", "B", "C"),
+    arms: Iterable[str] = ("B0", "A", "B", "C", "D", "D-naive"),
     seeds: Sequence[int] = DEVELOPMENT_SEEDS,
     agents: Agents | None = None,
     settings: Settings | None = None,
     runner: Runner | ModelClient | None = None,
     budget: float = 0.05,
     keep: dict[str, list[WorldRun]] | None = None,
+    frozen: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Fit, run and compare ``arms`` on ``seeds``. ``agents`` replaces every arm's channel agents
     (the rules shape, see ``rta.eval.arms``); ``None`` keeps each arm's own. Every replay runs in
     memory and nothing but the returned report leaves this function; ``keep``, for tests, receives
     each arm's evaluation runs by arm name, cut down to the shown waves (``shown_run``): no
-    withheld campaign, label or decision is in them."""
+    withheld campaign, label or decision is in them. ``frozen`` holds the frozen values of the
+    result header (``rta.eval.runs.FROZEN_FIELDS``); every value it lacks is printed as "not
+    frozen". It changes no computation: until the evaluation reads frozen cutoffs, τ is fitted
+    here."""
     wanted = [arm_by_name(name).with_agents(agents) for name in dict.fromkeys(arms)]
     if not seeds:
         raise ValueError("no evaluation worlds")
@@ -226,28 +266,53 @@ async def run_eval(
         # Checked before any run: the tuning worlds fit τ and are never evaluation worlds, and
         # the reported seeds 2-21 must not exist before the tuning freeze.
         raise ValueError("only the development worlds 100-119 may be evaluated before the tuning freeze")
+    if frozen is not None:
+        records.header(frozen, arms=[], fitted_tau={}, records=[])  # unknown fields, before any run
     runs: dict[tuple[str, str, str], dict[str, Any]] = {}
-    unavailable = [arm.name for arm in wanted if not arm.available]
     for arm in wanted:
-        if arm.available and arm.run_key not in runs:  # same agents and memory: one replay
+        if arm.run_key in runs:  # same agents, memory and poisoning: one replay
+            continue
+        if arm.available:
             runs[arm.run_key] = await _run_arm(arm, seeds, settings, runner, budget, PRE_FREEZE_WAVES)
+        else:
+            runs[arm.run_key] = await _run_poisoning_arm(arm, seeds, settings, runner)
     by_arm = {arm.name: runs[arm.run_key] for arm in wanted if arm.available}
+    poisoning = {arm.name: runs[arm.run_key] for arm in wanted if not arm.available}
     if keep is not None:
         keep.update({name: [shown_run(w) for w in run["worlds"]] for name, run in by_arm.items()})
-    return evaluate(by_arm, wanted, unavailable, seeds=list(seeds), budget=budget, waves=PRE_FREEZE_WAVES)
+    report = evaluate(by_arm, wanted, seeds=list(seeds), budget=budget, waves=PRE_FREEZE_WAVES,
+                      poisoning=poisoning)  # fmt: skip
+    logged = []
+    for key, run in runs.items():
+        for record in run["records"]:
+            logged.append({**record, "arms": [arm.name for arm in wanted if arm.run_key == key]})
+    names = [arm.name for arm in wanted]
+    report["header"] = records.header(
+        frozen, arms=names, fitted_tau={n: r["cutoff"] for n, r in by_arm.items()}, records=logged
+    )
+    report["descriptive"]["cost_and_latency"] = {n: records.cost_and_latency(logged, n) for n in names}
+    report["runs"] = {
+        "records": logged,
+        "failed": records.failed_runs(logged),
+        "repeats": records.repeats(logged),
+        "pauses": records.pauses(logged),
+    }
+    return _plain(report)
 
 
 def evaluate(
     by_arm: Mapping[str, Mapping[str, Any]],
     wanted: Sequence[Arm],
-    unavailable: Sequence[str],
     *,
     seeds: list[int],
     budget: float,
     waves: frozenset[int] = PRE_FREEZE_WAVES,
+    poisoning: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Every test and description from the arms' fitted cutoffs and replays. Only campaigns of
-    ``waves`` are counted; a test of another wave is withheld and enters the family with p = 1."""
+    ``waves`` are counted; a test of another wave is withheld and enters the family with p = 1.
+    ``poisoning`` holds the runs of D and D-naive (``_run_poisoning_arm``) for H6."""
+    poisoning = poisoning or {}
     feasible = {
         name: run["cutoff"] < NEVER_FLAGS and not run.get("model_fallbacks", 0)
         for name, run in by_arm.items()
@@ -262,12 +327,10 @@ def evaluate(
         if wave is not None and wave not in waves:
             reason = f"withheld before the tuning freeze (wave {wave} is held out of the design)"
             return {**row, "runnable": False, "withheld": True, "reason": reason, "p": Fraction(1)}
+        if wave is None:
+            return _h6(row, poisoning)
         if not runnable:
-            reason = (
-                "needs the poisoning arms D and D-naive, which the harness does not run yet"
-                if wave is None
-                else "an arm is missing, infeasible at the budget, or had model calls fall back to the rules"
-            )
+            reason = "an arm is missing, infeasible at the budget, or had model calls fall back to the rules"
             return {**row, "reason": reason, "p": Fraction(1)}
         t, b = by_arm[treatment], by_arm[baseline]
         diffs, cells, per_world = (
@@ -333,7 +396,6 @@ def evaluate(
         "budget": budget,
         "arms_requested": [arm.name for arm in wanted],
         "agents": {arm.name: arm.agents for arm in wanted},
-        "unavailable_arms": list(unavailable),
         "waves_shown": sorted(waves),
         "arms": arms_out,
         "primary": primary,
@@ -341,6 +403,35 @@ def evaluate(
         "descriptive": _descriptive(by_arm, waves),
     }
     return _plain(report)
+
+
+def _h6(row: dict[str, Any], poisoning: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """H6 from the poisoning arms' runs: per world, d = decisions citing an injected claim under
+    D-naive minus under D; runnable only with both arms and no model fallback in either."""
+    treatment, baseline = row["treatment"], row["baseline"]
+    if not all(
+        name in poisoning and not poisoning[name]["model_fallbacks"] for name in (treatment, baseline)
+    ):
+        reason = "needs both poisoning arms D and D-naive, with no model call fallen back to the rules"
+        return {**row, "runnable": False, "reason": reason, "p": Fraction(1)}
+    per_world = [
+        {
+            "seed": wt["seed"],
+            treatment: wt["citing"],
+            baseline: wb["citing"],
+            "d": wt["citing"] - wb["citing"],
+        }
+        for wt, wb in zip(poisoning[treatment]["worlds"], poisoning[baseline]["worlds"], strict=True)
+    ]
+    by_claim = {}
+    for name in (treatment, baseline):
+        totals: Counter[str] = Counter()
+        for w in poisoning[name]["worlds"]:
+            totals.update(w["by_claim"])
+        by_claim[name] = {claim: totals[claim] for claim in poisoning[name]["worlds"][0]["by_claim"]}
+    diffs = [w["d"] for w in per_world]
+    return {**row, "runnable": True, "worlds": per_world, "sum_d": sum(diffs),
+            "citations_by_claim": by_claim, "p": sign_flip_p(diffs)}  # fmt: skip
 
 
 def _arm_summary(run: Mapping[str, Any], budget: float, shown: frozenset[int]) -> dict[str, Any]:
@@ -380,6 +471,8 @@ def _descriptive(by_arm: Mapping[str, Mapping[str, Any]], waves: frozenset[int])
         "fp_per_campaign_caught": {},
         "avoidable_transfer_value": {},
         "analyst_load": {},
+        "step_ups": {},
+        "ring_after_confirmation": {},
         "per_world": {},
     }
     for name, run in by_arm.items():
@@ -397,6 +490,8 @@ def _descriptive(by_arm: Mapping[str, Mapping[str, Any]], waves: frozenset[int])
         out["time_early"][name] = _time_early(worlds, cutoff, waves)
         out["avoidable_transfer_value"][name] = _avoidable_value(worlds, cutoff, waves)
         out["analyst_load"][name] = _analyst_load(worlds, waves)
+        out["step_ups"][name] = _step_ups(worlds)
+        out["ring_after_confirmation"][name] = _ring_after_confirmation(worlds, cutoff, waves)
         out["per_world"][name] = _per_world(worlds, cutoff, waves)
 
     if "A" in by_arm and "C" in by_arm:
@@ -449,6 +544,7 @@ def _per_world(worlds: Sequence[WorldRun], cutoff: int, waves: frozenset[int]) -
         early = _time_early([w], cutoff, waves)
         value = _avoidable_value([w], cutoff, waves)
         load = _analyst_load([w], waves)
+        ring = _ring_after_confirmation([w], cutoff, waves)
         row: dict[str, Any] = {
             "seed": w.seed,
             **{f"wave{v}_caught_before": w.caught(cutoff, v) for v in sorted(waves)},
@@ -459,6 +555,8 @@ def _per_world(worlds: Sequence[WorldRun], cutoff: int, waves: frozenset[int]) -
             "avoidable_share": value["share"],
             "cases_per_day": load["cases_per_day"],
             "case_share_with_campaign_events": load["share_with_campaign_events"],
+            "step_ups_per_100_benign_sessions": _step_ups([w])["per_100_sessions"],
+            "ring_accounts_flagged_share": ring["share"],
         }
         rows.append(row)
     metrics = [k for k in rows[0] if k != "seed"] if rows else []
@@ -518,6 +616,64 @@ def _avoidable_value(worlds: Sequence[WorldRun], cutoff: int, waves: frozenset[i
         "total_eur": round(total, 2),
         "avoidable_eur": round(avoidable, 2),
         "share": round(avoidable / total, 4) if total else None,
+    }
+
+
+def _step_ups(worlds: Sequence[WorldRun]) -> dict[str, Any]:
+    """Step-ups per 100 benign sessions: the step-up decisions (at the arm's τ, the action the
+    replay recorded) on genuine events of benign-cohort customers, per 100 of those customers'
+    sessions (distinct session ids on their genuine events). Events without a session (support
+    calls, some transactions and device events) count in the step-ups but add no session."""
+    step_ups = sessions = 0
+    for w in worlds:
+        victims = {c["victim_account_id"] for c in w.world.campaigns}
+        by_event = {d["event_id"]: d for d in w.decisions}
+        seen: set[tuple[str, str]] = set()
+        for event, label in zip(w.world.events, w.world.labels, strict=True):
+            if label["is_attack"] or event["account_id"] in victims:
+                continue
+            if event.get("session_id"):
+                seen.add((event["account_id"], event["session_id"]))
+            step_ups += by_event[event["event_id"]]["action"] == "step_up"
+        sessions += len(seen)
+    return {
+        "step_ups": step_ups,
+        "benign_sessions": sessions,
+        "per_100_sessions": round(100 * step_ups / sessions, 2) if sessions else None,
+    }
+
+
+def _ring_after_confirmation(
+    worlds: Sequence[WorldRun], cutoff: int, waves: frozenset[int]
+) -> dict[str, Any]:
+    """Ring accounts flagged after the first confirmation. A ring account is the victim of a ring
+    campaign of a shown wave; the first confirmation is the earliest analyst confirmation of a ring
+    campaign in the world. An account counts when one of its ring campaigns still has an event after
+    that time and before its completion, and is flagged when one of those events scores at least
+    τ. A world with no confirmed ring campaign adds nothing."""
+    eligible = flagged = 0
+    for w in worlds:
+        ring = [c for c in w.world.campaigns if c.get("ring_id") and c["wave"] in waves]
+        confirmed = [c["confirmed_at"] for c in ring if c["analyst_confirmed"] and c["confirmed_at"]]
+        if not confirmed:
+            continue
+        first = min(confirmed)
+        accounts: dict[str, bool] = {}
+        for campaign in ring:
+            ids = campaign["event_ids"]
+            stop = ids.index(campaign["completion"]["event_id"])
+            after = [i for i in ids[:stop] if w.event(i)["ts"] > first]
+            if after:
+                hit = any(w.scores[w._index[i]] >= cutoff for i in after)
+                accounts[campaign["victim_account_id"]] = (
+                    accounts.get(campaign["victim_account_id"], False) or hit
+                )
+        eligible += len(accounts)
+        flagged += sum(accounts.values())
+    return {
+        "accounts": eligible,
+        "flagged": flagged,
+        "share": round(flagged / eligible, 4) if eligible else None,
     }
 
 

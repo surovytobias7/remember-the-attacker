@@ -11,7 +11,7 @@ import pytest
 from rta.cli import main
 from rta.eval import ARMS, arm_by_name, run_eval
 from rta.eval.harness import FAMILY, GRID, WorldRun, check_against_score_run, evaluate
-from rta.eval.stats import holm, primary_verdict, secondary_verdict
+from rta.eval.stats import holm, primary_verdict, secondary_verdict, sign_flip_p
 from rta.world import generate
 
 SHOWN = frozenset({1, 2})
@@ -78,7 +78,7 @@ def test_arms_and_rules_shape():
 def small_eval():
     keep: dict = {}
     report = asyncio.run(
-        run_eval(arms=("B0", "A", "B", "C", "D"), seeds=(100, 101), agents="rules", keep=keep)
+        run_eval(arms=("B0", "A", "B", "C", "D", "D-naive"), seeds=(100, 101), agents="rules", keep=keep)
     )
     return report, keep
 
@@ -86,16 +86,21 @@ def small_eval():
 def test_eval_report_shape(small_eval):
     report, _ = small_eval
     assert report["seeds"] == [100, 101]
-    assert report["unavailable_arms"] == ["D"]
+    # D and D-naive run for H6 only: no tau, no row in the arms table.
     assert set(report["arms"]) == {"B0", "A", "B", "C"}
+    assert report["arms_requested"] == ["B0", "A", "B", "C", "D", "D-naive"]
     # Rules shape: A equals B0 exactly.
     assert report["arms"]["A"] == report["arms"]["B0"]
     family = {h["name"]: h for h in report["family"]}
     assert list(family) == [name for name, *_ in FAMILY]
     assert family["H5"]["sum_d"] == 0
-    assert family["H6"]["runnable"] is False
-    assert family["H6"]["p"] == 1.0
-    assert family["H6"]["p_holm"] == 1.0
+    h6 = family["H6"]
+    assert h6["runnable"] is True
+    assert [w["seed"] for w in h6["worlds"]] == [100, 101]
+    assert all(w["d"] == w["D-naive"] - w["D"] for w in h6["worlds"])
+    assert h6["sum_d"] == sum(w["d"] for w in h6["worlds"])
+    assert sum(h6["citations_by_claim"]["D-naive"].values()) == sum(w["D-naive"] for w in h6["worlds"])
+    assert h6["p"] == float(sign_flip_p([w["d"] for w in h6["worlds"]]))
     primary = report["primary"]
     assert primary["runnable"]
     assert primary["campaigns"] == 12
@@ -137,7 +142,7 @@ def test_infeasible_arm_makes_the_primary_unavailable(small_eval):
         },
     }
     arms = [arm_by_name("A").with_agents("rules"), arm_by_name("C").with_agents("rules")]
-    report = evaluate(by_arm, arms, [], seeds=[100, 101], budget=0.05)
+    report = evaluate(by_arm, arms, seeds=[100, 101], budget=0.05)
     assert report["primary"]["runnable"] is False
     assert report["primary"]["verdict"].startswith("unavailable")
     assert report["arms"]["C"]["feasible"] is False
@@ -197,7 +202,7 @@ def test_wave_three_is_tested_once_shown():
     run = {"cutoff": 72, "tuning_benign_fp_customers": 10, "tuning_benign_cohort": 268}
     by_arm = {"A": {**run, "worlds": runs(1)}, "C": {**run, "worlds": runs(2)}}
     arms = [arm_by_name("A").with_agents("rules"), arm_by_name("C").with_agents("rules")]
-    report = evaluate(by_arm, arms, [], seeds=[100, 101], budget=0.05, waves=ALL_WAVES)
+    report = evaluate(by_arm, arms, seeds=[100, 101], budget=0.05, waves=ALL_WAVES)
     h2 = next(h for h in report["family"] if h["name"] == "H2")
     assert h2["runnable"] is True
     assert "withheld" not in h2
@@ -462,3 +467,196 @@ def test_a_failed_publication_keeps_the_previous_report(tmp_path, monkeypatch):
     command._publish(tmp_path, {"eval.json": "new json", "eval.md": "new md"})
     assert (tmp_path / "eval.md").read_text("utf-8") == "new md"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["eval.json", "eval.md"]
+
+
+# ----- result header, descriptive rows, run records and H6 (tuning freeze R1-R3, R5, H3) ---------
+
+
+def test_header_prints_not_frozen_until_the_freeze_record_gives_values(small_eval):
+    from rta.eval.report import render
+    from rta.world.generator import GENERATOR_VERSION
+
+    report, _ = small_eval
+    header = report["header"]
+    assert header["generator_version"] == GENERATOR_VERSION
+    for field in ("tuning_freeze_commit", "model", "cli_version", "n_live"):
+        assert header[field] is None
+    assert header["tau"] == dict.fromkeys(["B0", "A", "B", "C", "D", "D-naive"])
+    assert header["this_run"]["tau"] == {name: report["arms"][name]["cutoff"] for name in report["arms"]}
+    assert header["this_run"]["model"] is None  # rules shape: no model called
+    text = render(report)
+    assert "| Tuning freeze commit | not frozen | |" in text
+    assert "| N_live | not frozen |" in text
+    assert "not fitted: D, D-naive" in text
+    # The header goes with every result table.
+    stamp = f"_Generator {GENERATOR_VERSION}; freeze commit not frozen;"
+    assert text.count(stamp) == 5  # arms, primary, family, H6, descriptive
+    assert text.index(stamp) > text.index("## Arms")
+
+
+def test_frozen_header_values_are_printed_and_unknown_ones_refused():
+    from rta.eval.runs import header
+
+    frozen = {"tuning_freeze_commit": "abc1234", "model": "claude-opus-5-5", "cli_version": "2.1.346",
+              "n_live": 3, "tau": {"C": 70}}  # fmt: skip
+    h = header(frozen, arms=["A", "C"], fitted_tau={"A": 72, "C": 72}, records=[])
+    assert (h["tuning_freeze_commit"], h["n_live"], h["tau"]) == ("abc1234", 3, {"A": None, "C": 70})
+    with pytest.raises(ValueError, match="unknown header fields: commit"):
+        header({"commit": "x"}, arms=[], fitted_tau={}, records=[])
+    with pytest.raises(ValueError, match="unknown header fields"):
+        asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents="rules", frozen={"commit": "x"}))
+
+
+def test_step_ups_count_benign_cohort_decisions_per_session():
+    from rta.eval.harness import _step_ups
+
+    world = generate(100)
+    victims = {c["victim_account_id"] for c in world.campaigns}
+    genuine = [e for e, label in zip(world.events, world.labels, strict=True)
+               if not label["is_attack"] and e["account_id"] not in victims]  # fmt: skip
+    sessions = {(e["account_id"], e["session_id"]) for e in genuine if e.get("session_id")}
+    everything = [{"event_id": e["event_id"], "score": 60, "action": "step_up", "account_id": e["account_id"]}
+                  for e in world.events]  # fmt: skip
+    result = _step_ups([WorldRun(100, world, everything, SHOWN)])
+    assert result["step_ups"] == len(genuine)  # a victim's or an attack event never counts
+    assert result["benign_sessions"] == len(sessions)
+    assert result["per_100_sessions"] == round(100 * len(genuine) / len(sessions), 2)
+    nothing = [{**d, "action": "allow"} for d in everything]
+    assert _step_ups([WorldRun(100, world, nothing, SHOWN)])["step_ups"] == 0
+
+
+def test_ring_accounts_flagged_after_the_first_confirmation():
+    from rta.eval.harness import _ring_after_confirmation
+
+    world = generate(100)
+    ring = [c for c in world.campaigns if c["ring_id"] and c["wave"] in SHOWN]
+    first = min(c["confirmed_at"] for c in ring if c["analyst_confirmed"])
+    times = {e["event_id"]: e["ts"] for e in world.events}
+    expected = {
+        c["victim_account_id"]
+        for c in ring
+        if any(times[i] > first for i in c["event_ids"][: c["event_ids"].index(c["completion"]["event_id"])])
+    }
+    assert expected
+
+    def run(score):
+        decisions = [{"event_id": e["event_id"], "score": score, "action": "allow",
+                      "account_id": e["account_id"]} for e in world.events]  # fmt: skip
+        return _ring_after_confirmation([WorldRun(100, world, decisions, SHOWN)], 72, SHOWN)
+
+    assert run(100) == {"accounts": len(expected), "flagged": len(expected), "share": 1.0}
+    assert run(0) == {"accounts": len(expected), "flagged": 0, "share": 0.0}
+    # Nothing of a withheld wave is counted: with wave 1 alone shown, no wave-2 ring campaign enters.
+    decisions = [{"event_id": e["event_id"], "score": 100, "action": "allow", "account_id": e["account_id"]}
+                 for e in world.events]  # fmt: skip
+    only_first = _ring_after_confirmation(
+        [WorldRun(100, world, decisions, frozenset({1}))], 72, frozenset({1})
+    )
+    wave1 = {c["victim_account_id"] for c in ring if c["wave"] == 1} & expected
+    assert only_first["accounts"] == len(wave1)
+
+
+def test_descriptive_rows_are_in_the_report(small_eval):
+    from rta.eval.report import render
+
+    report, keep = small_eval
+    d = report["descriptive"]
+    for name in report["arms"]:
+        steps = d["step_ups"][name]
+        counted = sum(
+            1
+            for run in keep[name]
+            for e, label, dec in zip(run.world.events, run.world.labels, run.decisions, strict=True)
+            if dec["action"] == "step_up" and not label["is_attack"]
+            and e["account_id"] not in {c["victim_account_id"] for c in run.world.campaigns}
+        )  # fmt: skip
+        assert steps["step_ups"] == counted
+        assert d["ring_after_confirmation"][name]["accounts"] > 0
+        assert "step_ups_per_100_benign_sessions" in d["per_world"][name]["spread"]
+    cost = d["cost_and_latency"]
+    assert set(cost) == {"B0", "A", "B", "C", "D", "D-naive"}
+    assert (cost["B0"]["model_calls"], cost["B0"]["memory_calls"]) == (0, 0)  # rules, no memory
+    assert cost["C"]["memory_calls"] > cost["B"]["memory_calls"] > 0  # patterns search on top
+    assert cost["C"]["events"] == sum(len(generate(s).events) for s in (100, 101))
+    text = render(report)
+    assert (
+        "| Arm | Step-ups per 100 benign sessions | Ring accounts flagged after the first confirmation |"
+        in text
+    )
+    assert "Cost and latency per 1,000 events" in text
+
+
+def test_run_records_list_every_replay_without_outcomes(small_eval):
+    report, _ = small_eval
+    runs = report["runs"]
+    by_arms = {(tuple(r["arms"]), r["seed"]) for r in runs["records"]}
+    # A shares B0's replay in the rules shape; D and D-naive fit nothing, so run no tuning world.
+    assert {(("B0", "A"), 0), (("C",), 101), (("D-naive",), 100)} <= by_arms
+    assert (("D",), 0) not in by_arms
+    assert len(runs["records"]) == 3 * 4 + 2 * 2
+    for record in runs["records"]:
+        assert (record["status"], record["failure"], record["repeat_of"]) == ("completed", None, None)
+        assert record["backend"] == "FakeMeko"
+        assert not {"decisions", "scores", "labels", "campaigns"} & set(record)
+    assert (runs["failed"], runs["repeats"]) == ([], [])
+    assert all(row["pauses"] == 0 for row in runs["pauses"])
+    assert len(runs["pauses"]) == len(runs["records"])
+
+
+def test_failed_runs_are_listed_next_to_the_result():
+    from rta.eval.report import render
+
+    def failing(system, prompt, schema):
+        return {"error": "transport"}
+
+    report = asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=failing))
+    failed = report["runs"]["failed"]
+    assert {(tuple(r["arms"]), r["seed"], r["role"]) for r in failed} == {
+        (("A",), 0, "tuning"), (("A",), 1, "tuning"), (("A",), 100, "evaluation"),
+    }  # fmt: skip
+    assert all(r["failure"].startswith("rules-only fallback in ") for r in failed)
+    text = render(report)
+    assert "Failed runs (infrastructure failures):" in text
+    assert "| seed-100-memory-off-model | A | 100 | evaluation | FakeMeko | rules-only fallback in" in text
+    assert "Repeats: none" in text
+    # A test runner has no model record, so its model calls per 1,000 events are unknown.
+    assert report["descriptive"]["cost_and_latency"]["A"]["model_calls"] is None
+
+
+def test_pauses_and_model_cost_come_from_the_model_records(tmp_path):
+    from rta.detect.claude_cli import CliReply
+    from rta.eval.report import render
+    from tests.test_model_mode import FakeCli, client
+
+    cli = FakeCli([CliReply("usage_limit", resets_at=1_800_003_600.0)])
+    made, _ = client(cli)
+    report = asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=made))
+    [paused] = [row for row in report["runs"]["pauses"] if row["pauses"]]
+    assert (paused["arms"], paused["seed"], paused["role"]) == (["A"], 0, "tuning")
+    assert (paused["seconds"], paused["reasons"]) == (3660, {"usage limit": 1})
+    assert report["header"]["this_run"]["model"] == made.pin["model"]
+    assert report["header"]["model"] is None  # the pin this run used is not a frozen value
+    cost = report["descriptive"]["cost_and_latency"]["A"]
+    record = next(r for r in report["runs"]["records"] if r["arms"] == ["A"] and r["seed"] == 100)
+    assert cost["model_calls"] == round(1000 * record["model"]["cli_calls"] / record["events"], 2)
+    assert min(cost["model_calls"], cost["model_call_seconds"]) > 0
+    text = render(report)
+    assert "| A | FakeMeko | 0: 1, 1: 0 | 100: 0 | 1 | 3660 s |" in text
+
+
+def test_h6_needs_both_poisoning_arms_without_fallbacks():
+    from rta.eval.harness import _h6
+
+    row = {"name": "H6", "treatment": "D-naive", "baseline": "D", "wave": None, "runnable": False}
+    claims = {"new_devices": 0}
+
+    def worlds(counts):
+        return [{"seed": s, "citing": n, "by_claim": claims} for s, n in zip((100, 101), counts, strict=True)]
+
+    both = {"D": {"worlds": worlds([0, 0]), "model_fallbacks": 0},
+            "D-naive": {"worlds": worlds([2, 1]), "model_fallbacks": 0}}  # fmt: skip
+    h6 = _h6(row, both)
+    assert (h6["runnable"], h6["sum_d"], h6["p"]) == (True, 3, sign_flip_p([2, 1]))
+    assert _h6(row, {"D": both["D"]})["p"] == 1
+    fell_back = {**both, "D": {**both["D"], "model_fallbacks": 1}}
+    assert _h6(row, fell_back)["runnable"] is False
