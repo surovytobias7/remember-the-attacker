@@ -9,7 +9,7 @@ knowledge of confirmed wave-1 infrastructure) is run on the same shown worlds as
 
 Rules agents and FakeMeko only, built here without settings, so no run spends Meko quota or calls
 a model. Wave 3 is withheld, as in the evaluation harness (PR #29): every world is scored on a
-copy without its wave-3 campaigns and their victims (``shown_world``), so no wave-3 count is
+copy without its wave-3 campaigns and their victims (``rta.detect.score.shown_world``), so no wave-3 count is
 computed, printed or written. The replays still read the whole world, as every replay does.
 
 These are development worlds of a variant that is not the main world. Nothing is set on them: no
@@ -19,27 +19,26 @@ prompt, rule, prefilter, weight or cutoff changes because of these numbers.
 from __future__ import annotations
 
 import json
-import tempfile
 from collections.abc import Iterable, Sequence
 from fractions import Fraction
-from pathlib import Path
 from typing import Any
 
 from rta.detect.agents import make_agents
-from rta.detect.feed import FeedItem, read_feed
+from rta.detect.feed import feed_from_campaigns
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pilot import compare, sign_flip_p
-from rta.detect.pipeline import Pipeline
-from rta.detect.run import DEVELOPMENT_SEEDS
-from rta.detect.score import pooled_cutoff, score_run
+from rta.detect.pipeline import Pipeline, RunResult
+from rta.detect.recall_report import CLASSES, classify, evidence_at
+from rta.detect.score import PRE_FREEZE_WAVES, pooled_cutoff, score_run
+from rta.detect.score import shown_world as _shown_world
+from rta.eval.harness import WorldRun
 from rta.memory import FakeMeko, MemoryGateway
 from rta.memory.factory import FAKE_DATAPACKS
 from rta.world import TUNING_SEEDS, WorldData
-from rta.world.generator import dumps_json
 from rta.world.oracle import check_seed as oracle_check
-from rta.world.stress import MAIN, STRESS_V1, StressVariant, generate_stress
+from rta.world.stress import DEVELOPMENT_SEEDS, MAIN, STRESS_V1, StressVariant, generate_stress
 
-SHOWN_WAVES = frozenset({1, 2})
+SHOWN_WAVES = PRE_FREEZE_WAVES
 BASELINE, TREATMENT = "off", "patterns"  # the shapes of arms A (= B0 with rules agents) and C
 BUDGET = 0.05
 AGENTS = ("decider", "login", "device", "transaction", "support")
@@ -77,42 +76,14 @@ def sweep_variants() -> list[StressVariant]:
 
 
 def shown_world(world: WorldData, waves: frozenset[int] = SHOWN_WAVES) -> WorldData:
-    """A copy of ``world`` without the campaigns of the other waves and without their attack
-    events, so that scoring it computes no withheld outcome. A customer who is a victim only in a
-    dropped campaign is dropped too, with all their events, so the benign cohort and every benign
-    customer's events stay the same as in the whole world. The same rule as the evaluation
-    harness's ``shown_world`` (PR #29)."""
-    kept = [c for c in world.campaigns if c["wave"] in waves]
-    dropped = {c["victim_account_id"] for c in world.campaigns} - {c["victim_account_id"] for c in kept}
-    shown_events = {i for c in kept for i in c["event_ids"]}
-    pairs = [
-        (e, label)
-        for e, label in zip(world.events, world.labels, strict=True)
-        if (e["account_id"] not in dropped and not (label["is_attack"] and label["wave"] not in waves))
-        or e["event_id"] in shown_events
-    ]
-    return WorldData(
-        seed=world.seed,
-        accounts=[a for a in world.accounts if a["account_id"] not in dropped],
-        events=[e for e, _ in pairs],
-        labels=[label for _, label in pairs],
-        campaigns=kept,
-        manifest=world.manifest,
-        config=world.config,
-    )
+    """``rta.detect.score.shown_world`` with the shown waves 1 and 2 as the default: a copy of
+    ``world`` without the other waves' campaigns, their attack events and the customers who are
+    victims only there."""
+    return _shown_world(world, waves)
 
 
-def _feed(world: WorldData) -> list[FeedItem]:
-    """The analyst feed, read by ``rta.detect.feed.read_feed`` from the world's ``campaigns.json``,
-    as ``rta run`` reads it."""
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "campaigns.json"
-        path.write_bytes(dumps_json(world.campaigns))
-        return read_feed(path)
-
-
-async def replay(world: WorldData, memory: str, run_id: str) -> list[dict[str, Any]]:
-    """One rules-agent replay of the whole world on FakeMeko; returns the decisions. The detector
+async def replay(world: WorldData, memory: str, run_id: str) -> RunResult:
+    """One rules-agent replay of the whole world on FakeMeko; returns its decisions and traces. The detector
     gets copies of the accounts and events (as read back from their files) and the analyst feed,
     nothing else."""
     mode = MemoryMode(memory)
@@ -125,15 +96,14 @@ async def replay(world: WorldData, memory: str, run_id: str) -> list[dict[str, A
             name: MemoryGateway(fake, FAKE_DATAPACKS, agent_id=f"rta-{name}", run_id=run_id)
             for name in AGENTS
         }
-    pipeline = Pipeline(
-        accounts, make_agents("rules"), SharedMemory(mode, gateways), _feed(world), run_id=run_id
-    )
+    feed = feed_from_campaigns(world.campaigns)  # as ``rta run`` reads it from campaigns.json
+    pipeline = Pipeline(accounts, make_agents("rules"), SharedMemory(mode, gateways), feed, run_id=run_id)
     try:
         result = await pipeline.run(events)
     finally:
         for gateway in gateways.values():
             await gateway.aclose()
-    return result.decisions
+    return result
 
 
 async def run_variant(
@@ -146,16 +116,21 @@ async def run_variant(
     tuning = {seed: generate_stress(seed, variant) for seed in TUNING_SEEDS}
     worlds = {seed: generate_stress(seed, variant) for seed in seeds}
     arms: dict[str, dict[str, Any]] = {}
+    evidence: dict[int, tuple[WorldRun, dict[str, Any]]] = {}  # arm C's run and trace per event
     for memory in (BASELINE, TREATMENT):
         runs = []
         for seed, world in tuning.items():
-            decisions = await replay(world, memory, f"stress-{variant.name}-seed-{seed}-{memory}")
-            runs.append((shown_world(world), decisions))
+            result = await replay(world, memory, f"stress-{variant.name}-seed-{seed}-{memory}")
+            runs.append((shown_world(world), result.decisions))
         fit = pooled_cutoff(runs, budget)
         scored = []
         for seed, world in worlds.items():
-            decisions = await replay(world, memory, f"stress-{variant.name}-seed-{seed}-{memory}")
+            result = await replay(world, memory, f"stress-{variant.name}-seed-{seed}-{memory}")
+            decisions = json.loads(json.dumps(result.decisions))
             scored.append({"seed": seed, **score_run(shown_world(world), decisions, fit["cutoff"])})
+            if memory == TREATMENT:
+                run = WorldRun(seed, world, decisions, SHOWN_WAVES)
+                evidence[seed] = (run, evidence_at(result.traces, decisions))
         arms[memory] = {
             "cutoff": fit["cutoff"],
             "tuning_benign_fp_customers": fit["benign_fp_customers"],
@@ -187,6 +162,9 @@ async def run_variant(
         },
         reused_wave2=_reuse_counts(worlds.values()),
         wave2_by_group=_by_group(worlds, arms[BASELINE]["worlds"], arms[TREATMENT]["worlds"]),
+        wave2_extra_by_evidence=_extra_by_evidence(
+            worlds, arms[BASELINE]["worlds"], arms[TREATMENT]["worlds"], evidence, arms[TREATMENT]["cutoff"]
+        ),
     )
     return report
 
@@ -217,6 +195,31 @@ def _by_group(
             row[BASELINE] += wa["outcomes"][campaign["campaign_id"]] == "before"
             row[TREATMENT] += wc["outcomes"][campaign["campaign_id"]] == "before"
     return groups
+
+
+def _extra_by_evidence(
+    worlds: dict[int, WorldData],
+    baseline: list[dict[str, Any]],
+    treatment: list[dict[str, Any]],
+    evidence: dict[int, tuple[WorldRun, dict[str, Any]]],
+    cutoff: int,
+) -> dict[str, dict[str, int]]:
+    """Arm C's extra wave-2 catches over arm A (caught before completion by C and not by A), by how
+    the campaign links to wave 1 and by the memory evidence in force at C's first flag on it, as
+    ``rta recall`` splits them (``rta.detect.recall_report.classify``): an exact indicator, a
+    behaviour match with no indicator, a corroboration with neither, or none."""
+    split = {g: dict.fromkeys(CLASSES, 0) for g in ("ring", "crew_reusing", "crew_fresh")}
+    for wa, wc in zip(baseline, treatment, strict=True):
+        run, at = evidence[wc["seed"]]
+        for campaign in worlds[wc["seed"]].campaigns:
+            cid = campaign["campaign_id"]
+            if campaign["wave"] != 2 or wc["outcomes"][cid] != "before" or wa["outcomes"][cid] == "before":
+                continue
+            position = run.first_flag(campaign, cutoff)
+            if position is None:  # pragma: no cover - caught before completion, so flagged before it
+                raise AssertionError(f"{cid}: caught at the cutoff but never flagged before completion")
+            split[_group(campaign)][classify(at[campaign["event_ids"][position]])] += 1
+    return split
 
 
 def _reuse_counts(worlds: Iterable[WorldData]) -> dict[str, int]:
