@@ -29,19 +29,23 @@ has made one 20-call smoke run and has run no world. No code path runs an arm on
    measurement (the gateway has no `datapack_describe` or `memory_get_all`), per-run allocations,
    the study's reservation in the ledger, ledger and portal reconciliation, repeats and retired
    datapacks.
-3. **Live tuning should finish in December, from code that no longer changes (a recommendation
-   from the estimates).** The protocol allows live tuning in January. But its own cost (about 500
-   calls per search bucket for both worlds) plus its polls would leave January, the recommended
-   named month, room for at most two live worlds, fewer after the polls. December's
-   balance covers the immediate repeats an infrastructure failure needs, or about one rerun of both
-   worlds after a change. Any change to arm code after them requires rerunning them (step 1). So all
-   arm code, and the code that unlocks the reported worlds, should merge before the tuning runs.
+3. **Live tuning should finish in December, from code that no longer changes.** The protocol on
+   `main` (Poll budget, "Polls and the named month", since 13 Dec 2026) plans the polling live
+   tuning runs for December 2026, makes no poll from 31 Dec 2026 23:50 UTC, and never names a month
+   in which a poll was made or counted. A live tuning run in January is still allowed, but without
+   polls; if none was measured in December, the settle-time assumption has failed. Its own cost
+   (about 500 calls per search bucket for both worlds) would also leave January, the named month
+   that follows from December polls, room for at most two live worlds. December's balance covers
+   the immediate repeats an infrastructure failure needs, or about one rerun of both worlds after a
+   change. Any change to arm code after them requires rerunning them (step 1). So all arm code, and
+   the code that unlocks the reported worlds, should merge before the tuning runs.
    The freeze commit itself should then only record values. If the settle-time assumption fails in
    tuning, the live runs wait 20 minutes per case update, about 75-91 hours per world, and three
    descriptive live worlds may not finish by an early-January end date.
-4. **The calendar is tight, and one rule conflicts with the deadline.** At the estimated costs and
-   durations, January 2027 is the recommended named month (the protocol also allows December, which
-   the estimates make impractical; decision 1).
+4. **The calendar is tight, and one rule conflicts with the deadline.** With the polls in December,
+   as the protocol plans, the named month is January 2027 (step 3). December could be named only if
+   no poll were made in it, and at the estimated durations it would also leave too little time
+   (decision 1).
    The protocol lets a run complete until 23:59 UTC on 31 Jan (step 8), two weeks after the
    submission is due. The freeze commit's end date should be early January (proposed:
    10 Jan) and should also be the missing-pair cutoff. That is a protocol change, so it has to be
@@ -127,10 +131,11 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | L3 | Settle time | Usage-limit pauses: "frozen in the tuning freeze commit and is at least twice the longest time-to-searchable" | Seconds; the longest time measured per source | none | missing (needs L4) |
 | L4 | Time-to-searchable measurement | Measuring time-to-searchable: "both calls are added to the gateway before the freeze" | Every poll, its send time and outcome; times per write and turn; non-extracting turns; late memories | Gateway has neither `datapack_describe` nor `memory_get_all` (`transport.DATAPACK_TOOLS`) | missing |
 | L5 | M, memories per turn | Poll budget: "Before the first live tuning run, a number M ... is frozen" | M (at least 10) and the development run it came from | none | missing (needs a live development measurement) |
-| L6 | S, sample size | Poll budget: "S is lowered until the worst case ... fits" | S and the worst-case sum per bucket | none | missing |
-| L7 | Tuning waits | Measuring time-to-searchable: "10 minutes before the first measurement" | Every wait | none | missing |
+| L6 | S, sample size | Poll budget: "S is lowered until the worst case ... fits"; "S is set once"; Measuring time-to-searchable: "The freeze commit reports S, and the number of writes and turns actually measured" | S, the worst-case sum per bucket, and the writes and turns measured per datapack and run | none | missing |
+| L7 | Tuning waits | Measuring time-to-searchable: "Every explicit write and logged turn of a tuning run that is not measured needs a wait"; "10 minutes before the first measurement" | Every wait, also after unmeasured writes and turns while a sample is open and after measured ones not found | none | missing |
+| L13 | No poll in the named month | Poll budget: "No time-to-searchable poll is made in the month named for the reported runs"; none from 31 Dec 2026 23:50 UTC | Every poll's month; measurements stopped at the month end | none | missing |
 | L8 | Which tools the portal meters | How many worlds run live, step 1: "an isolated test before tuning showed that the portal meters that tool" | Per poll tool: metered or not, with the readings | none | missing (owner reads the portal) |
-| L9 | Ledger buckets of the poll tools | Poll budget ("per bucket") | Bucket of `datapack_describe` and `memory_get_all` | `Ledger.bucket_for` knows neither | missing |
+| L9 | Ledger buckets of the poll tools | Poll budget ("per bucket") | Bucket of `datapack_describe` and `memory_get_all`; metered by the ledger before the first live tuning run if the portal meters them | `TOOL_BUCKETS` in `rta/memory/ledger.py` has neither | missing |
 | L10 | Measurements and failures kept over every live tuning run, superseded ones included | Measuring time-to-searchable: "in any live tuning run (superseded ones included ...)"; "The longest time-to-searchable is taken over all live tuning runs" | Every live tuning run's polls, times, non-extracting turns and late memories, also of runs a repeat or a rerun replaced; whether the assumption failed in any of them | none | missing |
 | L11 | Settle time at least the last tuning wait | Measuring time-to-searchable: "the frozen settle time is at least the last of them" | The last wait of the live tuning runs, next to twice the longest time measured; the settle time is the larger | none | missing (needs L7) |
 | L12 | The 20-minute wait of the descriptive live replication | How many worlds run live, step 6: "or, if the assumption failed, 20 minutes, twice the measurement's limit" | Which settle time the replication used, and why | none | missing; at 226-272 case updates it alone takes 75-91 hours per world (section 3) |
@@ -215,8 +220,8 @@ In order:
    before and after, with the time-to-searchable measurement, the tuning waits and no fallback.
    Model calls run one at a time, since the parallel prefetch would replay the world against live
    Meko a second time. Cost per world: about 226 and 272 calls in each search bucket and in `turns`,
-   229 and 275 `memory_add` (FakeMeko counts), plus probes and polls. Wall-clock: with S = 3
-   (below), about 45 minutes of measurement holds (each sampled turn holds the replay at least 600 s,
+   229 and 275 `memory_add` (FakeMeko counts), plus probes and polls. Wall-clock: with S = 2
+   (below), about 30 minutes of measurement holds (each sampled turn holds the replay at least 600 s,
    and the final listing another 600 s; with the protocol's S = 20 it would be about 3.5 hours), then
    one settle wait per case update (at least twice the longest time measured; an unmeasured guess of
    30-60 s gives 4-8 hours), plus about 35 minutes of model calls. About 6-10 hours per world. If a
@@ -232,15 +237,16 @@ In order:
 7. **Freeze computation (no run).** Settle time, costs, allocation, available budget, N_live or
    step 6, model usage, wall-clock, end date, backend and world list.
 
-**Poll budget at December's balance.** With M = 10 and a poll tried at most 4 times, the worst case
-of a tuning world in `memory_search` is S × (7 + 7 × 10) × 4 = 308 × S; both worlds 616 × S.
-December's cap is 2,500, and the local ledger showed 4 calls used on 13 Dec. The two tuning worlds'
-own cost is about 500, which leaves about 2,000 for polls if little else is spent in December. Then
-S = 3 at 4 attempts per poll (worst case 1,848), and S = 2 at 5 attempts (S = 3 would need 2,310).
-If only 2,000 were left before the runs' own cost, 4 attempts would allow S = floor(1,500 / 616) = 2,
-and S = 3 would need at least 2,348 before the runs' own cost. The polls actually made are far
-fewer, since a found write stops being polled, but the protocol sizes S on the worst case. A repeat
-or a rerun is checked again on what is left and may get no polls.
+**Poll budget at December's balance.** The protocol counts every call of the measurement five
+times (Poll budget). With M = 10, the worst case of a tuning world in `memory_search` is S × (7 +
+7 × 10) × 5 = 385 × S; both worlds 770 × S. The memory-count reads and listings count only in a
+bucket in which they turn out to be metered (L8, L9), which would lower S further. December's cap
+is 2,500, and the local ledger showed 4 calls used on 13 Dec. The two tuning worlds' own cost is
+about 500, which leaves about 2,000 for polls if little else is spent in December: S = 2 (worst
+case 1,540; S = 3 would need 2,310). If only 2,000 were left before the runs' own cost, S =
+floor(1,500 / 770) = 1. The polls actually made are far fewer, since a found write stops being
+polled, but the protocol sizes S on the worst case. S is set once; a repeat or a rerun is checked
+again with that S on what is left and may get no polls.
 
 **Blocked on:**
 
@@ -253,8 +259,8 @@ or a rerun is checked again on what is left and may get no polls.
 
 Today is Sunday 13 Dec 2026. The deadline is 17 Jan 2027, 23:59 PT (07:59 UTC on 18 Jan); the plan
 is to submit on Saturday 16 Jan. The README and the video need the last days. The table follows
-the recommended choices, which come from the estimates, not from a rule: live tuning in December
-and January 2027 as the named month (decision 1, and the constraints below).
+the protocol's plan (the polling live tuning in December, so January 2027 is the named month) and
+the recommended choices from the estimates (decisions 1-7, and the constraints below).
 
 | Dates | Work | Depends on |
 |---|---|---|
@@ -276,17 +282,21 @@ and January 2027 as the named month (decision 1, and the constraints below).
 and durations), not from a rule of the protocol, unless a bullet says so. Measured values may move
 them.
 
-- **Live tuning in January.** The protocol allows it. At the estimated cost it would spend about
-  500 calls per search bucket plus polls from the named month's balance, which leaves 2,500 − 500 −
-  500 (reserve) − 684 (two repeat allocations) ≈ 800: two live worlds at most, fewer after the
-  polls. If the code slips past about 26 Dec, the options are: (a) live tuning in early January and
-  a smaller live replication; (b) no live tuning, which step 1 does not allow, so no live run at
-  all. Recommendation: hold the 18 Dec code freeze; cut scope (R2's cost and latency row, for
-  example, can come after the freeze, since it reads only run records) before moving the live
-  tuning.
-- **December as the named month.** The protocol allows it. At the estimated durations it is
-  impractical: December's balance pays for the live tuning, the freeze comes at the earliest on
-  28 Dec, and three days would not hold the live runs and their repeats.
+- **Live tuning in January** (protocol rules, Poll budget, and estimates). It is allowed only
+  without polls: a month with a poll is never named, and the named month must end by 31 Jan. If no
+  live tuning run was measured in December, the settle-time assumption has failed, the primary test
+  runs on FakeMeko and the replication waits 20 minutes per case update. At the estimated cost the
+  January runs would also spend about 500 calls per search bucket of the named month's balance,
+  leaving 2,500 − 500 − 500 (reserve) − 684 (two repeat allocations) ≈ 800: two live worlds at
+  most. If the code slips past about 26 Dec, the options are: (a) live tuning in early January
+  without polls, with the fallback and a smaller live replication; (b) no live tuning, which step 1
+  does not allow, so no live run at all. Recommendation: hold the 18 Dec code freeze; cut scope
+  (R2's cost and latency row, for example, can come after the freeze, since it reads only run
+  records) before moving the live tuning.
+- **December as the named month** (a protocol rule and estimates). The polls planned for December
+  rule it out (Poll budget, "Polls and the named month"). Without any December poll it would be
+  allowed, but the assumption would then fail, and at the estimated durations the freeze comes at
+  the earliest on 28 Dec, leaving three days for the live runs and their repeats.
 - **Step 8's cutoff is after the deadline** (a protocol rule). A live world could complete on
   31 Jan and still enter the test, after the submission. Recommendation: amend the protocol before
   the freeze, so the end date written into the freeze commit is also the missing-pair cutoff
@@ -321,9 +331,10 @@ them.
 
 ## 4. Open decisions for the owner
 
-1. **Named month.** (a) January 2027; (b) December 2026. **Recommended: (a).** The protocol allows
-   both, but at the estimated costs and durations December's balance pays for the live tuning, and
-   (b) leaves at most three days after the freeze.
+1. **Named month.** (a) January 2027, with the live tuning and its polls in December, as the
+   protocol plans; (b) December 2026, which the protocol allows only if no poll is made in December
+   (so no live tuning run is measured and the settle-time assumption fails), and which leaves at
+   most three days after the freeze. **Recommended: (a).**
 2. **Backend of the primary test.** (a) Accept step 6: the primary test and H2 run on FakeMeko over
    20 worlds, and arm C runs live on about 3 worlds (seeds 2-4) as a descriptive replication with
    FakeMeko's agreement next to it. (b) Before tuning, cut arm C's Meko reads to about 160 per world
@@ -379,11 +390,10 @@ These are listed, not fixed. Each needs a protocol entry before the freeze if th
   Meko's memory search applies a relevance threshold (default 0.2 since v1.0.4, per the research
   notes), so an unrelated query can return nothing from a full datapack. `datapack_describe`'s
   memory count, which the gateway gains anyway, would show it.
-- **G5, the poll worst case leaves calls out** ("Poll budget"). It counts seven listings and 7 × M
-  searches per turn, but not the `datapack_describe` reads, the listing before each turn or the final
-  listing, nor turns with more than M memories. It also does not state the most attempts one call can
-  make (three server-error retries and one rate-limit retry). An earlier review noted this; it is
-  still open.
+- **G5, the poll worst case** ("Poll budget"). Resolved on `main` by the Changes entry of
+  13 Dec 2026 ("clarifications deferred from the protocol's review"): the worst case now counts the
+  memory-count reads, the listing before each turn, the final listing, every page and five attempts
+  per call, and turns with more than M memories.
 - **G6, repeats and cached answers** (Changes, 12 Dec 2026, "how model arms run": "which this
   protocol does not yet address"). Also, the protocol asks for a new run id per run and per repeat
   ("State"; "Runs and reruns"), while the code uses a fixed run id per seed, memory mode, agents
