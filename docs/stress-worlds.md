@@ -79,8 +79,10 @@ Details:
 - **The manifest names the variant** (`manifest.json` key `variant`), and its file hashes follow
   the hidden callers. With zero shares, reuse 0.5 and `ring_link_prob` 1 a variant gives exactly
   the main world's files (a test checks this for seeds 0, 100 and 101). With `ring_link_prob`
-  below 1 it does not: the broken ring campaigns' mule and device differ (`main-ring-0.5` and
-  `main-ring-0` are such variants).
+  below 1 it does not when at least one link breaks: the broken ring campaigns' mule and device
+  differ (`main-ring-0.5` and `main-ring-0` are such variants). A world in which every link held
+  by chance keeps the main world's data files, and only its manifest differs (at probability 0.5,
+  seeds 100, 107 and 108).
 - **Seeds.** Only the tuning seeds 0-1 and the development seeds 100-119 can be generated. The
   reported seeds 2-21 are refused, as by the main generator, and so is every other seed.
 
@@ -499,9 +501,12 @@ stress-v1's, both (30) → both 19, behaviour 6, corroboration 1, neither 4, and
    and 45, 45 and 48 with stress-v1's. The sign-flip p stays at 0.000031 or below, with d_s
    negative in no world.
 2. **But the lead is not carried by the same campaigns.** Paired by campaign, most ring campaigns
-   that arm C caught only through an exact indicator are missed by both arms once the link breaks:
+   that arm C caught alone, with its first flag classified as an exact-indicator match, are missed
+   by both arms once the link breaks:
    14 of 17 with the main world's settings and 13 of 24 with stress-v1's. Behaviour matches and
-   corroboration still catch 3 and 11 of them. The ring's part of the lead survives for another
+   corroboration still catch 3 and 11 of them. The class names the strongest evidence present at
+   that flag, so it does not show that the indicator was needed: other evidence may have been
+   present too. The ring's part of the lead survives for another
    reason: of the ring campaigns both arms caught with the link, arm A loses 20 of 40 and 23 of 30
    without it, and arm C still catches 15 of those 20 and 16 of those 23 through behaviour matches
    or corroboration, which makes them C-only catches. So the ring's extra catches stay about the

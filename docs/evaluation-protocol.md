@@ -1179,7 +1179,8 @@ direction.
   corroboration, none from an exact indicator. So arm C catches fewer campaigns without the link,
   and its lead over arm A stays in number, but not on the same campaigns: paired by campaign
   (added after review round 1 as a description), 14 of the 17 and 13 of the 24 ring campaigns that
-  C caught alone through an exact indicator are missed by both arms once the link breaks, while
+  C caught alone, with its first flag classified as an exact-indicator match, are missed by both
+  arms once the link breaks, while
   the rules lose 20 of 40 and 23 of 30 ring campaigns both arms caught, of which C still catches
   15 and 16 through behaviour matches or corroboration. At ring link 0.5 C catches about half of
   the broken ring campaigns (13 and 12 of 26). These are development worlds of a variant,
