@@ -453,9 +453,13 @@ def render_why(demo: D.Demo, view: D.WhyView) -> None:
             },
         )
         st.caption(
-            "A recalled pattern counts only when code finds every one of its signals (at least three) "
-            "in the case; the search score plays no part. Recalled signals are listed in the trace "
-            "only: they are not passed to the channel agents and change no score."
+            "A recalled pattern counts only when code finds the pattern's ordered steps in the case (its "
+            "opening step, then its steps in order and at its tempo, at least 4 steps over 3 channels); the "
+            "search score plays no part. A recalled signal counts only as a corroboration: code checks "
+            "that the event it names belongs to another account's recent case whose steps this case "
+            "follows. The case keeps one corroboration, which adds weight 2 and never allows a block "
+            "on its own; every other recalled signal changes nothing. Recalled signals are not passed "
+            "to the channel agents."
         )
     else:
         st.caption("Memory off: nothing is recalled." if view.arm == D.OFF else "No memory recalled.")
@@ -629,12 +633,14 @@ def learning_tab(demo: D.Demo) -> None:
     st.subheader("What shared memory learned (memory on)")
     st.markdown(
         "Two kinds of memory, both through the Meko gateway. **Confirmed patterns**: when the analyst "
-        "confirms a wave-1 attack, code turns its events into a pattern; the behaviour (signal names) goes "
-        "to the patterns datapack, the identifiers stay in process for exact lookups. A recalled pattern is "
-        "only a candidate until code verifies it against the case; search scores never count. **Shared "
-        "signals**: each channel agent writes what it saw, and the decider recalls similar signals from "
-        "other cases. Recalled signals are listed in the trace but change no score, since nothing "
-        "verifies them."
+        "confirms a wave-1 attack, code turns its events into a pattern; the behaviour (its ordered "
+        "steps and signal names) goes to the patterns datapack, the identifiers stay in process for "
+        "exact lookups. A recalled pattern is only a candidate until code verifies it against the "
+        "case; search scores never count. **Shared signals**: each channel agent writes what it saw, "
+        "and the decider recalls similar signals from other cases. A recalled signal counts only when "
+        "code verifies it as a corroboration: the event it names belongs to another account's recent "
+        "case whose steps this case follows. It then adds weight 2 and never allows a block on its "
+        "own; every other recalled signal changes nothing."
     )
     cols = st.columns(max(len(learned.patterns), 1))
     for col, p in zip(cols, learned.patterns, strict=False):

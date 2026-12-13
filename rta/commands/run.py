@@ -170,9 +170,8 @@ def _fit(args: argparse.Namespace, settings: object) -> int:
 
 
 def _waves(score: dict) -> str:
-    """Waves 1 and 2 only. The protocol holds wave 3 out of the design: during tuning nobody
-    examines the tuning worlds' wave-3 campaigns, so the command does not print them; the run's
-    summary.json keeps them for the evaluation after the freeze."""
+    """Waves 1 and 2 only. The protocol holds wave 3 out of the design, so ``rta.detect.score``
+    scores no wave-3 campaign and the run's summary.json has none; the filter only guards that."""
     shown = [w for w in score["campaigns_by_wave"] if w != "3"]
     return ", ".join(
         f"wave {w}: {score['caught_before_by_wave'][w]}/{score['campaigns_by_wave'][w]}" for w in shown

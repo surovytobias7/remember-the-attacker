@@ -16,6 +16,10 @@ of the remaining doubt (``100 - risk`` percent for a channel, ``KEEP_PER_WEIGHT`
 the match's weight for a pattern), and the score is what doubt is left over, rounded down. Several
 moderate channels therefore add up, and a score reaches 100 only when one channel is certain.
 
+A verified **corroboration** (another account's recent case whose steps this case follows, see
+``rta.detect.behaviour``) leaves ``KEEP_PER_WEIGHT`` to the power of ``CORROBORATION_WEIGHT``
+on top. It is unconfirmed evidence, so it never allows a block by itself.
+
 **Guard**: a block needs a verified confirmed-pattern match or two independent channels (each
 with risk of at least ``INDEPENDENT_RISK``). Without either, a score at or above the cutoff is a
 hold, never a block. The guard never changes the score: the protocol makes every score at or
@@ -35,6 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from rta.detect.agents import CaseView, ChannelAgent, Observation, PatternMatch, safe_facts
+from rta.detect.behaviour import Corroboration, steps
 from rta.detect.features import (
     CHANNELS,
     KEEP_PER_WEIGHT,
@@ -61,10 +66,14 @@ STEP_UP_AT = 50
 INDEPENDENT_RISK = 30
 # Evidence weight of a verified confirmed-pattern match, on the signal weights' scale: an exact
 # indicator of a confirmed attack weighs 8, about 2.7 of the strongest signals (weight 3), a
-# behaviour match half of it. A sweep on the tuning worlds (docs/detection.md) changed no outcome between 6
-# and 12 for indicators and between 0 and 6 for behaviour.
+# behaviour match half of it. A sweep on the tuning worlds under the earlier behaviour rule
+# (docs/detection.md) changed no outcome between 6 and 12 for indicators and between 0 and 6 for
+# behaviour; the weights were not swept again for the step-based rule.
 INDICATOR_WEIGHT = 8
 BEHAVIOUR_WEIGHT = 4
+# A verified corroboration by another account's unconfirmed case: half a confirmed behaviour match,
+# a prior set before any run (docs/detection.md).
+CORROBORATION_WEIGHT = 2
 # Outside a case an event is never stepped up, and its score stays below every cutoff above 29.
 NO_CASE_CAP = 29
 
@@ -79,6 +88,7 @@ class Case:
     evidence_ids: tuple[str, ...] = ()
     guard_ok: bool = False
     patterns: dict[str, PatternMatch] = field(default_factory=dict)
+    corroboration: Corroboration | None = None
 
 
 @dataclass
@@ -91,7 +101,9 @@ class RunResult:
     injected_decisions: list[dict[str, Any]] = field(default_factory=list)
 
 
-def score_case(observations: list[Observation], patterns: list[PatternMatch]) -> tuple[int, bool]:
+def score_case(
+    observations: list[Observation], patterns: list[PatternMatch], corroboration: Corroboration | None = None
+) -> tuple[int, bool]:
     """(score, whether the guard allows a block). See the module docstring."""
     keep = Fraction(1)
     for o in observations:
@@ -100,8 +112,19 @@ def score_case(observations: list[Observation], patterns: list[PatternMatch]) ->
         keep *= KEEP_PER_WEIGHT**INDICATOR_WEIGHT
     elif patterns:
         keep *= KEEP_PER_WEIGHT**BEHAVIOUR_WEIGHT
+    if corroboration is not None:
+        keep *= KEEP_PER_WEIGHT**CORROBORATION_WEIGHT
     independent = sum(1 for o in observations if o.risk >= INDEPENDENT_RISK)
     return math.floor(100 * (1 - keep)), independent >= 2 or bool(patterns)
+
+
+def keep_stronger(patterns: dict[str, PatternMatch], match: PatternMatch) -> None:
+    """Record a verified match of a confirmed pattern in a case. An exact indicator match is
+    stronger than a behaviour match: it replaces a behaviour match of the same pattern (weight 8
+    instead of 4, with its own evidence). An earlier match of equal strength is kept."""
+    known = patterns.get(match.pattern_id)
+    if known is None or (known.how == "behaviour" and match.how == "indicator"):
+        patterns[match.pattern_id] = match
 
 
 def action_for(score: int, cutoff: int, *, guard_ok: bool, in_case: bool) -> str:
@@ -215,12 +238,22 @@ class Pipeline:
         t, event_id = epoch(event["ts"]), event["event_id"]
         case.last_signal_t = t
         for hit in hits:
-            case.patterns.setdefault(hit.pattern_id, hit)
+            keep_stronger(case.patterns, hit)
         names = {s.name for s in window}
-        window_ids = {s.event_id for s in window}
-        memories, verified = await self.memory.recall(case.case_id, names, window_ids)
+        case_steps = steps(window)
+        self.memory.ledger.record(case.case_id, case.account_id, case_steps)
+        # Every case update with a signal in the window recalls (memory on): one signals search
+        # and, in patterns mode, one pattern search, so the Meko searches scale with case updates,
+        # not with cases. An update with no signal names (an exact indicator alone) searches nothing.
+        memories, verified, corroboration = await self.memory.recall(
+            case.case_id, case.account_id, names, case_steps, t
+        )
         for match in verified:
-            case.patterns.setdefault(match.pattern_id, match)
+            keep_stronger(case.patterns, match)
+        if corroboration is not None and (
+            case.corroboration is None or corroboration.other_steps > case.corroboration.other_steps
+        ):
+            case.corroboration = corroboration
         patterns = tuple(case.patterns.values())
         observations = []
         for channel in CHANNELS:
@@ -229,9 +262,11 @@ class Pipeline:
             view = CaseView(case.case_id, channel, own, facts, patterns)
             observations.append(await self.agents[channel].observe(view))
             self._agent_calls += 1
-        score, guard_ok = score_case(observations, list(patterns))
+        score, guard_ok = score_case(observations, list(patterns), case.corroboration)
+        corroborating = case.corroboration.evidence_ids if case.corroboration else ()
         evidence = tuple(dict.fromkeys(
             [i for o in observations for i in o.evidence_ids] + [i for p in patterns for i in p.evidence_ids]
+            + list(corroborating)
         ))  # fmt: skip
         case.score, case.guard_ok, case.evidence_ids = score, guard_ok, evidence
         written = []
@@ -246,10 +281,17 @@ class Pipeline:
         )
         if patterns:
             reasoning += "; confirmed patterns: " + ", ".join(f"{p.pattern_id} by {p.how}" for p in patterns)
+        if case.corroboration:
+            reasoning += (
+                f"; another account's case went through the same {case.corroboration.other_steps} steps"
+            )
+        turn = {"case_id": case.case_id, "event_id": event_id, "evidence_ids": list(evidence),
+                "signals": sorted(names), "pattern_ids": [p.pattern_id for p in patterns]}  # fmt: skip
+        if case.corroboration:
+            turn["corroborated_steps"] = case.corroboration.other_steps
         message_id = await self.memory.log_turn(
             f"{self.run_id}:{event_id}",
-            {"case_id": case.case_id, "event_id": event_id, "evidence_ids": list(evidence),
-             "signals": sorted(names), "pattern_ids": [p.pattern_id for p in patterns]},
+            turn,
             {"score": score, "guard_allows_block": guard_ok},
             reasoning,
         )  # fmt: skip
@@ -277,6 +319,12 @@ class Pipeline:
                 "turn_message_id": message_id,
             }
         )
+        if self.memory.on:  # arm A's trace stays as it was
+            self.traces[-1]["corroboration"] = (
+                {"evidence_ids": list(case.corroboration.evidence_ids),
+                 "matched_steps": case.corroboration.other_steps}
+                if case.corroboration else None
+            )  # fmt: skip
 
     def _decide(self, event: Mapping[str, Any], score: int, case: Case | None, evidence: tuple[str, ...],
                 guard_ok: bool, agent_called: bool) -> dict[str, Any]:  # fmt: skip
