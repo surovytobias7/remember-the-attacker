@@ -208,22 +208,31 @@ from the pipeline's own signals. An extracted turn or an injected claim carries 
 memory contribution is a factor below one on the remaining doubt, so a score with memory is never
 below the score the same case has without it, and no memory text can lower a score directly. A
 memory can still change a decision without its text being read: by being in the datapack it can
-take a place in the recalled hits that genuine evidence would have had ("Known weakness" below).
+take a place in the recalled hits that genuine evidence would have had ("Tied hits" below).
 
-**Known weakness: the candidate set depends on the order of tied hits.** Many signal memories
-share one text ("device channel: login or setup on a device new to the account; ..."), so they tie
-on the search score, and which 10 of them come back decides whether a corroborating case is among
-them. FakeMeko breaks ties by memory id, and any other memory in the datapack shifts the ids. The
-poisoning arms D and D-naive add memories (each logged turn is extracted verbatim), so on the
-development worlds they score some events differently from arm C: 38 decisions in 13 of 20 worlds, 29 scored higher and 9 lower. D and D-naive
-differ from C by the same counts in every world, and on worlds 112 and 114, checked directly, they
-score every event alike: it is the extracted turns that move the ties (arm D's are ids only), not
-the claims' words. No action changed at τ = 72. On the tuning worlds and
-in the seed-0 test the three arms still decide identically. So an injected or extracted memory
-cannot lower a score through its content, but by being there it can change which tied candidates
-come back, in either direction. This was found after the development pilot, so it is not fixed
-here (protocol, "Worlds"); the owner decided to fix it in a separate pull request before the
-tuning freeze ("Open questions" below).
+**Tied hits.** Many signal memories share one text ("device channel: login or setup on a device
+new to the account; ..."), so they tie on the search score, and which 10 of them come back decides
+whether a corroborating case is among them. FakeMeko used to break ties by memory id. Its ids come
+from a counter that every write moves, in any datapack, so any other memory reordered the tied
+ones. The poisoning arms D and D-naive add memories (each logged turn is extracted verbatim), and
+on the development worlds they scored 38 decisions in 13 of 20 worlds differently from arm C, 29
+higher and 9 lower, with no action changed at τ = 72. D and D-naive differed from C by the same
+counts in every world, so it was the extracted turns that moved the ties (arm D's are ids only),
+not the claims' words. The owner decided to fix this before the tuning freeze.
+
+FakeMeko now breaks ties by write order, newest first (`rta/memory/fake.py`). The order of the
+tied memories among themselves depends on no other memory. Newest first was chosen before any run:
+a memory older than the 7-day corroboration window can never verify, so oldest first would fill the
+slots with hits that cannot count as a world goes on. Since the change, D and D-naive decide every
+world event exactly as C on the 2 tuning and the 20 development worlds (scores and actions compared
+event by event). An injected or extracted memory that scores above the genuine hits can still take
+a recall slot; that is what H6 counts, and it still cannot lower a score through its content.
+
+What remains: when more than 10 memories tie, the order still decides which come back. On FakeMeko
+these are the 10 newest. How live Meko orders tied hits has not been measured, so a live run can
+recall a different set. The new order may suit the memory arms better than the old one did. On the
+tuning worlds it changed one arm-B score (seed 0, ev-01512: 74 to 79, a hold either way) and no
+arm-C decision, and the sweep chose the same setting (run 11 below).
 
 **What a SQL join could do.** Everything that counts here is recomputed from in-process state, so
 a query over a table of case steps could find the same corroborating cases. Meko's part is the
@@ -275,6 +284,21 @@ channels. The runs, in order, all on the tuning seeds 0-1 unless stated:
    the same, and the test's digests were retaken. Nothing was re-tuned.
 10. Then, once, the development pilot again (`rta recall --seeds development`, `rta poisoning`,
     `rta eval` and the D/D-naive-against-C comparison): every number equals runs 6 and 8.
+11. FakeMeko's tie order changed from memory id to write order, newest first ("Tied hits"
+    above). First, the D/D-naive-against-C comparison with the old order on all 22 worlds
+    reproduced the 38 decisions above (0 on the tuning worlds). After the change, on the tuning
+    seeds: `rta recall`, `rta run --fit` per memory mode and `rta poisoning --seeds tuning` gave
+    exactly the numbers of run 5. Event by event, one arm-B score changed (seed 0, ev-01512, 74 to
+    79, still a hold) and no arm-C decision; the traces recall other tied signal memories, so the
+    seed-0 digests of signals and patterns were retaken. The sweep of run 4 was repeated with
+    weight 2: C caught 12/12 in every cell; the priors (3 steps, 2 channels) again broke the
+    limit (C 13 false positives at τ 80; B 11 at τ 75, one more than before), and every other cell
+    met it, so the rule picks 4 steps over 3 channels again. Nothing was re-tuned.
+12. Then, once, the development pilot again (`rta recall --seeds development`, `rta poisoning`,
+    `rta eval` and the D/D-naive-against-C comparison). Arm B caught one more wave-2 campaign (84
+    instead of 83, by a corroboration, on a ring campaign); every other number
+    equals run 10, and D and D-naive now decide every event exactly as C. Nothing was changed
+    because of it.
 
 The owner accepted keeping the corroboration weight at its prior 2 instead of the sweep rule's
 weight 0 (run 4).
@@ -424,14 +448,15 @@ worlds over the budget. It writes `pilot.json` next to the runs (default
 days of CLI calls.
 
 With behaviour-level recall: `rta recall --seeds development` and `rta eval`, which agree. Every
-arm's cutoff is 72. The commands ran three times: before the review fixes, after the round-1 fixes
-and after the round-2 fixes (runs 6, 8 and 10 above). Nothing was changed because of them, and all
-three gave the numbers below.
+arm's cutoff is 72. The commands ran four times: before the review fixes, after the round-1 fixes,
+after the round-2 fixes and after the tie-order change (runs 6, 8, 10 and 12 above). Nothing was
+changed because of them. The numbers below are run 12's; runs 6 to 10 differ only in arm B, which
+caught 83 wave-2 campaigns (3 extra by corroboration, 40 of the ring campaigns).
 
 | Arm | Wave 1 caught early | Wave 2 caught early | Pooled benign false positives | Worlds over 5% |
 |---|---|---|---|---|
 | off (A) | 49 of 100 | 80 of 120 | 93 of 2,680 (3.5%) | 1 |
-| signals (B) | 51 of 100 | 83 of 120 | 101 of 2,680 (3.8%) | 2 |
+| signals (B) | 51 of 100 | 84 of 120 | 101 of 2,680 (3.8%) | 2 |
 | patterns (C) | 53 of 100 | **110 of 120** | 102 of 2,680 (3.8%) | 2 |
 
 Before this change C caught 102 of 120 at 98 false positives (3.7%), and B equalled A.
@@ -439,7 +464,7 @@ Before this change C caught 102 of 120 at 98 false positives (3.7%), and B equal
 | Wave 2 | Extra over A: exact indicator | behaviour match only | corroboration only | Ring (60) | Crew reusing an indicator (51) | Crew, fresh (9) |
 |---|---|---|---|---|---|---|
 | off (A) | | | | 40 | 40 | 0 |
-| signals (B) | 0 | 0 | 3 | 40 | 41 | 2 |
+| signals (B) | 0 | 0 | 4 | 41 | 41 | 2 |
 | patterns (C) | 22 | 7 | 1 | 57 | 47 | 6 |
 
 - **C − A (primary shape):** per world d_s 1, 1, 1, 2, 1, 3, 0, 1, 3, 2, 2, 1, 3, 1, 3, 2, 1, 1, 1, 0
@@ -450,12 +475,13 @@ Before this change C caught 102 of 120 at 98 false positives (3.7%), and B equal
   indicator and 1 corroboration. Of the 9 crew campaigns that reuse nothing, C now catches 6
   (before: 0) and B 2. So about a quarter of the lift is now behaviour-level, and the blocklist part
   is still most of it: the ring is linked to wave 1 by construction.
-- **B − A:** 3 more wave-2 campaigns early (H3's shape: sum d = 3, p = 0.25, not confirmed), at 8
+- **B − A:** 4 more wave-2 campaigns early (H3's shape: sum d = 4, p = 0.125, not confirmed), at 8
   more flagged genuine customers. Arm B receives the analyst feed but learns no confirmed
   patterns from it; its catches come from one case's memory corroborating another's.
 - **The poisoning arms:** D 0 and D-naive 57 decisions citing an injected claim (19 worlds positive,
-  p = 0.000004; [`docs/poisoning.md`](poisoning.md)). Their scores differ from C's on 38 decisions
-  ("Known weakness" above), with no action changed.
+  p = 0.000004; [`docs/poisoning.md`](poisoning.md)). They decide every event exactly as C ("Tied
+  hits" above; before the tie-order change their scores differed from C's on 38 decisions, with
+  no action changed).
 - These are development worlds, run by rules agents on FakeMeko before the tuning freeze: a pilot,
   not a result. The protocol forbids setting anything on them ("Worlds"), and the runs are listed
   under its Changes.
@@ -466,11 +492,12 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
 
 ### Open questions and proposals (not built)
 
-- **Make corroboration independent of tied hits.** Write one memory per case that describes its
-  ordered steps (updated as the case grows) instead of relying on per-event signal texts, which
-  tie; or have code read every hit tied with the last one returned. Either needs a new tuning run
-  and a fresh development pilot. The owner decided (12 Dec 2026) to fix the tie order in a separate
-  pull request before the tuning freeze.
+- **Make corroboration independent of tied hits.** FakeMeko's tie order no longer depends on
+  other memories ("Tied hits" above), but when more than 10 signal memories tie, the order still
+  decides which come back. Write one memory per case that describes its ordered steps (updated as
+  the case grows) instead of relying on per-event signal texts, which tie; or have code read every
+  hit tied with the last one returned. Either needs a new tuning run and a fresh development pilot.
+  A probe on live Meko could first measure how it orders tied hits.
 - **Pattern specificity.** The help-desk and phishing-kit patterns have genuine twins by design
   (a relative's calls, help-desk resets, a customer's own VPN). Code could measure, from its own
   ledger, how many other accounts followed a pattern's steps before it was confirmed, and weigh the

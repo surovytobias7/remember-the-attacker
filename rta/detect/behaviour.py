@@ -32,8 +32,8 @@ A memory without such metadata (an extracted turn, an injected claim) can never 
 untrusted text can only fail to add evidence; it cannot lower a score. Every memory contribution
 is a factor below one on the remaining doubt, so a score with memory is never below the score the
 same case has without it. A memory can still change a decision without its text being read: by
-being in the datapack it can take a recall slot, or reorder tied hits, that genuine evidence would
-have had (docs/detection.md, "Known weakness").
+being in the datapack it can take a recall slot that genuine evidence would have had. On FakeMeko it
+can no longer reorder tied hits, which are broken by write order (docs/detection.md, "Tied hits").
 """
 
 from __future__ import annotations

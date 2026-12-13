@@ -216,6 +216,24 @@ def test_recall_pattern_candidates_reads_the_patterns_datapack_only() -> None:
     assert [hit.metadata["rta_key"] for hit in recall.hits] == ["p"]
 
 
+def test_fake_meko_breaks_ties_by_write_order_whatever_else_is_written() -> None:
+    """Tied hits come back newest first, and writes elsewhere (another datapack, an extracted turn)
+    never reorder them: memory ids would, since every write moves the id counter."""
+
+    async def tied(noise: int) -> list[str]:
+        gw = gateway(FakeMeko())
+        for i in range(6):
+            for _ in range(noise):
+                await gw.write_pattern(f"noise-{i}-{_}", "unrelated pattern text")
+            await gw.write_signal(f"s-{i}", "device channel: login from a new device")
+        recall = await gw.recall_behavior("login from a new device", limit=4)
+        assert len({hit.score for hit in recall.hits}) == 1  # all tied
+        return [hit.metadata["rta_key"] for hit in recall.hits]
+
+    assert run(tied(0)) == ["s-5", "s-4", "s-3", "s-2"]
+    assert run(tied(1)) == run(tied(3)) == run(tied(0))
+
+
 def test_track_tokens_reaches_meko() -> None:
     fake = FakeMeko()
     run(gateway(fake).track_tokens("decide", 120, 30, model="claude-haiku-5-5", message_id="m1"))
