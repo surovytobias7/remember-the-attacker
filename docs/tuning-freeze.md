@@ -23,8 +23,9 @@ has made one 20-call smoke run and has run no world. No code path runs an arm on
    (below, "Measured for this plan"). The research report's estimate was about 100. An allocation is
    then about ⌈1.25 × 273⌉ = 342 per bucket, and even N_live = 8 needs about 3,920 calls against a
    cap of 2,500. Under step 6 of "How many worlds run live", the primary test then runs on FakeMeko,
-   and arm C runs live on about 3 worlds as a descriptive replication. A live primary test needs the
-   per-world cost cut to about 160 per bucket, or more quota.
+   and arm C runs live on about 3 worlds as a descriptive replication. A live primary test would
+   have needed the per-world cost cut to about 160 per bucket, or more quota; on 13 Dec 2026 the
+   owner fixed the primary test on FakeMeko instead (decision 2).
 2. **The live-Meko path is missing.** `rta run` refuses any Meko mode but FakeMeko when memory is
    on (`--memory off` makes no Meko call and runs in any mode); `rta eval`, `rta pilot` and
    `rta poisoning` refuse it always. Missing: fresh datapacks per world, probe searches, Meko's
@@ -153,11 +154,11 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | B3 | Allocation | Step 2: "⌈1.25 × that cost⌉" | Per bucket | Ledger `run_caps` exist; nothing sets them | partly |
 | B4 | Named month | Step 3: "named in the freeze commit" | The month: January 2027 (decision 1) | freeze record | missing: decided, not yet recorded |
 | B5 | Available budget | Step 3 | Cap, used at the freeze (ledger and portal), reserve 500, two repeat allocations | freeze record | missing |
-| B6 | The study's reservation | Step 3: "the quota ledger holds the N_live allocations and the two repeat allocations as a reservation" | Reservation per bucket until the month's end | `ledger.py` has monthly and per-run caps only | missing |
-| B7 | N_live | Step 4: "written into the freeze commit with the measured costs and the allocation" | N_live, or that none fits | freeze record | missing (predicted: none fits) |
+| B6 | The study's reservation | Step 3: "the quota ledger holds the allocations of the reported runs' live worlds (the worlds of the descriptive replication, step 6) and the two repeat allocations as a reservation" | Reservation per bucket until the month's end | `ledger.py` has monthly and per-run caps only | missing |
+| B7 | N_live, and the replication's worlds | Step 4: "written into the freeze commit with the measured costs and the allocation"; it no longer chooses the backend (step 5). Step 6: the replication's number of worlds "and its seeds are written into the freeze commit" | N_live, or that none fits; the replication's number of worlds and seeds | freeze record | missing (predicted: no N_live fits; about 3 replication worlds by budget, fewer by time with the 20-minute fallback) |
 | B8 | Model usage per world, and the fit in the month | Step 4: "records each model-using arm's model usage per world" | Calls, input and output tokens, pauses per arm and world | Run records (`stats.model`, `eval.json` `model_calls`) | partly: recorded per run; not measured |
 | B9 | Wall-clock estimate and end date | Step 4: "an end date written into the freeze commit"; it is also the missing-pair cutoff (step 8, decision 3) | Per live world: model time with sequential model calls (gap G11), pauses, settle waits; the end date (proposed 10 Jan 2027, 23:59 UTC) | freeze record | missing |
-| B10 | Confirmatory backend and world list | Step 5: "written into the freeze commit and never change after it" | Backend and seeds of the primary test and of H2 | freeze record | missing |
+| B10 | Confirmatory backend and world list | Step 5: "written into the freeze commit and never change after it" | FakeMeko and seeds 2-21 for the primary test and H2 (decision 2) | freeze record | missing |
 | B11 | Ledger and portal reconciled before each live world | Step 7: "Meko's account cap" | Both counts, logged | none | missing |
 | B12 | Degraded gateways reported | Step 7 | Bucket and time per gateway; number of degraded worlds | `MemoryGateway.degraded` keeps the first reason only | partly |
 
@@ -237,9 +238,12 @@ In order:
    ("Runs and reruns"), so it belongs to the same slot as the failed run. **A rerun** follows a
    change to prompts, rules or code (step 1): both worlds run again, after the poll budget is
    checked again on what is left. Both keep every measurement and failure of the run they replace
-   (L10).
-7. **Freeze computation (no run).** Settle time, costs, allocation, available budget, N_live or
-   step 6, model usage, wall-clock, end date, backend and world list.
+   (L10). A repeat of a tuning run, like a rerun, draws on December's unreserved balance after the
+   poll budget's check; the two repeat allocations held at the freeze serve the reported runs only
+   ("Runs and reruns").
+7. **Freeze computation (no run).** Settle time, costs, allocation, available budget, N_live (now
+   descriptive, decision 2), the replication's worlds, model usage, wall-clock, end date, backend
+   and world lists.
 
 **Poll budget at December's balance.** The protocol counts every call of the measurement five
 times (Poll budget). With M = 10, the worst case of a tuning world in `memory_search` is S × (7 +
@@ -278,7 +282,7 @@ the owner's decisions 1-7 of 13 Dec 2026 (the recommended options), with the con
 | Thu 24 - Sun 27 Dec | Contingency for delays: code that merged late, settle waits longer than the estimate, a repeat that pushed the runs back. A rerun of both worlds after a change to arm code would also have to fit here | December's balance |
 | Mon 28 - Wed 30 Dec | Freeze computation and the record-only freeze PR, with its review rounds; merge and tag | Step 6 |
 | Wed 30 Dec - Fri 8 Jan | Generate seeds 2-21; FakeMeko runs of B0, A, B, C, D, D-naive on 20 worlds (about 29,700 model calls, about 17 hours of calls plus pauses), each writing its run record | Freeze |
-| Fri 1 - Fri 8 Jan | Live runs of the named month: arm C on the confirmatory or descriptive list, each world after arm A's run of it. Fits only if the settle time is near the estimate (5-10 hours per world); with the 20-minute fallback, see below | Freeze, January's balance |
+| Fri 1 - Fri 8 Jan | Live runs of the named month: arm C on the descriptive replication's worlds (decision 2), each world after arm A's run of it. Fits only if the settle time is near the estimate (5-10 hours per world); with the 20-minute fallback, see below | Freeze, January's balance |
 | Sun 10 Jan, 23:59 UTC | Proposed end date, also the missing-pair cutoff | Decision 3 |
 | Sat 9 - Tue 12 Jan | `rta eval` reading the frozen cutoffs and the existing run records, with no replay or refit (R6); the report; its review | All runs, R6 |
 | Tue 12 - Sat 16 Jan | README, video, submission | Report |
@@ -298,10 +302,11 @@ them.
   does not allow, so no live run at all. Recommendation: hold the 18 Dec code freeze; cut scope
   (R2's cost and latency row, for example, can come after the freeze, since it reads only run
   records) before moving the live tuning.
-- **December as the named month** (a protocol rule and estimates). The polls planned for December
-  rule it out (Poll budget, "Polls and the named month"). Without any December poll it would be
-  allowed, but the assumption would then fail, and at the estimated durations the freeze comes at
-  the earliest on 28 Dec, leaving three days for the live runs and their repeats.
+- **December as the named month** (rejected on 13 Dec 2026, decision 1). The protocol now fixes
+  January 2027 as the named month, whether or not December polls are made. Before that, December
+  could have been named only without any December poll; the assumption would then have failed, and
+  at the estimated durations the freeze would have come at the earliest on 28 Dec, leaving three
+  days for the live runs and their repeats.
 - **Step 8's cutoff was after the deadline** (a protocol rule until 13 Dec 2026). A live world
   could complete on 31 Jan and still enter the test, after the submission. Decided on 13 Dec 2026
   (decision 3): the protocol now makes the end date written into the freeze commit the missing-pair
@@ -317,16 +322,17 @@ them.
   replication by the budget only, not by time (gap G13), and does not say whether its worlds may
   overlap (gap G14, still open). Options were: (a) amend step 6 before the freeze so the number of
   descriptive worlds is also capped by the end date, computed at the freeze from the settle time
-  (with the fallback, one world, seed 2, from 1 Jan, done by about 5 Jan); (b) amend it to let the
+  (with the fallback, one world, seed 2, from 1 Jan, done by about 5 Jan, or about 7-8 Jan with
+  the time of its one repeat counted, as step 6 now counts it); (b) amend it to let the
   worlds run at the same time, each with its own datapacks, allocation and process (about 4 days
   from 1 Jan, sharing the rate limit of 50 calls per minute and the subscription); (c) let the
   replication run past the end date, up to 31 Jan, and report it after the submission. Adopted on
   13 Dec 2026: (a); step 6 now caps the replication by the end date, and it does not run past it.
   The primary test on FakeMeko does not depend on it.
-- **A live primary test (8 worlds) would also need about 2-4 days of continuous live runs** at the
-  estimated settle time, at one settle wait per case update, plus arm A's runs and up to two
-  repeats. With an end date of 10 Jan, this fits only if the January runs start on 1-2 Jan. With
-  the 20-minute fallback it cannot run live at all: step 6 then moves the primary test to FakeMeko.
+- **A live primary test (8 worlds)** (ruled out on 13 Dec 2026, decision 2) would also have needed
+  about 2-4 days of continuous live runs at the estimated settle time, at one settle wait per case
+  update, plus arm A's runs and up to two repeats, and could not have run live at all with the
+  20-minute fallback.
 - **A long time-to-searchable also slows the live tuning.** At a measured time near 600 s, a
   tuning world takes up to 75-91 hours (section 2, step 6), and both worlds would not finish by
   27 Dec. The contingency days then go to the tuning, and the freeze moves towards 31 Dec.
@@ -357,11 +363,11 @@ tuning freeze") records them; no arm result informed them.
    allowance. **Recommended: (a)**, with (c) asked in parallel. (b) puts a redesign, its re-tuning and
    its reviews into the week before the code freeze, and 8 live worlds add days of settle waits in
    January. Decide by Tue 15 Dec, since (b) changes the code that step 1 freezes. **Decided
-   13 Dec 2026: (a), with (c) in parallel.** Arm C's reads stay as they are. The protocol's steps 1-6
-   are unchanged and decide at the freeze; at the counted calls they are expected to give step 6
-   (primary test and H2 on FakeMeko over 20 worlds, arm C live on about 3 worlds, seeds 2-4, as a
-   descriptive replication). The owner asks Meko for a larger allowance; one granted before the
-   freeze enters step 3 as the month's budgeted cap.
+   13 Dec 2026: (a), with (c) in parallel.** Arm C's reads stay as they are. The protocol's step 5
+   now fixes the primary test and H2 on FakeMeko over 20 worlds, whatever N_live turns out to be;
+   arm C runs live on about 3 worlds (seeds 2-4) as the descriptive replication of step 6, whose
+   worlds the ledger reserves (step 3). The owner asks Meko for a larger allowance; one granted
+   before the freeze enters step 3 as the month's budgeted cap and enlarges only the replication.
 3. **End date and missing-pair cutoff.** (a) Amend step 8 so the end date in the freeze commit
    (proposed Sun 10 Jan 2027, 23:59 UTC) is the cutoff; (b) keep 31 Jan and report whatever has
    completed by the submission as preliminary. **Recommended: (a).** **Decided 13 Dec 2026: (a).**
@@ -403,7 +409,7 @@ of 13 Dec 2026 ("the owner's decisions before the tuning freeze") adopted the re
 this section gives for each gap that has one, and closed the gaps that the owner's decisions
 settle. A closed gap below describes the protocol as it was before that entry.
 
-- **Closed by that entry:** G1 (decision 3), G2 (decision 2, with no change to the steps), G4, G6
+- **Closed by that entry:** G1 (decision 3), G2 (decision 2), G4, G6
   (decision 7; the code still uses a fixed run id, W5 and F8), G9 (decision 4; the code still
   refuses the fit, A9), G11, G12 (decision 6) and G13 (option (a) of section 3).
 - **Closed earlier:** G5.
@@ -418,8 +424,9 @@ The gaps:
 - **G2, N_live is unreachable at the current design** (step 3). **Closed on 13 Dec 2026 by
   decision 2 (a).** The example uses the research report's estimate of about 100 searches per
   world; FakeMeko counts give 226-272. Not a contradiction, but step 5 cannot happen without a
-  change to arm C or more quota. The owner accepted step 6, with no change to the steps, and asks
-  Meko for more quota in parallel.
+  change to arm C or more quota. The owner chose step 6's backend instead: step 5 now fixes the
+  primary test and H2 on FakeMeko, and the owner asks Meko for more quota in parallel, for the
+  replication.
 - **G3, the time-to-searchable sample for signals is ambiguous and tie-prone** ("Measuring
   time-to-searchable"). **Open.** "The arm's frozen top-k" is 3 or 10 for signals (A3). Many signal
   memories share one text, and how live Meko orders tied hits is not measured (Changes, 13 Dec

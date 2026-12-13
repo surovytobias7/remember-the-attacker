@@ -278,7 +278,7 @@ values in its record.
   S is lowered until the worst case of both tuning worlds, plus their expected own cost from
   development runs, fits the unreserved balance of the month in which the tuning runs are made. S is
   set once, by this check before the first live tuning run, and is never raised or lowered after
-  it. Before every later live tuning run (a rerun or a run after a change), the same check is
+  it. Before every later live tuning run (a repeat, a rerun or a run after a change), the same check is
   repeated with that S for that run's world, on the unreserved balance left at that time in the UTC
   month in which that run is made; a run whose worst case no longer fits makes no polls and only
   takes the waits above, using the measurements made so far.
@@ -474,13 +474,16 @@ backend of every analysis before any reported world runs:
    allocation of 125, and 2,000 searches left after the development reserve), the second repeat
    allocation lowers N_live from 15 to 10.
    **The study's calls are reserved, not just counted.** From the freeze to the end of that month,
-   the quota ledger holds the N_live allocations and the two repeat allocations as a reservation
-   that only the reported runs may draw on. All other traffic (development, optional live arms,
+   the quota ledger holds the allocations of the reported runs' live worlds (the worlds of the
+   descriptive replication, step 6) and the two repeat allocations as a reservation that only the
+   reported runs may draw on. All other traffic (development, optional live arms,
    smoke tests) is capped at the unreserved balance, so it can never leave a later world with less
    than its allocation.
 4. **N_live** is the largest of 20, 15, 10 and 8 for which N_live allocations fit in the available
    budget in every bucket. It is written into the freeze commit with the measured costs and the
-   allocation. The freeze commit also records each model-using arm's model usage per world from its
+   allocation. Since the owner's decision of 13 Dec 2026 (step 5), N_live no longer chooses the
+   backend: it is reported as the number of live worlds that budget and time would have allowed
+   for a live primary test. The freeze commit also records each model-using arm's model usage per world from its
    tuning runs (calls, input and output tokens, and usage-limit pauses) and confirms from it that
    all planned runs of the study, with the repeat allowance, fit the subscription's usage limits
    within the named month. It also estimates each live world's wall-clock time from the tuning runs
@@ -488,25 +491,32 @@ backend of every analysis before any reported world runs:
    pauses and the settle waits the frozen settle time adds), and N_live is lowered until all live
    runs, with arm A's run of each of those worlds and both repeat allocations, finish by an end
    date written into the freeze commit, no later than the end of the named month (planned: Sunday
-   10 Jan 2027, 23:59 UTC); if even 8 do not, step 6 applies. The end date is written into the
-   freeze commit also when step 6 applies, and it is the cutoff for a missing pair on every
-   backend (step 8).
-5. If N_live is set and the settle-time assumption held in tuning, the **primary test runs on live
-   Meko over seeds 2 to N_live + 1**. Arm C runs live on exactly those worlds, in seed order, and
-   arm A's run of each world comes before arm C's. The confirmatory backend and world list are
-   written into the freeze commit and never change after it.
-6. If none of these fits in budget or time, or the settle-time assumption failed in tuning (see
-   "Measuring time-to-searchable"), the **primary test runs on FakeMeko over all twenty worlds** and
-   is reported as a test of the memory design, not of Meko. Arm C then also runs live on as many
-   worlds as the available budget allows at the same allocation and as can finish by the end date,
-   starting at seed 2, as a descriptive replication (with the frozen settle time, or, if the
-   assumption failed, 20 minutes, twice the measurement's limit), with FakeMeko's agreement with
-   live Meko (retrieval hit@3 and decision agreement on the same worlds) next to it. The number of
-   its worlds is lowered, as N_live is in step 4, until all its live runs, with arm A's run of each
-   of those worlds and both repeat allocations, finish by the end date, estimated at the freeze
+   10 Jan 2027, 23:59 UTC); if even 8 do not, N_live is reported as none. The end date is written
+   into the freeze commit in every case, and it is the cutoff for a missing pair on every backend
+   (step 8).
+5. **The confirmatory backend is FakeMeko** (the owner's decision of 13 Dec 2026). Before that
+   decision, the primary test ran on live Meko over seeds 2 to N_live + 1 if N_live was set and the
+   settle-time assumption held in tuning, with arm C live on exactly those worlds, in seed order,
+   each after arm A's run of it. The owner chose step 6's backend before the freeze, whatever N_live
+   turns out to be and whether or not the assumption holds, so the primary test and H2 run on
+   FakeMeko over all twenty worlds. A larger allowance that Meko grants before the freeze enters
+   step 3 as the month's budgeted cap and enlarges only the descriptive replication of step 6; a
+   live primary test would need a further change to this protocol, by the owner, before the
+   freeze. The confirmatory backend and world list are written into the freeze commit and never
+   change after it.
+6. The **primary test runs on FakeMeko over all twenty worlds** (step 5) and is reported as a test
+   of the memory design, not of Meko. Arm C also runs live on as many worlds as the available
+   budget allows at the same allocation and as can finish by the end date, starting at seed 2, as
+   a descriptive replication (with the frozen settle time, or, if the settle-time
+   assumption failed in tuning, see "Measuring time-to-searchable", 20 minutes, twice the
+   measurement's limit), with FakeMeko's agreement with live Meko (retrieval hit@3 and decision
+   agreement on the same worlds) next to it. The number of its worlds is lowered until all its
+   live runs, with arm A's run of each of those worlds and one repeat for each of them (at most
+   two in all, as the repeat allocations allow), finish by the end date, estimated at the freeze
    from the tuning runs with the settle time the replication uses; that number and its seeds are
    written into the freeze commit. The replication does not run past the end date: a world of it
-   without a complete live run of arm C by then is reported as incomplete.
+   without a complete live run of arm C by then is reported as incomplete, and so is a world of it
+   whose pair "Runs and reruns" or step 7 would call missing.
 7. One analysis never mixes backends. A live run that uses up its allocation in a bucket is kept
    as it ran: arm C keeps calling the model as before, but each of its agents' gateways switches
    to degraded mode when it is refused by the exhausted bucket, and then makes no more Meko calls
@@ -673,10 +683,12 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
   repeat a run.
 - **At most one repeat** per arm, backend and world, run immediately after the failed run and
   before anything else of the study. The repeat's result replaces the failed run in every
-  analysis. On live Meko, all repeats together draw on the two extra allocations held back at the
-  freeze, and a repeat gets a full allocation in every bucket or none: if less than one full
-  allocation of the reserve remains in any bucket, the run is not repeated and that pair is
-  missing (see "How many worlds run live", step 8). The calls of a failed run stay counted.
+  analysis. On live Meko, all repeats of reported runs together draw on the two extra allocations
+  held back at the freeze, and a repeat gets a full allocation in every bucket or none: if less
+  than one full allocation of the reserve remains in any bucket, the run is not repeated and that
+  pair is missing (see "How many worlds run live", step 8). A repeat of a live tuning run, made
+  before the freeze, draws on the unreserved balance of the month in which it runs, after the poll
+  budget's check is repeated for it ("Poll budget"). The calls of a failed run stay counted.
 - Before a repeat, the arm's state for that world is reset as for every run (see "What each arm
   sees", State): the repeat uses new datapacks (new ids, probed empty on live Meko), its write
   index is cleared, and it gets a new run id and starts with no cached model answers, so it reuses
@@ -1236,11 +1248,13 @@ direction.
   counts of arm C's shape on the tuning worlds (only memory counters and the number of case updates
   were read; no score, catch or false-positive count). (1) The named month is January 2027, and the
   live tuning runs that poll are made in December 2026 ("Poll budget", step 3). (2) Arm C's memory
-  reads are not cut for cost. At the counted calls no N_live is expected to fit, so the primary test
-  and H2 are expected to run on FakeMeko over all twenty worlds under step 6, with arm C live on
-  about three worlds (seeds 2-4) as a descriptive replication. Steps 1-6 are unchanged and decide at
-  the freeze; the owner asks Meko for a larger allowance in parallel, and an allowance granted
-  before the freeze enters step 3 as that month's budgeted cap. (3) The end date written into the
+  reads are not cut for cost, and the primary test and H2 run on FakeMeko over all twenty worlds,
+  whatever N_live turns out to be (step 5, which no longer chooses a live backend); at the counted
+  calls no N_live would fit anyway. Arm C runs live on about three worlds (seeds 2-4) as the
+  descriptive replication of step 6, whose worlds the ledger now reserves (step 3). The cost and
+  allocation rules of steps 1 and 2 are unchanged. The owner asks Meko for a larger allowance in
+  parallel; an allowance granted before the freeze enters step 3 as that month's budgeted cap and
+  enlarges only the replication. (3) The end date written into the
   freeze commit (planned: Sunday 10 Jan 2027, 23:59 UTC) is the cutoff for a missing pair (step 8),
   instead of the last day of the named month, which fell after the submission deadline (17 Jan
   2027); step 4 writes it also when step 6 applies. (4) Arms D and D-naive get their own τ on
@@ -1256,5 +1270,8 @@ direction.
   read each datapack's memory count, which must be zero, because a search can miss a full datapack
   under Meko's relevance threshold (gap G4); every run on live Meko calls the model one call at a
   time, and step 4's wall-clock estimate assumes it (G11); the descriptive replication of step 6 is
-  also capped by the end date, and does not run past it (G13, option (a)). Gaps G3, G7, G8, G10 and
+  also capped by the end date, and does not run past it (G13, option (a)); its time estimate counts
+  one repeat per world, at most two. Found by the review of this change: the two repeat allocations
+  held at the freeze serve the reported runs only, and a repeat of a live tuning run draws on its
+  own month's unreserved balance after the poll budget's check. Gaps G3, G7, G8, G10 and
   G14 had no recommendation and stay open.
