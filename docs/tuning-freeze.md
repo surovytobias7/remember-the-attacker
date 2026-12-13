@@ -238,8 +238,8 @@ In order:
    ("Runs and reruns"), so it belongs to the same slot as the failed run. **A rerun** follows a
    change to prompts, rules or code (step 1): both worlds run again, after the poll budget is
    checked again on what is left. Both keep every measurement and failure of the run they replace
-   (L10). A repeat of a tuning run, like a rerun, draws on December's unreserved balance after the
-   poll budget's check; the two repeat allocations held at the freeze serve the reported runs only
+   (L10). A repeat of a tuning run, like a rerun, draws on the unreserved balance of the UTC month
+   in which it runs (December 2026 under the planned schedule) after the poll budget's check; the two repeat allocations held at the freeze serve the reported runs only
    ("Runs and reruns").
 7. **Freeze computation (no run).** Settle time, costs, allocation, available budget, N_live (now
    descriptive, decision 2), the replication's worlds, model usage, wall-clock, end date, backend
