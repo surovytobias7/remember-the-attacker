@@ -152,6 +152,41 @@ recommended setup:
    `~/.claude/settings.json`) and removing it afterwards. rta never changes the owner's global
    Claude Code settings; this is the owner's choice.
 
+## Running on a server
+
+Long runs (the fits and `rta eval`) may run on a server instead of the owner's computer, so they do
+not depend on that computer staying on. A server changes where the runs happen, not how the CLI
+logs in, and it needs the setup token even more than a desktop does. No server run has been tried
+yet.
+
+- **The isolated CLI never sees the server's own login.** It runs in `RTA_CLAUDE_HOME` with its own
+  configuration directory and a cut-down environment (see "The isolated configuration"), on a
+  server as anywhere else. Whatever Claude Code login the server has is not used directly.
+- **The copied login stalls there.** Without a token, rta copies only the access token from the
+  server's `~/.claude/.credentials.json`, never the refresh token. Once it has 15 minutes or less
+  left, calls pause (logged as `login`) and rta checks every 60 seconds for a newer login, which
+  only the server's own Claude Code writes when someone uses it (see "The login"). Nobody uses
+  Claude Code on an unattended server, so a long run would pause indefinitely after a few hours. A
+  headless server also has no browser for an ordinary `claude` login.
+- **Use the setup token.** The owner runs `claude setup-token` once on a computer with a browser and
+  puts the token in the server's secrets file as `RTA_CLAUDE_OAUTH_TOKEN`. The secrets file is
+  `~/.secrets/remember-the-attacker.env` unless `RTA_ENV_FILE` names another. It is passed to the CLI
+  as `CLAUDE_CODE_OAUTH_TOKEN`, uses the owner's subscription and does not touch any other login.
+  Never put it in the repository, a log, a chat or a prompt.
+- **No API key.** Every call must show `apiKeySource: none` (see "Checked on every call"), so a run
+  logged in with an API key is refused. API calls are billed per call, which the project avoids.
+- **The rest of the setup moves with it.** On the server: a copy of the pinned CLI binary outside any
+  updater's reach, named in `RTA_CLAUDE_EXECUTABLE` (see "Keeping the CLI fixed during the study";
+  on Linux without `.exe`, then `chmod 755`), and a private `RTA_CLAUDE_HOME`. Before a long run,
+  `uv run rta model check` must confirm the pin and print `login: token`; any other login means the
+  token was not read and the run would fall back to the copied login.
+- **No Meko key or AMP for model runs today.** `rta eval` runs on FakeMeko only, and `rta run
+  --agents model` refuses the PostgreSQL event store, so a server needs neither for them. If a
+  later change adds live Meko to these runs, the server needs `MEKO_API_KEY` in the secrets file.
+  If it adds an AMP event store, the server needs `AMP_ADDRESS` and `AMP_PASSWORD` (with the TLS
+  settings in [`docs/event-store.md`](event-store.md)), and its address must be among those the
+  endpoint accepts, which are listed when it is created (`allowed_cidrs`).
+
 ## Failed calls, usage limits and fallbacks
 
 - **Retries.** A call that fails (timeout after 300 s, a non-zero exit, a CLI or server error, no
