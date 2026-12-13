@@ -129,7 +129,8 @@ and are never evaluation worlds.
 
 `rta eval` with the defaults, `world-v1.1`, worlds 100-119, since behaviour-level recall
 ([`docs/detection.md`](detection.md), "Behaviour-level recall") and FakeMeko's tie order by write
-order ("Tied hits" there; before it, B caught 83 wave-2 campaigns, H3 sum d = 3, p = 0.25). Every
+order ("Tied hits" there; before it, B caught 83 wave-2 campaigns, H3 sum d = 3, p = 0.25, H4 sum
+d = 27, and B's descriptive numbers were 16.4 minutes, 1.90 steps and 4.15 ± 1.09). Every
 arm's τ is 72.
 
 | Arm | Tuning FP | Wave 1 caught early | Wave 2 caught early | Benign FP | Worlds over 5% |

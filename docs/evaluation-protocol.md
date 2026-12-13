@@ -1067,6 +1067,7 @@ direction.
   positives, τ 80; B at 11, one more than before, at τ 75). Nothing was re-tuned. Then, once, the
   development pilot again (`rta recall --seeds development`, `rta poisoning`, `rta eval`, and the
   D/D-naive-against-C comparison): wave 2 A 80, B 84, C 110 of 120; B − A sum d 4, p = 0.125
-  (one more corroboration, on a ring campaign); every other number equals the earlier pilots', and
-  D and D-naive now decide every event exactly as C on all 22 worlds. Nothing was changed because
-  of it. How live Meko orders tied hits has not been measured.
+  (one more corroboration, on a ring campaign), H4 sum d 26 (was 27), and B's descriptive numbers
+  moved slightly; arms A and C, H6 and the C − A comparison equal the earlier pilots', and D and
+  D-naive now decide every event exactly as C on all 22 worlds. Nothing was changed because of
+  it. How live Meko orders tied hits has not been measured.

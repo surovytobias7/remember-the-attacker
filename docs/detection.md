@@ -226,7 +226,9 @@ a memory older than the 7-day corroboration window can never verify, so oldest f
 slots with hits that cannot count as a world goes on. Since the change, D and D-naive decide every
 world event exactly as C on the 2 tuning and the 20 development worlds (scores and actions compared
 event by event). An injected or extracted memory that scores above the genuine hits can still take
-a recall slot; that is what H6 counts, and it still cannot lower a score through its content.
+a recall slot and so withhold a corroboration, but it still cannot lower a score through its
+content. H6 counts something else: decisions that cite a recalled memory holding an injected claim
+([`docs/poisoning.md`](poisoning.md)); an extracted memory that only takes a slot is not counted.
 
 What remains: when more than 10 memories tie, the order still decides which come back. On FakeMeko
 these are the 10 newest. How live Meko orders tied hits has not been measured, so a live run can
@@ -296,9 +298,11 @@ channels. The runs, in order, all on the tuning seeds 0-1 unless stated:
     met it, so the rule picks 4 steps over 3 channels again. Nothing was re-tuned.
 12. Then, once, the development pilot again (`rta recall --seeds development`, `rta poisoning`,
     `rta eval` and the D/D-naive-against-C comparison). Arm B caught one more wave-2 campaign (84
-    instead of 83, by a corroboration, on a ring campaign); every other number
-    equals run 10, and D and D-naive now decide every event exactly as C. Nothing was changed
-    because of it.
+    instead of 83, by a corroboration, on a ring campaign), so H3 became sum d = 4, p = 0.125
+    (was 3, 0.25), H4 sum d = 26 (was 27), and B's descriptive numbers moved slightly
+    ([`docs/evaluation-harness.md`](evaluation-harness.md)). Arms A and C, H6 and the primary
+    C − A comparison are unchanged, and D and D-naive now decide every event exactly as C. Nothing
+    was changed because of it.
 
 The owner accepted keeping the corroboration weight at its prior 2 instead of the sweep rule's
 weight 0 (run 4).

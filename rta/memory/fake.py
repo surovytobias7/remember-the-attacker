@@ -61,7 +61,7 @@ class _Memory:
     conversation_id: str
     vector: Counter[str] = field(repr=False, default_factory=Counter)
     attributed_to: str | None = None  # "user" on a memory extracted from a turn, as on live Meko
-    seq: int = 0  # write order across the whole FakeMeko; breaks search ties, newest first
+    seq: int = 0  # write order (add or update) across the whole FakeMeko; ties go to the newest
 
 
 @dataclass
@@ -173,6 +173,8 @@ class FakeMeko:
         if memory is None:
             raise MekoError("memory_update", '{"error": "memory_not_found"}', "memory_not_found")
         memory.text, memory.vector = args["text"], _vector(args["text"])
+        self._counter += 1  # an update is the memory's newest write, for the tie order
+        memory.seq = self._counter
         return {"message": "Memory updated successfully!"}
 
     def _memory_get_by_id(self, args: dict[str, Any]) -> dict[str, Any]:
