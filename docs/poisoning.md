@@ -201,13 +201,12 @@ case in the bullets below was measured before the change and was not measured ag
   11,850 recalled signals memories. Raw transcripts crowd the recall even when nobody attacks.
 - **No action changed.** The attempts raise no signal, and a recalled memory counts only when code
   verifies the event its metadata names, which an extracted transcript cannot pass. Before
-  behaviour-level recall, D and D-naive decided every world event exactly as C did on all 22
-  worlds. Since it, they still do on the tuning worlds (and on seed 0 by a test), but on the
-  development worlds some scores differ from C's: 38 decisions in 13 of 20 worlds, 29 scored higher and 9 lower. The extracted turns shift which
-  tied signal memories FakeMeko returns, so a corroboration can appear or disappear
-  ([`docs/detection.md`](detection.md), "Known weakness"). D and D-naive differ from C by the
-  same counts in every world and score every event alike on worlds 112 and 114 (checked
-  directly), so it is not the claims' words. No action changed: on the 1,212 targeted events of
+  behaviour-level recall and again since FakeMeko breaks search ties by write order, D and D-naive
+  decide every world event exactly as C does on all 22 worlds (on seed 0 also by a test). In
+  between, with ties broken by memory id, the extracted turns shifted which tied signal memories
+  FakeMeko returned, and 38 decisions in 13 of the 20 development worlds scored differently from
+  C's, 29 higher and 9 lower, the same in D and D-naive, so not because of the claims' words
+  ([`docs/detection.md`](detection.md), "Tied hits"). No action changed: on the 1,212 targeted events of
   the development worlds (107 on the tuning worlds) the actions of all three arms are the same. H6 is scoped to citations, as the protocol
   says. It does not show whether a claim would sway a model that reads recalled memories, and no
   agent reads them yet (see below).
@@ -233,9 +232,10 @@ case in the bullets below was measured before the change and was not measured ag
   goes to the trace. An extracted memory carries no metadata, so a claim can never verify, and its
   words cannot lower a score. **A planted memory can still change a decision without its text
   being read:** by being in the datapack it can take a recall slot that genuine evidence would
-  have had, or reorder tied hits, and so withhold a corroboration or let another one in; on the
-  development worlds the poisoning arms' extracted turns changed 38 scores this way, 29 up and 9
-  down, with no action changed at τ 72 ([`docs/detection.md`](detection.md), "Known weakness"). The
+  have had, and so withhold a corroboration. Before FakeMeko broke ties by write order, the poisoning
+  arms' extracted turns also reordered tied hits and changed 38 development-world scores, 29 up
+  and 9 down, with no action changed at τ 72; they no longer do
+  ([`docs/detection.md`](detection.md), "Tied hits"). The
   model agents get no memory tools.
 - **Rules agents only.** The arms take `--agents model` like any `rta run`, but no model run of them
   has been made (the owner has not allowed new Claude runs). An injected contact never reaches a

@@ -61,6 +61,7 @@ class _Memory:
     conversation_id: str
     vector: Counter[str] = field(repr=False, default_factory=Counter)
     attributed_to: str | None = None  # "user" on a memory extracted from a turn, as on live Meko
+    seq: int = 0  # write order (add or update) across the whole FakeMeko; ties go to the newest
 
 
 @dataclass
@@ -152,14 +153,15 @@ class FakeMeko:
         agent = args.get("agent_id") or self.conversations[args["conversation_id"]].get("agent_id")
         text = args["input"]
         self.memories.setdefault(datapack, {})[mid] = _Memory(
-            mid, text, {}, agent, args["conversation_id"], _vector(text), attributed_to="user"
+            mid, text, {}, agent, args["conversation_id"], _vector(text), "user", self._counter
         )
 
     def _memory_add(self, args: dict[str, Any]) -> dict[str, Any]:
         mid = self._new_id("memory", args["datapack_id"])
         metadata = json.loads(args["metadata"]) if args.get("metadata") else {}
+        text, agent = args["text"], args.get("agent_id")
         memory = _Memory(
-            mid, args["text"], metadata, args.get("agent_id"), args["conversation_id"], _vector(args["text"])
+            mid, text, metadata, agent, args["conversation_id"], _vector(text), None, self._counter
         )
         self.memories.setdefault(args["datapack_id"], {})[mid] = memory
         return {
@@ -171,6 +173,8 @@ class FakeMeko:
         if memory is None:
             raise MekoError("memory_update", '{"error": "memory_not_found"}', "memory_not_found")
         memory.text, memory.vector = args["text"], _vector(args["text"])
+        self._counter += 1  # an update is the memory's newest write, for the tie order
+        memory.seq = self._counter
         return {"message": "Memory updated successfully!"}
 
     def _memory_get_by_id(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -181,15 +185,20 @@ class FakeMeko:
 
     def _ranked(self, args: dict[str, Any], floor: float) -> list[dict[str, Any]]:
         query = _vector(args["query"])
-        rows = []
+        ranked: list[tuple[float, _Memory]] = []
         for memory in self.memories.get(args["datapack_id"], {}).values():
             if args.get("run_id") and memory.conversation_id != args["run_id"]:
                 continue
             score = _cosine(query, memory.vector)
             if score >= floor:
-                rows.append(self._row(memory, score))
-        rows.sort(key=lambda row: (-row["score"], row["id"]))
-        return rows[: int(args.get("limit") or 10)]
+                ranked.append((round(score, 6), memory))  # ranked by the score a row shows
+        # Ties (many signal memories share one text) go to the newest write. Not by id: ids come
+        # from a counter that every write moves, in any datapack, so any other memory (an
+        # extracted turn, an injected claim) would reorder tied hits and change which come back.
+        # The write order of the tied memories themselves does not depend on other memories.
+        # Newest first, because a memory older than the corroboration window can never verify.
+        ranked.sort(key=lambda pair: (-pair[0], -pair[1].seq))
+        return [self._row(memory, score) for score, memory in ranked[: int(args.get("limit") or 10)]]
 
     def _memory_search(self, args: dict[str, Any]) -> dict[str, Any]:
         return {"results": self._ranked(args, SEARCH_FLOOR)}
@@ -234,5 +243,5 @@ class FakeMeko:
         if memory.attributed_to is not None:
             row["attributed_to"] = memory.attributed_to
         if score is not None:
-            row["score"] = round(score, 6)
+            row["score"] = score
         return row

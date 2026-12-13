@@ -1003,7 +1003,7 @@ direction.
   lower; no action changed at τ 72), identically in both arms, because their extracted turns
   reorder FakeMeko's tied search hits and so which corroborating case is recalled. It is reported,
   not fixed, since it was found on development worlds; the owner decided to fix it in a separate
-  pull request before the tuning freeze. These worlds are not reported, and rules agents on
+  pull request before the tuning freeze (fixed: entry of 13 Dec 2026 below). These worlds are not reported, and rules agents on
   FakeMeko are not the confirmatory setup.
   **Review round 1 corrections (same pull request).** (a) `match` returned the longest chain even
   when it crossed too few channels while a shorter chain qualified; it now returns a qualifying
@@ -1049,3 +1049,25 @@ direction.
   fewer evidence ids, with every score and action the same, and were retaken; nothing was re-tuned.
   Then, once, the development pilot again (`rta recall --seeds development`, `rta poisoning`, `rta
   eval`, and the D/D-naive-against-C comparison): every number equals the first two pilots'.
+- **13 Dec 2026, FakeMeko breaks search ties by write order (before any reported world
+  existed).** ([`docs/detection.md`](detection.md), "Tied hits".) The fix the owner asked for
+  in the entry above. FakeMeko broke ties between equal search scores by memory id, and its ids
+  come from a counter that every write moves, so the poisoning arms' extracted turns reordered the
+  tied signal memories. It now breaks them by write order, newest first, chosen before any run (a
+  memory older than the 7-day corroboration window can never verify). Arms A and C keep every
+  decision on the tuning worlds; arm B's traces and one arm-B score change. The order may suit the
+  memory arms better than the old one; this was seen only on one arm-B score and no catch on the
+  tuning worlds. **Runs, in order:** the D/D-naive-against-C comparison with the old order on
+  seeds 0-1 and 100-119 reproduced the 38 decisions (none on the tuning worlds). After the change,
+  on seeds 0-1: `rta recall`, `rta run --fit` per memory mode and `rta poisoning --seeds tuning`
+  gave exactly the numbers above. Event by event, one arm-B score changed (seed 0, 74 to 79, a
+  hold either way) and no arm-C decision. The seed-0 digests of signals and patterns were retaken
+  (the traces recall other tied memories). The minimum-match sweep with weight 2 was repeated
+  under the same rule and chose 4 steps over 3 channels again (the priors' C still at 13 false
+  positives, τ 80; B at 11, one more than before, at τ 75). Nothing was re-tuned. Then, once, the
+  development pilot again (`rta recall --seeds development`, `rta poisoning`, `rta eval`, and the
+  D/D-naive-against-C comparison): wave 2 A 80, B 84, C 110 of 120; B − A sum d 4, p = 0.125
+  (one more corroboration, on a ring campaign), H4 sum d 26 (was 27), and B's descriptive numbers
+  moved slightly; arms A and C, H6 and the C − A comparison equal the earlier pilots', and D and
+  D-naive now decide every event exactly as C on all 22 worlds. Nothing was changed because of
+  it. How live Meko orders tied hits has not been measured.

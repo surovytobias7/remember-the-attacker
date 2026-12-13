@@ -216,6 +216,41 @@ def test_recall_pattern_candidates_reads_the_patterns_datapack_only() -> None:
     assert [hit.metadata["rta_key"] for hit in recall.hits] == ["p"]
 
 
+def test_fake_meko_breaks_ties_by_write_order_whatever_else_is_written() -> None:
+    """Tied hits come back newest first, and writes elsewhere (another datapack, an extracted turn)
+    never reorder them: memory ids would, since every write moves the id counter."""
+
+    async def tied(noise: int) -> list[str]:
+        gw = gateway(FakeMeko())
+        for i in range(6):
+            for _ in range(noise):
+                await gw.write_pattern(f"noise-{i}-{_}", "unrelated pattern text")
+            await gw.write_signal(f"s-{i}", "device channel: login from a new device")
+        recall = await gw.recall_behavior("login from a new device", limit=4)
+        assert len({hit.score for hit in recall.hits}) == 1  # all tied
+        return [hit.metadata["rta_key"] for hit in recall.hits]
+
+    assert run(tied(0)) == ["s-5", "s-4", "s-3", "s-2"]
+    assert run(tied(1)) == run(tied(3)) == run(tied(0))
+
+
+def test_fake_meko_counts_an_update_as_the_newest_write() -> None:
+    fake = FakeMeko()
+
+    async def scenario() -> list[str]:
+        gw = gateway(fake)
+        first = await gw.write_signal("a", "card channel: first text")
+        await gw.write_signal("b", "device channel: login from a new device")
+        pack = {"datapack_id": str(PACKS.signals), "conversation_id": next(iter(fake.conversations))}
+        await fake.call(
+            "memory_update", {**pack, "memory_id": first, "text": "device channel: login from a new device"}
+        )
+        recall = await gw.recall_behavior("login from a new device", limit=1)
+        return [hit.metadata["rta_key"] for hit in recall.hits]
+
+    assert run(scenario()) == ["a"]
+
+
 def test_track_tokens_reaches_meko() -> None:
     fake = FakeMeko()
     run(gateway(fake).track_tokens("decide", 120, 30, model="claude-haiku-5-5", message_id="m1"))

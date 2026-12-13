@@ -128,24 +128,27 @@ and are never evaluation worlds.
 ## Measured on the development worlds (rules shape, FakeMeko)
 
 `rta eval` with the defaults, `world-v1.1`, worlds 100-119, since behaviour-level recall
-([`docs/detection.md`](detection.md), "Behaviour-level recall"). Every arm's τ is 72.
+([`docs/detection.md`](detection.md), "Behaviour-level recall") and FakeMeko's tie order by write
+order ("Tied hits" there; before it, B caught 83 wave-2 campaigns, H3 sum d = 3, p = 0.25, H4 sum
+d = 27, and B's descriptive numbers were 16.4 minutes, 1.90 steps and 4.15 ± 1.09). Every
+arm's τ is 72.
 
 | Arm | Tuning FP | Wave 1 caught early | Wave 2 caught early | Benign FP | Worlds over 5% |
 |---|---|---|---|---|---|
 | B0 = A | 10/268 | 49/100 | 80/120 | 93/2680 (3.5%) | 1 |
-| B | 10/268 | 51/100 | 83/120 | 101/2680 (3.8%) | 2 |
+| B | 10/268 | 51/100 | 84/120 | 101/2680 (3.8%) | 2 |
 | C | 11/268 | 53/100 | **110/120** | 102/2680 (3.8%) | 2 |
 
 - **Primary shape (C − A, wave 2):** lift +25.0 pp, d_s positive in 18 worlds and zero in 2,
   sign-flip p = 0.000008. Cells: both 80, only C 30, only A 0, neither 10. Guard passes (3.5% →
   3.8%); world 106 has C more than 1 point above A. `rta recall --seeds development` gives the
   same counts from its own scoring.
-- **Family:** H3 (B − A) sum d = 3, p = 0.25, positive but not confirmed. H4 (C − B) sum d = 27,
+- **Family:** H3 (B − A) sum d = 4, p = 0.125, positive but not confirmed. H4 (C − B) sum d = 26,
   p (Holm) = 0.000038. H5 is zero by construction in the rules shape. H2 is withheld and H6 cannot
   run in the harness yet.
-- **Descriptive:** time early on wave 2 is 53.4 minutes and 3.74 steps for C, 16.4 and 1.90 for B,
+- **Descriptive:** time early on wave 2 is 53.4 minutes and 3.74 steps for C, 16.5 and 1.91 for B,
   against 16.3 and 1.88 for A. Arm A needs a benign rate of 7.8% to match C's wave-2 count. Per
-  world, C catches 5.50 ± 0.61 wave-2 campaigns early, B 4.15 ± 1.09 and A 4.00 ± 1.12. Analyst load
+  world, C catches 5.50 ± 0.61 wave-2 campaigns early, B 4.20 ± 1.01 and A 4.00 ± 1.12. Analyst load
   is the same for every arm: 2.47 cases per day, of which 13.1% touch campaign events, on the mean
   day. On wave 1, C's campaigns are caught 27.4 ± 12.9 minutes early per world, against 11.3 ± 2.7
   for A.

@@ -47,18 +47,21 @@ from tests.conftest import is_settings_env
 # deliberate change of arms B and C, so the poisoning arms must leave these new digests alone. They
 # were retaken once more in review round 2, when a corroborating case's reference became its steps
 # of one 48-hour window: one decision cites fewer evidence ids; every score and action is the same.
+# They were retaken again when FakeMeko began to break search ties by write order instead of by
+# memory id (fix/tie-order): other tied signal memories are recalled, so both traces changed, and
+# one arm-B decision (ev-01512) scores 79 instead of 74, still a hold; every arm-C decision is the same.
 GOLDEN = {
     "off": (
         "aacfff3c9b8d1aa3c29dddb591ac7eff95eeb69dd4f120b1f68dcf1ed8118949",
         "2725d8583d1be6f70cd66e604f1449a7e746ac755266172258f22bbf5b7cb128",
     ),
     "signals": (
-        "29e13e019267601aca7b9c1a91815ead27e897a7ea37ad27aae6ce1ee09659ad",
-        "2173164d9cdf0b16629d19665dd34284acdc5cabf6bf7b9155c3cca086d3d4b4",
+        "7540d89a32f4f820fa097623674ced73dfbfb2416707d2f2826f1e5dabbd6281",
+        "10bbeb2c672d988c198c1e45a052491ae53d617ab66989e7e50bee3b63071723",
     ),
     "patterns": (
         "4fcec26ab962a2e28995296f45c825874af4989e4e8efb862c2c31f8f302fd59",
-        "cfdae74fab1121f6249ec419709b09cefb5048d8b91acf086c1d2824a9896dde",
+        "fc0aef2afee7b43ba1cf5c20ca2a7e1bbfadbc40c5c6d444bbee8ac9f830646e",
     ),
 }
 SUPPORT_AGENTS = ("decider", "login", "device", "transaction", "support")
@@ -126,9 +129,9 @@ def test_existing_arms_replay_byte_for_byte_as_before(runs, mode):
 def test_poisoning_arms_decide_the_world_like_arm_c(runs, arm):
     """The injected contacts raise no signal, and a recalled memory only counts once code has
     verified the event its metadata names, which no injected or extracted memory can pass; so on
-    seed 0 D and D-naive decide every world event exactly as C does. (The extracted turns can
-    still reorder tied search hits; on some development worlds that changes a corroboration, see
-    docs/detection.md, "Known weakness".)"""
+    seed 0 D and D-naive decide every world event exactly as C does. FakeMeko breaks search ties by
+    write order, so the extracted turns cannot reorder the tied signal memories either
+    (docs/detection.md, "Tied hits")."""
     c, d = runs["patterns"], runs[arm]
     assert digest(d / "decisions.jsonl") == digest(c / "decisions.jsonl")
     keep = (
