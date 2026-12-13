@@ -1,11 +1,11 @@
 """Options shared by the commands that run model agents (``rta run``, ``rta eval``), and building
 their ``ModelClient``. A helper module (its name starts with ``_``), not a command.
 
-Both commands' model runs are tuning runs (``rta run`` runs the tuning worlds only, and ``rta
-eval`` fits every arm on them), and the protocol disables the rules-only fallback in tuning and
-reported runs. So the client is always strict: a call whose retries ran out fails the run, which
-resumes from the cached answers when started again. ``--no-fallback`` is kept so that the commands
-written with it still parse; it changes nothing."""
+Both commands include tuning runs (``rta run`` runs the tuning worlds only, and ``rta eval`` fits
+every arm on them before its development worlds, with the same client), and the protocol disables
+the rules-only fallback in tuning and reported runs. So the client is always strict: a call whose
+retries ran out fails the run, which resumes from the cached answers when started again.
+``--no-fallback`` is kept so that the commands written with it still parse; it changes nothing."""
 
 from __future__ import annotations
 

@@ -1196,7 +1196,7 @@ direction.
   now covers every arm shape (B0/A, B, C, D, D-naive) on both tuning worlds, with rules agents and
   with model agents on a fake CLI. "No rules-only fallback" is now enforced, not an option: `rta
   run` and `rta eval` always build a strict model client (`--no-fallback` is still accepted and
-  changes nothing), a model run of a tuning world, a model fit and `run_eval` with a model arm
-  refuse any other client before a call, and a tuning run's record must show no fallback and is
+  changes nothing), every model replay of a tuning world and `run_eval` with a model arm refuse
+  any other client before a call, a client built when none is given is strict, and a tuning run's record must show no fallback and is
   marked `no_fallback`. No arm result informed these changes; with rules agents τ(D) and
   τ(D-naive) come out at 72, as arm C's, since both decide every world event as C does.

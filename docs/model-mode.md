@@ -20,9 +20,11 @@ uv run rta eval --agents arm                 # every arm with its own agents
 
 `rta run` and `rta eval` take two options for model agents: `--parallel N` (calls at a time,
 default 4) and `--model-cache run|shared|off` (default `run`). Their model runs never fall back to
-the rules (see "Failed calls, usage limits and fallbacks"): every model run of either command is a
-tuning run, and the protocol disables the fallback in tuning and reported runs. `--no-fallback`
-is still accepted, so commands written with it work, but it changes nothing.
+the rules (see "Failed calls, usage limits and fallbacks"): both commands include tuning runs
+(`rta run` runs the tuning worlds only; `rta eval` fits every arm on them before it replays the
+development worlds 100-119), and the protocol disables the fallback in tuning and reported runs.
+`rta eval` keeps its client strict for the development replays too. `--no-fallback` is still
+accepted, so commands written with it work, but it changes nothing.
 
 Code: [`claude_cli.py`](../rta/detect/claude_cli.py) (the isolated CLI),
 [`model_pin.py`](../rta/detect/model_pin.py) and [`model_pin.json`](../rta/detect/model_pin.json)
@@ -226,14 +228,17 @@ yet.
   that moment and marked `interrupted`. The 50th stop of the same call ends its retries, with no further pause (so at most 49
   pauses per call): the call counts as one whose retries ran out (`usage_limit_unresolved`).
 - **No rules-only fallback in tuning and reported runs.** `rta run` runs the tuning worlds only,
-  and `rta eval` fits every arm on them, so both always build a strict client: a call whose
-  retries ran out fails the run (`model run failed (infrastructure failure)`, exit code 3). Since
+  and `rta eval` fits every arm on them (and keeps the same client for its development worlds), so
+  both always build a strict client: a call whose retries ran out fails the run (`model run failed (infrastructure failure)`, exit code 3). Since
   every answered call is cached, starting the same command again resumes the run. The code
-  enforces it below the commands too: a model run of a tuning world, a model fit and an `rta eval`
-  with a model arm refuse a client that could fall back, before any call. After a tuning run, its
+  enforces it below the commands too: every replay of a tuning world with model agents
+  (`replay_world`, so also `run_world`, the fits and the harness) refuses a client that could fall
+  back, before any call, and a client built for want of one is strict; `run_eval` with a model arm
+  refuses one before its first replay. After a tuning run, its
   record must count no fallback (else the run fails), and it is marked `"no_fallback": true`, next
-  to `"fallbacks": 0` and `"strict": true`. A client that is not strict (only tests and the smoke
-  test build one) uses the agent's rules observation, marked `rules-fallback` in the trace, and
+  to `"fallbacks": 0` and `"strict": true`; so are the records `rta eval` writes to `eval.json`
+  (`model_calls`). A client that is not strict (only tests, the smoke test and development-world
+  runs called from code build one) uses the agent's rules observation, marked `rules-fallback` in the trace, and
   counts fallbacks by reason; the harness counts any fallback in an arm as an infrastructure
   failure, as before.
 - **The attempt log.** Every attempt is also written to

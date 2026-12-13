@@ -7,8 +7,9 @@
   same tuning runs that record its model usage.
 - **No rules-only fallback in a tuning run.** A run on a tuning world (``fit_model`` always) needs
   a strict client (``ModelClient(strict=True)``, which fails the run on a call whose retries ran
-  out) and is refused before any call otherwise; after the run its record must show no fallback.
-  The record says so: ``"no_fallback": true`` and ``"fallbacks": 0``.
+  out) and is refused before any call otherwise; after the run its record must show no fallback
+  (``rta.detect.run.require_strict`` and ``checked_record``, which every replay applies). The
+  record says so: ``"no_fallback": true`` and ``"fallbacks": 0``.
 - ``plan_runs`` counts what a model run would ask, with no call: it replays each world once in
   planning mode (every agent records its case input and returns its rules observation) and counts
   the case views, the distinct inputs (one call each, before retries) and those the answer cache
@@ -33,37 +34,16 @@ from typing import Any
 
 from rta.detect import model_pin
 from rta.detect.answer_cache import AnswerCache
-from rta.detect.claude_cli import CliReply, ModelRunFailed
+from rta.detect.claude_cli import CliReply
 from rta.detect.model_client import ModelClient
 from rta.detect.pipeline import DEFAULT_CUTOFF, write_jsonl
 from rta.detect.poisoning import Poisoning
-from rta.detect.run import replay_world, run_id_for
+from rta.detect.run import replay_world, require_strict, run_id_for
 from rta.eval.harness import PRE_FREEZE_WAVES, WorldRun, fit_cutoff
 from rta.world import TUNING_SEEDS, WorldData
 from rta.world.generator import dumps_json
 
 SMOKE_SCOPE = "smoke"
-
-
-def require_strict(client: ModelClient, seed: int) -> None:
-    """Refuse, before any call, a tuning run whose client could fall back to the rules."""
-    if seed in TUNING_SEEDS and not client.strict:
-        raise ValueError(
-            f"tuning world {seed} runs with no rules-only fallback: the model client must be strict"
-        )
-
-
-def checked_record(seed: int, record: dict[str, Any] | None) -> dict[str, Any] | None:
-    """A tuning run's model record, after checking that no call fell back to the rules (a strict
-    client fails the run first, so this only guards it) and marking that it could not."""
-    if record is None or seed not in TUNING_SEEDS:
-        return record
-    if record.get("fallbacks", 0):
-        raise ModelRunFailed(
-            f"tuning world {seed}: {record['fallbacks']} model calls fell back to the rules;"
-            " a tuning run never falls back (an infrastructure failure: run it again)"
-        )
-    return {**record, "no_fallback": True}
 
 
 async def replay_model(
@@ -76,7 +56,7 @@ async def replay_model(
     poisoning: str = "none",
 ) -> tuple[WorldData, Any]:
     """``replay_world`` with model agents, after the client's parallel prefetch. In memory. A
-    tuning world needs a strict client and its record must show no fallback (``checked_record``)."""
+    tuning world needs a strict client and its record must show no fallback (``replay_world``)."""
     require_strict(client, seed)
 
     def replay() -> Any:
@@ -84,10 +64,7 @@ async def replay_model(
                             runner=client, poisoning=poisoning)  # fmt: skip
 
     await client.prefetch(replay)
-    world, result = await replay()
-    if "model" in result.stats:
-        result.stats["model"] = checked_record(seed, result.stats["model"])
-    return world, result
+    return await replay()
 
 
 def shown_score(seed: int, world: WorldData, decisions: list[dict[str, Any]], cutoff: int) -> dict[str, Any]:

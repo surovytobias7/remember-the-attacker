@@ -35,8 +35,8 @@ from rta.detect.claude_cli import (
 )
 from rta.detect.features import Signal
 from rta.detect.model_client import CallLog, ModelClient
-from rta.detect.model_runs import checked_record, fit_model, plan_runs, run_world_model
-from rta.detect.run import replay_world
+from rta.detect.model_runs import fit_model, plan_runs, run_world_model
+from rta.detect.run import checked_record, replay_world, run_world
 from rta.eval import run_eval
 from rta.world import generate
 
@@ -911,7 +911,7 @@ def test_parallel_calls_leave_the_decisions_of_a_sequential_run(tmp_path):
     # Answers here depend on the order calls are made (the fake salts each with its call number),
     # and threads finish in a scrambled order. The prefetched run must still decide exactly as a
     # sequential replay served with the same answers: its state cannot depend on completion order.
-    parallel, _ = client(FakeCli(jitter=True), tmp_path, parallel=8)
+    parallel, _ = client(FakeCli(jitter=True), tmp_path, parallel=8, strict=True)
 
     async def run(made):
         await made.prefetch(lambda: replay_world(0, memory="patterns", agents="model", runner=made))
@@ -923,7 +923,8 @@ def test_parallel_calls_leave_the_decisions_of_a_sequential_run(tmp_path):
     assert record["prefetch"]["misses"] == 0  # no case input depended on an earlier answer
     assert record["prefetch"]["unused"] == 0
     assert record["cli_calls"] == record["prefetch"]["asked"]
-    sequential, _ = client(FakeCli(default=CliReply("transient", detail="must not be called")), tmp_path)
+    sequential, _ = client(FakeCli(default=CliReply("transient", detail="must not be called")), tmp_path,
+                           strict=True)  # fmt: skip
     _, slow = asyncio.run(run(sequential))
     assert sequential.cli.calls == []
     # A resumed run counts every answer it read from disk, once.
@@ -985,6 +986,8 @@ def test_eval_runs_model_arms_through_the_client(tmp_path):
     report = asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=made))
     assert report["agents"] == {"B0": "rules", "A": "model"}
     assert report["arms"]["A"]["model_fallbacks"] == 0
+    # The records that `rta eval` writes to eval.json (`model_calls`) show the strict runs.
+    assert all(r["no_fallback"] and r["fallbacks"] == 0 for r in made.summary()["runs"].values())
     assert set(made.summary()["runs"]) == {
         "seed-0-memory-off-model", "seed-1-memory-off-model", "seed-100-memory-off-model",
     }  # fmt: skip
@@ -1015,14 +1018,36 @@ def test_tuning_runs_never_fall_back_to_the_rules(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="must be strict"):
         asyncio.run(fit_model(tmp_path / "runs", loose, memory="off"))
     assert loose.cli.calls == []
+    # Every entry point that replays a tuning world refuses it too, also with no runner given.
+    with pytest.raises(ValueError, match="must be strict"):
+        asyncio.run(replay_world(0, memory="off", agents="model", runner=loose))
+    with pytest.raises(ValueError, match="must be strict"):
+        asyncio.run(run_world(1, tmp_path / "runs", memory="off", agents="model", runner=loose))
+    assert loose.cli.calls == []
+    built = []
+
+    def from_settings(cls, **kw):
+        built.append(kw)
+        return client(FakeCli(), **kw)[0]
+
+    monkeypatch.setattr("rta.detect.model_client.ModelClient.from_settings", classmethod(from_settings))
+    asyncio.run(replay_world(0, memory="off", agents="model"))
+    assert built == [{"strict": True}]
+    # A development world may fall back (counted only); a planning client (no CLI) is allowed.
+    asyncio.run(replay_world(100, memory="off", agents="model", runner=loose))
+    planner = ModelClient(None, cache_mode="off")
+    asyncio.run(planner.prefetch(lambda: replay_world(0, memory="off", agents="model", runner=planner)))
+    assert planner.take_collected()
     with pytest.raises(ModelRunFailed, match="never falls back"):
-        checked_record(1, {"fallbacks": 2})
-    assert checked_record(0, {"fallbacks": 0}) == {"fallbacks": 0, "no_fallback": True}
+        checked_record(1, {"fallbacks": 2, "no_fallback": False})
+    with pytest.raises(ModelRunFailed, match="never falls back"):
+        checked_record(1, {"fallbacks": 0, "no_fallback": False})
+    assert checked_record(0, {"fallbacks": 0, "no_fallback": True}) == {"fallbacks": 0, "no_fallback": True}
     assert checked_record(100, {"fallbacks": 2}) == {"fallbacks": 2}  # a development world: counted only
     # Both commands build a strict client, with or without --no-fallback.
     from rta.commands import _model
 
-    built = []
+    built.clear()
     monkeypatch.setattr(
         "rta.detect.model_client.ModelClient.from_settings", classmethod(lambda cls, **kw: built.append(kw))
     )
