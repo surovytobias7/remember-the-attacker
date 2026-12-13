@@ -97,8 +97,16 @@ Two lessons from step 2 shaped the design:
 - **Same-time order.** Events are delivered by timestamp, then event id. An analyst-feed item is
   delivered after every event with a timestamp up to and including its `confirmed_at`, so a
   confirmation never informs a decision on an event at the same second.
+- **Memory and the model.** No arm gives the model memory tools. Memory is searched and written by
+  code only, through the gateway. The channel agents of a memory arm receive code-verified recall
+  in their case input: in arm C, the confirmed attack patterns that code verified against the case
+  (a recalled candidate counts only if its pattern id is one the run learned and the case follows
+  the pattern's ordered steps at its tempo). In arms B and C, a recalled signal that code verifies
+  as a corroboration by another account's case changes the score through code only; it is withheld
+  from the agents (the owner's decision of 12 Dec 2026), and unverified signals stay in the trace.
+  Arm A's agents receive no recall.
 - **C against A.** Arms A and C use the same pinned model and CLI settings (next item), the same
-  prefilter, the same channel-agent prompts apart from the memory context and memory tools, the
+  prefilter, the same channel-agent prompts apart from the verified recall in their input, the
   same action policy and the same procedure for the operating point. The procedure is applied to
   each arm separately, so τ(A) and τ(C) can differ (see the null hypothesis). A difference between
   the two arms can then be attributed to shared memory and its governance, including what memory
@@ -116,19 +124,20 @@ Two lessons from step 2 shaped the design:
 - **Isolated CLI configuration.** By default `claude -p` can load the user's and the project's
   CLAUDE.md or AGENTS.md, auto-memory, settings, hooks and MCP servers, which would add text and
   tools outside the frozen prompts. Every model call therefore runs with a dedicated
-  `CLAUDE_CONFIG_DIR` that holds only the login, from a working directory outside the repository
+  `CLAUDE_CONFIG_DIR` that holds only the pinned settings and the login (no login file when the
+  login is a token passed in the environment), from a working directory outside the repository
   with no CLAUDE.md or AGENTS.md in it or above it, and with no hooks. The model gets no built-in
   tools (`--tools ""`: no file, shell or web tools), so it cannot read a world's labels or later
-  events from disk. Its only tools are the arm's frozen memory tools, which only search (every write
-  to memory is made by code, see open-loop replay above), served by one MCP server that calls Meko,
-  or FakeMeko in fake mode, through the gateway, given with `--strict-mcp-config` and an MCP config
-  that holds only that server (an empty config for arms without memory). Automatic updates and
-  auto-memory are switched off. This configuration is pinned in the tuning freeze commit, together
-  with one expected hash per arm and agent of the effective system prompt and settings, computed
+  events from disk. It gets no memory tools either, in any arm ("Memory and the model" above):
+  `--strict-mcp-config` is given with an empty MCP configuration, and the only tool is the
+  structured-output tool the CLI adds for the answer's schema. Automatic updates and auto-memory
+  are switched off. This configuration is pinned in the tuning freeze commit, together with one
+  expected hash per agent (the same in every arm, whose agents differ only in their case input)
+  of the effective system prompt and settings, computed
   with the parts that change per call or per run removed: at least the date, the working directory's
   path and the backend values of a run (its run id, datapack ids and the backend's address); the
   freeze commit names them all. Before every run, the configuration directory is restored to the
-  frozen state (the login and the pinned settings only) and the run gets a new empty working
+  frozen state (the pinned settings and the login only) and the run gets a new empty working
   directory with a neutral name that encodes no arm, world or seed, so nothing the CLI writes can
   carry over between runs, arms or worlds. Every run checks the CLI version and the hash at its
   start and logs both; a mismatch is an infrastructure failure (see [Runs and
@@ -853,6 +862,59 @@ direction.
   agents, D and D-naive decide every event of these 22 worlds exactly as arm C does. These worlds are not reported, rules
   agents and FakeMeko are not the confirmatory setup, and nothing was changed because of these
   numbers.
+- **12 Dec 2026, how model arms run (before any reported world existed).** Model calls now run as
+  "Model calls", "Isolated CLI configuration" (as amended by the entry "model agents get no memory
+  tools" below), "Failed calls and usage limits" and "Usage-limit pauses" require
+  ([`docs/model-mode.md`](model-mode.md)). A committed pin file (`rta/detect/model_pin.json`) holds
+  the full model id, the CLI version (2.1.346), the effort (`medium`, the owner's decision for the
+  study; the first live run used the calling session's), every flag, the isolated configuration's
+  settings and variables, the expected init message of every call, the hashes of the schema and of
+  each agent's system prompt, one configuration hash per agent, and the retry schedule. The system
+  prompts ask for the structured answer only, with no text before or after it (the owner's decision;
+  the first live calls wrote a prose answer first). Every run restores the configuration directory
+  (pinned settings and the login only; "Isolated CLI configuration" said "only the login" in one
+  place and "the login and the pinned settings" in another, and now says the latter in both) and
+  gets a new working directory with a neutral random name, outside the repository with no CLAUDE.md,
+  AGENTS.md or repository above it. The directory that holds both is checked (links included, before
+  anything resolves them) before anything in it is deleted, written or has its permissions changed,
+  is emptied only when rta created it (a marker file), and is private to the current user. It checks
+  the CLI version and the hashes at its start, and refuses to run on any difference. Every call's
+  init message is checked as well (the model, the CLI version, no API key, only the
+  structured-output tool, no MCP server, skill, slash command or installed plugin), and so is any
+  paid overage. The left-out parts are the case input, both directories' paths, the session id, the
+  login and the date. The CLI's four built-in plugins still load in safe mode. They add no tool, and
+  the one that reads AGENTS.md found none. Choices this entry adds to the protocol's text: a failed
+  call and an answer that fails validation are both retried after 10, 60 and 300 seconds. An answer
+  from another model and a refusal are not retried, because they are infrastructure failures, and
+  they take precedence over every other outcome the same call reports (an error, a usage limit, a
+  failed exit; for a refusal also malformed token counts, while an answer with malformed counts has
+  no known answering model and is retried). Values the CLI reports reach the records only as
+  validated numbers or fixed categories, and its init message only as pinned values, counts and a
+  hash. A usage-limit stop keeps the call's validated token counts and answering model, and a pause
+  the run ends during is closed at that time. Answers are validated strictly against the pinned
+  schema. A usage-limit stop waits until the CLI's reported reset plus 60 seconds (15 minutes when
+  none is given), and the 50th stop of one call (after 49 pauses) ends its retries: it counts as a
+  call whose retries ran out. Every attempt, its answering model and every pause's actual start and
+  end are written to an append-only log as they happen (each attempt before it starts and when it
+  ends, also the calls still in flight when a strict run fails), with no case input, identifier or
+  credential. A copied login holds the owner's access token, its expiry and the subscription fields
+  the CLI shows (scopes, subscription type, rate-limit tier), never the refresh token, so the
+  isolated CLI cannot refresh it and never changes the owner's login; calls pause while the access
+  token is within 15 minutes of expiry, until the owner's own Claude Code has refreshed it. Within
+  one run, the same agent with the same case input gets the answer it got first, with no second
+  call: 42-46% of a tuning world's case views repeat an earlier input. Answers are cached per run,
+  keyed by everything that determines them, so a stopped run resumes without repeating answered
+  calls; a failed, refused or invalid answer is never cached or reused, in any cache mode. A repeat
+  after an infrastructure failure reuses them, which this protocol does not yet address. Parallel
+  calls ask a run's inputs before the replay, and the decisions are those of a sequential run with
+  the same answers. `--no-fallback` fails a run on a call whose retries ran out, the setting for
+  tuning and reported runs. A model fit, like the harness's, sets the cutoff from benign scores
+  only, and model runs and fits score and write the shown waves 1 and 2 only. For long runs, the
+  login is a `claude setup-token` token, and the CLI is a copy of the pinned binary that no updater
+  changes (both recommended in the model-mode document). This was verified on a fake CLI and, before
+  the prompt change, with one live smoke run of 20 calls on tuning world 0. The run printed no risk,
+  score, case or campaign, and nothing was changed because of it. No world has been run in model
+  mode since the first run described in the 12 Dec 2026 disclosure above.
 - **12 Dec 2026, demo UI on development worlds (before any reported world existed).** `rta demo`
   ([`docs/ui.md`](ui.md)) replays one development world (default 100) with arm A's and arm C's
   shapes, rules agents on FakeMeko at the cutoff 72, as the pilot ran that world.
@@ -862,6 +924,22 @@ direction.
   wave-1 and wave-2 campaigns and the arms' decisions on them; no wave-3 campaign event or
   outcome was looked at. The demo only displays runs: nothing in the detector was changed
   because of what it shows. The "Development worlds" bullet above was widened to cover it.
+- **12 Dec 2026, model agents get no memory tools (before any reported world existed).** "C against
+  A" and "Isolated CLI configuration" said that a memory arm's model searches memory itself, with
+  frozen search-only memory tools served by one MCP server, and the revisions of 10 and 11 Dec 2026
+  repeated it. The detector was never built that way ([`docs/detection.md`](detection.md)): code
+  searches memory through the gateway, verifies what it recalls against the case and passes the
+  verified patterns to the channel agents in their case input, and the model gets an empty MCP
+  configuration in every arm. The protocol now describes that design ("Memory and the model", and
+  "Isolated CLI configuration", whose configuration hash is therefore one per agent, the same in
+  every arm) instead of the code changing to match the old text. Why: Python stays in control of
+  every memory read, so the model cannot spend Meko quota with searches of its own or decide what is
+  retrieved, and memory reaches the model only after code has verified it, which leaves poisoned
+  memory no path to the model through free-text search results. No reported world exists, and no arm
+  result informed this change; it was raised by an independent review of the model-mode pull
+  request. After behaviour-level recall (the entry below) merged first, "Memory and the model" was
+  aligned with it on 13 Dec 2026: a pattern candidate is verified against the case's ordered steps,
+  and a verified corroboration changes the score through code only and is withheld from the agents.
 - **12 Dec 2026, stress worlds: a descriptive sensitivity analysis (before any reported world
   existed).** The realism research (PR #30) found that the main world may favour memory: every
   attack phone call shows a number, and crews reuse their wave-1 infrastructure with probability

@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any
 
+from rta.commands._model import add_model_arguments
 from rta.world import TUNING_SEEDS
 
 
@@ -44,6 +47,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         default=Path("data/generated/runs"),
         help="output directory (default data/generated/runs, ignored by git)",
     )
+    add_model_arguments(run)
     run.set_defaults(handler=_run)
 
 
@@ -77,6 +81,9 @@ def _run(args: argparse.Namespace) -> int:
     if args.poisoning != "none" and args.store != "memory":
         print("--poisoning runs in process only: the injected contacts are not events of the stored world")
         return 2
+    if args.agents == "model" and args.store != "memory":
+        print("--agents model runs in process only for now: use it with --store memory")
+        return 2
     try:
         return _run_checked(args, settings)
     except StoreError as exc:  # messages are safe to print: they never name the host or a password
@@ -90,6 +97,7 @@ def _run(args: argparse.Namespace) -> int:
 def _run_checked(args: argparse.Namespace, settings: object) -> int:
     import asyncio
 
+    from rta.detect.model_runs import run_world_model
     from rta.detect.run import run_world
 
     if args.fit:
@@ -101,12 +109,20 @@ def _run_checked(args: argparse.Namespace, settings: object) -> int:
             return 2
         return _fit(args, settings)
     seed = 0 if args.seed is None else args.seed
-    result = asyncio.run(
-        run_world(
-            seed, args.out, memory=args.memory, agents=args.agents, cutoff=args.cutoff, settings=settings,
-            poisoning=args.poisoning, store=args.store,
-        )
-    )  # fmt: skip
+    if args.agents == "model":
+        result = _model(args, lambda client: run_world_model(
+            seed, args.out, client, memory=args.memory, cutoff=args.cutoff, settings=settings,
+            poisoning=args.poisoning,
+        ))  # fmt: skip
+        if result is None:
+            return 3
+    else:
+        result = asyncio.run(
+            run_world(
+                seed, args.out, memory=args.memory, agents=args.agents, cutoff=args.cutoff, settings=settings,
+                poisoning=args.poisoning, store=args.store,
+            )
+        )  # fmt: skip
     score = result["score"]
     waves = _waves(score)
     counts = result["stats"]
@@ -131,6 +147,8 @@ def _run_checked(args: argparse.Namespace, settings: object) -> int:
         "turns": "turns_logged",
     }
     print(json.dumps({name: stats[key] for name, key in keys.items()}))
+    if "model" in stats:
+        print(_model_line(stats["model"]))
     if "store" in stats:
         s = stats["store"]
         print(
@@ -151,11 +169,18 @@ def _fit(args: argparse.Namespace, settings: object) -> int:
     """Both tuning worlds, then the protocol's pooled operating point for this arm shape."""
     import asyncio
 
+    from rta.detect.model_runs import fit_model
     from rta.detect.run import fit_world_pair
 
-    fit = asyncio.run(
-        fit_world_pair(args.out, memory=args.memory, agents=args.agents, settings=settings, store=args.store)
-    )
+    if args.agents == "model":
+        fit = _model(args, lambda client: fit_model(args.out, client, memory=args.memory, settings=settings))
+        if fit is None:
+            return 3
+    else:
+        fit = asyncio.run(fit_world_pair(args.out, memory=args.memory, agents=args.agents, settings=settings,
+                                         store=args.store))  # fmt: skip
+    if "file" in fit:
+        print(f"written to {fit['file']} (waves 1 and 2 only; the fit reads benign scores only)")
     rate = fit["benign_fp_customers"] / fit["benign_cohort"] * 100
     print(
         f"memory {args.memory}, agents {args.agents}: fitted cutoff {fit['cutoff']} "
@@ -167,6 +192,34 @@ def _fit(args: argparse.Namespace, settings: object) -> int:
             f"seed {seed}: caught before completion {waves}; {world['benign_fp_customers']} false positives"
         )
     return 0
+
+
+def _model(args: argparse.Namespace, make: Callable[[Any], Awaitable[Any]]) -> Any:
+    """Run ``make(client)`` with the model client the options describe; None if it could not be
+    built or the run failed (an infrastructure failure: the reason is printed)."""
+    import asyncio
+
+    from rta.commands._model import client_from_args
+    from rta.detect.claude_cli import ModelRunFailed
+
+    client = client_from_args(args)
+    if client is None:
+        return None
+    try:
+        return asyncio.run(make(client))
+    except ModelRunFailed as exc:
+        print(f"model run failed (infrastructure failure): {exc}")
+        print("Every attempt is logged under data/generated/model-calls/; answered calls are cached.")
+        return None
+
+
+def _model_line(model: dict) -> str:
+    pauses = model.get("pauses", [])
+    return (
+        f"model: {model.get('views_asked', 0)} case views, {model.get('cli_calls', 0)} CLI calls,"
+        f" {model.get('retries', 0)} retries, {model.get('fallbacks', 0)} fallbacks,"
+        f" {len(pauses)} usage-limit or login pauses, {model.get('calls_per_minute')} calls per minute"
+    )
 
 
 def _waves(score: dict) -> str:

@@ -6,6 +6,8 @@ import argparse
 import json
 from pathlib import Path
 
+from rta.commands._model import add_model_arguments
+
 
 def register(commands: argparse._SubParsersAction) -> None:
     ev = commands.add_parser(
@@ -32,6 +34,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         help="output directory for eval.json and eval.md (default data/generated/eval, ignored by git);"
         " the replays run in memory and write nothing else",
     )
+    add_model_arguments(ev)
     ev.set_defaults(handler=_eval)
 
 
@@ -94,14 +97,31 @@ def _eval(args: argparse.Namespace) -> int:
     if settings.meko_mode is not MekoMode.FAKE:
         print("rta eval uses FakeMeko only for now; set RTA_MEKO_MODE=fake (the default).")
         return 2
-    report = asyncio.run(
-        run_eval(
-            arms=arms,
-            seeds=seeds,
-            agents="rules" if args.agents == "rules" else None,
-            settings=settings,
+    from rta.commands._model import client_from_args
+    from rta.detect.claude_cli import ModelRunFailed
+
+    client = None
+    if args.agents == "arm" and any(arm_by_name(name).agents == "model" for name in arms):
+        client = client_from_args(args)
+        if client is None:
+            return 3
+    try:
+        report = asyncio.run(
+            run_eval(
+                arms=arms,
+                seeds=seeds,
+                agents="rules" if args.agents == "rules" else None,
+                settings=settings,
+                runner=client,
+            )
         )
-    )
+    except ModelRunFailed as exc:
+        print(f"model run failed (infrastructure failure): {exc}")
+        print("Start the same command again: answered calls are kept and not asked again.")
+        print("Every attempt is logged under data/generated/model-calls/.")
+        return 3
+    if client is not None:
+        report["model_calls"] = client.summary()
     text = render(report)
     _publish(
         args.out, {"eval.json": json.dumps(report, indent=2, sort_keys=True) + "\n", "eval.md": text + "\n"}
