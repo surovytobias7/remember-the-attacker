@@ -151,8 +151,9 @@ Two lessons from step 2 shaped the design:
   refusal. The rate-limit retry is one per call, not one per server-error retry. A model call has
   no rate-limit retry: not counting the attempts that a usage-limit stop ends (see "Usage-limit
   pauses"), it is sent at most four times. The gateway today makes only the rate-limit retry
-  (`rta/memory/gateway.py`, once after 60 seconds) and raises every other failure, so a Meko call
-  is now sent at most twice. The three retries after a transport error, a timeout or a server
+  (`rta/memory/gateway.py`, once after 60 seconds) and raises every other failure except a quota
+  refusal (the ledger's or Meko's), which puts the gateway into degraded mode instead (rule 6 of
+  [`docs/meko-gateway.md`](meko-gateway.md)), so a Meko call is now sent at most twice. The three retries after a transport error, a timeout or a server
   error are added to the gateway before the freeze, for the calls that "Memory writes in doubt"
   allows to be retried, and keep the one rate-limit retry per call. The retry schedule is frozen
   in the tuning freeze commit. Every attempt is logged, and every attempted Meko call counts
@@ -256,10 +257,12 @@ Two lessons from step 2 shaped the design:
   **Polls and the named month.** No time-to-searchable poll is made in the month named for the
   reported runs ("How many worlds run live", step 3), so the polls cannot lower N_live. The live
   tuning runs that poll are planned for December 2026, which leaves January 2027 for the reported
-  runs. From 1 Jan 2027 00:00 UTC, a live tuning run makes no polls and only takes the waits above,
-  using the measurements made so far; a measurement still open at that time stops without a result,
-  and its write or turn needs a wait like an unmeasured one. A month in which any poll was made is
-  not named. If no live tuning run was measured before January 2027, no live tuning run could be
+  runs. The quota ledger counts an attempt reserved within ten minutes of a month's end in both
+  months (`MONTH_END_MARGIN` in `rta/memory/ledger.py`), so from 31 Dec 2026 23:50 UTC a live
+  tuning run makes no polls, retries of a poll included, and only takes the waits above, using the
+  measurements made so far; a measurement still open at that time stops without a result, and its
+  write or turn needs a wait like an unmeasured one. A month in which any poll was made or counted
+  is not named. If no live tuning run was measured before January 2027, no live tuning run could be
   measured at all, and the settle-time assumption has failed in tuning ("Measuring
   time-to-searchable").
 - **The settle-time assumption.** Meko states no upper bound on time-to-searchable, so on live Meko
@@ -1146,8 +1149,11 @@ direction.
   S is set once before the first live tuning run and never changed; a later tuning run checks its
   worst case against the unreserved balance of the month in which it runs. (e) No
   time-to-searchable poll is made in the named month: polls are planned for December 2026, a
-  tuning run makes none from 1 Jan 2027 (a measurement still open then stops without a result),
-  and a month with polls is not named, so the polls cannot lower N_live. (f) The freeze commit reports S and the number of measured writes and turns next
+  tuning run makes none, retries included, from 31 Dec 2026 23:50 UTC, because the ledger counts
+  an attempt reserved within ten minutes of a month's end in both months (a measurement still open
+  then stops without a result), and a month in which a poll was made or counted is not named, so
+  the polls cannot lower N_live. The gateway raises every failure other than a quota refusal,
+  which degrades it. (f) The freeze commit reports S and the number of measured writes and turns next
   to the frozen settle time, and both are stated with every live result. The Meko gateway's
   module docstring still said that a degraded arm falls back to its rules; it now says that the
   arm keeps running without memory, as the gateway's rule 6 and step 7 already did.
