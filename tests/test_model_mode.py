@@ -35,7 +35,7 @@ from rta.detect.claude_cli import (
 )
 from rta.detect.features import Signal
 from rta.detect.model_client import CallLog, ModelClient
-from rta.detect.model_runs import fit_model, plan_runs, run_world_model
+from rta.detect.model_runs import checked_record, fit_model, plan_runs, run_world_model
 from rta.detect.run import replay_world
 from rta.eval import run_eval
 from rta.world import generate
@@ -90,11 +90,13 @@ class FakeTime:
 
 
 class FakeCli:
-    """Scripted replies (a list consumed in order, then ``default``), or answers from ``answer_for``."""
+    """Scripted replies (a list consumed in order, then ``default``), or answers from ``answer_for``
+    (salted with the call's number, unless ``by_input``: then the same input gets the same answer)."""
 
     login = "copy"
 
-    def __init__(self, replies=(), *, version=VERSION, default=None, jitter=False) -> None:
+    def __init__(self, replies=(), *, version=VERSION, default=None, jitter=False, by_input=False) -> None:
+        self.by_input = by_input
         self.replies = list(replies)
         self.version_reported = version
         self.default = default
@@ -124,7 +126,8 @@ class FakeCli:
             return reply(prompt) if callable(reply) else reply
         if self.default is not None:
             return self.default
-        return CliReply("ok", answer=answer_for(prompt, salt=str(len(self.calls))), model=MODEL, seconds=1.0)
+        salt = "" if self.by_input else str(len(self.calls))
+        return CliReply("ok", answer=answer_for(prompt, salt=salt), model=MODEL, seconds=1.0)
 
 
 def ok(answer=None):
@@ -933,7 +936,7 @@ def test_parallel_calls_leave_the_decisions_of_a_sequential_run(tmp_path):
 
 
 def test_model_runs_see_no_identifier_or_transcript(tmp_path):
-    made, _ = client(FakeCli(), tmp_path, parallel=4)
+    made, _ = client(FakeCli(), tmp_path, parallel=4, strict=True)
     asyncio.run(run_world_model(0, tmp_path / "runs", made, memory="patterns"))
     prompts = "\n".join(made.cli.calls)
     events = generate(0).events
@@ -949,6 +952,7 @@ def test_model_runs_see_no_identifier_or_transcript(tmp_path):
     summary = json.loads((run_dir / "summary.json").read_text())
     assert summary["stats"]["model"]["pin"]["config_sha256"] == PIN["config_sha256"]
     assert summary["stats"]["model"]["fallbacks"] == 0
+    assert summary["stats"]["model"]["no_fallback"] is True
     # Only the waves shown before the freeze are scored; no copy of the world is written.
     assert sorted(summary["score"]["campaigns_by_wave"]) == ["1", "2"]
     assert not (run_dir / "world").exists()
@@ -972,7 +976,12 @@ def test_the_model_fit_runs_both_tuning_worlds(tmp_path):
 
 
 def test_eval_runs_model_arms_through_the_client(tmp_path):
-    made, _ = client(FakeCli(), tmp_path, parallel=4)
+    loose, _ = client(FakeCli(), tmp_path / "loose", parallel=4)
+    with pytest.raises(ValueError, match="must be strict"):
+        asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=loose))
+    assert loose.cli.calls == []
+    asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents=None, runner=loose))  # no model arm: allowed
+    made, _ = client(FakeCli(), tmp_path, parallel=4, strict=True)
     report = asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=made))
     assert report["agents"] == {"B0": "rules", "A": "model"}
     assert report["arms"]["A"]["model_fallbacks"] == 0
@@ -985,7 +994,7 @@ def test_eval_runs_model_arms_through_the_client(tmp_path):
 
 
 def test_rta_run_fit_with_model_agents(tmp_path, monkeypatch, capsys):
-    made, _ = client(FakeCli(), tmp_path, parallel=4)
+    made, _ = client(FakeCli(), tmp_path, parallel=4, strict=True)
     monkeypatch.setattr("rta.commands._model.client_from_args", lambda args: made)
     assert main(["run", "--fit", "--memory", "off", "--agents", "model", "--out", str(tmp_path / "r")]) == 0
     out = capsys.readouterr().out
@@ -995,6 +1004,84 @@ def test_rta_run_fit_with_model_agents(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("rta.commands._model.client_from_args", lambda args: failing)
     assert main(["run", "--seed", "0", "--memory", "off", "--agents", "model", "--no-fallback"]) == 3
     assert "infrastructure failure" in capsys.readouterr().out
+
+
+def test_tuning_runs_never_fall_back_to_the_rules(tmp_path, monkeypatch):
+    # The protocol's "No rules-only fallback": a tuning run with a client that could fall back is
+    # refused before any call, and a run whose record shows a fallback fails.
+    loose, _ = client(FakeCli(), tmp_path, parallel=4)
+    with pytest.raises(ValueError, match="must be strict"):
+        asyncio.run(run_world_model(0, tmp_path / "runs", loose, memory="off"))
+    with pytest.raises(ValueError, match="must be strict"):
+        asyncio.run(fit_model(tmp_path / "runs", loose, memory="off"))
+    assert loose.cli.calls == []
+    with pytest.raises(ModelRunFailed, match="never falls back"):
+        checked_record(1, {"fallbacks": 2})
+    assert checked_record(0, {"fallbacks": 0}) == {"fallbacks": 0, "no_fallback": True}
+    assert checked_record(100, {"fallbacks": 2}) == {"fallbacks": 2}  # a development world: counted only
+    # Both commands build a strict client, with or without --no-fallback.
+    from rta.commands import _model
+
+    built = []
+    monkeypatch.setattr(
+        "rta.detect.model_client.ModelClient.from_settings", classmethod(lambda cls, **kw: built.append(kw))
+    )
+    for argv in (["run", "--agents", "model"], ["eval", "--agents", "arm", "--no-fallback"]):
+        args = parse(argv)
+        _model.client_from_args(args)
+    assert [kw["strict"] for kw in built] == [True, True]
+
+
+def parse(argv):
+    import argparse
+
+    from rta.commands import eval as eval_command
+    from rta.commands import run as run_command
+
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers()
+    run_command.register(commands)
+    eval_command.register(commands)
+    return parser.parse_args(argv)
+
+
+def test_rta_run_fits_the_poisoning_arms_from_their_tuning_runs(tmp_path, monkeypatch, capsys):
+    made, _ = client(FakeCli(by_input=True), tmp_path, parallel=4, strict=True)
+    fit = asyncio.run(fit_model(tmp_path / "runs", made, memory="patterns", poisoning="naive"))
+    assert Path(fit["file"]).name == "fit-memory-patterns-model-poisoning-naive.json"
+    assert fit["poisoning"] == "naive"
+    assert fit["benign_cohort"] == 268
+    runs = made.summary()["runs"]
+    assert set(fit["model"]) == set(runs) == {
+        "seed-0-memory-patterns-model-poisoning-naive", "seed-1-memory-patterns-model-poisoning-naive",
+    }  # fmt: skip
+    assert all(r["no_fallback"] and r["fallbacks"] == 0 for r in fit["model"].values())
+    # The fit is the arm's tuning runs: a model run of a tuning world afterwards asks nothing new.
+    calls = len(made.cli.calls)
+    asyncio.run(run_world_model(0, tmp_path / "runs", made, memory="patterns", poisoning="naive"))
+    assert len(made.cli.calls) == calls
+    monkeypatch.setattr("rta.commands._model.client_from_args", lambda args: made)
+    argv = ["run", "--fit", "--memory", "patterns", "--poisoning", "governed", "--agents", "model"]
+    assert main([*argv, "--out", str(tmp_path / "r")]) == 0
+    out = capsys.readouterr().out
+    assert "memory patterns, arm D, agents model: fitted cutoff" in out
+    assert (tmp_path / "r" / "fit-memory-patterns-model-poisoning-governed.json").exists()
+    assert "wave 3" not in out
+
+
+def test_rta_model_plan_counts_the_poisoning_arms(capsys):
+    argv = ["model", "plan", "--seeds", "0", "--memory", "off,patterns", "--poisoning", "none,governed,naive"]
+    assert main(argv) == 0
+    out = capsys.readouterr().out
+    for run_id in ("seed-0-memory-off-model", "seed-0-memory-patterns-model",
+                   "seed-0-memory-patterns-model-poisoning-governed",
+                   "seed-0-memory-patterns-model-poisoning-naive"):  # fmt: skip
+        assert f"{run_id}: " in out
+    assert "wave" not in out
+    assert main(["model", "plan", "--seeds", "0", "--poisoning", "bad"]) == 2
+    rows = asyncio.run(plan_runs([0], ["patterns"], poisonings=["governed"]))
+    assert [r["run_id"] for r in rows] == ["seed-0-memory-patterns-model-poisoning-governed"]
+    assert 0 < rows[0]["distinct_inputs"] < rows[0]["views"]
 
 
 def test_rta_model_plan_counts_calls_without_calling(capsys):

@@ -1,5 +1,11 @@
 """Options shared by the commands that run model agents (``rta run``, ``rta eval``), and building
-their ``ModelClient``. A helper module (its name starts with ``_``), not a command."""
+their ``ModelClient``. A helper module (its name starts with ``_``), not a command.
+
+Both commands' model runs are tuning runs (``rta run`` runs the tuning worlds only, and ``rta
+eval`` fits every arm on them), and the protocol disables the rules-only fallback in tuning and
+reported runs. So the client is always strict: a call whose retries ran out fails the run, which
+resumes from the cached answers when started again. ``--no-fallback`` is kept so that the commands
+written with it still parse; it changes nothing."""
 
 from __future__ import annotations
 
@@ -20,8 +26,8 @@ def add_model_arguments(parser: argparse.ArgumentParser) -> None:
     )  # fmt: skip
     group.add_argument(
         "--no-fallback", action="store_true",
-        help="a model call whose retries ran out fails the run instead of falling back to the rules"
-        " (the protocol's setting for tuning and reported runs)",
+        help="always on: a model call whose retries ran out fails the run, never falls back to the"
+        " rules (the protocol's setting for tuning and reported runs); kept for older commands",
     )  # fmt: skip
     group.add_argument(
         "--model-cache", choices=("run", "shared", "off"), default="run",
@@ -43,15 +49,13 @@ def _positive(text: str) -> int:
 
 def client_from_args(args: argparse.Namespace) -> ModelClient | None:
     """The model client the options describe, or None after reporting why it cannot be built
-    (setting names only, never values)."""
+    (setting names only, never values). Always strict: no rules-only fallback (module docstring)."""
     from pydantic import ValidationError
 
     from rta.detect.model_client import ModelClient
 
     try:
-        return ModelClient.from_settings(
-            strict=args.no_fallback, parallel=args.parallel, cache_mode=args.model_cache
-        )
+        return ModelClient.from_settings(strict=True, parallel=args.parallel, cache_mode=args.model_cache)
     except ValidationError as exc:
         names = sorted({str(err["loc"][0]) for err in exc.errors() if err.get("loc")})
         print(f"Invalid model settings: {', '.join(names) or 'see the settings files'}")

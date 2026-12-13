@@ -211,15 +211,19 @@ async def fit_world_pair(
     runner: Runner | None = None,
     budget: float = 0.05,
     store: str = "memory",
+    poisoning: str = "none",
 ) -> dict[str, Any]:
     """Run both tuning worlds and fit the cutoff on their pooled benign cohorts, as the evaluation
     protocol fits τ ("Operating point"). The runs' own actions use the default cutoff; the fit reads
-    their scores, which do not depend on it."""
+    their scores, which do not depend on it. With ``poisoning`` the runs are arm D's or D-naive's,
+    and the fit reads their world events' decisions only: the injected contacts are not customers'
+    events and are kept apart (``replay_world``), so they never enter the benign cohort."""
     runs = []
     for seed in TUNING_SEEDS:
         result = await run_world(
-            seed, out, memory=memory, agents=agents, settings=settings, runner=runner, store=store
-        )
+            seed, out, memory=memory, agents=agents, settings=settings, runner=runner, store=store,
+            poisoning=poisoning,
+        )  # fmt: skip
         lines = (Path(result["directory"]) / "decisions.jsonl").read_text("utf-8").splitlines()
         runs.append((generate(seed), [json.loads(line) for line in lines if line]))
     return pooled_cutoff(runs, budget)

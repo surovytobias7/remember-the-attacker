@@ -103,10 +103,10 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | A6 | τ(B, FakeMeko), model | as A4 | as A5 | `--memory signals` | partly: code done; not run |
 | A7 | τ(C, FakeMeko), model | as A4 | as A5 | `--memory patterns` | partly: code done; not run |
 | A8 | τ(C, live), model | Operating point: "τ(C, live) is fitted on live replays"; step 1 | as A5, plus the live run's ledger and portal counts | none: no live path | missing |
-| A9 | τ(D) and τ(D-naive) | as A4 | τ per backend | `rta run --fit` refuses `--poisoning` | missing; conflicts with the code (gap G9); the tuning runs of A12 could give it with no extra call (decision 4) |
-| A12 | Model usage of D and D-naive on the tuning worlds | Step 4: "records each model-using arm's model usage per world from its tuning runs" | Calls, input and output tokens, pauses per tuning world | `rta run --seed <0,1> --poisoning <governed,naive> --agents model --no-fallback` writes a model record per run; `rta model plan` cannot count the poisoning arms | partly: code done; not run, whatever decision 4 says about τ |
-| A10 | Test that no arm's state depends on τ | One replay serves every cutoff: "a test in the tuning freeze commit checks this for every arm" | Test per arm | `tests/test_detect.py` `test_state_does_not_depend_on_the_cutoff`: rules agents, patterns mode, seed 0 only | partly: arms B0/A, B, D, D-naive and model mode not covered |
-| A11 | No rules-only fallback in tuning and reported runs | No rules-only fallback | Fallback count per run (must be 0) | `--no-fallback` in `rta/commands/_model.py`; harness counts fallbacks | partly: an option, not enforced |
+| A9 | τ(D) and τ(D-naive) | as A4 | τ per backend | `rta run --fit --poisoning <governed,naive> --agents model` fits each from the tuning runs of A12, with no extra call (decision 4 (a), accepted by the owner); `fit-memory-patterns-model-poisoning-<arm>.json` | partly: code done; not run (rules agents: 72 for both) |
+| A12 | Model usage of D and D-naive on the tuning worlds | Step 4: "records each model-using arm's model usage per world from its tuning runs" | Calls, input and output tokens, pauses per tuning world | `rta run --seed <0,1> --poisoning <governed,naive> --agents model` writes a model record per run, and so does the fit of A9, which is the same two runs; `rta model plan --poisoning governed,naive` counts them (640 calls per arm) | partly: code done; not run |
+| A10 | Test that no arm's state depends on τ | One replay serves every cutoff: "a test in the tuning freeze commit checks this for every arm" | Test per arm | `tests/test_detect.py` `test_state_does_not_depend_on_the_cutoff` and `test_model_state_does_not_depend_on_the_cutoff`: every arm shape (B0/A, B, C, D, D-naive), both tuning seeds, rules agents and model agents on a fake CLI | done (in the freeze commit once it is made) |
+| A11 | No rules-only fallback in tuning and reported runs | No rules-only fallback | Fallback count per run (must be 0) | `rta run` and `rta eval` always build a strict client (`rta/commands/_model.py`); a tuning model run, a model fit and `run_eval` with a model arm refuse any other before a call; a tuning run's record must show 0 fallbacks and is marked `no_fallback` | done |
 
 ### Failed calls, failures and repeats
 
@@ -404,9 +404,10 @@ These are listed, not fixed. Each needs a protocol entry before the freeze if th
   with 404, so each reading is the owner's, from the portal. It is also unknown whether the portal's
   "memory searches" (5,000 a month) counts `context_search`, which the ledger caps separately.
 - **G9, τ for D and D-naive** (Operating point: "every arm's τ per backend"). `rta run --fit`
-  refuses `--poisoning` because citations do not depend on τ, but the descriptive actions of H6 need
-  a cutoff (decision 4). Whatever is chosen, step 4 still needs D's and D-naive's usage from their
-  own tuning runs.
+  refused `--poisoning` because citations do not depend on τ, but the descriptive actions of H6 need
+  a cutoff (decision 4). Resolved by decision 4 (a), which the owner accepted: `rta run --fit`
+  now accepts `--poisoning` and fits each arm's τ from the same tuning runs that give step 4 its
+  usage.
 - **G10, the month of FakeMeko runs** (step 4). The freeze confirms that "all planned runs of the
   study ... fit the subscription's usage limits within the named month". The named month governs
   live runs only (step 3); it is not said whether FakeMeko runs must also fall in it.

@@ -27,10 +27,10 @@ from rta.detect.features import Features, Signal, epoch, risk_of_weight
 from rta.detect.feed import read_feed
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import Pipeline, action_for, score_case
-from rta.detect.run import run_world
+from rta.detect.run import replay_world, run_world
 from rta.detect.score import pooled_cutoff
 from rta.memory import FakeMeko, open_gateway
-from rta.world import generate, write_world
+from rta.world import TUNING_SEEDS, generate, write_world
 
 ACCOUNTS = [
     {"account_id": "A1", "home_country": "AT", "registered_phone_hash": "ph-a1", "known_devices": ["fp-a1"]},
@@ -293,12 +293,67 @@ def test_run_world_refuses_live_meko(tmp_path, monkeypatch):
     asyncio.run(run_world(0, tmp_path, memory="off"))  # no memory, no Meko: allowed
 
 
-def test_state_does_not_depend_on_the_cutoff(world_dir):
-    low, _, _ = run_pipeline(world_dir, MemoryMode.PATTERNS, cutoff=20)
-    high, _, _ = run_pipeline(world_dir, MemoryMode.PATTERNS, cutoff=90)
-    assert [d["score"] for d in low.decisions] == [d["score"] for d in high.decisions]
-    strip = [{k: v for k, v in t.items() if k != "action"} for t in low.traces]
-    assert strip == [{k: v for k, v in t.items() if k != "action"} for t in high.traces]
+# Every arm's shape as ``replay_world`` builds it: (memory, poisoning). B0 and A are memory off
+# (they differ in their agents only), B signals, C patterns, D and D-naive patterns with poisoning.
+ARM_SHAPES = {
+    "B0/A": ("off", "none"),
+    "B": ("signals", "none"),
+    "C": ("patterns", "none"),
+    "D": ("patterns", "governed"),
+    "D-naive": ("patterns", "naive"),
+}
+
+
+def _state(result) -> dict:
+    """Everything a replay leaves except the actions, which are the only thing the cutoff maps."""
+    strip = [{k: v for k, v in t.items() if k != "action"} for t in result.traces]
+    stats = {k: v for k, v in result.stats.items() if k not in ("cutoff", "poisoning")}
+    if "poisoning" in result.stats:  # its targeted-action counts read the actions; the rest is state
+        stats["poisoning"] = {k: v for k, v in result.stats["poisoning"].items() if k != "targeted_actions"}
+    if "model" in stats:  # the model record's calls and answers; timings are wall-clock
+        stats["model"] = {k: stats["model"][k] for k in ("views_asked", "fallbacks", "views", "answers")}
+    return {
+        "scores": [(d["event_id"], d["score"]) for d in result.decisions],
+        "injected_scores": [(d["event_id"], d["score"]) for d in result.injected_decisions],
+        "traces": strip,
+        "stats": stats,
+    }
+
+
+@pytest.mark.parametrize("seed", TUNING_SEEDS)
+@pytest.mark.parametrize("arm", ARM_SHAPES)
+def test_state_does_not_depend_on_the_cutoff(arm, seed):
+    # "One replay serves every cutoff": the protocol's test, for every arm on both tuning worlds,
+    # with the rules agents (every arm's development shape, and B0's own).
+    memory, poisoning = ARM_SHAPES[arm]
+    low, high = (
+        asyncio.run(replay_world(seed, memory=memory, poisoning=poisoning, cutoff=cut))[1] for cut in (20, 90)
+    )
+    assert [d["action"] for d in low.decisions] != [d["action"] for d in high.decisions]
+    assert _state(low) == _state(high)
+
+
+@pytest.mark.parametrize("seed", TUNING_SEEDS)
+@pytest.mark.parametrize("arm", ARM_SHAPES)
+def test_model_state_does_not_depend_on_the_cutoff(arm, seed):
+    # The same with model agents (arms A-D's own), through the strict client and its parallel
+    # prefetch as `rta run --agents model` runs them, the CLI replaced by tests/test_model_mode.py's
+    # stand-in, which answers each case input the same way in both runs.
+    from rta.detect.model_runs import replay_model
+    from tests.test_model_mode import FakeCli, client
+
+    memory, poisoning = ARM_SHAPES[arm]
+    results = []
+    for cut in (20, 90):
+        made, _ = client(FakeCli(by_input=True), parallel=4, strict=True)
+        results.append(
+            asyncio.run(replay_model(seed, made, memory=memory, cutoff=cut, poisoning=poisoning))[1]
+        )
+    low, high = results
+    assert low.stats["model"]["no_fallback"]
+    assert low.stats["model"]["fallbacks"] == 0
+    assert [d["action"] for d in low.decisions] != [d["action"] for d in high.decisions]
+    assert _state(low) == _state(high)
 
 
 def test_memory_learns_confirmed_patterns_and_keeps_text_out_of_meko(world_dir):
