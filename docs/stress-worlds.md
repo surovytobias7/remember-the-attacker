@@ -279,8 +279,8 @@ development pilot's in docs/detection.md.
    3 worlds are over the guard's per-world margin.
 
 So the claim "memory helps" survives a lower reuse rate and hidden callers in this world, and
-behaviour recall gives it a part that needs no reused indicator: a third or more of the crews'
-fresh campaigns. The largest part of the lead still comes from the ring's campaigns, whose link to wave
+behaviour recall gives it a part that needs no reused indicator: extra catches of between 32% (19
+of 60, reuse 0 with callers hidden) and 67% (6 of 9, the main world) of the crews' fresh campaigns. The largest part of the lead still comes from the ring's campaigns, whose link to wave
 1 this stress test does not vary: an organised ring that keeps one mule or one phone across its
 victims. The FCA's finding that mule accounts "had been used multiple times" (research note, row
 W5) supports that in kind, with no rate. A world in which the ring also breaks its link with some
