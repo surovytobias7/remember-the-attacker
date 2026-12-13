@@ -65,12 +65,20 @@ evaluator's view and say so. Then five tabs:
    trace: score and action, the guard's verdict, confirmed-pattern matches, the four channel
    agents' observations, the memories used with their verification verdicts and writers, the
    memories written and the evidence ids. A pattern match says how it was found (an exact
-   indicator looked up in process, or a search candidate code verified because the case showed
-   all its signals), the feed item it was learned from, where the case first counted it (a case
-   keeps a verified match on later updates, which carry the evidence ids of that first update)
-   and what it adds to the score (one pattern weight per update: the indicator weight if any
-   match is an indicator match, else the behaviour weight, however many patterns match). Recalled signals are listed for transparency only: they are not passed to the
-   agents and change no score. An event without new signals shows the case update whose standing
+   indicator looked up in process, or a search candidate code verified because the case follows
+   the pattern's ordered steps: its opening step, then its steps in order and at its tempo, at
+   least 4 steps over 3 channels; [`docs/detection.md`](detection.md), "Behaviour-level
+   recall"), the feed item it was learned from, where the case first counted it as a match of
+   that kind (a case keeps a verified match on later updates, which carry the evidence ids of
+   that first update; a behaviour match replaced by a later indicator match of the same pattern
+   is counted from the indicator's update) and what it adds to the score (one pattern weight per
+   update: the indicator weight if any match is an indicator match, else the behaviour weight,
+   however many patterns match). A recalled signal counts only when code verifies it as a
+   corroboration: the event it names belongs to another account's recent case whose steps this
+   case follows. The case's one corroboration adds weight 2 and never allows a block on its own;
+   the verdict column says which signals were verified. Every other recalled signal is listed for
+   transparency only and changes nothing. Recalled signals are not passed to the channel agents.
+   An event without new signals shows the case update whose standing
    score applies; an event outside a case says so.
 2. **Memory on vs off.** Campaigns caught before the harm per wave and arm (waves 1 and 2), the
    genuine customers flagged and stepped up per arm before wave 3, and every wave-1 and wave-2

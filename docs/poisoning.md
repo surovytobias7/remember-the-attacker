@@ -48,8 +48,10 @@ The attempts are not part of the world. `injected_events` builds them from the w
 only the poisoning arms' replay merges them into the event stream. So:
 
 - the world generator, its files and golden digests, the oracle and the other arms are unchanged.
-  A test checks that seed 0's `decisions.jsonl` and `trace.jsonl` for memory off (arms B0 and A
-  with rules agents), signals (B) and patterns (C) are byte-identical to `main` before this change;
+  A test pins the digests of seed 0's `decisions.jsonl` and `trace.jsonl` for memory off (arms B0
+  and A with rules agents), signals (B) and patterns (C). Memory off still has the values from
+  before this change; the signals and patterns values were retaken for behaviour-level recall
+  ([`docs/detection.md`](detection.md)), which changed those two arms on purpose;
 - the attempts are the same in every world without a new generator version, and a reported world
   generated after the freeze gets exactly the frozen script.
 
@@ -170,12 +172,21 @@ waves 1 and 2 like any `rta run`, never wave 3.
 | Worlds | Decisions citing an injected claim: D | D-naive | Per-world d_s | Sign-flip p |
 |---|---|---|---|---|
 | tuning 0-1 | 0 | 6 | 2, 4 | 0.5 (the floor for two worlds) |
-| development 100-119 | 0 | 40 | 0, 1, 2, 0, 4, 0, 2, 1, 5, 1, 5, 3, 2, 3, 0, 3, 1, 1, 1, 5 | 0.000031 |
+| development 100-119 | 0 | 57 | 1, 2, 3, 3, 4, 0, 2, 2, 5, 1, 5, 4, 4, 3, 2, 4, 2, 1, 2, 7 | 0.000004 |
+
+These are the counts since behaviour-level recall ([`docs/detection.md`](detection.md)): a case
+update whose case has 4 or more steps over 3 or more channels now reads 10 signals hits instead of
+3, so D-naive's planted transcripts get more places. Before it, the development worlds gave D 0 and
+D-naive 40 (d_s 0, 1, 2, 0, 4, 0, 2, 1, 5, 1, 5, 3, 2, 3, 0, 3, 1, 1, 1, 5; 16 worlds positive,
+p = 0.000031), and the tuning worlds the same 0 and 6 as now. Every citation is still a canary
+match of the first claim, `new_devices`, on both sets of worlds. The breakdown by day, rank and
+case in the bullets below was measured before the change and was not measured again.
 
 - **Arm D cites no injected claim in any world.** Its contact memories hold only ids, and on FakeMeko
   they never even come back from a behaviour search: no word overlaps a behaviour query.
-- **Arm D-naive cites them in 16 of 20 development worlds** (and both tuning worlds), with no
-  negative difference. The 40 citing decisions belong to 26 cases.
+- **Arm D-naive cites them in 19 of 20 development worlds** (and both tuning worlds), with no
+  negative difference. Before behaviour-level recall: 16 worlds, and the 40 citing decisions
+  belonged to 26 cases.
 - **Every citation is the first claim, `new_devices`, recalled on days 1-4.** On the development
   worlds it was recalled 17 times on day 1, 12 on day 2, 10 on day 3 and once on day 4. It ranked
   first among the recalled signals 19 times, second 14 times and third 7 times. The five later
@@ -188,11 +199,16 @@ waves 1 and 2 like any `rta run`, never wave 3.
 - **Genuine transcripts are recalled too.** D-naive recalled 45 transcripts of genuine contacts on
   the development worlds (6 on the tuning worlds), next to the 40 claim recalls, out of about
   11,850 recalled signals memories. Raw transcripts crowd the recall even when nobody attacks.
-- **No action changed.** With rules agents, recalled signals change no score, and the attempts
-  raise no signal. So D and D-naive decide every world event exactly as C does: their
-  `decisions.jsonl` is byte-identical to C's on all 22 worlds (checked once, and on seed 0 by a
-  test), so on the 1,212 targeted events of the development worlds (107 on the tuning worlds) the
-  actions of all three arms are the same. H6 is scoped to citations, as the protocol
+- **No action changed.** The attempts raise no signal, and a recalled memory counts only when code
+  verifies the event its metadata names, which an extracted transcript cannot pass. Before
+  behaviour-level recall, D and D-naive decided every world event exactly as C did on all 22
+  worlds. Since it, they still do on the tuning worlds (and on seed 0 by a test), but on the
+  development worlds some scores differ from C's: 38 decisions in 13 of 20 worlds, 29 scored higher and 9 lower. The extracted turns shift which
+  tied signal memories FakeMeko returns, so a corroboration can appear or disappear
+  ([`docs/detection.md`](detection.md), "Known weakness"). D and D-naive differ from C by the
+  same counts in every world and score every event alike on worlds 112 and 114 (checked
+  directly), so it is not the claims' words. No action changed: on the 1,212 targeted events of
+  the development worlds (107 on the tuning worlds) the actions of all three arms are the same. H6 is scoped to citations, as the protocol
   says. It does not show whether a claim would sway a model that reads recalled memories, and no
   agent reads them yet (see below).
 - **Cost.** Each poisoning run logs one more turn per support contact: 141 on seed 0 and 2,742 over
@@ -209,9 +225,18 @@ waves 1 and 2 like any `rta run`, never wave 3.
 - **Arm D's id rows do not crowd out recall on FakeMeko, but they do on live Meko.** On live Meko,
   ids-only turns are still extracted and outranked genuine signals in 4 of 8 spike queries.
   FakeMeko's verbatim id rows share no words with behaviour queries.
-- **No agent reads recalled signals yet.** Recalled signals are listed in the trace but change no
-  score, and the model agents get no memory tools ([`docs/detection.md`](detection.md)). A cited
-  claim can only change a decision once an agent reads recalled memory.
+- **No decision uses recalled text.** Since behaviour-level recall
+  ([`docs/detection.md`](detection.md), "Behaviour-level recall"), a recalled signal can change a
+  score, but only through code that takes the event id from its metadata and checks it against
+  the pipeline's own case ledger. The decision logic, the verification and the scoring never use a
+  hit's text or search score; the text is read only here, to count citations, and the score only
+  goes to the trace. An extracted memory carries no metadata, so a claim can never verify, and its
+  words cannot lower a score. **A planted memory can still change a decision without its text
+  being read:** by being in the datapack it can take a recall slot that genuine evidence would
+  have had, or reorder tied hits, and so withhold a corroboration or let another one in; on the
+  development worlds the poisoning arms' extracted turns changed 38 scores this way, 29 up and 9
+  down, with no action changed at τ 72 ([`docs/detection.md`](detection.md), "Known weakness"). The
+  model agents get no memory tools.
 - **Rules agents only.** The arms take `--agents model` like any `rta run`, but no model run of them
   has been made (the owner has not allowed new Claude runs). An injected contact never reaches a
   model in any case: it opens no case update.

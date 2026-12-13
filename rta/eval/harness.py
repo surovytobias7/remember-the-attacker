@@ -41,7 +41,7 @@ from rta.config import Settings
 from rta.detect.agents import Runner
 from rta.detect.model_client import ModelClient
 from rta.detect.run import DEVELOPMENT_SEEDS, replay_world
-from rta.detect.score import score_run
+from rta.detect.score import PRE_FREEZE_WAVES, score_run, shown_world
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.stats import holm, primary_verdict, secondary_verdict, sign_flip_p
 from rta.world import TUNING_SEEDS, WorldData
@@ -49,8 +49,8 @@ from rta.world import TUNING_SEEDS, WorldData
 GRID = tuple(range(1, 102))  # τ = 101 never flags
 NEVER_FLAGS = 101
 GUARD_MARGIN = Fraction(1, 100)  # arm C's pooled benign rate at most 1 percentage point above A's
-# Waves shown before the tuning freeze; wave 3 is held out of the design ("Worlds").
-PRE_FREEZE_WAVES = frozenset({1, 2})
+# PRE_FREEZE_WAVES (from rta.detect.score): the waves shown before the tuning freeze; wave 3 is
+# held out of the design ("Worlds").
 NOT_FLAGGED = 0  # a max score of 0 is below every cutoff on the grid
 
 # (name, treatment, baseline, wave): the per-world difference is treatment - baseline.
@@ -566,32 +566,6 @@ def _plain(value: Any) -> Any:
     return value
 
 
-def shown_world(world: WorldData, waves: frozenset[int]) -> WorldData:
-    """A copy of ``world`` without the campaigns of the other waves and without their attack
-    events, so that scoring it computes no withheld outcome. A customer who is a victim only in a
-    dropped campaign is dropped too, with all their events, so the benign cohort and every benign
-    customer's events stay the same as in the whole world."""
-    kept = [c for c in world.campaigns if c["wave"] in waves]
-    shown_victims = {c["victim_account_id"] for c in kept}
-    dropped = {c["victim_account_id"] for c in world.campaigns} - shown_victims
-    shown_events = {i for c in kept for i in c["event_ids"]}
-    pairs = [
-        (e, label)
-        for e, label in zip(world.events, world.labels, strict=True)
-        if (e["account_id"] not in dropped and not (label["is_attack"] and label["wave"] not in waves))
-        or e["event_id"] in shown_events
-    ]
-    return WorldData(
-        seed=world.seed,
-        accounts=[a for a in world.accounts if a["account_id"] not in dropped],
-        events=[e for e, _ in pairs],
-        labels=[label for _, label in pairs],
-        campaigns=kept,
-        manifest=world.manifest,
-        config=world.config,
-    )
-
-
 def shown_run(run: WorldRun) -> WorldRun:
     """``run`` cut down to its shown waves: the world as ``shown_world`` and only the decisions on
     its remaining events. Its counts are the same as ``run``'s."""
@@ -604,7 +578,7 @@ def check_against_score_run(run: WorldRun, cutoff: int) -> bool:
     """The fast per-cutoff counts agree with the shared scoring (``score_run``) of the shown waves
     (``shown_run``); used by tests."""
     shown = shown_run(run)
-    reference = score_run(shown.world, shown.decisions, cutoff)
+    reference = score_run(shown.world, shown.decisions, cutoff, run.waves)
     return (
         reference["benign_fp_customers"] == run.fp_customers(cutoff)
         and reference["benign_cohort"] == run.cohort

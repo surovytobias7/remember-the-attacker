@@ -763,7 +763,7 @@ def story(demo: Demo, show: Showcase) -> list[StoryStep]:
         )
     at = f"step {show.recall.index} of {len(c.event_ids)}"
     if show.how != "indicator":
-        seen = f"{at} shows every signal of confirmed {show.pattern_id} (a verified behaviour match)"
+        seen = f"{at} follows the ordered steps of confirmed {show.pattern_id} (a verified behaviour match)"
     elif show.matched:
         ids = " and ".join(f"{ENTITY_NAMES[kind]} {value}" for kind, value in show.matched)
         verb = "belongs" if len(show.matched) == 1 else "belong"
@@ -914,12 +914,18 @@ class WhyView:
 
 def _verdict(use: Mapping[str, Any]) -> str:
     if use["pack"] == "signals":
+        if use.get("verified"):
+            return (
+                "verified corroboration: it points to another account's recent case whose steps this "
+                "case follows in order and at its tempo (the case's one corroboration adds weight 2 and "
+                "never allows a block alone)"
+            )
         return "listed only (unverified: no effect on the score)"
     if use.get("pattern_id") is None:
         return "rejected: not a pattern this run learned"
     if use.get("verified"):
-        return "verified: the case shows all its signals"
-    return "rejected: the case lacks some of its signals"
+        return "verified: the case follows the pattern's ordered steps (at least 4 over 3 channels)"
+    return "rejected: the case does not follow the pattern's ordered steps"
 
 
 def why(demo: Demo, arm: str, event_id: str) -> WhyView:
@@ -1004,7 +1010,7 @@ def why(demo: Demo, arm: str, event_id: str) -> WhyView:
             m["how"],
             tuple(m["evidence_ids"]),
             run.pattern_feed.get(m["pattern_id"]),
-            counted := _first_counted(run, trace, m["pattern_id"]),
+            counted := _first_counted(run, trace, m["pattern_id"], m["how"]),
             counted != trace["event_id"],
             m["how"] == strongest,
             kinds[m["how"]] - 1,
@@ -1033,11 +1039,13 @@ def why(demo: Demo, arm: str, event_id: str) -> WhyView:
     )
 
 
-def _first_counted(run: Run, trace: Mapping[str, Any], pattern_id: str) -> str:
-    """The first update of ``trace``'s case that counted ``pattern_id`` (a case keeps its matches)."""
+def _first_counted(run: Run, trace: Mapping[str, Any], pattern_id: str, how: str) -> str:
+    """The first update of ``trace``'s case that counted ``pattern_id`` as a match of kind ``how``
+    (a case keeps its matches; a behaviour match is replaced when an indicator match of the same
+    pattern appears later, so the indicator match is counted from that later update)."""
     for t in run.traces:
         if t["case_id"] == trace["case_id"] and any(
-            m["pattern_id"] == pattern_id for m in t["guard"]["pattern_matches"]
+            m["pattern_id"] == pattern_id and m["how"] == how for m in t["guard"]["pattern_matches"]
         ):
             return str(t["event_id"])
     return str(trace["event_id"])  # pragma: no cover - the trace itself counts it
@@ -1053,8 +1061,9 @@ def match_text(match: PatternMatchView) -> str:
         )
     else:
         how = (
-            "behaviour match: a search candidate that code verified, because the case showed every "
-            "signal of the pattern (at least three)"
+            "behaviour match: a search candidate that code verified, because the case follows the "
+            "pattern's ordered steps (its opening step, then its steps in order and at its tempo, at "
+            "least 4 steps over 3 channels)"
         )
     when = (
         f" Counted at {match.counted_at} and kept by the case since."
