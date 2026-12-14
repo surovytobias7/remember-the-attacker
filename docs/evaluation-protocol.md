@@ -1276,6 +1276,7 @@ direction.
   instead of the last day of the named month, which fell after the submission deadline (17 Jan
   2027); step 4 writes it also when step 6 applies. (4) Arms D and D-naive get their own τ on
   FakeMeko, fitted from their own tuning runs ("Operating point"); the actions H6 reports use it.
+  The code for this fit is described in the entry above.
   (5) The tuning freeze commit is the merge commit of a record-only pull request, tagged
   `tuning-freeze`, whose record code reads; the unlock of the reported worlds and of wave 3 merges
   earlier and is gated on the record (new section "The tuning freeze commit"). (6) Every run uses

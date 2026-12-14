@@ -385,7 +385,8 @@ tuning freeze") records them; no arm result informed them.
    with an answer (not checked with model runs). **Recommended: (a)**, which needs no protocol
    change. Keep (c) as the fallback if step 5 shows the usage does not fit. **Decided 13 Dec 2026:
    (a).** The protocol now names τ(D, FakeMeko) and τ(D-naive, FakeMeko) ("Operating point"), fitted
-   from their own tuning runs; `rta run --fit` must accept `--poisoning` before the code freeze (A9).
+   from their own tuning runs, and `rta run --fit` now accepts `--poisoning` (A9; protocol, Changes,
+   13 Dec 2026, "τ of the poisoning arms").
 5. **What the freeze commit is.** (a) The merge commit on `main` of a record-only PR, tagged
    `tuning-freeze`, holding a committed record that code reads (τ per arm and backend, settle time,
    S, M, probes, costs, allocation, N_live, month, end date, backend and worlds), with the unlock of
@@ -411,8 +412,8 @@ this section gives for each gap that has one, and closed the gaps that the owner
 settle. A closed gap below describes the protocol as it was before that entry.
 
 - **Closed by that entry:** G1 (decision 3), G2 (decision 2), G4, G6
-  (decision 7; the code still uses a fixed run id, W5 and F8), G9 (decision 4; the code still
-  refuses the fit, A9), G11, G12 (decision 6) and G13 (option (a) of section 3).
+  (decision 7; the code still uses a fixed run id, W5 and F8), G9 (decision 4; the code now
+  fits both, A9), G11, G12 (decision 6) and G13 (option (a) of section 3).
 - **Closed earlier:** G5.
 - **Still open, with no recommendation here:** G3, G7, G8, G10 and G14.
 
