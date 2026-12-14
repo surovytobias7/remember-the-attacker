@@ -1007,3 +1007,14 @@ def test_a_wait_never_sleeps_longer_than_itself(tmp_path):
     assert run(waits.before_read()) == ts.FIRST_WAIT
     (wait,) = [line for line in lines(log) if line["event"] == "wait"]
     assert wait["slept"] == wait["seconds"] == ts.FIRST_WAIT
+
+
+def test_a_wait_with_fractional_milliseconds_is_logged_as_is(tmp_path):
+    clock = Clock()
+    log = new_log(tmp_path)
+    log.measured(Measurement("run-1", "write", "w", "signals", "found", 5.0004, 0))
+    waits = Waits(log, "run-1", clock=clock, sleep=clock.sleep)
+    waits.needs_wait(clock())
+    assert run(waits.before_read()) == 10.0008  # not rounded up past the wait itself
+    (wait,) = [line for line in lines(log) if line["event"] == "wait"]
+    assert wait["slept"] == wait["seconds"] == 10.0008

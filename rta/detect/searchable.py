@@ -967,7 +967,7 @@ class Waits:
         remaining = min(length, max(0.0, (self.last + timedelta(seconds=length) - now).total_seconds()))
         if self._logged != self.last or remaining > 0:
             # Logged once per mark, also when the hold used it up (slept 0): its length counts (L11).
-            self.log.wait(self.run, length, round(remaining, 3), now)
+            self.log.wait(self.run, length, remaining, now)
             self._logged = self.last
         if remaining > 0:
             await self.sleep(remaining)
