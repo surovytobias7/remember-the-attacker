@@ -1,0 +1,533 @@
+"""Memory-on arms on live Meko, and the same path as a dry run on FakeMeko (docs/live-runs.md).
+
+Items L1, L2, W5, F4, F8, F9, B3, B6, B11 and G11 of docs/tuning-freeze.md, under the evaluation
+protocol's "What each arm sees" (State), "Live runs call the model one call at a time", "Runs and
+reruns" and "How many worlds run live" (steps 2, 3 and 7). One world goes like this:
+
+1. **Refusals first** (nothing is created or spent): the live-run log says what this run is (the
+   first run of the world, its one repeat, or a declared rerun; ``rta.detect.live_log``); the
+   month's balance must hold the run's full allocation in every bucket (a repeat gets a full
+   allocation or none).
+2. **Reconciliation** (B11): the ledger's and the owner's portal counts, per bucket, before the
+   world; the ledger takes the larger. Both are logged.
+3. **A new run id** and **a new datapack pair** (W5, decision 6 (a)): ``datapack_create``, routed
+   through a set-up gateway on the configured development datapacks, named after the run id, and
+   recorded in the live-run log at once. If they cannot be made, the run is not started and is
+   not repeated.
+4. **The run's gateways**, one per agent, on the new pair, each with the run's allocation as its
+   per-run caps (B3, ``allocation_for``) and the run's traffic pool (B6: ``study`` for a reported
+   world's run, which may draw on the study's reservation; none for tuning and development).
+5. **Probes** (L2): the fixed probe searches must return no hit and each datapack's memory count
+   must be zero; they are metered against the run's allocation. Anything else fails the run.
+6. **The replay**, with the model called one call at a time and no prefetch (G11), and no cached
+   answer (the answer cache is keyed by the new run id; the shared cache is refused).
+7. **The end**: a write in doubt fails the run and its pending keys are logged (F4); a refusal by
+   Meko's account cap before the run used its allocation in that bucket fails it too; every
+   datapack of the run is retired whatever happened (F9). An infrastructure failure is repeated
+   once, at once, with a new run id, new datapacks and no cached answer (F8, decision 7 (a)).
+
+The dry run (``dry_run=True``) takes every step above through the same code against one FakeMeko
+that meters into its own ledger, write index and live-run log in a folder of the caller's: it
+spends no quota and needs no key. Real Meko (``record`` or ``live`` mode) needs ``confirmed=True``
+(``rta run --live-confirm``) and is refused inside a test run.
+
+Not here yet (docs/live-runs.md, "Not yet"): settle waits and the time-to-searchable measurement
+(L3, L4, L7, L10-L13), which a live tuning run needs; so a live run of a tuning world is refused
+until they exist, and only development worlds run live.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from rta.config import MekoMode, Settings
+from rta.detect.live_log import LiveLog, LiveRunRefused, Slot
+from rta.detect.memory import MemoryMode
+from rta.detect.pipeline import DEFAULT_CUTOFF, write_jsonl
+from rta.detect.run import AGENT_NAMES, DEVELOPMENT_SEEDS, RUNNABLE_SEEDS, replay_world, run_id_for
+from rta.memory import (
+    AttemptLog,
+    Datapacks,
+    FakeMeko,
+    MekoError,
+    MemoryGateway,
+    QuotaLedger,
+    WriteIndex,
+    WritesInDoubt,
+    fail_if_in_doubt,
+    open_gateway,
+)
+from rta.memory.factory import FAKE_DATAPACKS, WRITE_INDEX, datapacks_from
+from rta.memory.gateway import in_doubt_of, retired_datapacks
+from rta.memory.ledger import MONTHLY_CAPS, allocation_for
+from rta.memory.metering import MeteringSettings
+from rta.world import TUNING_SEEDS
+from rta.world.generator import dumps_json
+
+# The buckets an arm's run meters, each with a cost (step 1) and an owner's portal reading (B11).
+RUN_BUCKETS = ("turns", "memory_search", "context_search", "memory_add")
+STUDY_POOL = "study"  # the traffic pool of the reported runs (step 3)
+# The fixed probes (L2), frozen in the tuning freeze commit: one search per datapack the arm reads,
+# with the tool and top-k the arm uses there, and the memory count of both datapacks. A fresh
+# datapack must answer every search with no hit and count zero memories.
+PROBE_TOP_K = 10
+PROBE_QUERIES: Mapping[str, str] = {
+    "signals": "account takeover signal: new device, password reset, payee added, large transfer",
+    "patterns": "confirmed attack pattern: shared device, shared payee, ring of accounts",
+}
+
+
+class LiveRunFailed(RuntimeError):
+    """A live run failed (an infrastructure failure when ``repeatable``)."""
+
+    def __init__(self, reason: str, *, repeatable: bool) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.repeatable = repeatable
+
+
+@dataclass(frozen=True)
+class LiveOptions:
+    """What the owner gives a live run."""
+
+    costs: Mapping[str, int]  # per bucket: the cost of step 1 (or the plan's estimate before it)
+    portal: Mapping[str, int] | None  # the owner's portal reading per bucket (None in a dry run)
+    confirmed: bool = False  # --live-confirm
+    dry_run: bool = False
+    rerun: str | None = None  # the reason of a declared rerun
+    dry_dir: Path | None = None  # where a dry run keeps its ledger, write index and log
+
+
+@dataclass
+class _Backend:
+    """Where a run's gateways come from: real Meko through ``open_gateway``, or one FakeMeko
+    metering into a private ledger (the dry run). Everything else is the same code."""
+
+    settings: Settings
+    dry_dir: Path | None
+    fake: FakeMeko | None = None
+    attempts: AttemptLog = field(default_factory=AttemptLog)
+
+    @property
+    def ledger_file(self) -> Path:
+        return self.dry_dir / "ledger.jsonl" if self.dry_dir else self.settings.ledger_file
+
+    def ledger(self, **kwargs: Any) -> QuotaLedger:
+        return QuotaLedger(self.ledger_file, unmetered=load_metering().unmetered(), **kwargs)
+
+    def log(self) -> LiveLog:
+        return LiveLog.beside(self.ledger_file)
+
+    def setup_datapacks(self) -> Datapacks:
+        if self.dry_dir is not None:
+            return FAKE_DATAPACKS
+        packs = datapacks_from(self.settings)
+        if packs is None:  # pragma: no cover - missing_for_mode refuses first
+            raise LiveRunRefused("live runs need the development datapacks to make new ones")
+        return packs
+
+    def open(
+        self,
+        agent_id: str,
+        run_id: str,
+        datapacks: Datapacks,
+        *,
+        run_caps: Mapping[str, int] | None = None,
+        pool: str | None = None,
+    ) -> MemoryGateway:
+        if self.dry_dir is not None:
+            if self.fake is None:
+                self.fake = FakeMeko(spends_quota=True)
+            gateway = MemoryGateway(
+                self.fake, datapacks, agent_id=agent_id, run_id=run_id,
+                ledger=self.ledger(run_caps=dict(run_caps or {}), run_id=run_id, pool=pool),
+                throttle=_NoWait(), writes=WriteIndex(self.dry_dir / WRITE_INDEX), attempt_log=self.attempts,
+            )  # fmt: skip
+            return gateway
+        settings = self.settings.model_copy(
+            update={"datapack_signals": datapacks.signals, "datapack_patterns": datapacks.patterns}
+        )
+        gateway = open_gateway(
+            settings, agent_id=agent_id, run_id=run_id, run_caps=run_caps, pool=pool, metering=load_metering()
+        )
+        gateway.attempt_log = self.attempts  # one attempt log per run, kept with it
+        return gateway
+
+
+class _NoWait:
+    """The dry run's throttle: FakeMeko has no rate limit to keep under."""
+
+    async def acquire(self) -> None:
+        return None
+
+
+def load_metering() -> MeteringSettings:
+    from rta.config import load
+
+    return load(MeteringSettings)
+
+
+def new_run_id(seed: int, memory: str, agents: str, *, clock: Any = None) -> str:
+    """A run id no run had (W5): the arm's id, the UTC start and a random suffix."""
+    now = (clock or (lambda: datetime.now(UTC)))()
+    stamp = now.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return f"{run_id_for(seed, memory, agents)}-{stamp}-{secrets.token_hex(3)}"
+
+
+def world_key(seed: int, memory: str, agents: str) -> str:
+    """The arm, backend and world a run belongs to, for the one-repeat rule."""
+    return f"seed-{seed}/memory-{MemoryMode(memory).value}/{agents}/live"
+
+
+def pool_for(seed: int) -> str | None:
+    """The study's pool for a reported world, none for tuning and development worlds."""
+    return None if seed in RUNNABLE_SEEDS else STUDY_POOL
+
+
+def check_live_allowed(seed: int, memory: str, settings: Settings, options: LiveOptions, runner: Any) -> None:
+    """Every refusal that needs no Meko call and no file (LiveRunRefused, fixed text)."""
+    if MemoryMode(memory) is MemoryMode.OFF:
+        raise LiveRunRefused("--memory off makes no Meko call; it needs no live run")
+    if options.dry_run:
+        if options.dry_dir is None:
+            raise LiveRunRefused("a dry run needs its own folder")
+    else:
+        if settings.meko_mode not in (MekoMode.RECORD, MekoMode.LIVE):
+            raise LiveRunRefused("a live run needs RTA_MEKO_MODE=record or live (or use the dry run)")
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            raise LiveRunRefused("live Meko is never called from the tests; use the dry run")
+        if not options.confirmed:
+            raise LiveRunRefused(
+                "a live run spends Meko quota: confirm it with --live-confirm, or try it with --live-dry-run"
+            )
+        missing = settings.missing_for_mode()
+        if missing:
+            raise LiveRunRefused(f"a live run needs: {', '.join(missing)}")
+        if seed in TUNING_SEEDS:
+            raise LiveRunRefused(
+                "a live tuning run needs the time-to-searchable measurement and settle waits, which do"
+                " not exist yet (docs/live-runs.md); only development worlds run live for now"
+            )
+        missing_portal = [b for b in RUN_BUCKETS if options.portal is None or b not in options.portal]
+        if missing_portal:
+            raise LiveRunRefused(
+                f"enter the portal's counts before the world (--portal BUCKET=N): {', '.join(missing_portal)}"
+            )
+    if seed not in (*TUNING_SEEDS, *DEVELOPMENT_SEEDS):
+        raise LiveRunRefused(
+            "only the tuning seeds 0-1 and the development seeds 100-119 run before the freeze"
+        )
+    missing_costs = [b for b in RUN_BUCKETS if b not in options.costs]
+    if missing_costs:
+        raise LiveRunRefused(
+            f"a live run needs a cost per bucket (--cost BUCKET=N): {', '.join(missing_costs)}"
+        )
+    if runner is not None and not callable(runner):
+        if getattr(runner, "parallel", 1) != 1:
+            raise LiveRunRefused("live runs call the model one call at a time: the client needs parallel 1")
+        if getattr(runner, "cache_mode", "run") == "shared":
+            raise LiveRunRefused(
+                "a live run starts with no cached answers: the shared answer cache is refused"
+            )
+
+
+def _check_balance(backend: _Backend, allocation: Mapping[str, int], pool: str | None) -> dict[str, int]:
+    """The month's balance this run may spend, per bucket; refused unless it holds the run's full
+    allocation in every bucket (a repeat gets a full allocation or none, "Runs and reruns")."""
+    ledger = backend.ledger(pool=pool)
+    available = {}
+    for bucket, calls in allocation.items():
+        cap = ledger.monthly_caps.get(bucket)
+        if cap is None or not calls:
+            continue
+        available[bucket] = cap - ledger.used(bucket) - ledger.held(bucket)
+        if available[bucket] < calls:
+            raise LiveRunRefused(
+                f"the month's balance in {bucket} ({max(0, available[bucket])}) is below the run's"
+                f" allocation ({calls}): the run is not started"
+            )
+    return available
+
+
+def reconcile(backend: _Backend, portal: Mapping[str, int] | None) -> dict[str, dict[str, Any]]:
+    """B11: the ledger's and the portal's counts per bucket before a live world, both logged; the
+    ledger takes the larger. A dry run has no portal: its reading is the ledger's own count."""
+    ledger = backend.ledger()
+    out: dict[str, dict[str, Any]] = {}
+    for bucket in RUN_BUCKETS:
+        reading = None if portal is None else portal.get(bucket)
+        if reading is None:
+            out[bucket] = {"ledger": ledger.used(bucket), "portal": None, "added": 0}
+        else:
+            out[bucket] = dict(ledger.reconcile(bucket, reading))
+    for bucket, reading in (portal or {}).items():
+        if bucket not in RUN_BUCKETS:
+            if bucket not in MONTHLY_CAPS:
+                raise LiveRunRefused(f"not a metered bucket: {bucket}")
+            out[bucket] = dict(ledger.reconcile(bucket, reading))
+    return out
+
+
+async def probe(gateway: MemoryGateway) -> dict[str, Any]:
+    """L2: the fixed probe searches (no hit allowed) and both datapacks' memory counts (zero
+    required), through the run's own gateway, so they count against its allocation. Raises
+    LiveRunFailed (repeatable) when a probe fails; returns what they found otherwise."""
+    results: dict[str, Any] = {}
+    try:
+        signals = await gateway.recall_behavior(PROBE_QUERIES["signals"], limit=PROBE_TOP_K)
+        patterns = await gateway.recall_pattern_candidates(PROBE_QUERIES["patterns"], limit=PROBE_TOP_K)
+        counts = {pack: await gateway.count_memories(pack) for pack in ("signals", "patterns")}
+    except MekoError as exc:
+        raise LiveRunFailed(
+            f"failed probe: Meko error {exc.code or type(exc).__name__}", repeatable=True
+        ) from None
+    results = {
+        "memory_search": {"datapack": "signals", "top_k": PROBE_TOP_K, "hits": len(signals.hits),
+                          "degraded": signals.degraded},
+        "context_search": {"datapack": "patterns", "top_k": PROBE_TOP_K, "hits": len(patterns.hits),
+                           "degraded": patterns.degraded},
+        "memory_count": counts,
+    }  # fmt: skip
+    if signals.degraded or patterns.degraded or None in counts.values():
+        raise LiveRunFailed("failed probe: the gateway degraded", repeatable=True)
+    if signals.hits or patterns.hits:
+        raise LiveRunFailed("failed probe: a search of a new datapack returned a hit", repeatable=True)
+    if any(counts.values()):
+        raise LiveRunFailed("failed probe: a new datapack holds memories", repeatable=True)
+    return results
+
+
+def _account_cap_refusals(gateways: Mapping[str, MemoryGateway], ledger: QuotaLedger,
+                          allocation: Mapping[str, int]) -> list[dict[str, Any]]:  # fmt: skip
+    """Refusals by Meko's own quota (account cap) before the run used its allocation in that
+    bucket: an infrastructure failure, not a quota degradation (step 7)."""
+    found = []
+    for name, gateway in gateways.items():
+        for refusal in gateway.degradations:
+            if not refusal.reason.startswith("meko:") or refusal.bucket is None:
+                continue
+            used = ledger.used_in_run(refusal.bucket)
+            if used < allocation.get(refusal.bucket, 0):
+                found.append({"agent": name, "bucket": refusal.bucket, "used_in_run": used})
+    return found
+
+
+def _degradations(gateways: Mapping[str, MemoryGateway]) -> list[dict[str, Any]]:
+    return [
+        {"agent": name, "reason": d.reason, "tool": d.tool, "bucket": d.bucket, "at": d.at.isoformat()}
+        for name, gateway in gateways.items()
+        for d in gateway.degradations
+    ]
+
+
+async def run_live_world(
+    seed: int,
+    out: Path,
+    options: LiveOptions,
+    *,
+    memory: str = "patterns",
+    agents: Literal["rules", "model"] = "rules",
+    cutoff: int | None = None,
+    settings: Settings | None = None,
+    runner: Any = None,
+) -> dict[str, Any]:
+    """One world on live Meko (or the dry run), with at most one repeat at once after an
+    infrastructure failure. Returns the last run's summary, with ``"runs"`` listing every run of
+    this call (the failed one and its repeat). Raises LiveRunRefused before anything is spent, or
+    LiveRunFailed when the world has no complete run (its runs are logged)."""
+    settings = settings or Settings()
+    check_live_allowed(seed, memory, settings, options, runner)
+    backend = _Backend(settings, options.dry_dir if options.dry_run else None)
+    allocation = allocation_for({b: options.costs[b] for b in RUN_BUCKETS})
+    pool = pool_for(seed)
+    world = world_key(seed, memory, agents)
+    log = backend.log()
+    slot = log.slot(world, rerun=options.rerun)
+    _check_balance(backend, allocation, pool)
+    reconciliation = reconcile(backend, options.portal)
+    runs: list[dict[str, Any]] = []
+    while True:
+        record = await _one_run(seed, out, backend, slot, world, allocation, pool, reconciliation,
+                                memory=memory, agents=agents, cutoff=cutoff, runner=runner)  # fmt: skip
+        runs.append({k: record[k] for k in ("run_id", "status", "reason", "repeat_of", "directory")})
+        if record["status"] == "completed":
+            return {**record, "runs": runs}
+        if not record["repeatable"] or slot.repeat_of is not None:
+            raise LiveRunFailed(f"{record['reason']} (runs: {', '.join(r['run_id'] for r in runs)})",
+                                repeatable=False)  # fmt: skip
+        # The one repeat, at once: the log must agree (it checks under its lock again), and the
+        # month must still hold a full allocation; the reconciliation before the world stands.
+        try:
+            slot = log.slot(world)
+            _check_balance(backend, allocation, pool)
+        except LiveRunRefused as exc:
+            raise LiveRunFailed(f"{record['reason']}; not repeated: {exc}", repeatable=False) from None
+
+
+async def _one_run(
+    seed: int,
+    out: Path,
+    backend: _Backend,
+    slot: Slot,
+    world: str,
+    allocation: Mapping[str, int],
+    pool: str | None,
+    reconciliation: Mapping[str, Any],
+    *,
+    memory: str,
+    agents: Literal["rules", "model"],
+    cutoff: int | None,
+    runner: Any,
+) -> dict[str, Any]:
+    run_id = new_run_id(seed, memory, agents)
+    prefix = f"rta-{run_id}"
+    log = backend.log()
+    backend.attempts = AttemptLog()
+    log.start(run_id, world, slot, extra={"seed": seed, "datapack_prefix": prefix,
+                                          "dry_run": backend.dry_dir is not None})  # fmt: skip
+    directory = out / run_id
+    record: dict[str, Any] = {
+        "run_id": run_id, "seed": seed, "memory": memory, "agents": agents,
+        "backend": "fake-dry-run" if backend.dry_dir is not None else backend.settings.meko_mode.value,
+        "repeat_of": slot.repeat_of, "rerun": slot.rerun, "pool": pool, "allocation": dict(allocation),
+        "reconciliation": dict(reconciliation), "directory": str(directory),
+        "started": datetime.now(UTC).isoformat(timespec="seconds"),
+    }  # fmt: skip
+    gateways: dict[str, MemoryGateway] = {}
+    datapacks: Datapacks | None = None
+    try:
+        datapacks = await _new_datapacks(backend, run_id, prefix, log)
+        record["datapacks"] = {"signals": str(datapacks.signals), "patterns": str(datapacks.patterns)}
+        for name in AGENT_NAMES:
+            gateways[name] = backend.open(f"rta-{name}", run_id, datapacks, run_caps=allocation, pool=pool)
+        record["probes"] = await probe(gateways["decider"])
+        # The model is called one call at a time and nothing is prefetched (G11): replay_world
+        # asks each agent in turn, and check_live_allowed refused a parallel client.
+        world_data, result = await replay_world(
+            seed, memory=memory, agents=agents, cutoff=cutoff, settings=backend.settings, runner=runner,
+            run_id=run_id, gateways=gateways,
+        )  # fmt: skip
+        fail_if_in_doubt(gateways.values())
+        refused = _account_cap_refusals(gateways, backend.ledger(run_id=run_id), allocation)
+        if refused:
+            record["account_cap_refusals"] = refused
+            raise LiveRunFailed("refused by Meko's account cap before the run's allocation was used",
+                                repeatable=True)  # fmt: skip
+    except WritesInDoubt as exc:
+        pending = [asdict(doubt) for doubt in exc.pending]
+        return _failed(record, log, gateways, backend, "a memory write in doubt", True, pending)
+    except LiveRunFailed as exc:
+        return _failed(record, log, gateways, backend, exc.reason, exc.repeatable, [])
+    except LiveRunRefused as exc:  # datapacks that could not be made, or not new: never repeated
+        return _failed(record, log, gateways, backend, str(exc), False, [])
+    except MekoError as exc:  # a call whose retries ran out
+        reason = f"a Meko call failed: {exc.code or type(exc).__name__}"
+        return _failed(record, log, gateways, backend, reason, True, [])
+    except BaseException as exc:
+        from rta.detect.claude_cli import ModelRunFailed
+
+        if isinstance(exc, ModelRunFailed):
+            return _failed(record, log, gateways, backend, f"model run failed: {exc}", True, [])
+        # A crash: logged as failed (repeatable), and raised; the next start is its repeat.
+        _failed(record, log, gateways, backend, f"crash: {type(exc).__name__}", True, [])
+        raise
+    finally:
+        for gateway in gateways.values():
+            await gateway.aclose()
+    record["status"], record["reason"], record["repeatable"] = "completed", None, False
+    record["degradations"] = _degradations(gateways)
+    record["used_in_run"] = _used(backend, run_id)
+    _write_outputs(directory, record, world_data, result, cutoff, backend)
+    log.end(run_id, "completed")
+    return record
+
+
+async def _new_datapacks(backend: _Backend, run_id: str, prefix: str, log: LiveLog) -> Datapacks:
+    """A new pair, made with ``datapack_create`` through a set-up gateway on the development
+    datapacks, and logged at once (so it is retired even if the run dies next)."""
+    setup_packs = backend.setup_datapacks()
+    retired = log.retired()
+    if {str(setup_packs.signals), str(setup_packs.patterns)} & retired:
+        raise LiveRunRefused("the configured development datapacks served a run; they are never used again")
+    # Its own run id: a recording keeps one manifest of datapacks per run id, and the set-up
+    # gateway's datapacks are not the run's.
+    setup = backend.open("rta-setup", f"{run_id}-setup", setup_packs)
+    try:
+        packs = await setup.create_datapacks(prefix)
+    except MekoError as exc:
+        raise LiveRunRefused(f"new datapacks could not be made: {exc.code or type(exc).__name__}") from None
+    finally:
+        await setup.aclose()
+    if packs is None:
+        raise LiveRunRefused("new datapacks could not be made: the set-up gateway degraded")
+    ids = [str(packs.signals), str(packs.patterns)]
+    log.check_new(ids)
+    log.datapacks(run_id, ids)
+    return packs
+
+
+def _used(backend: _Backend, run_id: str) -> dict[str, int]:
+    ledger = backend.ledger(run_id=run_id)
+    return {bucket: ledger.used_in_run(bucket) for bucket in RUN_BUCKETS}
+
+
+def _failed(
+    record: dict[str, Any],
+    log: LiveLog,
+    gateways: Mapping[str, MemoryGateway],
+    backend: _Backend,
+    reason: str,
+    repeatable: bool,
+    pending: list[dict[str, str]],
+) -> dict[str, Any]:
+    """Log a failed run (F4: with its pending writes) and keep its record; its datapacks stay
+    retired, those its writes in doubt touched named as such."""
+    if not pending:  # a failure of any kind may have left writes in doubt (F4): they are logged too
+        pending = [asdict(doubt) for doubt in in_doubt_of(gateways.values())]
+    if pending and "in doubt" not in reason:
+        reason, repeatable = f"{reason}, with a memory write in doubt", True
+    doubt = retired_datapacks(gateways.values())
+    record.update(status="failed", reason=reason, repeatable=repeatable, writes_in_doubt=pending,
+                  retired_by_doubt=sorted(doubt), degradations=_degradations(gateways))  # fmt: skip
+    try:
+        record["used_in_run"] = _used(backend, record["run_id"])
+    except Exception:
+        record["used_in_run"] = None
+    log.end(record["run_id"], "failed", reason=reason, repeatable=repeatable, pending=pending,
+            retired_by_doubt=doubt)  # fmt: skip
+    directory = Path(record["directory"])
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "live.json").write_bytes(dumps_json(record))
+    backend.attempts.write_jsonl(directory / "meko-attempts.jsonl")
+    if pending:
+        (directory / "writes-in-doubt.json").write_bytes(dumps_json(pending))
+    return record
+
+
+def _write_outputs(directory: Path, record: dict[str, Any], world: Any, result: Any, cutoff: int | None,
+                   backend: _Backend) -> None:  # fmt: skip
+    from rta.detect.model_runs import shown_score
+
+    cut = DEFAULT_CUTOFF if cutoff is None else cutoff
+    decisions = json.loads(json.dumps(result.decisions))
+    write_jsonl(directory / "decisions.jsonl", decisions)
+    write_jsonl(directory / "trace.jsonl", result.traces)
+    backend.attempts.write_jsonl(directory / "meko-attempts.jsonl")
+    summary = {
+        "run_id": record["run_id"],
+        "seed": record["seed"],
+        "agents": record["agents"],
+        "stats": result.stats,
+        "score": shown_score(record["seed"], world, decisions, cut),
+    }
+    (directory / "summary.json").write_bytes(dumps_json(summary))
+    (directory / "live.json").write_bytes(dumps_json(record))
+    record["score"] = summary["score"]
+    record["stats"] = result.stats

@@ -12,6 +12,7 @@ process, ``postgres`` in the event store (``rta.detect.store_backend``), with id
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal
@@ -30,6 +31,8 @@ from rta.world.generator import dumps_json
 # The development worlds of the protocol's pilot ("Pilot on development worlds"). Seeds 2-21 are
 # the reported worlds and must not be generated before the tuning freeze, so no run accepts them.
 DEVELOPMENT_SEEDS = tuple(range(100, 120))
+# The agents of a run, each with its own Meko gateway when memory is on.
+AGENT_NAMES = ("decider", "login", "device", "transaction", "support")
 RUNNABLE_SEEDS = (*TUNING_SEEDS, *DEVELOPMENT_SEEDS)
 
 
@@ -77,6 +80,8 @@ async def replay_world(
     runner: Runner | None = None,
     poisoning: str = "none",
     store: str = "memory",
+    run_id: str | None = None,
+    gateways: Mapping[str, MemoryGateway] | None = None,
 ) -> tuple[WorldData, RunResult]:
     """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
     at all; ``store="postgres"`` writes the run to the event store, see below). The detector gets
@@ -98,7 +103,12 @@ async def replay_world(
     With model agents on a tuning world, the client must be strict (``require_strict``, checked
     before any call) and the run's record must show no fallback (``checked_record``): the
     protocol allows no rules-only fallback in tuning runs. This holds for every entry point that
-    replays a world (``run_world``, ``fit_world_pair``, the model runs and the harness)."""
+    replays a world (``run_world``, ``fit_world_pair``, the model runs and the harness).
+
+    ``run_id`` and ``gateways`` are the live path's hook (``rta.detect.live``): a run's own run id
+    and its agents' gateways, already opened on the run's new datapacks (live Meko, or FakeMeko in
+    a dry run). They are closed here, as the run's own are. Without them the run id is
+    ``run_id_for``'s and memory is a new FakeMeko."""
     if seed not in RUNNABLE_SEEDS:
         raise ValueError(
             "only the tuning seeds 0-1 and the development seeds 100-119 may be run before the tuning freeze"
@@ -113,7 +123,7 @@ async def replay_world(
             "the poisoning arms run in process only: their injected contacts are not in the world"
         )
     cutoff = DEFAULT_CUTOFF if cutoff is None else cutoff
-    run_id = run_id_for(seed, memory, agents, poisoning)
+    run_id = run_id or run_id_for(seed, memory, agents, poisoning)
     world = generate(seed)
     accounts = json.loads(json.dumps(world.accounts))
     events = json.loads(json.dumps(world.events))
@@ -123,15 +133,19 @@ async def replay_world(
     if {e["event_id"] for e in injected} & {e["event_id"] for e in events}:
         raise ValueError("an injected contact's id is taken by an event of the world")  # pragma: no cover
 
-    gateways: dict[str, MemoryGateway] = {}
-    if mode is not MemoryMode.OFF:
+    given, gateways = gateways, {}
+    if given is not None:
+        if mode is MemoryMode.OFF or set(given) != set(AGENT_NAMES):
+            raise ValueError("a run's own gateways are one per agent, and only with memory on")
+        gateways = dict(given)
+    elif mode is not MemoryMode.OFF:
         settings = settings or Settings()
         if settings.meko_mode is not MekoMode.FAKE:
             # This slice has no per-run Meko budget yet, so it never spends quota.
             raise ValueError("rta run uses FakeMeko only for now; set RTA_MEKO_MODE=fake (the default)")
         # One store shared by every agent of the run; the poisoning arms' simulated extraction.
         fake = FakeMeko(verbatim_extraction=arm is not Poisoning.NONE)
-        for name in ("decider", "login", "device", "transaction", "support"):
+        for name in AGENT_NAMES:
             gateways[name] = open_gateway(settings, agent_id=f"rta-{name}", run_id=run_id, fake=fake)
     backend = None
     if backend_kind is Store.POSTGRES:

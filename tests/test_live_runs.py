@@ -1,0 +1,330 @@
+"""The live arm path (rta.detect.live), always through its dry run on FakeMeko: no live Meko call,
+no quota, no model (rules agents, or the fake CLI of tests/test_model_mode.py)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import pytest
+
+from rta.config import Settings
+from rta.detect import live
+from rta.detect.live import LiveOptions, LiveRunFailed, run_live_world
+from rta.detect.live_log import LiveLog, LiveRunRefused
+from rta.memory import FakeMeko, QuotaLedger, TransportFailed
+from rta.memory.errors import LedgerCorrupt
+
+COSTS = {"turns": 300, "memory_search": 300, "context_search": 300, "memory_add": 300}
+SEED = 100  # a development world: rta run --live-dry-run takes it, and so does a live run
+
+
+def options(tmp_path: Path, **changes) -> LiveOptions:
+    values = {"costs": COSTS, "portal": None, "dry_run": True, "dry_dir": tmp_path / "dry"}
+    return LiveOptions(**{**values, **changes})
+
+
+def run(tmp_path: Path, **kwargs):
+    opts = kwargs.pop("opts", None) or options(tmp_path)
+    return asyncio.run(run_live_world(SEED, tmp_path / "out", opts, settings=Settings(), **kwargs))
+
+
+def log_lines(tmp_path: Path) -> list[dict]:
+    path = tmp_path / "dry" / "meko-live-runs.jsonl"
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+
+
+def test_a_dry_run_takes_the_whole_live_path(tmp_path):
+    result = run(tmp_path)
+    assert result["status"] == "completed"
+    assert result["repeat_of"] is None
+    assert result["run_id"].startswith(f"seed-{SEED}-memory-patterns-rules-")
+    assert len(result["runs"]) == 1
+    # New datapacks, recorded in the live-run log, and probed empty.
+    packs = set(result["datapacks"].values())
+    assert LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").retired() == packs
+    probes = result["probes"]
+    assert probes["memory_search"]["hits"] == 0
+    assert probes["context_search"]["hits"] == 0
+    assert probes["memory_count"] == {"signals": 0, "patterns": 0}
+    # The allocation is ceil(1.25 x cost), the run's caps; the probes count against it.
+    assert result["allocation"]["memory_search"] == 375
+    used = result["used_in_run"]
+    assert used["memory_search"] == result["stats"]["memory_recalls"] // 2 + 3  # 1 search, 2 counts
+    assert result["reconciliation"]["turns"]["portal"] is None  # a dry run has no portal reading
+    directory = Path(result["directory"])
+    for name in ("decisions.jsonl", "trace.jsonl", "summary.json", "live.json", "meko-attempts.jsonl"):
+        assert (directory / name).is_file()
+    saved = json.loads((directory / "live.json").read_text("utf-8"))
+    assert saved["status"] == "completed"
+    assert saved["datapacks"] == result["datapacks"]
+    assert [line["event"] for line in log_lines(tmp_path)] == ["start", "datapacks", "end"]
+
+
+def test_a_world_with_a_complete_run_needs_a_declared_rerun(tmp_path):
+    first = run(tmp_path)
+    with pytest.raises(LiveRunRefused, match="complete live run"):
+        run(tmp_path)
+    again = run(tmp_path, opts=options(tmp_path, rerun="changed the prefilter"))
+    assert again["run_id"] != first["run_id"]
+    assert not set(again["datapacks"].values()) & set(first["datapacks"].values())
+    with pytest.raises(LiveRunRefused, match="needs its reason"):
+        run(tmp_path, opts=options(tmp_path, rerun="  "))
+
+
+def _fail_first(monkeypatch, tool: str, error: Exception | None = None, reply=None):
+    """FakeMeko answers the first call of ``tool`` with ``error`` (or ``reply``), then as usual."""
+    original = getattr(FakeMeko, f"_{tool}")
+    seen = {"n": 0}
+
+    def patched(self, args):
+        seen["n"] += 1
+        if seen["n"] == 1:
+            if error is not None:
+                raise error
+            return reply(args)
+        return original(self, args)
+
+    monkeypatch.setattr(FakeMeko, f"_{tool}", patched)
+    return seen
+
+
+def test_a_write_in_doubt_fails_the_run_logs_its_keys_and_is_repeated_once(tmp_path, monkeypatch):
+    _fail_first(monkeypatch, "memory_add", TransportFailed("memory_add", "connection lost"))
+    result = run(tmp_path)
+    failed, repeat = result["runs"]
+    assert failed["status"] == "failed"
+    assert "write in doubt" in failed["reason"]
+    assert repeat["status"] == "completed"
+    assert repeat["repeat_of"] == failed["run_id"]
+    assert repeat["run_id"] != failed["run_id"]
+    record = json.loads((Path(failed["directory"]) / "live.json").read_text("utf-8"))
+    assert record["writes_in_doubt"]
+    assert record["writes_in_doubt"][0]["kind"] == "write"
+    assert record["retired_by_doubt"]
+    assert (Path(failed["directory"]) / "writes-in-doubt.json").is_file()
+    # The repeat used new datapacks; both pairs are retired.
+    assert not set(result["datapacks"].values()) & set(record["datapacks"].values())
+    ends = [line for line in log_lines(tmp_path) if line["event"] == "end"]
+    assert ends[0]["pending"] == record["writes_in_doubt"]
+    assert ends[0]["status"] == "failed"
+    # The world now has its complete run.
+    with pytest.raises(LiveRunRefused):
+        run(tmp_path)
+
+
+def test_a_failed_probe_is_an_infrastructure_failure(tmp_path, monkeypatch):
+    _fail_first(monkeypatch, "datapack_describe", reply=lambda args: {"datapack_id": args["datapack_id"],
+                                                                      "memory_count": 3})  # fmt: skip
+    result = run(tmp_path)
+    failed, repeat = result["runs"]
+    assert failed["reason"] == "failed probe: a new datapack holds memories"
+    assert repeat["status"] == "completed"
+
+
+def test_a_second_failure_leaves_the_pair_missing(tmp_path, monkeypatch):
+    original = FakeMeko._datapack_describe
+    monkeypatch.setattr(
+        FakeMeko, "_datapack_describe", lambda self, args: {**original(self, args), "memory_count": 1}
+    )
+    with pytest.raises(LiveRunFailed, match="holds memories"):
+        run(tmp_path)
+    runs = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
+    assert [r.status for r in runs] == ["failed", "failed"]
+    assert runs[1].repeat_of == runs[0].run_id
+    monkeypatch.setattr(FakeMeko, "_datapack_describe", original)
+    with pytest.raises(LiveRunRefused, match="one repeat"):
+        run(tmp_path)
+
+
+def test_a_refusal_by_meko_s_account_cap_is_a_failure_not_a_degradation(tmp_path, monkeypatch):
+    # Meko refuses memory searches long before the run's allocation is used.
+    monkeypatch.setattr(live, "FakeMeko", lambda **kw: FakeMeko(quota={"memory_search": 4}, **kw))
+    with pytest.raises(LiveRunFailed):
+        run(tmp_path)
+    first, repeat = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
+    assert first.reason == "refused by Meko's account cap before the run's allocation was used"
+    record = json.loads((tmp_path / "out" / first.run_id / "live.json").read_text("utf-8"))
+    assert record["account_cap_refusals"][0]["bucket"] == "memory_search"
+    # Meko's refusal marks the bucket used up in the ledger, so the repeat's probe degrades too.
+    assert repeat.repeat_of == first.run_id
+    assert repeat.reason == "failed probe: the gateway degraded"
+
+
+def test_a_crash_is_logged_and_its_next_start_is_the_repeat(tmp_path, monkeypatch):
+    _fail_first(monkeypatch, "conversation_add_message", RuntimeError("bug"))
+    with pytest.raises(RuntimeError, match="bug"):
+        run(tmp_path)
+    result = run(tmp_path)
+    runs = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
+    assert runs[0].status == "failed"
+    assert runs[0].reason.startswith("crash: RuntimeError")
+    assert result["repeat_of"] == runs[0].run_id
+
+
+def test_a_run_that_never_ended_counts_as_failed(tmp_path):
+    log = LiveLog(tmp_path / "log.jsonl")
+    world = "seed-100/memory-patterns/rules/live"
+    log.start("run-1", world, log.slot(world))
+    log.datapacks("run-1", ["pack-a", "pack-b"])
+    slot = log.slot(world)
+    assert slot.repeat_of == "run-1"
+    log.start("run-2", world, slot)
+    first = log.runs()[0]
+    assert first.status == "failed"
+    assert first.reason.startswith("crash")
+    with pytest.raises(LiveRunRefused, match="never used again"):
+        log.check_new(["pack-b"])
+    with pytest.raises(LiveRunRefused, match="new one"):
+        log.start("run-2", "other", log.slot("other"))
+
+
+def test_a_repeat_comes_before_any_other_run(tmp_path):
+    log = LiveLog(tmp_path / "log.jsonl")
+    log.start("a-1", "a", log.slot("a"))
+    log.end("a-1", "failed", reason="x", repeatable=True)
+    log.start("b-1", "b", log.slot("b"))
+    with pytest.raises(LiveRunRefused, match="immediately after"):
+        log.slot("a")
+
+
+def test_an_unreadable_live_run_log_refuses_everything(tmp_path):
+    path = tmp_path / "log.jsonl"
+    path.write_text('{"event": "start"}\n', "utf-8")
+    with pytest.raises(LiveRunRefused, match="unreadable"):
+        LiveLog(path).retired()
+
+
+def test_the_run_must_fit_the_month_s_balance(tmp_path):
+    with pytest.raises(LiveRunRefused, match="below the run's allocation"):
+        run(tmp_path, opts=options(tmp_path, costs={**COSTS, "memory_search": 2100}))
+    assert not (tmp_path / "dry" / "meko-live-runs.jsonl").exists()
+
+
+def test_reconciliation_takes_the_larger_count(tmp_path):
+    path = tmp_path / "ledger.jsonl"
+    ledger = QuotaLedger(path)
+    for _ in range(5):
+        ledger.reserve("memory_search")
+    assert ledger.reconcile("memory_search", 3) == {"ledger": 5, "portal": 3, "added": 0}
+    assert ledger.reconcile("memory_search", 12) == {"ledger": 5, "portal": 12, "added": 7}
+    assert QuotaLedger(path).used("memory_search") == 12  # every ledger on the file counts it
+    with pytest.raises(ValueError, match="whole number"):
+        ledger.reconcile("memory_search", -1)
+    with pytest.raises(ValueError, match="not a metered bucket"):
+        ledger.reconcile("search", 1)
+    bad = {"ts": "2026-12-14T00:00:00Z", "bucket": "turns", "adjust": 0, "portal": 0}
+    path.write_text(path.read_text("utf-8") + json.dumps(bad) + "\n", "utf-8")
+    with pytest.raises(LedgerCorrupt):
+        QuotaLedger(path).used("turns")
+
+
+def test_a_dry_run_reconciles_the_owner_s_portal_reading(tmp_path):
+    portal = {"turns": 40, "memory_search": 2, "context_search": 0, "memory_add": 7}
+    result = run(tmp_path, opts=options(tmp_path, portal=portal))
+    assert result["reconciliation"]["turns"] == {"ledger": 0, "portal": 40, "added": 40}
+    assert QuotaLedger(tmp_path / "dry" / "ledger.jsonl").used("turns") >= 40
+
+
+def _live_settings(monkeypatch, mode: str = "live") -> Settings:
+    monkeypatch.setenv("RTA_MEKO_MODE", mode)
+    monkeypatch.setenv("MEKO_API_KEY", "test-key-never-sent")
+    monkeypatch.setenv("RTA_DATAPACK_SIGNALS", "00000000-0000-4000-8000-000000000001")
+    monkeypatch.setenv("RTA_DATAPACK_PATTERNS", "00000000-0000-4000-8000-000000000002")
+    return Settings()
+
+
+@pytest.mark.parametrize("confirmed", [False, True])
+def test_live_meko_is_refused_in_the_tests_and_without_confirmation(tmp_path, monkeypatch, confirmed):
+    settings = _live_settings(monkeypatch)
+    opts = options(tmp_path, dry_run=False, confirmed=confirmed, portal=dict.fromkeys(COSTS, 0))
+    with pytest.raises(LiveRunRefused) as refused:
+        asyncio.run(run_live_world(SEED, tmp_path / "out", opts, settings=settings))
+    assert "never called from the tests" in str(refused.value)
+    assert not (tmp_path / "out").exists()
+
+
+def test_the_live_refusals_that_need_no_call(tmp_path, monkeypatch):
+    settings = _live_settings(monkeypatch)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")
+    check = live.check_live_allowed
+    base = options(tmp_path, dry_run=False, confirmed=True, portal=dict.fromkeys(COSTS, 0))
+    with pytest.raises(LiveRunRefused, match="--live-confirm"):
+        check(SEED, "patterns", settings, options(tmp_path, dry_run=False, portal=base.portal), None)
+    with pytest.raises(LiveRunRefused, match="time-to-searchable"):
+        check(0, "patterns", settings, base, None)
+    with pytest.raises(LiveRunRefused, match="portal"):
+        check(SEED, "patterns", settings, options(tmp_path, dry_run=False, confirmed=True), None)
+    with pytest.raises(LiveRunRefused, match="cost per bucket"):
+        check(SEED, "patterns", settings, options(tmp_path, dry_run=False, confirmed=True, costs={},
+                                                  portal=base.portal), None)  # fmt: skip
+    with pytest.raises(LiveRunRefused, match="no Meko call"):
+        check(SEED, "off", settings, base, None)
+    with pytest.raises(LiveRunRefused, match="record or live"):
+        check(SEED, "patterns", Settings(_env_file=None, RTA_MEKO_MODE="fake"), base, None)
+    check(SEED, "patterns", settings, base, None)  # everything a live run needs is there
+
+
+def test_live_runs_call_the_model_one_call_at_a_time_with_no_cache(tmp_path, monkeypatch):
+    from rta.detect.model_client import ModelClient
+    from tests.test_model_mode import FakeCli, client
+
+    parallel, _ = client(FakeCli(by_input=True), parallel=4, strict=False)
+    with pytest.raises(LiveRunRefused, match="one call at a time"):
+        run(tmp_path, agents="model", runner=parallel)
+    shared, _ = client(FakeCli(by_input=True), tmp_path, strict=False, cache_mode="shared")
+    with pytest.raises(LiveRunRefused, match="no cached answers"):
+        run(tmp_path, agents="model", runner=shared)
+
+    async def no_prefetch(self, replay):
+        raise AssertionError("a live run never prefetches")
+
+    monkeypatch.setattr(ModelClient, "prefetch", no_prefetch)
+    cli = FakeCli(by_input=True)
+    made, _ = client(cli, strict=False)
+    result = run(tmp_path, agents="model", runner=made)
+    assert result["status"] == "completed"
+    assert cli.calls
+    assert result["stats"]["model"]["views_asked"] >= len(cli.calls)
+
+
+def test_rta_run_takes_the_dry_run_and_refuses_live_options_without_it(tmp_path, capsys):
+    from rta.cli import main
+
+    out = tmp_path / "out"
+    costs = [arg for bucket, n in COSTS.items() for arg in ("--cost", f"{bucket}={n}")]
+    assert main(["run", "--seed", str(SEED), "--live-dry-run", "--out", str(out), *costs]) == 0
+    assert "completed" in capsys.readouterr().out
+    assert main(["run", "--seed", str(SEED), "--live-dry-run", "--out", str(out), *costs]) == 2
+    assert "complete live run" in capsys.readouterr().out
+    assert main(["run", "--live-confirm", "--out", str(out)]) == 2
+    assert "need RTA_MEKO_MODE" in capsys.readouterr().out
+    assert main(["run", "--seed", str(SEED), "--out", str(out)]) == 2
+    assert main(["run", "--seed", str(SEED), "--live-dry-run", "--fit", "--out", str(out), *costs]) == 2
+
+
+def test_rta_live_reserves_the_study_s_quota_and_lists_the_runs(tmp_path, monkeypatch, capsys):
+    from rta.cli import main
+
+    ledger = tmp_path / "ledger.jsonl"
+    monkeypatch.setenv("RTA_LEDGER_FILE", str(ledger))
+    costs = [arg for bucket, n in COSTS.items() for arg in ("--cost", f"{bucket}={n}")]
+    assert main(["live", "reserve", "--month", "2099-01", "--worlds", "3", *costs]) == 0
+    # (3 worlds + 2 repeats) x ceil(1.25 x 300)
+    assert QuotaLedger(ledger).reserved("study", "memory_search", "2099-01") == 5 * 375
+    assert QuotaLedger(ledger).reserved("study", "kb_search", "2099-01") == 0
+    capsys.readouterr()
+    assert main(["live", "reserve", "--month", "2099-01", "--worlds", "9", *costs]) == 2
+    assert "not reserved" in capsys.readouterr().out
+    assert main(["live", "reserve", "--month", "2099-01", "--worlds", "1", "--cost", "nonsense"]) == 2
+    assert main(["live", "runs"]) == 0
+    assert "no live run yet" in capsys.readouterr().out
+    log = LiveLog.beside(ledger)
+    log.start("run-1", "w", log.slot("w"))
+    log.datapacks("run-1", ["pack-a"])
+    assert main(["live", "runs"]) == 0
+    printed = capsys.readouterr().out
+    assert "run-1" in printed
+    assert "never ended" in printed
+    assert "retired datapack pack-a" in printed

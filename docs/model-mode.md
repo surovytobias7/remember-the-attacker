@@ -187,8 +187,8 @@ yet.
   `uv run rta model check` must confirm the pin and print `login: token`; any other login means the
   token was not read and the run would fall back to the copied login.
 - **No Meko key or AMP for model runs today.** `rta eval` runs on FakeMeko only, and `rta run
-  --agents model` refuses the PostgreSQL event store, so a server needs neither for them. If a
-  later change adds live Meko to these runs, the server needs `MEKO_API_KEY` in the secrets file.
+  --agents model` refuses the PostgreSQL event store, so a server needs neither for them. A live
+  run (`rta run --live-confirm`, [`docs/live-runs.md`](live-runs.md)) needs `MEKO_API_KEY` in the secrets file.
   If it adds an AMP event store, the server needs `AMP_ADDRESS` and `AMP_PASSWORD` (with the TLS
   settings in [`docs/event-store.md`](event-store.md)), and its address must be among those the
   endpoint accepts, which are listed when it is created (`allowed_cidrs`).
