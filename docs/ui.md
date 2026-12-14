@@ -51,18 +51,31 @@ The header has four figures: wave-2 campaigns caught before the harm with memory
 memory off; how much earlier memory on flagged the showcase campaign, and against what (memory
 off's first flag, or the harm when memory off never flags it); genuine customers flagged before
 wave 3 per arm; and the patterns memory on learned from the analyst. The first three are the
-evaluator's view and say so. Then six tabs:
+evaluator's view and say so. Above them, an open expander **What am I looking at?** gives a
+first-time viewer five lines: a development world (not a result), the two arms and the actions,
+what memory adds, the two views kept apart, and where to start. 🧠 marks memory on recognising
+a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts come from [`rta/ui/guide.py`](../rta/ui/guide.py). Then six tabs:
 
 1. **From wave 1 to wave 2.** Four beats (the confirmed wave-1 campaign, the analyst's
    confirmation, the wave-2 campaign memory on recognised, the earlier flag). The beats say what
    memory on itself knew (the identifier or the behaviour that matched the confirmed pattern) and,
    marked as the evaluator's view, who ran each campaign: a reused identifier does not mean the
-   same attacker, since the generator gives a ring's crews shared infrastructure. Then a
+   same attacker, since the generator gives a ring's crews shared infrastructure. A green
+   **Attack pattern remembered** box then says, in the arm's view only, which case memory on
+   recognised as which confirmed pattern, learned from which analyst feed item, by what (the
+   matched identifier or the behaviour), and what it did; a caption under it, marked as the
+   evaluator's view, names the confirmed wave-1 campaign the pattern came from and how the crews
+   and the ring relate; only for an exact indicator match across two crews of one ring does it add
+   that the identifier is infrastructure the ring's crews share (world 100's case).
+   Then a
    timeline of the campaign's events with each arm's score (line) and action (marker shape:
    ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the step-up level, the harm (marked as the
    evaluator's) and the update where memory on first counted the confirmed pattern. A table lists
    each event as both arms saw it with both arms' decisions. **Why?** explains either arm's decision on any event of the campaign from its
-   trace: score and action, the guard's verdict, confirmed-pattern matches, the four channel
+   trace (an event whose case counts a confirmed pattern, at that update or kept from an earlier
+   one, opens with a green 🧠 **Memory recognised a confirmed attack pattern** line naming the
+   pattern, its feed item and how it matched): score
+   and action, the guard's verdict, confirmed-pattern matches, the four channel
    agents' observations, the memories used with their verification verdicts and writers, the
    memories written, the evidence ids and the best-matching fraud-playbook section with its text
    (explanation only; [`docs/playbooks.md`](playbooks.md)). A pattern match says how it was found (an exact
@@ -91,10 +104,13 @@ evaluator's view and say so. Then six tabs:
    wave 3 and leaves out wave-3 victims.
 3. **Analyst queue.** Every case an arm opened before wave 3, in the order it opened (the
    protocol's analyst cases are alerts for review whatever the cutoff), with the most severe
-   action so far, first hold or block, peak score, updates, confirmed patterns and signals. A
-   toggle keeps only the cases with a hold or block, another adds the evaluator's verdict (the
+   action so far, first hold or block, peak score, updates, the confirmed patterns memory
+   recognised (🧠 with the match kind) and signals. A
+   toggle keeps only the cases with a hold or block, another only the cases where memory
+   recognised a confirmed pattern, another adds the evaluator's verdict (the
    campaigns among the case's events, or "no labelled attack events in this case", which may still
-   be ordinary activity on a victim's account); a case
+   be ordinary activity on a victim's account) and, for each recognised pattern, the wave-1
+   campaign it came from with its crew and ring; a case
    opens in the Why panel at its first hold or block, or at its highest-scoring update.
 4. **Activity feed.** What an arm did, newest first: analyst confirmations (kept as a pattern, or
    "nowhere to keep it" with memory off), cases opened, actions raised and confirmed patterns
@@ -123,7 +139,11 @@ evaluator's view and say so. Then six tabs:
      a table of both arms' calls beside it. Memory off makes no Meko call, and the rows say so. A
      test checks that these calls, with nothing held out, equal tool by tool what FakeMeko
      received in the replays.
-   - **A case's Meko context.** Pick an arm and a case (it opens on the showcase campaign's case).
+   - **A case's Meko context.** Pick an arm and a case (it opens on the showcase campaign's case);
+     each case is labelled with its account, its most severe action and, after 🧠, the confirmed
+     patterns memory recognised in it, a legend above the picker says what a case update does in
+     the chosen arm (with memory off: no Meko call at all), and each update's fold title counts its
+     memory reads, the hits code accepted and the memories written.
      A table lists the case's decision trace: each update with its score, action, conversation
      turn id and case-file artifact (none with memory off, and the tab says why); each update
      also names its case file's sha256. Each update then shows its
@@ -210,6 +230,10 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   `data.py`: per-feature and per-datapack counts, a case's Meko reads and writes, and the
   showcase walkthroughs. [`rta/ui/meko_app.py`](../rta/ui/meko_app.py) lays the tab out; the
   only bar chart has its numbers on the bars and a table beside it.
+- [`rta/ui/guide.py`](../rta/ui/guide.py): the reading aids, pure Python like `data.py`: the
+  intro, the "memory recognised" texts (the arm's view, which never names a campaign, crew or
+  ring) and their evaluator's-view captions, and the Meko context's case labels. Tested in
+  [`tests/test_ui_guide.py`](../tests/test_ui_guide.py), with held-out inputs scrambled.
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
   each in a temporary directory that is stamped and then moved into place. The replays carry the
   opt-in playbook explanation, which changes no decision; the stamp records it, and the code
