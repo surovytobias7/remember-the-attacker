@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 
 import pytest
 
 from rta.config import ENV_PREFIXES
-from tests.fast_fsync import use_quick_fsync
+from tests.fast_fsync import quick_fsync_for_the_session
 from tests.reported_guard import guard_builder
 
 
@@ -26,6 +27,12 @@ def is_settings_env(name: str) -> bool:
 REAL_SETTINGS_ENV = {name: value for name, value in os.environ.items() if is_settings_env(name)}
 
 
+@pytest.fixture(scope="session", autouse=True)
+def quick_fsync() -> Iterator[None]:
+    # The tests cannot crash the machine, so they skip the disk flush (tests/fast_fsync.py).
+    yield from quick_fsync_for_the_session()
+
+
 @pytest.fixture(autouse=True)
 def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     # Tests start from a clean slate: the developer's shell or secrets file never leaks in.
@@ -42,8 +49,6 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     monkeypatch.setattr("rta.freeze.RECORD_PATH", tmp_path / "no-freeze-record.json")
     # No test ever builds seeds 2-22, even past the gate (tests/reported_guard.py).
     guard_builder(monkeypatch)
-    # The tests cannot crash the machine, so they skip the disk flush (tests/fast_fsync.py).
-    use_quick_fsync(monkeypatch)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
