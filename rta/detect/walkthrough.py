@@ -143,15 +143,14 @@ class Run:
 def _check_seed(seed: Any) -> None:
     """Refuse a run of the burned seed 2 always, and of a reported seed (3-22) unless the valid
     tuning freeze record unlocks it (``rta.world.check_seed``), as every run entry point does."""
-    from rta.world import BURNED_SEEDS, REPORTED_SEEDS, SeedNotAllowedError, check_seed
+    from rta.world import SeedNotAllowedError, check_seed
 
     if not isinstance(seed, int) or isinstance(seed, bool):
         raise WalkthroughError("summary.json has no valid seed: not a run output directory")
-    if seed in REPORTED_SEEDS or seed in BURNED_SEEDS:
-        try:
-            check_seed(seed)
-        except SeedNotAllowedError as exc:
-            raise WalkthroughError(f"no walkthrough of this run: {exc}") from None
+    try:
+        check_seed(seed)  # passes every other non-negative seed
+    except SeedNotAllowedError as exc:
+        raise WalkthroughError(f"no walkthrough of this run: {exc}") from None
 
 
 def load_run(directory: Path, world: Path | None = None) -> Run:

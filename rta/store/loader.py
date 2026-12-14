@@ -372,13 +372,12 @@ def _check_event(directory: Path, number: int, row: dict[str, Any], accounts: se
 def _check_seed(directory: Path, seed: int) -> None:
     """Refuse the burned seed 2 always, and a reported seed (3-22) unless the valid tuning freeze
     record unlocks it (``rta.world.check_seed``), as every run entry point does."""
-    from rta.world import BURNED_SEEDS, REPORTED_SEEDS, SeedNotAllowedError, check_seed
+    from rta.world import SeedNotAllowedError, check_seed
 
-    if seed in REPORTED_SEEDS or seed in BURNED_SEEDS:
-        try:
-            check_seed(seed)
-        except SeedNotAllowedError as exc:
-            raise _bad(directory, f"not loaded: {exc}") from None
+    try:
+        check_seed(seed)  # passes every other seed of SEED_RANGE
+    except SeedNotAllowedError as exc:
+        raise _bad(directory, f"not loaded: {exc}") from None
 
 
 def read_world(directory: Path) -> WorldFiles:

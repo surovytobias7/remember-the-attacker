@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from rta import freeze
 from rta.cli import main
 from rta.detect.run import check_runnable
 from rta.detect.walkthrough import WalkthroughError, load_run
@@ -85,4 +86,19 @@ def test_reconcile_refuses_a_plan_naming_seeds_outside_the_reported_worlds(tmp_p
         assert main(argv) == 2
         err = capsys.readouterr().err
         assert "not reported worlds (3-22)" in err
-        assert str(next(s for s in seeds if not 3 <= s <= 22)) in err
+        assert f"(3-22): {next(s for s in seeds if not 3 <= s <= 22)};" in err
+
+
+@pytest.mark.parametrize("seed", [3, 22])
+def test_an_unlocked_reported_seed_is_accepted(
+    tmp_path: Path, seed: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After the freeze, the seeds its record names pass both checks (the record is stood in for by
+    ``unlocked_seeds``; no world is generated: the files are hand-written)."""
+    monkeypatch.setattr(freeze, "unlocked_seeds", lambda: frozenset({2, seed}))
+    # The run directory has no world: past the seed check, load_run asks for one.
+    with pytest.raises(WalkthroughError, match="has no world directory"):
+        load_run(_run_directory(tmp_path, seed))
+    assert read_world(_world_directory(tmp_path, seed)).seed == seed
+    with pytest.raises(SeedNotAllowedError, match="burned"):
+        check_runnable(2)  # the burned seed stays refused whatever the record says
