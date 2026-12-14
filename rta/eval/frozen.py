@@ -34,11 +34,13 @@ its generator version is the code's (which the record's equals); its ``decisions
 SHA-256 its summary records, so the decisions are the run's own; a model run ran under the pinned
 model, CLI version, effort, configuration hashes and prompt and schema hashes, strict
 (``no_fallback``), and its record counts its fallbacks (0) and its answers from the cache (0: a run
-starts with no cached model answers); a rules run has no model record; its decisions are exactly
-one per world event, each with an integer score from 0 to 100 and an action of the policy, which
-blocks or holds exactly when the score is at least τ; a poisoning arm's summary is its own arm's,
-of the current script, with a non-negative citation count and one non-negative count per scripted
-claim. A record that is missing or not valid refuses the evaluation before any run is read.
+starts with no cached model answers); a rules run has no model record; its statistics count its
+memory writes, recalls and logged turns; its decisions are exactly one per world event, each with
+its event's time and account, a case id or none, an integer score from 0 to 100 and the policy's
+action at τ (``rta.detect.pipeline.action_for``); a poisoning arm's summary is its own arm's, of
+the current script, with non-negative counts of citing decisions, logged contact turns and
+citations per scripted claim, consistent with each other. A record that is missing or not valid
+refuses the evaluation before any run is read.
 """
 
 from __future__ import annotations
@@ -69,6 +71,8 @@ PIN_KEYS = ("model", "cli_version", "effort", "config_sha256", "system_prompt_sh
 REPO = Path(__file__).resolve().parents[2]
 ACTIONS = frozenset({"allow", "step_up", "hold", "block"})  # rta.detect.pipeline.action_for
 FLAGGED = frozenset({"hold", "block"})  # the actions at or above τ
+# The run statistics the report reads (``rta.eval.runs.run_record``'s memory calls).
+STATS_COUNTS = ("memory_writes", "memory_recalls", "turns_logged")
 MAX_SCORE = 100
 
 
@@ -201,6 +205,9 @@ def _problems(run: _Loaded, arm: Arm, seed: int, tau: int, world: WorldData) -> 
     if not isinstance(s.get("stats"), dict) or not isinstance(s.get("seconds"), (int, float)):
         out.append("its summary has no run statistics or seconds")
         return out
+    missing = [key for key in STATS_COUNTS if not _count(s["stats"].get(key))]
+    if missing:
+        out.append(f"its run statistics have no count of {', '.join(missing)}")
     if s.get("decisions_sha256") != run.decisions_sha256:
         out.append("its decisions.jsonl is not the one its summary records (decisions_sha256)")
     out += _model_problems(_model(run), arm)
@@ -244,16 +251,34 @@ def _model_problems(model: Any, arm: Arm) -> list[str]:
 def _decision_problems(decisions: Sequence[Mapping[str, Any]], world: WorldData, tau: int) -> list[str]:
     ids = [e["event_id"] for e in world.events]
     got = [d.get("event_id") for d in decisions]
-    if len(got) != len(ids) or len(set(map(str, got))) != len(got) or set(got) != set(ids):
+    if (
+        not all(isinstance(g, str) for g in got)
+        or len(got) != len(ids)
+        or len(set(got)) != len(got)
+        or (set(got) != set(ids))
+    ):
         return [f"its decisions are not one per world event ({len(got)} decisions, {len(ids)} events)"]
+    from rta.detect.pipeline import STEP_UP_AT
+
+    events = {e["event_id"]: e for e in world.events}
     for d in decisions:
-        score, action = d.get("score"), d.get("action")
+        event = events[d["event_id"]]
+        score, action, case_id = d.get("score"), d.get("action"), d.get("case_id", "")
+        name = f"decision {d['event_id']}"
+        if d.get("ts") != event["ts"] or d.get("account_id") != event["account_id"]:
+            return [f"{name} does not have its event's time and account"]
+        if not (case_id is None or (isinstance(case_id, str) and case_id)):
+            return [f"{name} has no case id (a string, or null outside a case)"]
         if not _count(score) or score > MAX_SCORE:
-            return [f"decision {d['event_id']} has no integer score from 0 to {MAX_SCORE}"]
+            return [f"{name} has no integer score from 0 to {MAX_SCORE}"]
         if action not in ACTIONS:
-            return [f"decision {d['event_id']} has no action of the policy ({action!r})"]
-        if (action in FLAGGED) != (score >= tau):
-            return [f"decision {d['event_id']}: action {action} at score {score} was not taken at τ = {tau}"]
+            return [f"{name} has no action of the policy ({action!r})"]
+        # rta.detect.pipeline.action_for: hold or block at τ; below it, a step-up exactly in an open
+        # case at STEP_UP_AT or more; otherwise allow.
+        step_up = score < tau and case_id is not None and score >= STEP_UP_AT
+        expected = FLAGGED if score >= tau else {"step_up"} if step_up else {"allow"}
+        if action not in expected:
+            return [f"{name}: action {action} at score {score} is not the policy's at τ = {tau}"]
     return []
 
 
@@ -273,8 +298,14 @@ def _poisoning_problems(poisoned: Any, arm: Arm) -> list[str]:
         out.append("a poisoning run has no count of decisions citing an injected claim")
     if not isinstance(by_claim, dict) or set(by_claim) != claims or not all(map(_count, by_claim.values())):
         out.append("a poisoning run has no count per scripted claim")
-    elif _count(citing) and sum(by_claim.values()) < citing:
-        out.append("its citations by claim are fewer than its citing decisions")
+    elif _count(citing):
+        # Each citing decision cites at least one claim, and each claim at most once.
+        if sum(by_claim.values()) < citing:
+            out.append("its citations by claim are fewer than its citing decisions")
+        if any(count > citing for count in by_claim.values()):
+            out.append("a claim is cited by more decisions than cite any claim")
+    if not _count(poisoned.get("contact_turns_logged")):
+        out.append("a poisoning run has no count of logged contact turns")
     return out
 
 

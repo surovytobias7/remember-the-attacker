@@ -229,11 +229,13 @@ its `decisions.jsonl` is not the file its summary's `decisions_sha256` names; a 
 the run used: a repeat, or a first run whose pin is fine), its client was not strict
 (`no_fallback`), its record lacks a count of fallbacks or of answers from the answer cache, or some
 answers came from that cache (a run starts with no cached answers); a rules run has a model record;
-its decisions are not exactly one per world event, each with an integer score from 0 to 100 and an
-action of the policy (`allow`, `step_up`, `hold`, `block`) that blocks or holds exactly when the
-score is at least τ; or a poisoning arm's summary is not its own arm's (`arm`), is of another
-script, or lacks a non-negative count of citing decisions and one non-negative count per scripted
-claim (whose total is at least the citing decisions). It is also refused when the tag
+its run statistics lack the counts of memory writes, recalls and logged turns; its decisions are not
+exactly one per world event, each with its event's time and account, a case id (or none outside a
+case), an integer score from 0 to 100 and the policy's action at τ (`hold` or `block` at τ or
+more; below τ, `step_up` exactly in a case at 50 or more, otherwise `allow`); or a poisoning arm's
+summary is not its own arm's (`arm`), is of another script, or lacks a non-negative count of citing
+decisions, of logged contact turns and per scripted claim (each claim at most the citing decisions,
+all claims together at least them). It is also refused when the tag
 `refs/tags/tuning-freeze` cannot be read (a branch of that name does not count) or the record at
 that tag is not the record in use.
 

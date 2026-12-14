@@ -266,6 +266,10 @@ def test_invalid_record_is_refused(setup):
         (lambda s: s.update(generator_version="world-v0"), "generator_version is 'world-v0'"),
         (lambda s: s.pop("seconds"), "no run statistics or seconds"),
         (lambda s: s["stats"].update(model=model_record()), "a rules run has a model record"),
+        (
+            lambda s: [s["stats"].pop(k) for k in ("memory_writes", "turns_logged")],
+            "no count of memory_writes, turns_logged",
+        ),
     ],
 )
 def test_mismatched_runs_are_refused(setup, change, message):
@@ -337,8 +341,16 @@ def first_with(action: str):
         (lambda d, tau: d.update(score=101), "no integer score from 0 to 100"),
         (lambda d, tau: d.update(score=-1), "no integer score from 0 to 100"),
         (lambda d, tau: d.update(score=50.0), "no integer score"),
-        (lambda d, tau: d.update(score=tau, action="allow"), "was not taken at"),
-        (lambda d, tau: d.update(score=tau - 1, action="block"), "was not taken at"),
+        (lambda d, tau: d.update(score=tau, action="allow"), "is not the policy's"),
+        (lambda d, tau: d.update(score=tau - 1, action="block"), "is not the policy's"),
+        (lambda d, tau: d.update(score=10, action="step_up", case_id="c1"), "is not the policy's"),
+        (lambda d, tau: d.update(score=60, action="step_up", case_id=None), "is not the policy's"),
+        (lambda d, tau: d.update(score=60, action="allow", case_id="c1"), "is not the policy's"),
+        (lambda d, tau: d.pop("case_id"), "no case id"),
+        (lambda d, tau: d.update(case_id=7), "no case id"),
+        (lambda d, tau: d.pop("ts"), "its event's time and account"),
+        (lambda d, tau: d.update(account_id="someone-else"), "its event's time and account"),
+        (lambda d, tau: d.update(event_id=["x"]), "not one per world event"),
     ],
 )
 def test_decisions_that_scoring_cannot_read_are_refused(setup, change, message):
@@ -374,6 +386,10 @@ def test_a_crashed_run_without_a_repeat_is_refused(setup):
         (lambda p: p.update(script="poisoning-v0"), "script is 'poisoning-v0'"),
         (lambda p: p.update(decisions_citing_injected_claims=sum(p["citations_by_claim"].values()) + 1),
          "fewer than its citing decisions"),
+        (lambda p: p.update(decisions_citing_injected_claims=0,
+                            citations_by_claim=dict.fromkeys(p["citations_by_claim"], 0)
+                            | {next(iter(p["citations_by_claim"])): 5}), "cited by more decisions"),
+        (lambda p: p.pop("contact_turns_logged"), "no count of logged contact turns"),
     ],
 )  # fmt: skip
 def test_poisoning_counts_that_cannot_be_right_are_refused(setup, change, message):
