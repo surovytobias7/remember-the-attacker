@@ -327,8 +327,9 @@ def test_the_live_refusals_that_need_no_call(tmp_path, monkeypatch):
     base = options(tmp_path, dry_run=False, confirmed=True, portal=dict.fromkeys(COSTS, 0))
     with pytest.raises(LiveRunRefused, match="--live-confirm"):
         check(SEED, "patterns", settings, options(tmp_path, dry_run=False, portal=base.portal), None)
-    with pytest.raises(LiveRunRefused, match="time-to-searchable"):
-        check(0, "patterns", settings, base, None)
+    check(
+        0, "patterns", settings, base, None
+    )  # a tuning world runs live as a guided run (docs/live-tuning.md)
     with pytest.raises(LiveRunRefused, match="portal"):
         check(SEED, "patterns", settings, options(tmp_path, dry_run=False, confirmed=True), None)
     with pytest.raises(LiveRunRefused, match="cost per bucket"):

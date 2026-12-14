@@ -34,6 +34,11 @@ def add_live_arguments(parser: argparse.ArgumentParser) -> None:
         " the ledger takes the larger (needed for a live run, not for the dry run)",
     )  # fmt: skip
     group.add_argument(
+        "--measure-searchable", action="store_true",
+        help="a development world (100-119) also measures time-to-searchable, which gives M for the"
+        " live tuning runs (docs/live-tuning.md); a tuning world always measures",
+    )  # fmt: skip
+    group.add_argument(
         "--live-rerun", default=None, metavar="REASON",
         help="declare a rerun of a world that already ran live, after a change to prompts, rules or"
         " code (the change is the reason)",
@@ -78,6 +83,7 @@ def run_live(args: argparse.Namespace, settings: Any) -> int:
         dry_run=args.live_dry_run,
         rerun=args.live_rerun,
         dry_dir=Path(args.out) / DRY_RUN_FOLDER,
+        measure=args.measure_searchable,
     )
     runner = None
     if args.agents == "model":
@@ -118,6 +124,12 @@ def run_live(args: argparse.Namespace, settings: Any) -> int:
     print(f"used of the allocation: {used}")
     if result["degradations"]:
         print(f"degraded gateways: {len(result['degradations'])} refusals (see live.json)")
+    if "searchable" in result:  # a guided run (docs/live-tuning.md)
+        searchable = result["searchable"]
+        measured = ", ".join(f"{where} {n}" for where, n in searchable["measured"].items())
+        stopped = " (a measurement stopped: no poll after it)" if searchable["stopped"] else ""
+        print(f"time-to-searchable: S {searchable['s']}, M {searchable['m']}, measured {measured}{stopped}")
+        print("rta searchable shows the waits, the settle time and the assumption")
     print(f"written to {result['directory']}")
     if result.get("live_json_confirmed") is False:
         print("its live.json could not be marked completed; the live-run log holds the completed end")

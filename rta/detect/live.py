@@ -32,9 +32,11 @@ spends no Meko quota and needs no Meko key (model agents, if asked for, still ca
 Real Meko (``record`` or ``live`` mode) needs ``confirmed=True`` (``rta run --live-confirm``) and
 is refused inside a test run.
 
-Not here yet (docs/live-runs.md, "Not yet"): settle waits and the time-to-searchable measurement
-(L3, L4, L7, L10-L13), which a live tuning run needs; so a live run of a tuning world is refused
-until they exist, and only development worlds run live.
+A live run of a tuning world, and a development run asked to measure, is a guided run
+(``rta.detect.tuning``, docs/live-tuning.md): the time-to-searchable measurement holds the replay
+while it measures the run's sample, and a tuning run takes its waits before each model call or
+memory read. The settle waits of reported runs are not here (reported worlds do not run live
+before the freeze).
 """
 
 from __future__ import annotations
@@ -52,11 +54,13 @@ from typing import Any, Literal
 from uuid import UUID
 
 from rta.config import MekoMode, Settings
+from rta.detect import tuning
 from rta.detect.live_log import LiveLog, LiveRunRefused, Slot
 from rta.detect.memory import MemoryMode
 from rta.detect.pipeline import DEFAULT_CUTOFF, write_jsonl
 from rta.detect.run import AGENT_NAMES, DEVELOPMENT_SEEDS, RUNNABLE_SEEDS, replay_world, run_id_for
 from rta.detect.run_meta import run_fields
+from rta.detect.searchable import PollRefused, SearchableLogUnreadable
 from rta.memory import (
     AttemptLog,
     BudgetExceeded,
@@ -124,6 +128,8 @@ class LiveOptions:
     dry_run: bool = False
     rerun: str | None = None  # the reason of a declared rerun
     dry_dir: Path | None = None  # where a dry run keeps its ledger, write index and log
+    measure: bool = False  # --measure-searchable: a development run measures time-to-searchable (L5)
+    clock: Any = None  # the dry run's VirtualClock (the tests'); a live run keeps real time
 
 
 @dataclass
@@ -236,11 +242,8 @@ def check_live_allowed(seed: int, memory: str, settings: Settings, options: Live
         missing = settings.missing_for_mode()
         if missing:
             raise LiveRunRefused(f"a live run needs: {', '.join(missing)}")
-        if seed in TUNING_SEEDS:
-            raise LiveRunRefused(
-                "a live tuning run needs the time-to-searchable measurement and settle waits, which do"
-                " not exist yet (docs/live-runs.md); only development worlds run live for now"
-            )
+        if options.clock is not None:
+            raise LiveRunRefused("a live run keeps real time: a clock is for the dry run only")
         missing_portal = [b for b in RUN_BUCKETS if options.portal is None or b not in options.portal]
         if missing_portal:
             raise LiveRunRefused(
@@ -406,6 +409,10 @@ async def run_live_world(
     settings = settings or Settings()
     check_live_allowed(seed, memory, settings, options, runner)
     backend = _Backend(settings, options.dry_dir if options.dry_run else None)
+    try:  # a guided run (docs/live-tuning.md): its logs readable, and M for a tuning run
+        tuning.check_ready(seed, options.measure, backend.ledger_file)
+    except (tuning.TuningRefused, SearchableLogUnreadable) as exc:  # fixed text, safe to show
+        raise LiveRunRefused(str(exc)) from None
     allocation = allocation_for({b: options.costs[b] for b in RUN_BUCKETS})
     pool = pool_for(seed)
     world = world_key(seed, memory, agents)
@@ -427,7 +434,8 @@ async def run_live_world(
                 log.no_repeat(slot.repeat_of, str(exc))
             raise
         return await _world(seed, out, backend, log, slot, world, allocation, pool, reconciliation,
-                            memory=memory, agents=agents, cutoff=cutoff, runner=runner)  # fmt: skip
+                            memory=memory, agents=agents, cutoff=cutoff, runner=runner,
+                            options=options)  # fmt: skip
 
 
 def _check_repeat_allocation(log: LiveLog, failed: str, allocation: Mapping[str, int]) -> None:
@@ -504,6 +512,7 @@ async def _one_run(
     agents: Literal["rules", "model"],
     cutoff: int | None,
     runner: Any,
+    options: LiveOptions,
 ) -> dict[str, Any]:
     run_id = new_run_id(seed, memory, agents)
     prefix = f"rta-{run_id}"
@@ -526,6 +535,7 @@ async def _one_run(
     gateways: dict[str, MemoryGateway] = {}
     datapacks: Datapacks | None = None
     handed = False
+    measured: tuning.Measured | None = None
     try:
         packs = _packs_of(memory)
         datapacks = await _new_datapacks(backend, run_id, prefix, log, packs, record)
@@ -536,13 +546,18 @@ async def _one_run(
         # The model is called one call at a time and nothing is prefetched (G11): replay_world
         # asks each agent in turn, and check_live_allowed refused a parallel client. From here
         # replay_world owns the gateways and closes them.
+        if tuning.measures(seed, options.measure):  # a guided run (docs/live-tuning.md)
+            measured = await _measurement(seed, run_id, world, backend, datapacks, packs, options, record)
         handed = True
         replay_start = time.perf_counter()
         world_data, result = await replay_world(
             seed, memory=memory, agents=agents, cutoff=cutoff, settings=backend.settings, runner=runner,
-            run_id=run_id, gateways=gateways,
+            run_id=run_id, gateways=tuning.held(gateways, measured),
+            on_agents=tuning.hold_agents(measured) if measured else None,
         )  # fmt: skip
         seconds = time.perf_counter() - replay_start
+        if measured is not None:
+            await measured.finish()
         fail_if_in_doubt(gateways.values())
         refused = _account_cap_refusals(gateways, backend.ledger(run_id=run_id), allocation)
         if refused:
@@ -561,6 +576,9 @@ async def _one_run(
         return _failed(record, log, gateways, backend, "a memory write in doubt", True, pending)
     except LiveRunFailed as exc:
         return _failed(record, log, gateways, backend, exc.reason, exc.repeatable, [])
+    except PollRefused:  # before the cutoff: an infrastructure failure, repeated like the others
+        reason = "a time-to-searchable poll was refused or degraded the gateway"
+        return _failed(record, log, gateways, backend, reason, True, [])
     except LiveRunRefused as exc:  # datapacks that could not be made, or not new: never repeated
         return _failed(record, log, gateways, backend, str(exc), False, [])
     except MekoError as exc:  # a call whose retries ran out
@@ -584,6 +602,8 @@ async def _one_run(
         if not handed:
             for gateway in gateways.values():
                 await gateway.aclose()
+        if measured is not None:
+            await measured.gateway.aclose()
     # Outside the run's handlers: if the log cannot be written, the run stays unfinished in it, and
     # the world's next start is its repeat (the log fails closed rather than record two ends).
     log.end(run_id, "completed")
@@ -593,6 +613,33 @@ async def _one_run(
     except OSError:
         record["live_json_confirmed"] = False
     return record
+
+
+async def _measurement(
+    seed: int,
+    run_id: str,
+    world: str,
+    backend: _Backend,
+    datapacks: Datapacks,
+    packs: tuple[str, ...],
+    options: LiveOptions,
+    record: dict[str, Any],
+) -> tuning.Measured:
+    """A guided run's measurement (docs/live-tuning.md), with a measurement gateway of its own on
+    the run's datapacks: its own run id and attempt log, and no allocation of the run."""
+
+    def open_polls(poll_run_id: str) -> MemoryGateway:
+        gateway = backend.open("rta-searchable", poll_run_id, datapacks)
+        gateway.attempt_log = AttemptLog()  # its polls are in the time-to-searchable log
+        return gateway
+
+    clock, sleep = tuning.clock_for(backend.dry_dir is not None, options.clock)
+    record["searchable"] = {}
+    return await tuning.open_measurement(
+        seed, run_id, world, ledger=backend.ledger(), open_gateway=open_polls, packs=packs,
+        costs={b: options.costs[b] for b in RUN_BUCKETS}, clock=clock, sleep=sleep,
+        record=record["searchable"],
+    )  # fmt: skip
 
 
 def _packs_of(memory: str) -> tuple[str, ...]:
