@@ -583,10 +583,10 @@ class _Poller:
             raise
         made = self._log(attempts[start:])
         refused = result is None or getattr(result, "degraded", False)
-        if refused and all(a.outcome == "answered" for a, _ in made):
+        if refused and (not made or made[-1][0].outcome == "answered"):
             # Refused without an attempt of its own: the gateway was degraded already, or refused
-            # this call (or a later listing page, after pages that were answered) at its budget
-            # check before making one. Logged as a call that was never sent.
+            # this call (or a later listing page, after a page that was answered, perhaps after a
+            # retry) at its budget check before making one. Logged as a call never sent.
             new = self.gateway.degradations[degradations:]
             self.log.poll(
                 self.run, self.kind, self.key, new[-1].tool if new else tool, 0, None, "skipped", False
