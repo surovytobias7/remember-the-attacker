@@ -696,3 +696,66 @@ def test_an_attempt_whose_session_cannot_be_opened_has_no_send_time() -> None:
     assert searches[0].sent_at is None
     assert searches[1].sent_at is not None
     assert searches[1].sent_at > searches[1].at  # taken when handed over, not when it started
+
+
+def test_replayed_degradations_match_the_recording_when_an_earlier_call_is_skipped(tmp_path: Path) -> None:
+    gate = asyncio.Event()
+
+    class Racing(Scripted):
+        async def call(self, tool: str, args: Mapping[str, Any], *, reservation: Any = None) -> Any:
+            if tool == "memory_search":
+                await gate.wait()
+                raise lost(tool)  # its retry finds the gateway degraded and is skipped
+            if tool == "context_search":
+                raise QuotaExhausted(tool, "q", "free_tier_limit_reached")
+            return await super().call(tool, args)
+
+    tape = Cassette(tmp_path / "arm-c.jsonl")
+    recorded_at = datetime(2026, 12, 14, 9, 30, tzinfo=UTC)
+    recorder = MemoryGateway(
+        RecordingTransport(Racing({}), tape),
+        PACKS,
+        agent_id="arm-c",
+        run_id="seed-0",
+        sleep=Sleeps(),
+        clock=lambda: recorded_at,
+    )
+
+    async def record() -> None:
+        search = asyncio.create_task(recorder.recall_behavior("x"))  # started first
+        await asyncio.sleep(0.01)
+        assert (await recorder.recall_pattern_candidates("y")).degraded
+        gate.set()
+        assert (await search).degraded
+
+    run(record())
+    assert [(d.tool, d.bucket) for d in recorder.degradations] == [("context_search", "context_search")]
+
+    replay = MemoryGateway(
+        ReplayTransport(Cassette(tape.path)),
+        PACKS,
+        agent_id="arm-c",
+        run_id="seed-0",
+        clock=lambda: datetime(2027, 3, 1, tzinfo=UTC),
+    )
+
+    async def replayed() -> None:
+        assert (await replay.recall_behavior("x")).degraded  # skipped: adds no degradation
+        assert (await replay.recall_pattern_candidates("y")).degraded
+
+    run(replayed())
+    assert replay.degradations == recorder.degradations  # same tool, bucket, reason and time
+    assert replay.degraded == recorder.degraded
+
+
+def test_a_refusal_while_creating_the_conversation_is_replayed(tmp_path: Path) -> None:
+    quota = QuotaExhausted("conversation_create", "q", "free_tier_limit_reached")
+    tape = Cassette(tmp_path / "arm-c.jsonl")
+    recorder = gateway(RecordingTransport(Scripted({"conversation_create": [quota]}), tape))
+    assert run(recorder.recall_behavior("x")).degraded
+    replay = gateway(ReplayTransport(Cassette(tape.path)))
+    assert run(replay.recall_behavior("x")).degraded
+    assert replay.degradations == recorder.degradations
+    assert [(d.tool, d.reason) for d in replay.degradations] == [
+        ("conversation_create", "meko: free_tier_limit_reached")
+    ]

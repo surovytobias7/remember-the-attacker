@@ -773,7 +773,8 @@ class Cassette:
         """Record one invocation's outcome: ``response``, ``error`` or ``skipped``. With an error or
         a skip, ``sent`` says whether any of its attempts left the gateway with its outcome
         unknown (a write's, or a turn's, outcome is then in doubt). A skip also keeps the
-        refusals that this invocation itself met (``refusals``: reason and bucket, fixed text),
+        refusals that this invocation itself met (``refusals``: reason, tool, bucket and time,
+        fixed text),
         so a replay keeps every degradation, not only the first."""
         entry: dict[str, Any] = {
             "key": cassette_key(tool, args),
@@ -786,7 +787,15 @@ class Cassette:
             # text (a bucket, a scope, a known code), never server text.
             entry["skipped"] = skipped
             entry["sent"] = sent
-            entry["refusals"] = [{"reason": str(r["reason"]), "bucket": r.get("bucket")} for r in refusals]
+            entry["refusals"] = [
+                {
+                    "reason": str(r["reason"]),
+                    "tool": r.get("tool"),
+                    "bucket": r.get("bucket"),
+                    "at": r.get("at"),
+                }
+                for r in refusals
+            ]
         elif error is not None:
             # Errors carry fixed text and a known code only (errors.classify), never server text.
             # The error's own tool is kept: a call fails with its conversation's error, say.

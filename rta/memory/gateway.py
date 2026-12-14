@@ -847,7 +847,10 @@ class MemoryGateway:
         turns = sorted(self._turns_in_doubt.values(), key=lambda doubt: (doubt.datapack_id, doubt.key))
         return writes + turns
 
-    async def _conversation(self, pack: Pack) -> str:
+    async def _conversation(self, pack: Pack, outer: _Attempt | None = None) -> str:
+        """The run's conversation in ``pack``, created first if needed. A refusal that degrades the
+        gateway while creating it is also one of ``outer``'s (the call that needed it): a replay
+        never creates a conversation, so the outer call's recording must carry it."""
         async with self._conversation_locks.setdefault(pack, asyncio.Lock()):
             if pack not in self._conversations:
                 args: dict[str, Any] = {
@@ -858,7 +861,15 @@ class MemoryGateway:
                 }
                 if self.run_id:
                     args["run_id"] = self.run_id
-                data = await self._call("conversation_create", pack, args, with_conversation=False)
+                inner = _Attempt()
+                try:
+                    data = await self._call(
+                        "conversation_create", pack, args, with_conversation=False, attempt=inner
+                    )
+                except _Degraded:
+                    if outer is not None:
+                        outer.refusals.extend(inner.refusals)
+                    raise
                 self._conversations[pack] = data["id"]  # checked: a non-empty string
             return self._conversations[pack]
 
@@ -895,7 +906,15 @@ class MemoryGateway:
         try:
             response = await self._live(tool, pack, key_args, with_conversation, attempt)
         except _Degraded:
-            refusals = [{"reason": r.reason, "bucket": r.bucket} for r in attempt.refusals]
+            refusals = [
+                {
+                    "reason": r.reason,
+                    "tool": r.tool,
+                    "bucket": r.bucket,
+                    "at": r.at.astimezone(UTC).isoformat(),
+                }
+                for r in attempt.refusals
+            ]
             tape.append(
                 tool,
                 key_args,
@@ -921,13 +940,14 @@ class MemoryGateway:
             attempt.ever_in_doubt = bool(entry.get("sent", False))
             refusals = entry.get("refusals")
             if isinstance(refusals, list):
-                # The refusals this invocation met when recorded, each a degradation again.
+                # The refusals this invocation itself met when recorded, as recorded (tool and
+                # time included). None means it was skipped because the gateway had already
+                # degraded, perhaps by a call that started later: that adds no degradation.
                 for refusal in refusals:
-                    reason, bucket = str(refusal.get("reason")), refusal.get("bucket")
-                    self.degradations.append(Degradation(reason, tool, bucket, self._clock()))
-                    if self.degraded is None:
-                        self.degraded = reason
-            if self.degraded is None:  # a recording made before refusals were kept
+                    self.degradations.append(self._recorded_refusal(refusal, tool))
+                if self.degraded is None:
+                    self.degraded = str(entry["skipped"])
+            elif self.degraded is None:  # a recording made before refusals were kept
                 self.degraded = str(entry["skipped"])
                 first = Degradation(self.degraded, tool, TOOL_BUCKETS.get(tool), self._clock())
                 self.degradations.append(first)
@@ -938,6 +958,21 @@ class MemoryGateway:
         # Checked as a live answer is: a recording made before answers were checked this way may
         # hold one the gateway cannot read, or more fields than it reads.
         return scrub(check_reply(tool, entry["response"]))
+
+    def _recorded_refusal(self, refusal: Mapping[str, Any], tool: str) -> Degradation:
+        """A refusal as a recording kept it; a field it lacks comes from the call or the clock."""
+        at = refusal.get("at")
+        try:
+            moment = datetime.fromisoformat(at) if isinstance(at, str) else self._clock()
+        except ValueError:
+            moment = self._clock()
+        bucket = refusal.get("bucket")
+        return Degradation(
+            str(refusal.get("reason")),
+            str(refusal.get("tool") or tool),
+            bucket if isinstance(bucket, str) else None,
+            moment,
+        )
 
     async def _live(
         self, tool: str, pack: Pack, key_args: Mapping[str, Any], with_conversation: bool, attempt: _Attempt
@@ -956,7 +991,7 @@ class MemoryGateway:
             full.pop("agent_id", None)  # keyed by the agent, but its schema has no agent_id
         if with_conversation:
             self._check_budget(tool, attempt)  # no conversation is opened for a call the ledger refuses
-            full["conversation_id"] = await self._conversation(pack)
+            full["conversation_id"] = await self._conversation(pack, attempt)
         connect = getattr(self.transport, "connect", None)
         call = self.attempt_log.next_call()
         number, waited, retries, rate_retried = 0, 0.0, 0, False
