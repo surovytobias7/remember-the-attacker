@@ -69,7 +69,8 @@ It refuses, naming every problem, when:
 - an output is missing or unreadable, a directory is missing, or both are the same directory;
 - a run's `run_id`, `seed`, `agents`, `memory` or `poisoning` is not the arm's (the FakeMeko run's
   id exactly `run_id_for(...)`, the live run's that id plus the live path's UTC stamp and random
-  suffix, for example `-20261214T010424Z-550652`; a stand-in may have either);
+  suffix, for example `-20261214T010424Z-550652`; a stand-in without `live.json` has the exact
+  id, and one with a `live.json` the stamped id);
 - a `generator_version` is not the code's, or a `cutoff` is not its backend's τ;
 - a `decisions.jsonl` is not the one its summary's `decisions_sha256` names, or its decisions are
   not one per world event, each with its event's time and account and the policy's action at τ
@@ -90,9 +91,10 @@ It refuses, naming every problem, when:
   same checks); a rules run has a model record;
 - the live run has no `live.json`, or its backend is not `live` or `record`, its status is not
   `completed`, it has no list of `degradations`, or its run id, seed, agents or memory differ from
-  its summary's (`--stand-in` drops the first two, so a FakeMeko run or a live-path dry run can
-  stand in for development and tests; the report then says `STAND-IN`); with `--stand-in`, a live
-  Meko run (backend `live` or `record`) is refused, since it needs no stand-in;
+  its summary's. `--stand-in` replaces the first two: the stand-in is a plain FakeMeko run (no
+  `live.json`) or a live-path dry run (`live.json` with backend `fake-dry-run`), for development
+  and tests, and the report then says `STAND-IN`; a live Meko run (backend `live` or `record`) or
+  any other backend is refused with `--stand-in`;
 - the FakeMeko run has a `live.json`, whatever it holds (a live-path or dry run, not a FakeMeko
   run);
 - the arm makes no Meko call (B0, A: one run serves both backends), or is a poisoning arm (D,

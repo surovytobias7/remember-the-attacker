@@ -575,6 +575,23 @@ def test_a_stand_in_may_have_either_run_id(runs):
         agree(fake, live)
 
 
+def test_refuses_a_stand_in_that_is_neither_a_fakemeko_run_nor_a_dry_run(runs):
+    fake, live = runs
+    make_live(live, backend="fake-dry-run")
+    (live / "live.json").unlink()  # a stamped live-path run without its live.json
+    with pytest.raises(
+        AgreementError, match=r"run_id is '[^']*', expected 'seed-100-memory-patterns-rules'(;|$)"
+    ):
+        agree(fake, live)
+    make_live(live, backend="something")
+    with pytest.raises(AgreementError, match="must be a live-path dry run"):
+        agree(fake, live)
+    make_live(live, backend="fake-dry-run")
+    _rename_live(live, RUN_ID)  # a dry run always has a stamped run id
+    with pytest.raises(AgreementError, match="plus the live path's stamp"):
+        agree(fake, live)
+
+
 def test_refuses_the_poisoning_arms(runs):
     fake, live = runs
     with pytest.raises(AgreementError, match="FakeMeko only"):

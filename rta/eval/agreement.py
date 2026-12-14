@@ -48,8 +48,9 @@ be a completed live-path run (its run id the arm's id plus the live path's UTC s
 suffix, and a ``live.json`` with a live or record backend and status ``completed``, of the same run
 id, seed, agents and memory), and the FakeMeko run a plain FakeMeko run (``run_world``'s or
 ``run_world_model``'s outputs, its run id exactly the arm's, no ``live.json``). ``stand_in`` lets a
-FakeMeko run (or a live-path dry run, never a live Meko run) stand in for the live one, for
-development and tests; the report then says so.
+FakeMeko run stand in for the live one, for development and tests: a plain FakeMeko run (no
+``live.json``, the arm's exact run id) or a live-path dry run (backend ``fake-dry-run``, a stamped
+run id), never a live Meko run; the report then says so.
 """
 
 from __future__ import annotations
@@ -71,6 +72,7 @@ TOP_K = RECALL_LIMIT  # the pattern search's limit, so FakeMeko's top 3 is all i
 PATTERNS_PACK = "patterns"
 PACKS = frozenset({"signals", PATTERNS_PACK})  # the datapacks a trace's memories_used names
 LIVE_BACKENDS = frozenset({"live", "record"})  # live.json's backend of a run on live Meko
+DRY_RUN_BACKEND = "fake-dry-run"  # live.json's backend of the live path's dry run on FakeMeko
 # The live path's run id after the arm's id: the UTC start and a random suffix (``new_run_id``).
 PATTERN_ID = re.compile(r"pattern-\d+")  # ``SharedMemory.learn``'s pattern ids
 LIVE_SUFFIX = re.compile(r"-\d{8}T\d{6}Z-[0-9a-f]{6}")
@@ -126,11 +128,11 @@ def read_run(directory: Path, label: str) -> Run:
 
 def _run_id_ok(got: Any, run_id: str, kind: str) -> bool:
     """``fake``: exactly the arm's id; ``live``: the arm's id plus the live path's stamp and
-    suffix; ``either`` (a stand-in for the live run): one of the two."""
+    suffix."""
     if not isinstance(got, str):
         return False
     live = got.startswith(run_id) and LIVE_SUFFIX.fullmatch(got[len(run_id) :]) is not None
-    return {"fake": got == run_id, "live": live, "either": got == run_id or live}[kind]
+    return got == run_id if kind == "fake" else live
 
 
 def _identity_problems(run: Run, arm: Arm, seed: int, tau: int, *, kind: str) -> list[str]:
@@ -143,7 +145,6 @@ def _identity_problems(run: Run, arm: Arm, seed: int, tau: int, *, kind: str) ->
         expected = {
             "fake": repr(run_id),
             "live": f"{run_id!r} plus the live path's stamp and suffix",
-            "either": f"{run_id!r}, or it plus the live path's stamp and suffix",
         }[kind]
         out.append(f"run_id is {got!r}, expected {expected}")
     expected_fields = {
@@ -265,6 +266,10 @@ def _backend_problems(fake: Run, live: Run, stand_in: bool) -> list[str]:
     backend = record.get("backend")
     if stand_in and isinstance(backend, str) and backend in LIVE_BACKENDS:
         out.append("the live run is a live Meko run: compare it without stand_in")
+    elif stand_in and backend != DRY_RUN_BACKEND:
+        out.append(
+            f"a stand-in with a live.json must be a live-path dry run ({DRY_RUN_BACKEND!r}), not {backend!r}"
+        )
     if not stand_in and not (isinstance(backend, str) and backend in LIVE_BACKENDS):
         out.append(f"the live run's backend is {record.get('backend')!r}, not live Meko")
     if not isinstance(record.get("degradations"), list):
@@ -319,7 +324,10 @@ def check_pair(
     check_runnable(seed)
     world = generate(seed)
     problems = []
-    for run, tau, kind in ((fake, tau_fake, "fake"), (live, tau_live, "either" if stand_in else "live")):
+    # A stand-in is a plain FakeMeko run (no live.json, the arm's exact run id) or a live-path dry
+    # run (live.json, a stamped run id); a live run always has the stamped run id.
+    live_kind = "fake" if stand_in and live.live is None else "live"
+    for run, tau, kind in ((fake, tau_fake, "fake"), (live, tau_live, live_kind)):
         found = _identity_problems(run, arm, seed, tau, kind=kind)
         traced = _trace_problems(run)
         decided = _decision_shape_problems(run.decisions) or _decision_problems(run.decisions, world, tau)
