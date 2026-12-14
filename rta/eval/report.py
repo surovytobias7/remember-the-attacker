@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from rta.eval.runs import NOT_FROZEN, mismatches
-from rta.seeds import REPORTED_SEEDS
+from rta.seeds import BURNED_SEEDS, REPORTED_SEEDS
 
 
 def _pct(x: float | None) -> str:
@@ -84,6 +84,9 @@ def _num(x: float | None, unit: str = "") -> str:
 
 def render(report: dict[str, Any]) -> str:
     seeds = report["seeds"]
+    if burned := set(seeds) & set(BURNED_SEEDS):
+        # The burned seed 2 is no world at all: never a reported or a development world.
+        raise ValueError(f"seed {min(burned)} is burned: a report on it is never rendered")
     rules = sorted({a for a, agents in report["agents"].items() if agents == "rules" and a != "B0"})
     # Reported worlds (3-22) reach run_eval only after the tuning freeze unlocked them. run_eval
     # still refits τ on the tuning worlds; rta eval --frozen reads it from the freeze record.

@@ -332,11 +332,13 @@ def test_run_eval_passes_every_wave_for_unlocked_reported_worlds(record_path, mo
 
 def test_report_title_names_reported_worlds(record_path):
     """The rendered title follows the seeds; a development report is relabelled, nothing is run
-    for a reported world."""
+    for a reported world, and a report naming the burned seed 2 is refused."""
     report = asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents="rules"))
     assert render(report).startswith("# Evaluation (development worlds")
     assert render({**report, "seeds": [3]}).startswith("# Evaluation (reported worlds")
-    assert render({**report, "seeds": [2]}).startswith("# Evaluation (development worlds")
+    for seeds in ([2], [2, 3], [2, 100]):
+        with pytest.raises(ValueError, match="burned"):
+            render({**report, "seeds": seeds})
 
 
 def test_run_world_lets_an_unlocked_reported_world_through(record_path, tmp_path):
