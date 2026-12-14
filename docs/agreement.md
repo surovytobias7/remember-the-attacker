@@ -1,0 +1,88 @@
+# FakeMeko's agreement with live Meko: `rta agreement`
+
+Step 6 of the [evaluation protocol](evaluation-protocol.md)'s "How many worlds run live" reports
+arm C's live runs as a descriptive replication, "with FakeMeko's agreement with live Meko
+(retrieval hit@3 and decision agreement on the same worlds) next to it". Step 6 defines both
+numbers (gap G7 of [`docs/tuning-freeze.md`](tuning-freeze.md)); `rta agreement` computes them
+(item R4). Code: [`rta/eval/agreement.py`](../rta/eval/agreement.py) and
+[`rta/commands/agreement.py`](../rta/commands/agreement.py). Both numbers are descriptive: no test,
+threshold or claim rests on them.
+
+```
+uv run rta agreement --fake <FakeMeko run dir> --live <live run dir> --seed <n> \
+  --tau-fake <τ(C, FakeMeko)> --tau-live <τ(C, live)>        # before the freeze
+uv run rta agreement --fake <dir> --live <dir> --seed <n> --frozen   # τ from the freeze record
+uv run rta agreement --fake <dir> --live <dir> --seed 100 --agents rules \
+  --tau-fake 60 --tau-live 70 --stand-in                     # development: a FakeMeko stand-in
+```
+
+Each directory is one run's outputs: `summary.json`, `decisions.jsonl` and `trace.jsonl` (written
+by `run_world`, `run_world_model` or the live path), and for a live run its `live.json`. `--arm`
+defaults to C. The report is printed and written to
+`data/generated/agreement/agreement-seed-<n>-<arm>-<agents>.json` (`--out` to change the folder).
+The command reads files only: it makes no Meko or model call and replays nothing.
+
+## What it computes
+
+**Retrieval hit@3.** A case update's memory read is its pattern search, with a limit of three. The
+query and the limit come from the case window, which the world's events alone determine, and
+pattern ids are given in the order the analyst feed confirms campaigns, in process. So a case
+update on the same event (`event_id` of a trace line) makes the same read in both runs, and a
+pattern id names the same confirmed pattern in both.
+
+- The **relevant** patterns of a live update are the entries of its `memories_used` from the
+  patterns datapack with `verified` true: the patterns code verification accepted on live Meko.
+- FakeMeko's **top 3** for the same event are the pattern ids of its first three patterns-datapack
+  entries, in Meko's order (a candidate that names no pattern counts as a slot and matches nothing).
+- The update is a **hit** when every relevant pattern is in FakeMeko's top 3.
+- **hit@3** = hits / live updates with at least one accepted pattern; undefined when there are none.
+- A live update with no FakeMeko update on its event is a miss (FakeMeko made no read there).
+- Updates only FakeMeko has, and FakeMeko updates that accepted a pattern live did not, have no
+  relevant item: they are counted (`fake_only_updates`,
+  `fake_updates_accepting_a_pattern_live_did_not`), not scored.
+
+Why this choice, and not the overlap of accepted ids or agreement on whether any pattern was
+accepted: it is the most conservative (one missing pattern or update is a miss; rank 4 and below
+does not count), and relevance is the protocol's own: a recalled pattern counts only when code
+verifies it, on the backend FakeMeko stands in for. Verification depends only on in-process steps,
+so a pattern in FakeMeko's top 3 is accepted there too, and a hit means FakeMeko's run used every
+pattern live Meko's did. See the protocol change of 14 Dec 2026
+([`docs/protocol-changes/2026-12-14-build-fake-live-agreement.md`](protocol-changes/2026-12-14-build-fake-live-agreement.md)).
+
+**Decision agreement.** The share of world events with the same action (`allow`, `step_up`,
+`hold`, `block`) in both runs, each run's action at its own backend's τ (the `cutoff` its summary
+records), with the count of every pair of actions (`pairs`, FakeMeko's first). Both runs decide
+every world event exactly once, so no event is unmatched.
+
+The report also lists the live run's number of degradations (`live.json`), since a degraded live
+run is kept as it ran (step 7).
+
+## Refusals
+
+It refuses, naming every problem, when:
+
+- an output is missing or unreadable, a directory is missing, or both are the same directory;
+- a run's `run_id`, `seed`, `agents`, `memory` or `poisoning` is not the arm's (the FakeMeko run's
+  id exactly `run_id_for(...)`, the live run's that id plus the live path's stamp and suffix);
+- a `generator_version` is not the code's, or a `cutoff` is not its backend's τ;
+- a `decisions.jsonl` is not the one its summary's `decisions_sha256` names, or its decisions are
+  not one per world event, each with its event's time and account and the policy's action at τ
+  (the same check as `rta eval --frozen`);
+- a trace line is of another run, two trace lines are of one event, or a line has no
+  `memories_used` list;
+- the arm uses model agents and the two runs' model pins differ, or one has none;
+- the live run has no `live.json`, or its backend is not `live` or `record`, its status is not
+  `completed`, or its run id, seed, agents or memory differ from its summary's (`--stand-in` drops
+  the first two, so a FakeMeko run can stand in for development and tests; the report then says
+  `STAND-IN`);
+- the FakeMeko run has a `live.json` (a live-path or dry run, not a FakeMeko run);
+- the arm makes no Meko call (B0, A: one run serves both backends);
+- the seed may not be run (a reported seed before the freeze); with `--frozen`, there is no valid
+  record, the world is not in its live replication, or it has no τ for the arm on both backends.
+
+## Not yet
+
+The live path's `summary.json` (PR #56 as of 14 Dec 2026) does not record `memory`, `poisoning`,
+`cutoff`, `generator_version` or `decisions_sha256`, so `rta agreement` refuses its runs until the
+live path writes them (`rta.detect.run_meta.run_fields`), as `run_world` does. The tests use two
+FakeMeko runs of development world 100 as stand-ins (`tests/test_agreement.py`).

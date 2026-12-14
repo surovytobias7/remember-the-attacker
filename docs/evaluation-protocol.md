@@ -521,6 +521,24 @@ backend of every analysis before any reported world runs:
    written into the freeze commit. The replication does not run past the end date: a world of it
    without a complete live run of arm C by then is reported as incomplete, and so is a world of it
    whose pair "Runs and reruns" or step 7 would call missing.
+   **FakeMeko's agreement with live Meko** compares, per world of the replication, arm C's
+   FakeMeko run with its live run, as a description only: no test, threshold or claim rests on
+   it. *Retrieval hit@3*: a case update's memory read is its pattern search (limit 3). Its query
+   comes from the case window, which the world's events alone determine, and pattern ids are
+   given in the order the analyst feed confirms campaigns, so a case update on the same event
+   makes the same read in both runs and a pattern id names the same pattern. The relevant
+   patterns of an update are those code verification accepted on live Meko (a recalled pattern
+   counts only when verified, never by its score, and live Meko is what FakeMeko stands in for).
+   An update is a hit when **every** one of them is among the pattern ids of FakeMeko's first three
+   pattern candidates for the same event. hit@3 is the share of hits among the live updates with
+   at least one accepted pattern, and undefined when there is none. A live update with no FakeMeko
+   update on its event is a miss; updates only FakeMeko has, and patterns FakeMeko accepted where
+   live did not, are counted next to it but have no relevant item. *Decision agreement*: the share
+   of world events with the same action (`allow`, `step_up`, `hold` or `block`), each run's
+   action at its own backend's τ for arm C, with the counts of every pair of actions; both runs
+   decide every world event once, so no event is unmatched. Both are computed from the runs'
+   outputs only, and refused for runs that are not arm C's runs of the same world at those τ
+   ([`docs/agreement.md`](agreement.md)).
 7. One analysis never mixes backends. A live run that uses up its allocation in a bucket is kept
    as it ran: arm C keeps calling the model as before, but each of its agents' gateways switches
    to degraded mode when it is refused by the exhausted bucket, and then makes no more Meko calls
