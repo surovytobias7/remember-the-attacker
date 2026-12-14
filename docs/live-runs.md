@@ -108,7 +108,9 @@ rta run --seed 100 --memory patterns --live-confirm \
    - Every datapack of the run is **retired**, whatever happened (F9).
 
 The run writes `decisions.jsonl`, `trace.jsonl`, `summary.json` (with the shown waves' results
-only), `live.json` (run id, datapacks, probes, reconciliation, allocation, use per bucket,
+only, and the run's identity as `run_world` writes it: memory, poisoning, cutoff, generator
+version, seconds of the replay and the digest of `decisions.jsonl`, which `rta agreement` checks),
+`live.json` (run id, datapacks, probes, reconciliation, allocation, use per bucket,
 degradations, failure and repeat) and `meko-attempts.jsonl` under `<out>/<run id>/`. The
 live-run log decides how a run ended: a complete run's `live.json` says
 `unconfirmed: see the live-run log` until the log holds its `completed` end, and is rewritten as
