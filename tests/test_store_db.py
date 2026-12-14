@@ -611,7 +611,7 @@ def _two_worlds(conn: psycopg.Connection, tmp_path: Path) -> tuple[str, str, str
         world_id=a,
     )
     other = [event("ev-9", 0, "C0001", "login", "login")]
-    load_world(conn, read_world(write_world(tmp_path / "b", [account("C0001")], other, seed=9)), world_id=b)
+    load_world(conn, read_world(write_world(tmp_path / "b", [account("C0001")], other, seed=109)), world_id=b)
     return a, b, _run_with_results(conn, a)
 
 
@@ -660,7 +660,7 @@ def test_command_line_round_trip(
     settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     accounts, events = synthetic(300, accounts=20, seed=5)
-    directory = write_world(tmp_path / "w", accounts, events, seed=5)
+    directory = write_world(tmp_path / "w", accounts, events, seed=105)
     _use_in_cli(monkeypatch, settings.database_schema)
     wid = _fresh_id("cli")
     assert main(["store", "migrate"]) == 0
@@ -675,7 +675,7 @@ def test_command_line_round_trip(
     assert "300 events loaded in" in out
     assert "first window query over 300 events" in out
     assert "already loaded (same files)" in out
-    assert f"{wid}: seed 5" in out
+    assert f"{wid}: seed 105" in out
     assert "pass" in out
     assert f"World {wid} deleted" in out
     assert DB_URL not in out

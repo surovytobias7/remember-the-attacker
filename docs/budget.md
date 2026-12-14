@@ -98,7 +98,8 @@ read does, trims a torn last line that a crash left unfinished.
   into the reservation, and a later world may be refused.
 - Otherwise it prints the `--cost` and `--portal` options to pass to `rta run` for the world.
 - Bad input (a missing or unknown bucket, a time without a UTC offset, a file that is not a plan,
-  an `--out` that cannot be written) exits with code 2.
+  a plan whose live replication names a seed that is not a reported world (3-22), an `--out`
+  that cannot be written) exits with code 2.
 
 ## Worked example: FakeMeko's predicted costs
 
