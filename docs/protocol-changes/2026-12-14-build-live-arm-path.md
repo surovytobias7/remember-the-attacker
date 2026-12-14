@@ -7,8 +7,9 @@ decisions 6 (a) and 7 (a)).
 
 `rta run` can now run a memory arm on live Meko (`record` or `live` mode) when the owner confirms
 it (`--live-confirm`), and never inside a test run; `--live-dry-run` takes the same path on
-FakeMeko. Each run gets a new run id and a new datapack pair made with `datapack_create`, written
-into a live-run log next to the quota ledger, probed with fixed searches (no hit allowed) and both
+FakeMeko. Each run gets a new run id and new datapacks made with `datapack_create`, one for each
+datapack the arm uses (both for arm C's shape, the signals datapack for arm B's), written into a
+live-run log next to the quota ledger, probed with fixed searches (no hit allowed) and their
 memory counts (zero required; gap G4), and never used again (F9). The run's allocation,
 ⌈1.25 × cost⌉ per bucket, is its per-run caps; a reported world's run would use the study's pool,
 which `rta live reserve` reserves (B3, B6). Before each world the ledger's and the owner's portal

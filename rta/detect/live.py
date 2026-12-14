@@ -41,6 +41,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import uuid
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -275,29 +276,37 @@ def reconcile(backend: _Backend, portal: Mapping[str, int] | None) -> dict[str, 
     return out
 
 
-async def probe(gateway: MemoryGateway) -> dict[str, Any]:
-    """L2: the fixed probe searches (no hit allowed) and both datapacks' memory counts (zero
-    required), through the run's own gateway, so they count against its allocation. Raises
+async def probe(gateway: MemoryGateway, packs: tuple[str, ...] = ("signals", "patterns")) -> dict[str, Any]:
+    """L2: the fixed probe searches (no hit allowed) and the memory counts (zero required) of each
+    of the run's datapacks (``packs``: both for arm C's shape, the signals datapack alone for arm
+    B's), through the run's own gateway, so they count against its allocation. Raises
     LiveRunFailed (repeatable) when a probe fails; returns what they found otherwise."""
-    results: dict[str, Any] = {}
+    searches: dict[str, Any] = {}
     try:
-        signals = await gateway.recall_behavior(PROBE_QUERIES["signals"], limit=PROBE_TOP_K)
-        patterns = await gateway.recall_pattern_candidates(PROBE_QUERIES["patterns"], limit=PROBE_TOP_K)
-        counts = {pack: await gateway.count_memories(pack) for pack in ("signals", "patterns")}
+        if "signals" in packs:
+            searches["memory_search"] = (
+                "signals",
+                await gateway.recall_behavior(PROBE_QUERIES["signals"], limit=PROBE_TOP_K),
+            )
+        if "patterns" in packs:
+            searches["context_search"] = (
+                "patterns",
+                await gateway.recall_pattern_candidates(PROBE_QUERIES["patterns"], limit=PROBE_TOP_K),
+            )
+        counts = {pack: await gateway.count_memories(pack) for pack in packs}  # type: ignore[arg-type]
     except MekoError as exc:
         raise LiveRunFailed(
             f"failed probe: Meko error {exc.code or type(exc).__name__}", repeatable=True
         ) from None
-    results = {
-        "memory_search": {"datapack": "signals", "top_k": PROBE_TOP_K, "hits": len(signals.hits),
-                          "degraded": signals.degraded},
-        "context_search": {"datapack": "patterns", "top_k": PROBE_TOP_K, "hits": len(patterns.hits),
-                           "degraded": patterns.degraded},
-        "memory_count": counts,
-    }  # fmt: skip
-    if signals.degraded or patterns.degraded or None in counts.values():
+    results: dict[str, Any] = {
+        tool: {"datapack": pack, "top_k": PROBE_TOP_K, "hits": len(found.hits), "degraded": found.degraded}
+        for tool, (pack, found) in searches.items()
+    }
+    results["memory_count"] = counts
+    recalls = [found for _, found in searches.values()]
+    if any(found.degraded for found in recalls) or None in counts.values():
         raise LiveRunFailed("failed probe: the gateway degraded", repeatable=True)
-    if signals.hits or patterns.hits:
+    if any(found.hits for found in recalls):
         raise LiveRunFailed("failed probe: a search of a new datapack returned a hit", repeatable=True)
     if any(counts.values()):
         raise LiveRunFailed("failed probe: a new datapack holds memories", repeatable=True)
@@ -403,11 +412,17 @@ async def _one_run(
     gateways: dict[str, MemoryGateway] = {}
     datapacks: Datapacks | None = None
     try:
-        datapacks = await _new_datapacks(backend, run_id, prefix, log)
-        record["datapacks"] = {"signals": str(datapacks.signals), "patterns": str(datapacks.patterns)}
+        packs = _packs_of(memory)
+        datapacks = await _new_datapacks(backend, run_id, prefix, log, packs)
+        record["datapacks"] = {
+            pack: str(datapacks.signals if pack == "signals" else datapacks.patterns)
+            if pack in packs
+            else None
+            for pack in ("signals", "patterns")
+        }
         for name in AGENT_NAMES:
             gateways[name] = backend.open(f"rta-{name}", run_id, datapacks, run_caps=allocation, pool=pool)
-        record["probes"] = await probe(gateways["decider"])
+        record["probes"] = await probe(gateways["decider"], packs)
         # The model is called one call at a time and nothing is prefetched (G11): replay_world
         # asks each agent in turn, and check_live_allowed refused a parallel client.
         world_data, result = await replay_world(
@@ -449,9 +464,19 @@ async def _one_run(
     return record
 
 
-async def _new_datapacks(backend: _Backend, run_id: str, prefix: str, log: LiveLog) -> Datapacks:
-    """A new pair, made with ``datapack_create`` through a set-up gateway on the development
-    datapacks, and logged at once (so it is retired even if the run dies next)."""
+def _packs_of(memory: str) -> tuple[str, ...]:
+    """The datapacks an arm uses ("State": one new datapack for each): arm C's shape both, arm B's
+    the signals datapack only, since signals memory never calls the patterns datapack."""
+    return ("signals", "patterns") if MemoryMode(memory) is MemoryMode.PATTERNS else ("signals",)
+
+
+async def _new_datapacks(
+    backend: _Backend, run_id: str, prefix: str, log: LiveLog, packs: tuple[str, ...]
+) -> Datapacks:
+    """New datapacks, one for each that the arm uses (``packs``), made with ``datapack_create``
+    through a set-up gateway on the development datapacks, and logged at once (so they are
+    retired even if the run dies next). An arm that uses no patterns datapack gets a placeholder
+    id in that slot, derived from the run id and never created; signals memory never calls it."""
     setup_packs = backend.setup_datapacks()
     retired = log.retired()
     if {str(setup_packs.signals), str(setup_packs.patterns)} & retired:
@@ -460,17 +485,18 @@ async def _new_datapacks(backend: _Backend, run_id: str, prefix: str, log: LiveL
     # gateway's datapacks are not the run's.
     setup = backend.open("rta-setup", f"{run_id}-setup", setup_packs)
     try:
-        packs = await setup.create_datapacks(prefix)
+        made = {pack: await setup.create_datapack(f"{prefix}-{pack}") for pack in packs}
     except MekoError as exc:
         raise LiveRunRefused(f"new datapacks could not be made: {exc.code or type(exc).__name__}") from None
     finally:
         await setup.aclose()
-    if packs is None:
+    if None in made.values():
         raise LiveRunRefused("new datapacks could not be made: the set-up gateway degraded")
-    ids = [str(packs.signals), str(packs.patterns)]
+    ids = [str(made[pack]) for pack in packs]
     log.check_new(ids)
     log.datapacks(run_id, ids)
-    return packs
+    placeholder = uuid.uuid5(uuid.NAMESPACE_URL, f"rta-unused-patterns/{run_id}")
+    return Datapacks(made["signals"], made.get("patterns") or placeholder)  # type: ignore[arg-type]
 
 
 def _used(backend: _Backend, run_id: str) -> dict[str, int]:

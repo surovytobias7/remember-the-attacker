@@ -58,19 +58,22 @@ rta run --seed 100 --memory patterns --live-confirm \
    the reconciliation made before its world.
 3. **A new run id** (W5): the arm's id, the UTC start and a random suffix, for example
    `seed-100-memory-patterns-rules-20261214T010424Z-550652`. No run id is ever used twice.
-4. **A new datapack pair** (W5, decision 6 (a)): `datapack_create` makes `rta-<run id>-signals`
-   and `rta-<run id>-patterns`, routed through a set-up gateway on the configured development
-   datapacks (with its own run id, `<run id>-setup`, so a recording keeps the run's manifest).
-   The pair is written into the live-run log as soon as it exists. If it cannot be made, the run
-   fails and is not repeated (the pair is missing).
-5. **The run's gateways**, one per agent, on the new pair, with the run's allocation as per-run
+4. **New datapacks** (W5, decision 6 (a)), one for each datapack the arm uses ("State"):
+   `datapack_create` makes `rta-<run id>-signals` and, for arm C's shape, `rta-<run id>-patterns`,
+   routed through a set-up gateway on the configured development datapacks (with its own run id,
+   `<run id>-setup`, so a recording keeps the run's manifest). Arm B's shape (`--memory signals`)
+   never calls a patterns datapack, so it gets none; its gateways hold a placeholder id derived
+   from the run id in that slot, which is never created. The datapacks are written into the
+   live-run log as soon as they exist. If they cannot be made, the run fails and is not repeated
+   (the pair is missing).
+5. **The run's gateways**, one per agent, on the new datapacks, with the run's allocation as per-run
    caps and the run's traffic pool (B6): `study` for a run of a reported world, which may spend
    the study's reservation; none for tuning and development worlds, which spend the unreserved
    balance. All of them share one attempt log, written with the run.
 6. **Probes** (L2). Through the run's own gateway, so they count against its allocation: a
-   `memory_search` of the signals datapack and a `context_search` of the patterns datapack, each
-   with a fixed query and top-k 10 (`PROBE_QUERIES`, `PROBE_TOP_K`), must return no hit, and both
-   datapacks' memory counts (`datapack_describe`) must be zero. A hit, a count above zero, an
+   `memory_search` of the signals datapack and (arm C's shape) a `context_search` of the patterns
+   datapack, each with a fixed query and top-k 10 (`PROBE_QUERIES`, `PROBE_TOP_K`), must return no
+   hit, and each new datapack's memory count (`datapack_describe`) must be zero. A hit, a count above zero, an
    error or a degraded gateway fails the run (an infrastructure failure).
 7. **The replay**, as on FakeMeko, through the hook of `replay_world` (`run_id`, `gateways`).
 8. **The end.**
@@ -107,7 +110,7 @@ do not read the log, so those settings must never be pointed at a retired datapa
 
 - An **infrastructure failure** (a write in doubt, a failed probe, an account-cap refusal, a Meko
   call whose retries ran out, a model run failure, a crash) is repeated **once, at once**, in the
-  same command: a new run id, a new datapack pair, probes again and no cached answer. If the
+  same command: a new run id, new datapacks, probes again and no cached answer. If the
   repeat fails too, or the month cannot give it a full allocation, or its datapacks cannot be
   made, the world has no complete run (the pair is missing) and the command fails.
 - A run that **started and never ended** (the process died) is a failed run: the next start of its

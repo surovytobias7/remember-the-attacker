@@ -328,3 +328,14 @@ def test_rta_live_reserves_the_study_s_quota_and_lists_the_runs(tmp_path, monkey
     assert "run-1" in printed
     assert "never ended" in printed
     assert "retired datapack pack-a" in printed
+
+
+def test_arm_b_s_shape_gets_one_new_datapack_and_probes_it_alone(tmp_path):
+    result = asyncio.run(run_live_world(SEED, tmp_path / "out", options(tmp_path), memory="signals",
+                                        settings=Settings()))  # fmt: skip
+    assert result["status"] == "completed"
+    assert result["datapacks"]["patterns"] is None
+    assert LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").retired() == {result["datapacks"]["signals"]}
+    assert set(result["probes"]) == {"memory_search", "memory_count"}
+    assert result["probes"]["memory_count"] == {"signals": 0}
+    assert result["used_in_run"]["context_search"] == 0

@@ -108,7 +108,8 @@ def run_live(args: argparse.Namespace, settings: Any) -> int:
         print(f"{run['run_id']}: {run['status']}{repeat}" + (f" ({run['reason']})" if run["reason"] else ""))
     stats = result["stats"]
     print(f"{result['run_id']}: {stats['cases']} cases, {stats['case_updates']} case updates")
-    print(f"datapacks {result['datapacks']['signals']} and {result['datapacks']['patterns']} (retired)")
+    made = [pack for pack in result["datapacks"].values() if pack]
+    print(f"datapacks {' and '.join(made)} (retired)")
     used = ", ".join(f"{b} {n} of {result['allocation'][b]}" for b, n in result["used_in_run"].items())
     print(f"used of the allocation: {used}")
     if result["degradations"]:
