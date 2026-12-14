@@ -1,4 +1,11 @@
-"""The tuning freeze record (rta.freeze) and the gate it opens for the reported seeds and wave 3."""
+"""The tuning freeze record (rta.freeze) and the gate it opens for the reported seeds and wave 3.
+
+**No reported world is ever built here.** The protocol forbids generating, examining or using
+seeds 2-21 before the tuning freeze, and these tests run long before it. A fixture replaces the
+generator's builder so that any attempt to build a world for a reported seed raises
+``ReportedWorldBuilt`` before anything of that world exists. A test that wants to show the gate
+let a reported seed through expects that exception. Scores are never computed for a reported seed.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +19,7 @@ from typing import Any
 import pytest
 
 import rta.freeze
+import rta.world.generator
 from rta.cli import main
 from rta.detect.run import check_runnable, run_world
 from rta.detect.score import ALL_WAVES, PRE_FREEZE_WAVES, shown_waves
@@ -20,6 +28,23 @@ from rta.eval.report import render
 from rta.freeze import FreezeRecordError, load_record, model_pin_digest, unlocked_seeds, world_digest
 from rta.world import REPORTED_SEEDS, SeedNotAllowedError, check_seed, generate
 from rta.world.generator import GENERATOR_VERSION
+
+
+class ReportedWorldBuilt(Exception):
+    """Raised instead of building a reported world: the gate let the seed through."""
+
+
+@pytest.fixture(autouse=True)
+def never_build_a_reported_world(monkeypatch):
+    real = rta.world.generator.Builder
+
+    def guarded(config, seed, *args, **kwargs):
+        if seed in REPORTED_SEEDS:
+            raise ReportedWorldBuilt(seed)
+        return real(config, seed, *args, **kwargs)
+
+    monkeypatch.setattr(rta.world.generator, "Builder", guarded)
+
 
 COMMITTED = Path(rta.freeze.__file__).with_name("tuning-freeze.json")
 PIN = json.loads((Path(rta.freeze.__file__).parent / "detect" / "model_pin.json").read_text("utf-8"))
@@ -221,7 +246,8 @@ def test_valid_record_unlocks_the_reported_seeds(record_path):
     for seed in REPORTED_SEEDS:
         check_seed(seed)
         check_runnable(seed)
-    assert generate(2).seed == 2
+    with pytest.raises(ReportedWorldBuilt):
+        generate(2)  # past the gate; the fixture stops the build
     with pytest.raises(ValueError, match="development seeds 100-119"):
         check_runnable(22)  # neither reported nor development: never runnable
 
@@ -254,20 +280,46 @@ def test_wave_three_is_shown_for_unlocked_reported_worlds_only(record_path):
         shown_waves([2, 100])
 
 
-def test_run_eval_shows_wave_three_on_unlocked_reported_worlds(record_path):
+class Stop(Exception):
+    pass
+
+
+def test_run_eval_passes_every_wave_for_unlocked_reported_worlds(record_path, monkeypatch):
+    """run_eval lets unlocked reported worlds through and hands every wave to the arms. The arms'
+    runs are replaced, so no world is replayed or scored."""
     write(record_path, fake_record())
-    report = asyncio.run(run_eval(arms=("B0",), seeds=(2,), agents="rules"))
-    assert report["waves_shown"] == [1, 2, 3]
-    assert report["seeds"] == [2]
-    assert render(report).startswith("# Evaluation (reported worlds")
+    seen: list[tuple[list[int], frozenset[int]]] = []
+
+    async def spy(arm, seeds, settings, runner, budget, waves):
+        seen.append((list(seeds), waves))
+        raise Stop
+
+    monkeypatch.setattr("rta.eval.harness._run_arm", spy)
+    with pytest.raises(Stop):
+        asyncio.run(run_eval(arms=("B0",), seeds=(2, 21), agents="rules"))
+    assert seen == [([2, 21], ALL_WAVES)]
+    seen.clear()
+    with pytest.raises(Stop):
+        asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents="rules"))
+    assert seen == [([100], PRE_FREEZE_WAVES)]
     with pytest.raises(ValueError, match="never scored together"):
         asyncio.run(run_eval(arms=("B0",), seeds=(2, 100), agents="rules"))
 
 
-def test_run_world_scores_wave_three_on_an_unlocked_reported_world(record_path, tmp_path):
+def test_report_title_names_reported_worlds(record_path):
+    """The rendered title follows the seeds; a development report is relabelled, nothing is run
+    for a reported world."""
+    report = asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents="rules"))
+    assert render(report).startswith("# Evaluation (development worlds")
+    assert render({**report, "seeds": [2]}).startswith("# Evaluation (reported worlds")
+
+
+def test_run_world_lets_an_unlocked_reported_world_through(record_path, tmp_path):
     write(record_path, fake_record())
-    result = asyncio.run(run_world(2, tmp_path, memory="off"))
-    assert set(result["score"]["caught_before_by_wave"]) == {"1", "2", "3"}
+    out = tmp_path / "runs"
+    with pytest.raises(ReportedWorldBuilt):
+        asyncio.run(run_world(2, out, memory="off"))
+    assert not out.exists()  # nothing written
 
 
 # ----- tampered or invalid records ---------------------------------------------------------------
@@ -454,7 +506,7 @@ def test_world_oracle_withholds_wave_three_on_tuning_worlds(record_path, state, 
         assert not any(cid.startswith("W3-") for cid in seed[arm]["outcomes"])
 
 
-def test_world_oracle_shows_wave_three_on_an_unlocked_reported_world(record_path, capsys):
+def test_world_oracle_lets_an_unlocked_reported_world_through(record_path):
     write(record_path, fake_record())
-    assert main(["world", "oracle", "--seeds", "2"]) in (0, 1)
-    assert "W3:" in capsys.readouterr().out
+    with pytest.raises(ReportedWorldBuilt):
+        main(["world", "oracle", "--seeds", "2"])
