@@ -284,7 +284,8 @@ class SearchableLog:
     def assumption_failed(self, *, final: bool = False) -> bool:
         """Whether the settle-time assumption failed in tuning: a sampled write or a turn's memory
         not found by the seventh poll, or a late memory, in any live tuning run; with ``final``
-        (no more measurement can be made), also when no live tuning run was measured at all."""
+        (no more measurement can be made), also when no time-to-searchable was measured at all (no
+        write or turn found in any live tuning run)."""
         state = self._state()
         if state.late or any(m.status == "not_found" for m in state.measurements):
             return True
@@ -309,7 +310,7 @@ class SearchableLog:
         """What the freeze commit reports: S per run, the writes and turns measured per datapack
         and run, the poll attempts (logged and sent), the longest time, the last wait, the settle
         time and the assumption. The freeze commit uses ``final=True``: no live tuning run can be
-        measured any more, so none measured at all means the assumption failed."""
+        measured any more, so no time measured at all means the assumption failed."""
         state = self._state()
         measured: dict[str, dict[str, int]] = {}
         for item in state.measurements:
@@ -350,7 +351,7 @@ class SearchableLog:
                 continue
             try:
                 _apply(json.loads(line, parse_constant=_no_constant, object_pairs_hook=_unique), state)
-            except (ValueError, KeyError, TypeError):
+            except (ValueError, KeyError, TypeError, OverflowError):
                 raise SearchableLogUnreadable(
                     "the time-to-searchable log holds a line it cannot read; repair it first"
                 ) from None
@@ -361,7 +362,7 @@ class SearchableLog:
         try:
             _validate(entry)  # the reader's own check: the writer never appends what it refuses
             line = json.dumps(entry, sort_keys=True, allow_nan=False) + "\n"
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             raise ValueError("not a valid time-to-searchable record; nothing was written") from None
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with file_lock(self.lock_path):
@@ -518,7 +519,13 @@ def _month(value: str) -> str:
 
 def _duration(value: Any) -> bool:
     """Whether ``value`` is a number of seconds: finite and not negative (a bool is no number)."""
-    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+    if type(value) not in (int, float):
+        return False
+    try:
+        number = float(value)  # an int too large for a float is no time either
+    except OverflowError:
+        return False
+    return math.isfinite(number) and number >= 0
 
 
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

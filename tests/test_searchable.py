@@ -965,3 +965,20 @@ def test_a_repeated_key_fails_closed(tmp_path):
     log.path.write_text(line + "\n", "utf-8")
     with pytest.raises(SearchableLogUnreadable):
         log.report(final=True)
+
+
+def test_a_time_too_large_for_a_float_fails_closed(tmp_path):
+    log = new_log(tmp_path)
+    with pytest.raises(ValueError, match="time in seconds"):
+        log.measured(Measurement("run-1", "write", "w", "signals", "found", 10**400, 0))
+    with pytest.raises(ValueError, match="number of seconds"):
+        log.wait("run-1", 10**400, 0, START)
+    assert not log.path.exists()
+    for record in (
+        {**VALID["measured"], "event": "measured", "seconds": 10**400},
+        {**VALID["wait"], "event": "wait", "seconds": 10**400},
+    ):
+        log.path.unlink(missing_ok=True)
+        _with_line(log, record)
+        with pytest.raises(SearchableLogUnreadable):
+            log.report()

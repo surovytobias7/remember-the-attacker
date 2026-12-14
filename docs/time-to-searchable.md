@@ -133,8 +133,9 @@ time is a finite number of seconds at least 0 and only a found write or turn has
 are not negative. Records must also be consistent. An attempt never sent (`not_sent`,
 `ledger_refused`, `skipped`) has no send time, one Meko answered (`answered`, `rate_limited`,
 `quota`) has one, and attempt 0 is only a `skipped` call. A write has no memories of its own and
-is never `non_extracting`. A turn is in the signals datapack, has no memory exactly when it is
-`non_extracting`, and has at least one when it is `found` or `not_found`.
+is never `non_extracting`. A turn is in the signals datapack. A `non_extracting` turn has no memory,
+a `found` or `not_found` turn has at least one, and a `stopped` turn has any number so far (none
+if it stopped before its first listing found one).
 A record that fails it is never written (`ValueError`, the file unchanged). A line it cannot read
 (not UTF-8, or not such a record) makes every read fail (`SearchableLogUnreadable`) until the file is repaired. So does a last
 line without its newline, which also refuses every append: such a line is neither cut off nor
@@ -146,12 +147,13 @@ From the log:
 
 - `longest()` is the longest time-to-searchable over all runs.
 - `assumption_failed()` is true when a write or a turn's memory was not found, or a late memory
-  appeared. With `final=True` it is also true when no run was measured at all.
+  appeared. With `final=True` it is also true when no time-to-searchable was measured at all (no
+  write or turn found in any run).
 - `largest_turn()` is the most memories one turn produced (from the `listed` lines too).
 - `report()` gives what the freeze commit states: S per run, the writes and turns measured per
   datapack and run, the poll attempts (logged and sent), the longest time, the last wait, the
   settle time and the assumption. The freeze commit uses `report(final=True)`, since no live tuning
-  run can be measured any more; then no run measured at all means the assumption failed.
+  run can be measured any more; then no time measured at all means the assumption failed.
 
 ## The waits (L7) and the settle time (L11)
 
