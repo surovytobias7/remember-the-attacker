@@ -3,11 +3,18 @@
 - ``run_world_model`` and ``fit_model`` run one world and fit the cutoff with model agents, each
   world after the client's parallel prefetch (``ModelClient.prefetch``). They score the shown waves
   only (1 and 2): the fit reads benign scores only, as the harness's, and no withheld campaign is
-  scored or written.
+  scored or written. ``fit_model`` with ``poisoning`` fits arm D's or D-naive's own cutoff from the
+  same tuning runs that record its model usage.
+- **No rules-only fallback in a tuning run.** A run on a tuning world (``fit_model`` always) needs
+  a strict client (``ModelClient(strict=True)``, which fails the run on a call whose retries ran
+  out) and is refused before any call otherwise; after the run its record must show no fallback
+  (``rta.detect.run.require_strict`` and ``checked_record``, which every replay applies). The
+  record says so: ``"no_fallback": true`` and ``"fallbacks": 0``.
 - ``plan_runs`` counts what a model run would ask, with no call: it replays each world once in
   planning mode (every agent records its case input and returns its rules observation) and counts
   the case views, the distinct inputs (one call each, before retries) and those the answer cache
-  already holds. It scores nothing and prints no per-wave figure.
+  already holds, also for the poisoning arms D and D-naive. It scores nothing and prints no
+  per-wave figure.
 - ``smoke`` makes a handful of real calls to prove the pinned configuration, the retry schedule
   and the cache: it takes the first case inputs of tuning world 0 (arm C's shape), asks them in
   parallel through a fresh client whose very first attempt is made to fail (so it is retried
@@ -31,7 +38,7 @@ from rta.detect.claude_cli import CliReply
 from rta.detect.model_client import ModelClient
 from rta.detect.pipeline import DEFAULT_CUTOFF, write_jsonl
 from rta.detect.poisoning import Poisoning
-from rta.detect.run import replay_world, run_id_for
+from rta.detect.run import replay_world, require_strict, run_id_for
 from rta.detect.score import shown_waves
 from rta.eval.harness import PRE_FREEZE_WAVES, WorldRun, fit_cutoff
 from rta.world import TUNING_SEEDS, WorldData
@@ -49,7 +56,9 @@ async def replay_model(
     settings: Any = None,
     poisoning: str = "none",
 ) -> tuple[WorldData, Any]:
-    """``replay_world`` with model agents, after the client's parallel prefetch. In memory."""
+    """``replay_world`` with model agents, after the client's parallel prefetch. In memory. A
+    tuning world needs a strict client and its record must show no fallback (``replay_world``)."""
+    require_strict(client, seed)
 
     def replay() -> Any:
         return replay_world(seed, memory=memory, agents="model", cutoff=cutoff, settings=settings,
@@ -116,19 +125,35 @@ async def run_world_model(
 
 
 async def fit_model(
-    out: Path, client: ModelClient, *, memory: str, settings: Any = None, budget: float = 0.05
+    out: Path,
+    client: ModelClient,
+    *,
+    memory: str,
+    settings: Any = None,
+    budget: float = 0.05,
+    poisoning: str = "none",
 ) -> dict[str, Any]:
     """The protocol's operating point for model agents: both tuning worlds replayed in turn (each
     prefetched, each restoring the isolated configuration once), then the smallest cutoff at which
     at most ``budget`` of the pooled benign cohort is flagged (``rta.eval.harness.fit_cutoff``, which
     reads benign scores only). The tuning worlds' waves 1 and 2 are then counted at that cutoff;
     no withheld campaign is scored. Writes ``fit-memory-<mode>-model.json`` under ``out``: the fit,
-    those counts and each run's model record; no decision, trace or world."""
+    those counts and each run's model record; no decision, trace or world.
+
+    ``poisoning`` (``governed`` or ``naive``, on ``patterns`` memory) fits arm D's or D-naive's own
+    cutoff. Those runs are the arm's tuning runs, which record its model usage in any case, so the
+    fit costs no extra call. Their injected contacts' decisions are kept apart (``replay_world``),
+    so the fit reads the world's benign cohort only, as for every other arm. The file is then
+    ``fit-memory-patterns-model-poisoning-<governed|naive>.json``."""
+    if not client.strict:
+        raise ValueError("a fit is a tuning run: no rules-only fallback, so the model client must be strict")
     runs, records = [], {}
     for seed in TUNING_SEEDS:
-        world, result = await replay_model(seed, client, memory=memory, settings=settings)
+        world, result = await replay_model(
+            seed, client, memory=memory, settings=settings, poisoning=poisoning
+        )
         runs.append(WorldRun(seed, world, json.loads(json.dumps(result.decisions)), frozenset()))
-        records[run_id_for(seed, memory, "model")] = result.stats.get("model")
+        records[run_id_for(seed, memory, "model", poisoning)] = result.stats.get("model")
     fit = fit_cutoff(runs, budget)
     kept = ("campaigns_by_wave", "caught_before_by_wave", "benign_fp_customers", "benign_cohort")
     worlds = []
@@ -138,6 +163,7 @@ async def fit_model(
     report = {
         **fit,
         "memory": memory,
+        "poisoning": Poisoning(poisoning).value,
         "agents": "model",
         "budget": budget,
         "waves_shown": sorted(PRE_FREEZE_WAVES),
@@ -145,21 +171,36 @@ async def fit_model(
         "model": records,
     }
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"fit-memory-{memory}-model.json"
+    arm = Poisoning(poisoning)
+    suffix = "" if arm is Poisoning.NONE else f"-poisoning-{arm.value}"
+    path = out / f"fit-memory-{memory}-model{suffix}.json"
     path.write_bytes(dumps_json(report))
     return {**report, "file": str(path)}
 
 
+def planned_shapes(memories: Sequence[str], poisonings: Sequence[str]) -> list[tuple[str, str]]:
+    """The (memory, poisoning) shapes a plan counts: every memory mode without poisoning, and each
+    poisoning arm on ``patterns`` memory, the only memory it runs on."""
+    shapes = [(m, "none") for m in memories] if "none" in poisonings else []
+    return shapes + [("patterns", p) for p in poisonings if p != "none"]
+
+
 async def plan_runs(
-    seeds: Sequence[int], memories: Sequence[str], *, cache: AnswerCache | None = None
+    seeds: Sequence[int],
+    memories: Sequence[str],
+    *,
+    cache: AnswerCache | None = None,
+    poisonings: Sequence[str] = ("none",),
 ) -> list[dict[str, Any]]:
     pin = model_pin.load()
     rows = []
-    for memory in memories:
+    for memory, poisoning in planned_shapes(memories, poisonings):
         for seed in seeds:
             planner = ModelClient(None, cache_mode="off", pin=pin)
             await planner.prefetch(
-                lambda s=seed, m=memory, p=planner: replay_world(s, memory=m, agents="model", runner=p)
+                lambda s=seed, m=memory, p=planner, x=poisoning: replay_world(
+                    s, memory=m, agents="model", runner=p, poisoning=x
+                )
             )
             views = planner.collected_asks
             requests = planner.take_collected()
@@ -169,7 +210,8 @@ async def plan_runs(
                     reply = cache.get(request.determinants)
                     cached += reply is not None and request.validate(reply) is not None
             rows.append({
-                "run_id": run_id_for(seed, memory, "model"), "seed": seed, "memory": memory,
+                "run_id": run_id_for(seed, memory, "model", poisoning), "seed": seed, "memory": memory,
+                "poisoning": poisoning,
                 "views": views, "distinct_inputs": len(requests), "cached": cached,
             })  # fmt: skip
     return rows

@@ -233,6 +233,14 @@ async def run_eval(
         # The tuning worlds fit τ and are never evaluation worlds.
         raise ValueError("only the development worlds 100-119 may be evaluated before the tuning freeze")
     waves = shown_waves(seeds)  # wave 3 only for reported worlds, after the freeze
+    strict = not isinstance(runner, ModelClient) or runner.strict
+    if not strict and any(arm.available and arm.agents == "model" for arm in wanted):
+        # Every model arm is fitted on the tuning worlds first, and a tuning run never falls back
+        # to the rules: checked before any call.
+        raise ValueError(
+            "model arms fit τ on the tuning worlds with no rules-only fallback:"
+            " the model client must be strict"
+        )
     runs: dict[tuple[str, str, str], dict[str, Any]] = {}
     unavailable = [arm.name for arm in wanted if not arm.available]
     for arm in wanted:
