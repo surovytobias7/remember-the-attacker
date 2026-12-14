@@ -599,8 +599,8 @@ class _ClockHistory:
 class _Watch:
     """The clock history of one measurement, from the write or the end of the turn on: every
     reading taken through the measurement gateway's clock, in order, must be no more than
-    ``CLOCK_TOLERANCE`` earlier than the latest moment seen, and every wait must end at its
-    deadline (which then counts as seen)."""
+    ``CLOCK_TOLERANCE`` earlier than the latest moment seen, and no wait may end more than the
+    tolerance before its deadline (which then counts as seen; a late end is fine)."""
 
     def __init__(self, history: _ClockHistory, since: datetime | None) -> None:
         self.history, self.latest = history, since
@@ -966,7 +966,7 @@ async def measure_turn(
             _keep(log, Measurement(run, "turn", key, "signals", status, seconds, len(memories))), listing
         )
 
-    for wait in WAITS:
+    for number, wait in enumerate(WAITS, start=1):
         try:
             await poller.watch.sleep_until(anchor + timedelta(seconds=wait), sleep)
             now_count, sent = await poller.send(
@@ -991,6 +991,11 @@ async def measure_turn(
                 )
                 if any(h.id == memory_id for h in recall.hits):
                     found[memory_id] = hit_sent or poller.watch.read()
+                elif number == len(WAITS):
+                    # Not found by the seventh poll: the turn is not found, whatever becomes of
+                    # the searches still to come, so it is recorded now, before any of them can
+                    # be refused or stopped.
+                    return result("not_found", None)
         except MeasurementStopped:
             return result("stopped", None)
     if not memories:

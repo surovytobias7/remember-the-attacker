@@ -1203,3 +1203,27 @@ def test_an_early_wake_up_stops_the_measurement(tmp_path):
     run(gw.write_signal("w-1", TEXT))
     assert measure_write(gw, log, clock).status == "stopped"
     assert polls(log) == []
+
+
+@pytest.mark.parametrize("then", ["refused", "cut_off"])
+def test_a_memory_missed_at_the_seventh_poll_is_recorded_at_once(tmp_path, monkeypatch, then):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock, FakeMeko(verbatim_extraction=True)), new_log(tmp_path)
+    run(gw.log_turn("case 7: device fingerprint reused", "escalate", seed="t-1"))
+    run(gw.log_turn("case 8: payee reused across accounts", "escalate", seed="t-2"))
+    original, seen = FakeMeko._memory_search, {"n": 0}
+
+    def search(self, args):
+        seen["n"] += 1
+        if seen["n"] == 14:  # the second memory's seventh search
+            if then == "refused":
+                return bad_request()
+            clock.at = CUTOFF + timedelta(seconds=1)
+        return {**original(self, args), "results": []}  # never a hit
+
+    monkeypatch.setattr(FakeMeko, "_memory_search", search)
+    result = measure_turn(gw, log, clock)
+    assert result.measurement.status == "not_found"
+    assert result.measurement.memories == 2
+    assert log.assumption_failed()
+    assert seen["n"] == 13  # recorded before the next search could be refused or stopped

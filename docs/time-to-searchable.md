@@ -40,7 +40,9 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
   the seventh poll.
   - A turn is `found` when every memory was found; its time is that of its last memory.
   - It is `non_extracting` when it produced no memory; such a turn does not enter the maximum.
-  - It is `not_found` when one of its memories was never found.
+  - It is `not_found` when one of its memories was never found. That is recorded as soon as a
+    memory's seventh search comes back without it, before the searches still to come, so a later
+    refusal or stop cannot lose it.
 - **Late memories** (`late_memories`) are ids that appear between two listings and are not the
   memory id of an explicit write made in between. Each one is logged.
 - **A poll's result is decided by the clock read once the call has come back**, however it came
