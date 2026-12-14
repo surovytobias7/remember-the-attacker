@@ -17,8 +17,10 @@ It also decides what a new run of a world is (``slot``), under "Runs and reruns"
 the one repeat of a failed run (only immediately after it, before any other run starts), or a
 rerun the owner declares after a change. Only one live run goes at a time per log
 (:meth:`LiveLog.running`, an OS-held lock kept for the whole world, its repeat included), so a run
-that started and never ended belongs to a process that died: it is a failed run, and the next
-start of its world is its repeat.
+that started and never ended belongs to a process that died: the next live run, of any world,
+ends it as a failed run (with the writes the write index still holds pending for its datapacks)
+as soon as it takes the lock. Like any failed run, it is repeated only if no other run started
+after it.
 
 The file fails closed, like the ledger: a line that cannot be read, a second ``start`` or ``end``
 of one run, or a line for a run that never started refuses every live run until it is repaired.
@@ -37,6 +39,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from rta.memory.errors import StorageFailed
+from rta.memory.factory import WRITE_INDEX
+from rta.memory.gateway import WriteIndex
 from rta.memory.ledger import file_lock, heal_torn_tail
 
 LIVE_LOG = "meko-live-runs.jsonl"  # next to the ledger
@@ -118,13 +123,34 @@ class LiveLog:
     def _end_dead_runs(self) -> None:
         """With the run lock just taken, no other process is running a world: every run with no
         end belongs to a process that died, and ends here, failed (it may be repeated). Called
-        under the log's lock."""
-        for run in self._runs():
-            if run.status is None:
-                self._append({
-                    "event": "end", "run": run.run_id, "status": "failed",
-                    "reason": "crash: the run started and never ended", "repeatable": True,
-                })  # fmt: skip
+        under the log's lock.
+
+        F4: the writes its process claimed and never saw answered are still pending in the write
+        index beside the ledger (its datapacks served it alone); they are logged with its end, and
+        the datapacks they touched as retired by them."""
+        dead = [run for run in self._runs() if run.status is None]
+        if not dead:
+            return
+        try:
+            unresolved = WriteIndex(self.path.with_name(WRITE_INDEX)).unresolved()
+        except StorageFailed:  # its message is fixed; a dead run's pending writes must not be lost
+            raise LiveRunRefused(
+                "the write index cannot be read, so a run that never ended cannot be logged with its"
+                " pending writes; repair it first"
+            ) from None
+        for run in dead:
+            pending = [
+                {"kind": "write", "datapack_id": pack, "key": key}
+                for pack, key in unresolved
+                if pack in run.datapacks
+            ]
+            reason = "crash: the run started and never ended"
+            if pending:
+                reason += ", with a memory write in doubt"
+            self._append({
+                "event": "end", "run": run.run_id, "status": "failed", "reason": reason, "repeatable": True,
+                "pending": pending, "retired_by_doubt": sorted({p["datapack_id"] for p in pending}),
+            })  # fmt: skip
 
     def snapshot(self) -> tuple[list[RunEntry], bool]:
         """Every run and whether a live world is going, read together under the log's lock: a run

@@ -68,6 +68,7 @@ from rta.memory import (
     fail_if_in_doubt,
     open_gateway,
 )
+from rta.memory.errors import LedgerCorrupt
 from rta.memory.factory import FAKE_DATAPACKS, WRITE_INDEX, datapacks_from
 from rta.memory.gateway import in_doubt_of, retired_datapacks
 from rta.memory.ledger import MONTHLY_CAPS, allocation_for
@@ -395,7 +396,10 @@ async def run_live_world(
     with log.running():
         slot = log.slot(world, rerun=options.rerun)
         # Reconciled first, so the balance check sees what the portal says was spent.
-        reconciliation = reconcile(backend, options.portal)
+        try:
+            reconciliation = reconcile(backend, options.portal)
+        except LedgerCorrupt as exc:  # its message is fixed text, safe to show
+            raise LiveRunRefused(f"the quota ledger cannot be reconciled: {exc}") from None
         _check_balance(backend, allocation, pool)
         return await _world(seed, out, backend, log, slot, world, allocation, pool, reconciliation,
                             memory=memory, agents=agents, cutoff=cutoff, runner=runner)  # fmt: skip

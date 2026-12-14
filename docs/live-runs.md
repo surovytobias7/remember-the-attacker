@@ -51,7 +51,7 @@ rta run --seed 100 --memory patterns --live-confirm \
    (`meko-live-runs.jsonl.running`, held by the OS) for the whole world, its repeat included; a
    second live run on the same ledger is refused at once. So a run the log shows as started and
    never ended belongs to a process that died: as soon as it holds the lock, the command writes
-   that run's `end` line (a crash, a failed run) before anything else.
+   that run's `end` line (a crash, a failed run, with its pending writes) before anything else.
 2. **What this run is.** The live-run log says whether it is the world's first run, its one
    repeat, or a declared rerun, or refuses it.
 3. **Reconciliation** (B11). For each bucket the ledger's count this month and the owner's portal
@@ -129,8 +129,10 @@ do not read the log, so those settings must never be pointed at a retired datapa
   its datapacks cannot be made, the world has no complete run (the pair is missing) and the
   command fails.
 - A run whose command was **interrupted**, or that **started and never ended** (the process
-  died), is a failed run: the next start of its world is its repeat (and the `end` line of a run
-  that never ended is written then).
+  died), is a failed run. The next live command, of any world, writes the `end` line of a run that
+  never ended as soon as it takes the run lock, with the writes the write index still holds
+  pending for that run's datapacks (F4). The failed run is repeated by the next start of its
+  world only if no other live run started in between (see below).
 - A repeat runs only **immediately after** the failed run: if another live run started after it,
   the failed run is not repeated.
 - A world with a complete run, or with a failed run and its failed repeat, takes no further run

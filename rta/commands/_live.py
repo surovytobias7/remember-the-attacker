@@ -103,15 +103,13 @@ def run_live(args: argparse.Namespace, settings: Any) -> int:
     except LiveRunFailed as exc:
         print(f"live run failed: {exc}")
         for run in exc.runs:
-            if run["outputs_written"]:
-                print(f"{run['run_id']}: live.json, attempt log and pending writes in {run['directory']}")
-            else:
-                print(f"{run['run_id']}: its files could not be written; the live-run log holds its failure"
-                      " and pending writes (rta live runs)")  # fmt: skip
+            print(_where(run))
         return 3
     for run in result["runs"]:
         repeat = f", repeat of {run['repeat_of']}" if run["repeat_of"] else ""
         print(f"{run['run_id']}: {run['status']}{repeat}" + (f" ({run['reason']})" if run["reason"] else ""))
+        if run["status"] != "completed":
+            print(_where(run))
     stats = result["stats"]
     print(f"{result['run_id']}: {stats['cases']} cases, {stats['case_updates']} case updates")
     made = [pack for pack in result["datapacks"].values() if pack]
@@ -122,3 +120,11 @@ def run_live(args: argparse.Namespace, settings: Any) -> int:
         print(f"degraded gateways: {len(result['degradations'])} refusals (see live.json)")
     print(f"written to {result['directory']}")
     return 0
+
+
+def _where(run: dict[str, Any]) -> str:
+    """Where a failed run's files are, or that they could not be written."""
+    if run["outputs_written"]:
+        return f"{run['run_id']}: live.json, attempt log and pending writes in {run['directory']}"
+    return (f"{run['run_id']}: its files could not be written; the live-run log holds its failure"
+            " and pending writes (rta live runs)")  # fmt: skip

@@ -576,3 +576,86 @@ def test_the_cli_says_when_a_failed_run_s_files_could_not_be_written(tmp_path, m
     printed = capsys.readouterr().out
     assert printed.count("its files could not be written") == 2
     assert "live.json, attempt log" not in printed
+
+
+def test_the_cli_names_a_failed_run_s_missing_files_after_a_good_repeat(tmp_path, monkeypatch, capsys):
+    from rta.cli import main
+
+    original_describe, original_dump = FakeMeko._datapack_describe, live.dumps_json
+    calls = {"describe": 0, "dump": 0}
+
+    def describe(self, args):  # the first run's first probe finds a memory: a failed probe
+        calls["describe"] += 1
+        return {**original_describe(self, args), "memory_count": 1 if calls["describe"] == 1 else 0}
+
+    def dump(value):  # and its live.json cannot be written
+        calls["dump"] += 1
+        if calls["dump"] == 1:
+            raise OSError("not writable")
+        return original_dump(value)
+
+    monkeypatch.setattr(FakeMeko, "_datapack_describe", describe)
+    monkeypatch.setattr(live, "dumps_json", dump)
+    costs = [arg for bucket, n in COSTS.items() for arg in ("--cost", f"{bucket}={n}")]
+    assert main(["run", "--seed", str(SEED), "--live-dry-run", "--out", str(tmp_path / "out"), *costs]) == 0
+    printed = capsys.readouterr().out
+    assert printed.count("its files could not be written") == 1
+    assert "completed, repeat of" in printed
+
+
+def test_a_run_that_never_ended_is_logged_with_its_pending_writes(tmp_path):
+    from rta.memory.factory import WRITE_INDEX
+    from rta.memory.gateway import WriteIndex
+
+    log = LiveLog(tmp_path / "meko-live-runs.jsonl")
+    world = "seed-100/memory-patterns/rules/live"
+    with log.running():
+        log.start("run-1", world, log.slot(world))
+        log.add_datapack("run-1", "pack-a")
+        log.add_datapack("run-1", "pack-b")
+    writes = WriteIndex(tmp_path / WRITE_INDEX)
+    assert writes.claim("pack-a", "run-1/k1")[0] == "claimed"  # its process died before the answer
+    assert writes.claim("pack-z", "other/k2")[0] == "claimed"  # another datapack's: not this run's
+    with log.running():
+        pass
+    end = log_lines_at(tmp_path / "meko-live-runs.jsonl")[-1]
+    assert end["event"] == "end"
+    assert end["status"] == "failed"
+    assert end["reason"] == "crash: the run started and never ended, with a memory write in doubt"
+    assert end["pending"] == [{"kind": "write", "datapack_id": "pack-a", "key": "run-1/k1"}]
+    assert end["retired_by_doubt"] == ["pack-a"]
+    assert log.slot(world).repeat_of == "run-1"
+
+
+def test_an_unreadable_write_index_refuses_to_end_a_dead_run(tmp_path):
+    from rta.memory.factory import WRITE_INDEX
+
+    log = LiveLog(tmp_path / "meko-live-runs.jsonl")
+    with log.running():
+        log.start("run-1", "w", log.slot("w"))
+    (tmp_path / WRITE_INDEX).write_text("not json\n", encoding="utf-8")
+    with pytest.raises(LiveRunRefused, match="write index cannot be read"), log.running():
+        pass
+    assert log.runs()[0].status is None  # nothing was written; the run lock was let go
+    assert not log.is_running()
+
+
+def test_a_corrupt_ledger_refuses_the_run_before_anything_is_spent(tmp_path, capsys):
+    from rta.cli import main
+
+    dry = tmp_path / "out" / "live-dry-run"
+    dry.mkdir(parents=True)
+    (dry / "ledger.jsonl").write_text("not a record\n", encoding="utf-8")
+    costs = [arg for bucket, n in COSTS.items() for arg in ("--cost", f"{bucket}={n}")]
+    portal = [arg for bucket in COSTS for arg in ("--portal", f"{bucket}=0")]
+    args = ["run", "--seed", str(SEED), "--live-dry-run", "--out", str(tmp_path / "out"), *costs, *portal]
+    assert main(args) == 2
+    assert (
+        "live run refused (nothing was spent): the quota ledger cannot be reconciled"
+        in capsys.readouterr().out
+    )
+    assert not (dry / "meko-live-runs.jsonl").exists() or LiveLog(dry / "meko-live-runs.jsonl").runs() == []
+
+
+def log_lines_at(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
