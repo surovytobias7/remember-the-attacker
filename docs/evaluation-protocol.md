@@ -50,10 +50,10 @@ Two lessons from step 2 shaped the design:
 
 - **Tuning worlds:** seeds 0 and 1. Prompts, rules, the prefilter and the operating points are
   set on these only.
-- **Reported worlds:** seeds 2-21, twenty independent worlds. They are not generated, examined
+- **Reported worlds:** seeds 3-22, twenty independent worlds. They are not generated, examined
   or used for anything before the tuning freeze commit, and the generator refuses them until
-  then (see [The tuning freeze commit](#the-tuning-freeze-commit)). Seeds 2-6 keep their role as
-  the first worlds to run live.
+  then (see [The tuning freeze commit](#the-tuning-freeze-commit)). The live worlds start at
+  seed 3. Seed 2 is burned (Changes, 14 Dec 2026): refused forever, it is never any kind of world.
 - **Development worlds:** seeds 100 and up, for checking the generator and this protocol only,
   including pilots of the arms' comparison (`rta pilot`, seeds 100-119), also on stress
   variants of these worlds (`rta stress`), and the demo UI (`rta demo`, which replays one of
@@ -81,7 +81,7 @@ freeze record and changes nothing else: no code and no document. That commit is 
 reported at the freeze (among them every arm's τ per backend, the settle time, S, M, the probes,
 the measured costs, the allocation, N_live, the named month, the end date, the confirmatory backend
 and the world lists), and code reads these values from the record. The code that unlocks the
-reported seeds 2-21 and wave 3 merges before the tuning runs and is gated on the record: until the
+reported seeds 3-22 and wave 3 merges before the tuning runs and is gated on the record: until the
 record exists, the generator refuses the reported seeds and every path withholds wave 3. So the
 freeze commit changes no code after the tuning runs, and every change to this protocol merges
 before it. What this protocol calls frozen, pinned or tested in the tuning freeze commit is the
@@ -499,7 +499,7 @@ backend of every analysis before any reported world runs:
    into the freeze commit in every case, and it is the cutoff for a missing pair on every backend
    (step 8).
 5. **The confirmatory backend is FakeMeko** (the owner's decision of 13 Dec 2026). Before that
-   decision, the primary test ran on live Meko over seeds 2 to N_live + 1 if N_live was set and the
+   decision, the primary test ran on live Meko over seeds 3 to N_live + 2 if N_live was set and the
    settle-time assumption held in tuning, with arm C live on exactly those worlds, in seed order,
    each after arm A's run of it. The owner chose step 6's backend before the freeze, whatever N_live
    turns out to be and whether or not the assumption holds, so the primary test and H2 run on
@@ -510,7 +510,7 @@ backend of every analysis before any reported world runs:
    change after it.
 6. The **primary test runs on FakeMeko over all twenty worlds** (step 5) and is reported as a test
    of the memory design, not of Meko. Arm C also runs live on as many worlds as the available
-   budget allows at the same allocation and as can finish by the end date, starting at seed 2, as
+   budget allows at the same allocation and as can finish by the end date, starting at seed 3, as
    a descriptive replication (with the frozen settle time, or, if the settle-time
    assumption failed in tuning, see "Measuring time-to-searchable", 20 minutes, twice the
    measurement's limit), with FakeMeko's agreement with live Meko (retrieval hit@3 and decision
@@ -1182,7 +1182,7 @@ that already had an entry here keeps it here.
   fewer evidence ids, with every score and action the same, and were retaken; nothing was re-tuned.
   Then, once, the development pilot again (`rta recall --seeds development`, `rta poisoning`, `rta
   eval`, and the D/D-naive-against-C comparison): every number equals the first two pilots'.
-- **13 Dec 2026, FakeMeko breaks search ties by write order (before any reported world
+- **13 Dec 2026, FakeMeko breaks search ties by write order (before any reported world (3-22)
   existed).** ([`docs/detection.md`](detection.md), "Tied hits".) The fix the owner asked for
   in the entry above. FakeMeko broke ties between equal search scores by memory id, and its ids
   come from a counter that every write moves, so the poisoning arms' extracted turns reordered the
@@ -1204,7 +1204,7 @@ that already had an entry here keeps it here.
   moved slightly; arms A and C, H6 and the C − A comparison equal the earlier pilots', and D and
   D-naive now decide every event exactly as C on all 22 worlds. Nothing was changed because of
   it. How live Meko orders tied hits has not been measured.
-- **13 Dec 2026, stress worlds rerun after behaviour-level recall (before any reported world
+- **13 Dec 2026, stress worlds rerun after behaviour-level recall (before any reported world (3-22)
   existed).** ([`docs/stress-worlds.md`](stress-worlds.md).) The entry of 12 Dec 2026 on stress
   worlds measured arm C before behaviour-level recall and the write-order ties. `rta stress
   --sweep` was rerun on `main` after both, with no change to any variant, seed, cutoff rule or
@@ -1220,7 +1220,7 @@ that already had an entry here keeps it here.
   development seeds, and both changes gave a byte-identical report. The 12 Dec entry's count of a
   stress world's attack calls over all waves was dropped from it and from the stress document,
   since it included wave 3; what was looked at is unchanged. Nothing was set on these numbers.
-- **13 Dec 2026, clarifications deferred from the protocol's review (before any reported world
+- **13 Dec 2026, clarifications deferred from the protocol's review (before any reported world (3-22)
   existed).** The non-blocking findings of the last review of PR #13, resolved before the tuning
   freeze; no number, threshold or hypothesis changed, and no arm result informed them. (a) Every
   explicit write and logged turn of a tuning run that is not measured, also while a datapack's or
@@ -1244,7 +1244,7 @@ that already had an entry here keeps it here.
   to the frozen settle time, and both are stated with every live result. The Meko gateway's
   module docstring still said that a degraded arm falls back to its rules; it now says that the
   arm keeps running without memory, as the gateway's rule 6 and step 7 already did.
-- **13 Dec 2026, stress worlds: breaking the ring's link to wave 1 (before any reported world
+- **13 Dec 2026, stress worlds: breaking the ring's link to wave 1 (before any reported world (3-22)
   existed).** ([`docs/stress-worlds.md`](stress-worlds.md), "Breaking the ring's link".) The stress
   sweep showed that most of arm C's lead comes from the ring's wave-2 campaigns, which the
   generator always links to wave 1 (mule M1 or phone FP-X). The generator gained `ring_link_prob`:
@@ -1273,7 +1273,7 @@ that already had an entry here keeps it here.
   the broken ring campaigns (13 and 12 of 26). These are development worlds of a variant,
   descriptive only; nothing was set on them.
 - **13 Dec 2026, result header, three descriptive rows, run records and H6 in the evaluation
-  harness (before any reported world existed).** ([`docs/evaluation-harness.md`](evaluation-harness.md),
+  harness (before any reported world (3-22) existed).** ([`docs/evaluation-harness.md`](evaluation-harness.md),
   "What it computes" and "Run records".) Tuning-freeze items R1, R2, R3, R5 and H3. `rta eval` now
   prints the result header of "Runs and reruns" (generator version, tuning freeze commit, model
   id, CLI version, N_live and every arm's τ) with every result table; the values the freeze record
@@ -1294,7 +1294,7 @@ that already had an entry here keeps it here.
   43 and 62 of 62 ring accounts flagged after the first confirmation for A and C. No arm result
   informed the change.
 - **13 Dec 2026, Meko gateway: retries, attempt log, writes in doubt and the measurement's tools
-  (before any reported world existed).** ([`docs/meko-gateway.md`](meko-gateway.md), "Retries,
+  (before any reported world (3-22) existed).** ([`docs/meko-gateway.md`](meko-gateway.md), "Retries,
   the attempt log and writes in doubt".) Items F2-F5, B12, L4 and W5 of
   [`docs/tuning-freeze.md`](tuning-freeze.md). The gateway now retries a call that failed with a
   transport error, a timeout or a server error up to three times, after 10, 60 and 300 seconds
@@ -1310,7 +1310,7 @@ that already had an entry here keeps it here.
   what the protocol already required, and no arm runs on live Meko yet; on FakeMeko no call fails,
   so arm results there are unchanged.
 - **13 Dec 2026, τ of the poisoning arms, the cutoff test for every arm and no rules-only fallback
-  in the code (before any reported world existed).** ([`docs/tuning-freeze.md`](tuning-freeze.md),
+  in the code (before any reported world (3-22) existed).** ([`docs/tuning-freeze.md`](tuning-freeze.md),
   items A9-A12 and decision 4.) Code only; the protocol's rules are unchanged. The owner accepted
   decision 4 (a): `rta run --fit` now accepts `--poisoning governed|naive` and fits τ(D) and
   τ(D-naive) from each arm's own two tuning runs, the same runs whose model record gives step 4
@@ -1353,8 +1353,10 @@ that already had an entry here keeps it here.
   opened. CI keeps no artifacts. The tests now replace the generator's builder, so no test can
   build a reported world. The owner decides whether world 2 stays a reported world. Other entries
   dated 13 and 14 Dec 2026 say "before any reported world existed" in their headings. For world 2,
-  those headings are subject to this disclosure.
-- **13 Dec 2026, the owner's decisions before the tuning freeze (before any reported world
+  those headings are subject to this disclosure. On 14 Dec 2026 the owner replaced world 2 with
+  seed 22, and those headings now say "before any reported world (3-22) existed" (see
+  [`docs/protocol-changes/2026-12-14-t3-replace-reported-world-seed-22.md`](protocol-changes/2026-12-14-t3-replace-reported-world-seed-22.md)).
+- **13 Dec 2026, the owner's decisions before the tuning freeze (before any reported world (3-22)
   existed).** On 13 Dec 2026 the owner took the recommended option of every open decision in
   [`docs/tuning-freeze.md`](tuning-freeze.md), section 4, and the recommendations that its section
   5 gives for the gaps found in this protocol were adopted. No arm result informed any of them:
@@ -1391,7 +1393,7 @@ that already had an entry here keeps it here.
   own month's unreserved balance after the poll budget's check. Gaps G3, G7, G8, G10 and
   G14 had no recommendation and stay open.
 - **13 Dec 2026, quota ledger: run allocations, the study's reservation and the poll tools
-  (before any reported world existed).** ([`docs/meko-gateway.md`](meko-gateway.md), "Quota
+  (before any reported world (3-22) existed).** ([`docs/meko-gateway.md`](meko-gateway.md), "Quota
   ledger".) Items B3, B6 and L9 of [`docs/tuning-freeze.md`](tuning-freeze.md). The ledger gained
   what step 2 and step 3 of "How many worlds run live" describe: a run's allocation (⌈1.25 × cost⌉
   per bucket, `allocation_for`) set from code as its per-run caps, and a reservation per bucket
@@ -1402,7 +1404,7 @@ that already had an entry here keeps it here.
   that said the ledger meters neither tool now says so. No arm result
   informed this change: it is bookkeeping the protocol already required, and no arm calls these
   tools or runs under a reservation yet.
-- **14 Dec 2026, fraud-playbook knowledge base, explanation only (before any reported world
+- **14 Dec 2026, fraud-playbook knowledge base, explanation only (before any reported world (3-22)
   existed).** ([`docs/playbooks.md`](playbooks.md).) Six synthetic playbooks (phishing proxy,
   SIM swap, credential stuffing, support social engineering, mule cash-out and genuine
   look-alikes), written in plain words, with no wave-3 playbook in any passage. The gateway gained
@@ -1427,7 +1429,7 @@ that already had an entry here keeps it here.
   looked at on its own. The playbooks were written before that print and not changed because of
   it. Nothing was set on it, and no arm result informed this change. "Worlds" and H2's row under
   "Secondary results" list this disclosure with the earlier four.
-- **14 Dec 2026, trace walkthroughs (before any reported world existed).**
+- **14 Dec 2026, trace walkthroughs (before any reported world (3-22) existed).**
   ([`docs/walkthroughs.md`](walkthroughs.md).) `rta walkthrough` renders Challenge 3's trace
   walkthroughs from existing run outputs, with the detector's view and the evaluator's view (the
   ground truth) kept apart, and a built-in, deterministic choice of three showcase cases. It reads

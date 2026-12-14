@@ -1,10 +1,12 @@
 """The tuning freeze record (rta.freeze) and the gate it opens for the reported seeds and wave 3.
 
 **No reported world is ever built here.** The protocol forbids generating, examining or using
-seeds 2-21 before the tuning freeze, and these tests run long before it. A fixture replaces the
-generator's builder so that any attempt to build a world for a reported seed raises
-``ReportedWorldBuilt`` before anything of that world exists. A test that wants to show the gate
-let a reported seed through expects that exception. Scores are never computed for a reported seed.
+seeds 3-22 before the tuning freeze, and these tests run long before it; seed 2 is burned and
+never built at all. A guard that tests/conftest.py installs for every test
+(``tests/reported_guard.py``) replaces the generator's builder so that any attempt to build a world
+for seeds 2-22 raises ``ReportedWorldBuilt`` before anything of that world exists. A test that
+wants to show the gate let a reported seed through expects that exception. Scores are never
+computed for a reported seed.
 """
 
 from __future__ import annotations
@@ -26,25 +28,9 @@ from rta.detect.score import ALL_WAVES, PRE_FREEZE_WAVES, shown_waves
 from rta.eval.harness import run_eval
 from rta.eval.report import render
 from rta.freeze import FreezeRecordError, load_record, model_pin_digest, unlocked_seeds, world_digest
-from rta.world import REPORTED_SEEDS, SeedNotAllowedError, check_seed, generate
+from rta.world import BURNED_SEEDS, REPORTED_SEEDS, SeedNotAllowedError, check_seed, generate
 from rta.world.generator import GENERATOR_VERSION
-
-
-class ReportedWorldBuilt(Exception):
-    """Raised instead of building a reported world: the gate let the seed through."""
-
-
-@pytest.fixture(autouse=True)
-def never_build_a_reported_world(monkeypatch):
-    real = rta.world.generator.Builder
-
-    def guarded(config, seed, *args, **kwargs):
-        if seed in REPORTED_SEEDS:
-            raise ReportedWorldBuilt(seed)
-        return real(config, seed, *args, **kwargs)
-
-    monkeypatch.setattr(rta.world.generator, "Builder", guarded)
-
+from tests.reported_guard import ReportedWorldBuilt
 
 COMMITTED = Path(rta.freeze.__file__).with_name("tuning-freeze.json")
 PIN = json.loads((Path(rta.freeze.__file__).parent / "detect" / "model_pin.json").read_text("utf-8"))
@@ -67,7 +53,7 @@ def budget(costs: dict[str, tuple[int, int]], used: int = 100) -> tuple[dict[str
 
 def fake_record() -> dict[str, Any]:
     """A valid record under the owner's decisions of 13 Dec 2026: every confirmatory list is FakeMeko
-    over seeds 2-21, no N_live fits, and arm C runs live on seeds 2-4 as a descriptive replication.
+    over seeds 3-22, no N_live fits, and arm C runs live on seeds 3-5 as a descriptive replication.
     The pooled benign cohort of tuning worlds 0 and 1 is 268 customers, so 5% is 13.4."""
     allocation, money = budget(COSTS)
     reported = list(REPORTED_SEEDS)
@@ -118,7 +104,7 @@ def fake_record() -> dict[str, Any]:
         "named_month": "2027-01",
         "end_date": "2027-01-10T23:59:00Z",
         "confirmatory": {name: {"backend": "fake", "seeds": reported} for name in rta.freeze.CONTRASTS},
-        "live_replication": {"backend": "live", "seeds": [2, 3, 4]},
+        "live_replication": {"backend": "live", "seeds": [3, 4, 5]},
         "model_usage": [
             {
                 "arm": arm,
@@ -157,7 +143,7 @@ def fake_record() -> dict[str, Any]:
 
 def n_live_record() -> dict[str, Any]:
     """A valid record in which N_live = 8 fits: N_live is only reported, and every confirmatory
-    list stays on FakeMeko over seeds 2-21 (step 5 as the owner's decision amends it)."""
+    list stays on FakeMeko over seeds 3-22 (step 5 as the owner's decision amends it)."""
     record = fake_record()
     costs = {b: (c[0] // 3, c[1] // 3) for b, c in COSTS.items()}
     allocation, money = budget(costs)
@@ -185,26 +171,38 @@ def write(path: Path, record: dict[str, Any] | str) -> None:
 # ----- no record ---------------------------------------------------------------------------------
 
 
+def test_the_reported_seeds_are_3_to_22_and_seed_2_is_burned():
+    assert tuple(range(3, 23)) == REPORTED_SEEDS
+    assert BURNED_SEEDS == (2,)
+    assert rta.freeze.REPORTED == REPORTED_SEEDS
+    assert not set(BURNED_SEEDS) & {*REPORTED_SEEDS, 0, 1, *range(100, 120)}
+
+
 def test_no_record_refuses_every_reported_seed(record_path):
     assert load_record() is None
     assert unlocked_seeds() == frozenset()
-    for seed in REPORTED_SEEDS:
+    for seed in range(2, 23):
         with pytest.raises(SeedNotAllowedError, match="tuning freeze"):
             check_seed(seed)
         with pytest.raises(SeedNotAllowedError, match="tuning freeze"):
             check_runnable(seed)
     with pytest.raises(ValueError, match="tuning freeze"):
+        shown_waves([3])
+    with pytest.raises(ValueError, match="burned"):
         shown_waves([2])
 
 
-def test_no_record_refusals_in_every_entry_point(record_path, tmp_path, capsys):
+@pytest.mark.parametrize("seed", [2, 3, 22])
+def test_no_record_refusals_in_every_entry_point(record_path, tmp_path, capsys, seed):
     with pytest.raises(SeedNotAllowedError):
-        generate(2)
+        generate(seed)
     with pytest.raises(ValueError, match="development seeds 100-119"):
-        asyncio.run(run_world(2, tmp_path, memory="off"))
+        asyncio.run(run_world(seed, tmp_path, memory="off"))
     with pytest.raises(ValueError, match="tuning freeze"):
-        asyncio.run(run_eval(arms=("B0",), seeds=(2,), agents="rules"))
-    assert main(["model", "plan", "--seeds", "2"]) == 2
+        asyncio.run(run_eval(arms=("B0",), seeds=(seed,), agents="rules"))
+    assert main(["model", "plan", "--seeds", str(seed)]) == 2
+    assert "tuning freeze" in capsys.readouterr().out
+    assert main(["world", "oracle", "--seeds", str(seed)]) != 0
     assert "tuning freeze" in capsys.readouterr().out
 
 
@@ -247,37 +245,63 @@ def test_valid_record_unlocks_the_reported_seeds(record_path):
         check_seed(seed)
         check_runnable(seed)
     with pytest.raises(ReportedWorldBuilt):
-        generate(2)  # past the gate; the fixture stops the build
+        generate(22)  # past the gate; the fixture stops the build
     with pytest.raises(ValueError, match="development seeds 100-119"):
-        check_runnable(22)  # neither reported nor development: never runnable
+        check_runnable(23)  # neither reported nor development: never runnable
+
+
+def test_burned_seed_stays_refused_after_the_freeze(record_path, monkeypatch, tmp_path, capsys):
+    """Seed 2 is refused with a valid record, and even when the gate is made to name it: every
+    refusal comes before a world is built, so ``ReportedWorldBuilt`` is never raised."""
+    write(record_path, n_live_record())
+    assert 2 not in unlocked_seeds()
+    for gate in (unlocked_seeds, lambda: frozenset({2, *REPORTED_SEEDS})):
+        monkeypatch.setattr(rta.freeze, "unlocked_seeds", gate)
+        with pytest.raises(SeedNotAllowedError, match="burned"):
+            check_seed(2)
+        with pytest.raises(SeedNotAllowedError, match="burned"):
+            check_runnable(2)
+        with pytest.raises(SeedNotAllowedError, match="burned"):
+            generate(2)
+        with pytest.raises(SeedNotAllowedError, match="burned"):
+            asyncio.run(run_world(2, tmp_path / "runs", memory="off"))
+        with pytest.raises(SeedNotAllowedError, match="burned"):
+            asyncio.run(run_eval(arms=("B0",), seeds=(2,), agents="rules"))
+        with pytest.raises(ValueError, match="burned"):
+            shown_waves([2])
+        assert main(["model", "plan", "--seeds", "2"]) == 2
+        assert "burned" in capsys.readouterr().out
+        assert main(["world", "oracle", "--seeds", "2"]) != 0
+        assert "burned" in capsys.readouterr().out
+    assert not (tmp_path / "runs").exists()
 
 
 def test_only_the_unlocked_seeds_pass_the_gate(record_path, monkeypatch, tmp_path):
     """The gate lets through only what ``unlocked_seeds`` returns, in every entry point. A valid
     record names all twenty worlds today, so a narrower gate is simulated here."""
     write(record_path, fake_record())
-    monkeypatch.setattr(rta.freeze, "unlocked_seeds", lambda: frozenset({2, 3}))
-    check_seed(2)
-    check_runnable(3)
-    assert shown_waves([2, 3]) == ALL_WAVES
+    monkeypatch.setattr(rta.freeze, "unlocked_seeds", lambda: frozenset({3, 4}))
+    check_seed(3)
+    check_runnable(4)
+    assert shown_waves([3, 4]) == ALL_WAVES
     with pytest.raises(SeedNotAllowedError, match="freeze record names it"):
-        check_seed(4)
+        check_seed(5)
     with pytest.raises(SeedNotAllowedError, match="freeze record names it"):
-        asyncio.run(run_world(4, tmp_path, memory="off"))
+        asyncio.run(run_world(5, tmp_path, memory="off"))
     with pytest.raises(ValueError, match="freeze record names it"):
-        asyncio.run(run_eval(arms=("B0",), seeds=(4,), agents="rules"))
+        asyncio.run(run_eval(arms=("B0",), seeds=(5,), agents="rules"))
     with pytest.raises(ValueError, match="unlocks"):
-        shown_waves([4])
+        shown_waves([5])
 
 
 def test_wave_three_is_shown_for_unlocked_reported_worlds_only(record_path):
     assert shown_waves([0, 1]) == PRE_FREEZE_WAVES
     assert shown_waves([100, 119]) == PRE_FREEZE_WAVES
     write(record_path, fake_record())
-    assert shown_waves([2, 21]) == ALL_WAVES
+    assert shown_waves([3, 22]) == ALL_WAVES
     assert shown_waves([100]) == PRE_FREEZE_WAVES  # development worlds keep waves 1-2 after the freeze
     with pytest.raises(ValueError, match="never scored together"):
-        shown_waves([2, 100])
+        shown_waves([3, 100])
 
 
 class Stop(Exception):
@@ -296,29 +320,32 @@ def test_run_eval_passes_every_wave_for_unlocked_reported_worlds(record_path, mo
 
     monkeypatch.setattr("rta.eval.harness._run_arm", spy)
     with pytest.raises(Stop):
-        asyncio.run(run_eval(arms=("B0",), seeds=(2, 21), agents="rules"))
-    assert seen == [([2, 21], ALL_WAVES)]
+        asyncio.run(run_eval(arms=("B0",), seeds=(3, 22), agents="rules"))
+    assert seen == [([3, 22], ALL_WAVES)]
     seen.clear()
     with pytest.raises(Stop):
         asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents="rules"))
     assert seen == [([100], PRE_FREEZE_WAVES)]
     with pytest.raises(ValueError, match="never scored together"):
-        asyncio.run(run_eval(arms=("B0",), seeds=(2, 100), agents="rules"))
+        asyncio.run(run_eval(arms=("B0",), seeds=(3, 100), agents="rules"))
 
 
 def test_report_title_names_reported_worlds(record_path):
     """The rendered title follows the seeds; a development report is relabelled, nothing is run
-    for a reported world."""
+    for a reported world, and a report naming the burned seed 2 is refused."""
     report = asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents="rules"))
     assert render(report).startswith("# Evaluation (development worlds")
-    assert render({**report, "seeds": [2]}).startswith("# Evaluation (reported worlds")
+    assert render({**report, "seeds": [3]}).startswith("# Evaluation (reported worlds")
+    for seeds in ([2], [2, 3], [2, 100]):
+        with pytest.raises(ValueError, match="burned"):
+            render({**report, "seeds": seeds})
 
 
 def test_run_world_lets_an_unlocked_reported_world_through(record_path, tmp_path):
     write(record_path, fake_record())
     out = tmp_path / "runs"
     with pytest.raises(ReportedWorldBuilt):
-        asyncio.run(run_world(2, out, memory="off"))
+        asyncio.run(run_world(22, out, memory="off"))
     assert not out.exists()  # nothing written
 
 
@@ -360,14 +387,22 @@ INVALID = {
     "missing bucket": mutate(lambda r: r["allocation"].pop("kb_search")),
     "n_live does not fit": mutate(lambda r: r.update(n_live=8)),
     "n_live not a choice": mutate(lambda r: r.update(n_live=9)),
-    "replication does not fit": mutate(lambda r: r["live_replication"].update(seeds=[2, 3, 4, 5])),
-    "replication not from seed 2": mutate(lambda r: r["live_replication"].update(seeds=[3, 4])),
-    "primary not all twenty": mutate(lambda r: r["confirmatory"]["primary"].update(seeds=[2, 3])),
+    "replication does not fit": mutate(lambda r: r["live_replication"].update(seeds=[3, 4, 5, 6])),
+    "replication not from seed 3": mutate(lambda r: r["live_replication"].update(seeds=[4, 5])),
+    "replication from the burned seed 2": mutate(lambda r: r["live_replication"].update(seeds=[2, 3])),
+    "primary not all twenty": mutate(lambda r: r["confirmatory"]["primary"].update(seeds=[3, 4])),
+    "primary with the burned seed 2": mutate(
+        lambda r: r["confirmatory"]["primary"].update(seeds=list(range(2, 22)))
+    ),
+    "H2 with the burned seed 2 added": mutate(
+        lambda r: r["confirmatory"]["H2"].update(seeds=list(range(2, 23)))
+    ),
+    "H6 on the old worlds 2-21": mutate(lambda r: r["confirmatory"]["H6"].update(seeds=list(range(2, 22)))),
     "live primary": mutate(lambda r: r["confirmatory"]["primary"].update(backend="live")),
     "H2 on other worlds": mutate(lambda r: r["confirmatory"]["H2"].update(seeds=[5])),
-    "H3 on few worlds": mutate(lambda r: r["confirmatory"]["H3"].update(seeds=[2])),
+    "H3 on few worlds": mutate(lambda r: r["confirmatory"]["H3"].update(seeds=[3])),
     "H4 live": mutate(lambda r: r["confirmatory"]["H4"].update(backend="live")),
-    "H5 on few worlds": mutate(lambda r: r["confirmatory"]["H5"].update(seeds=list(range(2, 10)))),
+    "H5 on few worlds": mutate(lambda r: r["confirmatory"]["H5"].update(seeds=list(range(3, 10)))),
     "H6 live": mutate(lambda r: r["confirmatory"]["H6"].update(backend="live")),
     "replication on FakeMeko": mutate(lambda r: r["live_replication"].update(backend="fake")),
     "n_live false": mutate(lambda r: r.update(n_live=False)),
@@ -393,8 +428,8 @@ INVALID = {
     "named month too early": mutate(
         lambda r: r.update(named_month="2020-01", end_date="2020-01-10T23:59:00Z")
     ),
-    "non-reported seed": mutate(lambda r: r["confirmatory"]["H2"].update(seeds=[2, 22])),
-    "repeated seed": mutate(lambda r: r["confirmatory"]["H2"].update(seeds=[2, 2])),
+    "non-reported seed": mutate(lambda r: r["confirmatory"]["H2"].update(seeds=[3, 23])),
+    "repeated seed": mutate(lambda r: r["confirmatory"]["H2"].update(seeds=[3, 3])),
     "missing contrast": mutate(lambda r: r["confirmatory"].pop("H6")),
     "settle below twice the longest": mutate(lambda r: r["settle"].update(seconds=479)),
     "settle below the last wait": mutate(lambda r: r["settle"].update(last_tuning_wait_seconds=601)),
@@ -419,6 +454,23 @@ INVALID = {
 }
 
 
+@pytest.mark.parametrize(
+    ("where", "seeds"),
+    [("primary", list(range(2, 22))), ("H5", [2, *REPORTED_SEEDS]), ("live_replication", [2, 3, 4])],
+)
+def test_validator_rejects_a_record_listing_the_burned_seed(record_path, where, seeds):
+    record = fake_record()
+    target = record["live_replication"] if where == "live_replication" else record["confirmatory"][where]
+    target["seeds"] = seeds
+    write(record_path, record)
+    with pytest.raises(FreezeRecordError, match="seed 2 is burned"):
+        load_record()
+    with pytest.raises(SeedNotAllowedError, match="burned"):
+        check_seed(2)
+    with pytest.raises(SeedNotAllowedError, match="not valid"):
+        check_seed(3)
+
+
 @pytest.mark.parametrize("name", sorted(INVALID))
 def test_tampered_record_refuses_every_reported_seed(record_path, name):
     write(record_path, INVALID[name]())
@@ -427,9 +479,9 @@ def test_tampered_record_refuses_every_reported_seed(record_path, name):
     with pytest.raises(FreezeRecordError):
         unlocked_seeds()
     with pytest.raises(SeedNotAllowedError, match="stays refused: the tuning freeze record is not valid"):
-        check_seed(2)
+        check_seed(3)
     with pytest.raises(ValueError, match="not valid"):
-        shown_waves([2])
+        shown_waves([3])
 
 
 @pytest.mark.parametrize(
@@ -448,7 +500,7 @@ def test_unreadable_record_refuses(record_path, raw):
     with pytest.raises(FreezeRecordError):
         load_record()
     with pytest.raises(SeedNotAllowedError, match="stays refused: the tuning freeze record is not valid"):
-        check_seed(21)
+        check_seed(22)
 
 
 def test_repeated_key_is_refused(record_path):
@@ -509,7 +561,7 @@ def test_world_oracle_withholds_wave_three_on_tuning_worlds(record_path, state, 
 def test_world_oracle_lets_an_unlocked_reported_world_through(record_path):
     write(record_path, fake_record())
     with pytest.raises(ReportedWorldBuilt):
-        main(["world", "oracle", "--seeds", "2"])
+        main(["world", "oracle", "--seeds", "3"])
 
 
 def test_cost_buckets_are_the_five_of_step_one_and_ledger_buckets():

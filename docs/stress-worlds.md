@@ -84,7 +84,8 @@ Details:
   by chance keeps the main world's data files, and only its manifest differs (at probability 0.5,
   seeds 100, 107 and 108).
 - **Seeds.** Only the tuning seeds 0-1 and the development seeds 100-119 can be generated. The
-  reported seeds 2-21 are refused, as by the main generator, and so is every other seed.
+  reported seeds 3-22 and the burned seed 2 are refused, as by the main generator, and so is every
+  other seed.
 
 ### What the variants leave out
 

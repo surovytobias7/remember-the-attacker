@@ -11,7 +11,7 @@ import pytest
 
 from rta.config import Settings
 from rta.detect import live
-from rta.detect.live import LiveOptions, LiveRunFailed, run_live_world
+from rta.detect.live import LiveOptions, LiveRunFailed, pool_for, run_live_world
 from rta.detect.live_log import LiveLog, LiveRunRefused
 from rta.memory import FakeMeko, QuotaLedger, TransportFailed
 from rta.memory.errors import LedgerCorrupt
@@ -805,3 +805,14 @@ def test_a_later_repeat_needs_the_failed_run_s_allocation(tmp_path, monkeypatch)
     assert result["status"] == "completed"
     assert result["runs"][0]["repeat_of"]
     assert "no_repeat" not in [line["event"] for line in log_lines(tmp_path)]
+
+
+def test_pool_for_classifies_every_seed_and_refuses_the_burned_one():
+    """Tuning and development worlds take no pool, reported worlds the study's, and the burned
+    seed 2 (or any seed that is no world) is refused: nothing is built."""
+    for seed in (0, 1, 100, 119):
+        assert pool_for(seed) is None
+    assert pool_for(3) == pool_for(22) == "study"
+    for seed in (2, 23, 50):
+        with pytest.raises(ValueError, match="neither"):
+            pool_for(seed)

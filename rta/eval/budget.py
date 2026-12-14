@@ -305,7 +305,7 @@ def plan(readings: Readings) -> dict[str, Any]:
             n_live = n
             break
 
-    # B7 and B9, step 6 (lines 512-521): the replication, "starting at seed 2" (the first reported
+    # B7 and B9, step 6 (lines 512-521): the replication, "starting at seed 3" (the first reported
     # seed), as many worlds as the budget allows and as finish by the end date, with the frozen
     # settle time or, if the assumption failed in tuning, 20 minutes.
     settle = readings.settle.seconds if readings.settle.assumption_held else FALLBACK_SETTLE_SECONDS

@@ -13,14 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from rta.world import REPORTED_SEEDS, SeedNotAllowedError, WorldData, generate, write_world
+from rta.world import BURNED_SEEDS, REPORTED_SEEDS, SeedNotAllowedError, WorldData, generate, write_world
 from rta.world.attacks import CONTACT_ACTIONS, CREDENTIAL_ACTIONS
 from rta.world.config import TRANSFER_LIMITS_EUR, WorldConfig, load_config
 from rta.world.oracle import rule_scores
 from rta.world.transcripts import IDENTITY_VERIFIED_NOTE, KBA_PASSED_NOTE, TRANSCRIPTS
 
-# Only the tuning seeds and development seeds are generated here: the reported seeds 2-21 stay
-# unseen until the tuning freeze commit.
+# Only the tuning seeds and development seeds are generated here: the reported seeds 3-22 stay
+# unseen until the tuning freeze commit, and the burned seed 2 is never generated.
 SEEDS = (0, 1)
 DEVELOPMENT_SEEDS = tuple(range(100, 120))
 # Pooled with the tuning seeds for the check of every triple of event attributes (see
@@ -155,7 +155,7 @@ def test_golden_digest(seed: int) -> None:
     assert digest(world(seed)) == GOLDEN[seed]
 
 
-@pytest.mark.parametrize("seed", REPORTED_SEEDS)
+@pytest.mark.parametrize("seed", [*BURNED_SEEDS, *REPORTED_SEEDS])
 def test_reported_seeds_are_refused(seed: int) -> None:
     with pytest.raises(SeedNotAllowedError, match="tuning freeze"):
         generate(seed)
@@ -1586,7 +1586,7 @@ def test_a_wave_too_late_for_its_campaigns_is_refused() -> None:
     assert Counter(c["wave"] for c in w.campaigns) == Counter({1: 5, 2: 6})
 
 
-SWEEP_SEEDS = range(100, 400)  # development seeds; never the reported seeds 2-21
+SWEEP_SEEDS = range(100, 400)  # development seeds; never the reported seeds 3-22 or the burned seed 2
 
 
 @pytest.mark.sweep

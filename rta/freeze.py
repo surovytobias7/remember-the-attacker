@@ -7,10 +7,11 @@ and more (``docs/tuning-freeze.md``, section 1). Under decision 5 (a) the freeze
 commit of a record-only PR, tagged ``tuning-freeze``, that adds ``RECORD_PATH``. The file is absent
 until then. See ``docs/freeze-record.md`` for its fields.
 
-The record is also the **gate**. The reported seeds 2-21 stay refused while no record exists, and
+The record is also the **gate**. The reported seeds 3-22 stay refused while no record exists, and
 also while the record is invalid. A valid record unlocks the reported seeds that its world lists
 name, and only those (``unlocked_seeds``). ``rta.world.generator.check_seed`` asks that function,
-and every other refusal of a reported seed goes through ``check_seed``.
+and every other refusal of a reported seed goes through ``check_seed``. The burned seed 2
+(``rta.seeds.BURNED_SEEDS``) is never unlocked: no world list may name it.
 
 A record is **valid** only when all of these hold:
 
@@ -21,9 +22,10 @@ A record is **valid** only when all of these hold:
    rounded up; the available budget is the cap minus the calls used, the reserve of 500 and two
    allocations, and N_live allocations fit in it. The settle time is at least twice the longest
    time-to-searchable and at least the last tuning wait. Every confirmatory world list (the
-   primary test and H2-H6) is FakeMeko over all of seeds 2-21, whatever N_live is (step 5 as the
+   primary test and H2-H6) is FakeMeko over all of seeds 3-22, whatever N_live is (step 5 as the
    owner's decision of 13 Dec 2026 amends it; "A fixed family of five tests"). Arm C's descriptive
-   live replication runs from seed 2 on and fits in the available budget (step 6).
+   live replication runs from seed 3 on and fits in the available budget (step 6). No list names
+   the burned seed 2.
 3. Its values agree with the code: the generator version and the golden digests of seeds 0 and 1
    (both worlds are generated and hashed), the model pin's digest and the pin's retry schedule.
 
@@ -44,6 +46,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from rta.seeds import BURNED_SEEDS, LIVE_REPLICATION_START, REPORTED_RANGE, REPORTED_SEEDS
+
 RECORD_PATH = Path(__file__).with_name("tuning-freeze.json")
 SCHEMA = "rta-tuning-freeze-v1"
 
@@ -57,7 +61,7 @@ CONTRASTS: tuple[str, ...] = ("primary", "H2", "H3", "H4", "H5", "H6")
 # meters buckets that no arm uses (``kb_upload``, the demo's playbook uploads), and those are not
 # part of an arm's cost.
 BUCKETS: tuple[str, ...] = ("context_search", "kb_search", "memory_add", "memory_search", "turns")
-REPORTED = tuple(range(2, 22))  # rta.world.generator.REPORTED_SEEDS, without importing the generator
+REPORTED = REPORTED_SEEDS  # rta.seeds, which imports nothing, so the generator is not imported
 DEVELOPMENT_RESERVE = 500  # step 3
 REPEAT_ALLOCATIONS = 2  # step 3
 # The named month (step 3): January 2027, by the owner's decision of 13 Dec 2026 ("The named month
@@ -174,9 +178,18 @@ class Budget(_Strict):
     available: int  # may be negative: then no world fits
 
 
+def _reported_seed(seed: int) -> int:
+    """A seed of a world list: one of the reported seeds 3-22, and never the burned seed 2."""
+    if seed in BURNED_SEEDS:
+        raise ValueError(f"seed {seed} is burned and never a reported world")
+    if seed not in REPORTED_SEEDS:
+        raise ValueError(f"seed {seed} is not a reported seed ({REPORTED_RANGE})")
+    return seed
+
+
 class WorldList(_Strict):
     backend: WorldBackend
-    seeds: list[Annotated[int, Field(ge=2, le=21)]]
+    seeds: list[Annotated[int, AfterValidator(_reported_seed)]]
 
     @model_validator(mode="after")
     def _distinct(self) -> WorldList:
@@ -345,13 +358,14 @@ def _check_worlds(record: FreezeRecord) -> None:
     for name in CONTRASTS:
         world_list = record.confirmatory[name]
         if world_list.backend != "fake" or world_list.seeds != list(REPORTED):
-            raise ValueError(f"the world list of {name} is FakeMeko over seeds 2-21")
-    # Step 6: arm C's descriptive live replication, from seed 2 on, within the available budget.
+            raise ValueError(f"the world list of {name} is FakeMeko over seeds {REPORTED_RANGE}")
+    # Step 6: arm C's descriptive live replication, from seed 3 on, within the available budget.
     replication = record.live_replication
     if replication is not None:
         count = len(replication.seeds)
-        if replication.backend != "live" or replication.seeds != list(range(2, 2 + count)):
-            raise ValueError("the live replication runs live from seed 2 on, in seed order")
+        start = LIVE_REPLICATION_START
+        if replication.backend != "live" or replication.seeds != list(range(start, start + count)):
+            raise ValueError(f"the live replication runs live from seed {start} on, in seed order")
         for bucket in BUCKETS:
             if count * record.allocation[bucket] > record.budget[bucket].available:
                 raise ValueError(f"the live replication does not fit in the available budget of {bucket}")

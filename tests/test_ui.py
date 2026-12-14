@@ -928,7 +928,7 @@ def test_demo_prepare_only_needs_no_streamlit(tmp_path: Path, capsys: pytest.Cap
     assert "both replays are current" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("seed", ["0", "1", "2", "21", "120", "x"])
+@pytest.mark.parametrize("seed", ["0", "1", "2", "3", "22", "120", "x"])
 def test_demo_refuses_worlds_other_than_development(seed: str) -> None:
     with pytest.raises(SystemExit) as exc:
         main(["demo", "--prepare-only", "--seed", seed])

@@ -180,13 +180,13 @@ def test_the_reuse_rate_is_applied(seed: int) -> None:
             assert c["reused_indicators"]["device_fps"]
 
 
-@pytest.mark.parametrize("seed", [2, 21])
+@pytest.mark.parametrize("seed", [2, 3, 22])
 def test_reported_seeds_are_refused(seed: int) -> None:
     with pytest.raises(SeedNotAllowedError):
         generate_stress(seed)
 
 
-@pytest.mark.parametrize("seed", [22, 50, 99, 120, 160])
+@pytest.mark.parametrize("seed", [23, 50, 99, 120, 160])
 def test_only_tuning_and_development_seeds_are_generated(seed: int) -> None:
     with pytest.raises(ValueError, match="neither a tuning seed"):
         generate_stress(seed)
