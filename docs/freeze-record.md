@@ -41,8 +41,10 @@ in [`rta/seeds.py`](../rta/seeds.py).
 | `rta.eval.harness.run_eval` | A reported seed that the record does not unlock, and reported and development worlds in one evaluation |
 | `rta.detect.score.shown_waves`, used by `run_eval`, `run_world`, the model runs' scores and `rta world oracle` (its table, campaign outcomes and flagged victims, and `--json`) | Wave 3 on any world other than an unlocked reported one |
 
-Some paths still refuse the reported seeds after the freeze. `rta run` takes only the tuning
-seeds. `rta eval` replays only the development worlds; `rta eval --frozen` scores the reported
+Some paths still refuse the reported seeds after the freeze. `rta run` takes a reported seed only
+on the live path, as a world of arm C's live replication that the record names
+([`docs/live-runs.md`](live-runs.md), "The live replication on the reported worlds"); its FakeMeko
+runs take only the tuning seeds. `rta eval` replays only the development worlds; `rta eval --frozen` scores the reported
 worlds from the record's τ and the existing runs, with no replay (item R6,
 [`docs/evaluation-harness.md`](evaluation-harness.md), "Frozen mode"). Stress variants and pilots
 run on tuning and development seeds only. `run_eval` still fits τ on the tuning worlds, and the

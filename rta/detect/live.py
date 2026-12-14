@@ -35,8 +35,9 @@ is refused inside a test run.
 A live run of a tuning world, and a development run asked to measure, is a guided run
 (``rta.detect.tuning``, docs/live-tuning.md): the time-to-searchable measurement holds the replay
 while it measures the run's sample, and a tuning run takes its waits before each model call or
-memory read. The settle waits of reported runs are not here (reported worlds do not run live
-before the freeze).
+memory read. A reported world runs live only as a world of arm C's descriptive replication after
+the freeze (``rta.detect.replication``: its refusals, τ(C, live) from the record, and its settle
+wait before each model call or memory read).
 """
 
 from __future__ import annotations
@@ -54,7 +55,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from rta.config import MekoMode, Settings
-from rta.detect import tuning
+from rta.detect import replication, tuning
 from rta.detect.live_log import LiveLog, LiveRunRefused, Slot
 from rta.detect.memory import MemoryMode
 from rta.detect.pipeline import DEFAULT_CUTOFF, write_jsonl
@@ -79,7 +80,7 @@ from rta.memory.factory import FAKE_DATAPACKS, WRITE_INDEX, datapacks_from
 from rta.memory.gateway import in_doubt_of, retired_datapacks
 from rta.memory.ledger import MONTHLY_CAPS, allocation_for
 from rta.memory.metering import MeteringSettings
-from rta.seeds import REPORTED_SEEDS
+from rta.seeds import BURNED_SEEDS, REPORTED_SEEDS
 from rta.world import TUNING_SEEDS
 from rta.world.generator import dumps_json
 
@@ -249,9 +250,12 @@ def check_live_allowed(seed: int, memory: str, settings: Settings, options: Live
             raise LiveRunRefused(
                 f"enter the portal's counts before the world (--portal BUCKET=N): {', '.join(missing_portal)}"
             )
-    if seed not in (*TUNING_SEEDS, *DEVELOPMENT_SEEDS):
-        raise LiveRunRefused(
-            "only the tuning seeds 0-1 and the development seeds 100-119 run before the freeze"
+    if seed in BURNED_SEEDS:
+        raise LiveRunRefused(f"seed {seed} is burned: it never runs, before or after the freeze")
+    if seed not in (*TUNING_SEEDS, *DEVELOPMENT_SEEDS, *REPORTED_SEEDS):
+        raise LiveRunRefused(  # a reported seed: rta.detect.replication.gate decides
+            "only the tuning seeds 0-1, the development seeds 100-119 and, after the freeze, the live"
+            " replication's reported worlds run live"
         )
     missing_costs = [b for b in RUN_BUCKETS if b not in options.costs]
     if missing_costs:
@@ -409,6 +413,13 @@ async def run_live_world(
     settings = settings or Settings()
     check_live_allowed(seed, memory, settings, options, runner)
     backend = _Backend(settings, options.dry_dir if options.dry_run else None)
+    clock, sleep = tuning.clock_for(options.dry_run, options.clock)  # one clock for every check
+    reported = replication.gate(  # None unless a reported seed: the replication's checks (step 6)
+        seed, memory=memory, agents=agents, cutoff=cutoff, costs=options.costs, buckets=RUN_BUCKETS,
+        rerun=options.rerun, measure=options.measure, ledger=lambda: backend.ledger(pool=STUDY_POOL),
+        clock=clock, sleep=sleep,
+    )  # fmt: skip
+    cutoff = reported.cutoff if reported else cutoff
     try:  # a guided run (docs/live-tuning.md): its logs readable, and M for a tuning run
         tuning.check_ready(seed, options.measure, backend.ledger_file)
     except (tuning.TuningRefused, SearchableLogUnreadable) as exc:  # fixed text, safe to show
@@ -427,6 +438,8 @@ async def run_live_world(
             raise LiveRunRefused(f"the quota ledger cannot be reconciled: {exc}") from None
         if slot.repeat_of is not None:
             _check_repeat_allocation(log, slot.repeat_of, allocation)
+            if reported is not None:  # at most two repeats of reported runs in all
+                reported.check_repeat(log, slot.repeat_of)
         try:
             _check_balance(backend, allocation, pool)
         except LiveRunRefused as exc:
@@ -435,7 +448,7 @@ async def run_live_world(
             raise
         return await _world(seed, out, backend, log, slot, world, allocation, pool, reconciliation,
                             memory=memory, agents=agents, cutoff=cutoff, runner=runner,
-                            options=options)  # fmt: skip
+                            options=options, reported=reported)  # fmt: skip
 
 
 def _check_repeat_allocation(log: LiveLog, failed: str, allocation: Mapping[str, int]) -> None:
@@ -482,7 +495,11 @@ async def _world(
         # The one repeat, at once: the log must agree (it checks under its lock again), and the
         # month must still hold a full allocation; the reconciliation before the world stands.
         try:
+            if run["reported"] is not None:  # no repeat starts from the end date on (step 6)
+                run["reported"].check_time()
             slot = log.slot(world)
+            if run["reported"] is not None:  # at most two repeats of reported runs in all
+                run["reported"].check_repeat(log, record["run_id"])
         except LiveRunRefused as exc:
             raise LiveRunFailed(
                 f"{record['reason']}; not repeated: {exc}", repeatable=False, runs=runs
@@ -513,6 +530,7 @@ async def _one_run(
     cutoff: int | None,
     runner: Any,
     options: LiveOptions,
+    reported: replication.Replication | None = None,
 ) -> dict[str, Any]:
     run_id = new_run_id(seed, memory, agents)
     prefix = f"rta-{run_id}"
@@ -523,6 +541,7 @@ async def _one_run(
     log.start(run_id, world, slot, extra={
         "seed": seed, "datapack_prefix": prefix, "dry_run": backend.dry_dir is not None,
         "pool": pool, "allocation": dict(allocation), "reconciliation": dict(reconciliation),
+        **({"replication": reported.as_record()} if reported else {}),
     })  # fmt: skip
     directory = out / run_id
     record: dict[str, Any] = {
@@ -532,6 +551,7 @@ async def _one_run(
         "reconciliation": dict(reconciliation), "directory": str(directory),
         "started": datetime.now(UTC).isoformat(timespec="seconds"),
     }  # fmt: skip
+    hold = _settle(reported, record)  # a reported run's settle wait, else None
     gateways: dict[str, MemoryGateway] = {}
     datapacks: Datapacks | None = None
     handed = False
@@ -548,17 +568,20 @@ async def _one_run(
         # replay_world owns the gateways and closes them.
         if tuning.measures(seed, options.measure):  # a guided run (docs/live-tuning.md)
             measured = await _measurement(seed, run_id, world, backend, datapacks, packs, options, record)
+        hold = measured or hold
         handed = True
         replay_start = time.perf_counter()
         world_data, result = await replay_world(
             seed, memory=memory, agents=agents, cutoff=cutoff, settings=backend.settings, runner=runner,
-            run_id=run_id, gateways=tuning.held(gateways, measured),
-            on_agents=tuning.hold_agents(measured) if measured else None,
+            run_id=run_id, gateways=tuning.held(gateways, hold),  # type: ignore[arg-type]
+            on_agents=tuning.hold_agents(hold) if hold else None,  # type: ignore[arg-type]
         )  # fmt: skip
         seconds = time.perf_counter() - replay_start
         if measured is not None:
             await measured.finish()
         fail_if_in_doubt(gateways.values())
+        if reported is not None:  # a replication run that reached the end date is incomplete
+            reported.check_end()
         refused = _account_cap_refusals(gateways, backend.ledger(run_id=run_id), allocation)
         if refused:
             record["account_cap_refusals"] = refused
@@ -640,6 +663,16 @@ async def _measurement(
         costs={b: options.costs[b] for b in RUN_BUCKETS}, clock=clock, sleep=sleep,
         record=record["searchable"],
     )  # fmt: skip
+
+
+def _settle(
+    reported: replication.Replication | None, record: dict[str, Any]
+) -> replication.SettleWaits | None:
+    """A reported run's settle wait (``rta.detect.replication``), kept in ``live.json``."""
+    if reported is None:
+        return None
+    record["replication"] = reported.as_record()
+    return replication.SettleWaits(reported, record["replication"])
 
 
 def _packs_of(memory: str) -> tuple[str, ...]:
