@@ -64,7 +64,8 @@ evaluator's view and say so. Then five tabs:
    each event as both arms saw it with both arms' decisions. **Why?** explains either arm's decision on any event of the campaign from its
    trace: score and action, the guard's verdict, confirmed-pattern matches, the four channel
    agents' observations, the memories used with their verification verdicts and writers, the
-   memories written and the evidence ids. A pattern match says how it was found (an exact
+   memories written, the evidence ids and the best-matching fraud-playbook section with its text
+   (explanation only; [`docs/playbooks.md`](playbooks.md)). A pattern match says how it was found (an exact
    indicator looked up in process, or a search candidate code verified because the case follows
    the pattern's ordered steps: its opening step, then its steps in order and at its tempo, at
    least 4 steps over 3 channels; [`docs/detection.md`](detection.md), "Behaviour-level
@@ -160,7 +161,9 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   same world, same cutoff), the wave-3 filter, the showcase, the story, the timeline, the Why view, the
   comparison, the queue, the activity feed and the learning summary.
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
-  each in a temporary directory that is stamped and then moved into place.
+  each in a temporary directory that is stamped and then moved into place. The replays carry the
+  opt-in playbook explanation, which changes no decision; the stamp records it, and the code
+  digest covers the playbooks' files.
 - [`rta/ui/app.py`](../rta/ui/app.py): the Streamlit app, a layout over the view models.
   Colours follow the arms (memory off blue, memory on orange); lines also differ by dash and
   actions by marker shape, so colour never carries meaning alone, and every chart has a table or

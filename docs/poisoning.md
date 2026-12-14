@@ -92,7 +92,10 @@ plus three things:
 The poisoning arms' traces also carry the text of each recalled memory (`memories_used[].text`), so
 citations can be counted from the trace alone. Other arms' traces are unchanged. Like every
 arm's state, the turns depend on events only, never on the cutoff. A test replays D-naive at
-cutoffs 20 and 90 and finds every score and trace identical apart from the action.
+cutoffs 20 and 90 and finds every score and trace identical apart from the action; another
+(`tests/test_detect.py`) does the same for D and D-naive, and every other arm, on both tuning
+worlds with rules and with model agents. Their cutoff is fitted from their own tuning runs, like
+every arm's (`rta run --fit --poisoning governed|naive`; [`docs/detection.md`](detection.md)).
 
 ## Citation matching
 

@@ -268,6 +268,14 @@ async def run_eval(
         raise ValueError("only the development worlds 100-119 may be evaluated before the tuning freeze")
     if frozen is not None:
         records.check_frozen(frozen)  # before any run
+    strict = not isinstance(runner, ModelClient) or runner.strict
+    if not strict and any(arm.available and arm.agents == "model" for arm in wanted):
+        # Every model arm is fitted on the tuning worlds first, and a tuning run never falls back
+        # to the rules: checked before any call.
+        raise ValueError(
+            "model arms fit τ on the tuning worlds with no rules-only fallback:"
+            " the model client must be strict"
+        )
     runs: dict[tuple[str, str, str], dict[str, Any]] = {}
     for arm in wanted:
         if arm.run_key in runs:  # same agents, memory and poisoning: one replay

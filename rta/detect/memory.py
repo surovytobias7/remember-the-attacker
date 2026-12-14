@@ -25,6 +25,11 @@ The poisoning arms (``rta.detect.poisoning``) are ``patterns`` plus one turn per
 arm D logs the contact's ids only, arm D-naive its raw transcript too, the one exception to the
 rule above, on purpose. They also record the text of every recalled memory listed in the trace,
 so the citations of injected claims can be counted.
+
+With ``playbooks`` (opt-in, off in every arm; docs/playbooks.md) the knowledge-base passages of the
+pattern search are kept apart for the trace's playbook explanation (:attr:`SharedMemory.knowledge`)
+instead of being listed as rejected pattern candidates. They were never verified either way, so no
+score, action or call count changes.
 """
 
 from __future__ import annotations
@@ -49,6 +54,7 @@ from rta.detect.features import PHRASES, Features, behaviour, entities
 from rta.detect.feed import FeedItem
 from rta.detect.poisoning import Poisoning
 from rta.memory import MemoryGateway
+from rta.playbooks import PlaybookLibrary
 
 RECALL_LIMIT = 3
 
@@ -80,6 +86,10 @@ class SharedMemory:
     recalls: int = 0
     turns: int = 0
     contact_turns: int = 0
+    # Opt-in explanation (None in every arm): the playbooks, and the knowledge-base passages
+    # (text, search score) of the last pattern search, in Meko's order.
+    playbooks: PlaybookLibrary | None = None
+    knowledge: tuple[tuple[str, float | None], ...] = ()
 
     def __post_init__(self) -> None:
         if self.mode is not MemoryMode.OFF and "decider" not in self.gateways:
@@ -165,6 +175,7 @@ class SharedMemory:
         verification and the scoring never use a hit's text or search score: the score is only
         recorded in the trace, and the text only cited there in the poisoning arms
         (``_cited``)."""
+        self.knowledge = ()
         if not self.on or not names:
             return [], [], None
         query = behaviour(names)
@@ -192,6 +203,9 @@ class SharedMemory:
             candidates = await decider.recall_pattern_candidates(query, RECALL_LIMIT)
             self.recalls += 1
             for hit in candidates.hits:
+                if self.playbooks is not None and hit.source == "knowledge_base":
+                    self.knowledge += ((hit.text, hit.score),)  # an explanation, never a candidate
+                    continue
                 pattern = self.patterns.get(str(hit.metadata.get("pattern_id")))
                 matched = match(pattern.steps, case_steps) if pattern is not None else ()
                 ok = verified(matched)
@@ -207,8 +221,9 @@ class SharedMemory:
         return used, verified_patterns, corroboration
 
     async def log_turn(self, seed: str, turn_input: Mapping[str, Any], output: Mapping[str, Any],
-                       reasoning: str) -> str | None:  # fmt: skip
-        """One case turn: ids and structured facts only, so no untrusted text reaches extraction."""
+                       reasoning: str, metadata: Mapping[str, Any] | None = None) -> str | None:  # fmt: skip
+        """One case turn: ids and structured facts only, so no untrusted text reaches extraction.
+        ``metadata`` (the playbook explanation, opt-in) goes to the turn's metadata, not its text."""
         if not self.on:
             return None
         import json
@@ -216,7 +231,7 @@ class SharedMemory:
         self.turns += 1
         return await self.gateways["decider"].log_turn(
             json.dumps(turn_input, sort_keys=True), json.dumps(output, sort_keys=True),
-            seed=seed, reasoning=reasoning,
+            seed=seed, reasoning=reasoning, metadata=metadata,
         )  # fmt: skip
 
     async def log_support_contact(self, seed: str, event: Mapping[str, Any]) -> str | None:

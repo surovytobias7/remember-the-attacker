@@ -11,14 +11,20 @@ what was verified, and what a model fit costs.
 uv run rta model check                       # restore the isolated configuration, check the pin (no call)
 uv run rta model pin                         # rewrite rta/detect/model_pin.json after a deliberate change
 uv run rta model plan --seeds 0,1            # count the calls a model run would make (no call)
+uv run rta model plan --seeds 0,1 --memory patterns --poisoning governed,naive   # arms D and D-naive
 uv run rta model smoke --calls 20            # 20 real calls: pin, retry and cache (spends usage)
-uv run rta run --fit --memory patterns --agents model --no-fallback   # arm C's model fit
-uv run rta eval --agents arm --no-fallback   # every arm with its own agents, D and D-naive included
+uv run rta run --fit --memory patterns --agents model   # arm C's model fit
+uv run rta run --fit --memory patterns --poisoning governed --agents model   # arm D's (naive: D-naive)
+uv run rta eval --agents arm                 # every arm with its own agents, D and D-naive included
 ```
 
-`rta run` and `rta eval` take three options for model agents: `--parallel N` (calls at a time,
-default 4), `--no-fallback` (a call whose retries ran out fails the run, the protocol's setting
-for tuning and reported runs) and `--model-cache run|shared|off` (default `run`).
+`rta run` and `rta eval` take two options for model agents: `--parallel N` (calls at a time,
+default 4) and `--model-cache run|shared|off` (default `run`). Their model runs never fall back to
+the rules (see "Failed calls, usage limits and fallbacks"): both commands include tuning runs
+(`rta run` runs the tuning worlds only; `rta eval` fits every arm on them before it replays the
+development worlds 100-119), and the protocol disables the fallback in tuning and reported runs.
+`rta eval` keeps its client strict for the development replays too. `--no-fallback` is still
+accepted, so commands written with it work, but it changes nothing.
 
 Code: [`claude_cli.py`](../rta/detect/claude_cli.py) (the isolated CLI),
 [`model_pin.py`](../rta/detect/model_pin.py) and [`model_pin.json`](../rta/detect/model_pin.json)
@@ -221,11 +227,22 @@ yet.
   stderr. If the run ends during a pause (a strict failure elsewhere, say), the pause is closed at
   that moment and marked `interrupted`. The 50th stop of the same call ends its retries, with no further pause (so at most 49
   pauses per call): the call counts as one whose retries ran out (`usage_limit_unresolved`).
-- **Fallbacks.** A call whose retries ran out uses the agent's rules observation, marked
-  `rules-fallback` in the trace, and the run's record counts fallbacks by reason. With
-  `--no-fallback`, such a call fails the run instead (`model run failed (infrastructure failure)`,
-  exit code 3). Since every answered call is cached, starting the same command again resumes the
-  run. The harness counts any fallback in an arm as an infrastructure failure, as before.
+- **No rules-only fallback in tuning and reported runs.** `rta run` runs the tuning worlds only,
+  and `rta eval` fits every arm on them (and keeps the same client for its development worlds), so
+  both always build a strict client: a call whose retries ran out fails the run (`model run failed (infrastructure failure)`, exit code 3). Since
+  every answered call is cached, starting the same command again resumes the run; that is for
+  development, since the protocol counts a tuning or reported run started again after a failure as
+  a repeat ("Resuming and the protocol" below). The code
+  enforces it below the commands too: every replay of a tuning world with model agents
+  (`replay_world`, so also `run_world`, the fits and the harness) refuses a client that could fall
+  back, before any call, and a client built for want of one is strict; `run_eval` with a model arm
+  refuses one before its first replay. After a tuning run, its
+  record must count no fallback (else the run fails), and it is marked `"no_fallback": true`, next
+  to `"fallbacks": 0` and `"strict": true`; so are the records `rta eval` writes to `eval.json`
+  (`model_calls`). A client that is not strict (only tests, the smoke test and development-world
+  runs called from code build one) uses the agent's rules observation, marked `rules-fallback` in the trace, and
+  counts fallbacks by reason; the harness counts any fallback in an arm as an infrastructure
+  failure, as before.
 - **The attempt log.** Every attempt is also written to
   `data/generated/model-calls/<run id>.jsonl` (ignored by git): one JSON line per event, appended,
   flushed and synced, so a run that fails or is killed keeps it. Each attempt gets a line before
@@ -259,6 +276,14 @@ every answer it already had and asks only the rest. Because the scoring reads an
 feeds into an input, a change to the scoring (weights, the guard, the cutoff) can be refitted from
 the cache with no new call.
 
+**Resuming and the protocol.** Resuming from the cache is how the code works today, and it is for
+development. The [evaluation protocol](evaluation-protocol.md) (since 13 Dec 2026) counts a tuning
+or reported run that is started again after it failed as a repeat, which gets a new run id and
+starts with no cached answers ("What each arm sees", State; "Runs and reruns"). The code still
+gives a run a fixed run id (`run_id_for` in `rta/detect/run.py`), so a restart would reuse the
+failed run's answers. Until each run gets a new run id ([`docs/tuning-freeze.md`](tuning-freeze.md),
+W5 and F8), such a restart needs at least `--model-cache off`, and it still has the old run id.
+
 The cache holds case inputs (safe event fields only, as the model saw them) and answers: no
 decision, score, label or campaign. `--model-cache shared` lets runs share answers to identical
 inputs (arms A and B see the same inputs, for example). That is for development only: the
@@ -286,6 +311,16 @@ campaign is never scored, printed or written.
   false-positive rate within budget. It writes one file, `fit-memory-<mode>-model.json`, with the
   fit, each world's shown-wave counts at the fitted cutoff and each run's model record: no
   decision, trace or world.
+- `rta run --fit --poisoning governed|naive --agents model` (with `--memory patterns`, the
+  default) fits arm D's or D-naive's own cutoff (the owner's decision 4 (a) in
+  [`docs/tuning-freeze.md`](tuning-freeze.md)). Its two runs are the arm's tuning runs, which the
+  freeze needs in any case for the arm's model usage per tuning world, so the cutoff costs no extra
+  call: the file, `fit-memory-patterns-model-poisoning-<governed|naive>.json`, holds both the fit
+  and each run's model record. The injected contacts' decisions are kept apart from the world's,
+  so the fit reads the same benign cohort as every other arm's. A later `rta run --seed 0
+  --poisoning governed --agents model` has the same run id as the fit's run of seed 0, so with the
+  default cache it is answered from the fit's answers. Such a later run is not a tuning run of its
+  own: the fit's two runs are the arm's tuning runs.
 
 ## Parallel calls
 
@@ -320,14 +355,17 @@ the record counts such calls as `prefetch.misses` (0 today).
   `AGENTS.md` or a repository above, of an unmarked non-empty directory (left intact), of the
   user's home and of paths overlapping the login, all before anything is written; adoption of an
   empty directory; and the private permissions (the access list on Windows, the modes elsewhere).
-  They also cover retries (strict schema violations, malformed token counts), fallbacks and
-  `--no-fallback`, usage-limit and login pauses, the 50-stop boundary, the attempt log, the in-run
-  memo, resuming from the cache (with its counters) and misses on a changed input, run or CLI
-  version, decisions with parallel calls, the privacy rule (no account, device, session, IP,
+  They also cover retries (strict schema violations, malformed token counts), fallbacks, the
+  strict client every tuning run needs (refused otherwise, before any call), usage-limit and
+  login pauses, the 50-stop boundary, the attempt log, the in-run memo, resuming from the cache
+  (with its counters) and misses on a changed input, run or CLI version, decisions with parallel calls, the privacy rule (no account, device, session, IP,
   payee, caller identifier or transcript in any prompt or cache file), shown-wave-only run and fit
-  outputs, `rta run --fit --agents model` and `rta eval --agents arm` end to end on a fake CLI, and
-  `rta model plan`. The test environment passes the stub only the variables a process needs plus
-  the ones under test, and the stub records values only for the variables under test.
+  outputs, `rta run --fit --agents model` (also for arms D and D-naive) and `rta eval --agents arm`
+  end to end on a fake CLI, and `rta model plan` (also for arms D and D-naive). That no arm's
+  state depends on the cutoff is tested for every arm shape on both tuning worlds, with model
+  agents on a fake CLI as well as with rules agents (`tests/test_detect.py`). The test
+  environment passes the stub only the variables a process needs plus the ones under test, and
+  the stub records values only for the variables under test.
 - One live smoke run, `rta model smoke --calls 20 --parallel 4`, on 12 Dec 2026 at 21:34 UTC,
   Claude Code 2.1.346, copied login. `rta model check` passed first. The 20 first case inputs of
   tuning world 0 (arm C's shape) got 20 valid answers from `claude-opus-5-5` in 20 CLI calls. The
@@ -356,6 +394,9 @@ Counted with `rta model plan` (no call), at `world-v1.1`, with the current pipel
 | memory signals (arm B) | 280 | 328 | 608 |
 | memory patterns (arm C) | 297 | 343 | 640 |
 | all three fits | | | 1,856 |
+| patterns, poisoning governed (arm D) | 297 | 343 | 640 |
+| patterns, poisoning naive (arm D-naive) | 297 | 343 | 640 |
+| all five fits | | | 3,136 |
 
 At the measured rate of about 30 calls per minute with `--parallel 4`, arm C's fit takes about
 **21 minutes** and all three fits about **62 minutes**, plus any usage-limit pauses. Sequentially

@@ -624,6 +624,21 @@ def test_why_explains_case_updates_standing_scores_and_events_outside_cases(demo
     assert D.guard_text(view) == "No case, so no block is possible."
 
 
+def test_why_names_the_playbook_section_of_each_case_update(demo: D.Demo) -> None:
+    # The demo's replays carry the opt-in playbook explanation: from the update's own pattern
+    # search with memory on, ranked in process with memory off. Knowledge-base passages are never
+    # listed as memories used.
+    for arm, source in ((D.ON, "meko"), (D.OFF, "local")):
+        views = [D.why(demo, arm, t["event_id"]) for t in demo.runs[arm].traces]
+        assert views
+        assert all(v.playbook is not None and v.playbook.source == source for v in views)
+        assert all(v.playbook.text and v.playbook.title.startswith(v.playbook.playbook_id) for v in views)  # type: ignore[union-attr]
+    assert D.playbook_view(None) is None
+    assert (
+        D.playbook_view({"playbook_id": "PB-GONE", "section": "Signs", "score": 1, "source": "local"}) is None
+    )
+
+
 def test_why_lists_memories_with_their_verdicts_and_writers(demo: D.Demo) -> None:
     uses = [u for t in demo.runs[D.ON].traces for u in D.why(demo, D.ON, t["event_id"]).memories_used]
     assert {u.pack for u in uses} == {"signals", "patterns"}

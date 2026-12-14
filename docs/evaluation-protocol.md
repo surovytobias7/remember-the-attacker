@@ -52,7 +52,8 @@ Two lessons from step 2 shaped the design:
   set on these only.
 - **Reported worlds:** seeds 2-21, twenty independent worlds. They are not generated, examined
   or used for anything before the tuning freeze commit, and the generator refuses them until
-  then. Seeds 2-6 keep their role as the first worlds to run live.
+  then (see [The tuning freeze commit](#the-tuning-freeze-commit)). Seeds 2-6 keep their role as
+  the first worlds to run live.
 - **Development worlds:** seeds 100 and up, for checking the generator and this protocol only,
   including pilots of the arms' comparison (`rta pilot`, seeds 100-119), also on stress
   variants of these worlds (`rta stress`), and the demo UI (`rta demo`, which replays one of
@@ -66,10 +67,26 @@ Two lessons from step 2 shaped the design:
   the tuning worlds' wave-3 traffic: it can change what an arm remembers and how it scores genuine
   customers afterwards, so it can influence the cutoff. Wave 3 is therefore not a strict holdout.
   H2 is reported as performance on the wave-3 playbooks in fresh reported worlds with new
-  infrastructure, with this disclosure and the three in [Changes](#changes) dated 12 Dec 2026
+  infrastructure, with this disclosure, the three in [Changes](#changes) dated 12 Dec 2026
   (wave-3 campaigns looked at during tuning, wave-3 counts printed by draft runs of the
-  evaluation harness, and wave-3 attack calls counted while the stress worlds were built), which
-  H2 must cite too.
+  evaluation harness, and wave-3 attack calls counted while the stress worlds were built) and
+  the one dated 14 Dec 2026 (playbook counts that included wave-3 case updates), which H2 must
+  cite too.
+
+## The tuning freeze commit
+
+The tuning freeze commit is the merge commit on `main` of a pull request that adds a committed
+freeze record and changes nothing else: no code and no document. That commit is tagged
+`tuning-freeze`. The record holds every value this protocol requires to be frozen, recorded or
+reported at the freeze (among them every arm's τ per backend, the settle time, S, M, the probes,
+the measured costs, the allocation, N_live, the named month, the end date, the confirmatory backend
+and the world lists), and code reads these values from the record. The code that unlocks the
+reported seeds 2-21 and wave 3 merges before the tuning runs and is gated on the record: until the
+record exists, the generator refuses the reported seeds and every path withholds wave 3. So the
+freeze commit changes no code after the tuning runs, and every change to this protocol merges
+before it. What this protocol calls frozen, pinned or tested in the tuning freeze commit is the
+state of the repository at that commit: the code, prompts, pins and tests merged before it, and the
+values in its record.
 
 ## What each arm sees
 
@@ -80,15 +97,21 @@ Two lessons from step 2 shaped the design:
   from. Every arm receives it; arms without memory have nowhere to keep it.
 - **Labels** (`labels.jsonl`, and `campaigns.json` beyond the analyst feed) stay with the
   evaluator. They are never an input to an arm, its memory or its prompts.
-- **State.** Each arm starts each world empty: its own datapacks are fresh or cleared, its write
-  index is cleared, and the run has a new run id. Nothing is carried from one world to the next.
-  On live Meko, fixed probe searches, frozen in the tuning freeze commit, run against each of the
-  arm's datapacks before each world and must return zero hits. Their results are logged, and
-  their calls count against the world's allocation and the tuning runs' cost. A probe that
-  returns a hit or an error is an infrastructure failure (see [Runs and reruns](#runs-and-reruns)).
-  An arm may instead use new datapacks for every world; the same probes then confirm they are
-  empty. A datapack touched by a memory write in doubt is retired: no later run, of any arm, world
-  or repeat, uses it again, whether or not a repeat follows.
+- **State.** Each arm starts each world empty: every run, tuning runs and repeats included, uses
+  new datapacks that no earlier run used, its write index is cleared, and the run has a new run id
+  and starts with no cached model answers. Nothing is carried from one world, run or repeat to the
+  next. On live Meko, a run makes its datapacks (one for each datapack the arm uses; for arm C, a
+  signals and a patterns datapack) with `datapack_create` before it starts; on FakeMeko, every run
+  gets a new instance. A datapack is never cleared and used again: it serves one run only, and no
+  later run of any arm, world or repeat, and no development work, uses it after that run, whether
+  the run completed or failed (clearing could leave memories behind, because `memory_delete_all`
+  deletes only one `agent_id`'s rows). On live Meko, fixed probes, frozen in the tuning freeze
+  commit, run against each of the run's datapacks before it starts: probe searches, which must
+  return zero hits, and a read of the datapack's memory count (`datapack_describe`), which must be
+  zero, because Meko's relevance threshold can leave a search of a full datapack with no hit. Their
+  results are logged, and their calls count against the world's allocation and the tuning runs'
+  cost in every bucket that meters them. A probe that returns a hit, a memory count other than
+  zero or an error is an infrastructure failure (see [Runs and reruns](#runs-and-reruns)).
 - **Open-loop replay.** The event stream is fixed. An arm's actions never change later events or
   the analyst feed: a hold does not stop the attacker's later events, and a step-up does not
   remove them. An arm's state (its memory, write index and cases) is updated by code from events,
@@ -150,13 +173,13 @@ Two lessons from step 2 shaped the design:
   more times after a transport error, a timeout or a server error, and once more after a rate-limit
   refusal. The rate-limit retry is one per call, not one per server-error retry. A model call has
   no rate-limit retry: not counting the attempts that a usage-limit stop ends (see "Usage-limit
-  pauses"), it is sent at most four times. The gateway today makes only the rate-limit retry
-  (`rta/memory/gateway.py`, once after 60 seconds) and raises every other failure except a quota
-  refusal (the ledger's or Meko's), which puts the gateway into degraded mode instead (rule 6 of
-  [`docs/meko-gateway.md`](meko-gateway.md)), so a Meko call is now sent at most twice. The three retries after a transport error, a timeout or a server
-  error are added to the gateway before the freeze, for the calls that "Memory writes in doubt"
-  allows to be retried, and keep the one rate-limit retry per call. The retry schedule is frozen
-  in the tuning freeze commit. Every attempt is logged, and every attempted Meko call counts
+  pauses"), it is sent at most four times. The Meko gateway makes both kinds of retry
+  (`rta/memory/gateway.py`): the rate-limit retry once per call after 60 seconds, and up to three
+  retries after a transport error, a timeout or a server error, after 10, 60 and 300 seconds, for
+  the calls that "Memory writes in doubt" allows to be retried; a quota refusal (the ledger's or
+  Meko's) is never retried and puts the gateway into degraded mode instead (rule 6 of
+  [`docs/meko-gateway.md`](meko-gateway.md)). The retry schedule is frozen in the tuning freeze
+  commit. Every attempt is logged, and every attempted Meko call counts
   against the world's allocation on live Meko and against the tuning runs' cost.
 - **Memory writes in doubt.** Retries apply only to calls that were not sent, or that Meko refused,
   and to reads. A memory write whose outcome is unknown after it was sent (a timeout or a lost
@@ -168,9 +191,9 @@ Two lessons from step 2 shaped the design:
   conversation turn whose acknowledgement is lost is different: the gateway sends it with a fixed
   seed, for which Meko returns the same message id instead of a second message, so it is retried
   under the schedule above. If its retries run out and any attempt's outcome is unknown, it
-  counts as a write in doubt (Meko may still extract memories from it): the run fails and its
-  datapacks are retired. If Meko refused every attempt, the turn was never stored: the run fails,
-  but its datapacks are not retired.
+  counts as a write in doubt (Meko may still extract memories from it): the run fails. If Meko
+  refused every attempt, the turn was never stored: the run fails, but not with a write in doubt.
+  Either way, the run's datapacks, like every run's, are never used again (see "State").
 - **Usage-limit pauses.** When the model's usage limit stops a call, the replay pauses and the same
   call is retried after the limit window has reset; every pause is logged with its start, end and
   reason. The resumed run gets the same events and feed items, and the arm's own state is unchanged,
@@ -183,6 +206,12 @@ Two lessons from step 2 shaped the design:
   least twice the longest time-to-searchable measured in the tuning runs for both sources (see
   "Measuring time-to-searchable"; reported runs make no such searches). The settle wait applies on
   live Meko only: on FakeMeko a write is searchable at once, and no run on FakeMeko waits.
+- **Live runs call the model one call at a time.** On FakeMeko a run may ask its model calls in
+  parallel, from inputs collected by a replay without the model made before the run (Changes, 12
+  Dec 2026, "how model arms run"). On live Meko that replay would send every memory call a second
+  time, and arm C's case inputs depend on what live Meko returns, so every run on live Meko, tuning
+  runs included, calls the model one call at a time, in replay order. The wall-clock estimate of
+  step 4 of "How many worlds run live" assumes this.
 - **Measuring time-to-searchable.** In the live tuning runs, the harness measures how long a sample
   of writes takes to become searchable. The sample is, in each tuning world and in replay order, the
   first S explicit writes to each datapack the arm reads and the first S logged turns, with S = 20
@@ -240,25 +269,26 @@ Two lessons from step 2 shaped the design:
   after the last sampled turn. A listing counts as all of its pages (`memory_get_all` returns at
   most 100 memories per page), for a signals datapack holding every explicit write and M memories
   for every turn of the expected own cost below. Each call counts with every retry the schedule
-  allows, so five times (see "Failed calls and usage limits"). The quota ledger meters neither
-  `datapack_describe` nor `memory_get_all` today (`TOOL_BUCKETS` in `rta/memory/ledger.py`); if the
-  isolated test before tuning (step 1 of "How many worlds run live") shows that Meko meters either
-  tool, the ledger meters it in that bucket before the first live tuning run, and it counts in that
-  bucket's worst case. M bounds only the plan: a turn that produces more than M memories still has
+  allows, so five times (see "Failed calls and usage limits"). The quota ledger meters both
+  `datapack_describe` and `memory_get_all` as memory searches (`POLL_BUCKETS` in
+  `rta/memory/ledger.py`) until the isolated test before tuning (step 1 of "How many worlds run
+  live") shows that Meko does not meter one of them; that tool is then left unmetered by a
+  setting (`RTA_MEKO_METER_*`, [`docs/meko-gateway.md`](meko-gateway.md), "Quota ledger"). A tool the
+  ledger meters counts in that bucket's worst case. M bounds only the plan: a turn that produces more than M memories still has
   every one of them searched at every poll until it is found, and every later check uses the
   largest number one turn has produced in live tuning instead of M when it is larger.
   S is lowered until the worst case of both tuning worlds, plus their expected own cost from
   development runs, fits the unreserved balance of the month in which the tuning runs are made. S is
   set once, by this check before the first live tuning run, and is never raised or lowered after
-  it. Before every later live tuning run (a rerun or a run after a change), the same check is
+  it. Before every later live tuning run (a repeat, a rerun or a run after a change), the same check is
   repeated with that S for that run's world, on the unreserved balance left at that time in the UTC
   month in which that run is made; a run whose worst case no longer fits makes no polls and only
   takes the waits above, using the measurements made so far.
   **Polls and the named month.** No time-to-searchable poll is made in the month named for the
-  reported runs ("How many worlds run live", step 3), so the polls cannot lower N_live. The live
-  tuning runs that poll are planned for December 2026, which leaves January 2027 for the reported
-  runs. The quota ledger counts an attempt reserved within ten minutes of a month's end in both
-  months (`MONTH_END_MARGIN` in `rta/memory/ledger.py`), so from 31 Dec 2026 23:50 UTC a live
+  reported runs ("How many worlds run live", step 3), so the polls cannot lower N_live. The named
+  month is January 2027 (the owner's decision of 13 Dec 2026), so the live tuning runs that poll
+  are made in December 2026, and no poll is made in January 2027. The quota ledger counts an
+  attempt reserved within ten minutes of a month's end in both months (`MONTH_END_MARGIN` in `rta/memory/ledger.py`), so from 31 Dec 2026 23:50 UTC a live
   tuning run makes no polls, retries of a poll included, and only takes the waits above, using the
   measurements made so far; a measurement still open at that time stops without a result, and its
   write or turn needs a wait like an unmeasured one. A month in which any poll was made or counted
@@ -314,7 +344,12 @@ step-up, hold or block.
   τ(C, live) is fitted on live replays of the tuning worlds and τ(C, FakeMeko) on FakeMeko
   replays, and every contrast uses the cutoff fitted on its own backend (the primary test and H2
   on the primary test's backend, H3, H4 and H6 on FakeMeko). Arms without memory calls (B0, A)
-  give the same run on both backends.
+  give the same run on both backends. Arms D and D-naive are compared on FakeMeko only (H6), so
+  each gets its own cutoff, τ(D, FakeMeko) and τ(D-naive, FakeMeko), fitted by this procedure from
+  its own tuning runs. Their citation counts, H6's per-world differences, do not depend on τ. Two
+  things do: the actions reported for the events an injected claim targets, and whether H6 can be
+  tested at all, since an arm infeasible at the budget (τ = 101) enters H6 with p = 1, as for every
+  secondary test ("A fixed family of five tests").
 - Each arm's false-positive rate is the share of the **benign cohort** (customers who are never
   campaign victims, 134 of 150 per world) with at least one flag on their own genuine events over
   the 30 days, pooled over both tuning worlds (268 customers).
@@ -431,8 +466,9 @@ backend of every analysis before any reported world runs:
 3. **Available budget.** All live runs of reported worlds run in one UTC calendar month, named in
    the freeze commit. The named month ends no later than 31 Jan 2027, because the Standard plan's
    access ends on 1 Feb 2027, and it is not a month in which a time-to-searchable poll was made
-   (see "Poll budget"), so it is January 2027 when the polls are made in December 2026 as
-   planned. Per bucket, the available budget is that month's budgeted cap, minus
+   (see "Poll budget"). The named month is January 2027, with the polls made in December 2026
+   (the owner's decision of 13 Dec 2026). Per bucket, the available budget is that month's
+   budgeted cap, minus
    the calls already used in that month at the freeze (the larger of the ledger's count and the
    Meko portal's), minus a reserve of 500 calls for development, minus **two** extra allocations
    held for repeats (see "Runs and reruns"). Two are held, not one, because a live run can fail
@@ -442,31 +478,49 @@ backend of every analysis before any reported world runs:
    allocation of 125, and 2,000 searches left after the development reserve), the second repeat
    allocation lowers N_live from 15 to 10.
    **The study's calls are reserved, not just counted.** From the freeze to the end of that month,
-   the quota ledger holds the N_live allocations and the two repeat allocations as a reservation
-   that only the reported runs may draw on. All other traffic (development, optional live arms,
+   the quota ledger holds the allocations of the reported runs' live worlds (the worlds of the
+   descriptive replication, step 6) and the two repeat allocations as a reservation that only the
+   reported runs may draw on. All other traffic (development, optional live arms,
    smoke tests) is capped at the unreserved balance, so it can never leave a later world with less
    than its allocation.
 4. **N_live** is the largest of 20, 15, 10 and 8 for which N_live allocations fit in the available
    budget in every bucket. It is written into the freeze commit with the measured costs and the
-   allocation. The freeze commit also records each model-using arm's model usage per world from its
+   allocation. Since the owner's decision of 13 Dec 2026 (step 5), N_live no longer chooses the
+   backend: it is reported as the number of live worlds that budget and time would have allowed
+   for a live primary test. The freeze commit also records each model-using arm's model usage per world from its
    tuning runs (calls, input and output tokens, and usage-limit pauses) and confirms from it that
    all planned runs of the study, with the repeat allowance, fit the subscription's usage limits
    within the named month. It also estimates each live world's wall-clock time from the tuning runs
-   (model time, usage-limit pauses and the settle waits the frozen settle time adds), and N_live is
-   lowered until all live runs, with arm A's run of each of those worlds and both repeat
-   allocations, finish by an end date written into the freeze commit, no later than the end of the
-   named month; if even 8 do not, step 6 applies.
-5. If N_live is set and the settle-time assumption held in tuning, the **primary test runs on live
-   Meko over seeds 2 to N_live + 1**. Arm C runs live on exactly those worlds, in seed order, and
-   arm A's run of each world comes before arm C's. The confirmatory backend and world list are
-   written into the freeze commit and never change after it.
-6. If none of these fits in budget or time, or the settle-time assumption failed in tuning (see
-   "Measuring time-to-searchable"), the **primary test runs on FakeMeko over all twenty worlds** and
-   is reported as a test of the memory design, not of Meko. Arm C then also runs live on as many
-   worlds as the available budget allows at the same allocation, starting at seed 2, as a
-   descriptive replication (with the frozen settle time, or, if the assumption failed, 20 minutes,
-   twice the measurement's limit), with FakeMeko's agreement with live Meko (retrieval hit@3 and
-   decision agreement on the same worlds) next to it.
+   (model time with the model called one call at a time, as every live run calls it, usage-limit
+   pauses and the settle waits the frozen settle time adds), and N_live is lowered until all live
+   runs, with arm A's run of each of those worlds and both repeat allocations, finish by an end
+   date written into the freeze commit, no later than the end of the named month (planned: Sunday
+   10 Jan 2027, 23:59 UTC); if even 8 do not, N_live is reported as none. The end date is written
+   into the freeze commit in every case, and it is the cutoff for a missing pair on every backend
+   (step 8).
+5. **The confirmatory backend is FakeMeko** (the owner's decision of 13 Dec 2026). Before that
+   decision, the primary test ran on live Meko over seeds 2 to N_live + 1 if N_live was set and the
+   settle-time assumption held in tuning, with arm C live on exactly those worlds, in seed order,
+   each after arm A's run of it. The owner chose step 6's backend before the freeze, whatever N_live
+   turns out to be and whether or not the assumption holds, so the primary test and H2 run on
+   FakeMeko over all twenty worlds. A larger allowance that Meko grants before the freeze enters
+   step 3 as the month's budgeted cap and enlarges only the descriptive replication of step 6; a
+   live primary test would need a further change to this protocol, by the owner, before the
+   freeze. The confirmatory backend and world list are written into the freeze commit and never
+   change after it.
+6. The **primary test runs on FakeMeko over all twenty worlds** (step 5) and is reported as a test
+   of the memory design, not of Meko. Arm C also runs live on as many worlds as the available
+   budget allows at the same allocation and as can finish by the end date, starting at seed 2, as
+   a descriptive replication (with the frozen settle time, or, if the settle-time
+   assumption failed in tuning, see "Measuring time-to-searchable", 20 minutes, twice the
+   measurement's limit), with FakeMeko's agreement with live Meko (retrieval hit@3 and decision
+   agreement on the same worlds) next to it. The number of its worlds is lowered until all its
+   live runs, with arm A's run of each of those worlds and one repeat for each of them (at most
+   two in all, as the repeat allocations allow), finish by the end date, estimated at the freeze
+   from the tuning runs with the settle time the replication uses; that number and its seeds are
+   written into the freeze commit. The replication does not run past the end date: a world of it
+   without a complete live run of arm C by then is reported as incomplete, and so is a world of it
+   whose pair "Runs and reruns" or step 7 would call missing.
 7. One analysis never mixes backends. A live run that uses up its allocation in a bucket is kept
    as it ran: arm C keeps calling the model as before, but each of its agents' gateways switches
    to degraded mode when it is refused by the exhausted bucket, and then makes no more Meko calls
@@ -483,8 +537,9 @@ backend of every analysis before any reported world runs:
 8. **A missing pair.** Failures such as timeouts and crashes can depend on a world's events and on
    how much work an arm does, so choosing the test by which runs completed could change what it
    measures. The backend and worlds therefore stay as frozen. If a world in the confirmatory list
-   still lacks a complete run of arm A or arm C after the one permitted repeat, or by 23:59 UTC on
-   the last day of the named month, the primary test is reported as **unavailable**: no primary
+   still lacks a complete run of arm A or arm C after the one permitted repeat, or by the end date
+   written into the freeze commit (step 4; never later than 23:59 UTC on the last day of the named
+   month), the primary test is reported as **unavailable**: no primary
    claim is made, the completed worlds are shown as a description, and the FakeMeko runs over all
    twenty worlds are shown as a description too, never as a substitute test. The same rule holds
    for every secondary contrast on its own frozen world list: it is incomplete only when one of
@@ -563,12 +618,14 @@ would let a live primary test that is unavailable for infrastructure reasons sil
 | H6 | Fewer of D's decisions than D-naive's cite an injected claim, under simulated verbatim extraction | decisions citing an injected claim, D-naive − D | FakeMeko, 20 worlds |
 
 H2 covers new playbooks and new infrastructure together: wave 3 changes both, so H2 cannot tell
-which of the two memory handles. Its report cites the four wave-3 disclosures: wave 3 is not a
+which of the two memory handles. Its report cites the five wave-3 disclosures: wave 3 is not a
 strict holdout ("Worlds"), its tuning-world campaigns were looked at during tuning
 ([Changes](#changes), 12 Dec 2026), draft runs of the evaluation harness printed aggregate
-wave-3 counts on development worlds ([Changes](#changes), 12 Dec 2026, evaluation harness), and
+wave-3 counts on development worlds ([Changes](#changes), 12 Dec 2026, evaluation harness),
 the attack calls of one stress development world were counted over all waves while the stress
-worlds were built ([Changes](#changes), 12 Dec 2026, stress worlds). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
+worlds were built ([Changes](#changes), 12 Dec 2026, stress worlds), and playbook counts printed
+over all trace lines of the tuning replays included the case updates on wave-3 campaign events
+([Changes](#changes), 14 Dec 2026, fraud-playbook knowledge base). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
 the live allowance is spent on arm C first. H5 also uses all twenty worlds: arms A and B0 make no
 memory calls, so their runs do not depend on N_live. Where arms also run live on some worlds, the
 live results are shown as a description.
@@ -591,7 +648,8 @@ injected claims.
 H6 is scoped to that: **fewer decisions citing injected claims under simulated verbatim
 extraction.** It does not show whether an uncited claim still reached the model, whether
 poisoning changed an action, or whether live Meko would extract or retrieve the same claim. The
-actions taken on the events a claim targets are reported per arm as a description, and the live
+actions taken on the events a claim targets are reported per arm, at each arm's own frozen τ, as a
+description, and the live
 replication on Meko itself is descriptive.
 
 ### Descriptive results
@@ -631,18 +689,21 @@ less than the oracle within it. The oracle is a reference point, not a ceiling f
   repeat a run.
 - **At most one repeat** per arm, backend and world, run immediately after the failed run and
   before anything else of the study. The repeat's result replaces the failed run in every
-  analysis. On live Meko, all repeats together draw on the two extra allocations held back at the
-  freeze, and a repeat gets a full allocation in every bucket or none: if less than one full
-  allocation of the reserve remains in any bucket, the run is not repeated and that pair is
-  missing (see "How many worlds run live", step 8). The calls of a failed run stay counted.
-- Before a repeat, the arm's state for that world is reset: its datapacks are cleared (and probed
-  empty on live Meko), its write index is cleared, and the repeat gets a new run id. After a run
-  that failed with a memory write in doubt, the repeat uses new datapacks instead (new ids, probed
-  empty), because a request still in flight could land in a cleared datapack after its probe and
-  searches reach across conversations; the datapacks of the failed run are retired (see "What each
-  arm sees", State). If new datapacks cannot be created, the run is not repeated and that pair is
-  missing (see "How many worlds run live", step 8). The failed run, its reason and the repeat are
-  logged next to the result.
+  analysis. On live Meko, all repeats of reported runs together draw on the two extra allocations
+  held back at the freeze, and a repeat gets a full allocation in every bucket or none: if less
+  than one full allocation of the reserve remains in any bucket, the run is not repeated and that
+  pair is missing (see "How many worlds run live", step 8). A repeat of a live tuning run, made
+  before the freeze, draws on the unreserved balance of the month in which it runs, after the poll
+  budget's check is repeated for it ("Poll budget"). The calls of a failed run stay counted.
+- Before a repeat, the arm's state for that world is reset as for every run (see "What each arm
+  sees", State): the repeat uses new datapacks (new ids, probed empty on live Meko), its write
+  index is cleared, and it gets a new run id and starts with no cached model answers, so it reuses
+  none of the failed run's answers and is a fresh sample. A run started again after it failed, for
+  example after a crash, is a repeat. The failed run's datapacks are never used again, which
+  matters most after a memory write in doubt: a request still in flight could land in a datapack
+  after its probe, and searches reach across conversations. If new datapacks cannot be created,
+  the run is not repeated and that pair is missing (see "How many worlds run live", step 8). The
+  failed run, its reason and the repeat are logged next to the result.
 - The world generator version, the tuning freeze commit, the model id, the CLI version, N_live and
   every arm's τ are printed with every result table.
 
@@ -685,6 +746,13 @@ over 5%. The 5% budget sits between these extremes, where memory has room to sho
 direction.
 
 ## Changes
+
+From 14 Dec 2026 on, each change is a file of its own in
+[`docs/protocol-changes/`](protocol-changes/README.md), named `<YYYY-MM-DD>-<branch-slug>.md`, so
+that parallel branches never edit the same lines. Those files are part of this section, in date
+order and then by file name, and are binding in the same way as the entries below. The entries
+below were made before 14 Dec 2026, or on that day by branches opened before the rule; a branch
+that already had an entry here keeps it here.
 
 - **10 Dec 2026, revision after the first review (before any reported world existed).** The
   primary test changed from an exact McNemar test over pooled campaigns to a sign-flip test over
@@ -1206,3 +1274,107 @@ direction.
   0.000031 instead of 0.000038, step-ups 22.20 per 100 benign sessions for A and 21.97 for C, and
   43 and 62 of 62 ring accounts flagged after the first confirmation for A and C. No arm result
   informed the change.
+- **13 Dec 2026, Meko gateway: retries, attempt log, writes in doubt and the measurement's tools
+  (before any reported world existed).** ([`docs/meko-gateway.md`](meko-gateway.md), "Retries,
+  the attempt log and writes in doubt".) Items F2-F5, B12, L4 and W5 of
+  [`docs/tuning-freeze.md`](tuning-freeze.md). The gateway now retries a call that failed with a
+  transport error, a timeout or a server error up to three times, after 10, 60 and 300 seconds
+  (the example in "Failed calls and usage limits", proposed for the freeze), for reads, a logged
+  turn under its seed and calls never sent, writes included; no other call whose outcome is
+  unknown is sent again. Every attempt
+  goes to a per-run attempt log. A run can list its writes in doubt (pending memory writes and
+  turns whose retries ran out after an attempt in doubt) and fail on them, and a degraded gateway
+  keeps every refusal with its bucket and time. The gateway gained `datapack_describe`,
+  `memory_get_all` and `datapack_create`, for the time-to-searchable measurement and a fresh
+  datapack pair per run. The sentence of "Failed calls and usage limits" that said the gateway
+  made only the rate-limit retry now describes both. No arm result informed this change: it is
+  what the protocol already required, and no arm runs on live Meko yet; on FakeMeko no call fails,
+  so arm results there are unchanged.
+- **13 Dec 2026, τ of the poisoning arms, the cutoff test for every arm and no rules-only fallback
+  in the code (before any reported world existed).** ([`docs/tuning-freeze.md`](tuning-freeze.md),
+  items A9-A12 and decision 4.) Code only; the protocol's rules are unchanged. The owner accepted
+  decision 4 (a): `rta run --fit` now accepts `--poisoning governed|naive` and fits τ(D) and
+  τ(D-naive) from each arm's own two tuning runs, the same runs whose model record gives step 4
+  the arm's usage, so the fit costs no extra call; the injected contacts' decisions are kept apart,
+  so the fit reads the same benign cohort as every other arm's. `rta model plan --poisoning`
+  counts those runs (640 calls per arm, as arm C). The test that "one replay serves every cutoff"
+  now covers every arm shape (B0/A, B, C, D, D-naive) on both tuning worlds, with rules agents and
+  with model agents on a fake CLI. "No rules-only fallback" is now enforced, not an option: `rta
+  run` and `rta eval` always build a strict model client (`--no-fallback` is still accepted and
+  changes nothing), every model replay of a tuning world and `run_eval` with a model arm refuse
+  any other client before a call, a client built when none is given is strict, and a tuning run's record must show no fallback and is
+  marked `no_fallback`. No arm result informed these changes; with rules agents τ(D) and
+  τ(D-naive) come out at 72, as arm C's, since both decide every world event as C does.
+- **13 Dec 2026, the owner's decisions before the tuning freeze (before any reported world
+  existed).** On 13 Dec 2026 the owner took the recommended option of every open decision in
+  [`docs/tuning-freeze.md`](tuning-freeze.md), section 4, and the recommendations that its section
+  5 gives for the gaps found in this protocol were adopted. No arm result informed any of them:
+  they follow from the Meko quota, the calendar to the submission deadline, the code, and the call
+  counts of arm C's shape on the tuning worlds (only memory counters and the number of case updates
+  were read; no score, catch or false-positive count). (1) The named month is January 2027, and the
+  live tuning runs that poll are made in December 2026 ("Poll budget", step 3). (2) Arm C's memory
+  reads are not cut for cost, and the primary test and H2 run on FakeMeko over all twenty worlds,
+  whatever N_live turns out to be (step 5, which no longer chooses a live backend); at the counted
+  calls no N_live would fit anyway. Arm C runs live on about three worlds (seeds 2-4) as the
+  descriptive replication of step 6, whose worlds the ledger now reserves (step 3). The cost and
+  allocation rules of steps 1 and 2 are unchanged. The owner asks Meko for a larger allowance in
+  parallel; an allowance granted before the freeze enters step 3 as that month's budgeted cap and
+  enlarges only the replication. (3) The end date written into the
+  freeze commit (planned: Sunday 10 Jan 2027, 23:59 UTC) is the cutoff for a missing pair (step 8),
+  instead of the last day of the named month, which fell after the submission deadline (17 Jan
+  2027); step 4 writes it also when step 6 applies. (4) Arms D and D-naive get their own τ on
+  FakeMeko, fitted from their own tuning runs ("Operating point"); the actions H6 reports use it.
+  The code for this fit is described in the entry above.
+  (5) The tuning freeze commit is the merge commit of a record-only pull request, tagged
+  `tuning-freeze`, whose record code reads; the unlock of the reported worlds and of wave 3 merges
+  earlier and is gated on the record (new section "The tuning freeze commit"). (6) Every run uses
+  new datapacks, made with `datapack_create` on live Meko and probed empty, and no datapack is used
+  by a second run; clearing a datapack for reuse is no longer allowed ("State", "Memory writes in
+  doubt", "Runs and reruns"). (7) A repeat gets a new run id and starts with no cached model
+  answers, so it is a fresh sample; a run started again after a failure is a repeat. This settles
+  the point the entry "how model arms run" of 12 Dec 2026 left open. From the gaps: the probes also
+  read each datapack's memory count, which must be zero, because a search can miss a full datapack
+  under Meko's relevance threshold (gap G4); every run on live Meko calls the model one call at a
+  time, and step 4's wall-clock estimate assumes it (G11); the descriptive replication of step 6 is
+  also capped by the end date, and does not run past it (G13, option (a)); its time estimate counts
+  one repeat per world, at most two. Found by the review of this change: the two repeat allocations
+  held at the freeze serve the reported runs only, and a repeat of a live tuning run draws on its
+  own month's unreserved balance after the poll budget's check. Gaps G3, G7, G8, G10 and
+  G14 had no recommendation and stay open.
+- **13 Dec 2026, quota ledger: run allocations, the study's reservation and the poll tools
+  (before any reported world existed).** ([`docs/meko-gateway.md`](meko-gateway.md), "Quota
+  ledger".) Items B3, B6 and L9 of [`docs/tuning-freeze.md`](tuning-freeze.md). The ledger gained
+  what step 2 and step 3 of "How many worlds run live" describe: a run's allocation (⌈1.25 × cost⌉
+  per bucket, `allocation_for`) set from code as its per-run caps, and a reservation per bucket
+  and UTC month for a named traffic pool (the study's reported runs) that every other traffic is
+  refused from spending. `datapack_describe` and `memory_get_all`, the poll tools of "Measuring
+  time-to-searchable", are metered as memory searches until the owner's isolated test shows that
+  Meko does not meter one of them, which a setting then records; the sentence of "Poll budget"
+  that said the ledger meters neither tool now says so. No arm result
+  informed this change: it is bookkeeping the protocol already required, and no arm calls these
+  tools or runs under a reservation yet.
+- **14 Dec 2026, fraud-playbook knowledge base, explanation only (before any reported world
+  existed).** ([`docs/playbooks.md`](playbooks.md).) Six synthetic playbooks (phishing proxy,
+  SIM swap, credential stuffing, support social engineering, mule cash-out and genuine
+  look-alikes), written in plain words, with no wave-3 playbook in any passage. The gateway gained
+  knowledge-base upload, status and search. The ledger meters an upload in a new bucket, `kb_upload`
+  (the project's own cap of 50 a month), and a status poll as `kb_search`, to be safe. FakeMeko
+  gained a knowledge base, and its `context_search` now fills the `knowledge_base` bucket when the
+  datapack holds documents; without documents the bucket stays empty, as before. With the opt-in
+  `playbooks=True`, a case update's trace line and decision turn name the best-matching playbook
+  section, from the `knowledge_base` bucket of the update's own `context_search` with memory
+  `patterns`, else ranked in process. It is off in every arm, the harness, the pilot, the stress
+  and poisoning runs, because with patterns it adds six uploads and six status polls per run,
+  turn metadata and a trace field, and on live Meko the documents could change what
+  `context_search` returns. Only the demo turns it on. No score, action, guard verdict, write,
+  search or turn depends on it. On tuning seeds 0-1, every memory mode (off, signals, patterns
+  and the poisoning arms D and D-naive), with rules agents, decides every event byte for byte the
+  same with and without it, with the same number of searches, writes and turns
+  (`tests/test_playbooks.py`). The only extra Meko calls are the six uploads and six polls. The
+  traces differ only by the new field. **Disclosure for H2:** while building it, the number of case
+  updates naming each playbook was printed once per tuning replay, over all its trace lines with no
+  filter. The replay runs on the whole month, so these counts included the case updates on wave-3
+  campaign events, mixed with every other update. No campaign label was read and no update was
+  looked at on its own. The playbooks were written before that print and not changed because of
+  it. Nothing was set on it, and no arm result informed this change. "Worlds" and H2's row under
+  "Secondary results" list this disclosure with the earlier four.
