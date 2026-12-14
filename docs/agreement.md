@@ -86,7 +86,8 @@ passed; fixing one problem can reveal the next.
   without its `memories_used` list or guard, a memory used that names no datapack (`signals` or
   `patterns`), a pattern candidate without a `verified` verdict, an accepted pattern without its
   `pattern_id` (`pattern-<n>`), or not exactly one line per decision that called the agents
-  (`agent_called`), in the same order, with that decision's case, score and action;
+  (`agent_called`), in the same order, with that decision's case, score and action, or a decision
+  that called the agents has no case;
 - an action at or above τ is not `block` exactly when its case's guard allows a block (the guard
   of the case's latest update, as the policy applies it; a decision that did not call the agents
   must also have that update's standing score);

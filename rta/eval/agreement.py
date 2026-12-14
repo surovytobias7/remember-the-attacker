@@ -226,6 +226,8 @@ def _alignment_problems(run: Run, tau: int) -> list[str]:
     for d in run.decisions:
         name, case_id = f"decision {d['event_id']}", d["case_id"]
         if d.get("agent_called") is True:
+            if case_id is None:
+                return [f"{name} called the agents outside a case (a case update is always in a case)"]
             if at >= len(traces) or traces[at]["event_id"] != d["event_id"]:
                 return [f"{name} is a case update with no trace line in its place (an incomplete trace)"]
             trace = traces[at]

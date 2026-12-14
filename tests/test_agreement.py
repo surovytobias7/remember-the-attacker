@@ -752,3 +752,13 @@ def test_refuses_a_live_meko_run_with_stand_in(runs, backend):
     make_live(live, backend=backend)
     with pytest.raises(AgreementError, match="compare it without stand_in"):
         agree(fake, live, stand_in=True)
+
+
+def test_refuses_a_case_update_outside_a_case(runs):
+    fake, live = runs
+    decisions = read_jsonl(live / "decisions.jsonl")
+    updated = next(d["event_id"] for d in decisions if d["agent_called"])
+    edit_decisions(live, lambda ds: [d.update(case_id=None) for d in ds if d["event_id"] == updated])
+    edit_trace(live, lambda rows: [t.update(case_id=None) for t in rows if t["event_id"] == updated])
+    with pytest.raises(AgreementError, match="outside a case"):
+        agree(fake, live)
