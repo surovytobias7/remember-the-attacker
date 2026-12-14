@@ -51,7 +51,7 @@ The header has four figures: wave-2 campaigns caught before the harm with memory
 memory off; how much earlier memory on flagged the showcase campaign, and against what (memory
 off's first flag, or the harm when memory off never flags it); genuine customers flagged before
 wave 3 per arm; and the patterns memory on learned from the analyst. The first three are the
-evaluator's view and say so. Then five tabs:
+evaluator's view and say so. Then six tabs:
 
 1. **From wave 1 to wave 2.** Four beats (the confirmed wave-1 campaign, the analyst's
    confirmation, the wave-2 campaign memory on recognised, the earlier flag). The beats say what
@@ -103,6 +103,50 @@ evaluator's view and say so. Then five tabs:
    indicator or behaviour), and how many search candidates code verified or rejected; the case
    updates that counted a pattern over time; and how many signals each channel agent wrote and how
    often other cases recalled them.
+6. **Meko context.** What a judge scores under "Use of Meko", per run and per case. A notice
+   heads the tab: these are FakeMeko replays (an in-process stand-in that answers the same tools
+   as Meko) of a development world, waves 1 and 2, so no figure is a live Meko result.
+   - **How Meko is used.** One row per Meko feature, with its tools, its datapack and each arm's
+     count: shared memory (signals written to the signals datapack, behaviour searches, hits from
+     other cases and how many code accepted as a corroboration), confirmed-pattern memory
+     (patterns written from the analyst feed, pattern searches, candidates returned and verified,
+     case updates that counted a pattern), the knowledge base (playbooks uploaded and their
+     sections, case updates explained by a passage of their own pattern search), conversations as
+     decision traces (one turn per case update), artifacts and token-usage tracking. The last two
+     say 0 and why: the gateway can store a content-addressed case file and record tokens, but the
+     pipeline stores no case file yet and rules agents call no model. A table lists which agent
+     reads or writes which datapack (each channel agent `rta-<channel>` writes the signals it
+     raised; `rta-decider` searches both datapacks, writes the confirmed patterns, uploads the
+     playbooks, checks each upload's indexing state once and logs the turns; the gateway opens one
+     conversation per agent and datapack), and a bar chart of memory on's Meko calls per tool has
+     a table of both arms' calls beside it. Memory off makes no Meko call, and the rows say so. A
+     test checks that these calls, with nothing held out, equal tool by tool what FakeMeko
+     received in the replays.
+   - **A case's Meko context.** Pick an arm and a case (it opens on the showcase campaign's case).
+     A table lists the case's decision trace: each update with its score, action, conversation
+     turn id and case-file artifact (none yet, and the tab says why). Each update then shows its
+     memory reads (`memory_search` in the signals datapack and `context_search` in the patterns
+     datapack, by `rta-decider`, with the query and every hit's memory id, search score, writer or
+     pattern, and whether code verification accepted it, written out as "✓ accepted" or
+     "✗ not accepted" and why), the knowledge-base playbook section attached to it with its text, and the
+     memories written with their agent, channel and datapack. The update of the case's first hold
+     or block is open; the others are folded. The evaluator's verdict on the case sits in its own
+     expander, marked as the evaluator's view.
+   - **Showcase trace walkthroughs.** One button downloads `rta walkthrough --pick showcase` over
+     the two replays (memory on as the primary run, memory off as its comparison) as Markdown,
+     with a note that it is a FakeMeko development illustration; an expander shows the same text
+     in the app. Each walkthrough keeps its evaluator's view under its own heading, as in
+     [`docs/walkthroughs.md`](walkthroughs.md).
+
+   The tab is built by [`rta/ui/meko.py`](../rta/ui/meko.py), which reads the replays with
+   `rta.detect.walkthrough` (`load_run`, `derive`, its verdict wording), so the tab and
+   `rta walkthrough` read the same files the same way. It loads only replays that `stale_reason`
+   accepts, as the rest of the app does, and drops every event after the last shown one before it
+   derives the queries, so no held-out event is read. Every count comes from the shown trace
+   lines except two from `summary.json`: the confirmed patterns written, one per item of its
+   analyst-feed log (wave-1 confirmations), and the playbook uploads, made before the first
+   event. Its whole-month counts (writes, recalls, turns, explained updates) reach into wave 3 and are not
+   shown, but a test checks that the tab's counts equal them when nothing is held out.
 
 ## Two views, kept apart
 
@@ -160,6 +204,10 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   import (a test checks): the replay stamp, loading and checking the two runs (current stamp,
   same world, same cutoff), the wave-3 filter, the showcase, the story, the timeline, the Why view, the
   comparison, the queue, the activity feed and the learning summary.
+- [`rta/ui/meko.py`](../rta/ui/meko.py): the Meko context tab's data layer, pure Python like
+  `data.py`: per-feature and per-datapack counts, a case's Meko reads and writes, and the
+  showcase walkthroughs. [`rta/ui/meko_app.py`](../rta/ui/meko_app.py) lays the tab out; the
+  only bar chart has its numbers on the bars and a table beside it.
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
   each in a temporary directory that is stamped and then moved into place. The replays carry the
   opt-in playbook explanation, which changes no decision; the stamp records it, and the code
@@ -169,6 +217,9 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   actions by marker shape, so colour never carries meaning alone, and every chart has a table or
   direct labels beside it.
 - [`rta/commands/demo.py`](../rta/commands/demo.py): `rta demo`.
+- [`tests/test_ui_meko.py`](../tests/test_ui_meko.py): the Meko context tab's data layer on real
+  replays of world 100 (counts, case context, labels kept out, held-out inputs scrambled, the
+  walkthrough export) and the tab through `AppTest` (skipped without the `ui` extra).
 - [`tests/test_ui.py`](../tests/test_ui.py): the data layer on real replays of world 100, the
   command, and the app through Streamlit's `AppTest` (skipped without the `ui` extra; run it with
   `uv run --extra ui pytest tests/test_ui.py`).
