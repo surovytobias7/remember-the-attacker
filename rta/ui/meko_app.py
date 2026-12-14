@@ -166,7 +166,8 @@ def _update(n: int, update: M.UpdateContext, flagged: bool) -> None:
             st.caption("None at this update.")
         turn = f"`{update.turn_id}`" if update.turn_id else "none (memory is off)"
         artifacts = ", ".join(f"`{a}`" for a in update.artifacts) or M.NO_ARTIFACT
-        st.markdown(f"**Decision trace.** Conversation turn {turn}. Case-file artifact: {artifacts}.")
+        sha = f" Case-file sha256 `{update.case_file_sha256}`." if update.case_file_sha256 else ""
+        st.markdown(f"**Decision trace.** Conversation turn {turn}. Case-file artifact: {artifacts}.{sha}")
 
 
 def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | None) -> None:
@@ -210,7 +211,10 @@ def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | No
         hide_index=True,
         width="stretch",
     )
-    st.caption(f"Case-file artifact: {M.NO_ARTIFACT}.")
+    if not any(u.artifacts for u in context.updates):
+        st.caption(f"Case-file artifact: {M.NO_ARTIFACT}.")
+    else:
+        st.caption("Each case file's sha256 is also in its conversation turn's metadata.")
     first_flag = next((u.event_id for u in context.updates if u.action in D.FLAGS), None)
     for n, update in enumerate(context.updates, start=1):
         _update(n, update, update.event_id == first_flag)

@@ -81,7 +81,8 @@ events, the analyst feed, the decisions, the trace and its Meko reads and writes
   memory id, search score, who wrote it and whether verification accepted it and why); the
   memories written; the decision (score, cutoff, action, the guard's verdict, the patterns
   counted, the reasoning, the evidence); and the Meko decision trace (the conversation turn's
-  message id and any artifact ids; the pipeline stores no case file, so there are none today);
+  message id and, when the run stored case files with the opt-in Meko trace extras, the case
+  file's artifact id and sha256; [`docs/detection.md`](detection.md), "Case files and token usage");
 - in the poisoning walkthrough, first the support contact itself: its decision and the turn arm D
   logs for it (event id and type only), with the number of support contacts in the shown period.
 
@@ -219,7 +220,7 @@ Event: login, login success, password, fp-d6c71945d150, Bratislava, SK (resident
 **Meko decision trace**
 
 - Conversation turn: `7c2ae2eaa5f982c194e036f659c9f812`.
-- Artifacts: none (the pipeline stores no case file in Meko).
+- Case file: none (this run stored no case file; the Meko trace extras are off).
 
 ##### Update 2: ev-01174 at 2026-11-17 14:57:42 UTC, score 81, block
 
@@ -273,7 +274,7 @@ Event: device, new_device_seen via app, fp-d6c71945d150, Bratislava, SK (residen
 **Meko decision trace**
 
 - Conversation turn: `5c308bf2199709667388137019a08213`.
-- Artifacts: none (the pipeline stores no case file in Meko).
+- Case file: none (this run stored no case file; the Meko trace extras are off).
 
 ##### Update 3: ev-01183 at 2026-11-17 15:44:13 UTC, score 86, block
 
@@ -327,7 +328,7 @@ Event: transaction, payee_add to py-bfa10b75d023. Signals it raised: `new_payee`
 **Meko decision trace**
 
 - Conversation turn: `7ce279ab3af701771b95716c57a672a8`.
-- Artifacts: none (the pipeline stores no case file in Meko).
+- Case file: none (this run stored no case file; the Meko trace extras are off).
 
 ##### Update 4: ev-01184 at 2026-11-17 15:56:22 UTC, score 88, block
 
@@ -381,7 +382,7 @@ Event: transaction, instant_transfer EUR 1,754.67 to py-bfa10b75d023. Signals it
 **Meko decision trace**
 
 - Conversation turn: `cfea698f81a2740a532c629a6768702d`.
-- Artifacts: none (the pipeline stores no case file in Meko).
+- Case file: none (this run stored no case file; the Meko trace extras are off).
 
 ##### Update 5: ev-01187 at 2026-11-17 16:05:06 UTC, score 88, block
 
@@ -435,7 +436,7 @@ Event: transaction, instant_transfer EUR 1,074.35 to py-bfa10b75d023. Signals it
 **Meko decision trace**
 
 - Conversation turn: `61060c90fb0dac69b11b6a0074529e25`.
-- Artifacts: none (the pipeline stores no case file in Meko).
+- Case file: none (this run stored no case file; the Meko trace extras are off).
 
 #### Evaluator's view (ground truth, never seen by the detector)
 

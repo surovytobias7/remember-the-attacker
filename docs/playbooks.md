@@ -124,9 +124,9 @@ does ([`docs/ui.md`](ui.md)). With it on:
   does not see it. The run statistics gain `playbooks`: the number of playbooks and sections, the
   updates explained per source, and each upload's final state.
 
-The pipeline builds no per-case artifact yet: `put_case_file` exists in the gateway but no run
-calls it ([`docs/detection.md`](detection.md), "What this slice does not do yet"). Each case update's trace line is
-therefore where the playbook is recorded, and a case file built from the traces would carry it.
+Each case update's trace line is where the playbook is recorded. The opt-in case files
+([`docs/detection.md`](detection.md), "Case files and token usage") do not carry it: they hold ids,
+names and numbers only.
 
 **Why it is opt-in.** Decisions are byte-identical with the explanation on and off, but the
 frozen arm protocol fixes each arm's Meko calls and outputs. Turning the explanation on in a

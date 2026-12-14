@@ -146,6 +146,8 @@ class _Stats:
     prefetched_keys: set[str] = field(default_factory=set)
     asked_keys: set[str] = field(default_factory=set)
     init: Mapping[str, Any] = field(default_factory=dict)
+    # Each CLI call's usage by model, in call order (append-only; ``usage_log``).
+    usage: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _answering(reply: CliReply) -> str | None:
@@ -395,6 +397,9 @@ class ModelClient:
             attempt += 1
             reply, cancelled = await self._attempt(request, attempt, prefetch)
             self._account(stats, reply)
+            if reply.usage:
+                usage = {m: dict(c) for m, c in reply.usage.items()}
+                stats.usage.append({"channel": request.channel, "usage": usage})
             if cancelled:
                 raise asyncio.CancelledError
             if reply.kind == "mismatch":
@@ -579,6 +584,18 @@ class ModelClient:
             entry.update(ended=_iso(now), _end=now)
             self._log(scope, "pause_end", reason=entry["reason"], started=entry["started"],
                       seconds=round(now - entry["_start"], 1))  # fmt: skip
+
+    # ----- token usage, call by call -------------------------------------------------------------
+
+    @property
+    def collecting(self) -> bool:
+        """Whether a prefetch is replaying to collect case inputs (no call is made meanwhile)."""
+        return self._collecting
+
+    def usage_log(self, scope: str) -> list[dict[str, Any]]:
+        """Every CLI call's usage for the run ``scope`` (``channel``, and ``usage`` by model), in
+        call order. Append-only: a reader keeps its own cursor (``rta.detect.meko_trace``)."""
+        return self._stats.setdefault(scope, _Stats()).usage
 
     # ----- record -------------------------------------------------------------------------------
 

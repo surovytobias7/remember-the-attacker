@@ -112,19 +112,21 @@ evaluator's view and say so. Then six tabs:
      (patterns written from the analyst feed, pattern searches, candidates returned and verified,
      case updates that counted a pattern), the knowledge base (playbooks uploaded and their
      sections, case updates explained by a passage of their own pattern search), conversations as
-     decision traces (one turn per case update), artifacts and token-usage tracking. The last two
-     say 0 and why: the gateway can store a content-addressed case file and record tokens, but the
-     pipeline stores no case file yet and rules agents call no model. A table lists which agent
+     decision traces (one turn per case update), artifacts (one case file per case update,
+     stored by the decider; its sha256 is in the turn's metadata; [`docs/detection.md`](detection.md),
+     "Case files and token usage") and token-usage tracking, which says 0 and why: rules agents
+     call no model. A table lists which agent
      reads or writes which datapack (each channel agent `rta-<channel>` writes the signals it
      raised; `rta-decider` searches both datapacks, writes the confirmed patterns, uploads the
-     playbooks, checks each upload's indexing state once and logs the turns; the gateway opens one
+     playbooks, checks each upload's indexing state once, logs the turns and stores the case files; the gateway opens one
      conversation per agent and datapack), and a bar chart of memory on's Meko calls per tool has
      a table of both arms' calls beside it. Memory off makes no Meko call, and the rows say so. A
      test checks that these calls, with nothing held out, equal tool by tool what FakeMeko
      received in the replays.
    - **A case's Meko context.** Pick an arm and a case (it opens on the showcase campaign's case).
      A table lists the case's decision trace: each update with its score, action, conversation
-     turn id and case-file artifact (none yet, and the tab says why). Each update then shows its
+     turn id and case-file artifact (none with memory off, and the tab says why); each update
+     also names its case file's sha256. Each update then shows its
      memory reads (`memory_search` in the signals datapack and `context_search` in the patterns
      datapack, by `rta-decider`, with the query and every hit's memory id, search score, writer or
      pattern, and whether code verification accepted it, written out as "✓ accepted" or

@@ -53,8 +53,8 @@ FAKE_MEKO_NOTE = (
     "(waves 1 and 2). No live Meko call was made, so none of this is a live result."
 )
 NO_ARTIFACT = (
-    "none: the gateway can store a content-addressed case file (artifact_put, put_case_file), but "
-    "the detection pipeline does not store one yet, so no case-file hash exists"
+    "none: memory is off in this arm, so no Meko call stores the case file; its sha256 is kept in "
+    "the trace line only"
 )
 WALKTHROUGH_NOTE = (
     "> **Development-world illustration from `rta demo`.** Rules agents on FakeMeko (no live Meko "
@@ -157,6 +157,7 @@ class UpdateContext:
     written: tuple[Written, ...]
     turn_id: str | None
     artifacts: tuple[str, ...]
+    case_file_sha256: str | None  # the case file's id, also in the decision turn's metadata
 
 
 @dataclass(frozen=True)
@@ -233,8 +234,15 @@ def update_context(meko: MekoRun, trace: Mapping[str, Any]) -> UpdateContext:
         playbook=playbook_view(trace.get("playbook")),
         written=tuple(Written(m, agent_of(channel), channel, SIGNALS) for m in trace["memories_written"]),
         turn_id=trace.get("turn_message_id"),
-        artifacts=tuple(trace.get("artifact_ids") or ()),
+        artifacts=_artifacts(trace),
+        case_file_sha256=(trace.get("case_file") or {}).get("sha256"),
     )
+
+
+def _artifacts(trace: Mapping[str, Any]) -> tuple[str, ...]:
+    """The case-file artifact an update stored (``rta.detect.meko_trace``), if any."""
+    artifact_id = (trace.get("case_file") or {}).get("artifact_id")
+    return (str(artifact_id),) if artifact_id else ()
 
 
 def case_context(meko: MekoRun, case_id: str) -> CaseContext:
@@ -335,7 +343,11 @@ def usage(meko: MekoRun) -> MekoUsage:
     explained = Counter(str((t.get("playbook") or {}).get("source", "none")) for t in traces)
     uploaded = sum(1 for _, state in meko.uploads if state == "completed")
     turns = sum(1 for t in traces if t.get("turn_message_id"))
-    artifacts = sum(len(t.get("artifact_ids") or ()) for t in traces)
+    artifacts = sum(len(_artifacts(t)) for t in traces)
+    hashed = sum(1 for t in traces if (t.get("case_file") or {}).get("sha256"))
+    tokens = Counter[str]()
+    for t in traces:
+        tokens.update(t.get("token_records") or {})
     access: list[Access] = []
     kb = f"{PATTERNS} (knowledge base)"
     if on:
@@ -344,6 +356,12 @@ def usage(meko: MekoRun) -> MekoUsage:
         ]  # fmt: skip
         access.append(Access(DECIDER, SIGNALS, "read", "memory_search", searches))
         access.append(Access(DECIDER, SIGNALS, "write", "conversation_add_message", turns))
+        access.append(Access(DECIDER, SIGNALS, "write", "artifact_put", artifacts))
+        access += [
+            Access(agent_of(c), SIGNALS, "write", "track_token_usage", tokens[c])
+            for c in CHANNELS
+            if tokens[c]
+        ]
         if run.memory == PATTERNS:
             access.append(Access(DECIDER, PATTERNS, "write", "memory_add", patterns))
             access.append(Access(DECIDER, PATTERNS, "read", "context_search", context))
@@ -391,12 +409,18 @@ def usage(meko: MekoRun) -> MekoUsage:
         ),
         FeatureUse(
             "Artifacts (case files)", "artifact_put", SIGNALS, artifacts, "case files stored",
-            NO_ARTIFACT,
+            "one content-addressed case file per case update (ids, signal names, score, action and "
+            "guard verdict, never customer text), stored by the decider; its sha256 is in the "
+            "decision turn's metadata, so the turn and the artifact link up"
+            if on else f"{NO_ARTIFACT} ({hashed} case files hashed)",
         ),
         FeatureUse(
-            "Token-usage tracking", "track_token_usage", SIGNALS, 0, "token records",
-            "rules agents call no model, so there are no tokens to track; the gateway's "
-            "track_tokens is built but no run calls it yet",
+            "Token-usage tracking", "track_token_usage", SIGNALS, sum(tokens.values()), "token records",
+            "each model call's input and output tokens, sent by the calling agent and kept in the "
+            "run's statistics"
+            if sum(tokens.values()) else
+            "rules agents call no model, so there are no tokens to track; with model agents each "
+            "call's counts go to track_token_usage" + ("" if on else " (memory off: kept locally only)"),
         ),
     )  # fmt: skip
     return MekoUsage(meko.arm, run.run_id, features, tuple(access))

@@ -119,6 +119,12 @@ class CaseFile:
     artifact_id: str | None
 
 
+def case_file_content(case: Mapping[str, Any]) -> bytes:
+    """The bytes ``put_case_file`` stores for ``case``: canonical JSON (sorted keys, no spaces)
+    and a newline. Their sha256 is the case file's id, which anyone can recompute from the case."""
+    return (json.dumps(case, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+
+
 @dataclass(frozen=True)
 class ListedMemory:
     """One memory of a datapack's listing (``memory_get_all``): its id and its text."""
@@ -750,9 +756,7 @@ class MemoryGateway:
     async def put_case_file(self, filename: str, case: Mapping[str, Any]) -> CaseFile | None:
         """Store a case as canonical JSON. The sha256 identifies it and can go into a decision
         turn's metadata; storing the same case again returns the same artifact."""
-        content = (
-            json.dumps(case, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n"
-        ).encode()
+        content = case_file_content(case)
         digest = hashlib.sha256(content).hexdigest()
         args = {
             "filename": filename,

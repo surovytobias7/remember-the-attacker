@@ -3,9 +3,10 @@
 Both arms run with rules agents on FakeMeko through ``rta.detect.run.run_world``, as ``rta run``
 and ``rta pilot`` do, at the default cutoff (72, the pilot's fitted cutoff for both arms), plus
 the opt-in fraud-playbook explanation (docs/playbooks.md), which adds a section to each case view
-and changes no decision. The settings are built here, not read: FakeMeko needs no other setting,
-so the demo reads no settings file, needs no key and can never spend Meko quota, whatever
-``RTA_MEKO_MODE`` says.
+and changes no decision, and the opt-in case-file artifacts (docs/detection.md, "Case files and
+token usage"), which change no decision either. The settings are built here, not read: FakeMeko
+needs no other setting, so the demo reads no settings file, needs no key and can never spend Meko
+quota, whatever ``RTA_MEKO_MODE`` says.
 
 A replay is written to a temporary directory next to its final place, stamped
 (``rta.ui.data.run_stamp``) and only then moved into place, so a replay that stopped half-way is
@@ -48,7 +49,13 @@ async def replay(runs: Path, seed: int, arm: str) -> Path:
         shutil.rmtree(leftover, ignore_errors=True)
     try:
         result = await run_world(
-            seed, partial, memory=arm, agents=AGENTS, settings=demo_settings(), playbooks=True
+            seed,
+            partial,
+            memory=arm,
+            agents=AGENTS,
+            settings=demo_settings(),
+            playbooks=True,
+            meko_trace=True,
         )
         made = Path(result["directory"])
         (made / STAMP).write_text(json.dumps(run_stamp(seed, arm), indent=2) + "\n", "utf-8")
