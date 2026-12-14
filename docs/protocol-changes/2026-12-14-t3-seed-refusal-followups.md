@@ -13,7 +13,9 @@ Code only; the protocol's rules are unchanged.
 - The refusal of seed 2 by every run entry point (`check_runnable`) no longer adds "Until then",
   since seed 2 is never unlocked, and its first sentence ends with a period.
 
-Every refusal goes through `rta.world.check_seed`, as the other entry points do. Three event-store
+The walkthrough and store refusals go through `rta.world.check_seed`, as the other entry points do;
+`rta budget reconcile` checks the plan's seeds against `rta.seeds.REPORTED_SEEDS`, before and after
+the freeze alike. Three event-store
 tests wrote small synthetic worlds whose manifests named seeds 5, 7 and 9 (never the generator's
 worlds); they now name 105, 107 and 109, which the store accepts. No arm result informed this
 change; its tests check the refusals only and build no world.
