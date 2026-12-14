@@ -30,7 +30,7 @@ run's action at its own backend's τ for the arm (the ``cutoff`` its summary rec
 counts of every pair of actions. Both runs decide exactly one action per world event, so no event
 is unmatched.
 
-**Refusals.** The comparison is refused, naming every problem, when the runs are not the same
+**Refusals.** The comparison is refused, naming the problems found, when the runs are not the same
 arm's runs of the same world at the given cutoffs: a missing or unreadable output, a run id,
 seed, agents, memory or poisoning that is not the arm's, a generator version that is not the
 code's, a cutoff that is not the backend's τ, a ``decisions.jsonl`` that is not the one its summary
@@ -308,7 +308,11 @@ def check_pair(
     fake: Run, live: Run, *, arm: Arm, seed: int, tau_fake: int, tau_live: int, stand_in: bool = False
 ) -> None:
     """Refuse two runs that are not ``arm``'s runs of ``seed`` at the backends' cutoffs (see the
-    module docstring); raises ``AgreementError`` naming every problem."""
+    module docstring); raises ``AgreementError`` naming the problems found. An arm it does not
+    compare, the same directory twice and a seed no run may use refuse at once; otherwise every
+    identity problem of each run is named, and the first problem of each further check (some
+    checks stop at the first malformed line, and a check that needs valid input runs only when it
+    has it)."""
     from rta.detect.run import check_runnable
     from rta.eval.frozen import _decision_problems
     from rta.world import generate

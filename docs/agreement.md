@@ -64,7 +64,12 @@ run is kept as it ran (step 7).
 
 ## Refusals
 
-It refuses, naming every problem, when:
+It refuses, naming the problems it found, when any of these holds. A missing or unreadable output,
+an arm it does not compare, the same directory twice and a seed no run may use refuse at once.
+Otherwise it names every identity problem of each run (run id, seed, agents, memory, poisoning,
+generator version, cutoff, decisions digest), but only the first problem of each further check, and
+a check that needs valid input (the trace against the decisions, say) runs only once its input
+passed; fixing one problem can reveal the next.
 
 - an output is missing or unreadable, a directory is missing, or both are the same directory;
 - a run's `run_id`, `seed`, `agents`, `memory` or `poisoning` is not the arm's (the FakeMeko run's
