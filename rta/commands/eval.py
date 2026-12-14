@@ -1,4 +1,5 @@
-"""``rta eval``: the evaluation harness on the development worlds (before the tuning freeze)."""
+"""``rta eval``: the evaluation harness on the development worlds (before the tuning freeze), and
+``rta eval --frozen``, which scores the reported worlds from the freeze record and existing runs."""
 
 from __future__ import annotations
 
@@ -23,9 +24,19 @@ def register(commands: argparse._SubParsersAction) -> None:
         help="evaluation worlds, e.g. 100-119 or 100,101 (default the development worlds 100-119)",
     )  # fmt: skip
     ev.add_argument(
-        "--agents", choices=("rules", "arm"), default="rules",
+        "--agents", choices=("rules", "arm"), default=None,
         help="rules (default): every arm uses the rules agents, its development shape, at no cost;"
         " arm: each arm's own agents (A-D call Claude Opus through the local Claude Code CLI)",
+    )  # fmt: skip
+    ev.add_argument(
+        "--frozen", action="store_true",
+        help="after the tuning freeze: score the reported worlds from the freeze record's tau and the"
+        " existing run records under --runs, with no replay, no refit and no model or Meko call",
+    )  # fmt: skip
+    ev.add_argument(
+        "--runs", type=Path, default=None,
+        help="with --frozen: the directory holding every arm's run of every reported world"
+        " (docs/evaluation-harness.md)",
     )  # fmt: skip
     ev.add_argument(
         "--out",
@@ -72,6 +83,10 @@ def _eval(args: argparse.Namespace) -> int:
     if reconfigure is not None:
         reconfigure(errors="replace")
 
+    if args.frozen or args.runs is not None:
+        from rta.commands._eval_frozen import eval_frozen
+
+        return eval_frozen(args, _publish)
     from rta.commands import settings_or_report
     from rta.config import MekoMode
     from rta.detect.run import DEVELOPMENT_SEEDS
@@ -101,6 +116,7 @@ def _eval(args: argparse.Namespace) -> int:
     from rta.detect.claude_cli import ModelRunFailed
 
     client = None
+    args.agents = args.agents or "rules"
     if args.agents == "arm" and any(arm_by_name(name).agents == "model" for name in arms):
         client = client_from_args(args)
         if client is None:
