@@ -35,7 +35,7 @@ it for every reported seed, and every refusal of a reported seed goes through `c
 | `rta.world.generate` and `check_seed` (also `rta world generate` and `rta world oracle`) | A reported seed that the record does not unlock |
 | `rta.detect.run.check_runnable`, used by `replay_world` and `run_world` (so `run_world_model` and the poisoning arms) and by `rta model plan` | Any seed other than 0-1 and 100-119, unless it is an unlocked reported seed |
 | `rta.eval.harness.run_eval` | A reported seed that the record does not unlock, and reported and development worlds in one evaluation |
-| `rta.detect.score.shown_waves` | Wave 3 on any world other than an unlocked reported one |
+| `rta.detect.score.shown_waves`, used by `run_eval`, `run_world`, the model runs' scores and `rta world oracle` (its table, campaign outcomes and flagged victims, and `--json`) | Wave 3 on any world other than an unlocked reported one |
 
 Some paths still refuse the reported seeds after the freeze. `rta run` takes only the tuning
 seeds. `rta eval` takes only the development worlds. Stress variants and pilots run on tuning and

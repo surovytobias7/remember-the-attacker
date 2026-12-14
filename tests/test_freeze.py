@@ -423,3 +423,25 @@ def test_committed_record_if_present_is_valid():
     record = load_record(COMMITTED)
     assert record is not None
     assert record.reported_seeds
+
+
+@pytest.mark.parametrize("state", ["absent", "valid"])
+def test_world_oracle_withholds_wave_three_on_tuning_worlds(record_path, state, tmp_path, capsys):
+    if state == "valid":
+        write(record_path, fake_record())
+    out_file = tmp_path / "oracle.json"
+    assert main(["world", "oracle", "--seeds", "0", "--json", str(out_file)]) in (0, 1)
+    out = capsys.readouterr().out
+    assert "W1:" in out
+    assert "W3" not in out
+    seed = json.loads(out_file.read_text("utf-8"))["seeds"][0]
+    assert set(seed["campaigns_by_wave"]) == {"1", "2"}
+    for arm in ("rules", "oracle"):
+        assert set(seed[arm]["caught_before_by_wave"]) == {"1", "2"}
+        assert not any(cid.startswith("W3-") for cid in seed[arm]["outcomes"])
+
+
+def test_world_oracle_shows_wave_three_on_an_unlocked_reported_world(record_path, capsys):
+    write(record_path, fake_record())
+    assert main(["world", "oracle", "--seeds", "2"]) in (0, 1)
+    assert "W3:" in capsys.readouterr().out
