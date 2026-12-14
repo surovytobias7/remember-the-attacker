@@ -686,6 +686,13 @@ direction.
 
 ## Changes
 
+From 14 Dec 2026 on, each change is a file of its own in
+[`docs/protocol-changes/`](protocol-changes/README.md), named `<YYYY-MM-DD>-<branch-slug>.md`, so
+that parallel branches never edit the same lines. Those files are part of this section, in date
+order and then by file name, and are binding in the same way as the entries below. The entries
+below were made before 14 Dec 2026, or on that day by branches opened before the rule; a branch
+that already had an entry here keeps it here.
+
 - **10 Dec 2026, revision after the first review (before any reported world existed).** The
   primary test changed from an exact McNemar test over pooled campaigns to a sign-flip test over
   worlds, because campaigns in one world are dependent. The reported worlds grew from five (2-6)
