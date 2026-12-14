@@ -7,6 +7,12 @@ world and stops there with ``ReportedWorldBuilt`` (the live path logs it as a cr
 repeat stops the same way). No model is called: the agents are the model's only in name, with a
 bare runner that fails the test if it is ever asked, and the replay never reaches it. No Meko or
 quota is used.
+
+**The dry run is refused on every reported seed** (``replication.refuse_dry_run``, the owner's
+decision of 14 Dec 2026; its tests are in tests/test_dry_run_ban.py). A real live run is never made
+from a test, so this file lifts that one refusal (``lift_the_dry_run_ban``) to run the
+replication's checks through the dry-run path on FakeMeko; every other refusal holds, and the guard
+still stops each run before its world is built.
 """
 
 from __future__ import annotations
@@ -40,6 +46,11 @@ TAU_C_LIVE = 74  # fake_record's τ(C, live)
 
 def no_model(*_: Any) -> Any:
     raise AssertionError("no model call is made in these tests")
+
+
+@pytest.fixture(autouse=True)
+def lift_the_dry_run_ban(monkeypatch):
+    monkeypatch.setattr(replication, "refuse_dry_run", lambda seed, dry_run: None)
 
 
 @pytest.fixture

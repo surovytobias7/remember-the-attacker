@@ -1,9 +1,10 @@
 """Arm C's descriptive live replication on the reported worlds (the evaluation protocol's "How many
 worlds run live", step 6; items L1, B6, B7 and L12 of docs/tuning-freeze.md; docs/live-runs.md).
 
-After the tuning freeze, ``rta run --live-confirm`` (and its dry run, ``--live-dry-run``) takes a
-reported seed only as a world of the replication that the freeze record names. ``rta.detect.live``
-calls this module through short hooks:
+After the tuning freeze, ``rta run --live-confirm`` takes a reported seed only as a world of the
+replication that the freeze record names. Its dry run, ``--live-dry-run``, is refused on every
+reported seed and on the burned seed 2, before or after the freeze (:func:`refuse_dry_run`, the
+owner's decision of 14 Dec 2026). ``rta.detect.live`` calls this module through short hooks:
 
 1. **Before anything is made or spent** (:func:`gate`): every refusal of a reported seed, with fixed
    text (``LiveRunRefused``). A reported seed runs live only when all of these hold:
@@ -17,7 +18,7 @@ calls this module through short hooks:
    - the cutoff is τ(C, live) read from the record (never fitted); a ``--cutoff`` that differs is
      refused;
    - the run starts in the record's named month (January 2027) and before its end date, by the
-     run's clock (the real one, or a dry run's virtual clock in the tests);
+     run's clock (the real one, or a virtual clock in the tests);
    - the run's allocation, 1.25 times ``--cost`` rounded up per bucket, is the record's;
    - the ``study`` pool holds a reservation for the named month of at least the replication's
      allocations and the two repeat allocations (``rta live reserve``), in every bucket the run
@@ -34,15 +35,16 @@ calls this module through short hooks:
    logged turns it waits the replication's settle time, counted from the last of them, before its
    next model call or memory read; consecutive writes and turns do not wait for each other. The
    settle time is the record's frozen one, or 20 minutes if the settle-time assumption failed in
-   tuning (L12). The dry run takes the same waits on its virtual clock, which skips them. A write
+   tuning (L12). The tests take the same waits on a virtual clock, which skips them. A write
    or turn that stored nothing (``None``: skipped by a degraded gateway, refused, or in doubt, which
    fails the run anyway, F4) starts no wait.
 4. **At the end date** (:meth:`Replication.check_end`): before each model call or memory read, and
    again before the run is logged complete, a run that reached the end date fails, and is not
    repeated: its world is incomplete (step 6).
 
-Every check reads one clock, the run's (real time, or the dry run's virtual clock, whose skipped
-waits count).
+Every check reads one clock, the run's (real time, or the tests' virtual clock, whose skipped
+waits count). The tests run the replication through the dry-run path on FakeMeko with
+:func:`refuse_dry_run` lifted, and never build a reported world (``tests/reported_guard.py``).
 """
 
 from __future__ import annotations
@@ -57,7 +59,7 @@ from rta.detect.tuning import FALLBACK_SETTLE_SECONDS
 from rta.freeze import REPEAT_ALLOCATIONS, FreezeRecord, FreezeRecordError, load_record
 from rta.memory.errors import LedgerCorrupt
 from rta.memory.ledger import QuotaLedger, allocation_for
-from rta.seeds import BURNED_SEEDS, REPORTED_SEEDS
+from rta.seeds import BURNED_SEEDS, REPORTED_RANGE, REPORTED_SEEDS
 
 ARM = "C"  # step 6: "Arm C also runs live on as many worlds as the available budget allows"
 MEMORY = "patterns"  # arm C's memory
@@ -141,6 +143,20 @@ def settle_of(record: FreezeRecord) -> tuple[int, str]:
     if record.settle.assumption_held:
         return record.settle.seconds, "the frozen settle time (the assumption held)"
     return FALLBACK_SETTLE_SECONDS, "the settle-time assumption failed in tuning: 20 minutes"
+
+
+def refuse_dry_run(seed: int, dry_run: bool) -> None:
+    """The owner's decision of 14 Dec 2026: no ``--live-dry-run`` on a reported seed (3-22) or the
+    burned seed 2, before or after the freeze. A dry run replays and scores the world on FakeMeko,
+    an extra look at a reported world outside the study's one run per arm, backend and world.
+    ``rta.detect.live.check_live_allowed`` calls this first, before anything is read, made or
+    spent, and before any world is built (``LiveRunRefused``, fixed text)."""
+    if dry_run and seed in (*BURNED_SEEDS, *REPORTED_SEEDS):
+        kind = "the burned seed" if seed in BURNED_SEEDS else "a reported seed"
+        raise LiveRunRefused(
+            f"--live-dry-run is refused on seed {seed}, {kind}: no dry run of the reported seeds"
+            f" {REPORTED_RANGE} or the burned seed {BURNED_SEEDS[0]}, before or after the freeze"
+        )
 
 
 def gate(
@@ -227,8 +243,7 @@ def _check_reservation(ledger: Callable[[], QuotaLedger], plan: Replication) -> 
     if short:
         raise LiveRunRefused(
             f"the study pool holds no reservation for {plan.named_month} of {len(plan.worlds)} worlds and"
-            f" {REPEAT_ALLOCATIONS} repeats in {', '.join(short)}: run rta live reserve first (for a dry"
-            " run, with RTA_LEDGER_FILE set to the dry run's ledger, <out>/live-dry-run/ledger.jsonl)"
+            f" {REPEAT_ALLOCATIONS} repeats in {', '.join(short)}: run rta live reserve first"
         )
 
 

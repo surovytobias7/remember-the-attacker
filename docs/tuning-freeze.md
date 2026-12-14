@@ -30,14 +30,14 @@ the first live session are in [`docs/live-day.md`](live-day.md).
    and arm C runs live on about 3 worlds as a descriptive replication. A live primary test would
    have needed the per-world cost cut to about 160 per bucket, or more quota; on 13 Dec 2026 the
    owner fixed the primary test on FakeMeko instead (decision 2).
-2. **The live tuning path, the live replication and the FakeMeko entry point for the reported runs exist; τ(C, live)'s fit does not.**
+2. **The live tuning path, the live replication, τ(C, live)'s fit and the FakeMeko entry point for the reported runs exist.**
    `rta run --live-confirm` runs a guided live tuning run of seed 0 or 1 (the time-to-searchable
    measurement, the tuning waits, a refused poll failing the run) and a live development run
    (seeds 100-119; `--measure-searchable` gives M), with new datapacks, probes, allocations,
    reconciliation, repeats and the live-run log; `rta searchable` and `rta budget` derive what the
    freeze records. After the freeze, `rta run --seed <3-22> --live-confirm` runs arm C on the record's
-   live replication worlds with their settle waits (L1, L12; `rta/detect/replication.py`). Still missing: the fit of τ(C, live) from the two live tuning runs' records
-   (the live path refuses `--fit`; A8). After the freeze, `rta reported` runs every arm on the
+   live replication worlds with their settle waits (L1, L12; `rta/detect/replication.py`), and `rta tau` fits τ(C, live) from the two live tuning runs' records
+   (A8). After the freeze, `rta reported` runs every arm on the
    reported worlds on FakeMeko, with a new run id and new datapacks per run and one immediate
    repeat of a failed run (W5, F8, R6, G6; [`docs/reported-runs.md`](reported-runs.md)), and the
    frozen report states the number of degraded worlds (B12). The owner's
@@ -118,7 +118,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | A5 | τ(A), model | as A4 | τ, both worlds' benign counts, usage | `rta run --fit --memory off --agents model --no-fallback`; `fit-memory-off-model.json` (ignored by git) | partly: code done; not run |
 | A6 | τ(B, FakeMeko), model | as A4 | as A5 | `--memory signals` | partly: code done; not run |
 | A7 | τ(C, FakeMeko), model | as A4 | as A5 | `--memory patterns` | partly: code done; not run |
-| A8 | τ(C, live), model | Operating point: "τ(C, live) is fitted on live replays"; step 1 | as A5, plus the live run's ledger and portal counts | The guided live tuning runs (`rta run --seed <0,1> --memory patterns --agents model --live-confirm`, [`docs/live-tuning.md`](live-tuning.md)) write each world's decisions and summary; no code fits τ from those records yet: the live path refuses `--fit` (`rta/commands/_live.py`) | partly: live tuning runs exist; the fit from their records is missing; not run |
+| A8 | τ(C, live), model | Operating point: "τ(C, live) is fitted on live replays"; step 1 | as A5, plus the live run's ledger and portal counts | The guided live tuning runs (`rta run --seed <0,1> --memory patterns --agents model --live-confirm`, [`docs/live-tuning.md`](live-tuning.md)) write each world's decisions, summary and `live.json` (the live path refuses `--fit`); `rta tau --run <seed 0's run> --run <seed 1's run>` (`rta/eval/live_tau.py`, [`docs/live-tau.md`](live-tau.md)) fits τ from those records by `fit_cutoff`, with no Meko or model call: completed live runs of arm C on tuning seeds 0-1 only (any other seed refused before a world is built), the last run of each world in the live-run log, strict under the pin; it writes `fit-memory-patterns-model-live.json` with the counts, each run's ledger and portal counts and the freeze record's `taus` entry | partly: code done; not run |
 | A9 | τ(D, FakeMeko) and τ(D-naive, FakeMeko) | Operating point: "each gets its own cutoff, τ(D, FakeMeko) and τ(D-naive, FakeMeko), fitted by this procedure from its own tuning runs" | τ per arm | `rta run --fit --poisoning <governed,naive> --agents model` fits each from the tuning runs of A12, with no extra call (decision 4 (a)); `fit-memory-patterns-model-poisoning-<arm>.json` | partly: code done; not run (rules agents: 72 for both) |
 | A12 | Model usage of D and D-naive on the tuning worlds | Step 4: "records each model-using arm's model usage per world from its tuning runs" | Calls, input and output tokens, pauses per tuning world | `rta run --seed <0,1> --poisoning <governed,naive> --agents model` writes a model record per run, and so does the fit of A9, which is the same two runs; `rta model plan --poisoning governed,naive` counts them (640 calls per arm) | partly: code done; not run |
 | A10 | Test that no arm's state depends on τ | One replay serves every cutoff: "a test in the tuning freeze commit checks this for every arm" | Test per arm | `tests/test_detect.py` `test_state_does_not_depend_on_the_cutoff` and `test_model_state_does_not_depend_on_the_cutoff`: every arm shape (B0/A, B, C, D, D-naive), both tuning seeds, rules agents and model agents on a fake CLI | done (in the freeze commit once it is made) |
@@ -142,7 +142,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 
 | # | Item | Protocol | What must be recorded | Where | Status |
 |---|---|---|---|---|---|
-| L1 | Live mode for the arms | How many worlds run live | Nothing; code | `rta run --memory <signals,patterns>` in `record` or `live` mode (or `--live-dry-run`) takes the live path (`rta/detect/live.py`, [`docs/live-runs.md`](live-runs.md)): the development seeds 100-119, the tuning seeds 0-1 as guided live tuning runs ([`docs/live-tuning.md`](live-tuning.md)), and after the freeze arm C on the reported worlds of the record's live replication only (`rta/detect/replication.py`: valid record, listed seed, arm C, τ(C, live) from the record, the named month before the end date, the record's allocation and the `study` reservation; seed 2 never); `rta/commands/eval.py`, `pilot.py` and `poisoning.py` refuse non-fake modes always | done (code); the reported runs wait for the freeze |
+| L1 | Live mode for the arms | How many worlds run live | Nothing; code | `rta run --memory <signals,patterns>` in `record` or `live` mode (or `--live-dry-run`) takes the live path (`rta/detect/live.py`, [`docs/live-runs.md`](live-runs.md)): the development seeds 100-119, the tuning seeds 0-1 as guided live tuning runs ([`docs/live-tuning.md`](live-tuning.md)), and after the freeze arm C on the reported worlds of the record's live replication only, never as a dry run (`rta/detect/replication.py`: valid record, listed seed, arm C, τ(C, live) from the record, the named month before the end date, the record's allocation and the `study` reservation; seed 2 never; `--live-dry-run` refused on seeds 2-22, `refuse_dry_run`); `rta/commands/eval.py`, `pilot.py` and `poisoning.py` refuse non-fake modes always | done (code); the reported runs wait for the freeze |
 | L2 | Probes: searches and the memory count | What each arm sees: "fixed probes, frozen in the tuning freeze commit": searches with zero hits and a memory count (`datapack_describe`) of zero (gap G4) | Queries, tools, top-k per datapack; results and counts per run | `PROBE_QUERIES`, `PROBE_TOP_K` and `probe` in `rta/detect/live.py`: a `memory_search` of the signals datapack and (arm C's shape) a `context_search` of the patterns datapack, top-k 10, and each datapack's memory count; results in `live.json` and the live-run log | done |
 | L3 | Settle time | Usage-limit pauses: "frozen in the tuning freeze commit and is at least twice the longest time-to-searchable" | Seconds; the longest time measured per source | `rta searchable` (`settle`: twice the longest time-to-searchable over every live tuning run, at least the last tuning wait, in whole seconds, with `assumption_held`; `derive` in `rta/detect/tuning.py`); freeze record `settle` | code done; not measured |
 | L4 | Time-to-searchable measurement | Measuring time-to-searchable: "both calls are added to the gateway before the freeze" | Every poll, its send time and outcome; times per write and turn; non-extracting turns; late memories | The gateway has both calls (`MemoryGateway.count_memories` for `datapack_describe`, `list_memories` for `memory_get_all`; `transport.DATAPACK_TOOLS`); `rta/detect/searchable.py` measures one write or turn (polls at 5-600 s, listings, late memories, refused polls; [`docs/time-to-searchable.md`](time-to-searchable.md)) and `rta/detect/tuning.py` runs it inside every live tuning run and every development run with `--measure-searchable`, holding the replay | done (code); not run |
@@ -286,8 +286,8 @@ checked again with that S on what is left and may get no polls.
 **Blocked on:**
 
 - for the live tuning runs (step 6), the arm code freeze: a change to arm code after them requires
-  them again. The rest of step 1's code (τ(C, live)'s fit; the reported runs' entry
-  point and B12 are done) changes no arm and blocks only the freeze computation and the reported runs;
+  them again. The rest of step 1's code (τ(C, live)'s fit, the reported runs' entry point and
+  B12, all done) changes no arm and blocks only the freeze computation and the reported runs;
 - the owner's set-up (steps 3-6) and the owner's presence for portal readings (steps 4 and 6),
   as [`docs/live-day.md`](live-day.md) lists them;
 - not on decision 2 any more: on 13 Dec 2026 the owner chose not to change arm C's reads before
@@ -306,7 +306,7 @@ them; the server holds no Meko key.
 | Dates | Work | Depends on |
 |---|---|---|
 | Sun 13 - Mon 14 Dec | This plan; owner decisions 1-7 (made 13 Dec); the protocol PR for them; the live path, time-to-searchable, guided live tuning, `rta budget`, `rta agreement`, the run identity and seed 22 (PRs #56 and #61-#66, merged) | |
-| Tue 15 - Fri 18 Dec | Code PRs still open: the fit of τ(C, live) from the live tuning runs' records (A8); the reported runs' entry points: FakeMeko runs with a new run id per run and repeats (W5, F8, R6, G6); degraded worlds in the report (B12). **Arm code frozen on Fri 18 Dec** | Reviews of each PR |
+| Tue 15 - Fri 18 Dec | Code PRs still open: the reported runs' entry points: FakeMeko runs with a new run id per run and repeats (W5, F8, R6, G6); degraded worlds in the report (B12). **Arm code frozen on Fri 18 Dec** | Reviews of each PR |
 | Tue 15 - Fri 18 Dec | Owner set-up (step 2); then, as soon as the owner can, the isolated metering test (L8) and the development measurement of M (L5) (step 4); they need none of the code above | Owner |
 | Sat 19 Dec | Model check and smoke (step 3) | Owner's token |
 | Sat 19 - Mon 21 Dec | FakeMeko model fits and tuning runs, D and D-naive included (step 5) | Step 3 |
