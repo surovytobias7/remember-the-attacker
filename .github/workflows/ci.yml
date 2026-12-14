@@ -17,7 +17,8 @@ jobs:
   test:
     name: Lint and test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # The Windows suite takes about 10 minutes and once hit 15 with every test passing.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
