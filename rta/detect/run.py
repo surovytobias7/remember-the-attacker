@@ -24,6 +24,7 @@ from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
 from rta.detect.poisoning import Poisoning, injected_events, summarize
 from rta.detect.score import pooled_cutoff, score_run, smallest_cutoff_within
 from rta.memory import FakeMeko, MemoryGateway, open_gateway
+from rta.playbooks import attach_playbooks
 from rta.world import TUNING_SEEDS, WorldData, generate, write_world
 from rta.world.generator import dumps_json
 
@@ -31,6 +32,33 @@ from rta.world.generator import dumps_json
 # the reported worlds and must not be generated before the tuning freeze, so no run accepts them.
 DEVELOPMENT_SEEDS = tuple(range(100, 120))
 RUNNABLE_SEEDS = (*TUNING_SEEDS, *DEVELOPMENT_SEEDS)
+
+
+def require_strict(runner: Any, seed: int) -> None:
+    """Refuse, before any call, a tuning run whose model client could fall back to the rules (the
+    protocol's "No rules-only fallback"). A client without a CLI only plans and calls nothing; a
+    bare runner (tests) has no fallback setting; a development world may fall back."""
+    if seed not in TUNING_SEEDS or callable(runner) or getattr(runner, "cli", None) is None:
+        return
+    if not runner.strict:
+        raise ValueError(
+            f"tuning world {seed} runs with no rules-only fallback: the model client must be strict"
+        )
+
+
+def checked_record(seed: int, record: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A tuning run's model record from a client, after checking that it ran strict and no call
+    fell back to the rules (a strict client fails the run first, so this only guards it)."""
+    if record is None or seed not in TUNING_SEEDS:
+        return record
+    from rta.detect.claude_cli import ModelRunFailed
+
+    if record.get("fallbacks", 0) or not record.get("no_fallback"):
+        raise ModelRunFailed(
+            f"tuning world {seed}: {record.get('fallbacks', 0)} model calls fell back to the rules or"
+            " could have; a tuning run never falls back (an infrastructure failure: run it again)"
+        )
+    return record
 
 
 class Store(StrEnum):
@@ -50,6 +78,7 @@ async def replay_world(
     runner: Runner | None = None,
     poisoning: str = "none",
     store: str = "memory",
+    playbooks: bool = False,
 ) -> tuple[WorldData, RunResult]:
     """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
     at all; ``store="postgres"`` writes the run to the event store, see below). The detector gets
@@ -66,7 +95,19 @@ async def replay_world(
     writes the run's cases, decisions and pattern registry there (``rta.detect.store_backend``);
     ``result.stats["store"]`` says what it wrote. Decisions and traces are the same as in
     process. The poisoning arms' injected contacts are not world events, so they run in process
-    only."""
+    only.
+
+    With model agents on a tuning world, the client must be strict (``require_strict``, checked
+    before any call) and the run's record must show no fallback (``checked_record``): the
+    protocol allows no rules-only fallback in tuning runs. This holds for every entry point that
+    replays a world (``run_world``, ``fit_world_pair``, the model runs and the harness).
+
+    ``playbooks`` (opt-in, off in every arm; docs/playbooks.md) adds the fraud-playbook
+    explanation to each case update's trace line and decision turn. With memory ``patterns`` the
+    playbooks are first uploaded to FakeMeko's knowledge base through the decider's gateway, so
+    the explanation comes from the knowledge-base passages of each update's own pattern search;
+    otherwise it is ranked in process and no Meko call is added. Decisions are the same either
+    way; the traces, the run statistics and, with the upload, the run's Meko calls are not."""
     if seed not in RUNNABLE_SEEDS:
         raise ValueError(
             "only the tuning seeds 0-1 and the development seeds 100-119 may be run before the tuning freeze"
@@ -120,7 +161,11 @@ async def replay_world(
     else:
         shared = SharedMemory(mode, gateways, poisoning=arm)
     try:
+        uploads = await attach_playbooks(shared, gateways.get("decider")) if playbooks else []
         channel_agents = make_agents(agents, runner, run_id=run_id)  # model: restores and checks the pin
+        client = _client(channel_agents)
+        if client is not None:
+            require_strict(client, seed)
     except BaseException:
         for gateway in gateways.values():
             await gateway.aclose()
@@ -140,8 +185,12 @@ async def replay_world(
             await gateway.aclose()
         if backend is not None:
             backend.close()
+    if playbooks:
+        result.stats["playbooks"]["uploaded"] = [u.as_stat() for u in uploads]
     if agents == "model":
         result.stats["model"] = model_stats(channel_agents)
+        if client is not None and client.cli is not None:
+            checked_record(seed, result.stats["model"])
     if arm is not Poisoning.NONE:
         # The injected contacts are not the world's events and no customer sent them: their
         # decisions are kept apart, so the run's decisions stay one per world event.
@@ -153,6 +202,12 @@ async def replay_world(
             "contact_turns_logged": shared.contact_turns,
         }
     return world, result
+
+
+def _client(channel_agents: dict[str, Any]) -> Any:
+    """The run's model client (``ModelClient``), or None for rules agents or a bare runner."""
+    runner = getattr(next(iter(channel_agents.values())), "runner", None)
+    return None if runner is None or callable(runner) else runner
 
 
 def run_id_for(seed: int, memory: str, agents: str, poisoning: str = "none") -> str:
@@ -172,13 +227,14 @@ async def run_world(
     runner: Runner | None = None,
     poisoning: str = "none",
     store: str = "memory",
+    playbooks: bool = False,
 ) -> dict[str, Any]:
     """Replay one world (``replay_world``) and write the world, the decisions, the traces and a
     scored summary under ``out``; a poisoning arm also writes its injected contacts
     (``injections.jsonl``) and their decisions (``injected_decisions.jsonl``)."""
     world, result = await replay_world(
         seed, memory=memory, agents=agents, cutoff=cutoff, settings=settings, runner=runner,
-        poisoning=poisoning, store=store,
+        poisoning=poisoning, store=store, playbooks=playbooks,
     )  # fmt: skip
     run_id = run_id_for(seed, memory, agents, poisoning)
     directory = out / run_id
@@ -211,15 +267,19 @@ async def fit_world_pair(
     runner: Runner | None = None,
     budget: float = 0.05,
     store: str = "memory",
+    poisoning: str = "none",
 ) -> dict[str, Any]:
     """Run both tuning worlds and fit the cutoff on their pooled benign cohorts, as the evaluation
     protocol fits τ ("Operating point"). The runs' own actions use the default cutoff; the fit reads
-    their scores, which do not depend on it."""
+    their scores, which do not depend on it. With ``poisoning`` the runs are arm D's or D-naive's,
+    and the fit reads their world events' decisions only: the injected contacts are not customers'
+    events and are kept apart (``replay_world``), so they never enter the benign cohort."""
     runs = []
     for seed in TUNING_SEEDS:
         result = await run_world(
-            seed, out, memory=memory, agents=agents, settings=settings, runner=runner, store=store
-        )
+            seed, out, memory=memory, agents=agents, settings=settings, runner=runner, store=store,
+            poisoning=poisoning,
+        )  # fmt: skip
         lines = (Path(result["directory"]) / "decisions.jsonl").read_text("utf-8").splitlines()
         runs.append((generate(seed), [json.loads(line) for line in lines if line]))
     return pooled_cutoff(runs, budget)

@@ -10,7 +10,7 @@ uv run rta eval                          # arms B0, A, B, C in the rules shape o
 uv run rta eval --seeds 100-104          # fewer worlds
 uv run rta eval --arms B0,C              # some arms (the tests that need others enter with p = 1)
 uv run rta eval --agents arm             # each arm's own agents: A-D call Claude Opus (slow)
-uv run rta eval --agents arm --no-fallback --parallel 4   # as the protocol runs them (docs/model-mode.md)
+uv run rta eval --agents arm --parallel 4   # as the protocol runs them (docs/model-mode.md)
 ```
 
 Output goes to `data/generated/eval/` (ignored by git): `eval.json` with every number, and
@@ -49,13 +49,15 @@ its header.
 **Model calls that fail.** With `--agents arm`, model calls go through the pinned, isolated CLI
 of [`docs/model-mode.md`](model-mode.md): the pin is checked before every replay, a failed or
 invalid answer is retried after 10, 60 and 300 seconds, and a usage-limit stop pauses the replay
-until the window resets, then retries the same call. A call whose retries ran out falls back to
-the rules observation (`rules-fallback` in the trace). The protocol counts any such fallback as
-an infrastructure failure, so the harness counts them in every tuning and evaluation replay of an
-arm. The arms table shows the count for every arm. An arm with any fallback is named in a warning
-under the report's header, its descriptive rows are marked "(fallbacks)", and every test that uses
-it enters the family with p = 1 (for the primary test: unavailable). With `--no-fallback`, the
-first such call ends the whole command instead (exit code 3). Answered calls are cached under
+until the window resets, then retries the same call. A call whose retries ran out ends the whole
+command (exit code 3): every arm is fitted on the tuning worlds, where the protocol allows no
+rules-only fallback, so `rta eval` always builds a strict client, and `run_eval` refuses a model
+client that is not strict before any call (`--no-fallback` is still accepted and changes
+nothing). The harness still counts fallbacks (`rules-fallback` in the trace) in every tuning and
+evaluation replay of an arm, which only a test's runner can produce: the arms table shows the count
+for every arm, an arm with any fallback is named in a warning under the report's header, its
+descriptive rows are marked "(fallbacks)", and every test that uses it enters the family with p = 1
+(for the primary test: unavailable). Answered calls are cached under
 `data/generated/model-cache`, so the same command started again resumes where it stopped.
 `eval.json` gets every model run's record under `model_calls`: its pin, calls, retries, pauses,
 fallbacks and calls per minute. The cache holds model inputs and answers, never a decision, score

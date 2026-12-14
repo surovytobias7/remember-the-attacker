@@ -624,6 +624,8 @@ class ModelClient:
             "retry_reasons": dict(stats.retry_reasons),
             "fallbacks": stats.fallbacks,
             "fallback_reasons": dict(stats.fallback_reasons),
+            # True only for a strict client, which fails the run instead of falling back.
+            "no_fallback": self.strict and not stats.fallbacks,
             "pauses": [
                 {k: v for k, v in p.items() if not k.startswith("_")}
                 | {"seconds": round(p.get("_end", p["_until"]) - p["_start"])}

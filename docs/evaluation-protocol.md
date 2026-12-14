@@ -66,10 +66,11 @@ Two lessons from step 2 shaped the design:
   the tuning worlds' wave-3 traffic: it can change what an arm remembers and how it scores genuine
   customers afterwards, so it can influence the cutoff. Wave 3 is therefore not a strict holdout.
   H2 is reported as performance on the wave-3 playbooks in fresh reported worlds with new
-  infrastructure, with this disclosure and the three in [Changes](#changes) dated 12 Dec 2026
+  infrastructure, with this disclosure, the three in [Changes](#changes) dated 12 Dec 2026
   (wave-3 campaigns looked at during tuning, wave-3 counts printed by draft runs of the
-  evaluation harness, and wave-3 attack calls counted while the stress worlds were built), which
-  H2 must cite too.
+  evaluation harness, and wave-3 attack calls counted while the stress worlds were built) and
+  the one dated 14 Dec 2026 (playbook counts that included wave-3 case updates), which H2 must
+  cite too.
 
 ## What each arm sees
 
@@ -563,12 +564,14 @@ would let a live primary test that is unavailable for infrastructure reasons sil
 | H6 | Fewer of D's decisions than D-naive's cite an injected claim, under simulated verbatim extraction | decisions citing an injected claim, D-naive − D | FakeMeko, 20 worlds |
 
 H2 covers new playbooks and new infrastructure together: wave 3 changes both, so H2 cannot tell
-which of the two memory handles. Its report cites the four wave-3 disclosures: wave 3 is not a
+which of the two memory handles. Its report cites the five wave-3 disclosures: wave 3 is not a
 strict holdout ("Worlds"), its tuning-world campaigns were looked at during tuning
 ([Changes](#changes), 12 Dec 2026), draft runs of the evaluation harness printed aggregate
-wave-3 counts on development worlds ([Changes](#changes), 12 Dec 2026, evaluation harness), and
+wave-3 counts on development worlds ([Changes](#changes), 12 Dec 2026, evaluation harness),
 the attack calls of one stress development world were counted over all waves while the stress
-worlds were built ([Changes](#changes), 12 Dec 2026, stress worlds). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
+worlds were built ([Changes](#changes), 12 Dec 2026, stress worlds), and playbook counts printed
+over all trace lines of the tuning replays included the case updates on wave-3 campaign events
+([Changes](#changes), 14 Dec 2026, fraud-playbook knowledge base). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
 the live allowance is spent on arm C first. H5 also uses all twenty worlds: arms A and B0 make no
 memory calls, so their runs do not depend on N_live. Where arms also run live on some worlds, the
 live results are shown as a description.
@@ -685,6 +688,13 @@ over 5%. The 5% budget sits between these extremes, where memory has room to sho
 direction.
 
 ## Changes
+
+From 14 Dec 2026 on, each change is a file of its own in
+[`docs/protocol-changes/`](protocol-changes/README.md), named `<YYYY-MM-DD>-<branch-slug>.md`, so
+that parallel branches never edit the same lines. Those files are part of this section, in date
+order and then by file name, and are binding in the same way as the entries below. The entries
+below were made before 14 Dec 2026, or on that day by branches opened before the rule; a branch
+that already had an entry here keeps it here.
 
 - **10 Dec 2026, revision after the first review (before any reported world existed).** The
   primary test changed from an exact McNemar test over pooled campaigns to a sign-flip test over
@@ -1201,3 +1211,43 @@ direction.
   made only the rate-limit retry now describes both. No arm result informed this change: it is
   what the protocol already required, and no arm runs on live Meko yet; on FakeMeko no call fails,
   so arm results there are unchanged.
+- **13 Dec 2026, τ of the poisoning arms, the cutoff test for every arm and no rules-only fallback
+  in the code (before any reported world existed).** ([`docs/tuning-freeze.md`](tuning-freeze.md),
+  items A9-A12 and decision 4.) Code only; the protocol's rules are unchanged. The owner accepted
+  decision 4 (a): `rta run --fit` now accepts `--poisoning governed|naive` and fits τ(D) and
+  τ(D-naive) from each arm's own two tuning runs, the same runs whose model record gives step 4
+  the arm's usage, so the fit costs no extra call; the injected contacts' decisions are kept apart,
+  so the fit reads the same benign cohort as every other arm's. `rta model plan --poisoning`
+  counts those runs (640 calls per arm, as arm C). The test that "one replay serves every cutoff"
+  now covers every arm shape (B0/A, B, C, D, D-naive) on both tuning worlds, with rules agents and
+  with model agents on a fake CLI. "No rules-only fallback" is now enforced, not an option: `rta
+  run` and `rta eval` always build a strict model client (`--no-fallback` is still accepted and
+  changes nothing), every model replay of a tuning world and `run_eval` with a model arm refuse
+  any other client before a call, a client built when none is given is strict, and a tuning run's record must show no fallback and is
+  marked `no_fallback`. No arm result informed these changes; with rules agents τ(D) and
+  τ(D-naive) come out at 72, as arm C's, since both decide every world event as C does.
+- **14 Dec 2026, fraud-playbook knowledge base, explanation only (before any reported world
+  existed).** ([`docs/playbooks.md`](playbooks.md).) Six synthetic playbooks (phishing proxy,
+  SIM swap, credential stuffing, support social engineering, mule cash-out and genuine
+  look-alikes), written in plain words, with no wave-3 playbook in any passage. The gateway gained
+  knowledge-base upload, status and search. The ledger meters an upload in a new bucket, `kb_upload`
+  (the project's own cap of 50 a month), and a status poll as `kb_search`, to be safe. FakeMeko
+  gained a knowledge base, and its `context_search` now fills the `knowledge_base` bucket when the
+  datapack holds documents; without documents the bucket stays empty, as before. With the opt-in
+  `playbooks=True`, a case update's trace line and decision turn name the best-matching playbook
+  section, from the `knowledge_base` bucket of the update's own `context_search` with memory
+  `patterns`, else ranked in process. It is off in every arm, the harness, the pilot, the stress
+  and poisoning runs, because with patterns it adds six uploads and six status polls per run,
+  turn metadata and a trace field, and on live Meko the documents could change what
+  `context_search` returns. Only the demo turns it on. No score, action, guard verdict, write,
+  search or turn depends on it. On tuning seeds 0-1, every memory mode (off, signals, patterns
+  and the poisoning arms D and D-naive), with rules agents, decides every event byte for byte the
+  same with and without it, with the same number of searches, writes and turns
+  (`tests/test_playbooks.py`). The only extra Meko calls are the six uploads and six polls. The
+  traces differ only by the new field. **Disclosure for H2:** while building it, the number of case
+  updates naming each playbook was printed once per tuning replay, over all its trace lines with no
+  filter. The replay runs on the whole month, so these counts included the case updates on wave-3
+  campaign events, mixed with every other update. No campaign label was read and no update was
+  looked at on its own. The playbooks were written before that print and not changed because of
+  it. Nothing was set on it, and no arm result informed this change. "Worlds" and H2's row under
+  "Secondary results" list this disclosure with the earlier four.

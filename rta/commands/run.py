@@ -39,6 +39,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         "--fit",
         action="store_true",
         help="run both tuning seeds and fit the cutoff on their pooled benign cohorts (5%%);"
+        " with --poisoning, the cutoff of arm D or D-naive from its own tuning runs;"
         " not with --seed or --cutoff",
     )
     run.add_argument(
@@ -103,9 +104,6 @@ def _run_checked(args: argparse.Namespace, settings: object) -> int:
     if args.fit:
         if args.seed is not None or args.cutoff is not None:
             print("--fit runs both tuning seeds and fits the cutoff; it takes neither --seed nor --cutoff")
-            return 2
-        if args.poisoning != "none":
-            print("--fit takes no --poisoning: the citations of injected claims do not depend on the cutoff")
             return 2
         return _fit(args, settings)
     seed = 0 if args.seed is None else args.seed
@@ -173,17 +171,19 @@ def _fit(args: argparse.Namespace, settings: object) -> int:
     from rta.detect.run import fit_world_pair
 
     if args.agents == "model":
-        fit = _model(args, lambda client: fit_model(args.out, client, memory=args.memory, settings=settings))
+        fit = _model(args, lambda client: fit_model(args.out, client, memory=args.memory, settings=settings,
+                                                    poisoning=args.poisoning))  # fmt: skip
         if fit is None:
             return 3
     else:
         fit = asyncio.run(fit_world_pair(args.out, memory=args.memory, agents=args.agents, settings=settings,
-                                         store=args.store))  # fmt: skip
+                                         store=args.store, poisoning=args.poisoning))  # fmt: skip
     if "file" in fit:
         print(f"written to {fit['file']} (waves 1 and 2 only; the fit reads benign scores only)")
     rate = fit["benign_fp_customers"] / fit["benign_cohort"] * 100
+    arm = {"governed": ", arm D", "naive": ", arm D-naive"}.get(args.poisoning, "")
     print(
-        f"memory {args.memory}, agents {args.agents}: fitted cutoff {fit['cutoff']} "
+        f"memory {args.memory}{arm}, agents {args.agents}: fitted cutoff {fit['cutoff']} "
         f"({fit['benign_fp_customers']} of {fit['benign_cohort']} benign customers flagged, {rate:.1f}%)"
     )
     for seed, world in zip(TUNING_SEEDS, fit["worlds"], strict=True):
