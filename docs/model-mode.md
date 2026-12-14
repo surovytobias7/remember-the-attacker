@@ -409,9 +409,11 @@ reset and continues.
 `rta eval --agents arm --arms B0,A,B,C` on the 20 development worlds asks, on top of the fits,
 17,844 calls for arms A, B and C (11,984 for A and C only). That is about 10 hours at 30 calls per
 minute (6.7 hours for A and C), and almost certainly several usage-limit pauses. The default
-`--arms` also runs D and D-naive on every evaluation world (for H6, with no fit). Their injected
-contacts open no case update, so each should make about arm C's calls, roughly twice C's count
-together; that is an estimate only, since `rta model plan` cannot count the poisoning arms. With the cache, it can be stopped
+`--arms` also runs D and D-naive: each is fitted on both tuning worlds, then replays every
+evaluation world (for H6). Their injected contacts open no case update, so each should make about
+arm C's calls, on the tuning worlds and on the evaluation worlds alike, roughly twice C's count
+together; `rta model plan --memory patterns --poisoning governed,naive` counts them for given
+seeds. With the cache, it can be stopped
 and resumed at any point. The times use the rate measured with the earlier prompt; without the
 prose answer, calls should be shorter, but that has not been measured.
 

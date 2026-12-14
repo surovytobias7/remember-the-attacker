@@ -77,8 +77,9 @@ fallbacks and calls per minute. The cache holds model inputs and answers, never 
 or label. `--parallel N` (default 4) asks each replay's inputs N at a time; decisions stay
 those of a sequential run. `rta eval --agents arm` has not been run live: on the 20 development
 worlds, arms A, B and C need 17,844 calls on top of their fits, about 10 hours at 4 at a time. The
-default arms add D and D-naive, about arm C's calls each (an estimate: `rta model plan` cannot
-count the poisoning arms); `--arms B0,A,B,C` leaves them out.
+default arms add D and D-naive, each with its fit on both tuning worlds and its evaluation
+worlds, about arm C's calls each (counted by `rta model plan --memory patterns --poisoning
+governed,naive`); `--arms B0,A,B,C` leaves them out.
 
 ## What it computes
 
@@ -175,8 +176,8 @@ not in the record, so the pauses table can show 0, and the latency row less time
 that did pause. The attempt logs under `data/generated/model-calls` keep every pause of every
 process. The report says so under the pauses table whenever an answer came from the cache.
 
-The live-Meko machinery (allocations, probes and Meko's retries) is not covered yet, nor are D's
-and D-naive's cutoffs and actions (above). Retries and usage-limit pauses of model calls are in
+The live-Meko machinery (allocations, probes and Meko's retries) is not covered yet, nor are the
+actions on the events D's and D-naive's claims target (above). Retries and usage-limit pauses of model calls are in
 place ([`docs/model-mode.md`](model-mode.md)).
 
 ## Wave 3 is withheld before the freeze
