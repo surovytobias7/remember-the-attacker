@@ -167,7 +167,9 @@ measured any more:
    computer). It prints the costs, the allocation, N_live, the replication's worlds and seeds, and
    the reservation command.
 4. The coordinator opens the record-only freeze PR ([`docs/freeze-record.md`](freeze-record.md))
-   from `budget.json`, `searchable.json` and the τ of every arm.
+   from `budget.json`, `searchable.json` and the τ of every arm. τ(C, live) comes from step 5's
+   two completed runs, with no Meko or model call: `uv run rta tau --run data/generated/live-runs/<seed 0's run id> --run data/generated/live-runs/<seed 1's run id> --out data/generated/live-runs`
+   ([`docs/live-tau.md`](live-tau.md)).
 5. Once it is merged and tagged, on the owner's computer (the ledger is there), the reservation
    that `budget.json` prints under `commands.reserve`, of the form
    `uv run rta live reserve --month 2027-01 --worlds <n> --repeats 2 --cost turns=... --cost memory_search=... --cost context_search=... --cost memory_add=...`

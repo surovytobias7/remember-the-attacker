@@ -18,15 +18,15 @@ time-to-searchable first (`--measure-searchable` on seeds 100-119). The developm
 run live without it: the live development measurement of step 4 of the freeze plan. The dry run
 takes any of these seeds.
 Live runs also refuse `--fit`, `--poisoning` and `--store postgres`: τ(C, live) is fitted from
-live tuning runs, and the poisoning arms and the event store run on FakeMeko.
+live tuning runs' records afterwards (`rta tau`, [`docs/live-tau.md`](live-tau.md)), and the
+poisoning arms and the event store run on FakeMeko.
 
 ## The live replication on the reported worlds (step 6)
 
 After the tuning freeze, arm C runs live on the reported worlds that the freeze record's
 `live_replication` names (from seed 3 on, in seed order; `rta budget plan` chooses them), as a
-descriptive replication. `rta run --seed <3-22> --live-confirm` (or `--live-dry-run`) takes such a
-seed only when **all** of these hold, and refuses it otherwise before anything is made, logged or
-spent (`rta.detect.replication.gate`):
+descriptive replication. `rta run --seed <3-22> --live-confirm` takes such a seed only when **all** of these
+hold, and refuses it otherwise before anything is made, logged or spent (`rta.detect.replication.gate`):
 
 - a valid freeze record exists (`rta.freeze.load_record`; a record that is not valid refuses);
 - the seed is in the record's live replication list;
@@ -62,13 +62,14 @@ no wait. The settle time is the
 record's frozen one, or 20 minutes if the settle-time assumption failed in tuning. `live.json`
 and the run's `start` line in the live-run log keep a `replication` block: τ(C, live), the settle
 time and why, the named month, the end date and the replication's worlds; `live.json` also counts
-the waits taken (`waits`, `waited_seconds`). The dry run takes the same waits on its virtual clock,
-which skips them, and its month check reads that clock, so a dry run of a reported world, like the
-live run, starts in January 2027 only. Its reservation is read from the dry run's own ledger, so
-reserve there first: `RTA_LEDGER_FILE=<out>/live-dry-run/ledger.jsonl rta live reserve ...`. With
-`--agents model` a dry run still calls the model. **A dry run of a reported world replays and
-scores that world on FakeMeko**, outside the study's live-run log, as often as it is started with
-a new `--out`: it is an extra look at a reported world, so make one only if the owner allows it.
+the waits taken (`waits`, `waited_seconds`).
+
+**No dry run of a reported world.** `--live-dry-run` is refused on every reported seed (3-22) and on the burned seed 2, before or after the freeze, before anything is read, made or spent and
+before any world is built (`rta.detect.replication.refuse_dry_run`, the owner's decision of 14 Dec
+2026): a dry run would replay and score a reported world on FakeMeko, an extra look at it outside
+the study's one run per arm, backend and world. Rehearse the path on a development world (100-119)
+instead ([`docs/rehearsal.md`](rehearsal.md)). The tests run the replication's checks through the
+dry-run path with this one refusal lifted, and never build a reported world.
 
 ```sh
 # January 2027, after the freeze and rta live reserve: the record's costs, the portal before.

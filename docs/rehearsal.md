@@ -98,9 +98,9 @@ answer. A live run with model agents adds `--agents model`. Then `rta agreement`
 - **Wired since:** `rta run --live-confirm` takes the live replication worlds that `rta budget
   plan` names (here seeds 3-5 unmetered, and seed 3 only metered, where the 20-minute replication
   waits leave time for one), after the freeze and in January 2027 only
-  ([`docs/live-runs.md`](live-runs.md), "The live replication on the reported worlds"). With no
-  record installed, the rehearsal checks that it is refused; in (f), a development world stands in
-  for them.
+  ([`docs/live-runs.md`](live-runs.md), "The live replication on the reported worlds"). The
+  rehearsal checks that a dry run of one is refused (`--live-dry-run` is refused on seeds 2-22
+  always); in (f), a development world stands in for them.
 - **A choice in (g):** `rta run` makes a FakeMeko run of a tuning world only. The FakeMeko run of
   a development world comes from `rta pilot --out <folder>` (its `seed-101-memory-patterns-rules`
   folder, say), which replays all twenty development worlds in two modes. That is too slow for the

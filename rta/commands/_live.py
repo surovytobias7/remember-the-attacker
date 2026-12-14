@@ -66,6 +66,7 @@ def wants_live(args: argparse.Namespace, settings: Any) -> bool:
 def run_live(args: argparse.Namespace, settings: Any) -> int:
     import asyncio
 
+    from rta.detect import replication
     from rta.detect.live import LiveOptions, LiveRunFailed, run_live_world
     from rta.detect.live_log import LiveRunRefused
 
@@ -76,6 +77,11 @@ def run_live(args: argparse.Namespace, settings: Any) -> int:
         print("--live-dry-run spends no Meko quota; it takes no --live-confirm")
         return 2
     seed = 0 if args.seed is None else args.seed
+    try:  # before the model client is built (rta.detect.live checks it again)
+        replication.refuse_dry_run(seed, args.live_dry_run)
+    except LiveRunRefused as exc:
+        print(f"live run refused (nothing was spent): {exc}")
+        return 2
     options = LiveOptions(
         costs=dict(args.cost),
         portal=dict(args.portal) if args.portal else None,
