@@ -13,7 +13,8 @@ each result of the owner's isolated test of the poll tools (L8):
   (600 s), and the replication waits 20 minutes. The freeze record still has to be valid.
 
 Both runs are offline. Every live run is a dry run, the agents are the rules agents, and a virtual
-clock skips the waits. The test makes no Meko or model call, spends no quota and builds no seed
+clock skips the waits. The test moves the clock to 15 Dec 2026 whatever the real date, since no
+poll is sent from 31 Dec 2026 23:50 UTC (L13). The test makes no Meko or model call, spends no quota and builds no seed
 2-22. Together the two runs take about 40 seconds.
 
 ## The commands
@@ -68,6 +69,8 @@ answer. A live run with model agents adds `--agents model`. Then `rta agreement`
 
 | Input | From |
 |---|---|
+| (d) `start`, `end_date` | the owner's choice in the named month (the test: 2027-01-01T00:00:00Z and 2027-01-10T23:59:00Z) |
+| (d) `used_at_freeze` | the ledger's and the portal's counts in January 2027 at the freeze (0 before January) |
 | (d) `settle` | (c) `settle`, unchanged |
 | (d) `tuning."0"`, `tuning."1"`: `ledger` per bucket | (b) the `rta usage` increase over that world |
 | (d) `polls_ledger` per bucket | (c) `polls_ledger[<run id of that world>]` (missing bucket: 0) |
@@ -78,6 +81,7 @@ answer. A live run with model agents adds `--agents model`. Then `rta agreement`
 | (e) `poll.S`, `poll.M` | (c) `frozen.s`, `frozen.m` |
 | (e) `poll.worst_case_per_bucket` | the first tuning run's `live.json`, `searchable.worst_case` (`rta searchable` does not show it) |
 | (e) `poll.writes_measured`, `poll.turns_measured` | (c) `tuning.measured`, summed over the runs (both datapacks for writes) |
+| (e) `poll.portal_meters` | the owner's isolated test (L8): per poll tool, whether the portal meters it. The same result sets `RTA_MEKO_METER_*` before the runs |
 | (e) `probes` | the tuning run's `live.json` `probes` (datapack, top-k), with the query from `rta.detect.live.PROBE_QUERIES` |
 | (f) `--budget` | (d) `budget.json` |
 | (f) the live world's `--cost` | (f)'s printed options, equal to (d)'s `commands.run_costs` |
@@ -92,12 +96,15 @@ answer. A live run with model agents adds `--agents model`. Then `rta agreement`
   could never be frozen. The record now takes S = 0, but only with nothing measured and the
   settle-time assumption failed.
 - **Not wired yet (known):** `rta run` takes no reported seed, even after a valid freeze record.
-  So the live replication worlds that `rta budget plan` names (seeds 3-5 here) have no command yet
+  So the live replication worlds that `rta budget plan` names have no command yet (here seeds 3-5
+  unmetered, and seed 3 only metered, where the 20-minute replication waits leave time for one)
   ([`docs/live-tuning.md`](live-tuning.md), "Not here": the settle wait of reported runs). In (f), a
   development world stands in for them.
-- **No command line path:** `rta run` makes a FakeMeko run of a tuning world only. A development
-  world runs there only on the live path. So (g) compares tuning world 0 rather than the live world
-  of (f).
+- **A choice in (g):** `rta run` makes a FakeMeko run of a tuning world only. The FakeMeko run of
+  a development world comes from `rta pilot --out <folder>` (its `seed-101-memory-patterns-rules`
+  folder, say), which replays all twenty development worlds in two modes. That is too slow for the
+  test, so (g) compares tuning world 0. The live world of (f) can be compared the same way:
+  `rta agreement --fake <folder>/seed-101-memory-patterns-rules --live <its run> --seed 101 ...`.
 - **For the freeze PR (owner):** the protocol has the freeze commit report "the number of writes
   and turns actually measured per datapack and run". The record holds one total each
   (`writes_measured`, `turns_measured`). The per-run counts are in `searchable.json` (c), so they

@@ -29,8 +29,11 @@ generated or scored (tests/reported_guard.py would stop it). The readings the dr
 
 from __future__ import annotations
 
+import importlib
 import json
 import re
+import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -61,6 +64,28 @@ TIMES = {
           "arm_a_model_seconds": 9000, "arm_a_pause_seconds": 0},
 }  # fmt: skip
 POLL_TOOLS = ("datapack_describe", "memory_get_all")
+# The session's clock starts here, whatever the real date: the polls are refused from 31 Dec 2026
+# 23:50 UTC (the named month, L13), so a session run in January would measure nothing.
+SESSION_START = datetime(2026, 12, 15, 10, 0, tzinfo=UTC)
+# Every module on the session's path that reads the current time (``datetime.now``).
+CLOCK_MODULES = ("rta.detect.live", "rta.detect.live_log", "rta.detect.searchable", "rta.detect.tuning",
+                 "rta.memory.gateway", "rta.memory.ledger")  # fmt: skip
+
+
+@pytest.fixture(autouse=True)
+def december(monkeypatch):
+    """Real time moved to SESSION_START: it still runs, but from 15 Dec 2026, for the dry run's virtual
+    clock, the ledger and the logs alike, so they all count in the same month."""
+    origin = time.monotonic()
+
+    class Moved(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            moment = SESSION_START + timedelta(seconds=time.monotonic() - origin)
+            return moment.astimezone(tz) if tz is not None else moment.replace(tzinfo=None)
+
+    for name in CLOCK_MODULES:
+        monkeypatch.setattr(importlib.import_module(name), "datetime", Moved)
 
 
 @pytest.fixture(params=[False, True], ids=["poll-tools-unmetered", "poll-tools-metered"])
@@ -138,11 +163,14 @@ def test_the_first_live_session_runs_end_to_end_on_fakemeko(tmp_path, capsys, mo
         searchable = run["searchable"]
         assert searchable["log"] == "meko-searchable.jsonl"
         assert searchable["waits"] is True
-        assert (searchable["s"] > 0) is polled
+        assert searchable["s"] == (2 if polled else 0)  # S = 2 at these costs (docs/rehearsal.md)
         assert searchable["final_listing"] is polled
         assert "time-to-searchable: S " in run["shown"]
         tuning[str(seed)] = run
     first = tuning["0"]["searchable"]
+    # Everything was counted in the session's month: the clock was moved for every module.
+    stamps = [json.loads(line)["ts"] for line in ledger.read_text("utf-8").splitlines()]
+    assert {stamp[:7] for stamp in stamps} == {"2026-12"}
     assert first["m_from"] == development["run_id"]  # M came from (a)
     assert tuning["1"]["searchable"]["s"] == first["frozen_s"] == first["s"]  # S frozen by world 0
 
@@ -197,7 +225,8 @@ def test_the_first_live_session_runs_end_to_end_on_fakemeko(tmp_path, capsys, mo
         assert {b: plan["costs"][b][f"world_{world}"] for b in BUCKETS} == {
             b: run["used_in_run"].get(b, 0) for b in BUCKETS
         }
-    assert plan["live_replication"] is not None, "no live replication world fits: nothing to rehearse"
+    # Unmetered, three worlds fit; metered, the 20-minute replication waits leave time for one.
+    assert plan["live_replication"]["seeds"] == ([3, 4, 5] if polled else [3])
     # The --cost each live world of the study takes is the measured cost (step 1).
     costs = {b: max(plan["costs"][b].values()) for b in RUN_BUCKETS}
     assert budget["commands"]["run_costs"] == " ".join(options("--cost", costs))
@@ -265,9 +294,10 @@ def test_the_first_live_session_runs_end_to_end_on_fakemeko(tmp_path, capsys, mo
     assert "searchable" not in live  # a development world measures only with --measure-searchable
 
     # (g) FakeMeko's agreement with the live path, the live tuning run of world 0 from (b) (a dry
-    # run) standing in for live Meko. rta run makes a FakeMeko run of a tuning world only: a
-    # development world runs there on the live path alone, so the live world of (f) has no FakeMeko
-    # twin from the command line. Each run is read at the cutoff its summary records.
+    # run) standing in for live Meko. A choice: rta run makes a FakeMeko run of a tuning world only,
+    # and the FakeMeko twin of a development world such as the live world of (f) comes from rta
+    # pilot, which replays all twenty development worlds in two modes, too slow here. Each run is
+    # read at the cutoff its summary records.
     code, out = rta(capsys, "run", "--seed", "0", "--memory", "patterns", "--out", str(tmp_path / "fake"))
     assert code == 0, out
     fake_dir = tmp_path / "fake" / run_id_for(0, "patterns", "rules")

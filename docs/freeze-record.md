@@ -94,7 +94,8 @@ A record is valid only when all of these hold. Errors are reported in two steps:
    - the named month is January 2027 (step 3, the owner's decision of 13 Dec 2026). The end date
      is a UTC time within that month (step 4);
    - a settle-time assumption that held needs the longest time-to-searchable and the last tuning
-     wait. The settle time is then at least twice the first and at least the second (L3, L11);
+     wait. Whenever either is given, held or not, the settle time is at least twice the first and
+     at least the second (L3, L11);
    - every confirmatory list (primary, H2, H3, H4, H5 and H6) is FakeMeko over all of seeds 3-22,
      in seed order (step 5; "A fixed family of five tests"). Arm C's live replication, if any,
      runs live from seed 3 on, in seed order, and its allocations fit in the available budget
@@ -107,8 +108,8 @@ A record is valid only when all of these hold. Errors are reported in two steps:
      flags, so it has none;
    - `model_usage` has exactly one entry for each model-using arm (A, B, C, D and D-naive) on each
      tuning world (step 4);
-   - S is 0 only when no live tuning run could poll: then no write or turn was measured and the
-     settle-time assumption failed ("Poll budget");
+   - S is 0 only when no live tuning run could poll: then no write or turn was measured, there is
+     no longest time-to-searchable, and the settle-time assumption failed ("Poll budget");
    - M is at least 10. There is at least one probe and at least one part left out of the hash.
      The Meko retry schedule has three waits.
 3. **The code.** The generator version is `GENERATOR_VERSION`, and the golden digests of seeds 0

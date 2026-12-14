@@ -468,6 +468,18 @@ INVALID = {
     "S 0 with measured writes": mutate(
         lambda r: (r["poll"].update(S=0, turns_measured=0), r["settle"].update(assumption_held=False))
     ),
+    "S 0 with a time measured": mutate(
+        lambda r: (
+            r["poll"].update(S=0, writes_measured=0, turns_measured=0),
+            r["settle"].update(assumption_held=False),
+        )
+    ),
+    "settle below the last wait, assumption failed": mutate(
+        lambda r: r["settle"].update(assumption_held=False, seconds=599)
+    ),
+    "settle below twice the longest, assumption failed": mutate(
+        lambda r: r["settle"].update(assumption_held=False, longest_time_to_searchable_seconds=400.0)
+    ),
     "S 0 with the assumption held": mutate(
         lambda r: r["poll"].update(S=0, writes_measured=0, turns_measured=0)
     ),
