@@ -234,7 +234,10 @@ class QuotaLedger:
     refused in a bucket once its attempt would leave less than the unspent part of every other
     pool's reservation under the monthly cap (scope ``reserved``). ``unmetered`` names poll tools
     (:data:`POLL_BUCKETS`) that this ledger does not meter, once the owner has shown that Meko
-    does not meter them.
+    does not meter them. ``refuse_months`` names months this ledger reserves no attempt in (scope
+    ``named-month``): checked with the same clock reading that decides the months an attempt counts
+    in, so an attempt within the month-end margin before such a month is refused too (the
+    time-to-searchable polls, none of which may count in the month named for the reported runs).
     """
 
     path: Path
@@ -244,6 +247,7 @@ class QuotaLedger:
     clock: Callable[[], datetime] = _now
     pool: str | None = None
     unmetered: frozenset[str] = frozenset()
+    refuse_months: frozenset[str] = frozenset()
     _month: Counter[tuple[str, str]] = field(default_factory=Counter, init=False, repr=False)
     _run: Counter[tuple[str, str]] = field(default_factory=Counter, init=False, repr=False)
     _exhausted: set[tuple[str, str]] = field(default_factory=set, init=False, repr=False)
@@ -414,6 +418,8 @@ class QuotaLedger:
         """Raise :class:`BudgetExceeded` if another attempt in ``months`` is over a cap. Called
         under the lock, after catching up."""
         for month in months:
+            if month in self.refuse_months:
+                raise BudgetExceeded(bucket, "named-month", 0)
             if (month, bucket) in self._exhausted:
                 raise BudgetExceeded(bucket, "meko", self._month[(month, bucket)])
             cap = self.monthly_caps.get(bucket)

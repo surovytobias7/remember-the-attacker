@@ -29,7 +29,7 @@ import json
 import math
 import os
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -156,8 +156,9 @@ def fit_sample_size(
     """S: lowered from 20 until the worst case of the worlds, plus their own cost, fits the
     balance. 0 means no polls (the runs only take the waits). Set once, before the first live
     tuning run; a later run checks :func:`fits` with that S and makes no polls if it fails."""
+    skip = frozenset(unmetered)  # once: an iterator would be used up by the first candidate
     for s in range(MAX_S, -1, -1):
-        if fits(worlds, s, m, balance, own_cost, unmetered=unmetered):
+        if fits(worlds, s, m, balance, own_cost, unmetered=skip):
             return s
     return 0
 
@@ -430,9 +431,14 @@ def guard_polls(gateway: MemoryGateway, clock: Clock, named_month: str = NAMED_M
     gateway of its own for the measurement, so that its refusals never degrade the arm's."""
     if isinstance(gateway.throttle, _CutoffThrottle):
         return
-    if not gateway.transport.spends_quota:
+    if not gateway.transport.spends_quota or gateway.ledger is None:
         raise ValueError("the measurement polls through a gateway that meters its calls")
     gateway.throttle = _CutoffThrottle(gateway.throttle, clock, named_month)
+    # The hard stop: the ledger refuses to reserve an attempt that would count in the named month,
+    # with the same clock reading that decides its months (scope "named-month"), however long the
+    # step between the throttle and the reservation took. A copy of the gateway's ledger, so no
+    # other gateway sharing that ledger object is affected; it reads the same file.
+    gateway.ledger = replace(gateway.ledger, refuse_months=gateway.ledger.refuse_months | {named_month})
 
 
 class _Poller:
@@ -448,6 +454,8 @@ class _Poller:
         """The call's result and the actual send time of its answered attempt (the last one, for
         a listing of several pages). Raises PollCutoff at the named month, PollRefused when Meko
         or the ledger refused it, its retries ran out, or the gateway degraded."""
+        if _cut_off(self.gateway):  # the ledger refused an attempt in the named month before
+            raise PollCutoff("no time-to-searchable poll is sent in the named month")
         attempts = self.gateway.attempt_log.attempts
         start = len(attempts)
         try:
@@ -461,6 +469,8 @@ class _Poller:
                 f"a time-to-searchable poll ({tool}) was refused or its retries ran out"
             ) from None
         made = self._log(attempts[start:], tool)
+        if (result is None or getattr(result, "degraded", False)) and _cut_off(self.gateway):
+            raise PollCutoff("no time-to-searchable poll is sent in the named month")
         if result is None or getattr(result, "degraded", False):
             if not made:  # the gateway was degraded already: nothing was sent
                 self.log.poll(self.run, self.kind, self.key, tool, 0, None, "skipped", False)
@@ -474,6 +484,11 @@ class _Poller:
             sent = datetime.fromisoformat(a.sent_at) if a.sent_at else None
             self.log.poll(self.run, self.kind, self.key, a.tool, a.attempt, sent, a.outcome, a.metered)
         return made
+
+
+def _cut_off(gateway: MemoryGateway) -> bool:
+    """Whether the gateway stopped because its ledger refused an attempt in the named month."""
+    return "named-month" in (gateway.degraded or "")
 
 
 async def _wait_until(anchor: datetime, wait: int, clock: Clock, sleep: Sleep) -> None:

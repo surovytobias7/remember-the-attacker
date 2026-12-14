@@ -54,7 +54,8 @@ def gateway(tmp_path: Path, clock: Clock, fake: FakeMeko | None = None) -> Memor
     fake.spends_quota = True
     return MemoryGateway(
         fake, FAKE_DATAPACKS, agent_id="rta-measure", run_id="run-1-measure", throttle=_NoWait(),
-        ledger=QuotaLedger(tmp_path / "ledger.jsonl"), clock=clock, sleep=clock.sleep, retry_after=60,
+        ledger=QuotaLedger(tmp_path / "ledger.jsonl", clock=clock), clock=clock, sleep=clock.sleep,
+        retry_after=60,
     )  # fmt: skip
 
 
@@ -198,7 +199,7 @@ def test_no_attempt_is_sent_in_the_named_month(tmp_path):
     sent = [p for p in polls(log) if p["sent_at"] is not None]
     assert sent
     assert all(p["sent_at"] < "2026-12-31T23:50" for p in sent)
-    assert any(p["sent_at"] is None for p in polls(log))  # the attempt at 23:50:05 was not sent
+    assert "named-month" in (gw.degraded or "")  # the ledger refused the attempt at 23:50:05
     assert not log.assumption_failed()
     assert QuotaLedger(tmp_path / "ledger.jsonl").used("memory_search") == 1  # nothing reserved at 23:50
 
@@ -212,7 +213,7 @@ def test_a_retry_that_would_cross_into_the_named_month_is_not_sent(tmp_path, mon
     searches = [p for p in polls(log) if p["tool"] == "memory_search"]
     assert [(p["outcome"], p["sent_at"] is None) for p in searches] == [
         ("rate_limited", False),
-        ("aborted", True),
+        ("ledger_refused", True),
     ]
 
 
@@ -363,3 +364,48 @@ def test_the_log_keeps_every_run_and_fails_closed(tmp_path):
         handle.write(json.dumps({"event": "measured", "run": "run-3", "status": "maybe"}) + "\n")
     with pytest.raises(SearchableLogUnreadable):
         log.report()
+
+
+def test_the_ledger_refuses_an_attempt_that_would_count_in_a_refused_month(tmp_path):
+    from rta.memory.errors import BudgetExceeded
+
+    at = {"now": datetime(2026, 12, 31, 23, 49, 59, 999000, tzinfo=UTC)}
+    ledger = QuotaLedger(
+        tmp_path / "ledger.jsonl", clock=lambda: at["now"], refuse_months=frozenset({"2027-01"})
+    )
+    ledger.reserve("memory_search")  # 23:49:59.999 counts in December only
+    at["now"] += timedelta(milliseconds=2)  # 23:50:00.001: it would count in January too
+    with pytest.raises(BudgetExceeded, match="named-month"):
+        ledger.reserve("memory_search")
+    records = [json.loads(line) for line in (tmp_path / "ledger.jsonl").read_text("utf-8").splitlines()]
+    assert len(records) == 1
+    assert "also" not in records[0]
+
+
+def test_a_slow_reservation_after_the_guard_is_not_sent_in_the_named_month(tmp_path, monkeypatch):
+    clock = Clock(datetime(2026, 12, 31, 23, 49, 54, 999000, tzinfo=UTC))
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    original = QuotaLedger._reserve
+
+    def slow(self, tool, bucket):  # 2 ms pass between the throttle's check and the reservation
+        clock.at += timedelta(milliseconds=2)
+        return original(self, tool, bucket)
+
+    monkeypatch.setattr(QuotaLedger, "_reserve", slow)
+    item = measure_write(gw, log, clock, key="w-x", text="text")  # the guard passes at 23:49:59.999
+    assert item.status == "stopped"
+    path = tmp_path / "ledger.jsonl"
+    records = [json.loads(line) for line in path.read_text("utf-8").splitlines()] if path.exists() else []
+    assert not any(record.get("also") == "2027-01" for record in records)
+    assert all(p["sent_at"] is None or p["sent_at"] < "2026-12-31T23:50" for p in polls(log))
+    # Later polls through that gateway stop too, instead of failing as refused.
+    assert measure_write(gw, log, clock, key="w-y", text="text").status == "stopped"
+
+
+def test_s_is_the_same_for_a_list_and_an_iterator_of_unmetered_tools():
+    worlds = [WorldShape(writes={"signals": 0}, turns=20)]
+    tools = ["memory_get_all", "datapack_describe"]
+    balance = {"memory_search": 6650}
+    assert ts.fit_sample_size(worlds, 10, balance, {}, unmetered=iter(tools)) == ts.fit_sample_size(
+        worlds, 10, balance, {}, unmetered=tools
+    )
