@@ -76,7 +76,8 @@ Code is in [`rta/detect/`](../rta/detect/).
      `rta eval` run tuning worlds, where the protocol allows no rules-only fallback, so neither
      falls back (only a test's client falls back, to the rules observation, marked
      `rules-fallback` in the trace).
-     The same input in the same run is asked once, answers are cached so a stopped run resumes,
+     The same input in the same run is asked once, answers are cached so a stopped run resumes
+     (for development; the protocol counts a restart after a failure as a repeat, [`docs/model-mode.md`](model-mode.md), "Resuming and the protocol"),
      and `--parallel` asks a run's inputs concurrently without changing a decision. An agent with
      no signal in its channel makes no call. The model sees safe event fields only: no account,
      session, device, IP, payee or caller identifiers and no support transcript.
