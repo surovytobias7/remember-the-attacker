@@ -1267,8 +1267,8 @@ that already had an entry here keeps it here.
   any other client before a call, a client built when none is given is strict, and a tuning run's record must show no fallback and is
   marked `no_fallback`. No arm result informed these changes; with rules agents τ(D) and
   τ(D-naive) come out at 72, as arm C's, since both decide every world event as C does.
-- **13 Dec 2026, the tuning freeze record and the gated unlock (before any reported world
-  existed).** ([`docs/freeze-record.md`](freeze-record.md); items P2, W1 and W3 of
+- **13 Dec 2026, the tuning freeze record and the gated unlock (before the tuning freeze; this
+  branch's tests generated reported world 2, see the disclosure below).** ([`docs/freeze-record.md`](freeze-record.md); items P2, W1 and W3 of
   [`docs/tuning-freeze.md`](tuning-freeze.md), under its decision 5 (a), which the owner
   accepted.) The freeze commit's values will live in one committed file,
   `rta/tuning-freeze.json`, which `rta/freeze.py` reads and validates strictly: shape, the rules of
@@ -1294,7 +1294,9 @@ that already had an entry here keeps it here.
   asserted which waves were reported, and their output was not printed. The two temporary
   directories that held world 2's files on the development machine were deleted without being
   opened. CI keeps no artifacts. The tests now replace the generator's builder, so no test can
-  build a reported world. The owner decides whether world 2 stays a reported world.
+  build a reported world. The owner decides whether world 2 stays a reported world. Other entries
+  dated 13 and 14 Dec 2026 say "before any reported world existed" in their headings. For world 2,
+  those headings are subject to this disclosure.
 - **13 Dec 2026, the owner's decisions before the tuning freeze (before any reported world
   existed).** On 13 Dec 2026 the owner took the recommended option of every open decision in
   [`docs/tuning-freeze.md`](tuning-freeze.md), section 4, and the recommendations that its section
