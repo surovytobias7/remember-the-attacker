@@ -474,3 +474,71 @@ def test_rta_live_runs_tells_a_running_run_from_a_dead_one(tmp_path, monkeypatch
         assert "run-1 [w] first: running" in capsys.readouterr().out
     assert main(["live", "runs"]) == 0
     assert "its process died" in capsys.readouterr().out
+
+
+def test_a_folder_that_cannot_be_written_does_not_stop_the_repeat(tmp_path, monkeypatch):
+    original_outputs, original_dump = live._write_outputs, live.dumps_json
+    state = {"outputs": 0, "dumps": 0}
+
+    def outputs(*args, **kwargs):
+        state["outputs"] += 1
+        if state["outputs"] == 1:
+            raise OSError("not writable")
+        return original_outputs(*args, **kwargs)
+
+    def dump(value):
+        state["dumps"] += 1
+        if state["dumps"] == 1:  # the failed run's own live.json cannot be written either
+            raise OSError("not writable")
+        return original_dump(value)
+
+    monkeypatch.setattr(live, "_write_outputs", outputs)
+    monkeypatch.setattr(live, "dumps_json", dump)
+    result = run(tmp_path)
+    failed, repeat = result["runs"]
+    assert failed["status"] == "failed"
+    assert repeat["status"] == "completed"
+    runs = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
+    assert [r.status for r in runs] == ["failed", "completed"]  # the log holds the failure
+
+
+def test_the_listing_reads_the_runs_and_the_run_lock_together(tmp_path, monkeypatch):
+    fcntl = pytest.importorskip("fcntl")  # POSIX; Windows takes the same code path
+
+    log = LiveLog(tmp_path / "log.jsonl")
+    log.start("run-1", "w", log.slot("w"))
+    seen = {}
+    original = LiveLog.is_running
+
+    def checked(self):
+        # A run writes its end under the log's lock: it must be held while the run lock is read.
+        with self.lock_path.open("a+b") as handle:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                seen["held"] = True
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                seen["held"] = False
+        return original(self)
+
+    monkeypatch.setattr(LiveLog, "is_running", checked)
+    runs, going = log.snapshot()
+    assert seen == {"held": True}
+    assert going is False
+    assert runs[0].status is None
+
+
+def test_a_live_model_failure_gives_no_advice_to_resume_from_cached_answers(tmp_path):
+    from rta.detect.claude_cli import CliReply
+    from tests.test_model_mode import FakeCli, client
+
+    made, _ = client(FakeCli(default=CliReply("transient", detail="timeout")), strict=True)
+    with pytest.raises(LiveRunFailed) as failed:
+        run(tmp_path, agents="model", runner=made)
+    runs = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
+    assert len(runs) == 2
+    for entry in runs:
+        assert entry.reason.startswith("model run failed: a ")
+        assert "cached answers" not in entry.reason
+    assert "cached answers" not in str(failed.value)

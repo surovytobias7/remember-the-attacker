@@ -107,6 +107,13 @@ class LiveLog:
             finally:
                 _unlock(handle)
 
+    def snapshot(self) -> tuple[list[RunEntry], bool]:
+        """Every run and whether a live world is going, read together under the log's lock: a run
+        writes its end under this lock before it lets go of the run lock, so an unfinished run
+        seen here while no process holds the run lock was left by a process that died."""
+        with file_lock(self.lock_path):
+            return self._runs(), self.is_running()
+
     def is_running(self) -> bool:
         """Whether a process holds the run lock now (a live world is going)."""
         path = self.running_path

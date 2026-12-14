@@ -500,7 +500,9 @@ async def _one_run(
         from rta.detect.claude_cli import ModelRunFailed
 
         if isinstance(exc, ModelRunFailed):
-            return _failed(record, log, gateways, backend, f"model run failed: {exc}", True, [])
+            return _failed(
+                record, log, gateways, backend, f"model run failed: {_model_reason(exc)}", True, []
+            )
         # A crash inside the process: an infrastructure failure, repeated at once like the others.
         return _failed(record, log, gateways, backend, f"crash: {type(exc).__name__}", True, [])
     except BaseException as exc:
@@ -589,13 +591,34 @@ def _failed(
         record["used_in_run"] = None
     log.end(record["run_id"], "failed", reason=reason, repeatable=repeatable, pending=pending,
             retired_by_doubt=doubt)  # fmt: skip
+    # The failure, its reason and its pending keys are in the live-run log now; the run's own
+    # files are kept if they can be written, and a folder that cannot be written (perhaps why
+    # the run failed) must not stop its repeat.
     directory = Path(record["directory"])
-    directory.mkdir(parents=True, exist_ok=True)
-    (directory / "live.json").write_bytes(dumps_json(record))
-    backend.attempts.write_jsonl(directory / "meko-attempts.jsonl")
-    if pending:
-        (directory / "writes-in-doubt.json").write_bytes(dumps_json(pending))
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        if pending:
+            (directory / "writes-in-doubt.json").write_bytes(dumps_json(pending))
+        (directory / "live.json").write_bytes(dumps_json(record))
+        backend.attempts.write_jsonl(directory / "meko-attempts.jsonl")
+    except OSError:  # StorageFailed included; its message is fixed, the path is not repeated
+        record["outputs_written"] = False
     return record
+
+
+# The model client's advice to start a failed run again from its cached answers is for FakeMeko
+# runs; a live run's repeat gets a new run id and no cached answer, so the reason drops it.
+_RESUME_ADVICE = (
+    " Start it again to resume from the cached answers.",
+    " (an infrastructure failure: run it again)",
+)
+
+
+def _model_reason(exc: BaseException) -> str:
+    text = str(exc)
+    for advice in _RESUME_ADVICE:
+        text = text.replace(advice, "")
+    return text
 
 
 def _write_outputs(directory: Path, record: dict[str, Any], world: Any, result: Any, cutoff: int | None,

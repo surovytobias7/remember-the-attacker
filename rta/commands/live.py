@@ -69,20 +69,19 @@ def _runs(_: argparse.Namespace) -> int:
     if settings is None:
         return 2
     try:
-        log = LiveLog.beside(settings.ledger_file)
-        runs = log.runs()
+        runs, going = LiveLog.beside(settings.ledger_file).snapshot()
     except LiveRunRefused as exc:
         print(str(exc))
         return 2
     if not runs:
         print("no live run yet")
-    going = log.is_running()  # only the last run started can be the one going
     for run in runs:
         kind = (
             f"repeat of {run.repeat_of}"
             if run.repeat_of
             else (f"rerun: {run.rerun}" if run.rerun else "first")
         )
+        # Only the last run started can be the one going.
         status = run.status or _unfinished(run, going=going and run is runs[-1])
         print(
             f"{run.started} {run.run_id} [{run.world}] {kind}: {status}"
