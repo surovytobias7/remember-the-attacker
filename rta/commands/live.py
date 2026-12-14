@@ -45,7 +45,9 @@ def _reserve(args: argparse.Namespace) -> int:
     except (argparse.ArgumentTypeError, ValueError) as exc:
         print(f"invalid --cost: {exc}")
         return 2
-    held = {bucket: calls * (args.worlds + args.repeats) for bucket, calls in allocation.items() if calls}
+    # Every bucket, zeros included: a new reservation replaces the old one bucket by bucket, so a
+    # bucket left out would keep what an earlier reservation held.
+    held = {bucket: calls * (args.worlds + args.repeats) for bucket, calls in allocation.items()}
     try:
         QuotaLedger(settings.ledger_file).reserve_pool(STUDY_POOL, args.month, held)
     except BudgetExceeded as exc:

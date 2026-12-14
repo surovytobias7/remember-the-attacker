@@ -518,11 +518,13 @@ def _record(line: str) -> dict[str, object]:
     pool = record.get("pool")
     if pool is not None and not (isinstance(pool, str) and _POOL.fullmatch(pool)):
         raise _Unreadable
-    if "adjust" in record:
+    if "adjust" in record or "portal" in record:
+        # A reconciliation is that and nothing else: exactly these fields, never mixed with an
+        # attempt, a reservation or an exhaustion record (any of which would hide or miscount it).
         added, portal = record.get("adjust"), record.get("portal")
-        if not (type(added) is int and added >= 1 and type(portal) is int and portal >= added):
+        if set(record) != {"ts", "bucket", "adjust", "portal"}:
             raise _Unreadable
-        if run is not None or pool is not None or also is not None:
+        if not (type(added) is int and added >= 1 and type(portal) is int and portal >= added):
             raise _Unreadable
     if "reserve" in record:
         calls, month = record.get("reserve"), record.get("month")

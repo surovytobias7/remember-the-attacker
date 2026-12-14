@@ -16,9 +16,9 @@ which `rta live reserve` reserves (B3, B6). Before each world the ledger's and t
 counts are logged and the ledger takes the larger (B11). A write in doubt, a failed probe, a
 refusal by Meko's account cap before the run's allocation is used, a Meko call whose retries ran
 out, a model failure and a crash fail the run, with the pending keys logged (F4); such a failure is
-repeated once, at once, with a new run id, new datapacks and no cached answers, and a run that
-never ended counts as failed, so its next start is its repeat (F8). A further run of a world needs
-a declared rerun after a change. Live runs call the model one call at a time, with no prefetch, and
+repeated once, at once, with a new run id, new datapacks and no cached answers; a run that was
+interrupted or never ended counts as failed, so its world's next start is its repeat, and only one
+live world runs at a time (F8). A further run of a world needs a declared rerun after a change. Live runs call the model one call at a time, with no prefetch, and
 refuse the shared answer cache (G11).
 
 Not yet: the time-to-searchable measurement, the tuning waits and the settle waits (L3, L4, L7,

@@ -47,6 +47,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
+from uuid import UUID
 
 from rta.config import MekoMode, Settings
 from rta.detect.live_log import LiveLog, LiveRunRefused, Slot
@@ -55,6 +56,7 @@ from rta.detect.pipeline import DEFAULT_CUTOFF, write_jsonl
 from rta.detect.run import AGENT_NAMES, DEVELOPMENT_SEEDS, RUNNABLE_SEEDS, replay_world, run_id_for
 from rta.memory import (
     AttemptLog,
+    BudgetExceeded,
     Datapacks,
     FakeMeko,
     MekoError,
@@ -74,6 +76,14 @@ from rta.world.generator import dumps_json
 
 # The buckets an arm's run meters, each with a cost (step 1) and an owner's portal reading (B11).
 RUN_BUCKETS = ("turns", "memory_search", "context_search", "memory_add")
+# A tool metered in each bucket, to ask the ledger whether the bucket can be spent at all.
+BUCKET_TOOLS = {
+    "turns": "conversation_add_message",
+    "memory_search": "memory_search",
+    "context_search": "context_search",
+    "memory_add": "memory_add",
+    "kb_search": "knowledgebase_search",
+}
 STUDY_POOL = "study"  # the traffic pool of the reported runs (step 3)
 # The fixed probes (L2), frozen in the tuning freeze commit: one search per datapack the arm reads,
 # with the tool and top-k the arm uses there, and the memory count of both datapacks. A fresh
@@ -248,6 +258,13 @@ def _check_balance(backend: _Backend, allocation: Mapping[str, int], pool: str |
         cap = ledger.monthly_caps.get(bucket)
         if cap is None or not calls:
             continue
+        try:
+            ledger.check(BUCKET_TOOLS[bucket])  # Meko said it is used up, or the ledger is unreadable
+        except BudgetExceeded as exc:
+            if exc.scope in ("meko", "corrupt"):
+                raise LiveRunRefused(
+                    f"{bucket} cannot be spent this month ({exc}): the run is not started"
+                ) from None
         available[bucket] = cap - ledger.used(bucket) - ledger.held(bucket)
         if available[bucket] < calls:
             raise LiveRunRefused(
@@ -276,34 +293,42 @@ def reconcile(backend: _Backend, portal: Mapping[str, int] | None) -> dict[str, 
     return out
 
 
-async def probe(gateway: MemoryGateway, packs: tuple[str, ...] = ("signals", "patterns")) -> dict[str, Any]:
+async def probe(
+    gateway: MemoryGateway,
+    packs: tuple[str, ...] = ("signals", "patterns"),
+    results: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """L2: the fixed probe searches (no hit allowed) and the memory counts (zero required) of each
     of the run's datapacks (``packs``: both for arm C's shape, the signals datapack alone for arm
-    B's), through the run's own gateway, so they count against its allocation. Raises
-    LiveRunFailed (repeatable) when a probe fails; returns what they found otherwise."""
-    searches: dict[str, Any] = {}
+    B's), through the run's own gateway, so they count against its allocation. Every result is
+    put into ``results`` as it comes, so a failed probe's results are kept with the run. Raises
+    LiveRunFailed (repeatable) when a probe fails; returns the results otherwise."""
+    results = {} if results is None else results
+    recalls = []
+    counts: dict[str, int | None] = {}
     try:
-        if "signals" in packs:
-            searches["memory_search"] = (
-                "signals",
-                await gateway.recall_behavior(PROBE_QUERIES["signals"], limit=PROBE_TOP_K),
-            )
-        if "patterns" in packs:
-            searches["context_search"] = (
-                "patterns",
-                await gateway.recall_pattern_candidates(PROBE_QUERIES["patterns"], limit=PROBE_TOP_K),
-            )
-        counts = {pack: await gateway.count_memories(pack) for pack in packs}  # type: ignore[arg-type]
+        for pack in packs:
+            if pack == "signals":
+                tool, found = (
+                    "memory_search",
+                    await gateway.recall_behavior(PROBE_QUERIES["signals"], limit=PROBE_TOP_K),
+                )
+            else:
+                tool, found = (
+                    "context_search",
+                    await gateway.recall_pattern_candidates(PROBE_QUERIES["patterns"], limit=PROBE_TOP_K),
+                )
+            recalls.append(found)
+            results[tool] = {"datapack": pack, "top_k": PROBE_TOP_K, "hits": len(found.hits),
+                             "degraded": found.degraded}  # fmt: skip
+        results["memory_count"] = counts
+        for pack in packs:
+            counts[pack] = await gateway.count_memories(pack)  # type: ignore[arg-type]
     except MekoError as exc:
+        results["error"] = exc.code or type(exc).__name__
         raise LiveRunFailed(
             f"failed probe: Meko error {exc.code or type(exc).__name__}", repeatable=True
         ) from None
-    results: dict[str, Any] = {
-        tool: {"datapack": pack, "top_k": PROBE_TOP_K, "hits": len(found.hits), "degraded": found.degraded}
-        for tool, (pack, found) in searches.items()
-    }
-    results["memory_count"] = counts
-    recalls = [found for _, found in searches.values()]
     if any(found.degraded for found in recalls) or None in counts.values():
         raise LiveRunFailed("failed probe: the gateway degraded", repeatable=True)
     if any(found.hits for found in recalls):
@@ -320,7 +345,9 @@ def _account_cap_refusals(gateways: Mapping[str, MemoryGateway], ledger: QuotaLe
     found = []
     for name, gateway in gateways.items():
         for refusal in gateway.degradations:
-            if not refusal.reason.startswith("meko:") or refusal.bucket is None:
+            # Meko's own refusal, or the ledger refusing a bucket Meko already reported used up.
+            by_meko = refusal.reason.startswith(("meko:", "ledger: meko budget"))
+            if not by_meko or refusal.bucket is None:
                 continue
             used = ledger.used_in_run(refusal.bucket)
             if used < allocation.get(refusal.bucket, 0):
@@ -358,13 +385,32 @@ async def run_live_world(
     pool = pool_for(seed)
     world = world_key(seed, memory, agents)
     log = backend.log()
-    slot = log.slot(world, rerun=options.rerun)
-    _check_balance(backend, allocation, pool)
-    reconciliation = reconcile(backend, options.portal)
+    # One live world at a time per ledger, its repeat included (see LiveLog.running).
+    with log.running():
+        slot = log.slot(world, rerun=options.rerun)
+        # Reconciled first, so the balance check sees what the portal says was spent.
+        reconciliation = reconcile(backend, options.portal)
+        _check_balance(backend, allocation, pool)
+        return await _world(seed, out, backend, log, slot, world, allocation, pool, reconciliation,
+                            memory=memory, agents=agents, cutoff=cutoff, runner=runner)  # fmt: skip
+
+
+async def _world(
+    seed: int,
+    out: Path,
+    backend: _Backend,
+    log: LiveLog,
+    slot: Slot,
+    world: str,
+    allocation: Mapping[str, int],
+    pool: str | None,
+    reconciliation: Mapping[str, Any],
+    **run: Any,
+) -> dict[str, Any]:
+    """A world's run and, after an infrastructure failure, its one repeat at once."""
     runs: list[dict[str, Any]] = []
     while True:
-        record = await _one_run(seed, out, backend, slot, world, allocation, pool, reconciliation,
-                                memory=memory, agents=agents, cutoff=cutoff, runner=runner)  # fmt: skip
+        record = await _one_run(seed, out, backend, slot, world, allocation, pool, reconciliation, **run)
         runs.append({k: record[k] for k in ("run_id", "status", "reason", "repeat_of", "directory")})
         if record["status"] == "completed":
             return {**record, "runs": runs}
@@ -411,20 +457,18 @@ async def _one_run(
     }  # fmt: skip
     gateways: dict[str, MemoryGateway] = {}
     datapacks: Datapacks | None = None
+    handed = False
     try:
         packs = _packs_of(memory)
-        datapacks = await _new_datapacks(backend, run_id, prefix, log, packs)
-        record["datapacks"] = {
-            pack: str(datapacks.signals if pack == "signals" else datapacks.patterns)
-            if pack in packs
-            else None
-            for pack in ("signals", "patterns")
-        }
+        datapacks = await _new_datapacks(backend, run_id, prefix, log, packs, record)
         for name in AGENT_NAMES:
             gateways[name] = backend.open(f"rta-{name}", run_id, datapacks, run_caps=allocation, pool=pool)
-        record["probes"] = await probe(gateways["decider"], packs)
+        record["probes"] = {}
+        await probe(gateways["decider"], packs, record["probes"])
         # The model is called one call at a time and nothing is prefetched (G11): replay_world
-        # asks each agent in turn, and check_live_allowed refused a parallel client.
+        # asks each agent in turn, and check_live_allowed refused a parallel client. From here
+        # replay_world owns the gateways and closes them.
+        handed = True
         world_data, result = await replay_world(
             seed, memory=memory, agents=agents, cutoff=cutoff, settings=backend.settings, runner=runner,
             run_id=run_id, gateways=gateways,
@@ -445,17 +489,22 @@ async def _one_run(
     except MekoError as exc:  # a call whose retries ran out
         reason = f"a Meko call failed: {exc.code or type(exc).__name__}"
         return _failed(record, log, gateways, backend, reason, True, [])
-    except BaseException as exc:
+    except Exception as exc:
         from rta.detect.claude_cli import ModelRunFailed
 
         if isinstance(exc, ModelRunFailed):
             return _failed(record, log, gateways, backend, f"model run failed: {exc}", True, [])
-        # A crash: logged as failed (repeatable), and raised; the next start is its repeat.
-        _failed(record, log, gateways, backend, f"crash: {type(exc).__name__}", True, [])
+        # A crash inside the process: an infrastructure failure, repeated at once like the others.
+        return _failed(record, log, gateways, backend, f"crash: {type(exc).__name__}", True, [])
+    except BaseException as exc:
+        # Interrupted (Ctrl-C, a cancellation): logged as failed and raised; nothing runs on, and
+        # the world's next start is its repeat, as after a process that died.
+        _failed(record, log, gateways, backend, f"interrupted: {type(exc).__name__}", True, [])
         raise
     finally:
-        for gateway in gateways.values():
-            await gateway.aclose()
+        if not handed:
+            for gateway in gateways.values():
+                await gateway.aclose()
     record["status"], record["reason"], record["repeatable"] = "completed", None, False
     record["degradations"] = _degradations(gateways)
     record["used_in_run"] = _used(backend, run_id)
@@ -471,30 +520,37 @@ def _packs_of(memory: str) -> tuple[str, ...]:
 
 
 async def _new_datapacks(
-    backend: _Backend, run_id: str, prefix: str, log: LiveLog, packs: tuple[str, ...]
+    backend: _Backend, run_id: str, prefix: str, log: LiveLog, packs: tuple[str, ...], record: dict[str, Any]
 ) -> Datapacks:
     """New datapacks, one for each that the arm uses (``packs``), made with ``datapack_create``
-    through a set-up gateway on the development datapacks, and logged at once (so they are
-    retired even if the run dies next). An arm that uses no patterns datapack gets a placeholder
+    through a set-up gateway on the development datapacks. Each is checked and logged as soon
+    as Meko returns it, in one locked step (so it is retired even if the next one fails or the
+    run dies), and shown in ``record`` at once. An arm that uses no patterns datapack gets a placeholder
     id in that slot, derived from the run id and never created; signals memory never calls it."""
     setup_packs = backend.setup_datapacks()
-    retired = log.retired()
-    if {str(setup_packs.signals), str(setup_packs.patterns)} & retired:
+    setup_ids = {str(setup_packs.signals), str(setup_packs.patterns)}
+    if setup_ids & log.retired():
         raise LiveRunRefused("the configured development datapacks served a run; they are never used again")
+    record["datapacks"] = dict.fromkeys(("signals", "patterns"))
+    made: dict[str, UUID] = {}
     # Its own run id: a recording keeps one manifest of datapacks per run id, and the set-up
     # gateway's datapacks are not the run's.
     setup = backend.open("rta-setup", f"{run_id}-setup", setup_packs)
     try:
-        made = {pack: await setup.create_datapack(f"{prefix}-{pack}") for pack in packs}
-    except MekoError as exc:
-        raise LiveRunRefused(f"new datapacks could not be made: {exc.code or type(exc).__name__}") from None
+        for pack in packs:
+            try:
+                new = await setup.create_datapack(f"{prefix}-{pack}")
+            except MekoError as exc:
+                raise LiveRunRefused(
+                    f"new datapacks could not be made: {exc.code or type(exc).__name__}"
+                ) from None
+            if new is None:
+                raise LiveRunRefused("new datapacks could not be made: the set-up gateway degraded")
+            record["datapacks"][pack] = str(new)
+            log.add_datapack(run_id, str(new), forbidden=setup_ids)
+            made[pack] = new
     finally:
         await setup.aclose()
-    if None in made.values():
-        raise LiveRunRefused("new datapacks could not be made: the set-up gateway degraded")
-    ids = [str(made[pack]) for pack in packs]
-    log.check_new(ids)
-    log.datapacks(run_id, ids)
     placeholder = uuid.uuid5(uuid.NAMESPACE_URL, f"rta-unused-patterns/{run_id}")
     return Datapacks(made["signals"], made.get("patterns") or placeholder)  # type: ignore[arg-type]
 

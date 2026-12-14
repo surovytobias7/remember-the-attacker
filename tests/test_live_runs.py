@@ -59,7 +59,8 @@ def test_a_dry_run_takes_the_whole_live_path(tmp_path):
     saved = json.loads((directory / "live.json").read_text("utf-8"))
     assert saved["status"] == "completed"
     assert saved["datapacks"] == result["datapacks"]
-    assert [line["event"] for line in log_lines(tmp_path)] == ["start", "datapacks", "end"]
+    # One line per datapack, written as soon as Meko returned it.
+    assert [line["event"] for line in log_lines(tmp_path)] == ["start", "datapacks", "datapacks", "end"]
 
 
 def test_a_world_with_a_complete_run_needs_a_declared_rerun(tmp_path):
@@ -121,6 +122,10 @@ def test_a_failed_probe_is_an_infrastructure_failure(tmp_path, monkeypatch):
     failed, repeat = result["runs"]
     assert failed["reason"] == "failed probe: a new datapack holds memories"
     assert repeat["status"] == "completed"
+    # The failed probe's results are kept with the run (L2: "their results are logged").
+    record = json.loads((Path(failed["directory"]) / "live.json").read_text("utf-8"))
+    assert record["probes"]["memory_count"]["signals"] == 3
+    assert record["probes"]["memory_search"]["hits"] == 0
 
 
 def test_a_second_failure_leaves_the_pair_missing(tmp_path, monkeypatch):
@@ -138,28 +143,38 @@ def test_a_second_failure_leaves_the_pair_missing(tmp_path, monkeypatch):
         run(tmp_path)
 
 
-def test_a_refusal_by_meko_s_account_cap_is_a_failure_not_a_degradation(tmp_path, monkeypatch):
-    # Meko refuses memory searches long before the run's allocation is used.
-    monkeypatch.setattr(live, "FakeMeko", lambda **kw: FakeMeko(quota={"memory_search": 4}, **kw))
-    with pytest.raises(LiveRunFailed):
+@pytest.mark.parametrize("bucket", ["memory_search", "turns"])
+def test_a_refusal_by_meko_s_account_cap_is_a_failure_not_a_degradation(tmp_path, monkeypatch, bucket):
+    # Meko refuses a bucket long before the run's allocation is used.
+    monkeypatch.setattr(live, "FakeMeko", lambda **kw: FakeMeko(quota={bucket: 5}, **kw))
+    with pytest.raises(LiveRunFailed, match="not repeated"):
         run(tmp_path)
-    first, repeat = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
+    (first,) = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
     assert first.reason == "refused by Meko's account cap before the run's allocation was used"
     record = json.loads((tmp_path / "out" / first.run_id / "live.json").read_text("utf-8"))
-    assert record["account_cap_refusals"][0]["bucket"] == "memory_search"
-    # Meko's refusal marks the bucket used up in the ledger, so the repeat's probe degrades too.
-    assert repeat.repeat_of == first.run_id
-    assert repeat.reason == "failed probe: the gateway degraded"
-
-
-def test_a_crash_is_logged_and_its_next_start_is_the_repeat(tmp_path, monkeypatch):
-    _fail_first(monkeypatch, "conversation_add_message", RuntimeError("bug"))
-    with pytest.raises(RuntimeError, match="bug"):
+    assert {r["bucket"] for r in record["account_cap_refusals"]} == {bucket}
+    # Meko's refusal marks the bucket used up for the month: no repeat can get its allocation.
+    with pytest.raises(LiveRunRefused, match="cannot be spent this month"):
         run(tmp_path)
+
+
+def test_a_crash_in_the_process_is_repeated_at_once(tmp_path, monkeypatch):
+    _fail_first(monkeypatch, "conversation_add_message", RuntimeError("bug"))
     result = run(tmp_path)
+    failed, repeat = result["runs"]
+    assert failed["reason"].startswith("crash: RuntimeError")
+    assert repeat["status"] == "completed"
+    assert repeat["repeat_of"] == failed["run_id"]
+
+
+def test_an_interrupted_run_is_logged_and_its_next_start_is_the_repeat(tmp_path, monkeypatch):
+    _fail_first(monkeypatch, "conversation_add_message", KeyboardInterrupt())
+    with pytest.raises(KeyboardInterrupt):
+        run(tmp_path)
     runs = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
-    assert runs[0].status == "failed"
-    assert runs[0].reason.startswith("crash: RuntimeError")
+    assert len(runs) == 1
+    assert runs[0].reason.startswith("interrupted: KeyboardInterrupt")
+    result = run(tmp_path)
     assert result["repeat_of"] == runs[0].run_id
 
 
@@ -167,7 +182,8 @@ def test_a_run_that_never_ended_counts_as_failed(tmp_path):
     log = LiveLog(tmp_path / "log.jsonl")
     world = "seed-100/memory-patterns/rules/live"
     log.start("run-1", world, log.slot(world))
-    log.datapacks("run-1", ["pack-a", "pack-b"])
+    log.add_datapack("run-1", "pack-a")
+    log.add_datapack("run-1", "pack-b")
     slot = log.slot(world)
     assert slot.repeat_of == "run-1"
     log.start("run-2", world, slot)
@@ -175,9 +191,44 @@ def test_a_run_that_never_ended_counts_as_failed(tmp_path):
     assert first.status == "failed"
     assert first.reason.startswith("crash")
     with pytest.raises(LiveRunRefused, match="never used again"):
-        log.check_new(["pack-b"])
+        log.add_datapack("run-2", "pack-b")
+    assert log.runs()[1].datapacks == ["pack-b"]  # recorded anyway, so it stays retired
+    with pytest.raises(LiveRunRefused, match="never used again"):
+        log.add_datapack("run-2", "setup-pack", forbidden={"setup-pack"})
+    with pytest.raises(LiveRunRefused, match="started and is going"):
+        log.add_datapack("run-1", "pack-c")
     with pytest.raises(LiveRunRefused, match="new one"):
         log.start("run-2", "other", log.slot("other"))
+
+
+def test_only_one_live_world_runs_at_a_time(tmp_path):
+    log = LiveLog.beside(tmp_path / "dry" / "ledger.jsonl")
+    with log.running(), pytest.raises(LiveRunRefused, match="one runs at a time"):
+        run(tmp_path)
+    assert run(tmp_path)["status"] == "completed"  # released when the first holder ended
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        # A second start of one run would hide the first one's datapacks.
+        [{"event": "start", "run": "r", "world": "w"}, {"event": "datapacks", "run": "r", "ids": ["p"]},
+         {"event": "start", "run": "r", "world": "w"}],
+        # A string where the list of ids belongs.
+        [{"event": "start", "run": "r", "world": "w"}, {"event": "datapacks", "run": "r", "ids": "pack"}],
+        # Two ends of one run, a line for a run that never started, an unknown event.
+        [{"event": "start", "run": "r", "world": "w"}, {"event": "end", "run": "r", "status": "failed"},
+         {"event": "end", "run": "r", "status": "completed"}],
+        [{"event": "datapacks", "run": "x", "ids": ["p"]}],
+        [{"event": "start", "run": "r", "world": "w"}, {"event": "end", "run": "r", "status": "done"}],
+        [{"event": "start", "run": "r", "world": "w"}, {"event": "paused", "run": "r"}],
+    ],
+)  # fmt: skip
+def test_a_malformed_live_run_log_fails_closed(tmp_path, lines):
+    path = tmp_path / "log.jsonl"
+    path.write_text("".join(json.dumps({"ts": "2026-12-14T00:00:00Z", **line}) + "\n" for line in lines))
+    with pytest.raises(LiveRunRefused, match="unreadable"):
+        LiveLog(path).retired()
 
 
 def test_a_repeat_comes_before_any_other_run(tmp_path):
@@ -202,6 +253,31 @@ def test_the_run_must_fit_the_month_s_balance(tmp_path):
     assert not (tmp_path / "dry" / "meko-live-runs.jsonl").exists()
 
 
+def test_the_balance_is_checked_after_the_portal_reading(tmp_path):
+    portal = {"turns": 9000, "memory_search": 0, "context_search": 0, "memory_add": 0}
+    with pytest.raises(LiveRunRefused, match="balance in turns"):
+        run(tmp_path, opts=options(tmp_path, portal=portal))
+    assert not (tmp_path / "dry" / "meko-live-runs.jsonl").exists()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"adjust": 0, "portal": 0},
+        {"adjust": 2, "portal": 1},
+        {"adjust": 1, "portal": 5, "exhausted": True},
+        {"adjust": 1, "portal": 5, "tool": "memory_search"},
+        {"portal": 5},
+        {"portal": 5, "tool": "memory_search"},
+    ],
+)
+def test_a_malformed_reconciliation_record_fails_closed(tmp_path, bad):
+    path = tmp_path / "ledger.jsonl"
+    path.write_text(json.dumps({"ts": "2026-12-14T00:00:00Z", "bucket": "turns", **bad}) + "\n", "utf-8")
+    with pytest.raises(LedgerCorrupt):
+        QuotaLedger(path).used("turns")
+
+
 def test_reconciliation_takes_the_larger_count(tmp_path):
     path = tmp_path / "ledger.jsonl"
     ledger = QuotaLedger(path)
@@ -214,10 +290,6 @@ def test_reconciliation_takes_the_larger_count(tmp_path):
         ledger.reconcile("memory_search", -1)
     with pytest.raises(ValueError, match="not a metered bucket"):
         ledger.reconcile("search", 1)
-    bad = {"ts": "2026-12-14T00:00:00Z", "bucket": "turns", "adjust": 0, "portal": 0}
-    path.write_text(path.read_text("utf-8") + json.dumps(bad) + "\n", "utf-8")
-    with pytest.raises(LedgerCorrupt):
-        QuotaLedger(path).used("turns")
 
 
 def test_a_dry_run_reconciles_the_owner_s_portal_reading(tmp_path):
@@ -318,11 +390,18 @@ def test_rta_live_reserves_the_study_s_quota_and_lists_the_runs(tmp_path, monkey
     assert main(["live", "reserve", "--month", "2099-01", "--worlds", "9", *costs]) == 2
     assert "not reserved" in capsys.readouterr().out
     assert main(["live", "reserve", "--month", "2099-01", "--worlds", "1", "--cost", "nonsense"]) == 2
+    # A new reservation replaces the old one in every bucket: one that now costs nothing is released.
+    cheaper = [
+        arg for bucket, n in {**COSTS, "memory_search": 0}.items() for arg in ("--cost", f"{bucket}={n}")
+    ]
+    assert main(["live", "reserve", "--month", "2099-01", "--worlds", "3", *cheaper]) == 0
+    assert QuotaLedger(ledger).reserved("study", "memory_search", "2099-01") == 0
+    assert QuotaLedger(ledger).reserved("study", "turns", "2099-01") == 5 * 375
     assert main(["live", "runs"]) == 0
     assert "no live run yet" in capsys.readouterr().out
     log = LiveLog.beside(ledger)
     log.start("run-1", "w", log.slot("w"))
-    log.datapacks("run-1", ["pack-a"])
+    log.add_datapack("run-1", "pack-a")
     assert main(["live", "runs"]) == 0
     printed = capsys.readouterr().out
     assert "run-1" in printed
