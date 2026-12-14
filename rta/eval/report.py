@@ -40,6 +40,7 @@ def _header(report: dict[str, Any]) -> list[str]:
     used = "no model called" if run["model"] is None else f"{run['model']}, CLI {run['cli_version']}"
     if run["model"] is None and run["pins"] > 1:
         used = "model calls under more than one pin"
+    source = "used by the runs read" if _is_frozen(report) else "fitted on tuning worlds 0-1"
     return [
         "| Result header | Value | This run |",
         "|---|---|---|",
@@ -48,8 +49,12 @@ def _header(report: dict[str, Any]) -> list[str]:
         f"| Model id | {_frozen(h['model'])} | {used} |",
         f"| CLI version | {_frozen(h['cli_version'])} | {run['cli_version'] or ''} |",
         f"| N_live | {_frozen(h['n_live'])} | no live run |",
-        f"| tau per arm | {tau} | fitted on tuning worlds 0-1: {fitted or 'none'}"
-        + (f"; not fitted: {', '.join(unfitted)}" if unfitted else "")
+        f"| tau per arm | {tau} | {source}: {fitted or 'none'}"
+        + (
+            f"; {'not evaluated' if _is_frozen(report) else 'not fitted'}: {', '.join(unfitted)}"
+            if unfitted
+            else ""
+        )
         + " |",
     ]
 
@@ -62,8 +67,14 @@ def _stamp(report: dict[str, Any]) -> str:
     return (
         f"_Generator {h['generator_version']}; freeze commit {_frozen(h['tuning_freeze_commit'])};"
         f" model {_frozen(h['model'])}; CLI {_frozen(h['cli_version'])}; N_live {_frozen(h['n_live'])};"
-        f" tau {tau} (fitted here: {fitted or 'none'})._"
+        f" tau {tau} ({'runs read at' if _is_frozen(report) else 'fitted here'}: {fitted or 'none'})._"
     )
+
+
+def _is_frozen(report: dict[str, Any]) -> bool:
+    """A report of ``rta eval --frozen`` (``rta.eval.frozen``): τ read from the freeze record and
+    the existing runs read, nothing replayed or fitted."""
+    return report.get("mode") == "frozen"
 
 
 def _num(x: float | None, unit: str = "") -> str:
@@ -73,9 +84,12 @@ def _num(x: float | None, unit: str = "") -> str:
 def render(report: dict[str, Any]) -> str:
     seeds = report["seeds"]
     rules = sorted({a for a, agents in report["agents"].items() if agents == "rules" and a != "B0"})
-    # Reported worlds (2-21) reach run_eval only after the tuning freeze unlocked them. Until
-    # item R6, τ is still refitted on the tuning worlds rather than read from the freeze record.
-    if set(seeds) <= set(range(2, 22)):
+    # Reported worlds (2-21) reach run_eval only after the tuning freeze unlocked them. run_eval
+    # still refits τ on the tuning worlds; rta eval --frozen reads it from the freeze record.
+    if _is_frozen(report):
+        kind = "reported worlds" if set(seeds) <= set(range(2, 22)) else "development worlds; not a result"
+        title = f"# Evaluation ({kind}; τ read from the freeze record, existing runs read, nothing replayed)"
+    elif set(seeds) <= set(range(2, 22)):
         title = (
             "# Evaluation (reported worlds; τ refitted on the tuning worlds, not read from the freeze record)"
         )
@@ -308,7 +322,16 @@ def _runs(report: dict[str, Any]) -> list[str]:
         lines += ["", "| Repeat | Arms | World | Role | Backend | Replaces |", "|---|---|---|---|---|---|"]
         lines += [f"| {_run(r)} | {r['repeat_of']} |" for r in runs["repeats"]]
     else:
-        lines.append("Repeats: none (the harness repeats no run).")
+        lines.append(
+            "Repeats: none." if _is_frozen(report) else "Repeats: none (the harness repeats no run)."
+        )
+    if _is_frozen(report):
+        lines += ["", "Run records used (directory under the runs directory):", "",
+                  "| Arms | World | Run | Replaces |", "|---|---|---|---|"]  # fmt: skip
+        lines += [
+            f"| {', '.join(u['arms'])} | {u['seed']} | {u['run']} | {u['repeat_of'] or 'none'} |"
+            for u in report["runs_used"]
+        ]
     lines += ["", "Usage-limit and login pauses per arm, backend and world (world: pauses):", "",
               "| Arms | Backend | Tuning worlds | Evaluation worlds | Pauses | Pause time |",
               "|---|---|---|---|---|---|"]  # fmt: skip

@@ -13,6 +13,7 @@ process, ``postgres`` in the event store (``rta.detect.store_backend``), with id
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
@@ -25,6 +26,7 @@ from rta.detect.meko_trace import open_trace
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
 from rta.detect.poisoning import Poisoning, injected_events, summarize
+from rta.detect.run_meta import run_fields
 from rta.detect.score import pooled_cutoff, score_run, shown_waves, smallest_cutoff_within
 from rta.memory import FakeMeko, MemoryGateway, open_gateway
 from rta.playbooks import attach_playbooks
@@ -283,10 +285,12 @@ async def run_world(
     scored summary under ``out``; a poisoning arm also writes its injected contacts
     (``injections.jsonl``) and their decisions (``injected_decisions.jsonl``); with ``meko_trace``
     also the case files (``case_files.jsonl``)."""
+    start = time.perf_counter()
     world, result = await replay_world(
         seed, memory=memory, agents=agents, cutoff=cutoff, settings=settings, runner=runner,
         poisoning=poisoning, store=store, playbooks=playbooks, meko_trace=meko_trace,
     )  # fmt: skip
+    seconds, cut = time.perf_counter() - start, DEFAULT_CUTOFF if cutoff is None else cutoff
     run_id = run_id_for(seed, memory, agents, poisoning)
     directory = out / run_id
     write_world(world, directory / "world")
@@ -302,10 +306,13 @@ async def run_world(
     waves = shown_waves([seed])  # wave 3 only for a reported world, after the freeze
     score = score_run(world, result.decisions, waves=waves)
     within = smallest_cutoff_within(world, result.decisions, waves=waves)
+    meta = run_fields(memory=memory, poisoning=poisoning, cutoff=cut, seconds=seconds,
+                      decisions=directory / "decisions.jsonl")  # fmt: skip
     summary = {
         "run_id": run_id,
         "seed": seed,
         "agents": agents,
+        **meta,
         "stats": result.stats,
         "score": score,
         "at_smallest_cutoff_within_5pct": {k: v for k, v in within.items() if k != "outcomes"},

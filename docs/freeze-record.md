@@ -38,10 +38,11 @@ it for every reported seed, and every refusal of a reported seed goes through `c
 | `rta.detect.score.shown_waves`, used by `run_eval`, `run_world`, the model runs' scores and `rta world oracle` (its table, campaign outcomes and flagged victims, and `--json`) | Wave 3 on any world other than an unlocked reported one |
 
 Some paths still refuse the reported seeds after the freeze. `rta run` takes only the tuning
-seeds. `rta eval` takes only the development worlds. Stress variants and pilots run on tuning and
-development seeds only. `run_eval` still fits τ on the tuning worlds, and the title of its
-rendered report on reported worlds says so. Reading the frozen τ from the record instead is item
-R6, in a PR of its own.
+seeds. `rta eval` replays only the development worlds; `rta eval --frozen` scores the reported
+worlds from the record's τ and the existing runs, with no replay (item R6,
+[`docs/evaluation-harness.md`](evaluation-harness.md), "Frozen mode"). Stress variants and pilots
+run on tuning and development seeds only. `run_eval` still fits τ on the tuning worlds, and the
+title of its rendered report on reported worlds says so.
 
 ## Loader API
 
