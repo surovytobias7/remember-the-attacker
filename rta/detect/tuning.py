@@ -350,7 +350,9 @@ class HeldGateway:
     async def _write(self, pack: Pack, key: str, text: str, metadata: Mapping[str, Any] | None) -> str | None:
         inner = self._inner
         # A key this run wrote before is not written again (the write index answers): no new write.
-        new = inner.writes.get(inner.datapacks.id(pack), key) is None
+        # The index holds each key scoped by the gateway's run id, as the gateway's own write does.
+        scoped = f"{inner.run_id or 'session'}/{key}"
+        new = inner.writes.get(inner.datapacks.id(pack), scoped) is None
         write = inner.write_signal if pack == "signals" else inner.write_pattern
         memory_id = await write(key, text, metadata)
         if new:

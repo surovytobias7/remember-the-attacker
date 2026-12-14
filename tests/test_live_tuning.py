@@ -352,6 +352,16 @@ def test_the_first_s_new_writes_of_each_datapack_are_measured_in_order(tmp_path)
     assert clock() - before == timedelta(seconds=waited[0]["slept"])
 
 
+def test_a_repeated_key_is_not_a_new_write_even_with_room_in_the_sample(tmp_path):
+    m, arm, _, _, log = measured(tmp_path, s=5)
+    first = go(arm.write_signal("s-0", TEXT))
+    again = go(arm.write_signal("s-0", TEXT))
+    assert again == first
+    assert [e["key"] for e in events(log, "measured")] == ["s-0"]
+    assert m.record["measured"]["signals"] == 1
+    assert m.waits.last is None  # measured and found, and the repeat needs no wait
+
+
 def test_a_write_meko_did_not_store_needs_a_wait_and_is_not_sampled(tmp_path, monkeypatch):
     m, arm, _, _, log = measured(tmp_path, s=2)
 
