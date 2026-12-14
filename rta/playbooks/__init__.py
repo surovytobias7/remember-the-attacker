@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from rta.detect.memory import SharedMemory
     from rta.memory import MemoryGateway
 
 PLAYBOOK_DIR = Path(__file__).resolve().parent
@@ -204,6 +205,10 @@ class Upload:
     already_uploaded: bool
     state: str  # the last indexing state seen; "degraded" or "not polled" without one
 
+    def as_stat(self) -> dict[str, str]:
+        """As a run's statistics record it: no document key (live, it names the account)."""
+        return {"playbook_id": self.playbook_id, "state": self.state}
+
 
 async def upload_playbooks(
     gateway: MemoryGateway,
@@ -231,3 +236,14 @@ async def upload_playbooks(
                 break
         done.append(Upload(book.playbook_id, book.filename, document.key, document.already_uploaded, state))
     return done
+
+
+async def attach_playbooks(shared: SharedMemory, decider: MemoryGateway | None) -> list[Upload]:
+    """Turn the opt-in playbook explanation on for a run's memory: give it the playbooks and, with
+    memory ``patterns`` (the only mode with a pattern search), upload them to the knowledge base
+    of the decider's gateway first, so each update's own ``context_search`` returns their
+    passages. Other modes rank in process and make no Meko call."""
+    shared.playbooks = PlaybookLibrary()
+    if shared.mode.value != "patterns" or decider is None:
+        return []
+    return await upload_playbooks(decider, shared.playbooks.playbooks)

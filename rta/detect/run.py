@@ -24,7 +24,7 @@ from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
 from rta.detect.poisoning import Poisoning, injected_events, summarize
 from rta.detect.score import pooled_cutoff, score_run, smallest_cutoff_within
 from rta.memory import FakeMeko, MemoryGateway, open_gateway
-from rta.playbooks import PlaybookLibrary, Upload, upload_playbooks
+from rta.playbooks import attach_playbooks
 from rta.world import TUNING_SEEDS, WorldData, generate, write_world
 from rta.world.generator import dumps_json
 
@@ -160,19 +160,8 @@ async def replay_world(
         shared: SharedMemory = StoreMemory(mode, gateways, poisoning=arm, registry=backend.registry)
     else:
         shared = SharedMemory(mode, gateways, poisoning=arm)
-    uploads: list[Upload] = []
-    if playbooks:
-        shared.playbooks = PlaybookLibrary()
-        if mode is MemoryMode.PATTERNS:
-            try:
-                uploads = await upload_playbooks(gateways["decider"], shared.playbooks.playbooks)
-            except BaseException:
-                for gateway in gateways.values():
-                    await gateway.aclose()
-                if backend is not None:
-                    backend.close()
-                raise
     try:
+        uploads = await attach_playbooks(shared, gateways.get("decider")) if playbooks else []
         channel_agents = make_agents(agents, runner, run_id=run_id)  # model: restores and checks the pin
         client = _client(channel_agents)
         if client is not None:
@@ -197,9 +186,7 @@ async def replay_world(
         if backend is not None:
             backend.close()
     if playbooks:
-        result.stats["playbooks"]["uploaded"] = [
-            {"playbook_id": u.playbook_id, "state": u.state} for u in uploads
-        ]
+        result.stats["playbooks"]["uploaded"] = [u.as_stat() for u in uploads]
     if agents == "model":
         result.stats["model"] = model_stats(channel_agents)
         if client is not None and client.cli is not None:

@@ -21,8 +21,8 @@ import pytest
 from rta.cli import main
 from rta.detect.run import replay_world
 from rta.memory import Datapacks, FakeMeko, MemoryGateway, QuotaLedger, TransportFailed
-from rta.memory.gateway import multipart, post_form
 from rta.memory.transport import check_reply
+from rta.memory.upload import multipart, post_form
 from rta.playbooks import (
     PLAYBOOK_DIR,
     PlaybookLibrary,
@@ -308,7 +308,7 @@ def test_the_upload_form_is_https_only_and_its_failure_holds_no_credential(
 ) -> None:
     with pytest.raises(TransportFailed, match="not HTTPS"):
         run(post_form("http://s3.example/up", {}, "f.md", b"x", "text/markdown"))
-    import rta.memory.gateway as gateway_module
+    import rta.memory.upload as gateway_module
 
     monkeypatch.setattr(gateway_module, "_send_form", lambda request: 403)
     with pytest.raises(TransportFailed) as error:
@@ -343,7 +343,7 @@ def test_a_redirect_after_the_post_is_a_failed_upload(monkeypatch: pytest.Monkey
     import io
     import urllib.response
 
-    from rta.memory.gateway import _send_form
+    from rta.memory.upload import _send_form
 
     class Redirects(urllib.request.BaseHandler):
         """Answers every HTTPS request with a redirect to a plain-HTTP address."""

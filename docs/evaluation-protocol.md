@@ -564,12 +564,14 @@ would let a live primary test that is unavailable for infrastructure reasons sil
 | H6 | Fewer of D's decisions than D-naive's cite an injected claim, under simulated verbatim extraction | decisions citing an injected claim, D-naive − D | FakeMeko, 20 worlds |
 
 H2 covers new playbooks and new infrastructure together: wave 3 changes both, so H2 cannot tell
-which of the two memory handles. Its report cites the four wave-3 disclosures: wave 3 is not a
+which of the two memory handles. Its report cites the five wave-3 disclosures: wave 3 is not a
 strict holdout ("Worlds"), its tuning-world campaigns were looked at during tuning
 ([Changes](#changes), 12 Dec 2026), draft runs of the evaluation harness printed aggregate
-wave-3 counts on development worlds ([Changes](#changes), 12 Dec 2026, evaluation harness), and
+wave-3 counts on development worlds ([Changes](#changes), 12 Dec 2026, evaluation harness),
 the attack calls of one stress development world were counted over all waves while the stress
-worlds were built ([Changes](#changes), 12 Dec 2026, stress worlds). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
+worlds were built ([Changes](#changes), 12 Dec 2026, stress worlds), and playbook counts printed
+over all trace lines of the tuning replays included the case updates on wave-3 campaign events
+([Changes](#changes), 14 Dec 2026, fraud-playbook knowledge base). H3, H4 and H6 run on FakeMeko over all twenty worlds, because
 the live allowance is spent on arm C first. H5 also uses all twenty worlds: arms A and B0 make no
 memory calls, so their runs do not depend on N_live. Where arms also run live on some worlds, the
 live results are shown as a description.
@@ -1224,4 +1226,5 @@ direction.
   filter. The replay runs on the whole month, so these counts included the case updates on wave-3
   campaign events, mixed with every other update. No campaign label was read and no update was
   looked at on its own. The playbooks were written before that print and not changed because of
-  it. Nothing was set on it, and no arm result informed this change.
+  it. Nothing was set on it, and no arm result informed this change. "Worlds" and H2's row under
+  "Secondary results" list this disclosure with the earlier four.

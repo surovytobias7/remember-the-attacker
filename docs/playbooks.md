@@ -51,7 +51,7 @@ The upload follows the research spike ([`test_06_knowledge_base.py`](../spikes/m
 `knowledgebase_upload_document` takes the file name, size, SHA-256 and the first 3,072 bytes and
 answers the document's key and, unless Meko has those bytes already (then `already_uploaded`
 is true, with an empty `url` and no `fields`), a presigned upload form. The gateway then POSTs the file to that form over HTTPS (standard library
-only). It follows no redirect: urllib would repeat the POST as a GET, and a final 200 would look
+only, [`rta/memory/upload.py`](../rta/memory/upload.py)). It follows no redirect: urllib would repeat the POST as a GET, and a final 200 would look
 like a stored file. A failed POST, whatever the error, raises `TransportFailed` with a fixed message
 that holds at most the HTTP status. The form is a short-lived credential, so an upload is never made through a transport that
 records or replays: no cassette may hold the form, and an upload cannot be replayed. A transport

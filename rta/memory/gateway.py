@@ -28,9 +28,6 @@ import hashlib
 import json
 import os
 import threading
-import urllib.error
-import urllib.parse
-import urllib.request
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,7 +41,6 @@ from rta.memory.errors import (
     QuotaExhausted,
     RateLimited,
     StorageFailed,
-    TransportFailed,
     rejected,
 )
 from rta.memory.ledger import QuotaLedger, Reservation, file_lock, heal_torn_tail
@@ -59,12 +55,12 @@ from rta.memory.transport import (
     require_datapack,
     send,
 )
+from rta.memory.upload import post_form
 
 Pack = Literal["signals", "patterns"]
 RETRY_AFTER_SECONDS = 60.0
 # How much of a knowledge-base file goes into its upload request (as the research spike sent it).
 HEAD_BYTES = 3072
-UPLOAD_TIMEOUT_SECONDS = 60.0
 
 
 @dataclass(frozen=True)
@@ -833,68 +829,6 @@ def _claim_recorder(
         tape.append(WRITE_CLAIM, claim, slot, response=[state, existing])
 
     return record
-
-
-async def post_form(
-    url: str, fields: Mapping[str, str], filename: str, data: bytes, content_type: str
-) -> None:
-    """POST ``data`` to a presigned upload form (multipart, the file last, as S3 requires).
-    Only HTTPS. A failure raises :class:`TransportFailed` with a fixed message that holds at most
-    the HTTP status: the url and the fields are a credential."""
-    if urllib.parse.urlsplit(url).scheme != "https":
-        raise TransportFailed("knowledgebase_upload_document", "the upload form is not HTTPS")
-    body, boundary = multipart(fields, filename, data, content_type)
-    request = urllib.request.Request(  # noqa: S310 - HTTPS checked above
-        url, data=body, method="POST", headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
-    )
-    status = await asyncio.to_thread(_send_form, request)
-    if not 200 <= status < 300:
-        raise TransportFailed("knowledgebase_upload_document", f"the file upload failed (HTTP {status})")
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Refuses every redirect: urllib would follow one after a POST as a GET (possibly to an
-    ``http:`` address), and its final 200 would look like a stored file."""
-
-    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
-        return None  # the 3xx answer is then raised as an HTTPError, a failed upload
-
-
-def _send_form(request: urllib.request.Request) -> int:
-    """The HTTP status of ``request``; 0 when no answer could be read. Nothing of the error is
-    kept: it names the url or quotes the server (``http.client`` errors such as ``BadStatusLine``
-    are neither ``OSError`` nor ``ValueError``, so every exception is caught)."""
-    opener = urllib.request.build_opener(_NoRedirect)
-    try:
-        with opener.open(request, timeout=UPLOAD_TIMEOUT_SECONDS) as answer:
-            return int(answer.status)
-    except urllib.error.HTTPError as error:
-        return int(error.code)
-    except Exception:  # every one: see the docstring
-        return 0
-
-
-def multipart(fields: Mapping[str, str], filename: str, data: bytes, content_type: str) -> tuple[bytes, str]:
-    """A multipart/form-data body with ``fields`` and then the file (as ``file``), and its
-    boundary: one that occurs nowhere in the parts."""
-    boundary = "rta-" + hashlib.sha256(data).hexdigest()[:32]
-    parts = [*fields.values(), *fields.keys(), filename]
-    while any(boundary in part for part in parts) or boundary.encode() in data:
-        boundary += "x"
-    lines: list[bytes] = []
-    for name, value in fields.items():
-        lines += [f"--{boundary}".encode(), f'Content-Disposition: form-data; name="{name}"'.encode(), b"",
-                  value.encode()]  # fmt: skip
-    lines += [
-        f"--{boundary}".encode(),
-        f'Content-Disposition: form-data; name="file"; filename="{filename}"'.encode(),
-        f"Content-Type: {content_type}".encode(),
-        b"",
-        data,
-        f"--{boundary}--".encode(),
-        b"",
-    ]
-    return b"\r\n".join(lines), boundary
 
 
 def _json(value: Mapping[str, Any]) -> str:
