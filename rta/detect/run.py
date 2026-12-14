@@ -215,6 +215,10 @@ async def replay_world(
         result = await pipeline.run([*events, *injected])
         if backend is not None:
             result.stats["store"] = backend.finish(result)
+    except BaseException:
+        if trace is not None:
+            trace.abandon()  # no later run is credited with this run's model calls
+        raise
     finally:
         for gateway in gateways.values():
             await gateway.aclose()
@@ -283,6 +287,8 @@ async def run_world(
     write_jsonl(directory / "trace.jsonl", result.traces)
     if meko_trace:
         write_jsonl(directory / "case_files.jsonl", result.case_files)
+    else:  # never leave an earlier run's case files beside this run's traces
+        (directory / "case_files.jsonl").unlink(missing_ok=True)
     waves = shown_waves([seed])  # wave 3 only for a reported world, after the freeze
     score = score_run(world, result.decisions, waves=waves)
     within = smallest_cutoff_within(world, result.decisions, waves=waves)

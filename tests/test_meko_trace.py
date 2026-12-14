@@ -15,7 +15,7 @@ import pytest
 
 import rta.detect.run as run_module
 from rta.detect.agents import MODEL
-from rta.detect.claude_cli import CliReply
+from rta.detect.claude_cli import CliReply, ModelRunFailed
 from rta.detect.meko_trace import INPUT_KEYS, OUTPUT_KEYS, case_file_sha256
 from rta.detect.run import replay_world, run_world
 from rta.eval.runs import TOKEN_COLUMNS
@@ -156,6 +156,10 @@ def test_run_world_writes_the_case_files(tmp_path: Path) -> None:
     assert summary["stats"]["meko_trace"]["artifacts_stored"] == len(cases) > 0
     plain = run(run_world(100, tmp_path / "plain", memory="signals"))
     assert not (Path(plain["directory"]) / "case_files.jsonl").exists()
+    # A rerun without the extras into the same directory leaves no earlier case files behind.
+    again = run(run_world(100, tmp_path, memory="signals", cutoff=90))
+    assert again["directory"] == summary["directory"]
+    assert not (directory / "case_files.jsonl").exists()
 
 
 def test_neither_tool_is_metered_or_retried_in_doubt() -> None:
@@ -262,3 +266,58 @@ def test_usage_is_kept_only_while_a_run_tracks_it() -> None:
     made, _ = client(cli)
     run(replay_world(100, memory="signals", agents="model", runner=made))
     assert made.take_usage("seed-100-memory-signals-model") == []
+
+
+SCOPE = "seed-100-memory-signals-model"
+
+
+def test_a_second_prefetch_keeps_the_first_ones_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A collecting replay takes no queued usage: two prefetches, then the replay, keep every call."""
+    fakes = recording(monkeypatch)
+    cli = CountingCli()
+    made, _ = client(cli, parallel=3)
+
+    def replay() -> Any:
+        return replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
+
+    async def twice() -> Any:
+        await made.prefetch(replay)
+        await made.prefetch(replay)
+        return await replay()
+
+    _, result = run(twice())
+    records, tokens_in, tokens_out = _expected(cli)
+    stats = result.stats["meko_trace"]
+    assert (stats["token_records"], stats["input_tokens"], stats["output_tokens"]) == (
+        records,
+        tokens_in,
+        tokens_out,
+    )
+    assert len(fakes[-1].tokens) == records
+    assert made.take_usage(SCOPE) == []
+
+
+class RefusingCli(FakeCli):
+    """Every call is refused, after spending tokens."""
+
+    def call(self, system: str, prompt: str, schema: Any) -> CliReply:
+        self.calls.append(prompt)
+        return CliReply("refusal", usage={MODEL: {"inputTokens": 123, "outputTokens": 1}})
+
+
+@pytest.mark.parametrize("parallel", [1, 3])
+def test_a_failed_run_drops_its_queued_usage(parallel: int) -> None:
+    """A replay or a prefetch that fails stops tracking: no later run of the same client and run id
+    is credited with its calls."""
+    made, _ = client(RefusingCli(), strict=True, parallel=parallel)
+
+    async def replay() -> Any:
+        await made.prefetch(
+            lambda: replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
+        )
+        return await replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
+
+    with pytest.raises(ModelRunFailed):
+        run(replay())
+    assert made._stats[SCOPE].usage_pending is None
+    assert made.take_usage(SCOPE) == []

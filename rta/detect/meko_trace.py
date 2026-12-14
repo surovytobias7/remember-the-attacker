@@ -21,6 +21,9 @@ right after the agent's observation (calls a parallel prefetch made earlier go w
 update), and the same numbers are kept in the run's statistics. Input counts cache reads and cache
 writes as ``rta.eval.runs`` does. Rules agents make no model call, so no record is made.
 
+Tracking stops when a run's real replay ends, and also, with the queued usage dropped, when a
+replay fails or a prefetch's calls fail (``ModelClient.prefetch``).
+
 Neither tool is metered by the ledger (``ledger.TOOL_BUCKETS``), and neither is retried when its
 outcome is unknown (``transport.REPEATABLE_TOOLS``).
 """
@@ -137,8 +140,10 @@ class MekoTrace:
         return {"filename": filename, "sha256": sha256, "artifact_id": artifact_id}
 
     async def flush_tokens(self) -> None:
-        """Send the token counts of every model call made since the last flush, and keep them."""
-        if self.client is None:
+        """Send the token counts of every model call made since the last flush, and keep them. A
+        prefetch's collecting replay makes no call and takes nothing: what an earlier prefetch's
+        calls queued is left for the run's real replay."""
+        if self.client is None or self.client.collecting:
             return
         for call in self.client.take_usage(self.run_id):
             channel = call["channel"]
@@ -165,6 +170,15 @@ class MekoTrace:
         await self.flush_tokens()
         if self.client is not None and not self.client.collecting:
             self.client.untrack_usage(self.run_id)
+        return self.summary()
+
+    def abandon(self) -> None:
+        """The replay failed or was cancelled: stop tracking and drop the queued usage, so no later
+        run of the same client and run id is credited with this run's calls."""
+        if self.client is not None:
+            self.client.untrack_usage(self.run_id)
+
+    def summary(self) -> dict[str, Any]:
         return {
             "case_files": len(self.files),
             "artifacts_stored": self.stored,

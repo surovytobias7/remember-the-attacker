@@ -354,7 +354,11 @@ class ModelClient:
                 for request in pending:
                     group.create_task(one(request))
         except BaseExceptionGroup as failed:
+            self.untrack_usage(pending[0].scope)  # the run fails: its queued usage is dropped
             raise failed.exceptions[0] from None
+        except BaseException:
+            self.untrack_usage(pending[0].scope)
+            raise
         finally:
             elapsed = self.clock() - start
             stats.prefetch_seconds += elapsed
@@ -608,6 +612,7 @@ class ModelClient:
         return out
 
     def untrack_usage(self, scope: str) -> None:
+        """Stop keeping the run's usage and drop what is queued."""
         stats = self._stats.get(scope)
         if stats is not None:
             stats.usage_pending = None
