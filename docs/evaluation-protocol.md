@@ -1190,9 +1190,9 @@ direction.
   the attempt log and writes in doubt".) Items F2-F5, B12, L4 and W5 of
   [`docs/tuning-freeze.md`](tuning-freeze.md). The gateway now retries a call that failed with a
   transport error, a timeout or a server error up to three times, after 10, 60 and 300 seconds
-  (the example in "Failed calls and usage limits", proposed for the freeze), for reads, calls Meko
-  deduplicates (a turn under its seed, a conversation under its session id, an artifact) and calls
-  never sent, writes included; a write whose outcome is unknown is never sent again. Every attempt
+  (the example in "Failed calls and usage limits", proposed for the freeze), for reads, a logged
+  turn under its seed and calls never sent, writes included; no other call whose outcome is
+  unknown is sent again. Every attempt
   goes to a per-run attempt log. A run can list its writes in doubt (pending memory writes and
   turns whose retries ran out after an attempt in doubt) and fail on them, and a degraded gateway
   keeps every refusal with its bucket and time. The gateway gained `datapack_describe`,

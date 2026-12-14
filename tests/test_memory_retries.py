@@ -157,6 +157,7 @@ def test_a_write_in_doubt_is_never_sent_again() -> None:
     assert len(transport.sent("memory_add")) == 1
     assert sleeps.waits == []
     assert gw.in_doubt() == [InDoubt("write", str(PACKS.signals), "seed-0/evt-1")]
+    assert retired_datapacks([gw]) == {str(PACKS.signals)}  # a memory write retires what it touched
     assert run(gw.write_signal("evt-1", "login from a new device")) is None  # still pending, not sent
     assert len(transport.sent("memory_add")) == 1
 
@@ -282,7 +283,7 @@ def test_a_turn_whose_retries_run_out_after_a_lost_acknowledgement_is_in_doubt()
         run(gw.log_turn("case", "hold", seed="s-1"))
     pending = gw.in_doubt()
     assert pending == [InDoubt("turn", str(PACKS.signals), "s-1")]
-    assert retired_datapacks(pending) == {str(PACKS.signals)}
+    assert retired_datapacks([gw]) == {str(PACKS.signals), str(PACKS.patterns)}  # a turn retires both
     with pytest.raises(WritesInDoubt) as failed:
         fail_if_in_doubt([gw])
     assert failed.value.pending == tuple(pending)
@@ -388,6 +389,7 @@ def test_an_attempt_log_is_shared_by_a_runs_gateways_and_holds_no_arguments(tmp_
         "tool": "conversation_create",
         "pack": "signals",
         "at": "2026-12-14T09:30:00.000+00:00",
+        "sent_at": "2026-12-14T09:30:00.000+00:00",
         "waited": 0.0,
         "metered": False,
         "outcome": "answered",
@@ -465,6 +467,8 @@ def test_the_new_tools_are_registered() -> None:
     assert {"datapack_describe", "memory_get_all"} <= REPEATABLE_TOOLS
     assert "datapack_create" not in REPEATABLE_TOOLS  # a write: Meko may have created it
     assert "memory_add" not in REPEATABLE_TOOLS
+    # Neither a read nor the turn: the protocol retries nothing else whose outcome is unknown.
+    assert not {"conversation_create", "artifact_put", "track_token_usage"} & REPEATABLE_TOOLS
     assert {"datapack_create", "datapack_describe"} <= AGENTLESS_TOOLS
 
 
@@ -601,3 +605,94 @@ def test_a_listing_records_and_replays_without_account_fields(tmp_path: Path) ->
     assert "owner@corp.example" not in tape.path.read_text(encoding="utf-8")
     replayed = run(gateway(ReplayTransport(Cassette(tape.path))).list_memories())
     assert replayed == recorded
+
+
+def test_an_artifact_in_doubt_is_not_sent_again() -> None:
+    transport = Scripted({"artifact_put": [lost("artifact_put")]})
+    gw = gateway(transport)
+    with pytest.raises(TransportFailed):
+        run(gw.put_case_file("case.json", {"id": 1}))
+    assert len(transport.sent("artifact_put")) == 1
+
+
+def test_a_turn_in_doubt_when_the_gateway_degrades_is_replayed(tmp_path: Path) -> None:
+    ledger = QuotaLedger(tmp_path / "l.jsonl", run_caps={"turns": 1}, run_id="seed-0")
+    transport = Scripted({"conversation_add_message": [lost("conversation_add_message")]}, spends_quota=True)
+    tape = Cassette(tmp_path / "arm-c.jsonl")
+    recorder = gateway(
+        RecordingTransport(transport, tape), ledger=ledger, throttle=TokenBucket(per_minute=6000, burst=100)
+    )
+    assert run(recorder.log_turn("case", "hold", seed="s-1")) is None
+    replay = gateway(ReplayTransport(Cassette(tape.path)))
+    assert run(replay.log_turn("case", "hold", seed="s-1")) is None
+    assert replay.in_doubt() == recorder.in_doubt() == [InDoubt("turn", str(PACKS.signals), "s-1")]
+    assert [(d.reason, d.bucket) for d in replay.degradations] == [
+        (d.reason, d.bucket) for d in recorder.degradations
+    ]
+
+
+def test_every_degradation_is_replayed(tmp_path: Path) -> None:
+    ledger = QuotaLedger(tmp_path / "l.jsonl", run_caps={"memory_search": 0}, run_id="seed-0")
+    gate = asyncio.Event()
+
+    class Slow(Scripted):
+        async def call(self, tool: str, args: Mapping[str, Any], *, reservation: Any = None) -> Any:
+            if tool == "memory_add":
+                await gate.wait()
+                raise QuotaExhausted(tool, "q", "free_tier_limit_reached")
+            return await super().call(tool, args)
+
+    tape = Cassette(tmp_path / "arm-c.jsonl")
+    recorder = gateway(
+        RecordingTransport(Slow({}, spends_quota=True), tape),
+        ledger=ledger,
+        throttle=TokenBucket(per_minute=6000, burst=100),
+    )
+
+    async def scenario() -> None:
+        write = asyncio.create_task(recorder.write_signal("k", "x"))
+        await asyncio.sleep(0.01)
+        assert (await recorder.recall_behavior("x")).degraded
+        gate.set()
+        assert await write is None
+        assert (await recorder.recall_behavior("y")).degraded  # skipped: no new refusal
+
+    run(scenario())
+
+    async def replayed() -> MemoryGateway:
+        replay = gateway(ReplayTransport(Cassette(tape.path)))
+        write = asyncio.create_task(replay.write_signal("k", "x"))
+        await asyncio.sleep(0.01)
+        await replay.recall_behavior("x")
+        await write
+        await replay.recall_behavior("y")
+        return replay
+
+    replay = run(replayed())
+    expected = [("memory_search", "memory_search"), ("memory_add", "memory_add")]
+    assert sorted((d.tool, d.bucket) for d in recorder.degradations) == sorted(expected)
+    assert sorted((d.tool, d.bucket) for d in replay.degradations) == sorted(expected)
+    assert replay.degraded is not None
+
+
+def test_an_attempt_whose_session_cannot_be_opened_has_no_send_time() -> None:
+    class Opening(Scripted):
+        def __init__(self) -> None:
+            super().__init__({"memory_search": [{"results": []}]})
+            self.opens = [True, False, True]  # the conversation, then the search twice
+
+        async def connect(self) -> Opening:
+            if not self.opens.pop(0):
+                raise ConnectFailed("connect", "transport error (refused)")
+            return self
+
+    clock = iter([NOW.replace(second=s) for s in range(60)])
+    gw = MemoryGateway(
+        Opening(), PACKS, agent_id="arm-c", run_id="seed-0", sleep=Sleeps(), clock=lambda: next(clock)
+    )
+    run(gw.recall_behavior("x"))
+    searches = [a for a in gw.attempt_log.attempts if a.tool == "memory_search"]
+    assert [a.outcome for a in searches] == ["not_sent", "answered"]
+    assert searches[0].sent_at is None
+    assert searches[1].sent_at is not None
+    assert searches[1].sent_at > searches[1].at  # taken when handed over, not when it started

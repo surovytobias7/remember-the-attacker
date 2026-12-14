@@ -62,19 +62,17 @@ DATAPACK_TOOLS = frozenset(
     }
 )
 SUPPORTED_TOOLS = DATAPACK_TOOLS
-# Tools whose call can be sent again with the same input after its outcome became unknown, because
-# a repeat changes nothing Meko stores: reads, a conversation created under its ``session_id``
-# (Meko's dedup key), a turn sent with its ``seed`` (Meko returns the same message id) and an
-# artifact (identical bytes return the same artifact). Every other tool is a write that Meko may
-# have stored (``memory_add``, ``memory_update``, ``datapack_create``, ``track_token_usage``): it is
-# sent again only when no attempt of it left the gateway ("Memory writes in doubt" in the
-# evaluation protocol).
+# Tools whose call can be sent again with the same input after its outcome became unknown: the
+# reads, and the logged turn, which Meko stores once under its ``seed`` ("Memory writes in doubt"
+# in the evaluation protocol: "Retries apply only to calls that were not sent, or that Meko
+# refused, and to reads", and the turn "is retried under the schedule above"). Every other tool
+# (``memory_add``, ``memory_update``, ``datapack_create``, ``track_token_usage``, and also
+# ``conversation_create`` and ``artifact_put``, although Meko deduplicates them) is sent again only
+# when no attempt of it left the gateway.
 REPEATABLE_TOOLS = frozenset(
     {
-        "artifact_put",
         "context_search",
         "conversation_add_message",
-        "conversation_create",
         "datapack_describe",
         "knowledgebase_search",
         "memory_get_all",
@@ -770,9 +768,13 @@ class Cassette:
         error: MekoError | None = None,
         sent: bool = True,
         skipped: str | None = None,
+        refusals: Sequence[Mapping[str, Any]] = (),
     ) -> None:
-        """Record one invocation's outcome: ``response``, ``error`` (with ``sent``: whether its last
-        attempt left the gateway, so a write's outcome is in doubt) or ``skipped``."""
+        """Record one invocation's outcome: ``response``, ``error`` or ``skipped``. With an error or
+        a skip, ``sent`` says whether any of its attempts left the gateway with its outcome
+        unknown (a write's, or a turn's, outcome is then in doubt). A skip also keeps the
+        refusals that this invocation itself met (``refusals``: reason and bucket, fixed text),
+        so a replay keeps every degradation, not only the first."""
         entry: dict[str, Any] = {
             "key": cassette_key(tool, args),
             "ordinal": ordinal,
@@ -783,6 +785,8 @@ class Cassette:
             # Not sent, or refused by Meko's quota: the gateway is degraded. The reason is fixed
             # text (a bucket, a scope, a known code), never server text.
             entry["skipped"] = skipped
+            entry["sent"] = sent
+            entry["refusals"] = [{"reason": str(r["reason"]), "bucket": r.get("bucket")} for r in refusals]
         elif error is not None:
             # Errors carry fixed text and a known code only (errors.classify), never server text.
             # The error's own tool is kept: a call fails with its conversation's error, say.

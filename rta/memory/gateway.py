@@ -8,8 +8,9 @@ tests (research report, "Meko gateway"):
 3. calls without a valid ``datapack_id`` are refused, because Meko would silently use the
    account's default datapack;
 4. ``free_tier_limit_reached`` is never retried; ``PAT_RATE_LIMITED`` is retried once after 60 s;
-   a transport error, a timeout or a server error is retried up to 3 times (10, 60 and 300 s),
-   but a write whose outcome is unknown is never sent again;
+   a transport error, a timeout or a server error is retried up to 3 times (10, 60 and 300 s)
+   for reads and for logged turns (under their seed), but no other write whose outcome is unknown
+   is sent again;
 5. account identifiers are scrubbed from everything returned.
 
 On top of that it meters every live call in the quota ledger before sending it, keeps live calls
@@ -163,7 +164,8 @@ class MekoAttempt:
     attempt: int  # 1 for the first send, then 2, 3, ...
     tool: str
     pack: str
-    at: str  # UTC, ISO 8601, when the attempt started
+    at: str  # UTC, ISO 8601, when the attempt started (before its session, throttle and reservation)
+    sent_at: str | None  # UTC, ISO 8601, when it was handed to the transport; None if never
     waited: float  # seconds waited before it (a retry's wait), 0 for the first
     metered: bool  # whether the quota ledger counted it
     outcome: str  # see ATTEMPT_OUTCOMES
@@ -536,6 +538,8 @@ class _Attempt:
 
     in_doubt: bool = False
     ever_in_doubt: bool = False
+    # The refusals that degraded the gateway during this call (a recording keeps them).
+    refusals: list[Degradation] = field(default_factory=list)
 
     def sent(self) -> None:
         self.in_doubt = True
@@ -891,7 +895,15 @@ class MemoryGateway:
         try:
             response = await self._live(tool, pack, key_args, with_conversation, attempt)
         except _Degraded:
-            tape.append(tool, key_args, slot, skipped=self.degraded or "degraded")
+            refusals = [{"reason": r.reason, "bucket": r.bucket} for r in attempt.refusals]
+            tape.append(
+                tool,
+                key_args,
+                slot,
+                skipped=self.degraded or "degraded",
+                sent=attempt.ever_in_doubt,
+                refusals=refusals,
+            )
             raise
         except MekoError as error:
             # Whether any attempt's outcome is unknown: for a memory write that is its last one
@@ -904,7 +916,18 @@ class MemoryGateway:
 
     def _replayed(self, tool: str, entry: Mapping[str, Any], attempt: _Attempt) -> Any:
         if "skipped" in entry:
-            if self.degraded is None:
+            # Whether an earlier attempt of the call (a turn's) was in doubt; recordings made
+            # before this was kept had none.
+            attempt.ever_in_doubt = bool(entry.get("sent", False))
+            refusals = entry.get("refusals")
+            if isinstance(refusals, list):
+                # The refusals this invocation met when recorded, each a degradation again.
+                for refusal in refusals:
+                    reason, bucket = str(refusal.get("reason")), refusal.get("bucket")
+                    self.degradations.append(Degradation(reason, tool, bucket, self._clock()))
+                    if self.degraded is None:
+                        self.degraded = reason
+            if self.degraded is None:  # a recording made before refusals were kept
                 self.degraded = str(entry["skipped"])
                 first = Degradation(self.degraded, tool, TOOL_BUCKETS.get(tool), self._clock())
                 self.degradations.append(first)
@@ -923,16 +946,16 @@ class MemoryGateway:
         and "Memory writes in doubt" say. A rate-limit refusal is retried once, after
         ``retry_after`` seconds, writes included. A transport error, a timeout or a server error
         (``TransportFailed``: sent, outcome unknown) is retried up to ``len(retry_waits)`` times,
-        with those waits, only for a tool in ``REPEATABLE_TOOLS`` (reads, and calls Meko
-        deduplicates); a call never sent (``ConnectFailed``) is retried the same way whatever the
-        tool. A write whose outcome is unknown is never sent again. Every attempt goes to the
+        with those waits, only for a tool in ``REPEATABLE_TOOLS`` (reads, and a logged turn under
+        its seed); a call never sent (``ConnectFailed``) is retried the same way whatever the
+        tool. No other write whose outcome is unknown is sent again. Every attempt goes to the
         attempt log, and every metered one to the ledger; a call is sent at most five times."""
         self._check_degraded()
         full = dict(key_args)
         if tool in AGENTLESS_TOOLS:
             full.pop("agent_id", None)  # keyed by the agent, but its schema has no agent_id
         if with_conversation:
-            self._check_budget(tool)  # no conversation is opened for a call the ledger refuses
+            self._check_budget(tool, attempt)  # no conversation is opened for a call the ledger refuses
             full["conversation_id"] = await self._conversation(pack)
         connect = getattr(self.transport, "connect", None)
         call = self.attempt_log.next_call()
@@ -940,6 +963,7 @@ class MemoryGateway:
         while True:
             number += 1
             started = self._clock()
+            sent_at: datetime | None = None
             reservation: Reservation | None = None
             failure: BaseException
             try:
@@ -959,6 +983,7 @@ class MemoryGateway:
                     assert self.ledger is not None  # noqa: S101 - checked in __init__
                     # Checks the caps again and records, in one step.
                     reservation = self.ledger.reserve(tool)
+                sent_at = self._clock()
                 attempt.sent()
                 # Sent on the session opened above or not at all: it is never reopened after
                 # the reservation, so nothing slow (a rate-limit wait, a reconnect) comes between
@@ -971,9 +996,9 @@ class MemoryGateway:
             except BaseException as exc:  # logged, then handled below, outside the except block
                 failure = exc
             else:
-                self._log_attempt(call, number, tool, pack, started, waited, reservation, None)
+                self._log_attempt(call, number, tool, pack, (started, sent_at), waited, reservation, None)
                 return answer
-            self._log_attempt(call, number, tool, pack, started, waited, reservation, failure)
+            self._log_attempt(call, number, tool, pack, (started, sent_at), waited, reservation, failure)
             # Never sent (ConnectFailed: the session could not be opened, the one opened for this
             # attempt closed or began closing while it waited, or the reservation no longer
             # covered the month when the call was about to leave) or refused by Meko: not in
@@ -981,14 +1006,14 @@ class MemoryGateway:
             # undercount); a new attempt opens a session again before it takes a new reservation.
             attempt.failed(failure)
             if isinstance(failure, BudgetExceeded):
-                self._degrade(f"ledger: {failure}", tool, failure.bucket)
+                self._degrade(f"ledger: {failure}", tool, failure.bucket, attempt)
             if isinstance(failure, QuotaExhausted):
                 if self.ledger is not None:
                     # Stops every other gateway on this ledger too. An unreadable ledger refuses
                     # every metered call anyway, so its error does not replace Meko's.
                     with contextlib.suppress(BudgetExceeded):
                         self.ledger.mark_exhausted(tool)
-                self._degrade(f"meko: {failure.code}", tool, self._bucket(tool))
+                self._degrade(f"meko: {failure.code}", tool, self._bucket(tool), attempt)
             if isinstance(failure, RateLimited) and not rate_retried:
                 rate_retried = True  # Meko refused it; the retry has not left yet
                 waited = self._retry_after
@@ -1016,12 +1041,13 @@ class MemoryGateway:
         number: int,
         tool: str,
         pack: Pack,
-        started: datetime,
+        times: tuple[datetime, datetime | None],
         waited: float,
         reservation: Reservation | None,
         failure: BaseException | None,
     ) -> None:
         outcome, code = _outcome(failure)
+        started, sent_at = times
         self.attempt_log.add(
             MekoAttempt(
                 agent_id=self.agent_id,
@@ -1031,6 +1057,9 @@ class MemoryGateway:
                 tool=tool,
                 pack=pack,
                 at=started.astimezone(UTC).isoformat(timespec="milliseconds"),
+                sent_at=None
+                if sent_at is None
+                else sent_at.astimezone(UTC).isoformat(timespec="milliseconds"),
                 waited=waited,
                 metered=reservation is not None,
                 outcome=outcome,
@@ -1041,20 +1070,22 @@ class MemoryGateway:
     def _bucket(self, tool: str) -> str | None:
         return self.ledger.bucket_for(tool) if self.ledger is not None else TOOL_BUCKETS.get(tool)
 
-    def _degrade(self, reason: str, tool: str, bucket: str | None) -> NoReturn:
+    def _degrade(self, reason: str, tool: str, bucket: str | None, attempt: _Attempt) -> NoReturn:
         # The first reason stays: it is why the gateway stopped, and what every later skip records.
         # Every reason is kept with its bucket and time: calls in flight when the first came may
         # be refused too, by another bucket.
         if self.degraded is None:
             self.degraded = reason
-        self.degradations.append(Degradation(reason, tool, bucket, self._clock()))
+        refusal = Degradation(reason, tool, bucket, self._clock())
+        self.degradations.append(refusal)
+        attempt.refusals.append(refusal)
         raise _Degraded from None
 
     def _check_degraded(self) -> None:
         if self.degraded is not None:
             raise _Degraded
 
-    def _check_budget(self, tool: str) -> None:
+    def _check_budget(self, tool: str, attempt: _Attempt) -> None:
         """Degrade now if the ledger would refuse ``tool``; the reservation checks again."""
         if self.transport.spends_quota and self.ledger is not None:
             refused: BudgetExceeded | None = None
@@ -1063,7 +1094,7 @@ class MemoryGateway:
             except BudgetExceeded as exc:
                 refused = exc
             if refused is not None:
-                self._degrade(f"ledger: {refused}", tool, refused.bucket)
+                self._degrade(f"ledger: {refused}", tool, refused.bucket, attempt)
 
 
 def _outcome(failure: BaseException | None) -> tuple[str, str | None]:
@@ -1105,10 +1136,19 @@ def fail_if_in_doubt(gateways: Iterable[MemoryGateway]) -> None:
         raise WritesInDoubt(tuple(pending))
 
 
-def retired_datapacks(pending: Iterable[InDoubt]) -> set[str]:
-    """The datapacks touched by writes in doubt: no later run may use them again ("What each arm
-    sees", State)."""
-    return {doubt.datapack_id for doubt in pending}
+def retired_datapacks(gateways: Iterable[MemoryGateway]) -> set[str]:
+    """The datapacks a run's writes in doubt retire: no later run may use them again. A memory
+    write in doubt retires the datapack it touched ("What each arm sees", State); a turn in doubt
+    retires the datapacks of its gateway, both of them ("Memory writes in doubt": "its datapacks
+    are retired"), since memories Meko extracts from it are not tied to one."""
+    retired: set[str] = set()
+    for gateway in gateways:
+        for doubt in gateway.in_doubt():
+            if doubt.kind == "turn":
+                retired |= {gateway.datapacks.id("signals"), gateway.datapacks.id("patterns")}
+            else:
+                retired.add(doubt.datapack_id)
+    return retired
 
 
 def _claim_recorder(
