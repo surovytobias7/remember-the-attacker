@@ -25,6 +25,7 @@ from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
 from rta.detect.poisoning import Poisoning, injected_events, summarize
 from rta.detect.score import pooled_cutoff, score_run, shown_waves, smallest_cutoff_within
 from rta.memory import FakeMeko, MemoryGateway, open_gateway
+from rta.playbooks import attach_playbooks
 from rta.world import (
     REPORTED_SEEDS,
     TUNING_SEEDS,
@@ -108,6 +109,7 @@ async def replay_world(
     runner: Runner | None = None,
     poisoning: str = "none",
     store: str = "memory",
+    playbooks: bool = False,
 ) -> tuple[WorldData, RunResult]:
     """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
     at all; ``store="postgres"`` writes the run to the event store, see below). The detector gets
@@ -129,7 +131,14 @@ async def replay_world(
     With model agents on a tuning world, the client must be strict (``require_strict``, checked
     before any call) and the run's record must show no fallback (``checked_record``): the
     protocol allows no rules-only fallback in tuning runs. This holds for every entry point that
-    replays a world (``run_world``, ``fit_world_pair``, the model runs and the harness)."""
+    replays a world (``run_world``, ``fit_world_pair``, the model runs and the harness).
+
+    ``playbooks`` (opt-in, off in every arm; docs/playbooks.md) adds the fraud-playbook
+    explanation to each case update's trace line and decision turn. With memory ``patterns`` the
+    playbooks are first uploaded to FakeMeko's knowledge base through the decider's gateway, so
+    the explanation comes from the knowledge-base passages of each update's own pattern search;
+    otherwise it is ranked in process and no Meko call is added. Decisions are the same either
+    way; the traces, the run statistics and, with the upload, the run's Meko calls are not."""
     check_runnable(seed)
     mode = MemoryMode(memory)
     arm = Poisoning(poisoning)
@@ -180,6 +189,7 @@ async def replay_world(
     else:
         shared = SharedMemory(mode, gateways, poisoning=arm)
     try:
+        uploads = await attach_playbooks(shared, gateways.get("decider")) if playbooks else []
         channel_agents = make_agents(agents, runner, run_id=run_id)  # model: restores and checks the pin
         client = _client(channel_agents)
         if client is not None:
@@ -203,6 +213,8 @@ async def replay_world(
             await gateway.aclose()
         if backend is not None:
             backend.close()
+    if playbooks:
+        result.stats["playbooks"]["uploaded"] = [u.as_stat() for u in uploads]
     if agents == "model":
         result.stats["model"] = model_stats(channel_agents)
         if client is not None and client.cli is not None:
@@ -243,13 +255,14 @@ async def run_world(
     runner: Runner | None = None,
     poisoning: str = "none",
     store: str = "memory",
+    playbooks: bool = False,
 ) -> dict[str, Any]:
     """Replay one world (``replay_world``) and write the world, the decisions, the traces and a
     scored summary under ``out``; a poisoning arm also writes its injected contacts
     (``injections.jsonl``) and their decisions (``injected_decisions.jsonl``)."""
     world, result = await replay_world(
         seed, memory=memory, agents=agents, cutoff=cutoff, settings=settings, runner=runner,
-        poisoning=poisoning, store=store,
+        poisoning=poisoning, store=store, playbooks=playbooks,
     )  # fmt: skip
     run_id = run_id_for(seed, memory, agents, poisoning)
     directory = out / run_id
