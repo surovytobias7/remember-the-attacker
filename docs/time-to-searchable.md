@@ -1,0 +1,100 @@
+# Time-to-searchable bookkeeping
+
+Code: [`rta/detect/searchable.py`](../rta/detect/searchable.py). Tests: `tests/test_searchable.py`
+(FakeMeko and a fake clock only). It builds items L4, L7, L10, L11 and L13 of
+[`docs/tuning-freeze.md`](tuning-freeze.md), under the [evaluation protocol](evaluation-protocol.md)'s
+"Measuring time-to-searchable" and "Poll budget".
+
+Not done yet: wiring the measurement into the replay of a live tuning run (holding the replay
+while it runs, picking the sample in replay order, the listing before each sampled turn and the
+final listing 600 seconds after the last one). Live tuning runs stay refused
+([`docs/live-runs.md`](live-runs.md)). S and M are inputs here; M itself (L5) needs a live
+development measurement, and S (L6) is fitted with `fit_sample_size` once the month's balance is known.
+
+## The measurement (L4)
+
+- **Polls** are planned at 5, 15, 35, 75, 155, 315 and 600 seconds after a write, or after the end
+  of a turn. Each wait counts from the previous poll's actual send (waits of 5, 10, 20, 40, 80, 160
+  and 285 seconds). A time-to-searchable is the send time of the poll that found it, measured from
+  the write or the end of the turn; anything found by the seventh poll counts.
+- **An explicit write** (`measure_write`) is polled with the arm's own read: `memory_search` for the
+  signals datapack, `context_search` for the patterns datapack, with the write's text as the query
+  and the arm's top-k. It is found when a hit carries its `rta_key`. Otherwise it is `not_found`
+  after the seventh poll.
+- **A logged turn** (`measure_turn`): each poll reads the signals datapack's memory count
+  (`datapack_describe`). Only when the count changed does it list the datapack (`memory_get_all`,
+  every page). The turn's memories are the ids listed that were not in the listing taken just
+  before the turn (`take_listing`). Each memory is searched with its own text at that poll and every
+  later one, until a hit carries its id. Listing continues to the seventh poll.
+  - A turn is `found` when every memory was found; its time is that of its last memory.
+  - It is `non_extracting` when it produced no memory; such a turn does not enter the maximum.
+  - It is `not_found` when one of its memories was never found.
+- **Late memories** (`late_memories`) are ids that appear between two listings and are not the
+  memory id of an explicit write made in between. Each one is logged.
+- **A refused poll** is not a "not found". This covers Meko or the ledger refusing it, or the gateway
+  degrading. The poll is logged as `refused` and raises `PollRefused`, and the tuning run is an
+  infrastructure failure.
+
+## No poll in the named month (L13)
+
+`polls_allowed(now)` refuses every poll and retry in the named month, January 2027
+(`NAMED_MONTH`). It also refuses them from ten minutes before that month starts
+(`MONTH_END_MARGIN`, the time from which the quota ledger counts an attempt in both months), so no
+poll goes out from 31 Dec 2026 23:50 UTC. A measurement that reaches that time stops without a
+result (`stopped`), and its write or turn needs a wait like an unmeasured one. Each poll's line in
+the log names its month.
+
+## The poll budget (S and M)
+
+`worst_case(world, S, M)` counts, per ledger bucket, every call one tuning world's measurement can
+make:
+
+- seven searches for each sampled write, in the bucket of the datapack's search tool;
+- for each sampled turn, the listing before it, seven memory-count reads, seven listings and
+  7 × M searches;
+- the final listing.
+
+A listing counts all of its pages (at most 100 memories each) for a signals datapack that holds
+every explicit write and M memories per turn. Every call counts five times, once for each retry.
+`datapack_describe` and `memory_get_all` count in the buckets `POLL_BUCKETS` names, unless a
+setting left them unmetered after the isolated test (`unmetered`).
+
+`fit_sample_size` lowers S from 20 until the worst case of the worlds, plus their expected own
+cost, fits the month's unreserved balance in every bucket. S = 0 means no polls: the runs only take
+the waits. `fits` is the check repeated with that S before every later live tuning run. M is at
+least 10, and `SearchableLog.largest_turn()` gives the most memories one turn produced in live
+tuning, which replaces M in later checks when it is larger.
+
+## The measurement log (L10)
+
+`meko-searchable.jsonl` sits next to the quota ledger (`SearchableLog.beside`). It is append-only,
+written under a file lock and synced to disk. It holds:
+
+- `sample` lines: a run's S and M;
+- `poll` lines: every call, with its tool, send time, month and outcome;
+- `measured` lines: one per write or turn, with its status, seconds and number of memories;
+- `late` lines: one per late memory;
+- `wait` lines: one per tuning wait.
+
+It keeps every live tuning run, superseded ones included, because Meko's timing does not depend on
+the arm's configuration. Nothing is removed. A line it cannot read makes every read fail
+(`SearchableLogUnreadable`) until the file is repaired. Nothing in it is secret: it holds run ids,
+keys, memory ids, tools and times.
+
+From the log:
+
+- `longest()` is the longest time-to-searchable over all runs.
+- `assumption_failed()` is true when a write or a turn's memory was not found, or a late memory
+  appeared. With `final=True` it is also true when no run was measured at all.
+- `report()` gives what the freeze commit states: S per run, the writes and turns measured per
+  datapack and run, the polls, the longest time, the last wait, the settle time and the assumption.
+
+## The waits (L7) and the settle time (L11)
+
+`Waits` holds one run's waits. A write or turn needs a wait when it was not measured, when it was
+measured and not found, when it is a turn with no memory, or when its measurement stopped. Before
+each model call or memory read (`before_read`), the run waits, counted from the last write or turn
+that needs one, `wait_seconds()`: twice the longest time-to-searchable so far in any live tuning
+run, or 10 minutes before the first measurement. Time in which the replay was held counts toward
+it. Every wait that still had time to run is logged with its length. `settle_time()` is twice the
+longest time-to-searchable and at least the last logged wait (L11).
