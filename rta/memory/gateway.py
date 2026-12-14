@@ -64,6 +64,7 @@ from rta.memory.transport import (
     require_datapack,
     send,
 )
+from rta.memory.upload import post_form
 
 Pack = Literal["signals", "patterns"]
 RETRY_AFTER_SECONDS = 60.0
@@ -75,6 +76,10 @@ RETRY_WAITS: tuple[float, ...] = (10.0, 60.0, 300.0)
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+# How much of a knowledge-base file goes into its upload request (as the research spike sent it).
+HEAD_BYTES = 3072
 
 
 @dataclass(frozen=True)
@@ -234,6 +239,17 @@ class AttemptLog:
         else:
             return
         raise StorageFailed("the Meko attempt log could not be written")
+
+
+@dataclass(frozen=True)
+class KnowledgeDocument:
+    key: str  # what knowledgebase_document_status takes
+    already_uploaded: bool  # Meko had these bytes already, so nothing was sent to its storage
+
+
+# Sends a file to the presigned upload form Meko answered: (url, fields, filename, data,
+# content type). Raises on failure; the error must not hold the url or the fields.
+Uploader = Callable[[str, Mapping[str, str], str, bytes, str], Awaitable[None]]
 
 
 Claim = Literal["claimed", "done", "pending"]
@@ -768,6 +784,62 @@ class MemoryGateway:
             await self._call("track_token_usage", "signals", args, with_conversation=True)
         except _Degraded:
             return
+
+    async def upload_document(
+        self, filename: str, data: bytes, *, content_type: str = "text/markdown"
+    ) -> KnowledgeDocument | None:
+        """Upload one file to the knowledge base of the patterns datapack, where
+        ``context_search`` finds its passages next to the confirmed patterns
+        (``knowledgebase_upload_document``, then the file to the presigned form it answers, as the
+        research spike did). Meko indexes it afterwards: poll :meth:`document_status`. ``None``
+        in degraded mode.
+
+        Never through a transport that records or replays: the presigned form is a short-lived
+        credential that no cassette may hold, and an upload cannot be replayed. A transport with
+        ``upload_file`` (FakeMeko) takes the file itself; any other gets an HTTPS POST."""
+        if getattr(self.transport, "cassette", None) is not None:
+            raise ValueError("a knowledge-base upload is never recorded or replayed; use live mode")
+        args = {
+            "filename": filename,
+            "size": len(data),
+            "content_hash": hashlib.sha256(data).hexdigest(),
+            "content_head_base64": base64.b64encode(data[:HEAD_BYTES]).decode(),
+        }
+        try:
+            reply = await self._call(
+                "knowledgebase_upload_document", "patterns", args, with_conversation=True
+            )
+        except _Degraded:
+            return None
+        already = bool(reply.get("already_uploaded"))
+        if "url" in reply and not already:
+            upload: Uploader = getattr(self.transport, "upload_file", None) or post_form
+            await upload(reply["url"], reply["fields"], filename, data, content_type)
+        return KnowledgeDocument(reply["key"], already)
+
+    async def document_status(self, key: str) -> str | None:
+        """The indexing state of an uploaded document, in lower case (``completed`` once it is
+        searchable; Meko also answers ``failed``, ``abandoned`` and ``oversized``). ``None`` in
+        degraded mode. Metered as a knowledge-base search, to be safe."""
+        try:
+            reply = await self._call(
+                "knowledgebase_document_status", "patterns", {"document_key": key}, with_conversation=True
+            )
+        except _Degraded:
+            return None
+        state: str = reply["state"]
+        return state
+
+    async def search_knowledge(self, query: str, limit: int = 5) -> Recall:
+        """Knowledge-base passages of the patterns datapack (``knowledgebase_search``), best
+        first. Each hit's text starts with Meko's breadcrumb, ``Section: <title> > <heading>``."""
+        try:
+            data = await self._call(
+                "knowledgebase_search", "patterns", {"query": query, "limit": limit}, with_conversation=True
+            )
+        except _Degraded:
+            return Recall(degraded=True)
+        return Recall(tuple(_hit(row, "knowledge_base") for row in data["results"]))
 
     async def aclose(self) -> None:
         await self.transport.aclose()

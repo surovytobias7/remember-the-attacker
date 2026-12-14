@@ -65,6 +65,9 @@ POLL_BUCKETS: Mapping[str, str] = MappingProxyType(
 
 # Metered tools and the allowance each one draws on. ``selflearning_verify`` replays a saved
 # search and counts as a context search; ``memory_update`` is counted as an add to be safe.
+# Whether Meko meters a knowledge-base upload or a status poll is not known: an upload is counted
+# in a bucket of its own (``kb_upload``, as the research spikes counted it), and a status poll
+# as a knowledge-base search, to be safe.
 TOOL_BUCKETS: Mapping[str, str] = MappingProxyType(
     {
         "conversation_add_message": "turns",
@@ -72,6 +75,8 @@ TOOL_BUCKETS: Mapping[str, str] = MappingProxyType(
         "context_search": "context_search",
         "selflearning_verify": "context_search",
         "knowledgebase_search": "kb_search",
+        "knowledgebase_document_status": "kb_search",
+        "knowledgebase_upload_document": "kb_upload",
         "memory_add": "memory_add",
         "memory_update": "memory_add",
         **POLL_BUCKETS,
@@ -86,6 +91,7 @@ MONTHLY_CAPS: Mapping[str, int] = MappingProxyType(
         "memory_search": 2_500,
         "context_search": 2_500,
         "kb_search": 2_500,
+        "kb_upload": 50,  # the project's own cap, not an allowance: six playbooks need six uploads
         "memory_add": 30_000,
     }
 )

@@ -35,6 +35,7 @@ def test_allocation_is_the_ceiling_of_one_and_a_quarter_times_the_cost() -> None
         "context_search": 340,
         "turns": 0,
         "kb_search": 0,  # a bucket without a cost gets a cap of 0, not none
+        "kb_upload": 0,
         "memory_add": 0,
     }
     assert allocation_for({"memory_add": 4})["memory_add"] == 5  # exact: 5.0, no rounding up
