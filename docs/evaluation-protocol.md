@@ -1408,3 +1408,11 @@ that already had an entry here keeps it here.
   looked at on its own. The playbooks were written before that print and not changed because of
   it. Nothing was set on it, and no arm result informed this change. "Worlds" and H2's row under
   "Secondary results" list this disclosure with the earlier four.
+- **14 Dec 2026, trace walkthroughs (before any reported world existed).**
+  ([`docs/walkthroughs.md`](walkthroughs.md).) `rta walkthrough` renders Challenge 3's trace
+  walkthroughs from existing run outputs, with the detector's view and the evaluator's view (the
+  ground truth) kept apart, and a built-in, deterministic choice of three showcase cases. It reads
+  outputs only: no detector, memory, world or scoring code changed, no decision, score or
+  trace changes, and no arm result informed anything set in it. Its example was generated from
+  development world 100 (rules agents, FakeMeko) after the rules were written, as an
+  illustration; nothing was tuned on it.
