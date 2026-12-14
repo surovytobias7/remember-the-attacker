@@ -126,8 +126,12 @@ written under a file lock and synced to disk. It holds:
 - `wait` lines: one per tuning wait.
 
 It keeps every live tuning run, superseded ones included, because Meko's timing does not depend on
-the arm's configuration. Nothing is removed. A line it cannot read (not UTF-8, not a valid
-record, a time that is not a finite number of seconds at least 0, a negative count) makes every read fail (`SearchableLogUnreadable`) until the file is repaired. So does a last
+the arm's configuration. Nothing is removed. Every record is checked against one schema
+when it is written and when it is read: each event has exactly its fields, with their types (a
+poll's tool and outcome among the gateway's, its month that of its send), a time is a finite
+number of seconds at least 0 and only a found write or turn has one, and counts are not negative.
+A record that fails it is never written (`ValueError`, the file unchanged). A line it cannot read
+(not UTF-8, or not such a record) makes every read fail (`SearchableLogUnreadable`) until the file is repaired. So does a last
 line without its newline, which also refuses every append: such a line is neither cut off nor
 written onto, since the record it holds, whole or torn, may be one the freeze needs (a late memory,
 say). Nothing in it is secret: it holds run ids,

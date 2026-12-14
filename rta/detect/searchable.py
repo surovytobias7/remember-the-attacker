@@ -35,8 +35,9 @@ from pathlib import Path
 from typing import Any, Literal
 
 from rta.memory.errors import MekoError, ReservationExpired
-from rta.memory.gateway import MemoryGateway
+from rta.memory.gateway import ATTEMPT_OUTCOMES, MemoryGateway
 from rta.memory.ledger import MONTH_END_MARGIN, POLL_BUCKETS, Reservation, file_lock
+from rta.memory.transport import SUPPORTED_TOOLS
 
 SEARCHABLE_LOG = "meko-searchable.jsonl"  # next to the ledger
 # Planned poll times after a write (or the end of a turn), and the waits between them: each wait
@@ -356,15 +357,18 @@ class SearchableLog:
         return state
 
     def _append(self, record: dict[str, Any]) -> None:
+        entry = {"ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **record}
+        try:
+            _validate(entry)  # the reader's own check: the writer never appends what it refuses
+            line = json.dumps(entry, sort_keys=True, allow_nan=False) + "\n"
+        except (ValueError, TypeError):
+            raise ValueError("not a valid time-to-searchable record; nothing was written") from None
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with file_lock(self.lock_path):
             if self.path.exists():
                 _require_whole_lines(self.path.read_bytes())
             with self.path.open("ab") as handle:
-                stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-                handle.write(
-                    (json.dumps({"ts": stamp, **record}, sort_keys=True, allow_nan=False) + "\n").encode()
-                )
+                handle.write(line.encode())
                 handle.flush()
                 os.fsync(handle.fileno())
 
@@ -380,52 +384,114 @@ def _require_whole_lines(data: bytes) -> None:
         )
 
 
-def _apply(entry: Any, state: _State) -> None:
-    if not isinstance(entry, dict) or entry["event"] not in EVENTS or not isinstance(entry["run"], str):
+# The fields of each event, besides "event", "run" and "ts". Every record is checked against them
+# before it is written and when it is read, so the writer can never append what the reader refuses.
+FIELDS = {
+    "sample": {"world", "s", "m"},
+    "poll": {"kind", "key", "tool", "attempt", "outcome", "metered", "sent_at", "month"},
+    "listed": {"key", "memories"},
+    "measured": {"kind", "key", "pack", "status", "seconds", "memories"},
+    "late": {"memory"},
+    "wait": {"seconds", "slept", "at"},
+}
+
+
+def _validate(entry: Any) -> None:
+    """Raise ValueError unless ``entry`` is a whole, consistent record of the log."""
+    if not isinstance(entry, dict) or entry.get("event") not in EVENTS:
         raise ValueError
     kind = entry["event"]
+    if set(entry) != FIELDS[kind] | {"event", "run", "ts"}:
+        raise ValueError  # a field missing, or one it does not have
+    if not _text(entry["run"]) or not _moment(entry["ts"]):
+        raise ValueError
     if kind == "sample":
         s, m = entry["s"], entry["m"]
-        if type(s) is not int or type(m) is not int or s < 0 or s > MAX_S or m < MIN_M:
-            raise ValueError
-        state.samples[entry["run"]] = {"s": s, "m": m, "world": str(entry["world"])}
+        ok = _text(entry["world"]) and type(s) is int and type(m) is int and 0 <= s <= MAX_S and m >= MIN_M
     elif kind == "poll":
-        if entry["sent_at"] is not None:
-            datetime.fromisoformat(entry["sent_at"])
-        if (
-            type(entry["attempt"]) is not int
-            or entry["attempt"] < 0
-            or not isinstance(entry["metered"], bool)
-        ):
-            raise ValueError
+        sent_at = entry["sent_at"]
+        sent = sent_at is not None and _moment(sent_at)
+        ok = (
+            entry["kind"] in ("write", "turn")
+            and _text(entry["key"])
+            and entry["tool"] in SUPPORTED_TOOLS
+            and type(entry["attempt"]) is int
+            and entry["attempt"] >= 0
+            and entry["outcome"] in ATTEMPT_OUTCOMES
+            and type(entry["metered"]) is bool
+            and (sent_at is None or sent)
+            # The month of its send, None if it was never sent.
+            and entry["month"] == (_month(sent_at) if sent else None)
+        )
+    elif kind == "listed":
+        ok = _text(entry["key"]) and _count(entry["memories"])
+    elif kind == "measured":
+        seconds, memories = entry["seconds"], entry["memories"]
+        ok = (
+            entry["kind"] in ("write", "turn")
+            and _text(entry["key"])
+            and entry["pack"] in SEARCH_TOOL
+            and entry["status"] in STATUSES
+            and _count(memories)
+            # A time exactly for a found write or turn.
+            and (seconds is None) == (entry["status"] != "found")
+            and (seconds is None or _duration(seconds))
+            # A write has no memories of its own; a turn's are in the signals datapack.
+            and (memories == 0 if entry["kind"] == "write" else entry["pack"] == "signals")
+        )
+    elif kind == "late":
+        ok = _text(entry["memory"])
+    else:  # wait
+        ok = _duration(entry["seconds"]) and _duration(entry["slept"]) and _moment(entry["at"])
+    if not ok:
+        raise ValueError
+
+
+def _apply(entry: Any, state: _State) -> None:
+    _validate(entry)
+    kind = entry["event"]
+    if kind == "sample":
+        state.samples[entry["run"]] = {"s": entry["s"], "m": entry["m"], "world": entry["world"]}
+    elif kind == "poll":
         state.polls += 1
         state.sent += entry["sent_at"] is not None
     elif kind == "listed":
-        if type(entry["memories"]) is not int or entry["memories"] < 0:
-            raise ValueError
         state.largest_turn = max(state.largest_turn, entry["memories"])
     elif kind == "measured":
-        status, seconds, memories = entry["status"], entry["seconds"], entry["memories"]
-        if status not in STATUSES or entry["kind"] not in ("write", "turn") or type(memories) is not int:
-            raise ValueError
-        if memories < 0 or (seconds is None) != (status != "found"):
-            raise ValueError  # a time exactly for a found write or turn
-        if seconds is not None and not _duration(seconds):
-            raise ValueError
+        memories = entry["memories"]
         state.measurements.append(
             Measurement(
-                entry["run"], entry["kind"], str(entry["key"]), str(entry["pack"]), status, seconds, memories
+                entry["run"], entry["kind"], entry["key"], entry["pack"], entry["status"], entry["seconds"],
+                memories,
             )
-        )
+        )  # fmt: skip
         state.largest_turn = max(state.largest_turn, memories if entry["kind"] == "turn" else 0)
     elif kind == "late":
-        state.late.append((entry["run"], str(entry["memory"])))
+        state.late.append((entry["run"], entry["memory"]))
     else:  # wait
-        seconds, slept = entry["seconds"], entry["slept"]
-        if not (_duration(seconds) and _duration(slept)):
-            raise ValueError
-        datetime.fromisoformat(entry["at"])
-        state.waits.append(float(seconds))
+        state.waits.append(float(entry["seconds"]))
+
+
+def _text(value: Any) -> bool:
+    return type(value) is str and value != ""
+
+
+def _count(value: Any) -> bool:
+    return type(value) is int and value >= 0
+
+
+def _moment(value: Any) -> bool:
+    """Whether ``value`` is an ISO 8601 time with its offset."""
+    if type(value) is not str:
+        return False
+    try:
+        return datetime.fromisoformat(value).tzinfo is not None
+    except ValueError:
+        return False
+
+
+def _month(value: str) -> str:
+    return datetime.fromisoformat(value).astimezone(UTC).strftime("%Y-%m")
 
 
 def _duration(value: Any) -> bool:

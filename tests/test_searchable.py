@@ -798,7 +798,7 @@ def test_a_log_that_is_not_utf8_fails_closed(tmp_path):
 def test_a_record_with_an_invalid_number_fails_closed(tmp_path, record):
     log = new_log(tmp_path)
     log.measured(Measurement("run-1", "write", "w0", "signals", "found", 5.0, 0))
-    line = json.dumps({"run": "run-1", **record})  # NaN and Infinity as Python's json writes them
+    line = json.dumps({"ts": "2026-12-20T12:00:00Z", "run": "run-1", **record})  # NaN as json writes it
     log.path.write_text(log.path.read_text("utf-8") + line + "\n", "utf-8")
     with pytest.raises(SearchableLogUnreadable):
         log.report()
@@ -814,3 +814,102 @@ def test_an_invalid_number_is_never_written(tmp_path, seconds):
     with pytest.raises(ValueError, match="time in seconds"):
         log.measured(Measurement("run-1", "write", "w", "signals", "not_found", 5.0, 0))
     assert not log.path.exists()
+
+
+VALID = {
+    "sample": {"world": "seed-0/memory-patterns/rules/live", "s": 20, "m": 10},
+    "poll": {"kind": "write", "key": "w", "tool": "memory_search", "attempt": 1, "outcome": "answered",
+             "metered": True, "sent_at": "2026-12-20T12:00:05.000+00:00", "month": "2026-12"},
+    "listed": {"key": "t", "memories": 3},
+    "measured": {"kind": "turn", "key": "t", "pack": "signals", "status": "found", "seconds": 15.0,
+                 "memories": 3},
+    "late": {"memory": "m-1"},
+    "wait": {"seconds": 600, "slept": 0, "at": "2026-12-20T12:00:00.000+00:00"},
+}  # fmt: skip
+
+
+def _with_line(log: SearchableLog, record: dict) -> None:
+    entry = {"ts": "2026-12-20T12:00:00Z", "run": "run-1", **record}
+    log.path.parent.mkdir(parents=True, exist_ok=True)
+    with log.path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry) + "\n")
+
+
+@pytest.mark.parametrize("event", sorted(VALID))
+def test_every_valid_record_is_read(tmp_path, event):
+    log = new_log(tmp_path)
+    _with_line(log, {"event": event, **VALID[event]})
+    log.report()  # no error: the invalid variants below fail for their one fault alone
+
+
+BROKEN = [
+    ("poll", "drop", "tool"),  # the round-10 record: a poll without its tool, outcome, month...
+    ("poll", "drop", "outcome"),
+    ("poll", "drop", "month"),
+    ("poll", "drop", "kind"),
+    ("poll", "drop", "key"),
+    ("poll", "set", ("tool", "no_such_tool")),
+    ("poll", "set", ("outcome", "fine")),
+    ("poll", "set", ("month", "2027-01")),  # not the month of its send
+    ("poll", "set", ("month", None)),
+    ("poll", "set", ("sent_at", "2026-12-20T12:00:05")),  # no offset
+    ("poll", "set", ("attempt", -1)),
+    ("poll", "set", ("metered", 1)),
+    ("poll", "set", ("extra", 1)),
+    ("sample", "set", ("s", -1)),
+    ("sample", "set", ("s", True)),
+    ("sample", "set", ("m", 9)),
+    ("sample", "drop", "world"),
+    ("listed", "set", ("memories", -1)),
+    ("listed", "drop", "key"),
+    ("measured", "set", ("kind", "case")),
+    ("measured", "set", ("pack", "elsewhere")),
+    ("measured", "set", ("pack", "patterns")),  # a turn's memories are in the signals datapack
+    ("measured", "drop", "key"),
+    ("late", "set", ("memory", "")),
+    ("wait", "set", ("at", "yesterday")),
+    ("wait", "drop", "slept"),
+]
+
+
+def _broken(event: str, how: str, what) -> dict:
+    record = {"event": event, **VALID[event]}
+    if how == "drop":
+        del record[what]
+    else:
+        record[what[0]] = what[1]
+    return record
+
+
+@pytest.mark.parametrize(("event", "how", "what"), BROKEN)
+def test_an_incomplete_or_inconsistent_record_fails_closed(tmp_path, event, how, what):
+    log = new_log(tmp_path)
+    _with_line(log, _broken(event, how, what))
+    with pytest.raises(SearchableLogUnreadable):
+        log.report()
+
+
+@pytest.mark.parametrize(
+    "write",
+    [
+        lambda log: log.listed("run-1", "t", -1),
+        lambda log: log.poll("run-1", "write", "w", "memory_search", -1, None, "answered", True),
+        lambda log: log.poll("run-1", "write", "w", "no_such_tool", 1, None, "answered", True),
+        lambda log: log.poll("run-1", "write", "w", "memory_search", 1, None, "fine", True),
+        lambda log: log.poll("run-1", "case", "w", "memory_search", 1, None, "answered", True),
+        lambda log: log.sample("run-1", "seed-0/memory-patterns/rules/live", -1, 10),
+        lambda log: log.sample("run-1", "", 20, 10),
+        lambda log: log.measured(Measurement("run-1", "case", "w", "signals", "found", 5.0, 0)),
+        lambda log: log.measured(Measurement("run-1", "write", "w", "signals", "found", 5.0, 2)),
+        lambda log: log.late("run-1", ""),
+        lambda log: log.wait("", 10, 0, START),  # no run
+    ],
+)
+def test_a_record_the_reader_would_refuse_is_never_written(tmp_path, write):
+    log = new_log(tmp_path)
+    log.measured(Measurement("run-1", "write", "w0", "signals", "found", 5.0, 0))
+    before = log.path.read_bytes()
+    with pytest.raises(ValueError, match="nothing was written"):
+        write(log)
+    assert log.path.read_bytes() == before
+    log.report()  # still readable
