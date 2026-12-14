@@ -24,11 +24,13 @@ def _usage(_: argparse.Namespace) -> int:
     print(f"Ledger: {settings.ledger_file}{'' if settings.ledger_file.exists() else ' (no calls yet)'}")
     try:
         used = {bucket: ledger.used(bucket) for bucket in MONTHLY_CAPS}
+        held = {bucket: ledger.held(bucket) for bucket in MONTHLY_CAPS}
     except LedgerCorrupt:
         print("The ledger has a record it cannot read; every metered call is refused until it is repaired.")
         return 2
-    print(f"{'Bucket':<16}{'Used':>8}{'Cap':>8}")
+    print(f"{'Bucket':<16}{'Used':>8}{'Held':>8}{'Cap':>8}")
     for bucket, cap in MONTHLY_CAPS.items():
-        print(f"{bucket:<16}{used[bucket]:>8}{cap:>8}")
+        print(f"{bucket:<16}{used[bucket]:>8}{held[bucket]:>8}{cap:>8}")
+    print("Held: the unspent part of this month's pool reservations, which other traffic cannot spend.")
     print("Counts only calls made through the gateway; the Meko portal shows the account total.")
     return 0

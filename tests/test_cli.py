@@ -151,5 +151,8 @@ def test_usage_reports_the_ledger(capsys: pytest.CaptureFixture[str], tmp_path: 
     ledger.reserve("conversation_add_message")
     assert main(["usage"]) == 0
     out = capsys.readouterr().out
-    assert "memory_search          1    2500" in out
-    assert "turns                  1    9000" in out
+    assert "memory_search          1       0    2500" in out
+    assert "turns                  1       0    9000" in out
+    ledger.reserve_pool("study", ledger.clock().strftime("%Y-%m"), {"memory_search": 100})
+    assert main(["usage"]) == 0
+    assert "memory_search          1     100    2500" in capsys.readouterr().out
