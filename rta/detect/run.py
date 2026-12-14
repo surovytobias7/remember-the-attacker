@@ -62,8 +62,9 @@ def check_runnable(seed: int) -> None:
         try:
             check_seed(seed)
         except SeedNotAllowedError as exc:
+            tail = "Runs" if seed in BURNED_SEEDS else "Until then, runs"  # seed 2: never, not "until"
             raise SeedNotAllowedError(
-                f"{exc} Until then, runs accept the tuning seeds 0-1 and the development seeds 100-119."
+                f"{exc} {tail} accept the tuning seeds 0-1 and the development seeds 100-119."
             ) from None
         return
     raise ValueError(
