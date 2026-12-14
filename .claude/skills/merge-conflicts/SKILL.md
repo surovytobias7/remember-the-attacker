@@ -29,8 +29,9 @@ More rules for shared files:
   not yours, leave it, and say in your Changes file which rows a later update should change.
 - **Never reformat** text or code you did not otherwise change: no re-wrapping of paragraphs, no
   reordering of imports or lists beyond what `ruff` requires for the lines you touched.
-- **Append nothing to the end of a shared file.** The end of a file is where every branch writes.
-  Add a new file instead, or insert at the place your topic belongs.
+- **Append nothing to the end of a shared file**, except your own block at the end of
+  `.env.example`, which Git merges by union. The end of a file is where every branch writes. Add a
+  new file instead, or insert at the place your topic belongs.
 
 ## While the branch is open
 
@@ -44,29 +45,33 @@ More rules for shared files:
 ## When a conflict happens
 
 1. If the PR is ready, return it to draft first and confirm GitHub reports draft.
-2. For an approved head whose head does not contain the latest `main`, try
+2. For an approved head that does not contain the latest `main`, try
    `gh pr update-branch <n>` first (AGENTS.md, "Avoiding merge conflicts"). If GitHub refuses
    because of a conflict, continue here.
 3. In the branch's worktree: `git fetch origin && git merge origin/main`.
 4. Resolve every conflict by **keeping both sides**: both list entries, both rows, both functions.
-   Where both sides changed the same code, combine them so each side's behaviour is kept, and
-   follow what `main` now does elsewhere (renamed functions, new arguments). For `uv.lock`, take
-   main's version (`git checkout --theirs uv.lock`) and run `uv lock`.
-5. Change nothing else in the merge commit: no fixes, no new features, no rewording.
+   Where both sides changed the same lines, combine them inside the conflicting hunks so each
+   side's behaviour is kept. For `uv.lock`, take main's version (`git checkout --theirs uv.lock`)
+   and run `uv lock`.
+5. Change nothing outside the conflicting hunks: no fixes, no new features, no rewording, and no
+   adaptation to code `main` changed elsewhere (a renamed function, a new argument). Check with
+   `git show --remerge-diff <merge-sha>`, which must show only the conflicting hunks.
 6. Run the full checks: `uv run pytest -m "not live" -q`, `uv run ruff check .`,
    `uv run ruff format --check .`.
 7. Push (`git push --no-follow-tags origin <sha>:refs/heads/<branch>`), wait for all CI checks to
-   pass, and record in the PR body: `conflict-only merge of main <main-sha> as <merge-sha>`.
+   pass, and record in the PR body: `conflict-only merge of main <main-sha> as <merge-sha>`, with
+   the parent checks of AGENTS.md (first parent the approved head, second parent on `main`).
 8. **A conflict-only merge needs no new review round** (owner's rule of 14 Dec 2026; AGENTS.md,
    "Review rounds"). The merge must keep both sides and change nothing else, the full checks must
    pass locally and in CI, and the PR body records it. If resolving needs a real decision (the two
-   sides contradict each other, or a test fails after the merge and needs a code change), that
-   change is a normal change and needs a fresh review round.
+   sides contradict each other), a change outside the conflicting hunks, or a code change because a
+   test fails after the merge, that change is a normal change and needs a fresh review round.
 9. Then mark ready again with the usual before/after checks.
 
 ## Merging several PRs
 
-The agent that merges PRs merges them one at a time, in dependency order, and after each merge
+The agent that merges PRs merges them one at a time, in dependency order, with
+`gh pr merge <n> --merge --match-head-commit <approved-or-accepted-sha>`, and after each merge
 checks the other open PRs (`gh pr view <n> --json mergeable,mergeStateStatus`). It tells the owners
 of PRs that now conflict, or resolves the conflicts itself by the steps above when no running task
 uses that branch's worktree.
