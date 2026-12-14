@@ -26,6 +26,11 @@ def register(commands: argparse._SubParsersAction) -> None:
         "--memory", default="off,signals,patterns", help="memory modes (default off,signals,patterns)"
     )
     plan.add_argument(
+        "--poisoning", default="none",
+        help="none (arms A-C's shapes), governed (arm D) or naive (arm D-naive), comma-separated;"
+        " the poisoning arms run on patterns memory only (default none)",
+    )  # fmt: skip
+    plan.add_argument(
         "--parallel", type=int, default=4, help="parallel calls for the time estimate (default 4)"
     )
     plan.add_argument(
@@ -109,7 +114,11 @@ def _plan(args: argparse.Namespace) -> int:
     if not set(memories) <= {"off", "signals", "patterns"}:
         print("--memory takes off, signals and patterns")
         return 2
-    rows = asyncio.run(plan_runs(seeds, memories, cache=AnswerCache()))
+    poisonings = [p.strip() for p in args.poisoning.split(",") if p.strip()]
+    if not poisonings or not set(poisonings) <= {"none", "governed", "naive"}:
+        print("--poisoning takes none, governed and naive")
+        return 2
+    rows = asyncio.run(plan_runs(seeds, memories, cache=AnswerCache(), poisonings=poisonings))
     total = 0
     for row in rows:
         todo = row["distinct_inputs"] - row["cached"]
@@ -124,7 +133,10 @@ def _plan(args: argparse.Namespace) -> int:
         f" and {args.parallel} at a time, plus any usage-limit pauses"
     )
     if set(seeds) == set(TUNING_SEEDS):
-        print("(a model fit of one memory mode, `rta run --fit --agents model`, runs both tuning seeds)")
+        print(
+            "(a model fit of one memory mode or poisoning arm, `rta run --fit --agents model`, runs both"
+            " tuning seeds)"
+        )
     return 0
 
 
