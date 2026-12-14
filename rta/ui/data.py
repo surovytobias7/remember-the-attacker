@@ -90,7 +90,7 @@ REPLAY_FILES = (
 ENTITY_NAMES = {"device": "device", "payee": "payee", "caller": "caller number", "ip": "hosting IP"}
 # The code a replay depends on: the world generator and its config, the replayer, the detector and
 # FakeMeko. A change to any of these files makes every prepared replay stale.
-REPLAY_SOURCES = ("rta/world", "rta/detect", "rta/memory", "rta/replay.py")
+REPLAY_SOURCES = ("rta/world", "rta/detect", "rta/memory", "rta/playbooks", "rta/replay.py")
 
 
 class DemoDataError(Exception):
@@ -152,7 +152,9 @@ def code_digest() -> str:
     for source in REPLAY_SOURCES:
         path = root / source
         files += (
-            sorted(p for p in path.rglob("*") if p.suffix in (".py", ".toml")) if path.is_dir() else [path]
+            sorted(p for p in path.rglob("*") if p.suffix in (".py", ".toml", ".md"))
+            if path.is_dir()
+            else [path]
         )
     digest = hashlib.sha256()
     for path in sorted(files):
@@ -168,6 +170,7 @@ def run_stamp(seed: int, arm: str) -> dict[str, Any]:
         "arm": arm,
         "agents": AGENTS,
         "cutoff": DEFAULT_CUTOFF,
+        "playbooks": True,  # the demo's replays carry the playbook explanation (rta.ui.runs)
         "generator_version": GENERATOR_VERSION,
         "code": code_digest(),
     }
@@ -891,6 +894,18 @@ class PatternMatchView:
 
 
 @dataclass(frozen=True)
+class PlaybookView:
+    """The fraud-playbook section a case update's trace names (explanation only)."""
+
+    playbook_id: str
+    title: str
+    section: str
+    text: str
+    score: float | None
+    source: str  # "meko" (the update's own context_search) or "local" (ranked in process)
+
+
+@dataclass(frozen=True)
 class WhyView:
     arm: str
     event_id: str
@@ -910,6 +925,25 @@ class WhyView:
     memories_written: tuple[str, ...]
     evidence_ids: tuple[str, ...]
     reasoning: str
+    playbook: PlaybookView | None = None
+
+
+def playbook_view(raw: Mapping[str, Any] | None) -> PlaybookView | None:
+    """A trace's playbook explanation with the section's text, or None (no explanation, or a
+    playbook these files no longer hold)."""
+    if not raw:
+        return None
+    from rta.playbooks import load_playbooks
+
+    book = next((b for b in load_playbooks() if b.playbook_id == raw.get("playbook_id")), None)
+    section = book.section(str(raw.get("section"))) if book is not None else None
+    if book is None or section is None:
+        return None
+    score = raw.get("score")
+    return PlaybookView(
+        book.playbook_id, book.title, section.heading, section.text,
+        float(score) if isinstance(score, int | float) else None, str(raw.get("source", "")),
+    )  # fmt: skip
 
 
 def _verdict(use: Mapping[str, Any]) -> str:
@@ -1036,6 +1070,7 @@ def why(demo: Demo, arm: str, event_id: str) -> WhyView:
         memories_written=tuple(trace["memories_written"]),
         evidence_ids=tuple(d["evidence_ids"]),
         reasoning=trace["reasoning"],
+        playbook=playbook_view(trace.get("playbook")),
     )
 
 

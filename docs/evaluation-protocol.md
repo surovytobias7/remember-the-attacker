@@ -1185,3 +1185,25 @@ direction.
   15 and 16 through behaviour matches or corroboration. At ring link 0.5 C catches about half of
   the broken ring campaigns (13 and 12 of 26). These are development worlds of a variant,
   descriptive only; nothing was set on them.
+- **14 Dec 2026, fraud-playbook knowledge base, explanation only (before any reported world
+  existed).** ([`docs/playbooks.md`](playbooks.md).) Six synthetic playbooks (phishing proxy,
+  SIM swap, credential stuffing, support social engineering, mule cash-out and genuine
+  look-alikes), written in plain words, with no wave-3 playbook in any passage. The gateway gained
+  knowledge-base upload, status and search. The ledger meters an upload in a new bucket, `kb_upload`
+  (the project's own cap of 50 a month), and a status poll as `kb_search`, to be safe. FakeMeko
+  gained a knowledge base, and its `context_search` now fills the `knowledge_base` bucket when the
+  datapack holds documents; without documents the bucket stays empty, as before. With the opt-in
+  `playbooks=True`, a case update's trace line and decision turn name the best-matching playbook
+  section, from the `knowledge_base` bucket of the update's own `context_search` with memory
+  `patterns`, else ranked in process. It is off in every arm, the harness, the pilot, the stress
+  and poisoning runs, because with patterns it adds six uploads and six status polls per run,
+  turn metadata and a trace field, and on live Meko the documents could change what
+  `context_search` returns. Only the demo turns it on. No score, action, guard verdict, write,
+  search or turn depends on it. On tuning seeds 0-1, every memory mode (off, signals, patterns
+  and the poisoning arms D and D-naive), with rules agents, decides every event byte for byte the
+  same with and without it, with the same number of searches, writes and turns
+  (`tests/test_playbooks.py`). The only extra Meko calls are the six uploads and six polls. The
+  traces differ only by the new field. While building it, the counts of the playbook each update
+  named were printed once over all trace lines of those tuning replays. That count included wave
+  3's traffic but no campaign label or wave-3 campaign event, and nothing was set on it. No arm
+  result informed this change.

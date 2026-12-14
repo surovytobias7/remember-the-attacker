@@ -25,6 +25,11 @@ with risk of at least ``INDEPENDENT_RISK``). Without either, a score at or above
 hold, never a block. The guard never changes the score: the protocol makes every score at or
 above the cutoff a hold or block, so the guard only decides which (a high score without the
 guard's evidence is held, never blocked; a hold is temporary and goes to an analyst).
+
+**Playbook explanation** (opt-in, off in every arm): with ``memory.playbooks`` set, each case update's
+trace line and decision turn also name the best-matching fraud-playbook section (``rta.playbooks``),
+from the knowledge-base passages of the update's own pattern search, else ranked in process. It is
+recorded after the score, the action and the guard are set, and nothing reads it back.
 """
 
 from __future__ import annotations
@@ -32,6 +37,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -161,6 +167,7 @@ class Pipeline:
         self.feed_log: list[dict[str, Any]] = []
         self._case_count = 0
         self._agent_calls = 0
+        self._playbook_sources: Counter[str] = Counter()
 
     async def run(self, events: list[Mapping[str, Any]]) -> RunResult:
         bus = Bus()
@@ -189,6 +196,9 @@ class Pipeline:
             "feed_items": self.feed_log,
             "cutoff": self.cutoff,
         }
+        if self.memory.playbooks is not None:  # every arm's statistics stay as they were
+            explained = dict(sorted(self._playbook_sources.items()))
+            stats["playbooks"] = {**self.memory.playbooks.summary(), "explained_updates": explained}
         return RunResult(self.decisions, self.traces, stats)
 
     async def _deliver_feed(self, before: int | None) -> None:
@@ -289,11 +299,13 @@ class Pipeline:
                 "signals": sorted(names), "pattern_ids": [p.pattern_id for p in patterns]}  # fmt: skip
         if case.corroboration:
             turn["corroborated_steps"] = case.corroboration.other_steps
+        playbook = self._playbook(names)
         message_id = await self.memory.log_turn(
             f"{self.run_id}:{event_id}",
             turn,
             {"score": score, "guard_allows_block": guard_ok},
             reasoning,
+            **({"metadata": {"playbook": playbook}} if self.memory.playbooks is not None else {}),
         )  # fmt: skip
         self.traces.append(
             {
@@ -325,6 +337,18 @@ class Pipeline:
                  "matched_steps": case.corroboration.other_steps}
                 if case.corroboration else None
             )  # fmt: skip
+        if self.memory.playbooks is not None:  # every arm's trace stays as it was
+            self.traces[-1]["playbook"] = playbook
+
+    def _playbook(self, names: set[str]) -> dict[str, Any] | None:
+        """The playbook explanation of this update (see the module docstring), or None."""
+        library = self.memory.playbooks
+        if library is None:
+            return None
+        found = library.explain(self.memory.knowledge, behaviour(names))
+        if found is not None:
+            self._playbook_sources[found.source] += 1
+        return found.as_trace() if found is not None else None
 
     def _decide(self, event: Mapping[str, Any], score: int, case: Case | None, evidence: tuple[str, ...],
                 guard_ok: bool, agent_called: bool) -> dict[str, Any]:  # fmt: skip

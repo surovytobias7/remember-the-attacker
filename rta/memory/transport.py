@@ -47,7 +47,9 @@ DATAPACK_TOOLS = frozenset(
         "context_search",
         "conversation_add_message",
         "conversation_create",
+        "knowledgebase_document_status",
         "knowledgebase_search",
+        "knowledgebase_upload_document",
         "memory_add",
         "memory_get_by_id",
         "memory_search",
@@ -241,6 +243,53 @@ def _track_token_usage(data: Mapping[str, Any]) -> dict[str, Any] | None:
     return {}
 
 
+def _knowledgebase_upload_document(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The document's key, as ``key`` (or ``document_key``): a non-empty string. Where present,
+    ``already_uploaded`` (a boolean) and the presigned upload form: ``url`` (a non-empty string)
+    and ``fields`` (an object of strings). The form is a short-lived credential: the gateway
+    refuses to upload through a transport that records (see ``MemoryGateway.upload_document``)."""
+    key = data.get("key") or data.get("document_key")
+    if not _name(key):
+        return None
+    kept: dict[str, Any] = {"key": key}
+    already = data.get("already_uploaded")
+    if already is not None:
+        if not isinstance(already, bool):
+            return None
+        kept["already_uploaded"] = already
+    url, fields = data.get("url"), data.get("fields")
+    if url is not None or fields is not None:
+        if not _name(url) or not isinstance(fields, dict):
+            return None
+        if not all(_unicode(k) and _unicode(v) for k, v in fields.items()):
+            return None
+        kept["url"], kept["fields"] = url, dict(fields)
+    return kept
+
+
+def _knowledgebase_document_status(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The indexing state, as ``state`` (or ``document_status`` or ``status``): a non-empty
+    string, kept in lower case (Meko answered both ``completed`` and ``COMPLETED``)."""
+    state = data.get("state") or data.get("document_status") or data.get("status")
+    return {"state": state.lower()} if _name(state) else None
+
+
+def _knowledgebase_search(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``{"results": [row, ...]}`` (see :func:`_rows`). Meko scores a passage as
+    ``rerank_score`` rather than ``score``; a row without ``score`` takes its ``rerank_score``."""
+    rows = data.get("results")
+    if not isinstance(rows, list):
+        return None
+    scored = [
+        {**row, "score": row["rerank_score"]}
+        if isinstance(row, dict) and "score" not in row and "rerank_score" in row
+        else row
+        for row in rows
+    ]
+    kept = _rows(scored)
+    return None if kept is None else {"results": kept}
+
+
 # The documented form of the answer of each tool the gateway calls, as a function that returns
 # the fields the gateway reads, or None when the answer is not in that form.
 REPLY_FORMS: dict[str, Callable[[Mapping[str, Any]], dict[str, Any] | None]] = {
@@ -248,6 +297,9 @@ REPLY_FORMS: dict[str, Callable[[Mapping[str, Any]], dict[str, Any] | None]] = {
     "context_search": _context_search,
     "conversation_add_message": _conversation_add_message,
     "conversation_create": _conversation_create,
+    "knowledgebase_document_status": _knowledgebase_document_status,
+    "knowledgebase_search": _knowledgebase_search,
+    "knowledgebase_upload_document": _knowledgebase_upload_document,
     "memory_add": _memory_add,
     "memory_search": _memory_search,
     "track_token_usage": _track_token_usage,

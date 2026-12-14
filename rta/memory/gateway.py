@@ -28,6 +28,9 @@ import hashlib
 import json
 import os
 import threading
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +44,7 @@ from rta.memory.errors import (
     QuotaExhausted,
     RateLimited,
     StorageFailed,
+    TransportFailed,
     rejected,
 )
 from rta.memory.ledger import QuotaLedger, Reservation, file_lock, heal_torn_tail
@@ -58,6 +62,9 @@ from rta.memory.transport import (
 
 Pack = Literal["signals", "patterns"]
 RETRY_AFTER_SECONDS = 60.0
+# How much of a knowledge-base file goes into its upload request (as the research spike sent it).
+HEAD_BYTES = 3072
+UPLOAD_TIMEOUT_SECONDS = 60.0
 
 
 @dataclass(frozen=True)
@@ -95,6 +102,17 @@ class Recall:
 class CaseFile:
     sha256: str
     artifact_id: str | None
+
+
+@dataclass(frozen=True)
+class KnowledgeDocument:
+    key: str  # what knowledgebase_document_status takes
+    already_uploaded: bool  # Meko had these bytes already, so nothing was sent to its storage
+
+
+# Sends a file to the presigned upload form Meko answered: (url, fields, filename, data,
+# content type). Raises on failure; the error must not hold the url or the fields.
+Uploader = Callable[[str, Mapping[str, str], str, bytes, str], Awaitable[None]]
 
 
 Claim = Literal["claimed", "done", "pending"]
@@ -535,6 +553,62 @@ class MemoryGateway:
         except _Degraded:
             return
 
+    async def upload_document(
+        self, filename: str, data: bytes, *, content_type: str = "text/markdown"
+    ) -> KnowledgeDocument | None:
+        """Upload one file to the knowledge base of the patterns datapack, where
+        ``context_search`` finds its passages next to the confirmed patterns
+        (``knowledgebase_upload_document``, then the file to the presigned form it answers, as the
+        research spike did). Meko indexes it afterwards: poll :meth:`document_status`. ``None``
+        in degraded mode.
+
+        Never through a transport that records or replays: the presigned form is a short-lived
+        credential that no cassette may hold, and an upload cannot be replayed. A transport with
+        ``upload_file`` (FakeMeko) takes the file itself; any other gets an HTTPS POST."""
+        if getattr(self.transport, "cassette", None) is not None:
+            raise ValueError("a knowledge-base upload is never recorded or replayed; use live mode")
+        args = {
+            "filename": filename,
+            "size": len(data),
+            "content_hash": hashlib.sha256(data).hexdigest(),
+            "content_head_base64": base64.b64encode(data[:HEAD_BYTES]).decode(),
+        }
+        try:
+            reply = await self._call(
+                "knowledgebase_upload_document", "patterns", args, with_conversation=True
+            )
+        except _Degraded:
+            return None
+        already = bool(reply.get("already_uploaded"))
+        if "url" in reply and not already:
+            upload: Uploader = getattr(self.transport, "upload_file", None) or post_form
+            await upload(reply["url"], reply["fields"], filename, data, content_type)
+        return KnowledgeDocument(reply["key"], already)
+
+    async def document_status(self, key: str) -> str | None:
+        """The indexing state of an uploaded document, in lower case (``completed`` once it is
+        searchable; Meko also answers ``failed``, ``abandoned`` and ``oversized``). ``None`` in
+        degraded mode. Metered as a knowledge-base search, to be safe."""
+        try:
+            reply = await self._call(
+                "knowledgebase_document_status", "patterns", {"document_key": key}, with_conversation=True
+            )
+        except _Degraded:
+            return None
+        state: str = reply["state"]
+        return state
+
+    async def search_knowledge(self, query: str, limit: int = 5) -> Recall:
+        """Knowledge-base passages of the patterns datapack (``knowledgebase_search``), best
+        first. Each hit's text starts with Meko's breadcrumb, ``Section: <title> > <heading>``."""
+        try:
+            data = await self._call(
+                "knowledgebase_search", "patterns", {"query": query, "limit": limit}, with_conversation=True
+            )
+        except _Degraded:
+            return Recall(degraded=True)
+        return Recall(tuple(_hit(row, "knowledge_base") for row in data["results"]))
+
     async def aclose(self) -> None:
         await self.transport.aclose()
 
@@ -759,6 +833,58 @@ def _claim_recorder(
         tape.append(WRITE_CLAIM, claim, slot, response=[state, existing])
 
     return record
+
+
+async def post_form(
+    url: str, fields: Mapping[str, str], filename: str, data: bytes, content_type: str
+) -> None:
+    """POST ``data`` to a presigned upload form (multipart, the file last, as S3 requires).
+    Only HTTPS. A failure raises :class:`TransportFailed` with a fixed message that holds at most
+    the HTTP status: the url and the fields are a credential."""
+    if urllib.parse.urlsplit(url).scheme != "https":
+        raise TransportFailed("knowledgebase_upload_document", "the upload form is not HTTPS")
+    body, boundary = multipart(fields, filename, data, content_type)
+    request = urllib.request.Request(  # noqa: S310 - HTTPS checked above
+        url, data=body, method="POST", headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
+    )
+    status = await asyncio.to_thread(_send_form, request)
+    if not 200 <= status < 300:
+        raise TransportFailed("knowledgebase_upload_document", f"the file upload failed (HTTP {status})")
+
+
+def _send_form(request: urllib.request.Request) -> int:
+    """The HTTP status of ``request``; 0 when no answer came. Nothing of the error is kept: it
+    names the url."""
+    try:
+        with urllib.request.urlopen(request, timeout=UPLOAD_TIMEOUT_SECONDS) as answer:  # noqa: S310
+            return int(answer.status)
+    except urllib.error.HTTPError as error:
+        return int(error.code)
+    except (OSError, ValueError):
+        return 0
+
+
+def multipart(fields: Mapping[str, str], filename: str, data: bytes, content_type: str) -> tuple[bytes, str]:
+    """A multipart/form-data body with ``fields`` and then the file (as ``file``), and its
+    boundary: one that occurs nowhere in the parts."""
+    boundary = "rta-" + hashlib.sha256(data).hexdigest()[:32]
+    parts = [*fields.values(), *fields.keys(), filename]
+    while any(boundary in part for part in parts) or boundary.encode() in data:
+        boundary += "x"
+    lines: list[bytes] = []
+    for name, value in fields.items():
+        lines += [f"--{boundary}".encode(), f'Content-Disposition: form-data; name="{name}"'.encode(), b"",
+                  value.encode()]  # fmt: skip
+    lines += [
+        f"--{boundary}".encode(),
+        f'Content-Disposition: form-data; name="file"; filename="{filename}"'.encode(),
+        f"Content-Type: {content_type}".encode(),
+        b"",
+        data,
+        f"--{boundary}--".encode(),
+        b"",
+    ]
+    return b"\r\n".join(lines), boundary
 
 
 def _json(value: Mapping[str, Any]) -> str:
