@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from rta.ui import data as D
+from rta.ui import guide as G
 from rta.ui import meko as M
 
 try:
@@ -129,9 +130,11 @@ def _hits_table(read: M.Read) -> None:
 
 
 def _update(n: int, update: M.UpdateContext, flagged: bool) -> None:
+    accepted = sum(h.accepted for read in update.reads for h in read.hits)
     title = (
         f"Update {n}: {update.event_id} at {D.fmt_ts(D.parse_ts(update.ts))} · score {update.score} · "
-        f"{D.ACTION_NAMES[update.action]}"
+        f"{D.ACTION_NAMES[update.action]} · "
+        f"{G.update_counts(len(update.reads), accepted, len(update.written))}"
     )
     with st.expander(title, expanded=flagged):
         st.markdown("**Memory reads**")
@@ -182,11 +185,19 @@ def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | No
         return
     default = M.first_flag_case(meko, [show.flag.event_id]) if show is not None else None
     index = cases.index(default) if default in cases else 0
+    queue = G.queue_index(demo.runs[arm])
+    recognised = G.recognised_cases(demo.runs[arm])
+    st.caption(
+        "Each case update reads memory (searches in Meko, then verification by code), may write "
+        "memories, and is logged as one conversation turn. Pick a case: its label gives the account, "
+        f"its most severe action and, after {G.RECOGNISED}, the confirmed patterns memory recognised in it."
+    )
     case_id = st.selectbox(
-        "Case",
+        "Case (account · most severe action · recognised patterns)",
         cases,
         index=index,
         key="meko-case",
+        format_func=lambda c: G.case_label(c, queue.get(c), recognised.get(c, ())),
         help="Opens on the showcase campaign's case when there is one (see the first tab).",
     )
     context = M.case_context(meko, case_id)

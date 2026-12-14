@@ -1,0 +1,164 @@
+"""Words that help a first-time viewer read the demo: the intro, the "memory recognised" highlight
+and clearer labels for a case's Meko context.
+
+Pure Python like ``rta.ui.data``: no Streamlit or Plotly import. What the arms saw (pattern ids,
+feed items, matched identifiers, case ids, scores and actions) and the evaluator's view (campaigns,
+crews, rings) are built by separate functions, so a text that the arm could have written never
+names a campaign, crew or ring.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+from rta.ui import data as D
+
+INTRO_TITLE = "What am I looking at?"
+RECOGNISED = "🧠"  # marks memory on recognising a confirmed pattern, everywhere in the app
+HOW_NAMES = {"indicator": "exact indicator", "behaviour": "behaviour"}
+
+
+def intro(demo: D.Demo) -> list[str]:
+    """Five short lines for a judge who opens the demo cold."""
+    return [
+        f"**A replay of a synthetic bank**: development world {demo.seed}, "
+        f"{len(demo.world.accounts)} customers, waves 1 and 2 of three attack waves. A development "
+        "world, not a result: the reported worlds do not exist before the tuning freeze.",
+        f"**The same detector runs twice on the same events**: {D.ARM_NAMES[D.OFF].lower()} "
+        f"({D.ARM_SHAPES[D.OFF]}) and {D.ARM_NAMES[D.ON].lower()} ({D.ARM_SHAPES[D.ON]}). Four "
+        "channel agents (login, device, transaction, support) score each event, and the score sets "
+        "an action: ○ allow, ◆ step-up, ■ hold or ✕ block. Rules agents on FakeMeko: no API key, "
+        "no Meko quota.",
+        "**What memory adds**: in wave 1 the analyst confirms some attacks. Memory on keeps each one "
+        "as a confirmed pattern, and in wave 2 it can recognise a case that reuses a confirmed "
+        f"identifier or follows the confirmed steps. {RECOGNISED} marks every such recognition.",
+        "**Two views, kept apart**: everything marked *evaluator's view* (campaigns, crews, rings, "
+        "victims, outcomes) comes from the labels, read after the run. The agents never saw it.",
+        "**Where to start**: the first tab tells one campaign's story; *Why?* explains any decision; "
+        "*Meko context* shows what each case read from memory, what code accepted and what it wrote.",
+    ]
+
+
+@dataclass(frozen=True)
+class Recognition:
+    """Memory on recognising a confirmed pattern, as the arm saw it."""
+
+    pattern_id: str
+    how: str  # indicator or behaviour
+    feed_id: str | None
+    evidence_ids: tuple[str, ...]
+
+
+def recognitions(view: D.WhyView) -> tuple[Recognition, ...]:
+    """The confirmed patterns that the update behind ``view`` counted, from its trace."""
+    return tuple(Recognition(m.pattern_id, m.how, m.feed_id, m.evidence_ids) for m in view.pattern_matches)
+
+
+def recognition_text(found: Sequence[Recognition]) -> str:
+    """One sentence for a Why panel: which confirmed patterns memory recognised and how. Arm view
+    only: it names pattern ids, feed items and evidence ids, never a campaign, crew or ring."""
+    parts = []
+    for r in found:
+        source = f", learned from analyst feed item {r.feed_id}" if r.feed_id else ""
+        if r.how == "indicator":
+            how = f"an identifier on {', '.join(r.evidence_ids)} belongs to it (exact indicator match)"
+        else:
+            how = "the case follows its ordered steps (behaviour match verified by code)"
+        parts.append(f"**{r.pattern_id}**{source}: {how}")
+    return f"{RECOGNISED} **Memory recognised a confirmed attack pattern.** " + "; ".join(parts) + "."
+
+
+def showcase_highlight(demo: D.Demo, show: D.Showcase) -> str:
+    """The journey tab's highlight, in the arm's view: the case, the pattern, how and when it was
+    recognised and what memory on did. The campaign and the ring are the evaluator's (see
+    :func:`showcase_link`)."""
+    run = demo.runs[D.ON]
+    case_id = run.decision_by_event[show.flag.event_id]["case_id"]
+    account = run.decision_by_event[show.flag.event_id]["account_id"]
+    if show.how != "indicator":
+        how = "the case follows its ordered steps (a behaviour match verified by code)"
+    elif show.matched:
+        how = "it reuses the " + " and ".join(f"{D.ENTITY_NAMES[k]} {v}" for k, v in show.matched)
+        how += " (an exact indicator match)"
+    else:
+        how = "it reuses a confirmed identifier (an exact indicator match)"
+    learned = (
+        f", which memory on learned from analyst feed item {show.feed_id} on {D.fmt_ts(show.learned_at)}"
+        if show.feed_id and show.learned_at
+        else ""
+    )
+    return (
+        f"{RECOGNISED} **Attack pattern remembered.** Memory on recognised {case_id} on {account} as "
+        f"confirmed {show.pattern_id}{learned}: {how}. It counted the pattern at {D.fmt_ts(show.recall.ts)} "
+        f"and gave a {D.ACTION_NAMES[show.flag.action]} at {D.fmt_ts(show.flag.ts)}."
+    )
+
+
+def showcase_link(show: D.Showcase) -> str | None:
+    """Evaluator's view of the same recognition: which confirmed campaign the pattern came from and
+    how the two campaigns' crews and ring relate. A shared ring is not the same attacker."""
+    if show.source is None:
+        return None
+    src, c = show.source, show.campaign
+    ring = (
+        " Memory recognised infrastructure that the ring's crews share."
+        if c.ring_id is not None and c.ring_id == src.ring_id
+        else ""
+    )
+    return (
+        f"Evaluator's view (labels, after the run): {show.pattern_id} came from {src.campaign_id} "
+        f"({src.playbook_name}, wave 1); the recognised case belongs to {c.campaign_id} "
+        f"({c.playbook_name}, wave {c.wave}). {D.crew_relation(c, src)}.{ring}"
+    )
+
+
+def recognised_cases(run: D.Run) -> dict[str, tuple[tuple[str, str], ...]]:
+    """Case id -> the (pattern id, how) pairs its updates counted, in first-counted order."""
+    found: dict[str, dict[tuple[str, str], None]] = {}
+    for t in run.traces:
+        for m in t["guard"]["pattern_matches"]:
+            found.setdefault(t["case_id"], {})[(m["pattern_id"], m["how"])] = None
+    return {case: tuple(pairs) for case, pairs in found.items()}
+
+
+def recognised_label(pairs: Sequence[tuple[str, str]]) -> str:
+    """The queue's cell: ``🧠 pattern-1 (exact indicator)``, or empty when nothing was recognised."""
+    if not pairs:
+        return ""
+    by_pattern: dict[str, list[str]] = {}
+    for pattern_id, how in pairs:
+        by_pattern.setdefault(pattern_id, []).append(HOW_NAMES.get(how, how))
+    return f"{RECOGNISED} " + ", ".join(f"{p} ({', '.join(h)})" for p, h in by_pattern.items())
+
+
+def pattern_sources(demo: D.Demo, pairs: Sequence[tuple[str, str]]) -> str:
+    """Evaluator's view of the queue: the confirmed wave-1 campaign behind each recognised pattern,
+    with its crew and ring."""
+    out = []
+    for pattern_id in dict.fromkeys(p for p, _ in pairs):
+        source = D.source_campaign(demo, pattern_id)
+        if source is None:
+            continue
+        ring = f", ring {source.ring_id}" if source.ring_id else ""
+        out.append(f"{pattern_id} ← {source.campaign_id} (crew {source.crew}{ring})")
+    return "; ".join(out)
+
+
+def case_label(case_id: str, item: D.QueueItem | None, pairs: Sequence[tuple[str, str]]) -> str:
+    """A case in the Meko context picker: id, account, most severe action and any recognition."""
+    if item is None:
+        return case_id
+    label = f"{case_id} · {item.account_id} · {D.ACTION_NAMES[item.status]}"
+    patterns = ", ".join(dict.fromkeys(p for p, _ in pairs))
+    return f"{label} · {RECOGNISED} {patterns}" if patterns else label
+
+
+def update_counts(reads: int, accepted: int, written: int) -> str:
+    """The fold title's summary of one case update's memory traffic."""
+    wrote = f"{written} {'memory' if written == 1 else 'memories'} written"
+    return f"{D.plural(reads, 'memory read')}, {accepted} accepted by code, {wrote}"
+
+
+def queue_index(run: D.Run) -> Mapping[str, D.QueueItem]:
+    return {item.case_id: item for item in D.analyst_queue(run)}
