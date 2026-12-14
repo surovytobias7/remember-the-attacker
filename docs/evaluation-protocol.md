@@ -150,13 +150,13 @@ Two lessons from step 2 shaped the design:
   more times after a transport error, a timeout or a server error, and once more after a rate-limit
   refusal. The rate-limit retry is one per call, not one per server-error retry. A model call has
   no rate-limit retry: not counting the attempts that a usage-limit stop ends (see "Usage-limit
-  pauses"), it is sent at most four times. The gateway today makes only the rate-limit retry
-  (`rta/memory/gateway.py`, once after 60 seconds) and raises every other failure except a quota
-  refusal (the ledger's or Meko's), which puts the gateway into degraded mode instead (rule 6 of
-  [`docs/meko-gateway.md`](meko-gateway.md)), so a Meko call is now sent at most twice. The three retries after a transport error, a timeout or a server
-  error are added to the gateway before the freeze, for the calls that "Memory writes in doubt"
-  allows to be retried, and keep the one rate-limit retry per call. The retry schedule is frozen
-  in the tuning freeze commit. Every attempt is logged, and every attempted Meko call counts
+  pauses"), it is sent at most four times. The Meko gateway makes both kinds of retry
+  (`rta/memory/gateway.py`): the rate-limit retry once per call after 60 seconds, and up to three
+  retries after a transport error, a timeout or a server error, after 10, 60 and 300 seconds, for
+  the calls that "Memory writes in doubt" allows to be retried; a quota refusal (the ledger's or
+  Meko's) is never retried and puts the gateway into degraded mode instead (rule 6 of
+  [`docs/meko-gateway.md`](meko-gateway.md)). The retry schedule is frozen in the tuning freeze
+  commit. Every attempt is logged, and every attempted Meko call counts
   against the world's allocation on live Meko and against the tuning runs' cost.
 - **Memory writes in doubt.** Retries apply only to calls that were not sent, or that Meko refused,
   and to reads. A memory write whose outcome is unknown after it was sent (a timeout or a lost
@@ -1213,3 +1213,19 @@ direction.
   that said the ledger meters neither tool now says so. No arm result
   informed this change: it is bookkeeping the protocol already required, and no arm calls these
   tools or runs under a reservation yet.
+- **13 Dec 2026, Meko gateway: retries, attempt log, writes in doubt and the measurement's tools
+  (before any reported world existed).** ([`docs/meko-gateway.md`](meko-gateway.md), "Retries,
+  the attempt log and writes in doubt".) Items F2-F5, B12, L4 and W5 of
+  [`docs/tuning-freeze.md`](tuning-freeze.md). The gateway now retries a call that failed with a
+  transport error, a timeout or a server error up to three times, after 10, 60 and 300 seconds
+  (the example in "Failed calls and usage limits", proposed for the freeze), for reads, a logged
+  turn under its seed and calls never sent, writes included; no other call whose outcome is
+  unknown is sent again. Every attempt
+  goes to a per-run attempt log. A run can list its writes in doubt (pending memory writes and
+  turns whose retries ran out after an attempt in doubt) and fail on them, and a degraded gateway
+  keeps every refusal with its bucket and time. The gateway gained `datapack_describe`,
+  `memory_get_all` and `datapack_create`, for the time-to-searchable measurement and a fresh
+  datapack pair per run. The sentence of "Failed calls and usage limits" that said the gateway
+  made only the rate-limit retry now describes both. No arm result informed this change: it is
+  what the protocol already required, and no arm runs on live Meko yet; on FakeMeko no call fails,
+  so arm results there are unchanged.
