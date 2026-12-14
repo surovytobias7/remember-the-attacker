@@ -120,27 +120,32 @@ class Settle(_Strict):
     seconds: Annotated[int, Field(ge=1)]
     assumption_held: bool  # the settle-time assumption held in every live tuning run
     longest_time_to_searchable_seconds: Annotated[float, Field(ge=0)] | None
-    last_tuning_wait_seconds: Count | None
+    # In seconds as the tuning log holds it (``rta searchable``'s ``last_wait_seconds``): a wait is
+    # twice a measured time, so it is rarely whole. A whole number is taken too.
+    last_tuning_wait_seconds: Annotated[float, Field(ge=0, allow_inf_nan=False)] | None
 
     @model_validator(mode="after")
     def _at_least(self) -> Settle:
-        if self.assumption_held:
-            longest = self.longest_time_to_searchable_seconds
-            if longest is None:
-                raise ValueError("an assumption that held needs the longest time-to-searchable")
-            if self.seconds < 2 * longest:
-                raise ValueError("the settle time is less than twice the longest time-to-searchable")
-            if self.last_tuning_wait_seconds is None:
-                raise ValueError("an assumption that held needs the last tuning wait")
-            if self.seconds < self.last_tuning_wait_seconds:
-                raise ValueError("the settle time is less than the last tuning wait")
+        longest, last_wait = self.longest_time_to_searchable_seconds, self.last_tuning_wait_seconds
+        if self.assumption_held and longest is None:
+            raise ValueError("an assumption that held needs the longest time-to-searchable")
+        if self.assumption_held and last_wait is None:
+            raise ValueError("an assumption that held needs the last tuning wait")
+        # "Measuring time-to-searchable": the frozen settle time is at least twice the longest time
+        # and at least the last tuning wait, whether the assumption held or not.
+        if longest is not None and self.seconds < 2 * longest:
+            raise ValueError("the settle time is less than twice the longest time-to-searchable")
+        if last_wait is not None and self.seconds < last_wait:
+            raise ValueError("the settle time is less than the last tuning wait")
         return self
 
 
 class Poll(_Strict):
     """The time-to-searchable sample (L5, L6, L8)."""
 
-    S: Annotated[int, Field(ge=1)]
+    # 0 when the poll budget left no room for a poll (docs/time-to-searchable.md, "The poll
+    # budget"): no live tuning run was measured, and the settle-time assumption failed.
+    S: Count
     M: Annotated[int, Field(ge=MIN_M)]
     worst_case_per_bucket: dict[str, Count]
     writes_measured: Count
@@ -288,6 +293,16 @@ class FreezeRecord(_Strict):
                 raise ValueError(f"{name} must name exactly the buckets {', '.join(BUCKETS)}")
         if not set(self.poll.worst_case_per_bucket) <= set(BUCKETS):
             raise ValueError("poll.worst_case_per_bucket names an unknown bucket")
+        if self.poll.S == 0 and (
+            self.poll.writes_measured
+            or self.poll.turns_measured
+            or self.settle.longest_time_to_searchable_seconds is not None
+        ):
+            raise ValueError("with S = 0 no write or turn was measured, and no time-to-searchable")
+        if self.poll.S == 0 and self.settle.assumption_held:
+            raise ValueError(
+                "with S = 0 no live tuning run was measured, so the settle-time assumption failed"
+            )
         if not self.probes:
             raise ValueError("the record names the probe searches")
         if not self.hash_exclusions.left_out:

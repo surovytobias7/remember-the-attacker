@@ -94,7 +94,8 @@ A record is valid only when all of these hold. Errors are reported in two steps:
    - the named month is January 2027 (step 3, the owner's decision of 13 Dec 2026). The end date
      is a UTC time within that month (step 4);
    - a settle-time assumption that held needs the longest time-to-searchable and the last tuning
-     wait. The settle time is then at least twice the first and at least the second (L3, L11);
+     wait. Whenever either is given, held or not, the settle time is at least twice the first and
+     at least the second (L3, L11);
    - every confirmatory list (primary, H2, H3, H4, H5 and H6) is FakeMeko over all of seeds 3-22,
      in seed order (step 5; "A fixed family of five tests"). Arm C's live replication, if any,
      runs live from seed 3 on, in seed order, and its allocations fit in the available budget
@@ -107,6 +108,8 @@ A record is valid only when all of these hold. Errors are reported in two steps:
      flags, so it has none;
    - `model_usage` has exactly one entry for each model-using arm (A, B, C, D and D-naive) on each
      tuning world (step 4);
+   - S is 0 only when no live tuning run could poll: then no write or turn was measured, there is
+     no longest time-to-searchable, and the settle-time assumption failed ("Poll budget");
    - M is at least 10. There is at least one probe and at least one part left out of the hash.
      The Meko retry schedule has three waits.
 3. **The code.** The generator version is `GENERATOR_VERSION`, and the golden digests of seeds 0
@@ -126,7 +129,7 @@ present.
 | `generator` | W2 | `version`, and `golden_digests` with keys `"0"` and `"1"` |
 | `model_pin_sha256` | M1-M4, M6 | Digest of the pin (see above). The pin holds the model id, CLI version, prompts, flags, settings and hashes |
 | `taus` | A4-A9 | List of `{arm, backend, tau, tuning_benign_fp_customers, tuning_benign_cohort}`. `arm` is one of B0, A, B, C, D, D-naive. `backend` is `none`, `fake` or `live` |
-| `settle` | L3, L11, L12 | `seconds`, `assumption_held`, `longest_time_to_searchable_seconds` (or null), `last_tuning_wait_seconds` (or null) |
+| `settle` | L3, L11, L12 | `seconds`, `assumption_held`, `longest_time_to_searchable_seconds` (or null), `last_tuning_wait_seconds` (or null): both in seconds as `rta searchable` shows them (`longest_seconds`, `last_wait_seconds`), fractions kept |
 | `poll` | L5, L6, L8 | `S`, `M`, `worst_case_per_bucket`, `writes_measured`, `turns_measured`, and `portal_meters`: per poll tool, whether the portal meters it |
 | `probes` | L2 | List of `{datapack, tool, query, top_k}` |
 | `costs` | B1 | Per bucket, `{world_0, world_1}`: each tuning world's count (the larger of the ledger's and the portal's increase, with the polls subtracted) |
