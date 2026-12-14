@@ -85,7 +85,12 @@ class FrozenEvalError(ValueError):
 
 
 class _Incomplete(Exception):
-    """A run's outputs are missing or cannot be read: the run did not finish."""
+    """A run's outputs are missing or cannot be read: the run did not finish. ``partial`` holds its
+    summary (with no decisions) when only that could be read, so its identity is still checked."""
+
+    def __init__(self, message: str, partial: _Loaded | None = None) -> None:
+        super().__init__(message)
+        self.partial = partial
 
 
 @dataclass
@@ -162,12 +167,19 @@ def _read(directory: Path, name: str) -> _Loaded:
         raise _Incomplete(f"{name}: no such run directory")
     try:
         summary = json.loads((directory / "summary.json").read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise _Incomplete(f"{name}: its outputs are incomplete ({exc.__class__.__name__}: {exc})") from None
+    if not isinstance(summary, dict):
+        raise _Incomplete(f"{name}: its outputs are incomplete (its summary is not an object)")
+    partial = _Loaded(name, summary, [], "")
+    try:
         raw = (directory / "decisions.jsonl").read_bytes()
         decisions = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
     except (OSError, ValueError) as exc:
-        raise _Incomplete(f"{name}: its outputs are incomplete ({exc.__class__.__name__}: {exc})") from None
-    if not isinstance(summary, dict) or not all(isinstance(d, dict) for d in decisions):
-        raise _Incomplete(f"{name}: its outputs are incomplete (not a summary and decisions)")
+        message = f"{name}: its outputs are incomplete ({exc.__class__.__name__}: {exc})"
+        raise _Incomplete(message, partial) from None
+    if not all(isinstance(d, dict) for d in decisions):
+        raise _Incomplete(f"{name}: its outputs are incomplete (a decision is not an object)", partial)
     return _Loaded(name, summary, decisions, hashlib.sha256(raw).hexdigest())
 
 
@@ -366,14 +378,18 @@ def choose_run(
     first_dir, repeat_dir = runs_dir / run_id, runs_dir / REPEAT_DIR / run_id
     if not first_dir.is_dir():
         raise FrozenEvalError(f"arm {arm.name}, world {seed}: no run record {run_id} under {runs_dir}")
-    try:
-        first = _read(first_dir, run_id)
-        identity = _identity_problems(first, arm, seed, tau)
+
+    def check_identity(run: _Loaded) -> None:
+        identity = _identity_problems(run, arm, seed, tau)
         if identity:
             raise FrozenEvalError(
                 f"arm {arm.name}, world {seed}: run {run_id} is not this arm's run of this world:"
                 f" {'; '.join(identity)}"
             )
+
+    try:
+        first = _read(first_dir, run_id)
+        check_identity(first)
         pinned = _pin_problems(first, pin)
         if _fallbacks(first):
             failure = f"rules-only fallback in {_fallbacks(first)} channel observations"
@@ -382,7 +398,9 @@ def choose_run(
         else:
             failure = None
     except _Incomplete as exc:
-        first, failure = None, str(exc)
+        first, failure = exc.partial, str(exc)
+        if first is not None:  # its summary was read: it must be this arm's run of this world
+            check_identity(first)
     if failure is None and first is not None:
         problems = _problems(first, arm, seed, tau, world)  # its pin was checked above
         if problems:

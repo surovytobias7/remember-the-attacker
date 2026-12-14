@@ -481,6 +481,33 @@ def test_a_failed_run_of_another_world_is_not_taken_for_a_failure(setup):
         run_frozen_eval(runs, arms=("A",))
 
 
+def test_a_wrong_summary_without_decisions_is_not_taken_for_a_crash(setup):
+    """A first run whose decisions are missing still has its summary checked: another run's summary
+    is a wrong file, and its repeat does not make it acceptable."""
+    _, _, runs, _ = setup
+    first = make_model_run(runs, 100)
+    edit(first / "summary.json", lambda s: s.update(seed=101, cutoff=1))
+    (first / "decisions.jsonl").unlink()
+    make_model_run(runs, 100, repeat=True)
+    make_model_run(runs, 101)
+    with pytest.raises(FrozenEvalError, match="is not this arm's run of this world: seed is 101"):
+        run_frozen_eval(runs, arms=("A",))
+
+
+def test_a_run_without_decisions_is_replaced_and_keeps_its_record(setup):
+    _, _, runs, _ = setup
+    first = make_model_run(runs, 100, pauses=[{"reason": "usage_limit", "seconds": 600}])
+    (first / "decisions.jsonl").unlink()
+    make_model_run(runs, 100, repeat=True)
+    make_model_run(runs, 101)
+    report = run_frozen_eval(runs, arms=("A",))
+    [failed] = report["runs"]["failed"]
+    assert "its outputs are incomplete" in failed["failure"]
+    record = next(r for r in report["runs"]["records"] if r["run_id"] == "seed-100-memory-off-model")
+    assert record["pause_seconds"] == 600  # the failed run's summary is kept in its record
+    assert report["runs_used"][0]["run"] == "repeat/seed-100-memory-off-model"
+
+
 def test_a_fallback_without_a_repeat_is_refused(setup):
     _, _, runs, _ = setup
     make_model_run(runs, 100, fallbacks=2, no_fallback=False)
