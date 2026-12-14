@@ -177,7 +177,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | R1 | Result header | Runs and reruns: "the tuning freeze commit, the model id, the CLI version, N_live and every arm's τ are printed with every result table" | All six values | `rta/eval/report.py` prints all six with every table; `rta eval --frozen` (`rta/eval/frozen.py`) fills them from the freeze record: the commit of the `tuning-freeze` tag (refused unless the record at that tag is the record in use), the model id and CLI version of the pin whose digest the record holds, N_live and every arm's τ; outside frozen mode they print "not frozen" | done (code); values once the record (P2) exists |
 | R2 | Descriptive rows | Descriptive results | Step-ups per 100 benign sessions; ring accounts flagged after the first confirmation; cost and latency per 1,000 events | `rta/eval/harness.py`, `rta/eval/runs.py`; defined in [`docs/evaluation-harness.md`](evaluation-harness.md) | done |
 | R3 | Pauses, and tests on worlds without pauses | The settle-time assumption | Pauses per arm, backend and world | The report shows pauses per arm, backend and world (`rta/eval/runs.py`); no test reruns on worlds without pauses | partly |
-| R4 | FakeMeko's agreement with live Meko | Step 6: "retrieval hit@3 and decision agreement on the same worlds" | Both, on the live worlds | none | missing (and hit@3 is undefined, gap G7) |
+| R4 | FakeMeko's agreement with live Meko | Step 6: "retrieval hit@3 and decision agreement on the same worlds" | Both, on the live worlds | `rta agreement` (`rta/eval/agreement.py`, [`docs/agreement.md`](agreement.md)) reads a FakeMeko and a live run of one arm and world and computes both as step 6 defines them (G7), with their counts; it refuses runs that do not match (run id, seed, agents, memory, poisoning, generator version, each backend's τ, decisions digest, policy actions, trace, model pin, a completed `live.json`) and makes no Meko or model call. The live path's summary must still record `run_fields` (cutoff, generator version, decisions digest) before its runs are accepted | done (code); no live run of the replication exists yet |
 | R5 | Failed runs and repeats next to the result | Runs and reruns | Failed run, reason, repeat | Run records (`status`, `failure`, `repeat_of`) and the report's "Runs" section; the harness repeats no run (F8) | partly: no repeats yet |
 | R6 | Evaluation from frozen cutoffs and existing run records | One replay serves every cutoff: "Every run of an arm, in tuning and on the reported worlds, is a single replay"; Operating point: τ "never refitted on reported worlds" | Which run record (run id, its decisions) each arm and world used; the τ read from the freeze record | `rta eval --frozen --runs <dir>` (`rta/eval/frozen.py`) reads every arm's τ from the record and each arm's run of each reported world from `run_world`'s or `run_world_model`'s outputs (`<dir>/<run id>`, its one repeat `<dir>/repeat/<run id>`), with no replay, refit, model or Meko call; it refuses a missing or invalid record and any run that is missing, mismatched (seed, arm, τ, pin, generator version, decisions digest), incomplete or shows a fallback (a first run that failed, by a crash, a fallback or another pin, is replaced by its repeat), and lists the run used per arm and world ([`docs/evaluation-harness.md`](evaluation-harness.md), "Frozen mode"). The reported runs themselves need an entry point (`rta run` takes the tuning seeds only) and new run ids per repeat (F8) | done (code); no reported run exists yet |
 
@@ -451,8 +451,12 @@ The gaps:
   mode, agents and poisoning arm (`seed-<n>-memory-<mode>-<agents>`, plus
   `-poisoning-<governed|naive>` for D and D-naive), so a repeat would get the same id and, through
   the answer cache keyed by the run id, the failed run's answers (W5, F8).
-- **G7, "retrieval hit@3" is undefined** (step 6). **Open.** It is not said what counts as a
-  relevant hit.
+- **G7, "retrieval hit@3" is undefined** (step 6). **Closed in the protocol on 14 Dec 2026**
+  (`docs/protocol-changes/2026-12-14-build-fake-live-agreement.md`): a live case update's relevant
+  patterns are those verification accepted on live Meko, and it is a hit when all of them are in
+  FakeMeko's top 3 for the same event; a live update without a FakeMeko update is a miss. Decision
+  agreement is the share of world events with the same action, each run at its backend's τ.
+  `rta agreement` computes both (R4).
 - **G8, portal readings have no defined form** (steps 1, 3 and 7). **Open.** Meko answers every
   usage endpoint with 404, so each reading is the owner's, from the portal. It is also unknown
   whether the portal's "memory searches" (5,000 a month) counts `context_search`, which the ledger
