@@ -659,3 +659,39 @@ def test_a_corrupt_ledger_refuses_the_run_before_anything_is_spent(tmp_path, cap
 
 def log_lines_at(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+
+
+def test_the_reconciliation_is_on_disk_before_anything_is_spent(tmp_path):
+    run(tmp_path, opts=options(tmp_path, portal={b: 0 for b in COSTS}))
+    start = log_lines(tmp_path)[0]
+    assert start["event"] == "start"
+    assert set(start["reconciliation"]) >= set(COSTS)
+    assert start["reconciliation"]["turns"]["portal"] == 0
+    assert start["allocation"]["turns"] == 375
+
+
+def test_an_unreadable_write_index_leaves_a_failed_run_unfinished(tmp_path, monkeypatch):
+    from rta.memory.errors import StorageFailed
+    from rta.memory.factory import WRITE_INDEX
+
+    _fail_first(monkeypatch, "datapack_describe", reply=lambda args: {"datapack_id": args["datapack_id"],
+                                                                      "memory_count": 3})  # fmt: skip
+
+    def unreadable(gateways):
+        raise StorageFailed("the write index cannot be read")
+
+    monkeypatch.setattr(live, "in_doubt_of", unreadable)
+    with pytest.raises(LiveRunFailed, match="left unfinished") as caught:
+        run(tmp_path)
+    assert not caught.value.repeatable
+    log = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl")
+    assert [r.status for r in log.runs()] == [None]  # no end line: its pending writes are unknown
+    index = tmp_path / "dry" / WRITE_INDEX
+    kept = index.read_bytes() if index.exists() else b""
+    index.write_text("not json\n", encoding="utf-8")
+    with pytest.raises(LiveRunRefused, match="write index cannot be read"), log.running():
+        pass
+    index.write_bytes(kept)  # repaired: the next live run logs the run's end first
+    with log.running():
+        pass
+    assert log.runs()[0].status == "failed"

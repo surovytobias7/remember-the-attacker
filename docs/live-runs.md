@@ -56,10 +56,12 @@ rta run --seed 100 --memory patterns --live-confirm \
    repeat, or a declared rerun, or refuses it.
 3. **Reconciliation** (B11). For each bucket the ledger's count this month and the owner's portal
    reading are logged, and the ledger takes the larger (every reading is checked first: a reading
-   for a bucket that is not metered, or that is not a whole number, writes nothing): if the portal is ahead, one ledger record
-   (`adjust`) adds the difference, and every ledger on the file counts it from then on
-   (`QuotaLedger.reconcile`). It belongs to no run and no pool. A repeat in the same command uses
-   the reconciliation made before its world.
+   for a bucket that is not metered, or that is not a whole number, writes nothing; a ledger that
+   cannot be read refuses the run): if the portal is ahead, one ledger record (`adjust`) adds the
+   difference, and every ledger on the file counts it from then on (`QuotaLedger.reconcile`). It
+   belongs to no run and no pool. Both counts go into the run's `start` line in the live-run log,
+   on disk before anything is made or spent. A repeat in the same command uses the
+   reconciliation made before its world.
 4. **The month's balance**, after the reconciliation: in every bucket the cap, less what the ledger
    counted, less other pools' unspent reservations, must hold the run's full allocation, and no
    bucket may be one that Meko reported used up this month; otherwise the run is not started. A
@@ -108,7 +110,10 @@ degradations, failure and repeat) and `meko-attempts.jsonl` under `<out>/<run id
 
 `meko-live-runs.jsonl`, next to the quota ledger (in a dry run, next to the dry run's own ledger
 under `<out>/live-dry-run/`), holds a `start`, a `datapacks` and an `end` line per run, appended
-under a file lock and synced to disk. Every datapack it names served one run and is retired: a run
+under a file lock and synced to disk (the `start` line also holds the run's pool, allocation and
+reconciliation). If the write index cannot be read when a run fails, its pending writes are
+unknown: its `end` line is not written, and no live run starts until the index is repaired (the
+next one then logs it with its pending writes). Every datapack it names served one run and is retired: a run
 refuses a new datapack that the log already holds, and refuses to use the configured development
 datapacks for set-up once a run used them. The log fails closed: a line that cannot be read, a
 second `start` or `end` of one run, or a line for a run that never started refuses every live run

@@ -120,7 +120,7 @@ class LiveLog:
             finally:
                 _unlock(handle)
 
-    def _end_dead_runs(self) -> None:
+    def _end_dead_runs(self, only: str | None = None) -> None:
         """With the run lock just taken, no other process is running a world: every run with no
         end belongs to a process that died, and ends here, failed (it may be repeated). Called
         under the log's lock.
@@ -128,7 +128,7 @@ class LiveLog:
         F4: the writes its process claimed and never saw answered are still pending in the write
         index beside the ledger (its datapacks served it alone); they are logged with its end, and
         the datapacks they touched as retired by them."""
-        dead = [run for run in self._runs() if run.status is None]
+        dead = [run for run in self._runs() if run.status is None and only in (None, run.run_id)]
         if not dead:
             return
         try:
@@ -255,13 +255,10 @@ class LiveLog:
                 raise LiveRunRefused(
                     f"another process changed what a new run of world {world} is; start again"
                 )
-            for run in runs:
-                if run.status is None and run.run_id == slot.repeat_of:
-                    # A run whose process died: it ends here, failed, before its repeat starts.
-                    self._append({
-                        "event": "end", "run": run.run_id, "status": "failed",
-                        "reason": "crash: the run started and never ended", "repeatable": True,
-                    })  # fmt: skip
+            if any(run.status is None and run.run_id == slot.repeat_of for run in runs):
+                # A run whose process died (when no run lock was taken): it ends here, failed,
+                # with its pending writes, before its repeat starts.
+                self._end_dead_runs(only=slot.repeat_of)
             self._append({
                 "event": "start", "run": run_id, "world": world, "repeat_of": slot.repeat_of,
                 "rerun": slot.rerun, **dict(extra or {}),

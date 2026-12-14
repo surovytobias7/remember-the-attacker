@@ -68,7 +68,7 @@ from rta.memory import (
     fail_if_in_doubt,
     open_gateway,
 )
-from rta.memory.errors import LedgerCorrupt
+from rta.memory.errors import LedgerCorrupt, StorageFailed
 from rta.memory.factory import FAKE_DATAPACKS, WRITE_INDEX, datapacks_from
 from rta.memory.gateway import in_doubt_of, retired_datapacks
 from rta.memory.ledger import MONTHLY_CAPS, allocation_for
@@ -460,8 +460,12 @@ async def _one_run(
     prefix = f"rta-{run_id}"
     log = backend.log()
     backend.attempts = AttemptLog()
-    log.start(run_id, world, slot, extra={"seed": seed, "datapack_prefix": prefix,
-                                          "dry_run": backend.dry_dir is not None})  # fmt: skip
+    # B11: the reconciliation (both counts per bucket) is in the start line, on disk before
+    # anything is made or spent, so a process that dies later cannot lose it.
+    log.start(run_id, world, slot, extra={
+        "seed": seed, "datapack_prefix": prefix, "dry_run": backend.dry_dir is not None,
+        "pool": pool, "allocation": dict(allocation), "reconciliation": dict(reconciliation),
+    })  # fmt: skip
     directory = out / run_id
     record: dict[str, Any] = {
         "run_id": run_id, "seed": seed, "memory": memory, "agents": agents,
@@ -592,11 +596,21 @@ def _failed(
 ) -> dict[str, Any]:
     """Log a failed run (F4: with its pending writes) and keep its record; its datapacks stay
     retired, those its writes in doubt touched named as such."""
-    if not pending:  # a failure of any kind may have left writes in doubt (F4): they are logged too
-        pending = [asdict(doubt) for doubt in in_doubt_of(gateways.values())]
+    try:
+        if not pending:  # a failure of any kind may have left writes in doubt (F4): logged too
+            pending = [asdict(doubt) for doubt in in_doubt_of(gateways.values())]
+        doubt = retired_datapacks(gateways.values())
+    except StorageFailed:
+        # The write index cannot be read, so the run's pending writes are unknown (F4). Its end is
+        # not written: the run stays unfinished, and the next live run logs it with its pending
+        # writes once the index is repaired (it refuses to start until then).
+        raise LiveRunFailed(
+            f"{reason}; the write index cannot be read, so the run's pending writes are unknown: the"
+            " run is left unfinished, and no live run starts until the write index is repaired",
+            repeatable=False,
+        ) from None
     if pending and "in doubt" not in reason:
         reason, repeatable = f"{reason}, with a memory write in doubt", True
-    doubt = retired_datapacks(gateways.values())
     record.update(status="failed", reason=reason, repeatable=repeatable, writes_in_doubt=pending,
                   retired_by_doubt=sorted(doubt), degradations=_degradations(gateways))  # fmt: skip
     try:

@@ -13,12 +13,14 @@ live-run log next to the quota ledger, probed with fixed searches (no hit allowe
 memory counts (zero required; gap G4), and never used again (F9). The run's allocation,
 ⌈1.25 × cost⌉ per bucket, is its per-run caps; a reported world's run would use the study's pool,
 which `rta live reserve` reserves (B3, B6). Before each world the ledger's and the owner's portal
-counts are logged and the ledger takes the larger (B11). A write in doubt, a failed probe, a
+counts are logged, in the run's start line before anything is spent, and the ledger takes the
+larger (B11). A write in doubt, a failed probe, a
 refusal by Meko's account cap before the run's allocation is used, a Meko call whose retries ran
 out, a model failure and a crash fail the run, with the pending keys logged (F4); such a failure is
 repeated once, at once, with a new run id, new datapacks and no cached answers; a run that was
-interrupted or never ended counts as failed, so its world's next start is its repeat, and only one
-live world runs at a time (F8). A further run of a world needs a declared rerun after a change. Live runs call the model one call at a time, with no prefetch, and
+interrupted or never ended counts as failed (the next live run logs its end, with its pending
+keys), and is repeated by its world's next start only if no other live run started in between;
+only one live world runs at a time (F8). A further run of a world needs a declared rerun after a change. Live runs call the model one call at a time, with no prefetch, and
 refuse the shared answer cache (G11).
 
 Not yet: the time-to-searchable measurement, the tuning waits and the settle waits (L3, L4, L7,
