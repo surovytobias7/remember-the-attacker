@@ -12,8 +12,9 @@ protocol's; three choices it leaves open are made as follows, each the conservat
   is of the run that failed, and only arm C runs live.
 - **Reconciliation has no tolerance** (step 7): any difference between the ledger and the portal
   is shown and the ledger takes the larger, as the protocol says. The tool refuses a world when,
-  after that, a bucket's balance under the cap is below one allocation, or when the world would
-  start outside the named month or after the end date; it warns when the balance holds fewer
+  after that, a bucket's balance under the cap is below one allocation, when the ledger records
+  that Meko reported a run bucket used up, or when the world would start outside the named month
+  or after the end date; it warns when the balance holds fewer
   allocations than the study may still need.
 
 No arm, detector, memory, scoring or protocol rule changed, and no arm result informed this: the

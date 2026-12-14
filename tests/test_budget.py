@@ -196,6 +196,10 @@ def _broken(change) -> dict[str, Any]:
         (lambda d: d.update(end_date="2027-01-10T23:59:00+01:00"), "end_date is a UTC time"),
         (lambda d: d.update(model_usage={"0": {}, "1": {}}), "needs exactly arms A and C"),
         (lambda d: d.pop("settle"), "settle"),
+        (lambda d: d.update(caps={"memory_search": 10_000}), "caps above the ledger's MONTHLY_CAPS"),
+        (lambda d: d["time"]["0"].update(arm_c_model_seconds=0), "greater than 0"),
+        (lambda d: d["time"]["1"].update(arm_a_model_seconds=0), "greater than 0"),
+        (lambda d: d["time"]["1"].update(arm_c_pause_seconds=float("inf")), "finite number"),
     ],
 )
 def test_impossible_readings_are_refused(change, message: str) -> None:
@@ -407,3 +411,57 @@ def test_constants_come_from_the_code() -> None:
     assert budget.RUN_BUCKETS is live.RUN_BUCKETS
     assert budget.STUDY_POOL == live.STUDY_POOL
     assert budget.REPORTED_SEEDS is REPORTED_SEEDS
+
+
+def test_a_lower_cap_is_taken() -> None:
+    data = readings(caps={"memory_search": 1500})
+    record = plan(parse_readings(data))["freeze_record"]
+    assert record["budget"]["memory_search"]["cap"] == 1500
+
+
+def test_every_date_problem_is_named() -> None:
+    data = readings(start="2026-12-31T00:00:00Z", end_date="2027-02-01T00:00:00Z")
+    with pytest.raises(BudgetRefused, match=r"start must lie.*; the end date must lie"):
+        parse_readings(data)
+
+
+def test_a_world_estimate_that_rounds_to_zero_is_refused() -> None:
+    data = readings()
+    for seed in ("0", "1"):
+        data["time"][seed].update(arm_c_model_seconds=1, arm_a_model_seconds=1)
+    with pytest.raises(BudgetRefused, match="rounds to 0 hours"):
+        plan(parse_readings(data))
+
+
+def test_reconcile_refuses_a_bucket_meko_reported_used_up(tmp_path: Path, capsys) -> None:
+    plan_file = _planned(tmp_path)
+    ledger_path = tmp_path / "ledger.jsonl"
+    ledger = QuotaLedger(ledger_path, clock=lambda: JAN)
+    ledger.reserve("context_search")
+    ledger.mark_exhausted("context_search")
+    zero = dict.fromkeys(ALLOC, 0)
+    argv = [
+        "budget",
+        "reconcile",
+        "--budget",
+        str(plan_file),
+        "--ledger",
+        str(ledger_path),
+        "--at",
+        "2027-01-03T09:00:00Z",
+        *_pairs("--portal", {**zero, "context_search": 1}),
+    ]
+    capsys.readouterr()
+    assert main(argv) == 1
+    assert "context_search: Meko has reported this bucket used up this month" in capsys.readouterr().out
+    result = reconcile(
+        ledger=zero, portal=zero, alloc=ALLOC, caps=CAPS, end_date=END, at=JAN, exhausted=frozenset({"turns"})
+    )
+    assert result["refusals"] == ["turns: Meko has reported this bucket used up this month"]
+
+
+def test_an_unwritable_out_is_refused(tmp_path: Path, capsys) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_text("", encoding="utf-8")
+    assert main(["budget", "plan", str(EXAMPLE), "--out", str(blocker / "budget.json")]) == 2
+    assert "cannot write --out" in capsys.readouterr().err

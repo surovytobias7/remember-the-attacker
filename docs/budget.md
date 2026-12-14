@@ -22,17 +22,20 @@ every field with comments. In short:
 |---|---|---|
 | `start`, `end_date` | When the first live run of a reported world can start, and the end date (UTC, both in the named month, January 2027) | Steps 3, 4 and 8 |
 | `settle` | The frozen settle time in seconds, and whether the settle-time assumption held in tuning | Steps 4 and 6 |
-| `caps` | Optional: a bucket's budgeted cap when Meko granted more (default: the ledger's `MONTHLY_CAPS`) | Steps 3 and 5 |
+| `caps` | Optional: a lower cap for a bucket (default: the ledger's `MONTHLY_CAPS`). A cap above `MONTHLY_CAPS` is refused: the ledger, `rta live reserve` and `rta run` enforce those, so a larger allowance from Meko (step 5) needs `MONTHLY_CAPS` in `rta/memory/ledger.py` raised first, in a change of its own before the freeze | Steps 3 and 5 |
 | `used_at_freeze` | Per bucket, the calls already used in the named month at the freeze, by the ledger and by the portal | Step 3 |
 | `tuning."0"`, `tuning."1"` | Per tuning world and bucket: the ledger's and the portal's increase over the isolated live run of arm C, and the polls to take out (`polls_ledger`: every poll, with its retries, in the bucket the ledger counted it in; `polls_portal`: only those of tools the isolated test showed the portal meters) | Step 1 and "Poll budget" |
-| `time."0"`, `time."1"` | Per tuning world: arm C's model time (one call at a time), pauses, Meko call time and number of settle waits; arm A's model time and pauses (seconds) | Step 4 |
+| `time."0"`, `time."1"` | Per tuning world: arm C's model time (one call at a time, above 0), pauses, Meko call time and number of settle waits; arm A's model time (above 0) and pauses (seconds, finite) | Step 4 |
 | `model_usage` | Optional, per tuning world, arms A and C: calls, input and output tokens, usage-limit pauses | Step 4 |
 
 Every bucket of `rta.freeze.BUCKETS` must be given (0 where nothing was used), and exactly the
 tuning worlds of `rta.world.TUNING_SEEDS`. The readings are validated strictly: a missing or
-unknown field, a fraction, a boolean or a negative count, polls larger than the increase they come
-out of, a time without a UTC offset, a start outside the named month or after the end date, and an
-end date after the named month are refused with exit code 2, naming every problem.
+unknown field, a fraction, a boolean or a negative count, a model time of 0 or a time that is not
+finite, a cap above `MONTHLY_CAPS`, polls larger than the increase they come out of, a time without
+a UTC offset, a start outside the named month or after the end date, and an end date outside the
+named month are refused with exit code 2. The message names every problem the readings' shape
+shows; the dates are checked once the shape is right. So is a plan whose wall-clock estimate per
+world would round to 0 hours, which the freeze record cannot take.
 
 What it computes, per bucket where the protocol says so:
 
@@ -79,20 +82,23 @@ Step 7: "Before each live world, the ledger's and the portal's counts are reconc
 takes the larger) and both are logged." For each of the live run's buckets (`turns`,
 `memory_search`, `context_search`, `memory_add`) it shows the ledger's count this month, the
 portal's reading, their difference and the larger. The ledger's counts come from the ledger file
-(`--ledger`, read only) or are typed (`--ledger-count BUCKET=N`).
+(`--ledger`) or are typed (`--ledger-count BUCKET=N`). Reading the ledger writes no record: like
+`rta usage`, it only takes the ledger's lock (creating its `.lock` file) and, as every ledger
+read does, trims a torn last line that a crash left unfinished.
 
 - **Tolerance.** The protocol allows none: any difference is shown, and the ledger takes the
   larger. `rta run --portal` records it (`QuotaLedger.reconcile`); this command writes nothing.
 - **Refused** (exit code 1, "Do not start the world") when, after taking the larger, a bucket's
   balance under the cap is below one allocation (step 2; [`docs/live-runs.md`](live-runs.md), "The
-  month's balance"), or when the start (`--at`, default now) is outside the named month or after
-  the end date (step 6).
+  month's balance"), when the ledger file records that Meko reported a run bucket used up this
+  month (as `rta run` refuses; typed `--ledger-count` cannot show this, so prefer `--ledger`), or
+  when the start (`--at`, default now) is outside the named month or after the end date (step 6).
 - **Warning** when a balance holds fewer allocations than the study may still need (this world,
   the replication's later worlds and the unused repeats): traffic outside the gateway has eaten
   into the reservation, and a later world may be refused.
 - Otherwise it prints the `--cost` and `--portal` options to pass to `rta run` for the world.
-- Bad input (a missing or unknown bucket, a time without a UTC offset, a file that is not a plan)
-  exits with code 2.
+- Bad input (a missing or unknown bucket, a time without a UTC offset, a file that is not a plan,
+  an `--out` that cannot be written) exits with code 2.
 
 ## Worked example: FakeMeko's predicted costs
 

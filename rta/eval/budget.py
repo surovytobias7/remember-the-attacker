@@ -45,7 +45,8 @@ from rta.world import REPORTED_SEEDS, TUNING_SEEDS
 FALLBACK_SETTLE_SECONDS = 20 * 60
 
 Count = Annotated[int, Field(ge=0)]
-Seconds = Annotated[float, Field(ge=0)]
+Seconds = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+PositiveSeconds = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 
 
 class BudgetRefused(ValueError):
@@ -97,11 +98,11 @@ class WorldTime(_Strict):
     with the model called one call at a time, its usage-limit pauses and its Meko call time; the
     number of settle waits (one per case update); and arm A's model time and pauses."""
 
-    arm_c_model_seconds: Seconds
+    arm_c_model_seconds: PositiveSeconds  # a live world always calls the model
     arm_c_pause_seconds: Seconds = 0
     arm_c_meko_seconds: Seconds = 0
     settle_waits: Count
-    arm_a_model_seconds: Seconds
+    arm_a_model_seconds: PositiveSeconds
     arm_a_pause_seconds: Seconds = 0
 
     def arm_c(self, settle_seconds: float) -> float:
@@ -138,7 +139,9 @@ class Readings(_Strict):
     start: datetime  # when the first live run of a reported world can start
     end_date: datetime
     settle: Settle
-    caps: dict[str, Count] = Field(default_factory=dict)  # default: the ledger's monthly caps
+    # Default: the ledger's monthly caps. Only lower caps are taken: the ledger, `rta live reserve`
+    # and `rta run` enforce MONTHLY_CAPS, so a plan on a higher cap could not be carried out.
+    caps: dict[str, Count] = Field(default_factory=dict)
     used_at_freeze: dict[str, UsedReading]
     tuning: dict[str, dict[str, TuningReading]]
     time: dict[str, WorldTime]
@@ -190,18 +193,26 @@ def _check(readings: Readings) -> None:
     unknown = sorted(set(readings.caps) - set(BUCKETS))
     if unknown:
         problems.append(f"caps names buckets that no arm's cost has: {', '.join(unknown)}")
+    higher = sorted(b for b, cap in readings.caps.items() if b in MONTHLY_CAPS and cap > MONTHLY_CAPS[b])
+    if higher:
+        problems.append(
+            f"caps above the ledger's MONTHLY_CAPS ({', '.join(higher)}): the ledger and rta run "
+            "enforce those, so raise MONTHLY_CAPS in rta/memory/ledger.py first (a change of its own, "
+            "before the freeze)"
+        )
     for name, moment in (("start", readings.start), ("end_date", readings.end_date)):
         if moment.tzinfo is None or moment.utcoffset() != timedelta(0):
             problems.append(f"{name} is a UTC time (with a Z or +00:00 offset)")
+    if not problems:
+        first, last = month_bounds(NAMED_MONTH)
+        # Step 3 (lines 466-470): all live runs of reported worlds run in the named month, January
+        # 2027. Step 4 (lines 496-498): the end date is "no later than the end of the named month".
+        if not first <= readings.start < readings.end_date:
+            problems.append(f"start must lie in the named month {NAMED_MONTH} and before the end date")
+        if not first < readings.end_date <= last:
+            problems.append(f"the end date must lie in the named month {NAMED_MONTH}")
     if problems:
         raise BudgetRefused("the readings are not valid: " + "; ".join(problems))
-    first, last = month_bounds(NAMED_MONTH)
-    # Step 3 (lines 466-470): all live runs of reported worlds run in the named month, January 2027.
-    # Step 4 (lines 496-498): the end date is "no later than the end of the named month".
-    if not first <= readings.start < readings.end_date:
-        raise BudgetRefused(f"start must lie in the named month {NAMED_MONTH} and before the end date")
-    if readings.end_date > last:
-        raise BudgetRefused(f"the end date must lie in the named month {NAMED_MONTH}")
 
 
 def month_bounds(month: str) -> tuple[datetime, datetime]:
@@ -390,6 +401,9 @@ def _check_record_shape(record: Mapping[str, Any]) -> None:
         Budget.model_validate(fields)
     if record["live_replication"] is not None:
         WorldList.model_validate(record["live_replication"])
+    hours = record["live_world_hours"]
+    if hours is not None and not hours > 0:  # FreezeRecord.live_world_hours is above 0
+        raise BudgetRefused("a live world's wall-clock estimate rounds to 0 hours; check the time readings")
 
 
 def reconcile(
@@ -401,6 +415,7 @@ def reconcile(
     end_date: datetime,
     at: datetime,
     still_needed: int = 1,
+    exhausted: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """B11, step 7 (lines 550-556): "Before each live world, the ledger's and the portal's counts
     are reconciled (the ledger takes the larger) and both are logged."
@@ -412,7 +427,9 @@ def reconcile(
     "The replication does not run past the end date"). ``still_needed`` counts the allocations the
     study may still draw on (this world, the replication's later worlds and unused repeats); a
     balance below them is reported as a warning: traffic outside the gateway has eaten into the
-    reservation, so a later world may be refused."""
+    reservation, so a later world may be refused. ``exhausted`` names the buckets that Meko has
+    reported used up this month (the ledger's ``exhausted`` records): ``rta run`` refuses a world
+    in them (``docs/live-runs.md``, "The month's balance"), and so does this check."""
     problems = [
         f"{name} has no reading for {b}"
         for name, counts in (("ledger", ledger), ("portal", portal))
@@ -445,7 +462,9 @@ def reconcile(
             "balance": balance,
             "allocation": alloc[b],
         }
-        if balance < alloc[b]:
+        if b in exhausted:
+            refusals.append(f"{b}: Meko has reported this bucket used up this month")
+        elif balance < alloc[b]:
             refusals.append(
                 f"{b}: the balance {balance} after reconciling is below the allocation {alloc[b]}"
             )

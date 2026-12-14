@@ -15,9 +15,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from rta.detect.live import BUCKET_TOOLS
 from rta.eval.budget import RUN_BUCKETS, BudgetRefused, parse_readings, plan, reconcile
 from rta.freeze import BUCKETS, REPEAT_ALLOCATIONS
-from rta.memory.errors import LedgerCorrupt
+from rta.memory.errors import BudgetExceeded, LedgerCorrupt
 from rta.memory.ledger import QuotaLedger
 
 
@@ -38,7 +39,11 @@ def register(commands: argparse._SubParsersAction) -> None:
     r.add_argument("--budget", type=Path, required=True, help="the result of `rta budget plan`")
     r.add_argument("--portal", action="append", default=[], metavar="BUCKET=N", help="the portal's count")
     source = r.add_mutually_exclusive_group(required=True)
-    source.add_argument("--ledger", type=Path, help="the quota ledger file to read this month's counts from")
+    source.add_argument(
+        "--ledger",
+        type=Path,
+        help="the quota ledger file to read this month's counts from (writes no record)",
+    )
     source.add_argument("--ledger-count", action="append", metavar="BUCKET=N", help="the ledger's count")
     r.add_argument("--worlds-done", type=int, default=0, help="replication worlds already run (default 0)")
     r.add_argument("--repeats-used", type=int, default=0, help="repeat allocations already spent (default 0)")
@@ -68,7 +73,11 @@ def _plan(args: argparse.Namespace) -> int:
     except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:  # BudgetRefused is a ValueError
         print(f"rta budget: {exc}", file=sys.stderr)
         return 2
-    _write(args.out, result)
+    try:
+        _write(args.out, result)
+    except OSError as exc:
+        print(f"rta budget: cannot write --out: {exc.strerror or exc}", file=sys.stderr)
+        return 2
     _print_plan(result)
     commands = result["commands"]
     if commands["reserve"]:
@@ -131,6 +140,18 @@ def _moment(text: str | None) -> datetime:
     return moment
 
 
+def _meko_exhausted(ledger: QuotaLedger, bucket: str) -> bool:
+    """Whether Meko has reported ``bucket`` used up this month, as the ledger recorded it (the same
+    check ``rta run`` makes before a world). The ledger's other refusals are left to the balance."""
+    try:
+        ledger.check(BUCKET_TOOLS[bucket])
+    except LedgerCorrupt:
+        raise
+    except BudgetExceeded as exc:
+        return exc.scope == "meko"
+    return False
+
+
 def _reconcile(args: argparse.Namespace) -> int:
     try:
         saved = _load(args.budget)
@@ -151,8 +172,10 @@ def _reconcile(args: argparse.Namespace) -> int:
                 raise BudgetRefused("--ledger names no file; give the quota ledger's path")
             ledger_file = QuotaLedger(args.ledger, clock=lambda: at)
             ledger = {b: ledger_file.used(b) for b in RUN_BUCKETS}
+            exhausted = frozenset(b for b in RUN_BUCKETS if _meko_exhausted(ledger_file, b))
         else:
             ledger = _counts(args.ledger_count, "--ledger-count")
+            exhausted = frozenset()
         if not 0 <= args.worlds_done < worlds or not 0 <= args.repeats_used <= REPEAT_ALLOCATIONS:
             raise BudgetRefused(
                 f"--worlds-done is 0 to {worlds - 1} and --repeats-used 0 to {REPEAT_ALLOCATIONS}"
@@ -166,6 +189,7 @@ def _reconcile(args: argparse.Namespace) -> int:
             end_date=end_date,
             at=at,
             still_needed=needed,
+            exhausted=exhausted,
         )
     except LedgerCorrupt:
         print("rta budget: the ledger cannot be read; repair it before any live world", file=sys.stderr)
@@ -177,7 +201,11 @@ def _reconcile(args: argparse.Namespace) -> int:
         print(f"rta budget: {exc}", file=sys.stderr)
         return 2
     if args.out is not None:
-        _write(args.out, result)
+        try:
+            _write(args.out, result)
+        except OSError as exc:
+            print(f"rta budget: cannot write --out: {exc.strerror or exc}", file=sys.stderr)
+            return 2
     print(
         f"{'Bucket':<16}{'Ledger':>8}{'Portal':>8}{'Diff':>7}{'Taken':>8}{'Cap':>8}{'Balance':>9}{'Alloc':>7}"
     )
