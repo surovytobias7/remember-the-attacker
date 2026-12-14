@@ -30,8 +30,11 @@ reported runs, say) may hold a reservation per bucket for one month (:meth:`Quot
 step 3): calls of a ledger with another pool, or none, are refused once they would leave less than
 the unspent part of that reservation under the cap, so other traffic can never spend it.
 
-The ledger sees only the gateway's own calls. The Meko portal and the research spikes use the same
-allowance without passing through it, which is why the monthly caps sit below the allowance.
+The ledger records the gateway's own calls. The Meko portal and the research spikes use the same
+allowance without passing through it, which is why the monthly caps sit below the allowance. Before
+a live world the owner's portal reading is reconciled (:meth:`QuotaLedger.reconcile`): when it is
+higher, one ``adjust`` record adds the difference, so from then on the month's count also holds
+calls made outside the gateway.
 """
 
 from __future__ import annotations
