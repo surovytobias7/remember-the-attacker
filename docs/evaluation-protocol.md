@@ -1185,3 +1185,11 @@ direction.
   15 and 16 through behaviour matches or corroboration. At ring link 0.5 C catches about half of
   the broken ring campaigns (13 and 12 of 26). These are development worlds of a variant,
   descriptive only; nothing was set on them.
+- **14 Dec 2026, trace walkthroughs (before any reported world existed).**
+  ([`docs/walkthroughs.md`](walkthroughs.md).) `rta walkthrough` renders Challenge 3's trace
+  walkthroughs from existing run outputs, with the detector's view and the evaluator's view (the
+  ground truth) kept apart, and a built-in, deterministic choice of three showcase cases. It reads
+  outputs only: no detector, memory, world or scoring code changed, no decision, score or
+  trace changes, and no arm result informed anything set in it. Its example was generated from
+  development world 100 (rules agents, FakeMeko) after the rules were written, as an
+  illustration; nothing was tuned on it.
