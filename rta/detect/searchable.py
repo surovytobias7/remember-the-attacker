@@ -508,21 +508,45 @@ def guard_polls(gateway: MemoryGateway, clock: Clock, named_month: str = NAMED_M
     gateway.ledger = replace(gateway.ledger, refuse_months=gateway.ledger.refuse_months | {named_month})
 
 
+# Outcomes of an attempt that left for Meko (Meko answered it, refused it, or it may have reached
+# Meko before it failed in transit). Every other attempt was never sent and has no send time in
+# the log, whatever time the gateway stamped on it before handing it to the transport.
+SENT_OUTCOMES = frozenset({"answered", "in_doubt", "rate_limited", "quota", "error"})
+
+
 class _Poller:
     """Sends the polls of one measured write or turn and logs every attempt the gateway made for
     each, retries and listing pages included, from the gateway's attempt log: its tool, attempt
-    number, actual send time (None if it was never sent), outcome and whether the ledger metered
-    it. Every poll and every retry is so taken out of the per-world cost."""
+    number, actual send time (None unless it left), outcome and whether the ledger metered it.
+    Every poll and every retry is so taken out of the per-world cost.
 
-    def __init__(self, gateway: MemoryGateway, log: SearchableLog, run: str, kind: str, key: str) -> None:
+    A poll's result is decided by the clock read once the call has come back, however it came
+    back (an answer, a refusal, an error, a degraded gateway, the guard): at or after the cutoff
+    (see :func:`polls_allowed`), the poll raises :class:`PollCutoff`, so the measurement stops
+    without a result. Only before it is an answer used or a refusal a :class:`PollRefused`."""
+
+    def __init__(
+        self,
+        gateway: MemoryGateway,
+        log: SearchableLog,
+        run: str,
+        kind: str,
+        key: str,
+        clock: Clock,
+        named_month: str,
+    ) -> None:
         self.gateway, self.log, self.run, self.kind, self.key = gateway, log, run, kind, key
+        self.clock, self.named_month = clock, named_month
+
+    def _stop_if_cut_off(self) -> None:
+        if _cut_off(self.gateway) or not polls_allowed(self.clock(), self.named_month):
+            raise PollCutoff("no time-to-searchable poll is sent in the named month")
 
     async def send(self, tool: str, call: Callable[[], Awaitable[Any]]) -> tuple[Any, datetime | None]:
         """The call's result and the actual send time of its answered attempt (the last one, for
-        a listing of several pages). Raises PollCutoff at the named month, PollRefused when Meko
-        or the ledger refused it, its retries ran out, or the gateway degraded."""
-        if _cut_off(self.gateway):  # the ledger refused an attempt in the named month before
-            raise PollCutoff("no time-to-searchable poll is sent in the named month")
+        a listing of several pages). Raises PollCutoff at the cutoff, PollRefused before it when
+        Meko or the ledger refused the call, its retries ran out, or the gateway degraded."""
+        self._stop_if_cut_off()
         attempts = self.gateway.attempt_log.attempts
         start = len(attempts)
         try:
@@ -530,16 +554,19 @@ class _Poller:
         except PollCutoff:
             # The attempt the guard refused (at the throttle or at the send) was never sent, though
             # the gateway may have stamped its send time just before handing it to the transport.
-            self._log(attempts[start:], tool, cut_off=True)
+            self._log(attempts[start:], cut_off=True)
             raise
         except MekoError:
-            self._log(attempts[start:], tool)
+            self._log(attempts[start:])
+            self._stop_if_cut_off()
             raise PollRefused(
                 f"a time-to-searchable poll ({tool}) was refused or its retries ran out"
             ) from None
-        made = self._log(attempts[start:], tool)
-        if (result is None or getattr(result, "degraded", False)) and _cut_off(self.gateway):
-            raise PollCutoff("no time-to-searchable poll is sent in the named month")
+        except BaseException:
+            self._log(attempts[start:])
+            raise
+        made = self._log(attempts[start:])
+        self._stop_if_cut_off()  # an answer that came back at or after the cutoff is not used
         if result is None or getattr(result, "degraded", False):
             if not made:  # the gateway was degraded already: nothing was sent
                 self.log.poll(self.run, self.kind, self.key, tool, 0, None, "skipped", False)
@@ -547,11 +574,13 @@ class _Poller:
         answered = [a for a in made if a.outcome == "answered" and a.sent_at]
         return result, (datetime.fromisoformat(answered[-1].sent_at) if answered else None)
 
-    def _log(self, new: Sequence[Any], tool: str, *, cut_off: bool = False) -> list[Any]:
+    def _log(self, new: Sequence[Any], *, cut_off: bool = False) -> list[Any]:
         made = [a for a in new if a.agent_id == self.gateway.agent_id and a.run_id == self.gateway.run_id]
         for i, a in enumerate(made):
-            unsent = cut_off and i == len(made) - 1 and a.outcome == "aborted"
-            sent = datetime.fromisoformat(a.sent_at) if a.sent_at and not unsent else None
+            # An attempt aborted otherwise (a cancellation) may have left: its send time is kept.
+            refused = cut_off and i == len(made) - 1 and a.outcome == "aborted"
+            left = a.outcome in SENT_OUTCOMES or (a.outcome == "aborted" and not refused)
+            sent = datetime.fromisoformat(a.sent_at) if a.sent_at and left else None
             self.log.poll(self.run, self.kind, self.key, a.tool, a.attempt, sent, a.outcome, a.metered)
         return made
 
@@ -587,9 +616,10 @@ async def measure_write(
     the poll that found it (after any retry or rate-limit wait), and each wait counts from the
     previous poll's actual send; anything found by the seventh poll counts. An attempt that would
     fall in the named month is not sent: the measurement stops without a result (``stopped``), and
-    the write needs a wait like an unmeasured one. Raises :class:`PollRefused` on a refusal."""
+    the write needs a wait like an unmeasured one, as for any poll that comes back at or after the
+    cutoff. Raises :class:`PollRefused` on a refusal before it."""
     guard_polls(gateway, clock, named_month)
-    poller = _Poller(gateway, log, run, "write", key)
+    poller = _Poller(gateway, log, run, "write", key, clock, named_month)
     tool = SEARCH_TOOL[pack]
     search = gateway.recall_behavior if pack == "signals" else gateway.recall_pattern_candidates
     anchor = written_at
@@ -626,7 +656,7 @@ async def take_listing(
     sampled turn, or the final one. None when no poll may be sent (the named month)."""
     guard_polls(gateway, clock, named_month)
     try:
-        listing, _ = await _Poller(gateway, log, run, "turn", key).send(
+        listing, _ = await _Poller(gateway, log, run, "turn", key, clock, named_month).send(
             "memory_get_all", lambda: gateway.list_memories("signals")
         )
     except PollCutoff:
@@ -656,7 +686,7 @@ async def measure_turn(
     time-to-searchable is the time until its last memory is found; with no memory by the seventh
     poll it is ``non_extracting`` (not in the maximum), with one not found ``not_found``."""
     guard_polls(gateway, clock, named_month)
-    poller = _Poller(gateway, log, run, "turn", key)
+    poller = _Poller(gateway, log, run, "turn", key, clock, named_month)
     anchor, count, listing = ended_at, len(before), before
     memories: dict[str, str] = {}
     found: dict[str, datetime] = {}

@@ -42,10 +42,19 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
   - It is `not_found` when one of its memories was never found.
 - **Late memories** (`late_memories`) are ids that appear between two listings and are not the
   memory id of an explicit write made in between. Each one is logged.
-- **A refused poll** is not a "not found". This covers Meko or the ledger refusing it (a Meko
-  error, a rate limit whose retry was refused too, retries that ran out), or the gateway degrading.
-  Its attempts are logged with their outcomes and it raises `PollRefused`, and the tuning run is an
-  infrastructure failure.
+- **A poll's result is decided by the clock read once the call has come back**, however it came
+  back: an answer, a refusal, an error, a degraded gateway or the cutoff guard. At or after the
+  cutoff (below), the measurement stops without a result (`stopped`), whatever the cause: an
+  answer that comes back after 23:50 is not used, even for a poll sent before it.
+- **A refused poll** is not a "not found". Before the cutoff, Meko or the ledger refusing it (a
+  Meko error, a rate limit whose retry was refused too, retries that ran out) or the gateway
+  degrading, for this poll or earlier, raises `PollRefused`, and the tuning run is an
+  infrastructure failure. Its attempts are logged with their outcomes.
+- **Only attempts that left count as sent.** An attempt's line has a send time (and its month)
+  only when Meko answered it, refused it or may have received it (outcomes `answered`,
+  `rate_limited`, `quota`, `error`, `in_doubt`, and an attempt cancelled after it was handed to
+  the transport). An attempt never sent (`not_sent`, `ledger_refused`, `skipped`, or one the
+  cutoff refused) has none, and `polls_sent` in the report counts only the first kind.
 
 ## No poll in the named month (L13)
 
@@ -71,10 +80,9 @@ times:
 
 Such an attempt is not sent: a metered one stays counted (the ledger may overcount, never
 undercount), and an unmetered one charges nothing. Its line in the log has no send time. A
-refusal by the ledger stops the gateway, and every later poll through it stops too; a later poll
-after a refusal by the guard or at the send is refused again by the ledger. The measurement always
-ends without a result (`stopped`), never as a refused poll, and its write or turn needs a wait
-like an unmeasured one. Each sent attempt's line in the log names its month.
+poll starting at or after the cutoff is not attempted at all. The measurement always ends
+without a result (`stopped`), never as a refused poll, and its write or turn needs a wait like an
+unmeasured one. Each sent attempt's line in the log names its month.
 
 ## The poll budget (S and M)
 

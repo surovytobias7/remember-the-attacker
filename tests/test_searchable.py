@@ -64,6 +64,8 @@ def new_log(tmp_path: Path) -> SearchableLog:
 
 
 def lines(log: SearchableLog) -> list[dict]:
+    if not log.path.exists():
+        return []
     return [json.loads(line) for line in log.path.read_text("utf-8").splitlines()]
 
 
@@ -199,7 +201,6 @@ def test_no_attempt_is_sent_in_the_named_month(tmp_path):
     sent = [p for p in polls(log) if p["sent_at"] is not None]
     assert sent
     assert all(p["sent_at"] < "2026-12-31T23:50" for p in sent)
-    assert "named-month" in (gw.degraded or "")  # the ledger refused the attempt at 23:50:05
     assert not log.assumption_failed()
     assert QuotaLedger(tmp_path / "ledger.jsonl").used("memory_search") == 1  # nothing reserved at 23:50
 
@@ -437,7 +438,6 @@ def test_an_exhausted_cap_at_the_cutoff_ends_as_stopped(tmp_path):
     gw, log = gateway(tmp_path, clock, monthly_caps={"memory_search": 1}), new_log(tmp_path)
     item = measure_write(gw, log, clock, key="w-x", text="text")  # polls at 23:49:55, then 23:50:05
     assert item.status == "stopped"  # not PollRefused, though December's cap is used up too
-    assert "named-month" in (gw.degraded or "")
 
 
 @pytest.mark.parametrize("tool", ["datapack_describe", "memory_get_all"])
@@ -553,7 +553,10 @@ def test_every_send_path_is_refused_at_the_send_in_the_named_month(tmp_path, mon
     assert all(p["sent_at"] is None or p["sent_at"] < "2026-12-31T23:50" for p in lines_)
     # The transport handled no call at or after the cutoff: every call it made is one logged as sent.
     sent = [p for p in lines_ if p["sent_at"] is not None]
-    assert len(fake.calls) - calls_before == len(sent)
+    # (FakeMeko records a call before its handler raises the simulated ConnectFailed, which in
+    # reality means the call never left.)
+    unsent = [p for p in lines_ if p["outcome"] == "not_sent"]
+    assert len(fake.calls) - calls_before == len(sent) + len(unsent)
     if "unmetered" in path:
         assert not [r for r in ledger_records(tmp_path) if r.get("tool") in unmetered]  # nothing charged
     # Every later poll through that gateway stops too.
@@ -589,3 +592,77 @@ def test_a_turn_poll_at_the_cutoff_ends_as_stopped(tmp_path, metered, start):
     assert all(p["sent_at"] is None for p in polls(log))
     if not metered:
         assert not [r for r in ledger_records(tmp_path) if r.get("tool") in unmetered]
+
+
+def _measure(gw, log, clock, what: str):
+    """Run one measurement of ``what`` and return its status ("stopped" for a listing of None)."""
+    if what == "write":
+        return measure_write(gw, log, clock, key="w-x", text="text").status
+    if what == "turn":
+        return measure_turn(gw, log, clock).measurement.status
+    return "stopped" if run(ts.take_listing(gw, log, "run-1", "t-1", clock)) is None else "listed"
+
+
+@pytest.mark.parametrize("what", ["write", "turn", "listing"])
+def test_a_gateway_degraded_for_another_reason_stops_at_the_cutoff(tmp_path, what):
+    clock = Clock(CUTOFF + timedelta(seconds=1))
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    gw.degraded = "ledger: monthly budget for memory_search is used up (2500)"
+    assert _measure(gw, log, clock, what) == "stopped"  # not PollRefused: the clock decides
+    assert all(p["sent_at"] is None for p in polls(log))
+
+
+@pytest.mark.parametrize("what", ["write", "turn", "listing"])
+def test_a_gateway_degraded_before_the_cutoff_is_still_a_refusal(tmp_path, what):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    gw.degraded = "ledger: monthly budget for memory_search is used up (2500)"
+    with pytest.raises(PollRefused):
+        _measure(gw, log, clock, what)
+
+
+HANDLERS = {"write": "_memory_search", "turn": "_datapack_describe", "listing": "_memory_get_all"}
+
+
+@pytest.mark.parametrize("what", ["write", "turn", "listing"])
+@pytest.mark.parametrize("comes_back", ["answer", "meko_error", "degraded"])
+def test_a_poll_that_comes_back_after_the_cutoff_ends_as_stopped(tmp_path, monkeypatch, what, comes_back):
+    clock = Clock(datetime(2026, 12, 31, 23, 49, 54, tzinfo=UTC))
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-x", "text"))
+    # The first poll leaves at 23:49:59 (23:49:54 for the listing) and comes back after the cutoff.
+    if what == "listing":
+        clock.at = CUTOFF - timedelta(seconds=1)
+    handler = HANDLERS[what]
+    original = getattr(FakeMeko, handler)
+
+    def slow(self, args):
+        clock.at = CUTOFF + timedelta(seconds=1)
+        if comes_back == "meko_error":
+            raise MekoError("memory_search", "Meko error BAD_REQUEST", "BAD_REQUEST")
+        if comes_back == "degraded":
+            gw.degraded = "meko: free_tier_limit_reached"
+        return original(self, args)
+
+    monkeypatch.setattr(FakeMeko, handler, slow)
+    assert _measure(gw, log, clock, what) == "stopped"  # never found, never refused
+    (first,) = polls(log)  # nothing else is attempted once it came back
+    assert (first["sent_at"], first["month"]) == ("2026-12-31T23:49:59.000+00:00", "2026-12")  # it did leave
+    assert [m.status for m in log.measurements()] == ([] if what == "listing" else ["stopped"])
+
+
+def test_only_attempts_that_left_count_as_sent(tmp_path, monkeypatch):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-1", TEXT))
+    # The session closed after the reservation, before the call left (not sent), then the retry
+    # was answered.
+    _fail_first(monkeypatch, "_memory_search", ConnectFailed("connect", "transport error (closed)"))
+    item = measure_write(gw, log, clock)
+    assert item.status == "found"
+    searches = [p for p in polls(log) if p["tool"] == "memory_search"]
+    assert [(p["outcome"], p["sent_at"] is None, p["month"]) for p in searches] == [
+        ("not_sent", True, None),
+        ("answered", False, "2026-12"),
+    ]
+    assert (log.report()["polls"], log.report()["polls_sent"]) == (2, 1)
