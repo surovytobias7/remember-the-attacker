@@ -240,6 +240,12 @@ class SearchableLog:
     def measured(self, item: Measurement) -> None:
         if item.status not in STATUSES:
             raise ValueError(f"unknown status: {item.status}")
+        if (item.seconds is None) != (item.status != "found") or (
+            item.seconds is not None and not _duration(item.seconds)
+        ):
+            raise ValueError("a found write or turn has a time in seconds, and nothing else has one")
+        if type(item.memories) is not int or item.memories < 0:
+            raise ValueError("memories is a count")
         self._append({
             "event": "measured", "run": item.run, "kind": item.kind, "key": item.key, "pack": item.pack,
             "status": item.status, "seconds": item.seconds, "memories": item.memories,
@@ -251,6 +257,8 @@ class SearchableLog:
     def wait(self, run: str, seconds: float, slept: float, at: datetime) -> None:
         """A tuning wait: its length (twice the longest time so far, or 10 minutes) and the part
         of it still to sleep at ``at`` (time the replay was held counts toward it)."""
+        if not (_duration(seconds) and _duration(slept)):
+            raise ValueError("a wait is a number of seconds")
         self._append({"event": "wait", "run": run, "seconds": seconds, "slept": slept, "at": _stamp(at)})
 
     # reading
@@ -340,7 +348,7 @@ class SearchableLog:
             if not line.strip():
                 continue
             try:
-                _apply(json.loads(line), state)
+                _apply(json.loads(line, parse_constant=_no_constant), state)
             except (ValueError, KeyError, TypeError):
                 raise SearchableLogUnreadable(
                     "the time-to-searchable log holds a line it cannot read; repair it first"
@@ -354,7 +362,9 @@ class SearchableLog:
                 _require_whole_lines(self.path.read_bytes())
             with self.path.open("ab") as handle:
                 stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-                handle.write((json.dumps({"ts": stamp, **record}, sort_keys=True) + "\n").encode())
+                handle.write(
+                    (json.dumps({"ts": stamp, **record}, sort_keys=True, allow_nan=False) + "\n").encode()
+                )
                 handle.flush()
                 os.fsync(handle.fileno())
 
@@ -382,7 +392,11 @@ def _apply(entry: Any, state: _State) -> None:
     elif kind == "poll":
         if entry["sent_at"] is not None:
             datetime.fromisoformat(entry["sent_at"])
-        if type(entry["attempt"]) is not int or not isinstance(entry["metered"], bool):
+        if (
+            type(entry["attempt"]) is not int
+            or entry["attempt"] < 0
+            or not isinstance(entry["metered"], bool)
+        ):
             raise ValueError
         state.polls += 1
         state.sent += entry["sent_at"] is not None
@@ -394,9 +408,9 @@ def _apply(entry: Any, state: _State) -> None:
         status, seconds, memories = entry["status"], entry["seconds"], entry["memories"]
         if status not in STATUSES or entry["kind"] not in ("write", "turn") or type(memories) is not int:
             raise ValueError
-        if seconds is not None and (not isinstance(seconds, int | float) or seconds < 0):
-            raise ValueError
-        if status == "found" and seconds is None:
+        if memories < 0 or (seconds is None) != (status != "found"):
+            raise ValueError  # a time exactly for a found write or turn
+        if seconds is not None and not _duration(seconds):
             raise ValueError
         state.measurements.append(
             Measurement(
@@ -408,10 +422,19 @@ def _apply(entry: Any, state: _State) -> None:
         state.late.append((entry["run"], str(entry["memory"])))
     else:  # wait
         seconds, slept = entry["seconds"], entry["slept"]
-        if not all(isinstance(v, int | float) and v >= 0 for v in (seconds, slept)):
+        if not (_duration(seconds) and _duration(slept)):
             raise ValueError
         datetime.fromisoformat(entry["at"])
         state.waits.append(float(seconds))
+
+
+def _duration(value: Any) -> bool:
+    """Whether ``value`` is a number of seconds: finite and not negative (a bool is no number)."""
+    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+
+def _no_constant(token: str) -> Any:
+    raise ValueError(f"not a JSON number: {token}")  # NaN, Infinity and -Infinity
 
 
 def _stamp(at: datetime) -> str:

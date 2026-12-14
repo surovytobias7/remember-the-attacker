@@ -127,7 +127,7 @@ written under a file lock and synced to disk. It holds:
 
 It keeps every live tuning run, superseded ones included, because Meko's timing does not depend on
 the arm's configuration. Nothing is removed. A line it cannot read (not UTF-8, not a valid
-record) makes every read fail (`SearchableLogUnreadable`) until the file is repaired. So does a last
+record, a time that is not a finite number of seconds at least 0, a negative count) makes every read fail (`SearchableLogUnreadable`) until the file is repaired. So does a last
 line without its newline, which also refuses every append: such a line is neither cut off nor
 written onto, since the record it holds, whole or torn, may be one the freeze needs (a late memory,
 say). Nothing in it is secret: it holds run ids,

@@ -203,7 +203,8 @@ def test_no_attempt_is_sent_in_the_named_month(tmp_path):
     assert sent
     assert all(p["sent_at"] < "2026-12-31T23:50" for p in sent)
     assert not log.assumption_failed()
-    assert QuotaLedger(tmp_path / "ledger.jsonl").used("memory_search") == 1  # nothing reserved at 23:50
+    ledger = QuotaLedger(tmp_path / "ledger.jsonl", clock=clock)
+    assert ledger.used("memory_search") == 1  # nothing reserved at 23:50
 
 
 def test_a_retry_that_would_cross_into_the_named_month_is_not_sent(tmp_path, monkeypatch):
@@ -772,3 +773,44 @@ def test_a_log_that_is_not_utf8_fails_closed(tmp_path):
     log.path.write_bytes(log.path.read_bytes() + b'{"event": "late", "run": "run-1", "memory": "m\xff"}\n')
     with pytest.raises(SearchableLogUnreadable):
         log.report()
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        {"event": "measured", "kind": "write", "key": "w", "pack": "signals", "status": "found",
+         "seconds": float("nan"), "memories": 0},
+        {"event": "measured", "kind": "write", "key": "w", "pack": "signals", "status": "found",
+         "seconds": float("inf"), "memories": 0},
+        {"event": "measured", "kind": "write", "key": "w", "pack": "signals", "status": "found",
+         "seconds": True, "memories": 0},
+        {"event": "measured", "kind": "write", "key": "w", "pack": "signals", "status": "not_found",
+         "seconds": 5, "memories": 0},
+        {"event": "measured", "kind": "turn", "key": "t", "pack": "signals", "status": "found",
+         "seconds": 5, "memories": -1},
+        {"event": "wait", "seconds": float("nan"), "slept": 0, "at": "2026-12-20T12:00:00+00:00"},
+        {"event": "wait", "seconds": True, "slept": 0, "at": "2026-12-20T12:00:00+00:00"},
+        {"event": "wait", "seconds": 10, "slept": -1, "at": "2026-12-20T12:00:00+00:00"},
+        {"event": "poll", "kind": "write", "key": "w", "tool": "memory_search", "attempt": -1,
+         "outcome": "answered", "metered": True, "sent_at": None, "month": None},
+    ],
+)  # fmt: skip
+def test_a_record_with_an_invalid_number_fails_closed(tmp_path, record):
+    log = new_log(tmp_path)
+    log.measured(Measurement("run-1", "write", "w0", "signals", "found", 5.0, 0))
+    line = json.dumps({"run": "run-1", **record})  # NaN and Infinity as Python's json writes them
+    log.path.write_text(log.path.read_text("utf-8") + line + "\n", "utf-8")
+    with pytest.raises(SearchableLogUnreadable):
+        log.report()
+
+
+@pytest.mark.parametrize("seconds", [float("nan"), float("inf"), True, -1.0])
+def test_an_invalid_number_is_never_written(tmp_path, seconds):
+    log = new_log(tmp_path)
+    with pytest.raises(ValueError, match="time in seconds"):
+        log.measured(Measurement("run-1", "write", "w", "signals", "found", seconds, 0))
+    with pytest.raises(ValueError, match="number of seconds"):
+        log.wait("run-1", seconds, 0, START)
+    with pytest.raises(ValueError, match="time in seconds"):
+        log.measured(Measurement("run-1", "write", "w", "signals", "not_found", 5.0, 0))
+    assert not log.path.exists()
