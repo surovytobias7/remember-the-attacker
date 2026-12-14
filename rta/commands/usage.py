@@ -32,5 +32,6 @@ def _usage(_: argparse.Namespace) -> int:
     for bucket, cap in MONTHLY_CAPS.items():
         print(f"{bucket:<16}{used[bucket]:>8}{held[bucket]:>8}{cap:>8}")
     print("Held: the unspent part of this month's pool reservations, which other traffic cannot spend.")
-    print("Counts only calls made through the gateway; the Meko portal shows the account total.")
+    print("Counts calls made through the gateway, plus what a portal reconciliation added before a")
+    print("live world; the Meko portal shows the account total.")
     return 0

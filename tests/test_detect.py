@@ -470,4 +470,4 @@ def test_cli_run_fit_takes_neither_seed_nor_cutoff(tmp_path, capsys):
 def test_cli_run_refuses_live_meko(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("RTA_MEKO_MODE", "live")
     assert main(["run", "--seed", "0", "--out", str(tmp_path)]) == 2
-    assert "FakeMeko only" in capsys.readouterr().out
+    assert "never called from the tests" in capsys.readouterr().out  # the live path (docs/live-runs.md)

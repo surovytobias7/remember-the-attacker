@@ -18,13 +18,16 @@ uv run rta run --poisoning governed --fit    # arm D's own cutoff from its two t
 uv run rta run --seed 0 --store postgres    # exact joins and results on the event store (RTA_DATABASE)
 ```
 
-`rta run` accepts the tuning seeds 0 and 1; the pilot also runs the development seeds 100-119.
+`rta run` accepts the tuning seeds 0 and 1, and on the live path (`--live-confirm` or
+`--live-dry-run`) the development seeds 100-119; the pilot also runs the development seeds 100-119.
 No run accepts the reported seeds 2-21, which must not exist before the tuning freeze; after it,
 the freeze record unlocks the ones it names ([`docs/freeze-record.md`](freeze-record.md)). Memory
-runs on FakeMeko only for now: the command refuses any other `RTA_MEKO_MODE`, so it never spends
-Meko quota. Output goes to
+runs on FakeMeko unless the owner confirms a live run (`--live-confirm` in `record` or `live` mode;
+development seeds only for now, see [`docs/live-runs.md`](live-runs.md)). Output goes to
 `data/generated/runs/seed-<n>-memory-<mode>-<agents>/` (ignored by git): the generated world,
-`decisions.jsonl`, `trace.jsonl` and `summary.json`.
+`decisions.jsonl`, `trace.jsonl` and `summary.json`. A live or dry run writes to `<run id>/` under
+`--out` instead, with `live.json` and the attempt log and without the world
+([`docs/live-runs.md`](live-runs.md)).
 
 ## Pipeline
 
@@ -588,8 +591,8 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
   model usage. It is tested end to end on a fake CLI, but has not been run live: it costs 608 to
   640 calls per memory mode or poisoning arm, about 21 minutes at `--parallel 4`
   ([`docs/model-mode.md`](model-mode.md), "Cost of a model fit").
-- **Live Meko.** FakeMeko only; no per-run quota cap, probe searches, settle time or retry
-  schedule from the protocol.
+- **Live Meko.** The live path ([`docs/live-runs.md`](live-runs.md)) has per-run caps, probes,
+  repeats and reconciliation, but no settle time or time-to-searchable measurement yet.
 - **Model mode for real.** It has run once against the CLI: seed 0, patterns mode, on 12 Dec
   2026 from 00:36 to 01:41, at commit `0c7234a` (PR #25's branch after it merged `main` with
   PR #24; its scoring is PR #25's final scoring). The world it ran was `world-v1` seed 0 as
