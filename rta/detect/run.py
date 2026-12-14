@@ -20,6 +20,7 @@ from typing import Any, Literal
 from rta.config import MekoMode, Settings
 from rta.detect.agents import Runner, make_agents, model_stats
 from rta.detect.feed import feed_from_campaigns
+from rta.detect.meko_trace import open_trace
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
 from rta.detect.poisoning import Poisoning, injected_events, summarize
@@ -110,6 +111,7 @@ async def replay_world(
     poisoning: str = "none",
     store: str = "memory",
     playbooks: bool = False,
+    meko_trace: bool = False,
 ) -> tuple[WorldData, RunResult]:
     """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
     at all; ``store="postgres"`` writes the run to the event store, see below). The detector gets
@@ -138,7 +140,11 @@ async def replay_world(
     playbooks are first uploaded to FakeMeko's knowledge base through the decider's gateway, so
     the explanation comes from the knowledge-base passages of each update's own pattern search;
     otherwise it is ranked in process and no Meko call is added. Decisions are the same either
-    way; the traces, the run statistics and, with the upload, the run's Meko calls are not."""
+    way; the traces, the run statistics and, with the upload, the run's Meko calls are not.
+
+    ``meko_trace`` (opt-in, off in every arm; ``rta.detect.meko_trace``) stores a case file per
+    case update as a Meko artifact, names its sha256 in the decision turn and the trace line, and
+    sends model agents' token counts with ``track_token_usage``. Decisions are the same either way."""
     check_runnable(seed)
     mode = MemoryMode(memory)
     arm = Poisoning(poisoning)
@@ -200,9 +206,10 @@ async def replay_world(
         if backend is not None:
             backend.close()
         raise
+    trace = open_trace(run_id, gateways, client, enabled=meko_trace)
     pipeline = Pipeline(
         accounts, channel_agents, shared, feed, run_id=run_id, cutoff=cutoff,
-        reuse=backend.reuse if backend else None,
+        reuse=backend.reuse if backend else None, trace=trace,
     )  # fmt: skip
     try:
         result = await pipeline.run([*events, *injected])
@@ -256,13 +263,15 @@ async def run_world(
     poisoning: str = "none",
     store: str = "memory",
     playbooks: bool = False,
+    meko_trace: bool = False,
 ) -> dict[str, Any]:
     """Replay one world (``replay_world``) and write the world, the decisions, the traces and a
     scored summary under ``out``; a poisoning arm also writes its injected contacts
-    (``injections.jsonl``) and their decisions (``injected_decisions.jsonl``)."""
+    (``injections.jsonl``) and their decisions (``injected_decisions.jsonl``); with ``meko_trace``
+    also the case files (``case_files.jsonl``)."""
     world, result = await replay_world(
         seed, memory=memory, agents=agents, cutoff=cutoff, settings=settings, runner=runner,
-        poisoning=poisoning, store=store, playbooks=playbooks,
+        poisoning=poisoning, store=store, playbooks=playbooks, meko_trace=meko_trace,
     )  # fmt: skip
     run_id = run_id_for(seed, memory, agents, poisoning)
     directory = out / run_id
@@ -272,6 +281,10 @@ async def run_world(
         write_jsonl(directory / "injected_decisions.jsonl", result.injected_decisions)
     write_jsonl(directory / "decisions.jsonl", result.decisions)
     write_jsonl(directory / "trace.jsonl", result.traces)
+    if meko_trace:
+        write_jsonl(directory / "case_files.jsonl", result.case_files)
+    else:  # never leave an earlier run's case files beside this run's traces
+        (directory / "case_files.jsonl").unlink(missing_ok=True)
     waves = shown_waves([seed])  # wave 3 only for a reported world, after the freeze
     score = score_run(world, result.decisions, waves=waves)
     within = smallest_cutoff_within(world, result.decisions, waves=waves)

@@ -815,13 +815,18 @@ def render_update(run: Run, derived: Derived, trace: Mapping[str, Any], number: 
     ]
     turn = trace.get("turn_message_id")
     out.append(f"- Conversation turn: `{turn}`." if turn else "- Conversation turn: none (memory is off).")
-    artifacts = trace.get("artifact_ids") or []
-    out.append(
-        f"- Artifacts: {', '.join(f'`{a}`' for a in artifacts)}."
-        if artifacts
-        else "- Artifacts: none (the pipeline stores no case file in Meko)."
-    )
+    out.append(_case_file_line(trace.get("case_file")))
     return [*out, ""]
+
+
+def _case_file_line(case_file: Mapping[str, Any] | None) -> str:
+    """The update's case file (``rta.detect.meko_trace``, opt-in): its artifact and sha256."""
+    if not case_file:
+        return "- Case file: none (this run stored no case file; the Meko trace extras are off)."
+    sha = f"sha256 `{case_file['sha256']}`"
+    if case_file.get("artifact_id"):
+        return f"- Case file: artifact `{case_file['artifact_id']}`, {sha}, named in the turn's metadata."
+    return f"- Case file: {sha}, kept locally (memory is off, so no Meko artifact)."
 
 
 def timeline_ids(run: Run, case_id: str) -> tuple[list[str], list[str]]:

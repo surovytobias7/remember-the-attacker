@@ -330,7 +330,9 @@ class FakeMeko:
         key = (args["datapack_id"], digest)
         if key not in self.artifacts:
             self.artifacts[key] = {
-                "artifact_id": self._new_id("artifact", digest),
+                # Content-addressed, as on Meko, and off the id counter: storing a case file
+                # leaves every later memory's id (and tie order) as it would be without it.
+                "artifact_id": str(uuid.uuid5(_NAMESPACE, f"artifact:{args['datapack_id']}:{digest}")),
                 "content_hash": digest,
                 "filename": args["filename"],
                 "content_type": args["content_type"],

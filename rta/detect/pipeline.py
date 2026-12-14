@@ -30,6 +30,11 @@ guard's evidence is held, never blocked; a hold is temporary and goes to an anal
 trace line and decision turn also name the best-matching fraud-playbook section (``rta.playbooks``),
 from the knowledge-base passages of the update's own pattern search, else ranked in process. It is
 recorded after the score, the action and the guard are set, and nothing reads it back.
+
+**Case files and token usage** (opt-in, off in every arm): with a ``trace`` (``rta.detect.meko_trace``),
+each case update also stores a case file as a Meko artifact and names its sha256 in the decision
+turn's metadata and trace line, and model agents' token counts go to ``track_token_usage``. It
+runs after the score, the action and the guard are set, and nothing reads it back.
 """
 
 from __future__ import annotations
@@ -58,6 +63,7 @@ from rta.detect.features import (
     risk_of_weight,
 )
 from rta.detect.feed import FeedItem
+from rta.detect.meko_trace import MekoTrace, build_case_file
 from rta.detect.memory import SharedMemory
 from rta.replay import END, Bus, Replayer
 
@@ -105,6 +111,8 @@ class RunResult:
     # The poisoning arms' decisions on their injected contacts, kept out of ``decisions``
     # (``rta.detect.run.replay_world``); empty for every other arm.
     injected_decisions: list[dict[str, Any]] = field(default_factory=list)
+    # The opt-in case files (``rta.detect.meko_trace``), in replay order; empty without them.
+    case_files: list[dict[str, Any]] = field(default_factory=list)
 
 
 def score_case(
@@ -153,6 +161,7 @@ class Pipeline:
         run_id: str,
         cutoff: int = DEFAULT_CUTOFF,
         reuse: ReuseLookup | None = None,  # the cross-account joins; None = in process
+        trace: MekoTrace | None = None,  # the opt-in case files and token usage; None in every arm
     ) -> None:
         self.features = Features(accounts, reuse=reuse)
         self.agents = agents
@@ -168,6 +177,7 @@ class Pipeline:
         self._case_count = 0
         self._agent_calls = 0
         self._playbook_sources: Counter[str] = Counter()
+        self.trace = trace
 
     async def run(self, events: list[Mapping[str, Any]]) -> RunResult:
         bus = Bus()
@@ -199,6 +209,9 @@ class Pipeline:
         if self.memory.playbooks is not None:  # every arm's statistics stay as they were
             explained = dict(sorted(self._playbook_sources.items()))
             stats["playbooks"] = {**self.memory.playbooks.summary(), "explained_updates": explained}
+        if self.trace is not None:  # every arm's statistics stay as they were
+            stats["meko_trace"] = await self.trace.finish()
+            return RunResult(self.decisions, self.traces, stats, case_files=self.trace.files)
         return RunResult(self.decisions, self.traces, stats)
 
     async def _deliver_feed(self, before: int | None) -> None:
@@ -272,6 +285,8 @@ class Pipeline:
             view = CaseView(case.case_id, channel, own, facts, patterns)
             observations.append(await self.agents[channel].observe(view))
             self._agent_calls += 1
+            if self.trace is not None:
+                await self.trace.flush_tokens()  # the model call's token counts, if any
         score, guard_ok = score_case(observations, list(patterns), case.corroboration)
         corroborating = case.corroboration.evidence_ids if case.corroboration else ()
         evidence = tuple(dict.fromkeys(
@@ -300,12 +315,25 @@ class Pipeline:
         if case.corroboration:
             turn["corroborated_steps"] = case.corroboration.other_steps
         playbook = self._playbook(names)
+        independent = [o.channel for o in observations if o.risk >= INDEPENDENT_RISK]
+        metadata: dict[str, Any] = {}
+        if self.memory.playbooks is not None:
+            metadata["playbook"] = playbook
+        case_file = None
+        if self.trace is not None:
+            case_file = await self.trace.case_file(build_case_file(
+                run_id=self.run_id, case_id=case.case_id, event_id=event_id, ts=event["ts"],
+                signals=sorted(names), observations=observations, memories=memories,
+                patterns=patterns, corroboration=case.corroboration, evidence_ids=evidence,
+                score=score, action=decision["action"], guard_ok=guard_ok, independent=independent,
+            ))  # fmt: skip
+            metadata["case_file"] = case_file
         message_id = await self.memory.log_turn(
             f"{self.run_id}:{event_id}",
             turn,
             {"score": score, "guard_allows_block": guard_ok},
             reasoning,
-            **({"metadata": {"playbook": playbook}} if self.memory.playbooks is not None else {}),
+            **({"metadata": metadata} if metadata else {}),
         )  # fmt: skip
         self.traces.append(
             {
@@ -317,7 +345,7 @@ class Pipeline:
                 "action": decision["action"],
                 "guard": {
                     "allows_block": guard_ok,
-                    "independent_channels": [o.channel for o in observations if o.risk >= INDEPENDENT_RISK],
+                    "independent_channels": independent,
                     "pattern_matches": [
                         {"pattern_id": p.pattern_id, "how": p.how, "evidence_ids": list(p.evidence_ids)}
                         for p in patterns
@@ -339,6 +367,9 @@ class Pipeline:
             )  # fmt: skip
         if self.memory.playbooks is not None:  # every arm's trace stays as it was
             self.traces[-1]["playbook"] = playbook
+        if self.trace is not None:  # every arm's trace stays as it was
+            self.traces[-1]["case_file"] = case_file
+            self.traces[-1]["token_records"] = self.trace.update_tokens()
 
     def _playbook(self, names: set[str]) -> dict[str, Any] | None:
         """The playbook explanation of this update (see the module docstring), or None."""
