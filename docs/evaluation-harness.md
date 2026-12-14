@@ -253,10 +253,11 @@ replaces (`runs_used` in `eval.json`); failed first runs are listed with their r
 analysis, and cost and latency come from the runs used. Each tuning false-positive count in the
 arms table is the record's.
 
-Not covered yet: arm C's live replication (the live path of `rta run` runs development worlds
-only; live tuning and reported runs are not possible yet, see [`docs/live-runs.md`](live-runs.md)),
-a missing pair (the protocol's step 8 reports it as missing; frozen mode refuses instead), and an
-entry point that writes the reported runs (`rta run` takes no reported seed).
+Not covered yet: arm C's live replication in the report (its runs come from the live path of
+`rta run`, which after the freeze takes the replication's reported worlds, see
+[`docs/live-runs.md`](live-runs.md); frozen mode does not read them), a missing pair (the
+protocol's step 8 reports it as missing; frozen mode refuses instead), and an entry point that
+writes the reported runs on FakeMeko (`rta run` takes a reported seed on the live path only).
 
 ## Wave 3 is withheld before the freeze
 

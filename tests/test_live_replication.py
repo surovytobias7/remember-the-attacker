@@ -128,7 +128,7 @@ def test_the_gate_reads_the_record_and_the_settle_time(record_path, tmp_path):
     record = install(record_path)
     plan = replication.gate(
         4, memory="patterns", agents="model", cutoff=None, costs=RECORD_COSTS, buckets=RUN_BUCKETS,
-        rerun=None, measure=False, clock=lambda: JANUARY,
+        rerun=None, measure=False, clock=lambda: JANUARY, sleep=no_model,
         ledger=lambda: (reserve(tmp_path), QuotaLedger(tmp_path / "dry" / "ledger.jsonl"))[1],
     )  # fmt: skip
     assert plan is not None
@@ -139,7 +139,7 @@ def test_the_gate_reads_the_record_and_the_settle_time(record_path, tmp_path):
     for seed in (0, 1, 100, 119):
         assert replication.gate(
             seed, memory="signals", agents="rules", cutoff=1, costs={}, buckets=RUN_BUCKETS, rerun="x",
-            measure=True, clock=lambda: JANUARY, ledger=no_model,
+            measure=True, clock=lambda: JANUARY, sleep=no_model, ledger=no_model,
         ) is None  # fmt: skip
 
 
@@ -173,7 +173,7 @@ def test_the_burned_seed_is_refused_always(record_path, tmp_path, monkeypatch):
     with pytest.raises(LiveRunRefused, match="burned"):
         replication.gate(2, memory="patterns", agents="model", cutoff=None, costs=RECORD_COSTS,
                          buckets=RUN_BUCKETS, rerun=None, measure=False, clock=lambda: JANUARY,
-                         ledger=no_model)  # fmt: skip
+                         sleep=no_model, ledger=no_model)  # fmt: skip
     assert not (tmp_path / "out").exists()
     assert log_lines(tmp_path) == []
 
@@ -286,6 +286,26 @@ def test_no_repeat_starts_from_the_end_date_on(record_path, tmp_path):
     assert [line["event"] for line in log_lines(tmp_path)].count("start") == 1
 
 
+def test_reported_runs_have_two_repeats_in_all(record_path, tmp_path):
+    """Worlds 3 and 4 each fail and use a repeat (stopped by the guard); world 5's failed run then
+    has no repeat left: the pair is missing, logged so that no later command repeats it."""
+    install(record_path)
+    reserve(tmp_path)
+    for seed in (3, 4):
+        with pytest.raises(LiveRunFailed) as failed:
+            run(tmp_path, seed)
+        assert len(failed.value.runs) == 2
+    with pytest.raises(LiveRunFailed, match="not repeated: the reported runs had their 2 repeats") as failed:
+        run(tmp_path, 5)
+    assert len(failed.value.runs) == 1
+    lines = log_lines(tmp_path)
+    assert [line["run"] for line in lines if line["event"] == "no_repeat"] == [failed.value.runs[0]["run_id"]]
+    # A later command cannot start it either.
+    with pytest.raises(LiveRunRefused):
+        run(tmp_path, 5)
+    assert [line["event"] for line in log_lines(tmp_path)].count("start") == 5
+
+
 def test_rta_run_refuses_a_reported_seed_without_the_freeze(record_path, tmp_path, capsys):
     out = tmp_path / "out"
     costs = [f"--cost={b}={c}" for b, c in RECORD_COSTS.items()]
@@ -319,24 +339,60 @@ class StepClock:
         self.now += timedelta(seconds=seconds)
 
 
+def plan_on(clock: StepClock, settle: int) -> replication.Replication:
+    return replication.Replication(
+        seed=3, cutoff=TAU_C_LIVE, allocation=ALLOCATION, settle_seconds=settle, settle_why="test",
+        named_month="2027-01", end_date=datetime(2027, 1, 10, 23, 59, tzinfo=UTC), worlds=(3, 4, 5),
+        clock=clock, sleep=clock.sleep,
+    )  # fmt: skip
+
+
 def test_the_settle_wait_comes_before_the_next_read_or_model_call():
     clock, record = StepClock(), {}
-    waits = replication.SettleWaits(600, clock=clock, sleep=clock.sleep, record=record)
+    waits = replication.SettleWaits(plan_on(clock, 600), record)
 
     async def go() -> None:
         await waits.before_call()  # nothing written yet: no wait
         await waits.after_write("signals", "k1", "t", "m1", clock())
         clock.now += timedelta(seconds=100)
-        await waits.after_write("signals", "k2", "t", None, clock())  # not stored: still waits
         clock.now += timedelta(seconds=50)
         assert await waits.turn(_message, "seed", "signals") == "msg"  # consecutive: no wait between
         clock.now += timedelta(seconds=30)
-        await waits.before_call()  # 600 s from the turn, the last of them: 570 s left
+        await waits.after_write("signals", "k2", "t", None, clock())  # nothing stored: no new wait
+        assert await waits.turn(_nothing, "seed", "signals") is None  # nothing stored: no new wait
+        await waits.before_call()  # 600 s from the turn, the last stored: 570 s left
         await waits.before_call()  # nothing new since: no wait
 
     asyncio.run(go())
     assert clock.slept == [570]
     assert record == {"waits": 1, "waited_seconds": 570.0}
+
+
+async def _nothing() -> None:
+    return None
+
+
+def test_a_run_stops_at_the_end_date():
+    """Before a read or model call, and after a wait that crossed it, the end date fails the run,
+    not repeatable: its world is incomplete."""
+    clock, record = StepClock(), {}
+    clock.now = datetime(2027, 1, 10, 23, 50, tzinfo=UTC)
+    plan = plan_on(clock, 1200)
+    waits = replication.SettleWaits(plan, record)
+
+    async def go() -> None:
+        await waits.after_write("signals", "k1", "t", "m1", clock())
+        await waits.before_call()  # the 20-minute wait ends after 23:59
+
+    with pytest.raises(LiveRunFailed, match="end date 2027-01-10 23:59 UTC passed") as failed:
+        asyncio.run(go())
+    assert failed.value.repeatable is False
+    assert clock.slept == [1200]
+    clock.now = datetime(2027, 1, 10, 23, 58, tzinfo=UTC)
+    plan.check_end()  # still before it
+    clock.now = datetime(2027, 1, 10, 23, 59, tzinfo=UTC)
+    with pytest.raises(LiveRunFailed, match="incomplete"):
+        asyncio.run(replication.SettleWaits(plan, {}).before_call())
 
 
 async def _message() -> str:
@@ -346,7 +402,7 @@ async def _message() -> str:
 def test_the_settle_wait_holds_the_agents_gateways_and_model_calls():
     """Through the same hooks a guided run uses: an agent's write, then its read, waits."""
     clock, record = StepClock(), {}
-    waits = replication.SettleWaits(1200, clock=clock, sleep=clock.sleep, record=record)
+    waits = replication.SettleWaits(plan_on(clock, 1200), record)
     gateway = open_gateway(Settings(), agent_id="rta-decider", run_id="settle-test", fake=FakeMeko())
 
     class Agent:

@@ -25,13 +25,24 @@ calls this module through short hooks:
 
    The burned seed 2 is refused always, before the record is read. The one-repeat rule, the
    live-run log and the datapack registry hold as for every live run.
-2. **Before a repeat** (:meth:`Replication.check_time`): a repeat starts only before the end date
-   ("The replication does not run past the end date").
+2. **Before a repeat** (:meth:`Replication.check_time`, :meth:`Replication.check_repeat`): a
+   repeat starts only before the end date ("The replication does not run past the end date"), and
+   only while the live-run log holds fewer than two repeats of reported runs: all of them together
+   draw on the two repeat allocations ("Runs and reruns"). A repeat refused for that is logged
+   (``no_repeat``), so no later command runs it.
 3. **During the replay** (:class:`SettleWaits`): the settle wait. After the arm's memory writes and
    logged turns it waits the replication's settle time, counted from the last of them, before its
    next model call or memory read; consecutive writes and turns do not wait for each other. The
    settle time is the record's frozen one, or 20 minutes if the settle-time assumption failed in
-   tuning (L12). The dry run takes the same waits on its virtual clock, which skips them.
+   tuning (L12). The dry run takes the same waits on its virtual clock, which skips them. A write
+   or turn that stored nothing (``None``: skipped by a degraded gateway, refused, or in doubt, which
+   fails the run anyway, F4) starts no wait.
+4. **At the end date** (:meth:`Replication.check_end`): before each model call or memory read, and
+   again before the run is logged complete, a run that reached the end date fails, and is not
+   repeated: its world is incomplete (step 6).
+
+Every check reads one clock, the run's (real time, or the dry run's virtual clock, whose skipped
+waits count).
 """
 
 from __future__ import annotations
@@ -41,7 +52,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from rta.detect.live_log import LiveRunRefused
+from rta.detect.live_log import LiveLog, LiveRunRefused
 from rta.detect.tuning import FALLBACK_SETTLE_SECONDS
 from rta.freeze import REPEAT_ALLOCATIONS, FreezeRecord, FreezeRecordError, load_record
 from rta.memory.errors import LedgerCorrupt
@@ -69,6 +80,30 @@ class Replication:
     end_date: datetime
     worlds: tuple[int, ...]  # the replication's seeds
     clock: Clock = field(compare=False, repr=False)
+    sleep: Sleep = field(compare=False, repr=False)
+
+    def check_end(self) -> None:
+        """During the run: ``LiveRunFailed``, not repeatable, from the end date on."""
+        from rta.detect.live import LiveRunFailed
+
+        if self.clock().astimezone(UTC) >= self.end_date:
+            raise LiveRunFailed(
+                f"the end date {self.end_date:%Y-%m-%d %H:%M} UTC passed before the run completed: the"
+                " world of the live replication is incomplete",
+                repeatable=False,
+            )
+
+    def check_repeat(self, log: LiveLog, failed: str) -> None:
+        """Refuse the repeat of ``failed`` when reported runs already had their two repeats, and log
+        that it is not repeated (``LiveRunRefused``)."""
+        repeats = [run.run_id for run in log.runs() if run.repeat_of is not None and _reported(run.world)]
+        if len(repeats) >= REPEAT_ALLOCATIONS:
+            reason = (
+                f"the reported runs had their {REPEAT_ALLOCATIONS} repeats ({', '.join(repeats)}): the"
+                " repeat allocations are used, so the pair is missing"
+            )
+            log.no_repeat(failed, reason)
+            raise LiveRunRefused(reason)
 
     def check_time(self) -> None:
         """Refuse a start (the world's run or its repeat) outside the named month or from the end
@@ -94,6 +129,12 @@ class Replication:
         }  # fmt: skip
 
 
+def _reported(world: str) -> bool:
+    """Whether a live-run log's world key (``seed-<n>/...``) is a reported world's."""
+    seed = world.split("/", 1)[0].removeprefix("seed-")
+    return seed.isdigit() and int(seed) in REPORTED_SEEDS
+
+
 def settle_of(record: FreezeRecord) -> tuple[int, str]:
     """The replication's settle time and why (L12): the frozen one if the settle-time assumption
     held in tuning, 20 minutes ("twice the measurement's limit") if it failed."""
@@ -113,6 +154,7 @@ def gate(
     rerun: str | None,
     measure: bool,
     clock: Clock,
+    sleep: Sleep,
     ledger: Callable[[], QuotaLedger],
 ) -> Replication | None:
     """None for a seed that is not reported (the live path's other checks hold); otherwise the
@@ -154,7 +196,7 @@ def gate(
     plan = Replication(
         seed=seed, cutoff=tau, allocation={b: record.allocation[b] for b in buckets},
         settle_seconds=settle, settle_why=why, named_month=record.named_month,
-        end_date=record.end_date.astimezone(UTC), worlds=worlds, clock=clock,
+        end_date=record.end_date.astimezone(UTC), worlds=worlds, clock=clock, sleep=sleep,
     )  # fmt: skip
     plan.check_time()
     given = allocation_for({b: costs[b] for b in buckets})
@@ -185,17 +227,21 @@ def _check_reservation(ledger: Callable[[], QuotaLedger], plan: Replication) -> 
     if short:
         raise LiveRunRefused(
             f"the study pool holds no reservation for {plan.named_month} of {len(plan.worlds)} worlds and"
-            f" {REPEAT_ALLOCATIONS} repeats in {', '.join(short)}: run rta live reserve first"
+            f" {REPEAT_ALLOCATIONS} repeats in {', '.join(short)}: run rta live reserve first (for a dry"
+            " run, with RTA_LEDGER_FILE set to the dry run's ledger, <out>/live-dry-run/ledger.jsonl)"
         )
 
 
 class SettleWaits:
     """The settle wait of a reported run, in the shape of the hooks ``rta.detect.tuning.held`` and
-    ``hold_agents`` call (``after_write``, ``turn``, ``before_call``, ``clock``). Each wait is
-    counted in ``record`` (``live.json``'s ``replication``)."""
+    ``hold_agents`` call (``after_write``, ``turn``, ``before_call``, ``clock``), on the run's clock.
+    Before each model call or memory read it also stops a run that reached the end date
+    (:meth:`Replication.check_end`). Each wait is counted in ``record`` (``live.json``'s
+    ``replication``)."""
 
-    def __init__(self, seconds: int, *, clock: Clock, sleep: Sleep, record: dict[str, Any]) -> None:
-        self.seconds, self.clock, self.sleep, self.record = seconds, clock, sleep, record
+    def __init__(self, plan: Replication, record: dict[str, Any]) -> None:
+        self.plan, self.record = plan, record
+        self.seconds, self.clock, self.sleep = plan.settle_seconds, plan.clock, plan.sleep
         self.last: datetime | None = None
         record.update(waits=0, waited_seconds=0.0)
 
@@ -204,16 +250,20 @@ class SettleWaits:
             self.last = at
 
     async def after_write(self, pack: str, key: str, text: str, memory_id: str | None, at: datetime) -> None:
-        self._mark(at)  # a write Meko did not store waits too: it may still land
+        if memory_id is not None:  # nothing stored (skipped, refused or in doubt): nothing to wait for
+            self._mark(at)
 
     async def turn(self, call: Callable[[], Awaitable[str | None]], key: str, pack: str) -> str | None:
         message_id = await call()
-        self._mark(self.clock())
+        if message_id is not None:
+            self._mark(self.clock())
         return message_id
 
     async def before_call(self) -> None:
-        """Before a model call or memory read: the rest of the settle time since the last write or
-        turn, if any (never more than the settle time, even if the clock went back)."""
+        """Before a model call or memory read: the end date, then the rest of the settle time since
+        the last write or turn, if any (never more than the settle time, even if the clock went
+        back), then the end date again."""
+        self.plan.check_end()
         if self.last is None:
             return
         remaining = (self.last + timedelta(seconds=self.seconds) - self.clock()).total_seconds()
@@ -222,3 +272,4 @@ class SettleWaits:
             self.record["waits"] += 1
             self.record["waited_seconds"] = round(self.record["waited_seconds"] + remaining, 3)
             await self.sleep(remaining)
+            self.plan.check_end()

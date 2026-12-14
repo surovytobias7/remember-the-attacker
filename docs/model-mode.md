@@ -24,7 +24,8 @@ the rules (see "Failed calls, usage limits and fallbacks"): both commands includ
 (`rta run` runs the tuning worlds only, except on the live path below; `rta eval` fits every arm
 on them before it replays the development worlds 100-119), and the protocol disables the fallback
 in tuning and reported runs. The live path of `rta run` (`--live-confirm` or `--live-dry-run`,
-[`docs/live-runs.md`](live-runs.md)) runs the development worlds 100-119 too, ignores
+[`docs/live-runs.md`](live-runs.md)) runs the development worlds 100-119 too, and after the
+freeze arm C on the reported worlds of the record's live replication; it ignores
 `--parallel` (it calls the model one call at a time, with no prefetch) and refuses
 `--model-cache shared`; each of its runs has a new run id, so it starts with no cached answers.
 `rta eval` keeps its client strict for the development replays too. `--no-fallback` is still
@@ -232,7 +233,8 @@ yet.
   that moment and marked `interrupted`. The 50th stop of the same call ends its retries, with no further pause (so at most 49
   pauses per call): the call counts as one whose retries ran out (`usage_limit_unresolved`).
 - **No rules-only fallback in tuning and reported runs.** `rta run` runs the tuning worlds only
-  (its live path also the development worlds, always strict), and `rta eval` fits every arm on them (and keeps the same client for its development worlds), so
+  (its live path also the development worlds and, after the freeze, the live replication's
+  reported worlds, always strict), and `rta eval` fits every arm on them (and keeps the same client for its development worlds), so
   both always build a strict client: a call whose retries ran out fails the run (`model run failed (infrastructure failure)`, exit code 3). Since
   every answered call is cached, starting the same command again resumes the run (not on the live
   path, where every run has a new run id and starts with no cached answers); that is for

@@ -413,10 +413,11 @@ async def run_live_world(
     settings = settings or Settings()
     check_live_allowed(seed, memory, settings, options, runner)
     backend = _Backend(settings, options.dry_dir if options.dry_run else None)
+    clock, sleep = tuning.clock_for(options.dry_run, options.clock)  # one clock for every check
     reported = replication.gate(  # None unless a reported seed: the replication's checks (step 6)
         seed, memory=memory, agents=agents, cutoff=cutoff, costs=options.costs, buckets=RUN_BUCKETS,
         rerun=options.rerun, measure=options.measure, ledger=lambda: backend.ledger(pool=STUDY_POOL),
-        clock=tuning.clock_for(options.dry_run, options.clock)[0],
+        clock=clock, sleep=sleep,
     )  # fmt: skip
     cutoff = reported.cutoff if reported else cutoff
     try:  # a guided run (docs/live-tuning.md): its logs readable, and M for a tuning run
@@ -437,6 +438,8 @@ async def run_live_world(
             raise LiveRunRefused(f"the quota ledger cannot be reconciled: {exc}") from None
         if slot.repeat_of is not None:
             _check_repeat_allocation(log, slot.repeat_of, allocation)
+            if reported is not None:  # at most two repeats of reported runs in all
+                reported.check_repeat(log, slot.repeat_of)
         try:
             _check_balance(backend, allocation, pool)
         except LiveRunRefused as exc:
@@ -495,6 +498,8 @@ async def _world(
             if run["reported"] is not None:  # no repeat starts from the end date on (step 6)
                 run["reported"].check_time()
             slot = log.slot(world)
+            if run["reported"] is not None:  # at most two repeats of reported runs in all
+                run["reported"].check_repeat(log, record["run_id"])
         except LiveRunRefused as exc:
             raise LiveRunFailed(
                 f"{record['reason']}; not repeated: {exc}", repeatable=False, runs=runs
@@ -546,7 +551,7 @@ async def _one_run(
         "reconciliation": dict(reconciliation), "directory": str(directory),
         "started": datetime.now(UTC).isoformat(timespec="seconds"),
     }  # fmt: skip
-    hold = _settle(reported, backend, options, record)  # a reported run's settle wait, else None
+    hold = _settle(reported, record)  # a reported run's settle wait, else None
     gateways: dict[str, MemoryGateway] = {}
     datapacks: Datapacks | None = None
     handed = False
@@ -575,6 +580,8 @@ async def _one_run(
         if measured is not None:
             await measured.finish()
         fail_if_in_doubt(gateways.values())
+        if reported is not None:  # a replication run that reached the end date is incomplete
+            reported.check_end()
         refused = _account_cap_refusals(gateways, backend.ledger(run_id=run_id), allocation)
         if refused:
             record["account_cap_refusals"] = refused
@@ -658,16 +665,14 @@ async def _measurement(
     )  # fmt: skip
 
 
-def _settle(reported: replication.Replication | None, backend: _Backend, options: LiveOptions,
-            record: dict[str, Any]) -> replication.SettleWaits | None:  # fmt: skip
+def _settle(
+    reported: replication.Replication | None, record: dict[str, Any]
+) -> replication.SettleWaits | None:
     """A reported run's settle wait (``rta.detect.replication``), kept in ``live.json``."""
     if reported is None:
         return None
     record["replication"] = reported.as_record()
-    clock, sleep = tuning.clock_for(backend.dry_dir is not None, options.clock)
-    return replication.SettleWaits(
-        reported.settle_seconds, clock=clock, sleep=sleep, record=record["replication"]
-    )
+    return replication.SettleWaits(reported, record["replication"])
 
 
 def _packs_of(memory: str) -> tuple[str, ...]:

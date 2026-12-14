@@ -44,15 +44,31 @@ spent (`rta.detect.replication.gate`):
 
 The burned seed 2 is refused always, and every other refusal of the live path still holds. The
 run then takes the path below: the live-run log's one-repeat rule, new datapacks, probes and the
-datapack registry. Its **settle wait** (L12): after the arm's memory writes and logged turns, it
+datapack registry. Two more rules hold for the replication:
+
+- **Two repeats in all.** All repeats of reported runs together draw on the two repeat
+  allocations ("Runs and reruns"): once the live-run log holds two repeats of reported worlds, a
+  third failed run is not repeated (its pair is missing), and a `no_repeat` line records it so no
+  later command repeats it.
+- **The end date.** No run or repeat starts from the end date on, and a run that reaches it
+  (checked before each model call or memory read, and before the run is logged complete) fails
+  and is not repeated: its world is incomplete (step 6). Every check reads the run's one clock.
+
+Its **settle wait** (L12): after the arm's memory writes and logged turns, it
 waits the replication's settle time, counted from the last of them, before its next model call or
-memory read; consecutive writes and turns do not wait for each other. The settle time is the
+memory read; consecutive writes and turns do not wait for each other. A write or turn that stored
+nothing (skipped by a degraded gateway, refused, or in doubt, which fails the run anyway) starts
+no wait. The settle time is the
 record's frozen one, or 20 minutes if the settle-time assumption failed in tuning. `live.json`
 and the run's `start` line in the live-run log keep a `replication` block: τ(C, live), the settle
 time and why, the named month, the end date and the replication's worlds; `live.json` also counts
 the waits taken (`waits`, `waited_seconds`). The dry run takes the same waits on its virtual clock,
 which skips them, and its month check reads that clock, so a dry run of a reported world, like the
-live run, starts in January 2027 only. With `--agents model` a dry run still calls the model.
+live run, starts in January 2027 only. Its reservation is read from the dry run's own ledger, so
+reserve there first: `RTA_LEDGER_FILE=<out>/live-dry-run/ledger.jsonl rta live reserve ...`. With
+`--agents model` a dry run still calls the model. **A dry run of a reported world replays and
+scores that world on FakeMeko**, outside the study's live-run log, as often as it is started with
+a new `--out`: it is an extra look at a reported world, so make one only if the owner allows it.
 
 ```sh
 # January 2027, after the freeze and rta live reserve: the record's costs, the portal before.
