@@ -15,7 +15,7 @@ uv run rta model plan --seeds 0,1 --memory patterns --poisoning governed,naive  
 uv run rta model smoke --calls 20            # 20 real calls: pin, retry and cache (spends usage)
 uv run rta run --fit --memory patterns --agents model   # arm C's model fit
 uv run rta run --fit --memory patterns --poisoning governed --agents model   # arm D's (naive: D-naive)
-uv run rta eval --agents arm                 # every arm with its own agents
+uv run rta eval --agents arm                 # every arm with its own agents, D and D-naive included
 ```
 
 `rta run` and `rta eval` take two options for model agents: `--parallel N` (calls at a time,
@@ -406,9 +406,14 @@ hours. Arm C's fit needs about 640 × 2,260 ≈ 1.4 million tokens (mostly cache
 reported 15% of the window already used by other work. A pause, if one comes, waits for the
 reset and continues.
 
-`rta eval --agents arm` on the 20 development worlds asks, on top of the fits, 17,844 calls for
-arms A, B and C (11,984 for A and C only). That is about 10 hours at 30 calls per minute (6.7 hours
-for A and C), and almost certainly several usage-limit pauses. With the cache, it can be stopped
+`rta eval --agents arm --arms B0,A,B,C` on the 20 development worlds asks, on top of the fits,
+17,844 calls for arms A, B and C (11,984 for A and C only). That is about 10 hours at 30 calls per
+minute (6.7 hours for A and C), and almost certainly several usage-limit pauses. The default
+`--arms` also runs D and D-naive: each is fitted on both tuning worlds, then replays every
+evaluation world (for H6). Their injected contacts open no case update, so each should make about
+arm C's calls, on the tuning worlds and on the evaluation worlds alike, roughly twice C's count
+together; `rta model plan --memory patterns --poisoning governed,naive` counts them for given
+seeds. With the cache, it can be stopped
 and resumed at any point. The times use the rate measured with the earlier prompt; without the
 prose answer, calls should be shorter, but that has not been measured.
 
