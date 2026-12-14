@@ -50,7 +50,11 @@ def _header(report: dict[str, Any]) -> list[str]:
         f"| CLI version | {_frozen(h['cli_version'])} | {run['cli_version'] or ''} |",
         f"| N_live | {_frozen(h['n_live'])} | no live run |",
         f"| tau per arm | {tau} | {source}: {fitted or 'none'}"
-        + (f"; not fitted: {', '.join(unfitted)}" if unfitted else "")
+        + (
+            f"; {'not evaluated' if _is_frozen(report) else 'not fitted'}: {', '.join(unfitted)}"
+            if unfitted
+            else ""
+        )
         + " |",
     ]
 

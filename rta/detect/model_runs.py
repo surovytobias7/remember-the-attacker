@@ -115,11 +115,13 @@ async def run_world_model(
     if Poisoning(poisoning) is not Poisoning.NONE:
         write_jsonl(directory / "injected_decisions.jsonl", result.injected_decisions)
     within = fit_cutoff([WorldRun(seed, world, decisions, frozenset())], 0.05)["cutoff"]
+    meta = run_fields(memory=memory, poisoning=poisoning, cutoff=cut, seconds=seconds,
+                      decisions=directory / "decisions.jsonl")  # fmt: skip
     summary = {
         "run_id": run_id,
         "seed": seed,
         "agents": "model",
-        **run_fields(memory=memory, poisoning=poisoning, cutoff=cut, seconds=seconds),
+        **meta,
         "stats": result.stats,
         "score": shown_score(seed, world, decisions, cut),
         "at_smallest_cutoff_within_5pct": shown_score(seed, world, decisions, within),

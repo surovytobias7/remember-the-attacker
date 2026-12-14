@@ -206,13 +206,16 @@ holding `summary.json` and `decisions.jsonl`. Its one allowed repeat is the same
 `<dir>/repeat/<run id>`; until repeats get run ids of their own (item F8 of
 [`docs/tuning-freeze.md`](tuning-freeze.md)), the report names it `repeat/<run id>`. Both writers
 now add to `summary.json` the arm's `memory` and `poisoning`, the `cutoff` its actions used, the
-`generator_version` and the replay's `seconds`.
+`generator_version`, the replay's `seconds` and `decisions_sha256`, the SHA-256 of the
+`decisions.jsonl` written next to it, which binds those decisions to that summary.
 
 **Which run is used** (one run per arm, backend and world; at most one repeat, only after an
 infrastructure failure, and the repeat replaces the failed run):
 
 - The first run is **failed** when its outputs are incomplete (a crash: `summary.json` or
-  `decisions.jsonl` missing or unreadable) or its model record shows a rules-only fallback. Its
+  `decisions.jsonl` missing or unreadable), its model record shows a rules-only fallback, or it ran
+  under another model pin (another model, CLI version or configuration hash, which "Runs and
+  reruns" counts as an infrastructure failure). Its
   repeat is then used and must pass every check below. With no repeat, or a repeat that fails too,
   the evaluation is refused: a second repeat is never allowed.
 - Otherwise the first run is used, and a repeat next to it is refused: a run is repeated only after
@@ -221,17 +224,23 @@ infrastructure failure, and the repeat replaces the failed run):
 **Checks.** The evaluation is refused, naming the arm, world and run, when the record is missing
 or not valid, or when the run used does not match: its run id, seed, agents, memory or poisoning
 are not the arm's; its cutoff is not the arm's frozen τ; its generator version is not the code's;
-a model run's pin (model, CLI version, effort, configuration, prompt and schema hashes) is not the
-pinned one, its client was not strict (`no_fallback`), or some answers came from the answer cache
-(a run starts with no cached answers); a rules run has a model record; its decisions are not
-exactly one per world event with an integer score; or a poisoning arm's summary has no citation
-counts. It is also refused when the `tuning-freeze` tag cannot be read or the record at that tag
-is not the record in use.
+its `decisions.jsonl` is not the file its summary's `decisions_sha256` names; a model run's pin
+(model, CLI version, effort, configuration, prompt and schema hashes) is not the pinned one (for
+the run used: a repeat, or a first run whose pin is fine), its client was not strict
+(`no_fallback`), its record lacks a count of fallbacks or of answers from the answer cache, or some
+answers came from that cache (a run starts with no cached answers); a rules run has a model record;
+its decisions are not exactly one per world event, each with an integer score from 0 to 100 and an
+action of the policy (`allow`, `step_up`, `hold`, `block`) that blocks or holds exactly when the
+score is at least τ; or a poisoning arm's summary is not its own arm's (`arm`), is of another
+script, or lacks a non-negative count of citing decisions and one non-negative count per scripted
+claim (whose total is at least the citing decisions). It is also refused when the tag
+`refs/tags/tuning-freeze` cannot be read (a branch of that name does not count) or the record at
+that tag is not the record in use.
 
 **Report.** The result header's frozen values are filled (item R1): the commit of the
 `tuning-freeze` tag, the model id and CLI version of the pin (whose digest the record holds), N_live
-and every arm's τ; the header's "this run" column shows the τ of the runs read, which equals the
-frozen one. The title says the τ was read from the freeze record and nothing was replayed. The
+and every arm's τ (all six, also when `--arms` evaluates only some); the header's "this run"
+column shows the τ of the runs read, which equals the frozen one. The title says the τ was read from the freeze record and nothing was replayed. The
 "Runs" section lists, for every arm and world, the run directory used and the failed run it
 replaces (`runs_used` in `eval.json`); failed first runs are listed with their reason but enter no
 analysis, and cost and latency come from the runs used. Each tuning false-positive count in the

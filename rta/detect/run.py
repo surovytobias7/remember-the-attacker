@@ -279,11 +279,13 @@ async def run_world(
     waves = shown_waves([seed])  # wave 3 only for a reported world, after the freeze
     score = score_run(world, result.decisions, waves=waves)
     within = smallest_cutoff_within(world, result.decisions, waves=waves)
+    meta = run_fields(memory=memory, poisoning=poisoning, cutoff=cut, seconds=seconds,
+                      decisions=directory / "decisions.jsonl")  # fmt: skip
     summary = {
         "run_id": run_id,
         "seed": seed,
         "agents": agents,
-        **run_fields(memory=memory, poisoning=poisoning, cutoff=cut, seconds=seconds),
+        **meta,
         "stats": result.stats,
         "score": score,
         "at_smallest_cutoff_within_5pct": {k: v for k, v in within.items() if k != "outcomes"},

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import hashlib
 import json
 import os
 import shutil
@@ -165,6 +166,11 @@ def test_frozen_eval_matches_a_direct_run_eval(setup):
     assert (header["model"], header["cli_version"], header["n_live"]) == (PIN["model"], PIN["cli_version"], 0)
     assert header["tau"] == taus
     assert header["this_run"]["tau"] == taus
+    # Every arm's frozen τ is printed, also when only some arms are evaluated.
+    some = run_frozen_eval(runs, arms=("B0", "C"), agents="rules")
+    assert some["header"]["tau"] == taus
+    assert some["header"]["this_run"]["tau"] == {"B0": taus["B0"], "C": taus["C"]}
+    assert "; not evaluated: A, B, D, D-naive |" in render(some)
     # Which run record each arm and world used.
     used = {(tuple(u["arms"]), u["seed"]): u["run"] for u in report["runs_used"]}
     assert used[(("B0", "A"), 100)] == "seed-100-memory-off-rules"
@@ -288,12 +294,62 @@ def test_missing_run_is_refused(setup):
         run_frozen_eval(runs, agents="rules")
 
 
+def rewrite_decisions(summary: Path, change, *, digest: bool = True) -> None:
+    """Change a run's decisions (a list of dicts); with ``digest`` its summary records the new file,
+    so only the decision checks can refuse it."""
+    path = summary.with_name("decisions.jsonl")
+    decisions = [json.loads(line) for line in path.read_text("utf-8").splitlines() if line]
+    decisions = change(decisions)
+    replace(path, "".join(json.dumps(d) + "\n" for d in decisions))
+    if digest:
+        sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        edit(summary, lambda s: s.update(decisions_sha256=sha))
+
+
+def test_decisions_of_another_run_are_refused(setup):
+    """Arm A's decisions put in place of arm C's (same events): the digest binds them to C's summary."""
+    _, _, runs, _ = setup
+    a, c = summary_path(runs, 100, "B0").parent, summary_path(runs, 100, "C").parent
+    replace(c / "decisions.jsonl", (a / "decisions.jsonl").read_text("utf-8"))
+    with pytest.raises(FrozenEvalError, match="decisions_sha256"):
+        run_frozen_eval(runs, agents="rules")
+
+
 def test_incomplete_decisions_are_refused(setup):
     _, _, runs, _ = setup
-    decisions = summary_path(runs, 100, "B").with_name("decisions.jsonl")
-    lines = decisions.read_text("utf-8").splitlines()
-    replace(decisions, "\n".join(lines[:-1]) + "\n")
+    rewrite_decisions(summary_path(runs, 100, "B"), lambda ds: ds[:-1])
     with pytest.raises(FrozenEvalError, match="not one per world event"):
+        run_frozen_eval(runs, agents="rules")
+
+
+def first_with(action: str):
+    def change(ds: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [d for d in ds if d["action"] == action][:1]
+
+    return change
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda d, tau: d.pop("action"), "no action of the policy"),
+        (lambda d, tau: d.update(action="flag"), "no action of the policy"),
+        (lambda d, tau: d.update(score=101), "no integer score from 0 to 100"),
+        (lambda d, tau: d.update(score=-1), "no integer score from 0 to 100"),
+        (lambda d, tau: d.update(score=50.0), "no integer score"),
+        (lambda d, tau: d.update(score=tau, action="allow"), "was not taken at"),
+        (lambda d, tau: d.update(score=tau - 1, action="block"), "was not taken at"),
+    ],
+)
+def test_decisions_that_scoring_cannot_read_are_refused(setup, change, message):
+    _, taus, runs, _ = setup
+
+    def broken(ds: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        change(ds[0], taus["C"])
+        return ds
+
+    rewrite_decisions(summary_path(runs, 100, "C"), broken)
+    with pytest.raises(FrozenEvalError, match=message):
         run_frozen_eval(runs, agents="rules")
 
 
@@ -303,6 +359,27 @@ def test_a_crashed_run_without_a_repeat_is_refused(setup):
     with pytest.raises(
         FrozenEvalError, match=r"seed-100-memory-signals-rules failed .*incomplete.* no repeat"
     ):
+        run_frozen_eval(runs, agents="rules")
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda p: p.clear(), "no count of decisions citing"),
+        (lambda p: p.update(decisions_citing_injected_claims=-1), "no count of decisions citing"),
+        (lambda p: p.update(citations_by_claim={}), "no count per scripted claim"),
+        (lambda p: p["citations_by_claim"].update(dict.fromkeys(p["citations_by_claim"], -1)),
+         "per scripted claim"),
+        (lambda p: p.update(arm="D-naive"), "arm 'D-naive''s, not D's"),
+        (lambda p: p.update(script="poisoning-v0"), "script is 'poisoning-v0'"),
+        (lambda p: p.update(decisions_citing_injected_claims=sum(p["citations_by_claim"].values()) + 1),
+         "fewer than its citing decisions"),
+    ],
+)  # fmt: skip
+def test_poisoning_counts_that_cannot_be_right_are_refused(setup, change, message):
+    _, _, runs, _ = setup
+    edit(summary_path(runs, 100, "D"), lambda s: change(s["stats"]["poisoning"]))
+    with pytest.raises(FrozenEvalError, match=message):
         run_frozen_eval(runs, agents="rules")
 
 
@@ -321,6 +398,9 @@ def test_a_poisoning_run_without_citation_counts_is_refused(setup):
         ({"no_fallback": False, "strict": False}, "not strict"),
         ({"answers": {"fresh": 30, "from_run": 0, "from_cache": 10}}, "from the cache"),
         ({"pin": None}, "no model record with its pin"),
+        ({"fallbacks": None}, "no count of fallbacks"),
+        ({"answers": {"fresh": 40}}, "no count of answers from the cache"),
+        ({"answers": None}, "no count of answers from the cache"),
     ],
 )
 def test_model_runs_that_do_not_match_the_pin_are_refused(setup, changes, message):
@@ -328,6 +408,34 @@ def test_model_runs_that_do_not_match_the_pin_are_refused(setup, changes, messag
     make_model_run(runs, 100, **changes)
     make_model_run(runs, 101)
     with pytest.raises(FrozenEvalError, match=message):
+        run_frozen_eval(runs, arms=("A",))
+
+
+def test_another_pin_is_an_infrastructure_failure_its_repeat_replaces(setup):
+    _, _, runs, _ = setup
+    other = {"file": "x", **{k: PIN[k] for k in PIN_KEYS}, "cli_version": "2.0.0"}
+    make_model_run(runs, 100, pin=other)
+    make_model_run(runs, 101)
+    with pytest.raises(
+        FrozenEvalError, match=r"failed \(another model pin .*cli_version.*\) and has no repeat"
+    ):
+        run_frozen_eval(runs, arms=("A",))
+    make_model_run(runs, 100, repeat=True)
+    report = run_frozen_eval(runs, arms=("A",))
+    [failed] = report["runs"]["failed"]
+    assert failed["failure"].startswith("another model pin")
+    assert report["runs_used"][0]["run"] == "repeat/seed-100-memory-off-model"
+
+
+def test_a_repeat_under_another_pin_is_refused(setup):
+    _, _, runs, _ = setup
+    other = {"file": "x", **{k: PIN[k] for k in PIN_KEYS}, "model": "claude-x"}
+    make_model_run(runs, 100, fallbacks=1, no_fallback=False)
+    make_model_run(runs, 100, repeat=True, pin=other)
+    make_model_run(runs, 101)
+    with pytest.raises(
+        FrozenEvalError, match="repeat/seed-100-memory-off-model does not match: model pin model"
+    ):
         run_frozen_eval(runs, arms=("A",))
 
 
@@ -414,6 +522,10 @@ def test_freeze_commit_is_the_tagged_commit_holding_this_record(built, tmp_path,
     (repo / "rta" / "tuning-freeze.json").write_text(raw, "utf-8")
     git(repo, "add", "rta/tuning-freeze.json")
     git(repo, "commit", "-q", "-m", "record")
+    git(repo, "branch", "tuning-freeze")  # a branch of that name is not the tag
+    with pytest.raises(FrozenEvalError, match="tag cannot be read"):
+        frozen.freeze_commit(parsed)
+    git(repo, "branch", "-D", "tuning-freeze")
     git(repo, "tag", "tuning-freeze")
     assert frozen.freeze_commit(parsed) == git(repo, "rev-parse", "HEAD")
     other = copy.deepcopy(record)

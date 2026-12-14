@@ -7,19 +7,22 @@ Tuning-freeze items R6 and R1 ([`docs/tuning-freeze.md`](../tuning-freeze.md)).
   `run_world_model` write, with no replay, no refit and no model or Meko call ("One replay serves
   every cutoff"; "Operating point": τ is never refitted on reported worlds). A run is located by
   its run id (`<dir>/<run id>`), its one repeat at `<dir>/repeat/<run id>`. Following "Runs and
-  reruns", a first run that is incomplete or shows a rules-only fallback is replaced by its repeat;
-  a repeat of a run that did not fail, a failed repeat, a missing run and any mismatch (run id,
-  seed, arm, τ, model pin, generator version, strictness, cached answers, incomplete decisions)
-  refuse the evaluation, as does a missing or invalid record. The report lists the run used per
+  reruns", a first run that is incomplete, shows a rules-only fallback or ran under another model
+  pin is replaced by its repeat; a repeat of a run that did not fail, a failed repeat, a missing
+  run and any mismatch (run id, seed, arm, τ, model pin, generator version, decisions digest,
+  strictness, missing or non-zero fallback and cache counts, decisions that are incomplete, out of
+  range or not taken at τ, poisoning counts that are not the arm's or not valid) refuse the
+  evaluation, as does a missing or invalid record. The report lists the run used per
   arm and world. Until F8 gives repeats run ids of their own, a repeat is named by its path.
   Frozen mode refuses where step 8 would report a missing pair; handling missing pairs is left to
   a later change.
 - **R1.** In frozen mode the result header's frozen values come from the record: the commit of the
-  `tuning-freeze` tag (refused unless the record at that tag is the record in use), the model id
-  and CLI version of the pin whose digest the record holds, N_live and every arm's τ. Outside
+  `tuning-freeze` tag (`refs/tags/tuning-freeze`, refused unless the record at that tag is the
+  record in use), the model id and CLI version of the pin whose digest the record holds, N_live and
+  every arm's τ, all six whichever arms are evaluated. Outside
   frozen mode they still print "not frozen".
-- `run_world` and `run_world_model` add `memory`, `poisoning`, `cutoff`, `generator_version` and
-  `seconds` to each run's `summary.json`, so frozen mode can check them. No decision, score or
+- `run_world` and `run_world_model` add `memory`, `poisoning`, `cutoff`, `generator_version`,
+  `seconds` and `decisions_sha256` to each run's `summary.json`, so frozen mode can check them. No decision, score or
   other output changes.
 - `docs/freeze-record.md`'s list of paths that still refuse the reported seeds now names
   `rta eval --frozen`.

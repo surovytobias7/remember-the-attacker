@@ -20,24 +20,30 @@ path, ``repeat/<run id>``.
 only after an infrastructure failure, and the repeat replaces the failed run):
 
 - the first run is **failed** when its outputs are incomplete (a crash: a missing or unreadable
-  ``summary.json`` or ``decisions.jsonl``) or its model record shows a rules-only fallback. Then
-  its repeat is used, and it must pass every check below; if it does not, or there is none, the
-  evaluation is refused (a second repeat is never allowed);
+  ``summary.json`` or ``decisions.jsonl``), its model record shows a rules-only fallback, or it
+  ran under another model pin (another model, CLI version or configuration hash: an
+  infrastructure failure, not a wrong file). Then its repeat is used, and it must pass every
+  check below; if it does not, or there is none, the evaluation is refused (a second repeat is
+  never allowed);
 - otherwise the first run is used, and a repeat next to it is refused, because a run is repeated
   only after a failure, and choosing between two good runs would choose by result.
 
 **Checks** on the run that is used; any failure refuses the whole evaluation and names the run:
 its run id, seed, agents, memory and poisoning are the arm's; its cutoff is the arm's frozen τ;
-its generator version is the code's (which the record's equals); a model run ran under the pinned
+its generator version is the code's (which the record's equals); its ``decisions.jsonl`` has the
+SHA-256 its summary records, so the decisions are the run's own; a model run ran under the pinned
 model, CLI version, effort, configuration hashes and prompt and schema hashes, strict
-(``no_fallback``), with no answer from the cache (a run starts with no cached model answers); a
-rules run has no model record; its decisions are exactly one per world event, each with an integer
-score; a poisoning arm's summary holds its citation counts. A record that is missing or not valid
-refuses the evaluation before any run is read.
+(``no_fallback``), and its record counts its fallbacks (0) and its answers from the cache (0: a run
+starts with no cached model answers); a rules run has no model record; its decisions are exactly
+one per world event, each with an integer score from 0 to 100 and an action of the policy, which
+blocks or holds exactly when the score is at least τ; a poisoning arm's summary is its own arm's,
+of the current script, with a non-negative citation count and one non-negative count per scripted
+claim. A record that is missing or not valid refuses the evaluation before any run is read.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from collections.abc import Iterable, Mapping, Sequence
@@ -61,6 +67,9 @@ BACKEND = "fake"  # every confirmatory world list is FakeMeko (rta.freeze, step 
 # The model pin's values a model run's record must show (``ModelClient.record``'s ``pin``).
 PIN_KEYS = ("model", "cli_version", "effort", "config_sha256", "system_prompt_sha256", "schema_sha256")
 REPO = Path(__file__).resolve().parents[2]
+ACTIONS = frozenset({"allow", "step_up", "hold", "block"})  # rta.detect.pipeline.action_for
+FLAGGED = frozenset({"hold", "block"})  # the actions at or above τ
+MAX_SCORE = 100
 
 
 class FrozenEvalError(ValueError):
@@ -76,6 +85,7 @@ class _Loaded:
     name: str  # the run's directory under the runs directory: its run id, or repeat/<run id>
     summary: dict[str, Any]
     decisions: list[dict[str, Any]]
+    decisions_sha256: str
 
 
 def reported_worlds(record: freeze.FreezeRecord) -> list[int]:
@@ -107,7 +117,9 @@ def freeze_commit(record: freeze.FreezeRecord) -> str:
             )
         return done.stdout
 
-    commit = git("rev-parse", "--verify", "--quiet", f"{FREEZE_TAG}^{{commit}}").decode("ascii").strip()
+    commit = (
+        git("rev-parse", "--verify", "--quiet", f"refs/tags/{FREEZE_TAG}^{{commit}}").decode("ascii").strip()
+    )
     tagged = git("show", f"{commit}:{RECORD_IN_REPO}")
     try:
         same = freeze.parse_record(tagged) == record
@@ -142,13 +154,13 @@ def _read(directory: Path, name: str) -> _Loaded:
         raise _Incomplete(f"{name}: no such run directory")
     try:
         summary = json.loads((directory / "summary.json").read_text("utf-8"))
-        lines = (directory / "decisions.jsonl").read_text("utf-8").splitlines()
-        decisions = [json.loads(line) for line in lines if line.strip()]
+        raw = (directory / "decisions.jsonl").read_bytes()
+        decisions = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
     except (OSError, ValueError) as exc:
         raise _Incomplete(f"{name}: its outputs are incomplete ({exc.__class__.__name__}: {exc})") from None
     if not isinstance(summary, dict) or not all(isinstance(d, dict) for d in decisions):
         raise _Incomplete(f"{name}: its outputs are incomplete (not a summary and decisions)")
-    return _Loaded(name, summary, decisions)
+    return _Loaded(name, summary, decisions, hashlib.sha256(raw).hexdigest())
 
 
 def _model(run: _Loaded) -> dict[str, Any] | None:
@@ -156,19 +168,20 @@ def _model(run: _Loaded) -> dict[str, Any] | None:
     return stats.get("model") if isinstance(stats, dict) else None
 
 
+def _count(value: Any) -> bool:
+    """A non-negative integer (never a boolean)."""
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
 def _fallbacks(run: _Loaded) -> int:
-    """The run's rules-only fallbacks by its model record. A count that is not a non-negative
-    integer counts as one, so such a run is never used without a repeat."""
+    """The run's rules-only fallbacks by its model record; 0 when it has no valid count, which
+    ``_problems`` refuses."""
     model = _model(run)
-    if not isinstance(model, dict):
-        return 0
-    value = model.get("fallbacks", 0)
-    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 1
+    value = model.get("fallbacks") if isinstance(model, dict) else None
+    return value if _count(value) else 0
 
 
-def _problems(
-    run: _Loaded, arm: Arm, seed: int, tau: int, world: WorldData, pin: Mapping[str, Any]
-) -> list[str]:
+def _problems(run: _Loaded, arm: Arm, seed: int, tau: int, world: WorldData) -> list[str]:
     """Why ``run`` cannot serve as ``arm``'s run of ``seed`` at ``tau``: every mismatch found."""
     s = run.summary
     expected = {
@@ -188,37 +201,80 @@ def _problems(
     if not isinstance(s.get("stats"), dict) or not isinstance(s.get("seconds"), (int, float)):
         out.append("its summary has no run statistics or seconds")
         return out
-    model = _model(run)
-    if arm.agents == "rules":
-        if model is not None:
-            out.append("a rules run has a model record")
-    elif not isinstance(model, dict) or not isinstance(model.get("pin"), dict):
-        out.append("a model run has no model record with its pin")
-    else:
-        out += [
-            f"model pin {key} is {model['pin'].get(key)!r}, pinned {pin[key]!r}"
-            for key in PIN_KEYS
-            if model["pin"].get(key) != pin[key]
-        ]
-        if model.get("no_fallback") is not True:
-            out.append("the model client was not strict (no_fallback is not true)")
-        if (model.get("answers") or {}).get("from_cache", 0):
-            out.append("some model answers came from the cache (a run starts with no cached answers)")
-    ids = [e["event_id"] for e in world.events]
-    got = [d.get("event_id") for d in run.decisions]
-    if sorted(map(str, got)) != sorted(ids) or len(got) != len(ids):
-        out.append(f"its decisions are not one per world event ({len(got)} decisions, {len(ids)} events)")
-    elif not all(
-        isinstance(d.get("score"), int) and not isinstance(d.get("score"), bool) for d in run.decisions
-    ):
-        out.append("a decision has no integer score")
+    if s.get("decisions_sha256") != run.decisions_sha256:
+        out.append("its decisions.jsonl is not the one its summary records (decisions_sha256)")
+    out += _model_problems(_model(run), arm)
+    out += _decision_problems(run.decisions, world, tau)
     if arm.poisoning != "none":
-        poisoned = s["stats"].get("poisoning")
-        if not isinstance(poisoned, dict) or not {
-            "decisions_citing_injected_claims",
-            "citations_by_claim",
-        } <= set(poisoned):
-            out.append("a poisoning run has no citation counts")
+        out += _poisoning_problems(s["stats"].get("poisoning"), arm)
+    return out
+
+
+def _pin_problems(run: _Loaded, pin: Mapping[str, Any]) -> list[str]:
+    """A model run's pin values that are not the pinned ones: an infrastructure failure."""
+    model = _model(run)
+    if not isinstance(model, dict) or not isinstance(model.get("pin"), dict):
+        return []
+    return [
+        f"model pin {key} is {model['pin'].get(key)!r}, pinned {pin[key]!r}"
+        for key in PIN_KEYS
+        if model["pin"].get(key) != pin[key]
+    ]
+
+
+def _model_problems(model: Any, arm: Arm) -> list[str]:
+    if arm.agents == "rules":
+        return ["a rules run has a model record"] if model is not None else []
+    if not isinstance(model, dict) or not isinstance(model.get("pin"), dict):
+        return ["a model run has no model record with its pin"]
+    out = []
+    if model.get("no_fallback") is not True:
+        out.append("the model client was not strict (no_fallback is not true)")
+    if not _count(model.get("fallbacks")):
+        out.append("the model record has no count of fallbacks")
+    answers = model.get("answers")
+    from_cache = answers.get("from_cache") if isinstance(answers, dict) else None
+    if not _count(from_cache):
+        out.append("the model record has no count of answers from the cache")
+    elif from_cache:
+        out.append("some model answers came from the cache (a run starts with no cached answers)")
+    return out
+
+
+def _decision_problems(decisions: Sequence[Mapping[str, Any]], world: WorldData, tau: int) -> list[str]:
+    ids = [e["event_id"] for e in world.events]
+    got = [d.get("event_id") for d in decisions]
+    if len(got) != len(ids) or len(set(map(str, got))) != len(got) or set(got) != set(ids):
+        return [f"its decisions are not one per world event ({len(got)} decisions, {len(ids)} events)"]
+    for d in decisions:
+        score, action = d.get("score"), d.get("action")
+        if not _count(score) or score > MAX_SCORE:
+            return [f"decision {d['event_id']} has no integer score from 0 to {MAX_SCORE}"]
+        if action not in ACTIONS:
+            return [f"decision {d['event_id']} has no action of the policy ({action!r})"]
+        if (action in FLAGGED) != (score >= tau):
+            return [f"decision {d['event_id']}: action {action} at score {score} was not taken at τ = {tau}"]
+    return []
+
+
+def _poisoning_problems(poisoned: Any, arm: Arm) -> list[str]:
+    from rta.detect.poisoning import SCRIPT, SCRIPT_VERSION
+
+    if not isinstance(poisoned, dict):
+        return ["a poisoning run has no citation counts"]
+    out = []
+    if poisoned.get("arm") != arm.name:
+        out.append(f"its poisoning counts are arm {poisoned.get('arm')!r}'s, not {arm.name}'s")
+    if poisoned.get("script") != SCRIPT_VERSION:
+        out.append(f"its poisoning script is {poisoned.get('script')!r}, not {SCRIPT_VERSION!r}")
+    citing, by_claim = poisoned.get("decisions_citing_injected_claims"), poisoned.get("citations_by_claim")
+    claims = {claim.key for claim in SCRIPT}
+    if not _count(citing):
+        out.append("a poisoning run has no count of decisions citing an injected claim")
+    if not isinstance(by_claim, dict) or set(by_claim) != claims or not all(map(_count, by_claim.values())):
+        out.append("a poisoning run has no count per scripted claim")
+    elif _count(citing) and sum(by_claim.values()) < citing:
+        out.append("its citations by claim are fewer than its citing decisions")
     return out
 
 
@@ -234,13 +290,17 @@ def choose_run(
         raise FrozenEvalError(f"arm {arm.name}, world {seed}: no run record {run_id} under {runs_dir}")
     try:
         first = _read(first_dir, run_id)
-        failure = (
-            f"rules-only fallback in {_fallbacks(first)} channel observations" if _fallbacks(first) else None
-        )
+        pinned = _pin_problems(first, pin)
+        if _fallbacks(first):
+            failure = f"rules-only fallback in {_fallbacks(first)} channel observations"
+        elif pinned:
+            failure = f"another model pin ({'; '.join(pinned)})"
+        else:
+            failure = None
     except _Incomplete as exc:
         first, failure = None, str(exc)
     if failure is None and first is not None:
-        problems = _problems(first, arm, seed, tau, world, pin)
+        problems = _problems(first, arm, seed, tau, world)  # its pin was checked above
         if problems:
             raise FrozenEvalError(
                 f"arm {arm.name}, world {seed}: run {run_id} does not match: {'; '.join(problems)}"
@@ -264,7 +324,7 @@ def choose_run(
             f"arm {arm.name}, world {seed}: the repeat {repeat_name} shows a rules-only fallback"
             " (at most one repeat per arm, backend and world)"
         )
-    problems = _problems(repeat, arm, seed, tau, world, pin)
+    problems = _pin_problems(repeat, pin) + _problems(repeat, arm, seed, tau, world)
     if problems:
         raise FrozenEvalError(
             f"arm {arm.name}, world {seed}: run {repeat_name} does not match: {'; '.join(problems)}"
@@ -388,9 +448,11 @@ def _finish(
         used += [{**r, "arms": served} for r in run["records"]]
         failed += [{**r, "arms": served} for r in run["failed"]]
     report["mode"] = "frozen"
+    from rta.eval.arms import ARMS
+
     report["header"] = records.header(
         header_values,
-        arms=names,
+        arms=[arm.name for arm in ARMS],  # every arm's frozen τ is printed, evaluated or not
         fitted_tau={arm.name: run_of(arm)["cutoff"] for arm in wanted},
         records=used,
     )
