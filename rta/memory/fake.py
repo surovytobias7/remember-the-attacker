@@ -15,6 +15,13 @@ With ``verbatim_extraction`` on (for the protocol's H6 only), every new conversa
 the worst case of Meko's server-side extraction: live Meko extracts memories from a turn's text,
 splitting and rewriting it (spike test_13), and FakeMeko otherwise extracts nothing.
 
+The knowledge base takes an upload in Meko's two steps (``knowledgebase_upload_document`` answers a
+presigned form; the file then goes to :meth:`FakeMeko.upload_file` instead of storage), indexes a
+markdown file at once by its ``#`` and ``##`` sections, and returns each section as Meko does, as
+``chunk_text`` that starts with the breadcrumb ``Section: <title> > <heading>``, from
+``knowledgebase_search`` and in ``context_search``'s ``knowledge_base`` bucket. A datapack without
+documents answers that bucket empty, as before.
+
 Ranking is a plain bag-of-words cosine, so FakeMeko measures the pipeline, not Meko's retrieval.
 Results from FakeMeko must be calibrated against live Meko before they are reported (research
 report, "Evaluation").
@@ -40,6 +47,7 @@ from rta.memory.transport import require_datapack
 _WORD = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
 _NAMESPACE = uuid.UUID("6f1c2a52-4a8e-4f4e-9a55-2f0a8c3e1b77")
 SEARCH_FLOOR = 0.2  # memory_search drops weaker rows, like Meko's memory_search_min_score
+FAKE_UPLOAD_URL = "https://fake-meko.invalid/upload"  # never fetched: FakeMeko takes the file itself
 
 
 def _vector(text: str) -> Counter[str]:
@@ -65,6 +73,43 @@ class _Memory:
 
 
 @dataclass
+class _Document:
+    key: str
+    filename: str
+    size: int
+    content_hash: str
+    order: int  # upload order in the datapack, for ties
+    chunks: list[tuple[str, str, Counter[str]]] = field(default_factory=list)  # (id, text, vector)
+    state: str = "pending"
+
+
+def _chunks(text: str) -> list[tuple[str, str]]:
+    """``(heading path, body)`` per section of a markdown file: the ``#`` title alone holds the text
+    before the first ``##`` heading (left out when empty), each ``##`` section is
+    ``<title> > <heading>``."""
+    title, heading, body = "", None, []
+    found: list[tuple[str, str]] = []
+
+    def close() -> None:
+        content = "\n".join(body).strip()
+        if heading is not None:
+            found.append((f"{title} > {heading}" if title else heading, content))
+        elif content and title:
+            found.append((title, content))
+
+    for line in text.replace("\r\n", "\n").split("\n"):
+        if line.startswith("## "):
+            close()
+            heading, body = line[3:].strip(), []
+        elif line.startswith("# ") and not title:
+            title, body = line[2:].strip(), []
+        else:
+            body.append(line)
+    close()
+    return found
+
+
+@dataclass
 class FakeMeko:
     """In-memory Meko. ``quota`` maps a ledger bucket (``memory_search``, ``turns``, ...) to the
     number of calls allowed before Meko-style quota errors start."""
@@ -76,6 +121,7 @@ class FakeMeko:
     conversations: dict[str, dict[str, Any]] = field(default_factory=dict)
     messages: dict[str, dict[str, Any]] = field(default_factory=dict)
     artifacts: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
+    documents: dict[str, dict[str, _Document]] = field(default_factory=dict)  # datapack -> key -> doc
     tokens: list[dict[str, Any]] = field(default_factory=list)
     calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     _used: Counter[str] = field(default_factory=Counter)
@@ -105,6 +151,25 @@ class FakeMeko:
 
     async def aclose(self) -> None:
         return None
+
+    async def upload_file(
+        self, url: str, fields: Mapping[str, str], filename: str, data: bytes, content_type: str
+    ) -> None:
+        """The second step of an upload: the file, sent to the form ``knowledgebase_upload_document``
+        answered. Indexed at once if its size and hash are the ones announced; else it fails."""
+        datapack, key = fields.get("datapack_id", ""), fields.get("key", "")
+        document = self.documents.get(datapack, {}).get(key)
+        if url != FAKE_UPLOAD_URL or document is None:
+            raise MekoError("knowledgebase_upload_document", "unknown upload form", None)
+        if len(data) != document.size or hashlib.sha256(data).hexdigest() != document.content_hash:
+            document.state = "failed"
+            return
+        text = data.decode("utf-8", errors="replace")
+        document.chunks = [
+            (str(uuid.uuid5(_NAMESPACE, f"chunk:{datapack}:{key}:{i}")), body, _vector(body))
+            for i, body in enumerate(f"Section: {path}\n\n{content}" for path, content in _chunks(text))
+        ]
+        document.state = "completed"
 
     def _new_id(self, *parts: str) -> str:
         self._counter += 1
@@ -210,7 +275,53 @@ class FakeMeko:
             if source in ("auto", "memory")
             else []
         )
-        return {"results": {"conversation": [], "memory": memory, "knowledge_base": []}}
+        knowledge = self._passages(args) if source in ("auto", "knowledge_base") else []
+        return {"results": {"conversation": [], "memory": memory, "knowledge_base": knowledge}}
+
+    def _passages(self, args: dict[str, Any]) -> list[dict[str, Any]]:
+        """Indexed passages of the datapack by cosine with the query, best first; ties keep upload
+        and section order. Passages that share no word with the query are left out."""
+        query = _vector(args["query"])
+        ranked: list[tuple[float, int, int, str, str]] = []
+        for document in self.documents.get(args["datapack_id"], {}).values():
+            if document.state != "completed":
+                continue
+            for index, (cid, text, vector) in enumerate(document.chunks):
+                score = round(_cosine(query, vector), 6)
+                if score > 0:
+                    ranked.append((score, document.order, index, cid, text))
+        ranked.sort(key=lambda row: (-row[0], row[1], row[2]))
+        return [
+            {"id": cid, "chunk_text": text, "score": score}
+            for score, _, _, cid, text in ranked[: int(args.get("limit") or 10)]
+        ]
+
+    def _knowledgebase_search(self, args: dict[str, Any]) -> dict[str, Any]:
+        rows = self._passages(args)
+        return {"results": rows, "count": len(rows)}
+
+    def _knowledgebase_upload_document(self, args: dict[str, Any]) -> dict[str, Any]:
+        datapack, filename, digest = args["datapack_id"], args["filename"], args["content_hash"]
+        key = f"{datapack}/{digest}/{filename}"
+        documents = self.documents.setdefault(datapack, {})
+        if key in documents and documents[key].state == "completed":
+            # As Meko answers it (its tool description): an empty url and no fields.
+            return {"datapack_id": datapack, "key": key, "already_uploaded": True, "url": ""}
+        order = documents[key].order if key in documents else len(documents)  # a retry keeps its place
+        documents[key] = _Document(key, filename, int(args["size"]), digest, order)
+        return {
+            "datapack_id": datapack,
+            "key": key,
+            "already_uploaded": False,
+            "url": FAKE_UPLOAD_URL,
+            "fields": {"key": key, "datapack_id": datapack},
+        }
+
+    def _knowledgebase_document_status(self, args: dict[str, Any]) -> dict[str, Any]:
+        document = self.documents.get(args["datapack_id"], {}).get(args["document_key"])
+        if document is None:
+            raise MekoError("knowledgebase_document_status", '{"error": "document_not_found"}', None)
+        return {"document_key": document.key, "filename": document.filename, "state": document.state}
 
     def _artifact_put(self, args: dict[str, Any]) -> dict[str, Any]:
         content = base64.b64decode(args["content_base64"])
