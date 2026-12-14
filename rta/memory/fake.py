@@ -123,6 +123,7 @@ class FakeMeko:
     artifacts: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
     documents: dict[str, dict[str, _Document]] = field(default_factory=dict)  # datapack -> key -> doc
     tokens: list[dict[str, Any]] = field(default_factory=list)
+    datapacks: dict[str, str] = field(default_factory=dict)  # name -> id, made by datapack_create
     calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     _used: Counter[str] = field(default_factory=Counter)
     _counter: int = 0
@@ -337,6 +338,37 @@ class FakeMeko:
                 "stored_in": "db",
             }
         return dict(self.artifacts[key])
+
+    def _datapack_create(self, args: dict[str, Any]) -> dict[str, Any]:
+        name = args.get("name")
+        if not isinstance(name, str) or not name:
+            raise MekoError("datapack_create", "a datapack needs a name")
+        if name in self.datapacks:  # names are unique across the platform
+            raise MekoError("datapack_create", "a datapack with this name exists")
+        datapack = self.datapacks[name] = self._new_id("datapack", name)
+        return {"datapack_id": datapack, "datapack_name": name, "memory_count": 0}
+
+    def _datapack_describe(self, args: dict[str, Any]) -> dict[str, Any]:
+        datapack = args["datapack_id"]
+        return {"datapack_id": datapack, "memory_count": len(self.memories.get(datapack, {}))}
+
+    def _memory_get_all(self, args: dict[str, Any]) -> dict[str, Any]:
+        """One page of the datapack's memories, newest write first; ``page_size`` defaults to 20 and
+        is capped at 100, as on Meko."""
+        page = int(args.get("page") or 1)
+        size = min(int(args.get("page_size") or 20), 100)
+        rows = sorted(self.memories.get(args["datapack_id"], {}).values(), key=lambda memory: -memory.seq)
+        chosen = rows[(page - 1) * size : page * size]
+        return {
+            "memories": [
+                {"id": memory.id, "data": memory.text, "conversation_id": memory.conversation_id}
+                for memory in chosen
+            ],
+            "total": len(rows),
+            "page": page,
+            "page_size": size,
+            "total_pages": -(-len(rows) // size),
+        }
 
     def _track_token_usage(self, args: dict[str, Any]) -> dict[str, Any]:
         self.tokens.append(args)
