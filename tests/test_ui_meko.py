@@ -1,0 +1,252 @@
+"""The demo's "Meko context" tab: its data layer (``rta.ui.meko``) on real replays of development
+world 100 (rules agents, FakeMeko), and (with the ui extra) the tab in the app."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import subprocess
+import sys
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from rta.detect import walkthrough as W
+from rta.ui import data as D
+from rta.ui import meko as M
+from rta.ui.runs import prepare
+from tests.test_ui import _app, _copy, _rendered, _scramble_held_out
+
+SEED = 100
+
+
+@pytest.fixture(scope="module")
+def runs(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    directory = tmp_path_factory.mktemp("meko-runs")
+    asyncio.run(prepare(directory, SEED))
+    return directory
+
+
+@pytest.fixture(scope="module")
+def meko(runs: Path) -> dict[str, M.MekoRun]:
+    return M.load_meko(runs, SEED)
+
+
+def _stats(runs: Path, arm: str) -> dict:
+    return json.loads((D.run_directory(runs, SEED, arm) / "summary.json").read_text("utf-8"))["stats"]
+
+
+def _views(meko: dict[str, M.MekoRun]) -> list:
+    views: list = [M.showcase_walkthroughs(meko)]
+    for m in meko.values():
+        views.append(M.usage(m))
+        views += [M.case_context(m, c) for c in M.case_ids(m)]
+    return views
+
+
+# ----- loading -------------------------------------------------------------------------------------
+
+
+def test_only_complete_current_replays_are_loaded(runs: Path, tmp_path: Path) -> None:
+    target = _copy(runs, tmp_path / "runs")
+    assert set(M.load_meko(target, SEED)) == set(D.ARMS)
+    (D.run_directory(target, SEED, D.ON) / "trace.jsonl").unlink()
+    with pytest.raises(D.DemoDataError, match="no complete patterns run"):
+        M.load_meko(target, SEED)
+
+
+def test_the_meko_layer_imports_no_ui_library() -> None:
+    code = (
+        "import sys, rta.ui.meko; "
+        "bad = [m for m in ('streamlit', 'plotly') if m in sys.modules]; "
+        "sys.exit(1 if bad else 0)"
+    )
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0  # noqa: S603
+
+
+# ----- how Meko is used ----------------------------------------------------------------------------
+
+
+def test_usage_counts_come_from_the_shown_traces(meko: dict[str, M.MekoRun]) -> None:
+    on = meko[D.ON]
+    used = M.usage(on)
+    traces = on.run.traces
+    by = {f.feature: f for f in used.features}
+    assert by["Shared memory (signals datapack)"].count == sum(len(t["memories_written"]) for t in traces)
+    assert by["Confirmed-pattern memory (patterns datapack)"].count == len(on.run.pattern_feed) == 3
+    assert by["Knowledge base (fraud playbooks)"].count == 6
+    assert by["Conversations as decision traces"].count == sum(1 for t in traces if t["turn_message_id"])
+    assert by["Artifacts (case files)"].count == 0
+    assert by["Token-usage tracking"].count == 0
+    calls = used.calls()
+    assert calls["memory_search"] == calls["context_search"] > 0
+    assert calls["conversation_add_message"] == len(traces)
+    assert calls["memory_add"] == by["Shared memory (signals datapack)"].count + 3
+    assert "artifact_put" not in calls
+    assert "track_token_usage" not in calls
+    # Who reads and writes which datapack.
+    writers = {(a.agent, a.datapack, a.operation) for a in used.access if a.count}
+    assert {(f"rta-{c}", "signals", "write") for c in D.CHANNELS} <= writers
+    assert ("rta-decider", "signals", "read") in writers
+    assert ("rta-decider", "patterns", "read") in writers
+    assert ("rta-decider", "patterns", "write") in writers
+    assert not any(a.agent != "rta-decider" and a.operation == "read" for a in used.access)
+
+
+def test_memory_off_makes_no_meko_call(meko: dict[str, M.MekoRun]) -> None:
+    used = M.usage(meko[D.OFF])
+    assert used.access == ()
+    assert used.calls() == {}
+    assert all(f.count == 0 for f in used.features)
+    kb = next(f for f in used.features if f.feature.startswith("Knowledge base"))
+    assert "ranked on this machine" in kb.detail
+
+
+def test_whole_month_counts_match_the_run_statistics(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With nothing held out, the counts equal what the pipeline itself counted, so the shown
+    period's counts are the same measure, only cut at wave 3."""
+    monkeypatch.setattr(W, "holdout_start", lambda start: start + timedelta(days=10_000))
+    monkeypatch.setattr(W, "HELD_OUT_WAVE", -1)
+    whole = M.load_meko(runs, SEED)[D.ON]
+    stats = _stats(runs, D.ON)
+    calls = M.usage(whole).calls()
+    assert calls["memory_add"] == stats["memory_writes"]
+    assert calls["memory_search"] + calls["context_search"] == stats["memory_recalls"]
+    assert calls["conversation_add_message"] == stats["turns_logged"]
+    explained = next(f for f in M.usage(whole).features if f.feature.startswith("Knowledge base"))
+    assert f"{stats['playbooks']['explained_updates']['meko']} case updates" in explained.detail
+
+
+def test_held_out_inputs_change_nothing_shown(runs: Path, meko: dict[str, M.MekoRun], tmp_path: Path) -> None:
+    target = _copy(runs, tmp_path / "runs")
+    assert _scramble_held_out(target) > 100
+    for arm in D.ARMS:  # the whole-month counts of the summaries too
+        path = D.run_directory(target, SEED, arm) / "summary.json"
+        summary = json.loads(path.read_text("utf-8"))
+        stats = summary["stats"]
+        stats.update(memory_writes=9999, memory_recalls=9999, turns_logged=9999, case_updates=9999)
+        if "playbooks" in stats:
+            stats["playbooks"]["explained_updates"] = {"meko": 9999, "local": 9999}
+        path.write_text(json.dumps(summary), "utf-8")
+    assert _views(M.load_meko(target, SEED)) == _views(meko)
+
+
+# ----- one case's Meko context ---------------------------------------------------------------------
+
+
+def _showcase_case(runs: Path, meko: dict[str, M.MekoRun]) -> str:
+    show = D.pick_showcase(D.load_demo(runs, SEED))
+    assert show is not None
+    case = M.first_flag_case(meko[D.ON], [show.flag.event_id])
+    assert case is not None
+    return case
+
+
+def test_case_context_follows_the_trace(runs: Path, meko: dict[str, M.MekoRun]) -> None:
+    on = meko[D.ON]
+    case_id = _showcase_case(runs, meko)
+    context = M.case_context(on, case_id)
+    traces = [t for t in on.run.traces if t["case_id"] == case_id]
+    assert [u.event_id for u in context.updates] == [t["event_id"] for t in traces]
+    assert context.turn_ids == tuple(t["turn_message_id"] for t in traces)
+    assert context.artifacts == ()
+    for update, trace in zip(context.updates, traces, strict=True):
+        used = trace["memories_used"]
+        hits = [h for r in update.reads for h in r.hits]
+        assert [h.memory_id for h in hits] == [u["memory_id"] for u in used]
+        assert [h.accepted for h in hits] == [bool(u["verified"]) for u in used]
+        channel = on.run.event_by_id[trace["event_id"]]["channel"]
+        assert [(w.memory_id, w.agent, w.channel, w.datapack) for w in update.written] == [
+            (m, f"rta-{channel}", channel, "signals") for m in trace["memories_written"]
+        ]
+        assert update.playbook is not None
+        assert update.playbook.source == "meko"
+        if update.reads:
+            assert [(r.tool, r.datapack) for r in update.reads] == [
+                ("memory_search", "signals"),
+                ("context_search", "patterns"),
+            ]
+            assert update.reads[0].query == update.reads[1].query
+            assert update.reads[0].query == W.behaviour(on.derived.window[trace["event_id"]])
+    # The showcase case is the one where a confirmed pattern counted: its context says so.
+    assert any(t["guard"]["pattern_matches"] for t in traces)
+
+
+def test_accepted_hits_are_exactly_the_verified_ones(meko: dict[str, M.MekoRun]) -> None:
+    on = meko[D.ON]
+    accepted = sum(len(M.case_context(on, c).accepted) for c in M.case_ids(on))
+    assert accepted == sum(1 for t in on.run.traces for u in t["memories_used"] if u["verified"])
+    assert accepted > 0
+    for c in M.case_ids(on):
+        for hit in M.case_context(on, c).accepted:
+            assert hit.verdict.startswith("accepted")
+
+
+def test_memory_off_cases_read_and_write_nothing(meko: dict[str, M.MekoRun]) -> None:
+    off = meko[D.OFF]
+    for case_id in M.case_ids(off):
+        for update in M.case_context(off, case_id).updates:
+            assert update.reads == ()
+            assert update.written == ()
+            assert update.turn_id is None
+            assert update.no_read is not None
+            assert "memory is off" in update.no_read
+
+
+def test_no_label_reaches_the_case_context(runs: Path, meko: dict[str, M.MekoRun]) -> None:
+    world = D.run_directory(runs, SEED, D.ON) / "world"
+    tokens = set()
+    for c in json.loads((world / "campaigns.json").read_text("utf-8")):
+        tokens |= {c["campaign_id"], f"crew {c['crew']}"} | ({c["ring_id"]} if c["ring_id"] else set())
+    for m in meko.values():
+        for case_id in M.case_ids(m):
+            context = M.case_context(m, case_id)
+            # The playbook passage is knowledge-base text, not a label; leave it out of the check.
+            text = repr([(u.event_id, u.reads, u.written, u.turn_id, u.no_read) for u in context.updates])
+            assert not [t for t in tokens if t in text], case_id
+            assert "is_attack" not in text
+            assert "campaign" not in text
+
+
+def test_an_unknown_case_is_refused(meko: dict[str, M.MekoRun]) -> None:
+    with pytest.raises(KeyError):
+        M.case_context(meko[D.ON], "case-9999")
+
+
+# ----- the showcase walkthroughs -------------------------------------------------------------------
+
+
+def test_showcase_walkthroughs_are_the_walkthrough_commands(runs: Path, meko: dict[str, M.MekoRun]) -> None:
+    markdown = M.showcase_walkthroughs(meko)
+    assert markdown == M.showcase_walkthroughs(M.load_meko(runs, SEED))  # deterministic
+    assert M.WALKTHROUGH_NOTE in markdown
+    assert markdown.count("\n## Walkthrough ") == 3
+    assert "FakeMeko" in markdown
+    # Detector's and evaluator's views stay apart, as in rta walkthrough.
+    assert markdown.count(W.EVALUATOR_HEADING) == 3
+    loaded = [meko[D.ON].run, meko[D.OFF].run]
+    assert markdown == W.render(loaded, W.pick_showcase(loaded), note=M.WALKTHROUGH_NOTE)
+    assert M.walkthrough_filename(SEED) == "walkthroughs-demo-seed-100.md"
+
+
+# ----- the tab in the app (ui extra) ---------------------------------------------------------------
+
+
+def test_the_meko_tab_renders_and_says_it_is_fake_meko(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    at = _app(runs, monkeypatch)
+    assert any(i.value == M.FAKE_MEKO_NOTE for i in at.info)
+    shown = _rendered(at)
+    text = repr(shown)
+    assert "How Meko is used" in text
+    assert "rta-decider" in text
+    assert "context_search" in text
+    assert "W3-" not in text
+    buttons = at.get("download_button")
+    assert len(buttons) == 1
+    at.segmented_control(key="meko-arm").set_value(D.OFF).run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert "memory is off in this arm" in repr(_rendered(at)).lower()
+    at.segmented_control(key="meko-arm").set_value(D.ON).run()
+    at.selectbox(key="meko-case").select_index(0).run()
+    assert not at.exception, [e.value for e in at.exception]
