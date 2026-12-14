@@ -42,6 +42,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import time
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
@@ -55,6 +56,7 @@ from rta.detect.live_log import LiveLog, LiveRunRefused, Slot
 from rta.detect.memory import MemoryMode
 from rta.detect.pipeline import DEFAULT_CUTOFF, write_jsonl
 from rta.detect.run import AGENT_NAMES, DEVELOPMENT_SEEDS, RUNNABLE_SEEDS, replay_world, run_id_for
+from rta.detect.run_meta import run_fields
 from rta.memory import (
     AttemptLog,
     BudgetExceeded,
@@ -529,10 +531,12 @@ async def _one_run(
         # asks each agent in turn, and check_live_allowed refused a parallel client. From here
         # replay_world owns the gateways and closes them.
         handed = True
+        replay_start = time.perf_counter()
         world_data, result = await replay_world(
             seed, memory=memory, agents=agents, cutoff=cutoff, settings=backend.settings, runner=runner,
             run_id=run_id, gateways=gateways,
         )  # fmt: skip
+        seconds = time.perf_counter() - replay_start
         fail_if_in_doubt(gateways.values())
         refused = _account_cap_refusals(gateways, backend.ledger(run_id=run_id), allocation)
         if refused:
@@ -545,7 +549,7 @@ async def _one_run(
         record["used_in_run"] = _used(backend, run_id)
         # Provisional until the live-run log, which decides, holds the run's end (below).
         record["status"], record["reason"], record["repeatable"] = UNCONFIRMED, None, False
-        _write_outputs(directory, record, world_data, result, cutoff, backend)
+        _write_outputs(directory, record, world_data, result, cutoff, backend, seconds)
     except WritesInDoubt as exc:
         pending = [asdict(doubt) for doubt in exc.pending]
         return _failed(record, log, gateways, backend, "a memory write in doubt", True, pending)
@@ -697,7 +701,7 @@ def _model_reason(exc: BaseException) -> str:
 
 
 def _write_outputs(directory: Path, record: dict[str, Any], world: Any, result: Any, cutoff: int | None,
-                   backend: _Backend) -> None:  # fmt: skip
+                   backend: _Backend, seconds: float) -> None:  # fmt: skip
     from rta.detect.model_runs import shown_score
 
     cut = DEFAULT_CUTOFF if cutoff is None else cutoff
@@ -705,10 +709,15 @@ def _write_outputs(directory: Path, record: dict[str, Any], world: Any, result: 
     write_jsonl(directory / "decisions.jsonl", decisions)
     write_jsonl(directory / "trace.jsonl", result.traces)
     backend.attempts.write_jsonl(directory / "meko-attempts.jsonl")
+    # The run's identity, as run_world writes it, so rta agreement can check that it reads the run
+    # it meant to (the live path runs no poisoning arm).
+    meta = run_fields(memory=record["memory"], poisoning="none", cutoff=cut, seconds=seconds,
+                      decisions=directory / "decisions.jsonl")  # fmt: skip
     summary = {
         "run_id": record["run_id"],
         "seed": record["seed"],
         "agents": record["agents"],
+        **meta,
         "stats": result.stats,
         "score": shown_score(record["seed"], world, decisions, cut),
     }
