@@ -1019,7 +1019,7 @@ def _rendered(at) -> dict[str, list[str]]:
 
 def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch)
-    assert len(at.tabs) == 5
+    assert len(at.tabs) == 6
     labels = [m.label for m in at.metric]
     assert "Wave 2 caught early" in labels
     assert "Genuine customers flagged" in labels
