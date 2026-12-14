@@ -17,8 +17,9 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
   of a turn. Each wait counts from the previous poll's actual send (waits of 5, 10, 20, 40, 80, 160
   and 285 seconds). A time-to-searchable is the actual send time of the poll that found it,
   measured from the write or the end of the turn; anything found by the seventh poll counts. The
-  actual send time is that of the call's answered attempt in the gateway's attempt log, so a
-  throttle wait, a retry or a rate-limit wait before it counts.
+  actual send time is that of the call's answered attempt: the clock reading of the last check
+  immediately before the transport sent it (below), so a throttle wait, a retry, a rate-limit wait
+  or a pause after the gateway stamped the attempt counts.
 - **The measurement gateway.** The measurement polls through a gateway of its own (so that its
   refusals never degrade the arm's), whose transport meters its calls, as live Meko's does
   (`guard_polls` refuses any other). It installs a cutoff guard on that gateway's throttle, gives
@@ -50,11 +51,12 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
   Meko error, a rate limit whose retry was refused too, retries that ran out) or the gateway
   degrading, for this poll or earlier, raises `PollRefused`, and the tuning run is an
   infrastructure failure. Its attempts are logged with their outcomes.
-- **Only attempts that left count as sent.** An attempt's line has a send time (and its month)
-  only when Meko answered it, refused it or may have received it (outcomes `answered`,
-  `rate_limited`, `quota`, `error`, `in_doubt`, and an attempt cancelled after it was handed to
-  the transport). An attempt never sent (`not_sent`, `ledger_refused`, `skipped`, or one the
-  cutoff refused) has none, and `polls_sent` in the report counts only the first kind.
+- **Only attempts that left count as sent.** An attempt left when the last check before the send
+  passed, immediately before the transport sent it; its line has that check's clock reading as its
+  send time (and its month). An attempt that never got there (`ledger_refused`, `skipped`, one the
+  cutoff refused, or a `not_sent` one whose session closed or whose reservation expired) has none,
+  and `polls_sent` in the report counts only attempts that left. The measurement gateway sends
+  one poll at a time.
 
 ## No poll in the named month (L13)
 

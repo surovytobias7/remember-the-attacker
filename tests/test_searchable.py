@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -475,6 +476,21 @@ def _jump_at_the_ledger(monkeypatch, clock: Clock, tool: str, nth: int) -> None:
     monkeypatch.setattr(QuotaLedger, "reserve", reserve)
 
 
+def _close_first(monkeypatch, tool: str) -> None:
+    """The first call of ``tool`` finds its session closed before it leaves (ConnectFailed raised
+    before the transport's last check, as the live transport does): never sent."""
+    original, seen = FakeMeko.call, {"n": 0}
+
+    async def call(self, name, args, *, reservation=None):
+        if name == tool:
+            seen["n"] += 1
+            if seen["n"] == 1:
+                raise ConnectFailed("connect", "transport error (closed)")
+        return await original(self, name, args, reservation=reservation)
+
+    monkeypatch.setattr(FakeMeko, "call", call)
+
+
 def _fail_first(monkeypatch, handler: str, failure: BaseException) -> None:
     original, seen = getattr(FakeMeko, handler), {"n": 0}
 
@@ -531,7 +547,7 @@ def test_every_send_path_is_refused_at_the_send_in_the_named_month(tmp_path, mon
         )
         nth = 2
     elif path == "connect_retry":
-        _fail_first(monkeypatch, "_memory_search", ConnectFailed("connect", "transport error (closed)"))
+        _close_first(monkeypatch, "memory_search")
         nth = 2
     elif path == "transport_retry":
         _fail_first(monkeypatch, "_memory_search", TransportFailed("memory_search", "transport error"))
@@ -553,10 +569,7 @@ def test_every_send_path_is_refused_at_the_send_in_the_named_month(tmp_path, mon
     assert all(p["sent_at"] is None or p["sent_at"] < "2026-12-31T23:50" for p in lines_)
     # The transport handled no call at or after the cutoff: every call it made is one logged as sent.
     sent = [p for p in lines_ if p["sent_at"] is not None]
-    # (FakeMeko records a call before its handler raises the simulated ConnectFailed, which in
-    # reality means the call never left.)
-    unsent = [p for p in lines_ if p["outcome"] == "not_sent"]
-    assert len(fake.calls) - calls_before == len(sent) + len(unsent)
+    assert len(fake.calls) - calls_before == len(sent)
     if "unmetered" in path:
         assert not [r for r in ledger_records(tmp_path) if r.get("tool") in unmetered]  # nothing charged
     # Every later poll through that gateway stops too.
@@ -657,7 +670,7 @@ def test_only_attempts_that_left_count_as_sent(tmp_path, monkeypatch):
     run(gw.write_signal("w-1", TEXT))
     # The session closed after the reservation, before the call left (not sent), then the retry
     # was answered.
-    _fail_first(monkeypatch, "_memory_search", ConnectFailed("connect", "transport error (closed)"))
+    _close_first(monkeypatch, "memory_search")
     item = measure_write(gw, log, clock)
     assert item.status == "found"
     searches = [p for p in polls(log) if p["tool"] == "memory_search"]
@@ -666,3 +679,49 @@ def test_only_attempts_that_left_count_as_sent(tmp_path, monkeypatch):
         ("answered", False, "2026-12"),
     ]
     assert (log.report()["polls"], log.report()["polls_sent"]) == (2, 1)
+
+
+def test_the_send_time_is_the_last_check_before_the_send(tmp_path, monkeypatch):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-1", TEXT))
+    original, seen = FakeMeko.call, {"n": 0}
+
+    async def paused(self, name, args, *, reservation=None):
+        if name == "memory_search":
+            seen["n"] += 1
+            if seen["n"] == 1:
+                clock.at += timedelta(seconds=30)  # paused after the gateway stamped the attempt
+        return await original(self, name, args, reservation=reservation)
+
+    monkeypatch.setattr(FakeMeko, "call", paused)
+    item = measure_write(gw, log, clock)
+    assert item.status == "found"
+    assert item.seconds == 35  # stamped at 5 s, checked and sent at 35 s
+    (search,) = [p for p in polls(log) if p["tool"] == "memory_search"]
+    assert search["sent_at"] == (START + timedelta(seconds=35)).isoformat(timespec="milliseconds")
+    assert log.wait_seconds() == 70  # twice the actual time
+
+
+def test_an_expired_reservation_is_not_sent(tmp_path, monkeypatch):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-1", TEXT))
+    original, seen = FakeMeko.call, {"n": 0}
+
+    async def expired(self, name, args, *, reservation=None):
+        if name == "memory_search":
+            seen["n"] += 1
+            if seen["n"] == 1:
+                reservation.inner = replace(reservation.inner, months=("2026-11",))  # no longer covers
+        return await original(self, name, args, reservation=reservation)
+
+    monkeypatch.setattr(FakeMeko, "call", expired)
+    item = measure_write(gw, log, clock)
+    assert item.status == "found"
+    searches = [p for p in polls(log) if p["tool"] == "memory_search"]
+    assert [(p["outcome"], p["sent_at"] is None) for p in searches] == [
+        ("not_sent", True),
+        ("answered", False),
+    ]
+    assert len([c for c in gw.transport.inner.calls if c[0] == "memory_search"]) == 1

@@ -431,8 +431,10 @@ class _CutoffCheck:
     the ledger's reservation, if there is one, and then refuses the call if the clock, read last,
     falls in the named month. Not sent, so not in doubt."""
 
-    def __init__(self, tool: str, inner: Reservation | None, clock: Clock, named_month: str) -> None:
-        self.tool, self.inner, self.clock, self.named_month = tool, inner, clock, named_month
+    def __init__(
+        self, tool: str, inner: Reservation | None, clock: Clock, named_month: str, send: _Send
+    ) -> None:
+        self.tool, self.inner, self.clock, self.named_month, self.send = tool, inner, clock, named_month, send
 
     def confirm(self) -> None:
         expired: ReservationExpired | None = None
@@ -443,32 +445,47 @@ class _CutoffCheck:
                 expired = exc
         # Read after the reservation's own check, so it is the last reading before the send; and a
         # reservation that expired because the named month came is reported as the cutoff.
-        if not polls_allowed(self.clock(), self.named_month):
+        now = self.clock()
+        if not polls_allowed(now, self.named_month):
             raise PollCutoff("no time-to-searchable poll is sent in the named month")
         if expired is not None:
             raise expired
+        self.send.at = now  # the call leaves now: its actual send time
+
+
+@dataclass
+class _Send:
+    """One call the measurement gateway handed to its transport, and the time its last check
+    passed, when it left (None if it never did)."""
+
+    tool: str
+    at: datetime | None = None
 
 
 class _CutoffConnection:
     """A connection whose every call carries a :class:`_CutoffCheck`."""
 
-    def __init__(self, inner: Any, clock: Clock, named_month: str) -> None:
-        self.inner, self.clock, self.named_month = inner, clock, named_month
+    def __init__(self, inner: Any, clock: Clock, named_month: str, sends: list[_Send]) -> None:
+        self.inner, self.clock, self.named_month, self.sends = inner, clock, named_month, sends
 
     async def call(
         self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
     ) -> Any:
-        check = _CutoffCheck(tool, reservation, self.clock, self.named_month)
+        send = _Send(tool)
+        self.sends.append(send)
+        check = _CutoffCheck(tool, reservation, self.clock, self.named_month, send)
         return await self.inner.call(tool, args, reservation=check)
 
 
 class _CutoffTransport:
     """The measurement gateway's transport, wrapped so that every call it sends, through a session
     (``connect``) or not, carries a :class:`_CutoffCheck`. Anything else is the inner transport's
-    (its quota flag, cassette, uploads)."""
+    (its quota flag, cassette, uploads). ``sends`` lists every call handed to the transport, in
+    order, with the time it left."""
 
     def __init__(self, inner: Any, clock: Clock, named_month: str) -> None:
         self.inner, self.clock, self.named_month = inner, clock, named_month
+        self.sends: list[_Send] = []
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.inner, name)
@@ -476,7 +493,7 @@ class _CutoffTransport:
     async def connect(self) -> _CutoffConnection:
         connect = getattr(self.inner, "connect", None)
         connection = self.inner if connect is None else await connect()
-        return _CutoffConnection(connection, self.clock, self.named_month)
+        return _CutoffConnection(connection, self.clock, self.named_month, self.sends)
 
     async def call(
         self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
@@ -508,17 +525,15 @@ def guard_polls(gateway: MemoryGateway, clock: Clock, named_month: str = NAMED_M
     gateway.ledger = replace(gateway.ledger, refuse_months=gateway.ledger.refuse_months | {named_month})
 
 
-# Outcomes of an attempt that left for Meko (Meko answered it, refused it, or it may have reached
-# Meko before it failed in transit). Every other attempt was never sent and has no send time in
-# the log, whatever time the gateway stamped on it before handing it to the transport.
-SENT_OUTCOMES = frozenset({"answered", "in_doubt", "rate_limited", "quota", "error"})
-
-
 class _Poller:
     """Sends the polls of one measured write or turn and logs every attempt the gateway made for
     each, retries and listing pages included, from the gateway's attempt log: its tool, attempt
     number, actual send time (None unless it left), outcome and whether the ledger metered it.
-    Every poll and every retry is so taken out of the per-world cost.
+    Every poll and every retry is so taken out of the per-world cost. An attempt left when its last
+    check passed (see :class:`_CutoffCheck`), immediately before the transport sent it, and its
+    actual send time is that check's clock reading, not the earlier time the gateway stamped on
+    it. The gateway sends one poll at a time, so its attempts given a send time match, in order,
+    the calls its transport was handed.
 
     A poll's result is decided by the clock read once the call has come back, however it came
     back (an answer, a refusal, an error, a degraded gateway, the guard): at or after the cutoff
@@ -549,12 +564,12 @@ class _Poller:
         self._stop_if_cut_off()
         attempts = self.gateway.attempt_log.attempts
         start = len(attempts)
+        self._sends = self.gateway.transport.sends  # a _CutoffTransport (see guard_polls)
+        self._first = len(self._sends)
         try:
             result = await call()
         except PollCutoff:
-            # The attempt the guard refused (at the throttle or at the send) was never sent, though
-            # the gateway may have stamped its send time just before handing it to the transport.
-            self._log(attempts[start:], cut_off=True)
+            self._log(attempts[start:])
             raise
         except MekoError:
             self._log(attempts[start:])
@@ -571,18 +586,23 @@ class _Poller:
             if not made:  # the gateway was degraded already: nothing was sent
                 self.log.poll(self.run, self.kind, self.key, tool, 0, None, "skipped", False)
             raise PollRefused(f"a time-to-searchable poll ({tool}) was refused or degraded the gateway")
-        answered = [a for a in made if a.outcome == "answered" and a.sent_at]
-        return result, (datetime.fromisoformat(answered[-1].sent_at) if answered else None)
+        answered = [at for a, at in made if a.outcome == "answered" and at is not None]
+        return result, (answered[-1] if answered else None)
 
-    def _log(self, new: Sequence[Any], *, cut_off: bool = False) -> list[Any]:
+    def _log(self, new: Sequence[Any]) -> list[tuple[Any, datetime | None]]:
+        """Log the poll's attempts, each with its actual send time, and return them with it."""
         made = [a for a in new if a.agent_id == self.gateway.agent_id and a.run_id == self.gateway.run_id]
-        for i, a in enumerate(made):
-            # An attempt aborted otherwise (a cancellation) may have left: its send time is kept.
-            refused = cut_off and i == len(made) - 1 and a.outcome == "aborted"
-            left = a.outcome in SENT_OUTCOMES or (a.outcome == "aborted" and not refused)
-            sent = datetime.fromisoformat(a.sent_at) if a.sent_at and left else None
-            self.log.poll(self.run, self.kind, self.key, a.tool, a.attempt, sent, a.outcome, a.metered)
-        return made
+        handed = self._sends[self._first :]
+        stamped = [a for a in made if a.sent_at]  # each was handed to the transport next
+        if len(stamped) != len(handed):
+            raise RuntimeError("the measurement gateway sends one poll at a time")
+        times = iter(send.at for send in handed)
+        out = []
+        for a in made:
+            at = next(times) if a.sent_at else None
+            self.log.poll(self.run, self.kind, self.key, a.tool, a.attempt, at, a.outcome, a.metered)
+            out.append((a, at))
+        return out
 
 
 def _cut_off(gateway: MemoryGateway) -> bool:
