@@ -360,6 +360,8 @@ LIVE_REFUSALS = {
     "other memory": ({"memory": "signals"}, "live.json has memory"),
     "other agents": ({"agents": "model"}, "live.json has agents"),
     "backend not a string": ({"backend": []}, "not live Meko"),
+    "degradations not a list": ({"degradations": {"bucket": "memory_search"}}, "no list of degradations"),
+    "no degradations": ({"degradations": None}, "no list of degradations"),
 }
 
 
@@ -675,6 +677,22 @@ def test_refuses_an_accepted_pattern_without_its_id_or_a_candidate_without_a_ver
         agree(fake, live)
     edit_trace(live, lambda rows: [m.update(verified=None) for t in rows for m in t["memories_used"]])
     with pytest.raises(AgreementError, match="has no verdict"):
+        agree(fake, live)
+
+
+@pytest.mark.parametrize("pattern_id", ["", "pattern-", "p1", 1])
+def test_refuses_an_accepted_pattern_id_that_is_not_one(runs, pattern_id):
+    fake, live = runs
+    for run in (fake, live):
+        edit_trace(run, lambda rows: [m.update(pattern_id=pattern_id) for t in rows for m in accepted(t)])
+    with pytest.raises(AgreementError, match="has no pattern id"):
+        agree(fake, live)
+
+
+def test_refuses_json_nested_too_deep(runs):
+    fake, live = runs
+    (live / "summary.json").write_text("[" * 50_000 + "]" * 50_000, "utf-8")
+    with pytest.raises(AgreementError, match="outputs are incomplete"):
         agree(fake, live)
 
 

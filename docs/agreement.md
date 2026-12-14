@@ -78,9 +78,9 @@ It refuses, naming every problem, when:
   `agent_called`);
 - the trace is not the decisions' own: a line of another run, two lines of one event, a line
   without its `memories_used` list or guard, a memory used that names no datapack (`signals` or
-  `patterns`), a pattern candidate without a `verified` verdict, an
-  accepted pattern without its `pattern_id`, or not exactly one line per decision that called the
-  agents (`agent_called`), in the same order, with that decision's case, score and action;
+  `patterns`), a pattern candidate without a `verified` verdict, an accepted pattern without its
+  `pattern_id` (`pattern-<n>`), or not exactly one line per decision that called the agents
+  (`agent_called`), in the same order, with that decision's case, score and action;
 - an action at or above τ is not `block` exactly when its case's guard allows a block (the guard
   of the case's latest update, as the policy applies it; a decision that did not call the agents
   must also have that update's standing score);
@@ -89,9 +89,9 @@ It refuses, naming every problem, when:
   per-run answer cache and no cached answer, or its record lacks what `rta eval --frozen` reads (the
   same checks); a rules run has a model record;
 - the live run has no `live.json`, or its backend is not `live` or `record`, its status is not
-  `completed`, or its run id, seed, agents or memory differ from its summary's (`--stand-in` drops
-  the first two, so a FakeMeko run can stand in for development and tests; the report then says
-  `STAND-IN`);
+  `completed`, it has no list of `degradations`, or its run id, seed, agents or memory differ from
+  its summary's (`--stand-in` drops the first two, so a FakeMeko run can stand in for development
+  and tests; the report then says `STAND-IN`);
 - the FakeMeko run has a `live.json`, whatever it holds (a live-path or dry run, not a FakeMeko
   run);
 - the arm makes no Meko call (B0, A: one run serves both backends), or is a poisoning arm (D,

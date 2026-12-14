@@ -71,6 +71,7 @@ PATTERNS_PACK = "patterns"
 PACKS = frozenset({"signals", PATTERNS_PACK})  # the datapacks a trace's memories_used names
 LIVE_BACKENDS = frozenset({"live", "record"})  # live.json's backend of a run on live Meko
 # The live path's run id after the arm's id: the UTC start and a random suffix (``new_run_id``).
+PATTERN_ID = re.compile(r"pattern-\d+")  # ``SharedMemory.learn``'s pattern ids
 LIVE_SUFFIX = re.compile(r"-\d{8}T\d{6}Z-[0-9a-f]{6}")
 ACTIONS = ("allow", "step_up", "hold", "block")
 # The model pin's values a model run's record must show (``ModelClient.record``'s ``pin``).
@@ -111,7 +112,7 @@ def read_run(directory: Path, label: str) -> Run:
         live_path = directory / "live.json"
         has_live = live_path.exists()
         live = json.loads(live_path.read_text("utf-8")) if has_live else None
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:  # RecursionError: JSON nested too deep
         raise AgreementError(
             f"{label} run {directory}: its outputs are incomplete ({exc.__class__.__name__}: {exc})"
         ) from None
@@ -182,8 +183,12 @@ def _trace_problems(run: Run) -> list[str]:
     patterns = [m for t in run.traces for m in t["memories_used"] if m["pack"] == PATTERNS_PACK]
     if not all(isinstance(m.get("verified"), bool) for m in patterns):
         return ["a pattern candidate in a trace line has no verdict (verified)"]
-    if not all(isinstance(m.get("pattern_id"), str) for m in patterns if m["verified"]):
-        return ["an accepted pattern in a trace line has no pattern id"]
+    if not all(
+        isinstance(m.get("pattern_id"), str) and PATTERN_ID.fullmatch(m["pattern_id"])
+        for m in patterns
+        if m["verified"]
+    ):
+        return ["an accepted pattern in a trace line has no pattern id (pattern-<n>)"]
     guards = [t.get("guard") for t in run.traces]
     if not all(isinstance(g, dict) and isinstance(g.get("allows_block"), bool) for g in guards):
         return ["a trace line has no guard (allows_block)"]
@@ -259,6 +264,8 @@ def _backend_problems(fake: Run, live: Run, stand_in: bool) -> list[str]:
     backend = record.get("backend")
     if not stand_in and not (isinstance(backend, str) and backend in LIVE_BACKENDS):
         out.append(f"the live run's backend is {record.get('backend')!r}, not live Meko")
+    if not isinstance(record.get("degradations"), list):
+        out.append("the live run's live.json has no list of degradations")
     if record.get("status") != "completed":
         out.append(f"the live run's status is {record.get('status')!r}, not 'completed'")
     for key in ("run_id", "seed", "agents", "memory"):
@@ -425,7 +432,7 @@ def compare(
             "directory": str(live_dir),
             "tau": tau_live,
             "backend": live.live.get("backend") if live.live else "FakeMeko (stand-in)",
-            "degradations": len(degradations) if isinstance(degradations, list) else 0,
+            "degradations": len(degradations) if isinstance(degradations, list) else 0,  # checked
         },
         "retrieval": hit_at_3(fake.traces, live.traces),
         "decisions": decision_agreement(fake.decisions, live.decisions),
