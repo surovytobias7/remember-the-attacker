@@ -4,8 +4,8 @@ generator version, decisions digest), so the comparison accepts it as the live s
 
 No live Meko call, no quota and no model: rules agents on development world 100, the dry run's
 FakeMeko, in the test's own temporary directory. The runs are made per test, after the settings
-isolation (``isolated_settings``, tests/conftest.py) and the guard that no reported world is built
-(``never_build_a_reported_world``, tests/test_freeze.py), both asked for by the fixture.
+isolation (``isolated_settings``, tests/conftest.py), which the fixture asks for; the guard of
+tests/reported_guard.py, which conftest installs, stops the generator from building a reported world.
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ from rta.detect.run import run_id_for, run_world
 from rta.eval.agreement import AgreementError, compare
 from rta.eval.arms import arm_by_name
 from rta.world.generator import GENERATOR_VERSION
-from tests.test_freeze import never_build_a_reported_world as never_build_a_reported_world  # autouse
 
 SEED = 100  # a development world
 TAU_FAKE, TAU_LIVE = 60, 70  # each backend's own cutoff
@@ -32,7 +31,7 @@ COSTS = {"turns": 300, "memory_search": 300, "context_search": 300, "memory_add"
 
 
 @pytest.fixture
-def pair(isolated_settings, never_build_a_reported_world, tmp_path) -> tuple[Path, Path]:
+def pair(isolated_settings, tmp_path) -> tuple[Path, Path]:
     """Arm C's FakeMeko run of world 100, and its live-path dry run at the live cutoff."""
     base = tmp_path
     asyncio.run(run_world(SEED, base / "fake", memory="patterns", agents="rules", cutoff=TAU_FAKE))
