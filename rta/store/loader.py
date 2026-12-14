@@ -369,6 +369,18 @@ def _check_event(directory: Path, number: int, row: dict[str, Any], accounts: se
             raise _bad(directory, f"{where}: payload field {name} {UNSTORABLE}")
 
 
+def _check_seed(directory: Path, seed: int) -> None:
+    """Refuse the burned seed 2 always, and a reported seed (3-22) unless the valid tuning freeze
+    record unlocks it (``rta.world.check_seed``), as every run entry point does."""
+    from rta.world import BURNED_SEEDS, REPORTED_SEEDS, SeedNotAllowedError, check_seed
+
+    if seed in REPORTED_SEEDS or seed in BURNED_SEEDS:
+        try:
+            check_seed(seed)
+        except SeedNotAllowedError as exc:
+            raise _bad(directory, f"not loaded: {exc}") from None
+
+
 def read_world(directory: Path) -> WorldFiles:
     """Read and check the detector files of one world directory. No database needed."""
     directory = Path(directory)
@@ -394,6 +406,7 @@ def read_world(directory: Path) -> WorldFiles:
         raise _bad(directory, f"manifest.json: generator_version {UNSTORABLE}")
     if seed not in SEED_RANGE:
         raise _bad(directory, "manifest.json has a seed outside 0 to 2**63 - 1")
+    _check_seed(directory, seed)  # before any other file of the world is read
     if start is None or not isinstance(days, int) or isinstance(days, bool) or days <= 0:
         raise _bad(directory, "manifest.json has an invalid start or days")
     texts = {name: _read_checked(directory, name, digests[name]) for name in DETECTOR_FILES}
