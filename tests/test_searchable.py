@@ -725,3 +725,18 @@ def test_an_expired_reservation_is_not_sent(tmp_path, monkeypatch):
         ("answered", False),
     ]
     assert len([c for c in gw.transport.inner.calls if c[0] == "memory_search"]) == 1
+
+
+def test_a_listing_page_refused_before_its_attempt_is_logged(tmp_path):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    for i in range(101):  # two pages
+        run(gw.write_signal(f"w-{i}", f"signal number {i}"))
+    used = QuotaLedger(tmp_path / "ledger.jsonl", clock=clock).used("memory_search")
+    # Room for the first page alone: the gateway refuses the second at its budget check, before
+    # it makes an attempt.
+    gw.ledger = replace(gw.ledger, monthly_caps={**gw.ledger.monthly_caps, "memory_search": used + 1})
+    with pytest.raises(PollRefused):
+        run(ts.take_listing(gw, log, "run-1", "t-1", clock))
+    pages = [(p["tool"], p["attempt"], p["outcome"], p["sent_at"] is None) for p in polls(log)]
+    assert pages == [("memory_get_all", 1, "answered", False), ("memory_get_all", 0, "skipped", True)]

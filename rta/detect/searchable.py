@@ -564,6 +564,7 @@ class _Poller:
         self._stop_if_cut_off()
         attempts = self.gateway.attempt_log.attempts
         start = len(attempts)
+        degradations = len(self.gateway.degradations)
         self._sends = self.gateway.transport.sends  # a _CutoffTransport (see guard_polls)
         self._first = len(self._sends)
         try:
@@ -581,10 +582,17 @@ class _Poller:
             self._log(attempts[start:])
             raise
         made = self._log(attempts[start:])
+        refused = result is None or getattr(result, "degraded", False)
+        if refused and all(a.outcome == "answered" for a, _ in made):
+            # Refused without an attempt of its own: the gateway was degraded already, or refused
+            # this call (or a later listing page, after pages that were answered) at its budget
+            # check before making one. Logged as a call that was never sent.
+            new = self.gateway.degradations[degradations:]
+            self.log.poll(
+                self.run, self.kind, self.key, new[-1].tool if new else tool, 0, None, "skipped", False
+            )
         self._stop_if_cut_off()  # an answer that came back at or after the cutoff is not used
-        if result is None or getattr(result, "degraded", False):
-            if not made:  # the gateway was degraded already: nothing was sent
-                self.log.poll(self.run, self.kind, self.key, tool, 0, None, "skipped", False)
+        if refused:
             raise PollRefused(f"a time-to-searchable poll ({tool}) was refused or degraded the gateway")
         answered = [at for a, at in made if a.outcome == "answered" and at is not None]
         return result, (answered[-1] if answered else None)

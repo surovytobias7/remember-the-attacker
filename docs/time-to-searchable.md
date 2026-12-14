@@ -50,7 +50,9 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
 - **A refused poll** is not a "not found". Before the cutoff, Meko or the ledger refusing it (a
   Meko error, a rate limit whose retry was refused too, retries that ran out) or the gateway
   degrading, for this poll or earlier, raises `PollRefused`, and the tuning run is an
-  infrastructure failure. Its attempts are logged with their outcomes.
+  infrastructure failure. Its attempts are logged with their outcomes. A call refused before
+  the gateway made an attempt for it (the gateway degraded already, or its budget check refused
+  the call or a later listing page) is logged as a `skipped` line with no send time.
 - **Only attempts that left count as sent.** An attempt left when the last check before the send
   passed, immediately before the transport sent it; its line has that check's clock reading as its
   send time (and its month). An attempt that never got there (`ledger_refused`, `skipped`, one the
