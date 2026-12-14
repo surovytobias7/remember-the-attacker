@@ -150,6 +150,7 @@ def _update(n: int, update: M.UpdateContext, flagged: bool) -> None:
             )
             score = "" if p.score is None else f", search score {p.score:.3f}"
             st.markdown(f"**Fraud playbook.** {p.title}, section {p.section}")
+            st.markdown("\n".join(f"> {line}" if line else ">" for line in p.text.split("\n")))
             st.caption(f"From {where}{score}. Explanation only: it changes no score or action.")
         st.markdown("**Memories written**")
         if update.written:

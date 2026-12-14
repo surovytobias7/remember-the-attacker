@@ -308,8 +308,10 @@ TOOLS = (
     "memory_add",
     "memory_search",
     "context_search",
+    "conversation_create",
     "conversation_add_message",
     "knowledgebase_upload_document",
+    "knowledgebase_document_status",
     "artifact_put",
     "track_token_usage",
 )
@@ -332,6 +334,25 @@ def usage(meko: MekoRun) -> MekoUsage:
     uploaded = sum(1 for _, state in meko.uploads if state == "completed")
     turns = sum(1 for t in traces if t.get("turn_message_id"))
     artifacts = sum(len(t.get("artifact_ids") or ()) for t in traces)
+    access: list[Access] = []
+    kb = f"{PATTERNS} (knowledge base)"
+    if on:
+        access += [
+            Access(agent_of(c), SIGNALS, "write", "memory_add", writes[c]) for c in CHANNELS
+        ]  # fmt: skip
+        access.append(Access(DECIDER, SIGNALS, "read", "memory_search", searches))
+        access.append(Access(DECIDER, SIGNALS, "write", "conversation_add_message", turns))
+        if run.memory == PATTERNS:
+            access.append(Access(DECIDER, PATTERNS, "write", "memory_add", patterns))
+            access.append(Access(DECIDER, PATTERNS, "read", "context_search", context))
+        if uploaded:
+            access.append(Access(DECIDER, kb, "write", "knowledgebase_upload_document", uploaded))
+            # One indexing check per upload: FakeMeko reports a document indexed at the first poll.
+            access.append(Access(DECIDER, kb, "read", "knowledgebase_document_status", uploaded))
+    # The gateway opens one conversation per agent and datapack, at that agent's first call there
+    # (the knowledge base belongs to the patterns datapack).
+    opened = sorted({(a.agent, a.datapack.removesuffix(" (knowledge base)")) for a in access if a.count})
+    access += [Access(agent, pack, "open", "conversation_create", 1) for agent, pack in opened]
     off = "memory is off in this arm: no Meko call"
     features = (
         FeatureUse(
@@ -352,7 +373,8 @@ def usage(meko: MekoRun) -> MekoUsage:
         FeatureUse(
             "Knowledge base (fraud playbooks)", "knowledgebase_upload_document, context_search",
             f"{PATTERNS} (knowledge base)", uploaded, "playbooks uploaded",
-            f"{meko.sections} sections; {explained['meko']} case updates explained by a passage of "
+            f"{meko.sections} sections, each upload checked once for its indexing state; "
+            f"{explained['meko']} case updates explained by a passage of "
             "their own pattern search (explanation only, changes no decision)"
             if uploaded else
             f"no upload in this arm; {explained['local']} case updates explained by a playbook "
@@ -362,7 +384,8 @@ def usage(meko: MekoRun) -> MekoUsage:
             "Conversations as decision traces", "conversation_add_message", SIGNALS, turns,
             "decision turns",
             "one turn per case update in the decider's conversation: ids, signal names, score and "
-            "guard verdict, never customer text" if on else off,
+            f"guard verdict, never customer text; {len(opened)} conversations opened, one per agent "
+            "and datapack" if on else off,
         ),
         FeatureUse(
             "Artifacts (case files)", "artifact_put", SIGNALS, artifacts, "case files stored",
@@ -374,19 +397,6 @@ def usage(meko: MekoRun) -> MekoUsage:
             "track_tokens is built but no run calls it yet",
         ),
     )  # fmt: skip
-    access: list[Access] = []
-    if on:
-        access += [
-            Access(agent_of(c), SIGNALS, "write", "memory_add", writes[c]) for c in CHANNELS
-        ]  # fmt: skip
-        access.append(Access(DECIDER, SIGNALS, "read", "memory_search", searches))
-        access.append(Access(DECIDER, SIGNALS, "write", "conversation_add_message", turns))
-        if run.memory == PATTERNS:
-            access.append(Access(DECIDER, PATTERNS, "write", "memory_add", patterns))
-            access.append(Access(DECIDER, PATTERNS, "read", "context_search", context))
-        if uploaded:
-            kb = f"{PATTERNS} (knowledge base)"
-            access.append(Access(DECIDER, kb, "write", "knowledgebase_upload_document", uploaded))
     return MekoUsage(meko.arm, run.run_id, features, tuple(access))
 
 

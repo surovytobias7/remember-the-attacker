@@ -117,15 +117,18 @@ evaluator's view and say so. Then six tabs:
      pipeline stores no case file yet and rules agents call no model. A table lists which agent
      reads or writes which datapack (each channel agent `rta-<channel>` writes the signals it
      raised; `rta-decider` searches both datapacks, writes the confirmed patterns, uploads the
-     playbooks and logs the turns), and a bar chart of memory on's Meko calls per tool has a table
-     of both arms' calls beside it. Memory off makes no Meko call, and the rows say so.
+     playbooks, checks each upload's indexing state once and logs the turns; the gateway opens one
+     conversation per agent and datapack), and a bar chart of memory on's Meko calls per tool has
+     a table of both arms' calls beside it. Memory off makes no Meko call, and the rows say so. A
+     test checks that these calls, with nothing held out, equal tool by tool what FakeMeko
+     received in the replays.
    - **A case's Meko context.** Pick an arm and a case (it opens on the showcase campaign's case).
      A table lists the case's decision trace: each update with its score, action, conversation
      turn id and case-file artifact (none yet, and the tab says why). Each update then shows its
      memory reads (`memory_search` in the signals datapack and `context_search` in the patterns
      datapack, by `rta-decider`, with the query and every hit's memory id, search score, writer or
      pattern, and whether code verification accepted it, written out as "✓ accepted" or
-     "✗ not accepted" and why), the knowledge-base playbook section attached to it, and the
+     "✗ not accepted" and why), the knowledge-base playbook section attached to it with its text, and the
      memories written with their agent, channel and datapack. The update of the case's first hold
      or block is open; the others are folded. The evaluator's verdict on the case sits in its own
      expander, marked as the evaluator's view.

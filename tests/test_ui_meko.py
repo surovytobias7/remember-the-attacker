@@ -83,6 +83,8 @@ def test_usage_counts_come_from_the_shown_traces(meko: dict[str, M.MekoRun]) -> 
     assert calls["memory_search"] == calls["context_search"] > 0
     assert calls["conversation_add_message"] == len(traces)
     assert calls["memory_add"] == by["Shared memory (signals datapack)"].count + 3
+    assert calls["conversation_create"] == 6  # four channel agents in signals, the decider in both
+    assert calls["knowledgebase_upload_document"] == calls["knowledgebase_document_status"] == 6
     assert "artifact_put" not in calls
     assert "track_token_usage" not in calls
     # Who reads and writes which datapack.
@@ -116,6 +118,30 @@ def test_whole_month_counts_match_the_run_statistics(runs: Path, monkeypatch: py
     assert calls["conversation_add_message"] == stats["turns_logged"]
     explained = next(f for f in M.usage(whole).features if f.feature.startswith("Knowledge base"))
     assert f"{stats['playbooks']['explained_updates']['meko']} case updates" in explained.detail
+
+
+def test_calls_equal_what_fake_meko_received(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every call the replays sent to FakeMeko, tool by tool, with nothing held out: the tab
+    leaves no Meko call out and adds none."""
+    from collections import Counter
+
+    from rta.memory.fake import FakeMeko
+
+    received: list[str] = []
+    original = FakeMeko.call
+
+    async def call(self, tool, args, **kwargs):
+        received.append(tool)
+        return await original(self, tool, args, **kwargs)
+
+    monkeypatch.setattr(FakeMeko, "call", call)
+    asyncio.run(prepare(tmp_path, SEED))
+    monkeypatch.setattr(W, "holdout_start", lambda start: start + timedelta(days=10_000))
+    monkeypatch.setattr(W, "HELD_OUT_WAVE", -1)
+    loaded = M.load_meko(tmp_path, SEED)
+    assert M.usage(loaded[D.OFF]).calls() == {}  # memory off: FakeMeko got nothing from it
+    assert M.usage(loaded[D.ON]).calls() == dict(Counter(received))
+    assert set(received) <= set(M.TOOLS)
 
 
 def test_held_out_inputs_change_nothing_shown(runs: Path, meko: dict[str, M.MekoRun], tmp_path: Path) -> None:
@@ -242,6 +268,14 @@ def test_the_meko_tab_renders_and_says_it_is_fake_meko(runs: Path, monkeypatch: 
     assert "rta-decider" in text
     assert "context_search" in text
     assert "W3-" not in text
+    # The showcase case's flagged update shows its playbook passage, not only its heading.
+    demo = D.load_demo(runs, SEED)
+    show = D.pick_showcase(demo)
+    assert show is not None
+    trace = demo.runs[D.ON].trace_by_event[show.flag.event_id]
+    passage = D.playbook_view(trace["playbook"])
+    assert passage is not None
+    assert passage.text.split("\n")[0] in text
     buttons = at.get("download_button")
     assert len(buttons) == 1
     at.segmented_control(key="meko-arm").set_value(D.OFF).run()
