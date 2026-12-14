@@ -1,0 +1,54 @@
+# A worked example for `rta budget plan` (docs/budget.md). NOT measured on live Meko: the counts are
+# FakeMeko's predicted costs of arm C on tuning worlds 0 and 1 (226 and 272 case updates,
+# docs/tuning-freeze.md, "Measured for this plan") plus the live run's probes, and the times are
+# invented for illustration. The real readings replace every number before the freeze.
+
+start = 2027-01-01T00:00:00Z     # the first live run of a reported world, in the named month
+end_date = 2027-01-10T23:59:00Z  # the end date proposed in docs/tuning-freeze.md (decision 3)
+
+[settle]
+seconds = 120          # the frozen settle time (example)
+assumption_held = true # false: the replication waits 20 minutes per settle wait
+
+# The calls already used in January 2027 at the freeze, which is made in December: none yet.
+[used_at_freeze]
+turns = { ledger = 0, portal = 0 }
+memory_search = { ledger = 0, portal = 0 }
+context_search = { ledger = 0, portal = 0 }
+kb_search = { ledger = 0, portal = 0 }
+memory_add = { ledger = 0, portal = 0 }
+
+# Per tuning world and bucket: the ledger's and the portal's increase over the isolated run, and the
+# time-to-searchable polls to take out of each (polls_portal only where the portal meters the tool).
+# memory_search: one search per case update, one probe search and two memory-count probes
+# (datapack_describe, metered as a memory search); context_search: one per case update and one probe.
+[tuning."0"]
+turns = { ledger = 226, portal = 226 }
+memory_search = { ledger = 529, portal = 229, polls_ledger = 300, polls_portal = 0 }
+context_search = { ledger = 227, portal = 227 }
+kb_search = { ledger = 0, portal = 0 }
+memory_add = { ledger = 229, portal = 229 }
+
+[tuning."1"]
+turns = { ledger = 272, portal = 272 }
+memory_search = { ledger = 575, portal = 275, polls_ledger = 300, polls_portal = 0 }
+context_search = { ledger = 273, portal = 273 }
+kb_search = { ledger = 0, portal = 0 }
+memory_add = { ledger = 275, portal = 275 }
+
+# Per tuning world: the wall-clock parts of one live world (seconds) and its settle waits.
+[time."0"]
+arm_c_model_seconds = 9000
+arm_c_pause_seconds = 0
+arm_c_meko_seconds = 900
+settle_waits = 226
+arm_a_model_seconds = 7500
+arm_a_pause_seconds = 0
+
+[time."1"]
+arm_c_model_seconds = 10800
+arm_c_pause_seconds = 0
+arm_c_meko_seconds = 1080
+settle_waits = 272
+arm_a_model_seconds = 9000
+arm_a_pause_seconds = 0
