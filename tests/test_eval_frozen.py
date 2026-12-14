@@ -6,8 +6,9 @@ development worlds stand in for the reported ones: ``reported_worlds`` is replac
 that returns development seeds, and the record is a synthetic one in a temporary directory. The
 generator's builder is also guarded (tests/reported_guard.py, installed by tests/conftest.py):
 any attempt to build a world for a seed 2-22 raises before anything of it exists. The runs are
-written by ``run_world`` with the rules agents on FakeMeko; the model runs are synthetic copies of
-them with a model record, so no model is ever called.
+written by ``run_world`` with the rules agents on FakeMeko and given run ids of their own, as
+``rta reported`` writes them (tests/test_reported_runs.py runs that entry point itself); the model
+runs are synthetic copies of them with a model record, so no model is ever called.
 """
 
 from __future__ import annotations
@@ -37,6 +38,14 @@ from tests.test_freeze import PIN, fake_record
 SEEDS = (100, 101)  # development worlds standing in for the reported worlds
 ARMS = ("B0", "A", "B", "C", "D", "D-naive")
 COMMIT = "f" * 40
+STAMP = "20261220T100000Z"
+
+
+def fresh(slot: str, repeat: bool = False) -> str:
+    """The run id ``rta reported`` would give a run (or its repeat) of the arm and world ``slot``."""
+    return f"{slot}-{STAMP}-{'d4e5f6' if repeat else 'a1b2c3'}"
+
+
 COMPARED = ("seeds", "budget", "arms_requested", "agents", "waves_shown", "arms", "primary", "family")
 
 
@@ -56,6 +65,11 @@ def built(tmp_path_factory):
     for directory in runs.iterdir():  # the frozen evaluation reads the summary and decisions only
         shutil.rmtree(directory / "world")
         (directory / "trace.jsonl").unlink()
+        # A run id of its own and its degradations, as rta reported writes them (W5, B12).
+        edit(
+            directory / "summary.json",
+            lambda s, slot=directory.name: s.update(run_id=fresh(slot), degradations=[]),
+        )
     return direct, taus, runs
 
 
@@ -129,7 +143,8 @@ def make_model_run(runs: Path, seed: int, *, repeat: bool = False, **changes: An
     target.mkdir(parents=True)
     shutil.copy(source / "decisions.jsonl", target / "decisions.jsonl")
     summary = json.loads((source / "summary.json").read_text("utf-8"))
-    summary.update(run_id=run_id_for(seed, "off", "model"), agents="model")
+    slot = run_id_for(seed, "off", "model")
+    summary.update(run_id=fresh(slot, repeat), agents="model", repeat_of=fresh(slot) if repeat else None)
     summary["stats"]["model"] = model_record(**changes)
     (target / "summary.json").write_text(json.dumps(summary), "utf-8")
     return target
@@ -183,7 +198,13 @@ def test_frozen_eval_matches_a_direct_run_eval(setup):
     assert f"| Tuning freeze commit | {COMMIT} | |" in text
     assert "| N_live | 0 |" in text
     assert "not frozen" not in text
-    assert "| B0, A | 100 | seed-100-memory-off-rules | none |" in text
+    assert (
+        f"| B0, A | 100 | seed-100-memory-off-rules | {fresh('seed-100-memory-off-rules')} | none |" in text
+    )
+    assert (
+        "Degraded worlds: 0 (per arm: B0 0 of 2, A 0 of 2, B 0 of 2, C 0 of 2, D 0 of 2, D-naive 0 of 2)."
+        in text
+    )
     assert render({**report, "seeds": [3, 4]}).startswith("# Evaluation (reported worlds; τ read from")
 
 
@@ -261,6 +282,10 @@ def test_invalid_record_is_refused(setup):
         (lambda s: s.update(seed=102), "seed is 102, expected 100"),
         (lambda s: s.update(memory="signals"), "memory is 'signals'"),
         (lambda s: s.update(run_id="seed-100-memory-signals-rules"), "run_id is"),
+        # The arm's fixed id is no run id of a run: every run gets a new one (W5).
+        (lambda s: s.update(run_id="seed-100-memory-patterns-rules"), "not a new run id of"),
+        (lambda s: s.update(run_id=fresh("seed-101-memory-patterns-rules")), "not a new run id of"),
+        (lambda s: s.pop("degradations"), "no list of degradations"),
         (lambda s: s.update(agents="model"), "agents is 'model'"),
         (lambda s: s.update(cutoff=s["cutoff"] - 1), "cutoff is"),
         (lambda s: s.update(generator_version="world-v0"), "generator_version is 'world-v0'"),
@@ -502,7 +527,7 @@ def test_a_run_without_decisions_is_replaced_and_keeps_its_record(setup):
     report = run_frozen_eval(runs, arms=("A",))
     [failed] = report["runs"]["failed"]
     assert "its outputs are incomplete" in failed["failure"]
-    record = next(r for r in report["runs"]["records"] if r["run_id"] == "seed-100-memory-off-model")
+    record = next(r for r in report["runs"]["records"] if r["run_id"] == fresh("seed-100-memory-off-model"))
     assert record["pause_seconds"] == 600  # the failed run's summary is kept in its record
     assert report["runs_used"][0]["run"] == "repeat/seed-100-memory-off-model"
 
@@ -521,16 +546,19 @@ def test_a_repeat_replaces_a_failed_run_and_is_listed(setup):
     make_model_run(runs, 100, repeat=True)
     make_model_run(runs, 101)
     report = run_frozen_eval(runs, arms=("A",))
-    assert report["runs_used"][0] == {"arms": ["A"], "seed": 100, "run": "repeat/seed-100-memory-off-model",
-                                      "repeat_of": "seed-100-memory-off-model"}  # fmt: skip
-    assert report["runs"]["repeats"][0]["repeat_of"] == "seed-100-memory-off-model"
+    slot = "seed-100-memory-off-model"
+    assert report["runs_used"][0] == {"arms": ["A"], "seed": 100, "run": f"repeat/{slot}",
+                                      "run_id": fresh(slot, repeat=True), "repeat_of": fresh(slot),
+                                      "degradations": []}  # fmt: skip
+    assert report["runs"]["repeats"][0]["repeat_of"] == fresh(slot)
+    assert report["runs"]["repeats"][0]["run_id"] == fresh(slot, repeat=True)
     [failed] = report["runs"]["failed"]
-    assert failed["run_id"] == "seed-100-memory-off-model"
+    assert failed["run_id"] == fresh(slot)
     assert failed["failure"].startswith("rules-only fallback in 2")
     assert report["arms"]["A"]["model_fallbacks"] == 0  # the failed run is in no analysis
     assert report["descriptive"]["cost_and_latency"]["A"]["worlds"] == 2
     text = render(report)
-    assert "| A | 100 | repeat/seed-100-memory-off-model | seed-100-memory-off-model |" in text
+    assert f"| A | 100 | repeat/{slot} | {fresh(slot, repeat=True)} | {fresh(slot)} |" in text
 
 
 def test_a_crashed_run_is_replaced_by_its_repeat(setup):
@@ -544,6 +572,49 @@ def test_a_crashed_run_is_replaced_by_its_repeat(setup):
     assert failed["run_id"] == "seed-100-memory-off-model"
     assert failed["failure"].startswith("seed-100-memory-off-model: its outputs are incomplete")
     assert report["runs_used"][0]["run"] == "repeat/seed-100-memory-off-model"
+
+
+def test_a_repeat_with_the_failed_runs_id_is_refused(setup):
+    _, _, runs, _ = setup
+    make_model_run(runs, 100, fallbacks=1, no_fallback=False)
+    repeat = make_model_run(runs, 100, repeat=True)
+    edit(repeat / "summary.json", lambda s: s.update(run_id=fresh("seed-100-memory-off-model")))
+    make_model_run(runs, 101)
+    with pytest.raises(FrozenEvalError, match="a repeat gets a new run id"):
+        run_frozen_eval(runs, arms=("A",))
+
+
+def test_a_repeat_must_name_the_failed_run(setup):
+    """The failed run's id comes from its failure.json when rta reported wrote one."""
+    _, _, runs, _ = setup
+    first = make_model_run(runs, 100)
+    (first / "summary.json").unlink()  # a crash: only its failure record is left
+    failure = {"run_id": fresh("seed-100-memory-off-model"), "failure": "crash: RuntimeError: x"}
+    (first / "failure.json").write_text(json.dumps(failure), "utf-8")
+    repeat = make_model_run(runs, 100, repeat=True)
+    make_model_run(runs, 101)
+    report = run_frozen_eval(runs, arms=("A",))
+    assert report["runs"]["failed"][0]["run_id"] == fresh("seed-100-memory-off-model")
+    edit(repeat / "summary.json", lambda s: s.update(repeat_of="another-run"))
+    with pytest.raises(FrozenEvalError, match="its repeat_of is 'another-run', not the failed run"):
+        run_frozen_eval(runs, arms=("A",))
+
+
+def test_degraded_worlds_are_counted(setup):
+    """B12: a run whose gateway degraded is kept as it ran, and the report counts its world."""
+    _, _, runs, _ = setup
+    refusal = {"agent": "decider", "reason": "quota: memory_search", "tool": "memory_search",
+               "bucket": "memory_search", "at": "2027-01-05T10:00:00+00:00"}  # fmt: skip
+    edit(summary_path(runs, 101, "C"), lambda s: s.update(degradations=[refusal]))
+    report = run_frozen_eval(runs, arms=("B0", "C"), agents="rules")
+    degraded = report["degraded_worlds"]
+    assert degraded["count"] == 1
+    assert degraded["worlds"] == [101]
+    assert degraded["per_arm"]["C"] == {"degraded": [101], "worlds": 2}
+    assert degraded["per_arm"]["B0"] == {"degraded": [], "worlds": 2}
+    text = render(report)
+    assert "Degraded worlds: 1 (per arm: B0 0 of 2, C 1 of 2)." in text
+    assert "| C | 101 | decider | memory_search | 2027-01-05T10:00:00+00:00 | quota: memory_search |" in text
 
 
 def test_a_failed_repeat_is_refused(setup):
@@ -615,7 +686,7 @@ def test_cli_frozen_mode(setup, tmp_path, monkeypatch, capsys):
     assert main(["eval", "--frozen", "--runs", str(runs), "--arms", "B0,A", "--out", str(out)]) == 0
     text = (out / "eval.md").read_text("utf-8")
     assert f"| Tuning freeze commit | {COMMIT} | |" in text
-    assert "| A | 101 | seed-101-memory-off-model | none |" in text
+    assert f"| A | 101 | seed-101-memory-off-model | {fresh('seed-101-memory-off-model')} | none |" in text
     assert json.loads((out / "eval.json").read_text("utf-8"))["mode"] == "frozen"
     capsys.readouterr()
     assert main(["eval", "--frozen", "--runs", str(runs), "--arms", "B", "--out", str(out)]) == 2

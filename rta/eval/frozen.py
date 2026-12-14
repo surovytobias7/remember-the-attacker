@@ -5,22 +5,25 @@ runs every reported world once ("One replay serves every cutoff"; "Runs and reru
 the tuning worlds to refit τ, or the reported worlds to score them, would break that rule and
 spend the model and Meko calls twice. ``run_frozen_eval`` therefore replays nothing and fits
 nothing: it reads each arm's τ from the record and each arm's run of each world from the run
-outputs that ``rta.detect.run.run_world`` and ``rta.detect.model_runs.run_world_model`` wrote, and
-scores them with the same code as ``run_eval`` (``rta.eval.harness.evaluate``). It constructs no
-model client, runner, agent or Meko gateway.
+outputs that ``rta reported`` (``rta.detect.reported``) wrote, and scores them with the same code
+as ``run_eval`` (``rta.eval.harness.evaluate``). It constructs no model client, runner, agent or
+Meko gateway.
 
-**Where a run is found.** Under one runs directory, an arm's run of world ``s`` is the directory
-named by its run id, ``run_id_for(s, memory, agents, poisoning)`` (for example
-``seed-2-memory-patterns-model``), with ``summary.json`` and ``decisions.jsonl``. Its one allowed
-repeat is the same run written under ``repeat/`` (``<runs>/repeat/<run id>``). Until repeats get
-run ids of their own (item F8 of ``docs/tuning-freeze.md``), the report names a repeat by that
-path, ``repeat/<run id>``.
+**Where a run is found.** The runs are those ``rta reported`` (``rta.detect.reported``) writes.
+Under one runs directory, an arm's run of world ``s`` is the directory named by the arm's fixed id,
+``run_id_for(s, memory, agents, poisoning)`` (for example ``seed-3-memory-patterns-model``), with
+``summary.json`` and ``decisions.jsonl``. Its one allowed repeat is the same arm's run written
+under ``repeat/`` (``<runs>/repeat/<arm id>``). Every run and repeat has a run id of its own (W5,
+F8): the arm's fixed id, its UTC start and a random suffix (``rta.detect.reported.new_run_id``). A
+failed run's ``failure.json`` (or its ``run.json``) names its run id and reason. The report lists,
+per arm and world, the run id used, its directory and the run id of the failed run it replaces.
 
 **Which run is used** ("Runs and reruns": one run per arm, backend and world; at most one repeat,
 only after an infrastructure failure, and the repeat replaces the failed run):
 
-- a first run whose summary can be read must be this arm's run of this world (run id, seed,
-  agents, memory, poisoning, generator version, cutoff), or the evaluation is refused;
+- a first run whose summary can be read must be this arm's run of this world (a run id of this
+  arm and world, seed, agents, memory, poisoning, generator version, cutoff), or the evaluation is
+  refused;
 - the first run is **failed** when its outputs are incomplete (a crash: a missing or unreadable
   ``summary.json`` or ``decisions.jsonl``), its model record shows a rules-only fallback, or it
   ran under another model pin (another model, CLI version or configuration hash: an
@@ -31,7 +34,9 @@ only after an infrastructure failure, and the repeat replaces the failed run):
   only after a failure, and choosing between two good runs would choose by result.
 
 **Checks** on the run that is used; any failure refuses the whole evaluation and names the run: its
-run id, seed, agents, memory and poisoning are the arm's; its cutoff is the arm's frozen τ; its
+run id is a new one of this arm and world (and a repeat's is not the failed run's, and names it as
+``repeat_of``), its seed, agents, memory and poisoning are the arm's; its summary lists its
+degradations (B12); its cutoff is the arm's frozen τ; its
 generator version is the code's (which the record's equals); its ``decisions.jsonl`` has the SHA-256
 its summary records, so the decisions are the run's own; a model run ran under the pinned model, CLI
 version, effort, configuration hashes and prompt and schema hashes, strict (``no_fallback``), with a
@@ -58,6 +63,7 @@ from pathlib import Path
 from typing import Any
 
 from rta import freeze
+from rta.detect.reported import FAILURE, STARTED, is_run_id_of
 from rta.detect.run import run_id_for
 from rta.detect.score import shown_waves
 from rta.eval import runs as records
@@ -95,7 +101,7 @@ class _Incomplete(Exception):
 
 @dataclass
 class _Loaded:
-    name: str  # the run's directory under the runs directory: its run id, or repeat/<run id>
+    name: str  # the run's directory under the runs directory: <arm id>, or repeat/<arm id>
     summary: dict[str, Any]
     decisions: list[dict[str, Any]]
     decisions_sha256: str
@@ -205,8 +211,13 @@ def _identity_problems(run: _Loaded, arm: Arm, seed: int, tau: int) -> list[str]
     """Whether ``run`` is ``arm``'s run of ``seed`` at ``tau`` at all: checked before a failure of
     it is accepted as the reason for its repeat, so a wrong file is never taken for a failed run."""
     s = run.summary
+    slot = run_id_for(seed, arm.memory, arm.agents, arm.poisoning)
+    problems = (
+        []
+        if is_run_id_of(s.get("run_id"), slot)
+        else [f"run_id is {s.get('run_id')!r}, not a new run id of {slot} (rta reported makes them)"]
+    )
     expected = {
-        "run_id": run_id_for(seed, arm.memory, arm.agents, arm.poisoning),
         "seed": seed,
         "agents": arm.agents,
         "memory": arm.memory,
@@ -214,7 +225,7 @@ def _identity_problems(run: _Loaded, arm: Arm, seed: int, tau: int) -> list[str]
         "generator_version": GENERATOR_VERSION,
         "cutoff": tau,
     }
-    return [
+    return problems + [
         f"{key} is {s.get(key)!r}, expected {value!r}"
         for key, value in expected.items()
         if s.get(key) != value
@@ -231,6 +242,8 @@ def _problems(run: _Loaded, arm: Arm, seed: int, tau: int, world: WorldData) -> 
     missing = [key for key in STATS_COUNTS if not _count(s["stats"].get(key))]
     if missing:
         out.append(f"its run statistics have no count of {', '.join(missing)}")
+    if not isinstance(s.get("degradations"), list):
+        out.append("its summary has no list of degradations")
     if s.get("decisions_sha256") != run.decisions_sha256:
         out.append("its decisions.jsonl is not the one its summary records (decisions_sha256)")
     out += _model_problems(_model(run), arm)
@@ -426,18 +439,37 @@ def choose_run(
             f"arm {arm.name}, world {seed}: the repeat {repeat_name} shows a rules-only fallback"
             " (at most one repeat per arm, backend and world)"
         )
+    failed_id = _failed_run_id(first_dir, first)
     problems = _pin_problems(repeat, pin) + _problems(repeat, arm, seed, tau, world)
+    if failed_id is not None and repeat.summary.get("run_id") == failed_id:
+        problems.append("its run id is the failed run's (a repeat gets a new run id)")
+    if failed_id is not None and repeat.summary.get("repeat_of") != failed_id:
+        named = repeat.summary.get("repeat_of")
+        problems.append(f"its repeat_of is {named!r}, not the failed run {failed_id}")
     if problems:
         raise FrozenEvalError(
             f"arm {arm.name}, world {seed}: run {repeat_name} does not match: {'; '.join(problems)}"
         )
-    return repeat, {"run_id": run_id, "failure": failure, "loaded": first}
+    return repeat, {"run_id": failed_id or run_id, "failure": failure, "loaded": first}
+
+
+def _failed_run_id(directory: Path, loaded: _Loaded | None) -> str | None:
+    """A failed run's own run id: from its ``failure.json``, its ``run.json`` or its summary."""
+    for name in (FAILURE, STARTED):
+        try:
+            value = json.loads((directory / name).read_text("utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(value, dict) and isinstance(value.get("run_id"), str):
+            return value["run_id"]
+    run_id = loaded.summary.get("run_id") if loaded is not None else None
+    return run_id if isinstance(run_id, str) else None
 
 
 def _record(run: _Loaded, arm: Arm, world: WorldData) -> dict[str, Any]:
     s = run.summary
     return records.run_record(
-        run_id=run.name, seed=s["seed"], role="evaluation", agents=arm.agents, memory=arm.memory,
+        run_id=s["run_id"], seed=s["seed"], role="evaluation", agents=arm.agents, memory=arm.memory,
         poisoning=arm.poisoning, events=len(world.events), stats=s["stats"], fallbacks=_fallbacks(run),
         seconds=float(s["seconds"]),
     )  # fmt: skip
@@ -512,7 +544,9 @@ def run_frozen_eval(
                 record_["repeat_of"] = failed["run_id"]
                 run["failed"].append(_failed_record(failed, arm, seed, world))
             run["records"].append(record_)
-            run["used"].append({"seed": seed, "run": chosen.name, "repeat_of": record_["repeat_of"]})
+            run["used"].append({"seed": seed, "run": chosen.name, "run_id": chosen.summary["run_id"],
+                                "repeat_of": record_["repeat_of"],
+                                "degradations": chosen.summary["degradations"]})  # fmt: skip
             if arm.available:
                 run["worlds"].append(WorldRun(seed, world, chosen.decisions, waves))
             else:
@@ -564,6 +598,9 @@ def _finish(
         for run in runs.values()
         for u in sorted(run["used"], key=lambda u: u["seed"])
     ]
+    from rta.eval import degraded
+
+    report["degraded_worlds"] = degraded.summarize(report["runs_used"])  # B12
     report["runs"] = {
         "records": [*used, *failed],
         "failed": records.failed_runs(failed),

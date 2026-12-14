@@ -193,27 +193,30 @@ replay serves every cutoff", "Runs and reruns"). Replaying the tuning worlds to 
 reported worlds to score them, would break the single-replay rule and spend the model and Meko
 calls twice. `rta eval --frozen --runs <dir>` (`rta.eval.frozen.run_frozen_eval`) therefore
 replays nothing and fits nothing. It reads every arm's τ (FakeMeko) from the record and each arm's
-run of each reported world from the outputs of `rta.detect.run.run_world` or
-`rta.detect.model_runs.run_world_model`, then scores them with the same code as development mode
+run of each reported world from the outputs of `rta reported` (`rta.detect.reported`,
+[`docs/reported-runs.md`](reported-runs.md)), then scores them with the same code as development mode
 (`rta.eval.harness.evaluate`) and writes `eval.json` and `eval.md` as usual. It constructs no
 model client, CLI, agent, FakeMeko or gateway. The worlds are the primary test's list in the
 record (seeds 3-22, which every confirmatory list equals); `--seeds` and `--agents` are refused,
 because each arm's own agents' runs are read. The development mode above is unchanged.
 
-**Where a run is found.** Under `<dir>`, an arm's run of world `s` is the directory named by its
-run id, `run_id_for(s, memory, agents, poisoning)` (for example `seed-2-memory-patterns-model`),
-holding `summary.json` and `decisions.jsonl`. Its one allowed repeat is the same run written under
-`<dir>/repeat/<run id>`; until repeats get run ids of their own (item F8 of
-[`docs/tuning-freeze.md`](tuning-freeze.md)), the report names it `repeat/<run id>`. Both writers
-now add to `summary.json` the arm's `memory` and `poisoning`, the `cutoff` its actions used, the
-`generator_version`, the replay's `seconds` and `decisions_sha256`, the SHA-256 of the
-`decisions.jsonl` written next to it, which binds those decisions to that summary.
+**Where a run is found.** Under `<dir>`, an arm's run of world `s` is the directory named by the
+arm's fixed id, `run_id_for(s, memory, agents, poisoning)` (for example
+`seed-3-memory-patterns-model`), holding `summary.json` and `decisions.jsonl`. Its one allowed
+repeat is the same arm's run written under `<dir>/repeat/<arm id>`. Every run and repeat has a run
+id of its own (W5, F8 of [`docs/tuning-freeze.md`](tuning-freeze.md)): the arm's fixed id, the UTC
+start and a random suffix; a failed run's `failure.json` (or `run.json`) names its run id and
+reason. `summary.json` holds the arm's `memory` and `poisoning`, the `cutoff` its actions used, the
+`generator_version`, the replay's `seconds`, its `degradations` and `decisions_sha256`, the SHA-256
+of the `decisions.jsonl` written next to it, which binds those decisions to that summary. The report
+lists, per arm and world, the directory and run id used and the run id of the failed run it
+replaces, and the number of degraded worlds (B12) with each degraded gateway's bucket and time.
 
 **Which run is used** (one run per arm, backend and world; at most one repeat, only after an
 infrastructure failure, and the repeat replaces the failed run):
 
-- A first run whose summary can be read must first be this arm's run of this world (run id,
-  seed, agents, memory, poisoning, generator version and cutoff), or the evaluation is refused: a
+- A first run whose summary can be read must first be this arm's run of this world (a run id of
+  this arm and world, seed, agents, memory, poisoning, generator version and cutoff), or the evaluation is refused: a
   wrong file is never taken for a failed run.
 - The first run is **failed** when its outputs are incomplete (a crash: `summary.json` or
   `decisions.jsonl` missing or unreadable), its model record shows a rules-only fallback, or it ran
@@ -225,8 +228,9 @@ infrastructure failure, and the repeat replaces the failed run):
   a failure, and choosing between two good runs would choose by result.
 
 **Checks.** The evaluation is refused, naming the arm, world and run, when the record is missing
-or not valid, or when the run used does not match: its run id, seed, agents, memory or poisoning
-are not the arm's; its cutoff is not the arm's frozen τ; its generator version is not the code's;
+or not valid, or when the run used does not match: its run id is not a new run id of this arm and
+world (for a repeat: it is the failed run's, or its `repeat_of` does not name the failed run); its
+seed, agents, memory or poisoning are not the arm's; its summary has no list of `degradations`; its cutoff is not the arm's frozen τ; its generator version is not the code's;
 its `decisions.jsonl` is not the file its summary's `decisions_sha256` names; a model run's pin
 (model, CLI version, effort, configuration, prompt and schema hashes) is not the pinned one (for
 the run used: a repeat, or a first run whose pin is fine), its client was not strict

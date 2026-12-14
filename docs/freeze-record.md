@@ -44,7 +44,9 @@ in [`rta/seeds.py`](../rta/seeds.py).
 Some paths still refuse the reported seeds after the freeze. `rta run` takes a reported seed only
 on the live path, as a world of arm C's live replication that the record names
 ([`docs/live-runs.md`](live-runs.md), "The live replication on the reported worlds"); its FakeMeko
-runs take only the tuning seeds. `rta eval` replays only the development worlds; `rta eval --frozen` scores the reported
+runs take only the tuning seeds. `rta reported` runs every arm once on each reported world of the
+record on FakeMeko, and refuses before any world is built while no valid record exists
+([`docs/reported-runs.md`](reported-runs.md)). `rta eval` replays only the development worlds; `rta eval --frozen` scores the reported
 worlds from the record's τ and the existing runs, with no replay (item R6,
 [`docs/evaluation-harness.md`](evaluation-harness.md), "Frozen mode"). Stress variants and pilots
 run on tuning and development seeds only. `run_eval` still fits τ on the tuning worlds, and the
