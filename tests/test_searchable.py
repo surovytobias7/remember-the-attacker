@@ -874,6 +874,7 @@ BROKEN = [
     ("late", "set", ("memory", "")),
     ("wait", "set", ("at", "yesterday")),
     ("wait", "drop", "slept"),
+    ("wait", "set", ("slept", 601)),  # more than the wait
 ]
 
 
@@ -967,18 +968,42 @@ def test_a_repeated_key_fails_closed(tmp_path):
         log.report(final=True)
 
 
-def test_a_time_too_large_for_a_float_fails_closed(tmp_path):
+@pytest.mark.parametrize(
+    ("seconds", "wait"),
+    [(10**400, 10**400), (1e308, 1e308), (1e14, 1e14), (ts.MAX_SECONDS + 1, ts.MAX_WAIT + 1)],
+)
+def test_a_time_too_large_fails_closed(tmp_path, seconds, wait):
     log = new_log(tmp_path)
     with pytest.raises(ValueError, match="time in seconds"):
-        log.measured(Measurement("run-1", "write", "w", "signals", "found", 10**400, 0))
+        log.measured(Measurement("run-1", "write", "w", "signals", "found", seconds, 0))
     with pytest.raises(ValueError, match="number of seconds"):
-        log.wait("run-1", 10**400, 0, START)
+        log.wait("run-1", wait, 0, START)
     assert not log.path.exists()
     for record in (
-        {**VALID["measured"], "event": "measured", "seconds": 10**400},
-        {**VALID["wait"], "event": "wait", "seconds": 10**400},
+        {**VALID["measured"], "event": "measured", "seconds": seconds},
+        {**VALID["wait"], "event": "wait", "seconds": wait},
     ):
         log.path.unlink(missing_ok=True)
         _with_line(log, record)
         with pytest.raises(SearchableLogUnreadable):
             log.report()
+
+
+def test_the_longest_time_the_log_takes_keeps_the_waits_finite(tmp_path):
+    clock = Clock()
+    log = new_log(tmp_path)
+    log.measured(Measurement("run-1", "write", "w", "signals", "found", float(ts.MAX_SECONDS), 0))
+    assert log.report(final=True)["settle_seconds"] == 2 * ts.MAX_SECONDS
+    waits = Waits(log, "run-1", clock=clock, sleep=clock.sleep)
+    waits.needs_wait(clock())
+    assert run(waits.before_read()) == 2 * ts.MAX_SECONDS  # a timedelta, no overflow
+
+
+def test_a_wait_never_sleeps_longer_than_itself(tmp_path):
+    clock = Clock()
+    log = new_log(tmp_path)
+    waits = Waits(log, "run-1", clock=clock, sleep=clock.sleep)
+    waits.needs_wait(clock() + timedelta(seconds=100))  # the clock went back past the mark
+    assert run(waits.before_read()) == ts.FIRST_WAIT
+    (wait,) = [line for line in lines(log) if line["event"] == "wait"]
+    assert wait["slept"] == wait["seconds"] == ts.FIRST_WAIT

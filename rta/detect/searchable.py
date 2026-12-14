@@ -258,7 +258,7 @@ class SearchableLog:
     def wait(self, run: str, seconds: float, slept: float, at: datetime) -> None:
         """A tuning wait: its length (twice the longest time so far, or 10 minutes) and the part
         of it still to sleep at ``at`` (time the replay was held counts toward it)."""
-        if not (_duration(seconds) and _duration(slept)):
+        if not (_duration(seconds, MAX_WAIT) and _duration(slept, MAX_WAIT) and slept <= seconds):
             raise ValueError("a wait is a number of seconds")
         self._append({"event": "wait", "run": run, "seconds": seconds, "slept": slept, "at": _stamp(at)})
 
@@ -447,7 +447,12 @@ def _validate(entry: Any) -> None:
     elif kind == "late":
         ok = _text(entry["memory"])
     else:  # wait
-        ok = _duration(entry["seconds"]) and _duration(entry["slept"]) and _moment(entry["at"])
+        ok = (
+            _duration(entry["seconds"], MAX_WAIT)
+            and _duration(entry["slept"], MAX_WAIT)
+            and entry["slept"] <= entry["seconds"]  # the part still to sleep is part of the wait
+            and _moment(entry["at"])
+        )
     if not ok:
         raise ValueError
 
@@ -517,15 +522,23 @@ def _month(value: str) -> str:
     return datetime.fromisoformat(value).astimezone(UTC).strftime("%Y-%m")
 
 
-def _duration(value: Any) -> bool:
-    """Whether ``value`` is a number of seconds: finite and not negative (a bool is no number)."""
+# The longest time the log takes (a week). A measurement spans 600 seconds plus its polls' retry and
+# rate-limit waits, a wait twice the longest time: far less. A bound keeps every sum, doubling and
+# ``timedelta`` made from a logged time finite.
+MAX_SECONDS = 7 * 24 * 3600
+MAX_WAIT = 2 * MAX_SECONDS  # a wait is twice the longest time
+
+
+def _duration(value: Any, limit: float = MAX_SECONDS) -> bool:
+    """Whether ``value`` is a number of seconds: finite, from 0 to ``limit`` (a bool is no
+    number)."""
     if type(value) not in (int, float):
         return False
     try:
         number = float(value)  # an int too large for a float is no time either
     except OverflowError:
         return False
-    return math.isfinite(number) and number >= 0
+    return math.isfinite(number) and 0 <= number <= limit
 
 
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -950,7 +963,8 @@ class Waits:
             return 0.0
         length = self.log.wait_seconds()
         now = self.clock()
-        remaining = max(0.0, (self.last + timedelta(seconds=length) - now).total_seconds())
+        # Never more than the wait itself, even if the clock went back past the last mark.
+        remaining = min(length, max(0.0, (self.last + timedelta(seconds=length) - now).total_seconds()))
         if self._logged != self.last or remaining > 0:
             # Logged once per mark, also when the hold used it up (slept 0): its length counts (L11).
             self.log.wait(self.run, length, round(remaining, 3), now)

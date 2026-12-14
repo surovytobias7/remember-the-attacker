@@ -129,10 +129,11 @@ It keeps every live tuning run, superseded ones included, because Meko's timing 
 the arm's configuration. Nothing is removed. Every record is checked against one schema
 when it is written and when it is read: each event has exactly its fields, with their types (a
 poll's tool and outcome among the gateway's, its month that of its send), no key appears twice, a
-time is a finite number of seconds at least 0 and only a found write or turn has one, and counts
-are not negative. Records must also be consistent. An attempt never sent (`not_sent`,
+time is a number of seconds from 0 to a week (`MAX_SECONDS`; a wait, twice the longest time, up
+to two weeks) and only a found write or turn has one, and counts are not negative. The bound keeps
+every doubled time and every wait finite. Records must also be consistent. An attempt never sent (`not_sent`,
 `ledger_refused`, `skipped`) has no send time, one Meko answered (`answered`, `rate_limited`,
-`quota`) has one, and attempt 0 is only a `skipped` call. A write has no memories of its own and
+`quota`) has one, and attempt 0 is only a `skipped` call. A wait's part still to sleep is no more than the wait. A write has no memories of its own and
 is never `non_extracting`. A turn is in the signals datapack. A `non_extracting` turn has no memory,
 a `found` or `not_found` turn has at least one, and a `stopped` turn has any number so far (none
 if it stopped before its first listing found one).
