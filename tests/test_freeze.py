@@ -510,3 +510,10 @@ def test_world_oracle_lets_an_unlocked_reported_world_through(record_path):
     write(record_path, fake_record())
     with pytest.raises(ReportedWorldBuilt):
         main(["world", "oracle", "--seeds", "2"])
+
+
+def test_cost_buckets_are_the_five_of_step_one_and_ledger_buckets():
+    from rta.memory.ledger import TOOL_BUCKETS
+
+    assert set(rta.freeze.BUCKETS) == {"context_search", "kb_search", "memory_add", "memory_search", "turns"}
+    assert set(rta.freeze.BUCKETS) <= set(TOOL_BUCKETS.values())

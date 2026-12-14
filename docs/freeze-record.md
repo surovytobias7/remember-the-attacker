@@ -80,8 +80,9 @@ A record is valid only when all of these hold. Errors are reported in two steps:
    same way.
 2. **The protocol's rules** ("How many worlds run live", "Poll budget", "Operating point"):
    - each bucket's allocation is ⌈1.25 × cost⌉. The cost is the larger of the two tuning worlds'
-     counts, in exactly the ledger's buckets (`context_search`, `kb_search`, `memory_add`,
-     `memory_search`, `turns`; step 1);
+     counts, in exactly the five buckets that step 1 names (`context_search`, `kb_search`,
+     `memory_add`, `memory_search`, `turns`), as the ledger counts them. Ledger buckets that no arm
+     uses, such as `kb_upload` (the demo's playbook uploads), are not part of the cost;
    - each bucket's available budget is the cap, minus the calls used at the freeze, minus the
      reserve of 500, minus two allocations. N_live allocations fit in it (steps 2-4);
    - N_live is 0 (none fits), 8, 10, 15 or 20. It is only reported and chooses no backend;

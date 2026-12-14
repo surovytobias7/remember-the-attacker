@@ -44,8 +44,6 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from rta.memory.ledger import TOOL_BUCKETS
-
 RECORD_PATH = Path(__file__).with_name("tuning-freeze.json")
 SCHEMA = "rta-tuning-freeze-v1"
 
@@ -55,8 +53,10 @@ Backend = Literal["none", "fake", "live"]  # "none": an arm with no memory, the 
 WorldBackend = Literal["fake", "live"]
 Contrast = Literal["primary", "H2", "H3", "H4", "H5", "H6"]
 CONTRASTS: tuple[str, ...] = ("primary", "H2", "H3", "H4", "H5", "H6")
-# The metered buckets of step 1 ("Cost"), as the quota ledger counts them.
-BUCKETS: tuple[str, ...] = tuple(sorted(set(TOOL_BUCKETS.values())))
+# The metered buckets that step 1 ("Cost") names, as the quota ledger counts them. The ledger also
+# meters buckets that no arm uses (``kb_upload``, the demo's playbook uploads), and those are not
+# part of an arm's cost.
+BUCKETS: tuple[str, ...] = ("context_search", "kb_search", "memory_add", "memory_search", "turns")
 REPORTED = tuple(range(2, 22))  # rta.world.generator.REPORTED_SEEDS, without importing the generator
 DEVELOPMENT_RESERVE = 500  # step 3
 REPEAT_ALLOCATIONS = 2  # step 3
