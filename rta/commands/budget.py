@@ -20,6 +20,7 @@ from rta.eval.budget import RUN_BUCKETS, BudgetRefused, parse_readings, plan, re
 from rta.freeze import BUCKETS, REPEAT_ALLOCATIONS
 from rta.memory.errors import BudgetExceeded, LedgerCorrupt
 from rta.memory.ledger import QuotaLedger
+from rta.seeds import REPORTED_RANGE, REPORTED_SEEDS
 
 
 def register(commands: argparse._SubParsersAction) -> None:
@@ -163,6 +164,12 @@ def _reconcile(args: argparse.Namespace) -> int:
         if not replication:
             raise BudgetRefused(
                 "the plan has no live replication world, so no live world of the study starts"
+            )
+        if not set(replication["seeds"]) <= set(REPORTED_SEEDS):  # a stale or edited plan
+            raise BudgetRefused(
+                f"the plan's live replication names seeds that are not reported worlds ({REPORTED_RANGE}):"
+                f" {', '.join(str(s) for s in replication['seeds'] if s not in REPORTED_SEEDS)};"
+                " plan again with `rta budget plan`"
             )
         worlds = len(replication["seeds"])
         at = _moment(args.at)

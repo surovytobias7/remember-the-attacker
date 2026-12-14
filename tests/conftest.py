@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 
 import pytest
 
 from rta.config import ENV_PREFIXES
+from tests.fast_fsync import quick_fsync_for_the_session
 from tests.reported_guard import guard_builder
 
 
@@ -23,6 +25,12 @@ def is_settings_env(name: str) -> bool:
 
 # The developer's own values, for live tests only (they restore them on purpose).
 REAL_SETTINGS_ENV = {name: value for name, value in os.environ.items() if is_settings_env(name)}
+
+
+@pytest.fixture(scope="session", autouse=True)
+def quick_fsync() -> Iterator[None]:
+    # The tests cannot crash the machine, so they skip the disk flush (tests/fast_fsync.py).
+    yield from quick_fsync_for_the_session()
 
 
 @pytest.fixture(autouse=True)
