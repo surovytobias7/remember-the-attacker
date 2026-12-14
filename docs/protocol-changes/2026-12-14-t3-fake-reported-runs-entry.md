@@ -30,6 +30,11 @@ it, and no arm's code, prompt or decision changes.
   another run id than the failed run and name it in `repeat_of`. The report lists the directory and
   run id used per arm and world, and the failed run's own run id. This replaces the interim rule of
   `2026-12-14-build-eval-from-frozen-records.md` that named a repeat by its path until F8.
+- **`rta agreement` reads these runs too (R4).** Its FakeMeko side now also takes a reported run
+  of `rta reported`: the arm's id plus its UTC stamp and random suffix, named by the run's own
+  `run.json`. A reported run that failed (`failure.json`, or writes in doubt) is refused; its
+  repeat is the one to compare. Without this, step 6's hit@3 and decision agreement could not be
+  computed on the reported worlds.
 - **Degraded worlds (B12).** Each reported run's summary lists its gateways' degradations (agent,
   reason, tool, bucket, time), and the frozen report states the number of degraded worlds, overall
   and per arm, with each degraded gateway's bucket and time (`rta/eval/degraded.py`).

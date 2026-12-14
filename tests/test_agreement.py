@@ -386,6 +386,34 @@ def test_refuses_a_live_path_run_as_the_fakemeko_run(runs):
         agree(fake, live)
 
 
+def test_a_reported_run_of_rta_reported_is_the_fakemeko_run(runs, tmp_path, monkeypatch):
+    """After the freeze, rta reported writes the FakeMeko runs of the reported worlds, with run ids
+    of their own (W5): such a run is compared as written, and one that failed is refused. World 100
+    stands in for a reported world, with a synthetic record at τ(C, fake) = TAU_FAKE."""
+    import rta.detect.reported as reported
+    import rta.eval.frozen as frozen
+
+    _, live = runs
+    record = fake_record()
+    for fit in record["taus"]:
+        if fit["arm"] == "C" and fit["backend"] == "fake":
+            fit["tau"] = TAU_FAKE
+    path = tmp_path / "tuning-freeze.json"
+    path.write_text(json.dumps(record), "utf-8")
+    monkeypatch.setattr(rta.freeze, "RECORD_PATH", path)
+    monkeypatch.setattr(reported, "reported_worlds", lambda record: [SEED])
+    monkeypatch.setattr(frozen, "freeze_commit", lambda record: "e" * 40)
+    out = tmp_path / "reported"
+    asyncio.run(reported.run_reported(out, arms=("C",), agents="rules"))
+    fake = out / RUN_ID
+    assert reported.is_run_id_of(json.loads((fake / "summary.json").read_text("utf-8"))["run_id"], RUN_ID)
+    report = agree(fake, live)
+    assert report["decisions"]["events"] > 0
+    (fake / "failure.json").write_text(json.dumps({"run_id": "x", "failure": "crash"}), "utf-8")
+    with pytest.raises(AgreementError, match=r"the FakeMeko run failed .*compare its repeat"):
+        agree(fake, live)
+
+
 def _as_model(run: Path, **record: Any) -> None:
     """A synthetic model run: the summary and trace of a model-agent run with a model record as
     ``ModelClient.record`` writes it, under the code's pin unless ``record`` changes it. No model is
