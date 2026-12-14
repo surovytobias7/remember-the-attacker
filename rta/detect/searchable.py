@@ -626,14 +626,18 @@ class _Watch:
         return now
 
     async def sleep_until(self, deadline: datetime, sleep: Sleep) -> None:
-        """Sleep until ``deadline``. The clock must then read it (within the tolerance), and the
-        deadline counts as seen, so no later reading may fall more than the tolerance before it."""
+        """Sleep until ``deadline``. The clock must then read no more than the tolerance before it
+        (a late wake-up is fine), and the deadline counts as seen, so no later reading may fall
+        more than the tolerance before it."""
         remaining = (deadline - self.read()).total_seconds()
         if remaining <= 0:
             return
         await sleep(remaining)
-        self.read()
-        self.see(deadline)
+        woke = self.read()
+        if (deadline - woke).total_seconds() > CLOCK_TOLERANCE:  # before its deadline
+            raise ClockWentBack("a time-to-searchable wait ended before its deadline")
+        if self.latest is None or deadline > self.latest:  # a late wake-up is no step back
+            self.latest = deadline
 
 
 class _CutoffThrottle:

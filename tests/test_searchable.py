@@ -1148,3 +1148,58 @@ def test_the_tolerance_is_not_counted_twice(tmp_path, monkeypatch):
 
     monkeypatch.setattr(FakeMeko, "call", back)
     assert measure_write(gw, log, clock).status == "stopped"
+
+
+class _OffClock(Clock):
+    """A clock whose first sleep lasts ``off`` seconds longer (or shorter) than asked."""
+
+    def __init__(self, off: float) -> None:
+        super().__init__()
+        self.off = off
+
+    async def sleep(self, seconds: float) -> None:
+        await super().sleep(seconds + self.off)
+        self.off = 0
+
+
+@pytest.mark.parametrize("what", ["write", "turn"])
+def test_a_late_wake_up_is_measured(tmp_path, what):
+    clock = _OffClock(0.101)  # the first five-second wait lasts 5.101 s
+    gw, log = gateway(tmp_path, clock, FakeMeko(verbatim_extraction=True)), new_log(tmp_path)
+    if what == "write":
+        run(gw.write_signal("w-1", TEXT))
+        item = measure_write(gw, log, clock)
+    else:
+        run(gw.log_turn("case 7: device fingerprint reused across accounts", "escalate", seed="t-1"))
+        item = measure_turn(gw, log, clock).measurement
+    assert item.status == "found"
+    assert item.seconds == pytest.approx(5.101)
+
+
+class _EarlyClock(Clock):
+    """A clock whose first sleep ends 1 s early, and which catches up right after that reading."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.woke = False
+        self.early = True
+
+    def __call__(self) -> datetime:
+        now = self.at
+        if self.woke:
+            self.woke = False
+            self.at += timedelta(seconds=1)  # caught up by the next reading
+        return now
+
+    async def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.at += timedelta(seconds=seconds - (1 if self.early else 0))
+        self.woke, self.early = self.early, False
+
+
+def test_an_early_wake_up_stops_the_measurement(tmp_path):
+    clock = _EarlyClock()  # the first five-second wait ends at 4 s, the poll would leave at 5 s
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-1", TEXT))
+    assert measure_write(gw, log, clock).status == "stopped"
+    assert polls(log) == []

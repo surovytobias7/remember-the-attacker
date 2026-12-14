@@ -51,7 +51,8 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
   measurement gateway has one clock for the gateway itself, its ledger, the cutoff guard and the
   measurement, and every reading through it is kept in order. From the write or the end of the
   turn on, each reading must be no more than `CLOCK_TOLERANCE` (0.1 seconds) earlier than the
-  latest moment seen. The end of each wait counts as its planned deadline. So an actual send time
+  latest moment seen. A wait may end late but not more than the tolerance before its planned
+deadline, and the deadline then counts as seen. So an actual send time
   is never more than 0.1 seconds before an earlier reading or before the planned poll; anything
   further back means the times cannot be trusted.
 - **A refused poll** is not a "not found". Before the cutoff, Meko or the ledger refusing it (a
