@@ -16,8 +16,8 @@ LIVE_ENV = {
 
 
 @pytest.mark.parametrize(("tool", "line"), [
-    ("datapack_describe", "datapack_describe: 3 call(s) answered;"),
-    ("memory_get_all", "memory_get_all: 3 call(s) answered, 3 page(s) in all (1, 1, 1);"),
+    ("datapack_describe", "datapack_describe: 3 of 3 call(s) answered;"),
+    ("memory_get_all", "memory_get_all: 3 of 3 call(s) answered, 3 page(s) in all (1, 1, 1);"),
 ])  # fmt: skip
 def test_runs_on_fakemeko(tool: str, line: str, capsys) -> None:
     assert main(["meter", "--tool", tool, "--calls", "3"]) == 0
@@ -50,3 +50,62 @@ def test_refusals_come_before_any_call(
     _no_gateway(monkeypatch)
     assert main(["meter", "--tool", "datapack_describe", *argv]) == 2
     assert message in capsys.readouterr().out
+
+
+def _answers(monkeypatch: pytest.MonkeyPatch, outcomes: list[object]) -> None:
+    """``count_memories`` answers 0, returns None (a degraded gateway) or raises, in this order."""
+    from rta.memory.gateway import MemoryGateway
+
+    queue = list(outcomes)
+
+    async def count_memories(self: MemoryGateway, pack: str = "signals") -> int | None:
+        outcome = queue.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome  # type: ignore[return-value]
+
+    monkeypatch.setattr(MemoryGateway, "count_memories", count_memories)
+
+
+@pytest.mark.parametrize(("outcomes", "line"), [
+    ([0, 0, None], "datapack_describe: 2 of 5 call(s) answered; the gateway opened one conversation first"),
+    ([None], "datapack_describe: 0 of 5 call(s) answered\n"),
+])  # fmt: skip
+def test_a_degraded_gateway_stops_and_counts_only_answered_calls(
+    outcomes: list[object], line: str, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    _answers(monkeypatch, outcomes)
+    assert main(["meter", "--tool", "datapack_describe", "--calls", "5"]) == 3
+    out = capsys.readouterr().out
+    assert line in out
+    assert "stopped early: the gateway degraded" in out
+
+
+def test_a_meko_error_still_prints_the_summary(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    from rta.memory.errors import TransportFailed
+
+    _answers(monkeypatch, [0, TransportFailed("datapack_describe", "retries ran out")])
+    assert main(["meter", "--tool", "datapack_describe", "--calls", "5"]) == 3
+    out = capsys.readouterr().out
+    assert "run id meter-test-datapack-describe-" in out
+    assert "datapack_describe: 1 of 5 call(s) answered" in out
+    assert "stopped early: a call failed (TransportFailed, no code)" in out
+
+
+def test_the_ledger_meters_both_poll_tools_whatever_the_settings(
+    monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    from rta.memory import factory
+
+    monkeypatch.setenv("RTA_MEKO_METER_DATAPACK_DESCRIBE", "false")
+    monkeypatch.setenv("RTA_MEKO_METER_MEMORY_GET_ALL", "false")
+    real = factory.open_gateway
+    seen = []
+
+    def spy(*args: object, **kwargs: object):
+        seen.append(kwargs["metering"])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(factory, "open_gateway", spy)
+    assert main(["meter", "--tool", "memory_get_all", "--calls", "1"]) == 0
+    assert [m.unmetered() for m in seen] == [frozenset()]

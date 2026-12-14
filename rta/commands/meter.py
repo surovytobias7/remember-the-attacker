@@ -86,7 +86,7 @@ def _now() -> str:
 
 
 async def _run(settings: Any, tool: str, calls: int, live: bool) -> int:
-    from rta.memory.errors import LedgerCorrupt
+    from rta.memory.errors import LedgerCorrupt, MekoError
     from rta.memory.factory import open_gateway
     from rta.memory.metering import MeteringSettings
 
@@ -98,32 +98,32 @@ async def _run(settings: Any, tool: str, calls: int, live: bool) -> int:
         print("the quota ledger cannot be read; repair it first (nothing was called)")
         return 2
     started = _now()
-    pages: list[int] = []
-    degraded = False
-    async with open_gateway(settings, agent_id="meter", run_id=run_id, metering=metered) as gateway:
+    pages: list[int] = []  # one entry per answered call: the pages it took (1 for datapack_describe)
+    stopped = ""  # why the calls stopped early, if they did
+    async with open_gateway(settings, agent_id="meter-test", run_id=run_id, metering=metered) as gateway:
         for _ in range(calls):
-            if tool == "datapack_describe":
-                done = await gateway.count_memories("signals") is not None
-                pages.append(1)
-            else:
-                listing = await gateway.list_memories("signals")
-                done = listing is not None
-                if listing is not None:
-                    pages.append(listing.pages)
-            if not done:
-                degraded = True
+            try:
+                if tool == "datapack_describe":
+                    answered = 1 if await gateway.count_memories("signals") is not None else None
+                else:
+                    listing = await gateway.list_memories("signals")
+                    answered = listing.pages if listing is not None else None
+            except MekoError as exc:  # retries ran out, or Meko refused the call outright
+                stopped = f"a call failed ({type(exc).__name__}, {exc.code or 'no code'})"
                 break
+            if answered is None:  # the gateway degraded: Meko or the ledger refused a call
+                stopped = "the gateway degraded (Meko or the ledger refused a call)"
+                break
+            pages.append(answered)
     ended = _now()
     backend = "live Meko" if live else "FakeMeko"
     print(f"run id {run_id}, on the signals datapack (RTA_DATAPACK_SIGNALS), {backend}")
     print(f"started {started}, ended {ended} (UTC)")
     listed = ""
-    if tool == "memory_get_all":
+    if tool == "memory_get_all" and pages:
         listed = f", {sum(pages)} page(s) in all ({', '.join(map(str, pages))})"
-    print(
-        f"{tool}: {len(pages)} call(s) answered{listed};"
-        " the gateway opened one conversation first (conversation_create)"
-    )
+    opened = "; the gateway opened one conversation first (conversation_create)" if pages else ""
+    print(f"{tool}: {len(pages)} of {calls} call(s) answered{listed}{opened}")
     if live:
         try:
             after = _ledger_counts(settings)
@@ -131,10 +131,11 @@ async def _run(settings: Any, tool: str, calls: int, live: bool) -> int:
             print("the quota ledger cannot be read now; repair it before any live run")
             return 2
         changed = [f"{b} {before[b]} -> {after[b]}" for b in after if after[b] != before[b]]
-        print(f"ledger this month (retries included): {', '.join(changed) or 'no change'}")
+        summary = ", ".join(changed) or "no change"
+        print(f"ledger this month (every metered attempt, retries included): {summary}")
     else:
         print("FakeMeko: nothing went to Meko and the ledger counted nothing")
-    if degraded:
-        print("the gateway degraded (Meko refused a call or its retries ran out): the test is incomplete")
+    if stopped:
+        print(f"stopped early: {stopped}. The test is incomplete: send this output as it is")
         return 3
     return 0

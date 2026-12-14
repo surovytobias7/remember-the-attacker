@@ -39,7 +39,9 @@ apart that agree; if they differ, read again 15 minutes later.
      ([`docs/model-mode.md`](model-mode.md), "Keeping the CLI fixed during the study").
    - Not `RTA_MEKO_METER_DATAPACK_DESCRIBE` or `RTA_MEKO_METER_MEMORY_GET_ALL`: leave both unset
      (metered) until step 3 says otherwise.
-3. **Check the settings:** `uv run rta config` names what is set (never the values).
+3. **Check the settings:** `uv run rta config` shows the Meko mode, whether `MEKO_API_KEY` is set
+   (never its value) and the first characters of each datapack id. It does not show the
+   `RTA_CLAUDE_*`, `RTA_LEDGER_FILE` or `RTA_MEKO_METER_*` entries: check those in the secrets file.
 4. **Check the model pin** (no model call): `uv run rta model check`. Then, once, the smoke test
    (about 20 model calls on the subscription, no Meko call): `uv run rta model smoke --calls 20`.
 5. **Meko paid overage is off.** The owner confirmed on 14 Dec 2026 that overage is off and no card
@@ -82,7 +84,8 @@ datapack (it reads, never writes), and the ledger meters both tools during the t
    (its output gives the number of pages: each page is one call).
 5. Portal reading after (**P2**), and `uv run rta usage`.
 
-If a command says the gateway degraded, stop and send what you have.
+If a command ends with `stopped early` (Meko or the ledger refused a call, or a call failed), stop
+and send its output as it is: it still names the calls answered and the ledger's counts.
 
 Write down, per counter: P0, P1, P2, and the increases P1 − P0 and P2 − P1. Each test also opens one
 conversation (`conversation_create`) before its first call, which some counter may show as one.
@@ -110,9 +113,11 @@ polls, so it must run in December: no poll is made from 31 Dec 2026 23:50 UTC.
    sampled turn.
 3. Check its line `time-to-searchable: S ..., M ..., measured ...`: S must be at least 1 and a turn
    must be measured. If S is 0, or no turn was measured, stop and tell the coordinator.
-4. Portal reading after, `uv run rta usage` and `uv run rta live runs`.
+4. Portal reading after, `uv run rta usage`, `uv run rta live runs` and `uv run rta searchable`.
+   The `M` in the run's own line is always the floor of 10; the measured M is `development_m` in
+   the output of `rta searchable`.
 
-**Send:** the readings, the command's output, `rta usage` and `rta live runs`, and the run's folder
+**Send:** the readings, the command's output, `rta usage`, `rta live runs` and `rta searchable`, and the run's folder
 `data/generated/live-runs/<run id>/` (it holds `live.json`, `summary.json`, `decisions.jsonl`, `trace.jsonl` and
 `meko-attempts.jsonl`).
 

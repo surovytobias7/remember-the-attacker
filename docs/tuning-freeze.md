@@ -238,7 +238,7 @@ In order:
    Model calls run one at a time, since the parallel prefetch would replay the world against live
    Meko a second time. Cost per world: about 226 and 272 calls in each search bucket and in `turns`,
    229 and 275 `memory_add` (FakeMeko counts), plus probes and polls. Wall-clock: with S = 2
-   (below), about 30 minutes of measurement holds (each sampled turn holds the replay at least 600 s,
+   (only if `memory_get_all` is not metered; "Poll budget" below), about 30 minutes of measurement holds (each sampled turn holds the replay at least 600 s,
    and the final listing another 600 s; with the protocol's S = 20 it would be about 3.5 hours), then
    one settle wait per case update (at least twice the longest time measured; an unmeasured guess of
    30-60 s gives 4-8 hours), plus about 35 minutes of model calls. About 6-10 hours per world. If a
