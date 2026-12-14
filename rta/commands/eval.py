@@ -15,8 +15,8 @@ def register(commands: argparse._SubParsersAction) -> None:
         help="fit every arm on the tuning worlds, run the evaluation worlds and run the protocol's tests",
     )
     ev.add_argument(
-        "--arms", default="B0,A,B,C",
-        help="comma-separated arms (B0, A, B, C, D, D-naive; default B0,A,B,C)",
+        "--arms", default="B0,A,B,C,D,D-naive",
+        help="comma-separated arms (default all six: B0, A, B, C, D, D-naive; D and D-naive run for H6 only)",
     )  # fmt: skip
     ev.add_argument(
         "--seeds", type=_seeds, default=None,
