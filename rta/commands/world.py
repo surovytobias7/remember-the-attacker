@@ -91,6 +91,7 @@ def _share(part: int, whole: int) -> str:
 
 
 def _world_oracle(args: argparse.Namespace) -> int:
+    from rta.detect.score import shown_waves
     from rta.world import generate
     from rta.world.generator import dumps_json
     from rta.world.oracle import check_seed, gate, prepare, rules_budget_to_match, sweep
@@ -107,8 +108,11 @@ def _world_oracle(args: argparse.Namespace) -> int:
     print(
         "seed  threshold  cohort FP rules/oracle  victims flagged  caught before completion, rules -> oracle"
     )
+    # Wave 3 is withheld before the tuning freeze and on every tuning and development world after
+    # it (shown_waves); the gate and the sweep score wave 2 only.
+    shown = {report.seed: shown_waves([report.seed]) for report in reports}
     for report in reports:
-        data = report.as_dict()
+        data = report.as_dict(shown[report.seed])
         waves = "  ".join(
             f"W{w}: {data['rules']['caught_before_by_wave'][w]}->{data['oracle']['caught_before_by_wave'][w]}"
             f"/{n}"
@@ -116,7 +120,8 @@ def _world_oracle(args: argparse.Namespace) -> int:
         )
         cohort = report.rules.cohort
         fp = f"{report.rules.fp_customers}/{report.oracle.fp_customers} of {cohort}"
-        print(f"{report.seed:<5} {report.threshold:<10} {fp:<23} {report.oracle.victim_flags:<16} {waves}")
+        flagged = data["oracle"]["victims_flagged_on_ordinary_activity"]
+        print(f"{report.seed:<5} {report.threshold:<10} {fp:<23} {flagged:<16} {waves}")
     verdict = "PASSED" if result["passed"] else "FAILED"
     budget = (
         "within budget"
@@ -155,7 +160,7 @@ def _world_oracle(args: argparse.Namespace) -> int:
     if args.json:
         payload = {
             "fp_budget": args.fp_budget,
-            "seeds": [r.as_dict() for r in reports],
+            "seeds": [r.as_dict(shown[r.seed]) for r in reports],
             "gate": result,
             "sweep": rows,
             "rules_budget_to_match": match,
