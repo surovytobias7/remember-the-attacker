@@ -115,7 +115,7 @@ failed in the log and its folder never says it completed.
 ## The live-run log and retired datapacks
 
 `meko-live-runs.jsonl`, next to the quota ledger (in a dry run, next to the dry run's own ledger
-under `<out>/live-dry-run/`), holds a `start`, `datapacks` and `probes` lines and an `end` line per run, appended
+under `<out>/live-dry-run/`), holds a `start`, `datapacks` and `probes` lines, an `end` line and perhaps a `no_repeat` line per run, appended
 under a file lock and synced to disk (the `start` line also holds the run's pool, allocation and
 reconciliation). If the write index cannot be read when a run fails, its pending writes are
 unknown: its `end` line is not written, and no live run starts until the index is repaired (the
@@ -138,7 +138,9 @@ do not read the log, so those settings must never be pointed at a retired datapa
   repeated **once, at once**, in the same command: a new run id, new datapacks, probes again and
   no cached answer. If the repeat fails too, or the month cannot give it a full allocation, or
   its datapacks cannot be made, the world has no complete run (the pair is missing) and the
-  command fails.
+  command fails. When the month cannot give the repeat a full allocation, in the same command or
+  when a later command starts the repeat of an interrupted run, a `no_repeat` line in the
+  live-run log records it, so no later command runs that repeat even if the balance recovers.
 - A run whose command was **interrupted**, or that **started and never ended** (the process
   died), is a failed run. The next live command, of any world, writes the `end` line of a run that
   never ended as soon as it takes the run lock, with the writes the write index still holds

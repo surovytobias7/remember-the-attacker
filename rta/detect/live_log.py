@@ -2,11 +2,13 @@
 docs/tuning-freeze.md; docs/live-runs.md).
 
 One append-only JSONL file next to the quota ledger (``meko-live-runs.jsonl``), shared by every
-process under a file lock, with four kinds of line:
+process under a file lock, with five kinds of line:
 
 - ``start``: a run began (its run id, its world key, and whether it is a repeat or a rerun);
 - ``datapacks``: a datapack made for it, written as soon as ``datapack_create`` returned it;
 - ``probes``: its probe results so far (L2), written as each one comes in;
+- ``no_repeat``: a failed run whose repeat the month could not give a full allocation, so it is
+  never repeated (its pair is missing);
 - ``end``: it ended, ``completed`` or ``failed``, with the reason, whether a repeat may follow,
   the writes still in doubt and the datapacks they retire.
 
@@ -281,6 +283,12 @@ class LiveLog:
                     "a datapack of this run already served another run; it is never used again"
                 )
 
+    def no_repeat(self, run_id: str, reason: str) -> None:
+        """Record that a failed run is not repeated (the month cannot give its repeat a full
+        allocation): its pair is missing, and no later command may run its repeat."""
+        with file_lock(self.lock_path):
+            self._append({"event": "no_repeat", "run": run_id, "reason": reason})
+
     def probes(self, run_id: str, results: Mapping[str, Any]) -> None:
         """Log a run's probe results so far (L2), each time one comes in: the latest line holds
         them all, so a process that dies during the probes or the replay cannot lose them."""
@@ -339,6 +347,11 @@ def _apply(entry: Any, runs: dict[str, RunEntry]) -> None:
         if not isinstance(ids, list) or not ids:
             raise _Unreadable
         run.datapacks.extend(_text(pack) for pack in ids)  # type: ignore[misc]
+    elif kind == "no_repeat":
+        if run.status != "failed":
+            raise _Unreadable  # only a failed run's repeat can be refused
+        run.repeatable = False
+        run.reason = f"{run.reason}; not repeated: {_text(entry['reason'])}"
     elif kind == "probes":
         if run.status is not None or not isinstance(entry["results"], dict):
             raise _Unreadable  # probes belong to a run that is going

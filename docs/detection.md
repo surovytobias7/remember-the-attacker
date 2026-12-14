@@ -18,13 +18,16 @@ uv run rta run --poisoning governed --fit    # arm D's own cutoff from its two t
 uv run rta run --seed 0 --store postgres    # exact joins and results on the event store (RTA_DATABASE)
 ```
 
-`rta run` accepts the tuning seeds 0 and 1; the pilot also runs the development seeds 100-119.
+`rta run` accepts the tuning seeds 0 and 1, and on the live path (`--live-confirm` or
+`--live-dry-run`) the development seeds 100-119; the pilot also runs the development seeds 100-119.
 No run accepts the reported seeds 2-21, which must not exist before the tuning freeze; after it,
 the freeze record unlocks the ones it names ([`docs/freeze-record.md`](freeze-record.md)). Memory
 runs on FakeMeko unless the owner confirms a live run (`--live-confirm` in `record` or `live` mode;
 development seeds only for now, see [`docs/live-runs.md`](live-runs.md)). Output goes to
 `data/generated/runs/seed-<n>-memory-<mode>-<agents>/` (ignored by git): the generated world,
-`decisions.jsonl`, `trace.jsonl` and `summary.json`.
+`decisions.jsonl`, `trace.jsonl` and `summary.json`. A live or dry run writes to `<run id>/` under
+`--out` instead, with `live.json` and the attempt log and without the world
+([`docs/live-runs.md`](live-runs.md)).
 
 ## Pipeline
 

@@ -151,7 +151,9 @@ def test_a_refusal_by_meko_s_account_cap_is_a_failure_not_a_degradation(tmp_path
     with pytest.raises(LiveRunFailed, match="not repeated"):
         run(tmp_path)
     (first,) = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
-    assert first.reason == "refused by Meko's account cap before the run's allocation was used"
+    assert first.reason.startswith("refused by Meko's account cap before the run's allocation was used")
+    assert "; not repeated: " in first.reason  # logged (no_repeat), so no later command repeats it
+    assert not first.repeatable
     record = json.loads((tmp_path / "out" / first.run_id / "live.json").read_text("utf-8"))
     assert {r["bucket"] for r in record["account_cap_refusals"]} == {bucket}
     # Meko's refusal marks the bucket used up for the month: no repeat can get its allocation.
@@ -742,3 +744,43 @@ def test_live_json_says_completed_only_once_the_log_does(tmp_path, monkeypatch):
     with log.running():  # the next live run ends it as failed; its folder never said completed
         pass
     assert log.runs()[0].status == "failed"
+
+
+def test_a_repeat_the_balance_refused_is_never_run_later(tmp_path, monkeypatch):
+    original = live._check_balance
+    calls = {"n": 0}
+
+    def balance(*args):
+        calls["n"] += 1
+        if calls["n"] == 2:  # the check before the repeat: the month is short
+            raise LiveRunRefused("balance below the run's allocation")
+        return original(*args)
+
+    _fail_first(monkeypatch, "datapack_describe", reply=lambda args: {"datapack_id": args["datapack_id"],
+                                                                      "memory_count": 3})  # fmt: skip
+    monkeypatch.setattr(live, "_check_balance", balance)
+    with pytest.raises(LiveRunFailed, match="not repeated: balance below"):
+        run(tmp_path)
+    first = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()[0]
+    assert not first.repeatable
+    with pytest.raises(LiveRunRefused, match="not repeated"):  # the balance recovered: still no repeat
+        run(tmp_path)
+
+
+def test_an_interrupted_run_s_repeat_refused_by_the_balance_is_never_run(tmp_path, monkeypatch):
+    log = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl")
+    world = live.world_key(SEED, "patterns", "rules")
+    with log.running():
+        log.start("run-1", world, log.slot(world))
+        log.end("run-1", "failed", reason="interrupted: KeyboardInterrupt", repeatable=True)
+    original = live._check_balance
+
+    def short(*args):
+        raise LiveRunRefused("balance below the run's allocation")
+
+    monkeypatch.setattr(live, "_check_balance", short)
+    with pytest.raises(LiveRunRefused, match="balance below"):
+        run(tmp_path)
+    monkeypatch.setattr(live, "_check_balance", original)
+    with pytest.raises(LiveRunRefused, match="not repeated"):
+        run(tmp_path)

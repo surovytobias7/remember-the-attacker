@@ -410,7 +410,12 @@ async def run_live_world(
             reconciliation = reconcile(backend, options.portal)
         except LedgerCorrupt as exc:  # its message is fixed text, safe to show
             raise LiveRunRefused(f"the quota ledger cannot be reconciled: {exc}") from None
-        _check_balance(backend, allocation, pool)
+        try:
+            _check_balance(backend, allocation, pool)
+        except LiveRunRefused as exc:
+            if slot.repeat_of is not None:  # the protocol: no full allocation, no repeat, ever
+                log.no_repeat(slot.repeat_of, str(exc))
+            raise
         return await _world(seed, out, backend, log, slot, world, allocation, pool, reconciliation,
                             memory=memory, agents=agents, cutoff=cutoff, runner=runner)  # fmt: skip
 
@@ -444,8 +449,16 @@ async def _world(
         # month must still hold a full allocation; the reconciliation before the world stands.
         try:
             slot = log.slot(world)
+        except LiveRunRefused as exc:
+            raise LiveRunFailed(
+                f"{record['reason']}; not repeated: {exc}", repeatable=False, runs=runs
+            ) from None
+        try:
             _check_balance(backend, allocation, pool)
         except LiveRunRefused as exc:
+            # The protocol: without a full allocation the run is not repeated and its pair is
+            # missing. Logged, so no later command runs the repeat when the balance recovers.
+            log.no_repeat(record["run_id"], str(exc))
             raise LiveRunFailed(
                 f"{record['reason']}; not repeated: {exc}", repeatable=False, runs=runs
             ) from None
