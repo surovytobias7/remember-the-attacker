@@ -85,8 +85,10 @@ rta run --seed 100 --memory patterns --live-confirm \
    `memory_search` of the signals datapack and (arm C's shape) a `context_search` of the patterns
    datapack, each with a fixed query and top-k 10 (`PROBE_QUERIES`, `PROBE_TOP_K`), must return no
    hit, and each new datapack's memory count (`datapack_describe`) must be zero. A hit, a count
-   above zero, an error or a degraded gateway fails the run (an infrastructure failure). Their
-   results are logged in `live.json` as they come, those of a failed probe included.
+   above zero, an error or a degraded gateway fails the run (an infrastructure failure). Each
+   result is written to the live-run log as it comes (a `probes` line holding the results so
+   far), so a process that dies later does not lose them, and all of them go into `live.json`,
+   those of a failed probe included.
 9. **The replay**, as on FakeMeko, through the hook of `replay_world` (`run_id`, `gateways`).
 10. **The end.**
    - A **write in doubt** fails the run, after any failure as after a complete replay
@@ -109,7 +111,7 @@ degradations, failure and repeat) and `meko-attempts.jsonl` under `<out>/<run id
 ## The live-run log and retired datapacks
 
 `meko-live-runs.jsonl`, next to the quota ledger (in a dry run, next to the dry run's own ledger
-under `<out>/live-dry-run/`), holds a `start`, a `datapacks` and an `end` line per run, appended
+under `<out>/live-dry-run/`), holds a `start`, `datapacks` and `probes` lines and an `end` line per run, appended
 under a file lock and synced to disk (the `start` line also holds the run's pool, allocation and
 reconciliation). If the write index cannot be read when a run fails, its pending writes are
 unknown: its `end` line is not written, and no live run starts until the index is repaired (the

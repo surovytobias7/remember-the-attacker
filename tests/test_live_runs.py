@@ -60,7 +60,8 @@ def test_a_dry_run_takes_the_whole_live_path(tmp_path):
     assert saved["status"] == "completed"
     assert saved["datapacks"] == result["datapacks"]
     # One line per datapack, written as soon as Meko returned it.
-    assert [line["event"] for line in log_lines(tmp_path)] == ["start", "datapacks", "datapacks", "end"]
+    events = [line["event"] for line in log_lines(tmp_path)]
+    assert events == ["start", "datapacks", "datapacks", *["probes"] * 4, "end"]  # a probe line per result
 
 
 def test_a_world_with_a_complete_run_needs_a_declared_rerun(tmp_path):
@@ -695,3 +696,29 @@ def test_an_unreadable_write_index_leaves_a_failed_run_unfinished(tmp_path, monk
     with log.running():
         pass
     assert log.runs()[0].status == "failed"
+
+
+def test_the_probe_results_are_on_disk_before_the_replay(tmp_path, monkeypatch):
+    seen = {}
+
+    async def replay(*args, **kwargs):  # the process would die here: what is on disk already?
+        seen["runs"] = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(live, "replay_world", replay)
+    with pytest.raises(KeyboardInterrupt):
+        run(tmp_path)
+    (entry,) = seen["runs"]
+    assert entry.status is None
+    assert entry.probes["memory_search"]["hits"] == 0
+    assert entry.probes["memory_count"] == {"signals": 0, "patterns": 0}
+    assert [line["event"] for line in log_lines(tmp_path)].count("probes") >= 3
+
+
+def test_a_failed_probe_s_results_are_in_the_live_run_log(tmp_path, monkeypatch):
+    _fail_first(monkeypatch, "datapack_describe", reply=lambda args: {"datapack_id": args["datapack_id"],
+                                                                      "memory_count": 3})  # fmt: skip
+    run(tmp_path)
+    first = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()[0]
+    assert first.status == "failed"
+    assert first.probes["memory_count"]["signals"] == 3

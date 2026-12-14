@@ -43,7 +43,7 @@ import json
 import os
 import secrets
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -304,13 +304,16 @@ async def probe(
     gateway: MemoryGateway,
     packs: tuple[str, ...] = ("signals", "patterns"),
     results: dict[str, Any] | None = None,
+    keep: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """L2: the fixed probe searches (no hit allowed) and the memory counts (zero required) of each
     of the run's datapacks (``packs``: both for arm C's shape, the signals datapack alone for arm
     B's), through the run's own gateway, so they count against its allocation. Every result is
-    put into ``results`` as it comes, so a failed probe's results are kept with the run. Raises
+    put into ``results`` as it comes, and handed to ``keep`` (the live-run log) at once, so a failed
+    probe's results are kept with the run, and a process that dies does not lose them. Raises
     LiveRunFailed (repeatable) when a probe fails; returns the results otherwise."""
     results = {} if results is None else results
+    keep = keep or (lambda _: None)
     recalls = []
     counts: dict[str, int | None] = {}
     try:
@@ -328,11 +331,14 @@ async def probe(
             recalls.append(found)
             results[tool] = {"datapack": pack, "top_k": PROBE_TOP_K, "hits": len(found.hits),
                              "degraded": found.degraded}  # fmt: skip
+            keep(results)
         results["memory_count"] = counts
         for pack in packs:
             counts[pack] = await gateway.count_memories(pack)  # type: ignore[arg-type]
+            keep(results)
     except MekoError as exc:
         results["error"] = exc.code or type(exc).__name__
+        keep(results)
         raise LiveRunFailed(
             f"failed probe: Meko error {exc.code or type(exc).__name__}", repeatable=True
         ) from None
@@ -483,7 +489,7 @@ async def _one_run(
         for name in AGENT_NAMES:
             gateways[name] = backend.open(f"rta-{name}", run_id, datapacks, run_caps=allocation, pool=pool)
         record["probes"] = {}
-        await probe(gateways["decider"], packs, record["probes"])
+        await probe(gateways["decider"], packs, record["probes"], keep=lambda r: log.probes(run_id, r))
         # The model is called one call at a time and nothing is prefetched (G11): replay_world
         # asks each agent in turn, and check_live_allowed refused a parallel client. From here
         # replay_world owns the gateways and closes them.

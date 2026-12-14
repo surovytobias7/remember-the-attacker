@@ -2,10 +2,11 @@
 docs/tuning-freeze.md; docs/live-runs.md).
 
 One append-only JSONL file next to the quota ledger (``meko-live-runs.jsonl``), shared by every
-process under a file lock, with three kinds of line:
+process under a file lock, with four kinds of line:
 
 - ``start``: a run began (its run id, its world key, and whether it is a repeat or a rerun);
 - ``datapacks``: a datapack made for it, written as soon as ``datapack_create`` returned it;
+- ``probes``: its probe results so far (L2), written as each one comes in;
 - ``end``: it ended, ``completed`` or ``failed``, with the reason, whether a repeat may follow,
   the writes still in doubt and the datapacks they retire.
 
@@ -70,6 +71,7 @@ class RunEntry:
     status: str | None = None  # None while running (or after a crash), else completed or failed
     reason: str | None = None
     repeatable: bool = False
+    probes: dict[str, Any] | None = None  # the latest probe results logged (L2)
 
 
 @dataclass(frozen=True)
@@ -279,6 +281,12 @@ class LiveLog:
                     "a datapack of this run already served another run; it is never used again"
                 )
 
+    def probes(self, run_id: str, results: Mapping[str, Any]) -> None:
+        """Log a run's probe results so far (L2), each time one comes in: the latest line holds
+        them all, so a process that dies during the probes or the replay cannot lose them."""
+        with file_lock(self.lock_path):
+            self._append({"event": "probes", "run": run_id, "results": json.loads(json.dumps(dict(results)))})
+
     def end(
         self,
         run_id: str,
@@ -331,6 +339,10 @@ def _apply(entry: Any, runs: dict[str, RunEntry]) -> None:
         if not isinstance(ids, list) or not ids:
             raise _Unreadable
         run.datapacks.extend(_text(pack) for pack in ids)  # type: ignore[misc]
+    elif kind == "probes":
+        if run.status is not None or not isinstance(entry["results"], dict):
+            raise _Unreadable  # probes belong to a run that is going
+        run.probes = entry["results"]
     elif kind == "end":
         status, repeatable = entry["status"], entry.get("repeatable", False)
         if run.status is not None or status not in STATUSES or not isinstance(repeatable, bool):
