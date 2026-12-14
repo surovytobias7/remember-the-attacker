@@ -242,6 +242,28 @@ def test_rta_searchable_derives_what_the_freeze_needs(tmp_path, capsys):
     assert shown["tuning"]["assumption_failed"] is False
 
 
+def test_rta_searchable_reads_a_copy_of_the_ledger_and_refuses_a_missing_one(tmp_path, capsys):
+    run(tmp_path, DEVELOPMENT, measure=True)
+    run(tmp_path, 0)
+    # The ledger and the logs alone, in a folder of their own: no lock file next to the ledger yet.
+    alone = tmp_path / "alone"
+    alone.mkdir()
+    names = ("ledger.jsonl", "meko-searchable.jsonl", tuning.DEVELOPMENT_LOG)
+    for name in names:
+        (alone / name).write_bytes((tmp_path / "dry" / name).read_bytes())
+    before = (alone / "ledger.jsonl").read_bytes()
+    assert main(["searchable", "--ledger", str(alone / "ledger.jsonl")]) == 0
+    assert (alone / "ledger.jsonl").read_bytes() == before
+    assert not (alone / "ledger.jsonl.lock").exists()  # the ledger was read from a copy
+    capsys.readouterr()
+    # Without the ledger the runs used, the polls cannot be counted: refused, not zero.
+    (alone / "ledger.jsonl").unlink()
+    with pytest.raises(TuningRefused, match="fewer polls"):
+        derive(alone / "ledger.jsonl")
+    assert main(["searchable", "--ledger", str(alone / "ledger.jsonl")]) == 2
+    assert "fewer polls" in capsys.readouterr().out
+
+
 def test_derive_falls_back_to_twenty_minutes_when_the_assumption_failed(tmp_path):
     ledger = tmp_path / "ledger.jsonl"
     log = SearchableLog.beside(ledger)
@@ -432,6 +454,9 @@ def test_m_is_the_largest_development_turn_and_at_least_ten(tmp_path):
     assert development_m(log) == (MIN_M, "dev-1")
     log.measured(Measurement("dev-2", "turn", "t-1", "signals", "found", 30.0, 14))
     assert development_m(log) == (14, "dev-2")
+    # A measurement that failed after its listing found 18 memories still counts.
+    log.listed("dev-3", "t-1", 18)
+    assert development_m(log) == (18, "dev-3")
 
 
 def test_the_plan_fits_s_once_and_checks_it_later(tmp_path):

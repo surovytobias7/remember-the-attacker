@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -190,6 +191,8 @@ class _State:
     late: list[tuple[str, str]] = field(default_factory=list)
     waits: list[float] = field(default_factory=list)
     largest_turn: int = 0
+    turns: list[tuple[str, str, int]] = field(default_factory=list)  # (run, key, memories) seen
+    sent_metered: Counter[tuple[str, str]] = field(default_factory=Counter)  # (run, tool) polls
 
 
 class SearchableLog:
@@ -266,6 +269,16 @@ class SearchableLog:
 
     def measurements(self) -> list[Measurement]:
         return list(self._state().measurements)
+
+    def turn_memories(self) -> list[tuple[str, str, int]]:
+        """Every count of a measured turn's memories, in the log's order, as (run, key, memories):
+        each ``listed`` line (so a measurement that never ended still counts) and each turn's
+        ``measured`` line."""
+        return list(self._state().turns)
+
+    def sent_metered(self) -> dict[tuple[str, str], int]:
+        """Per (run, tool): the poll attempts that were sent and that the ledger metered."""
+        return dict(self._state().sent_metered)
 
     def samples(self) -> list[dict[str, Any]]:
         """Every run's ``sample`` line, in the log's order: its run, world, S and M. The first is
@@ -486,8 +499,11 @@ def _apply(entry: Any, state: _State) -> None:
     elif kind == "poll":
         state.polls += 1
         state.sent += entry["sent_at"] is not None
+        if entry["sent_at"] is not None and entry["metered"]:
+            state.sent_metered[(entry["run"], entry["tool"])] += 1
     elif kind == "listed":
         state.largest_turn = max(state.largest_turn, entry["memories"])
+        state.turns.append((entry["run"], entry["key"], entry["memories"]))
     elif kind == "measured":
         memories = entry["memories"]
         state.measurements.append(
@@ -497,6 +513,8 @@ def _apply(entry: Any, state: _State) -> None:
             )
         )  # fmt: skip
         state.largest_turn = max(state.largest_turn, memories if entry["kind"] == "turn" else 0)
+        if entry["kind"] == "turn":
+            state.turns.append((entry["run"], entry["key"], memories))
     elif kind == "late":
         state.late.append((entry["run"], entry["memory"]))
     else:  # wait

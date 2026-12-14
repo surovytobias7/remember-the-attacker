@@ -1,8 +1,9 @@
 """``rta searchable``: what the live tuning runs measured, and what the freeze derives from it
 (``rta.detect.tuning.derive``, docs/live-tuning.md): S and M, the writes and turns measured, the
 waits, the settle time with whether the settle-time assumption held, the descriptive replication's
-settle time, and every run's polls per bucket. It reads the time-to-searchable logs and the quota
-ledger only: no Meko call, nothing written except ``--out``."""
+settle time, and every run's polls per bucket. It reads the time-to-searchable logs and a copy of
+the quota ledger: no Meko call, and nothing written except ``--out`` (and the logs' lock files,
+which every reader of the logs takes)."""
 
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ def register(commands: argparse._SubParsersAction) -> None:
 
 def _show(args: argparse.Namespace) -> int:
     from rta.detect.searchable import SearchableLogUnreadable
-    from rta.detect.tuning import derive
+    from rta.detect.tuning import TuningRefused, derive
     from rta.memory.errors import LedgerCorrupt
 
     ledger = args.ledger
@@ -45,7 +46,7 @@ def _show(args: argparse.Namespace) -> int:
         ledger = settings.ledger_file
     try:
         result = derive(ledger, final=args.final)
-    except (SearchableLogUnreadable, LedgerCorrupt) as exc:  # fixed text, safe to show
+    except (SearchableLogUnreadable, LedgerCorrupt, TuningRefused) as exc:  # fixed text, safe to show
         print(f"cannot read: {exc}")
         return 2
     text = json.dumps(result, indent=2, sort_keys=True)

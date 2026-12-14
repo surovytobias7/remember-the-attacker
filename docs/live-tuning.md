@@ -20,7 +20,8 @@ takes the same path on FakeMeko.
 1. **M from development (L5).** `rta run --seed <100-119> --live-confirm --measure-searchable ...`
    measures a development world the same way (without the waits) and logs it in
    `meko-searchable-development.jsonl`, next to the quota ledger. M is the largest number of
-   memories one of its logged turns produced, and at least 10. A live tuning run is refused until a
+   memories one of its logged turns produced (a measurement that failed or stopped after a listing
+   found memories counts too), and at least 10. A live tuning run is refused until a
    development run has measured at least one turn.
 2. **The first live tuning run sets S (L6).** Before its replay, S is lowered from 20 until the
    worst case of both tuning worlds' polls (`worst_case`), plus their own cost, fits the month's
@@ -98,7 +99,8 @@ rta searchable --ledger <out>/live-dry-run/ledger.jsonl
 rta searchable --final --out searchable.json   # for the freeze commit
 ```
 
-It prints, from the logs and the ledger (no Meko call):
+It prints, from the logs and a copy of the ledger (no Meko call; nothing is written next to the
+ledger, and `--out` is the only file it writes besides the logs' lock files):
 
 - `tuning`: the tuning log's report: S per run, the writes and turns measured per datapack and
   run, the poll attempts (logged and sent), the longest time, the last wait, the settle time, the
@@ -112,7 +114,9 @@ It prints, from the logs and the ledger (no Meko call):
   time if the assumption held, 20 minutes if it failed. `rta budget plan` then lowers the number of
   replication worlds until they finish by the end date, and names their seeds;
 - `polls_ledger`: every run's polls per bucket as the ledger counted them (its measurement run
-  id), to take out of the run's increase (`rta budget`'s `polls_ledger`).
+  id), to take out of the run's increase (`rta budget`'s `polls_ledger`). If the ledger holds
+  fewer polls in a bucket than a log shows were sent and metered (a missing ledger, or not the one
+  the runs used), it refuses instead of showing too few.
 
 `--final` is for the freeze commit: no live tuning run can be measured any more, so a log with
 no time measured at all means the assumption failed.

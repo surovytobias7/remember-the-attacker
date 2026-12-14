@@ -33,6 +33,8 @@ from __future__ import annotations
 
 import asyncio
 import math
+import shutil
+import tempfile
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -58,7 +60,7 @@ from rta.detect.searchable import (
     worst_case,
 )
 from rta.memory.gateway import MemoryGateway
-from rta.memory.ledger import POLL_BUCKETS, QuotaLedger
+from rta.memory.ledger import POLL_BUCKETS, TOOL_BUCKETS, QuotaLedger
 from rta.world import TUNING_SEEDS
 
 DEVELOPMENT_LOG = "meko-searchable-development.jsonl"  # next to the ledger: M's source (L5)
@@ -127,16 +129,17 @@ def unreserved_balance(ledger: QuotaLedger) -> dict[str, int]:
 
 def development_m(log: SearchableLog) -> tuple[int, str]:
     """M (L5): the largest number of memories one logged turn produced in the development
-    measurement, and at least 10, with the run of that turn. Refused until a development run has
+    measurement, and at least 10, with the run of that turn. Every count the log holds counts:
+    a turn's ``measured`` line and each ``listed`` line, so a measurement that failed or stopped
+    after its listing found memories still raises M. Refused until a development run has
     measured a turn to its end (a measurement that stopped does not count)."""
-    turns = [m for m in log.measurements() if m.kind == "turn"]
-    if not any(m.status != "stopped" for m in turns):
+    if not any(m.kind == "turn" and m.status != "stopped" for m in log.measurements()):
         raise TuningRefused(
             "M needs a live development measurement first: no development run measured a logged turn"
             " (rta run --seed 100-119 --measure-searchable)"
         )
-    largest = max(turns, key=lambda m: m.memories)  # the first such turn, on a tie
-    return max(MIN_M, largest.memories), largest.run
+    run, _, memories = max(log.turn_memories(), key=lambda turn: turn[2])  # the first, on a tie
+    return max(MIN_M, memories), run
 
 
 def plan_tuning(
@@ -493,6 +496,7 @@ def derive(ledger_file: Path, *, final: bool = False) -> dict[str, Any]:
     measured at all means the assumption failed."""
     log, development = logs_beside(ledger_file)
     report = log.report(final=final)
+    polls = _polls_ledger(ledger_file, (log, development))
     samples = log.samples()
     failed = report["assumption_failed"]
     settle = report["settle_seconds"]
@@ -501,10 +505,6 @@ def derive(ledger_file: Path, *, final: bool = False) -> dict[str, Any]:
         m_dev: dict[str, Any] | None = dict(zip(("m", "run"), development_m(development), strict=True))
     except TuningRefused:
         m_dev = None
-    polls: dict[str, dict[str, int]] = {}
-    for run in [*report["samples"], *development.report()["samples"]]:
-        counted = QuotaLedger(ledger_file, run_id=run + POLL_RUN_SUFFIX)
-        polls[run] = {b: n for b in counted.monthly_caps if (n := counted.used_in_run(b))}
     if failed:
         replication = {
             "seconds": FALLBACK_SETTLE_SECONDS,
@@ -524,3 +524,33 @@ def derive(ledger_file: Path, *, final: bool = False) -> dict[str, Any]:
         "replication_settle": replication,
         "polls_ledger": polls,
     }
+
+
+def _polls_ledger(ledger_file: Path, logs: Iterable[SearchableLog]) -> dict[str, dict[str, int]]:
+    """Every run's polls per bucket as the ledger counted them (its measurement run id). The
+    ledger is read from a copy, so reading it writes nothing next to it (no lock file, and a
+    torn last line is never cut off in the original). Refused when the ledger holds fewer polls
+    in a bucket than the log shows were sent and metered: the ledger is missing, or not the one
+    the runs used, and its counts would understate the polls."""
+    with tempfile.TemporaryDirectory(prefix="rta-searchable-") as folder:
+        copy = Path(folder) / ledger_file.name
+        if ledger_file.exists():
+            shutil.copyfile(ledger_file, copy)
+        polls: dict[str, dict[str, int]] = {}
+        for log in logs:
+            sent: dict[str, dict[str, int]] = {}
+            for (run, tool), n in log.sent_metered().items():
+                bucket = TOOL_BUCKETS[tool]
+                sent.setdefault(run, {}).setdefault(bucket, 0)
+                sent[run][bucket] += n
+            for sample in log.samples():
+                run = sample["run"]
+                counted = QuotaLedger(copy, run_id=run + POLL_RUN_SUFFIX)
+                polls[run] = {b: n for b in counted.monthly_caps if (n := counted.used_in_run(b))}
+                short = [b for b, n in sent.get(run, {}).items() if polls[run].get(b, 0) < n]
+                if short:
+                    raise TuningRefused(
+                        f"the quota ledger holds fewer polls of {run} than its log shows were sent and"
+                        f" metered ({', '.join(sorted(short))}): read the ledger the runs used"
+                    )
+    return polls
