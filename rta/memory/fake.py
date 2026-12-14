@@ -305,7 +305,8 @@ class FakeMeko:
         key = f"{datapack}/{digest}/{filename}"
         documents = self.documents.setdefault(datapack, {})
         if key in documents and documents[key].state == "completed":
-            return {"datapack_id": datapack, "key": key, "already_uploaded": True}
+            # As Meko answers it (its tool description): an empty url and no fields.
+            return {"datapack_id": datapack, "key": key, "already_uploaded": True, "url": ""}
         order = documents[key].order if key in documents else len(documents)  # a retry keeps its place
         documents[key] = _Document(key, filename, int(args["size"]), digest, order)
         return {

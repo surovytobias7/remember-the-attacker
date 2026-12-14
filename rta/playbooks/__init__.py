@@ -188,10 +188,11 @@ class PlaybookLibrary:
         return {"playbooks": len(self.playbooks), "sections": len(self._index)}
 
 
-# How often, and how far apart, an upload's indexing state is polled (Meko indexed a 1.1 KB file in
-# about 5 s in the research spike; every poll is metered as a knowledge-base search).
+# How often, and how far apart, an upload's indexing state is polled: Meko's tool description asks
+# for every 10-30 s, and it indexed a 1.1 KB file in about 5 s in the research spike. Every poll is
+# metered as a knowledge-base search.
 STATUS_POLLS = 12
-STATUS_WAIT_SECONDS = 5.0
+STATUS_WAIT_SECONDS = 10.0
 DONE_STATES = frozenset({"completed", "failed", "abandoned", "oversized"})
 
 

@@ -49,19 +49,21 @@ the other buckets.
 
 The upload follows the research spike ([`test_06_knowledge_base.py`](../spikes/meko/test_06_knowledge_base.py)):
 `knowledgebase_upload_document` takes the file name, size, SHA-256 and the first 3,072 bytes and
-answers the document's key and, unless Meko has those bytes already (`already_uploaded`), a
-presigned upload form. The gateway then POSTs the file to that form over HTTPS (standard library
-only). A failed POST raises `TransportFailed` with a fixed message that holds at most the HTTP
-status. The form is a short-lived credential, so an upload is never made through a transport that
+answers the document's key and, unless Meko has those bytes already (then `already_uploaded`
+is true, with an empty `url` and no `fields`), a presigned upload form. The gateway then POSTs the file to that form over HTTPS (standard library
+only). It follows no redirect: urllib would repeat the POST as a GET, and a final 200 would look
+like a stored file. A failed POST, whatever the error, raises `TransportFailed` with a fixed message
+that holds at most the HTTP status. The form is a short-lived credential, so an upload is never made through a transport that
 records or replays: no cassette may hold the form, and an upload cannot be replayed. A transport
 with its own `upload_file` takes the file instead of the POST, as FakeMeko does.
 
 Each answer is read in its documented form (`transport.REPLY_FORMS`), like every other tool's
 answer. The upload answers its `key` (or `document_key`), and where present `already_uploaded` and
-the form (`url` and `fields`, all strings). The status answers its state as `state`,
+the form (`url` and `fields`, all strings); an empty or missing `url` means no form. The status answers its state as `state`,
 `document_status` or `status`, kept in lower case (Meko answered both `completed` and
 `COMPLETED`). The search answers `{"results": [row, ...]}`. Meko scores a passage as
-`rerank_score`, which becomes the row's `score` when the row has none.
+`rerank_score`, which becomes the row's `score` when the row has none, in `knowledgebase_search`
+and in `context_search`'s `knowledge_base` bucket alike (its memory rows are read as before).
 
 Meko indexes a markdown file by section and returns each passage as `chunk_text` that starts with
 a breadcrumb, `Section: <document title> > <section heading>`. `rta.playbooks.parse_passage` reads
@@ -88,8 +90,10 @@ leaves the machine. With `RTA_MEKO_MODE=live` and `--spend-quota` it searches li
 datapack. `upload` needs `RTA_MEKO_MODE=live`, its settings (key and datapacks) and `--spend-quota`.
 In any other mode it refuses before opening a gateway and uploads nothing: FakeMeko forgets an
 upload when the process ends, and an upload is never recorded or replayed. It uploads each
-playbook to the patterns datapack, polls its indexing state up to 12 times, 5 s apart, and exits
-with 0 only when every playbook is `completed`. The tests never upload to live Meko.
+playbook to the patterns datapack and polls its indexing state up to 12 times, 10 s apart (Meko
+asks for polls every 10-30 s). It prints each playbook's state as it finishes. A Meko error stops
+it with what was done so far, and a repeated upload is harmless, since Meko keeps one copy per
+content. It exits with 0 only when every playbook is `completed`. The tests never upload to live Meko.
 
 **Do not upload to the arms' patterns datapack before the tuning freeze** unless the frozen
 configuration includes it. On live Meko, documents in the datapack may change what

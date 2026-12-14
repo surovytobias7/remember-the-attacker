@@ -66,10 +66,11 @@ Two lessons from step 2 shaped the design:
   the tuning worlds' wave-3 traffic: it can change what an arm remembers and how it scores genuine
   customers afterwards, so it can influence the cutoff. Wave 3 is therefore not a strict holdout.
   H2 is reported as performance on the wave-3 playbooks in fresh reported worlds with new
-  infrastructure, with this disclosure and the three in [Changes](#changes) dated 12 Dec 2026
+  infrastructure, with this disclosure, the three in [Changes](#changes) dated 12 Dec 2026
   (wave-3 campaigns looked at during tuning, wave-3 counts printed by draft runs of the
-  evaluation harness, and wave-3 attack calls counted while the stress worlds were built), which
-  H2 must cite too.
+  evaluation harness, and wave-3 attack calls counted while the stress worlds were built) and
+  the one dated 14 Dec 2026 (playbook counts that included wave-3 case updates), which H2 must
+  cite too.
 
 ## What each arm sees
 
@@ -1203,7 +1204,9 @@ direction.
   and the poisoning arms D and D-naive), with rules agents, decides every event byte for byte the
   same with and without it, with the same number of searches, writes and turns
   (`tests/test_playbooks.py`). The only extra Meko calls are the six uploads and six polls. The
-  traces differ only by the new field. While building it, the counts of the playbook each update
-  named were printed once over all trace lines of those tuning replays. That count included wave
-  3's traffic but no campaign label or wave-3 campaign event, and nothing was set on it. No arm
-  result informed this change.
+  traces differ only by the new field. **Disclosure for H2:** while building it, the number of case
+  updates naming each playbook was printed once per tuning replay, over all its trace lines with no
+  filter. The replay runs on the whole month, so these counts included the case updates on wave-3
+  campaign events, mixed with every other update. No campaign label was read and no update was
+  looked at on its own. The playbooks were written before that print and not changed because of
+  it. Nothing was set on it, and no arm result informed this change.

@@ -5,11 +5,15 @@ which must not change any decision (no network)."""
 from __future__ import annotations
 
 import asyncio
+import email.message
+import http.client
 import json
+import urllib.error
+import urllib.request
 from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from uuid import UUID
 
 import pytest
@@ -242,7 +246,8 @@ def test_status_is_polled_until_the_document_is_done() -> None:
 
 def test_a_file_meko_already_has_is_not_sent_again() -> None:
     script = Scripted({
-        "knowledgebase_upload_document": [{"key": "k/doc.md", "already_uploaded": True}],
+        # As Meko's tool description documents it: an empty url and no fields.
+        "knowledgebase_upload_document": [{"key": "k/doc.md", "already_uploaded": True, "url": ""}],
         "knowledgebase_document_status": [{"state": "completed"}],
     })  # fmt: skip
     uploads = run(upload_playbooks(gateway(script), load_playbooks()[:1]))
@@ -271,6 +276,20 @@ def test_knowledge_base_answers_are_read_in_their_documented_form() -> None:
         {"id": "r", "chunk_text": "Section: t > h\n\nx", "rerank_score": 0.58, "distance": 0.43},
     ], "count": 1})  # fmt: skip
     assert search == {"results": [{"id": "r", "chunk_text": "Section: t > h\n\nx", "score": 0.58}]}
+    for fields in ({}, None, "absent"):
+        answer = {"key": "k", "already_uploaded": True, "url": ""}
+        if fields != "absent":
+            answer["fields"] = fields
+        assert check_reply("knowledgebase_upload_document", answer) == {"key": "k", "already_uploaded": True}
+    context = check_reply("context_search", {"results": {
+        "memory": [{"id": "m", "memory": "x", "score": 0.5, "rerank_score": 0.9}],
+        "knowledge_base": [{"id": "r", "chunk_text": "Section: t > h\n\nx", "rerank_score": 0.7}],
+        "conversation": None,
+    }})  # fmt: skip
+    assert context == {"results": {
+        "memory": [{"id": "m", "memory": "x", "score": 0.5}],
+        "knowledge_base": [{"id": "r", "chunk_text": "Section: t > h\n\nx", "score": 0.7}],
+    }}  # fmt: skip
     for tool, bad in [
         ("knowledgebase_upload_document", {"url": "https://s3/x"}),
         ("knowledgebase_upload_document", {"key": "k", "url": "https://s3/x"}),
@@ -300,6 +319,54 @@ def test_the_upload_form_is_https_only_and_its_failure_holds_no_credential(
     assert "secret" not in str(error.value)
     assert error.value.__cause__ is None
     assert error.value.__context__ is None
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [http.client.BadStatusLine("server text secret"), http.client.InvalidURL("secret"), OSError("secret")],
+)
+def test_any_failed_post_raises_the_fixed_error(failure: Exception, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Opener:
+        def open(self, request: Any, timeout: float) -> Any:
+            raise failure
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: Opener())
+    with pytest.raises(TransportFailed) as error:
+        run(post_form("https://s3.example/up?X-Amz-Signature=secret", {}, "f.md", b"x", "t"))
+    assert "HTTP 0" in str(error.value)
+    assert "secret" not in str(error.value)
+    assert error.value.__cause__ is None
+    assert error.value.__context__ is None
+
+
+def test_a_redirect_after_the_post_is_a_failed_upload(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+    import urllib.response
+
+    from rta.memory.gateway import _send_form
+
+    class Redirects(urllib.request.BaseHandler):
+        """Answers every HTTPS request with a redirect to a plain-HTTP address."""
+
+        followed: ClassVar[list[str]] = []
+        handler_order = 100  # before urllib's own HTTP and HTTPS handlers, so nothing leaves
+
+        def https_open(self, request: urllib.request.Request) -> Any:
+            headers = email.message.Message()
+            headers["Location"] = "http://elsewhere.example/"
+            answer = urllib.response.addinfourl(io.BytesIO(b""), headers, request.full_url, 302)
+            answer.msg = "Found"  # type: ignore[attr-defined]  # what http.client's answer carries
+            return answer
+
+        def http_open(self, request: urllib.request.Request) -> Any:
+            self.followed.append(request.full_url)
+            return urllib.response.addinfourl(io.BytesIO(b""), email.message.Message(), request.full_url, 200)
+
+    real = urllib.request.build_opener
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: real(*handlers, Redirects))
+    request = urllib.request.Request("https://s3.example/up", data=b"x", method="POST")
+    assert _send_form(request) == 302  # refused: not followed, so not read as a stored file
+    assert Redirects.followed == []
 
 
 def test_the_multipart_body_puts_the_file_last() -> None:
@@ -342,6 +409,34 @@ def test_upload_in_live_mode_without_its_settings_uploads_nothing(
     assert "nothing was uploaded" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         main(["playbooks", "upload"])  # --spend-quota is required
+
+
+def test_a_failed_live_upload_reports_what_was_done(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import rta.memory
+    from rta.memory import MekoError
+
+    class FailsSecond(FakeMeko):
+        uploads = 0
+
+        async def call(self, tool: str, args: Mapping[str, Any], **kwargs: Any) -> Any:
+            if tool == "knowledgebase_upload_document":
+                self.uploads += 1
+                if self.uploads == 2:
+                    raise MekoError(tool, "fixed text", None)
+            return await super().call(tool, args, **kwargs)
+
+    monkeypatch.setattr(rta.memory, "open_gateway", lambda settings, agent_id: gateway(FailsSecond()))
+    monkeypatch.setenv("RTA_MEKO_MODE", "live")
+    monkeypatch.setenv("MEKO_API_KEY", "mko_tkn_test-not-a-real-key")
+    monkeypatch.setenv("RTA_DATAPACK_SIGNALS", str(PACKS.signals))
+    monkeypatch.setenv("RTA_DATAPACK_PATTERNS", str(PACKS.patterns))
+    assert main(["playbooks", "upload", "--spend-quota"]) == 1
+    out = capsys.readouterr().out
+    assert "PB-AITM         completed" in out
+    assert "The upload stopped: knowledgebase_upload_document failed: fixed text" in out
+    assert "1 of 6 playbooks indexed." in out
 
 
 def test_search_runs_on_fakemeko_and_refuses_live_without_consent(

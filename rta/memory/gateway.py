@@ -852,15 +852,25 @@ async def post_form(
         raise TransportFailed("knowledgebase_upload_document", f"the file upload failed (HTTP {status})")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuses every redirect: urllib would follow one after a POST as a GET (possibly to an
+    ``http:`` address), and its final 200 would look like a stored file."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None  # the 3xx answer is then raised as an HTTPError, a failed upload
+
+
 def _send_form(request: urllib.request.Request) -> int:
-    """The HTTP status of ``request``; 0 when no answer came. Nothing of the error is kept: it
-    names the url."""
+    """The HTTP status of ``request``; 0 when no answer could be read. Nothing of the error is
+    kept: it names the url or quotes the server (``http.client`` errors such as ``BadStatusLine``
+    are neither ``OSError`` nor ``ValueError``, so every exception is caught)."""
+    opener = urllib.request.build_opener(_NoRedirect)
     try:
-        with urllib.request.urlopen(request, timeout=UPLOAD_TIMEOUT_SECONDS) as answer:  # noqa: S310
+        with opener.open(request, timeout=UPLOAD_TIMEOUT_SECONDS) as answer:
             return int(answer.status)
     except urllib.error.HTTPError as error:
         return int(error.code)
-    except (OSError, ValueError):
+    except Exception:  # every one: see the docstring
         return 0
 
 

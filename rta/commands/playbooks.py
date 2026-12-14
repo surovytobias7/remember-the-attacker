@@ -87,10 +87,14 @@ async def _search_fake(query: str, limit: int) -> int:
 
 
 async def _search_live(settings: Settings, query: str, limit: int) -> int:
-    from rta.memory import open_gateway
+    from rta.memory import MekoError, open_gateway
 
-    async with open_gateway(settings, agent_id=AGENT_ID) as gateway:
-        recall = await gateway.search_knowledge(query, limit)
+    try:
+        async with open_gateway(settings, agent_id=AGENT_ID) as gateway:
+            recall = await gateway.search_knowledge(query, limit)
+    except MekoError as error:  # a fixed message with at most a known code (rta.memory.errors)
+        print(f"The search failed: {error}")
+        return 1
     print("Live Meko knowledge base of the patterns datapack:")
     return _print_hits(recall)
 
@@ -135,12 +139,21 @@ def _upload(args: argparse.Namespace) -> int:
 
 
 async def _upload_live(settings: Settings) -> int:
-    from rta.memory import open_gateway
+    """Upload the playbooks one by one, reporting each as it finishes; a Meko error stops the
+    upload with what was done so far (an upload may be repeated: Meko keeps one copy per content)."""
+    from rta.memory import MekoError, open_gateway
     from rta.playbooks import load_playbooks, upload_playbooks
 
-    async with open_gateway(settings, agent_id=AGENT_ID) as gateway:
-        uploads = await upload_playbooks(gateway, load_playbooks())
-    for upload in uploads:
-        note = " (Meko had it already)" if upload.already_uploaded else ""
-        print(f"{upload.playbook_id:<16}{upload.state}{note}")
-    return 0 if all(u.state == "completed" for u in uploads) else 1
+    books = load_playbooks()
+    done = 0
+    try:
+        async with open_gateway(settings, agent_id=AGENT_ID) as gateway:
+            for book in books:
+                (upload,) = await upload_playbooks(gateway, [book])
+                note = " (Meko had it already)" if upload.already_uploaded else ""
+                print(f"{upload.playbook_id:<16}{upload.state}{note}")
+                done += upload.state == "completed"
+    except MekoError as error:  # a fixed message with at most a known code (rta.memory.errors)
+        print(f"The upload stopped: {error}")
+    print(f"{done} of {len(books)} playbooks indexed.")
+    return 0 if done == len(books) else 1

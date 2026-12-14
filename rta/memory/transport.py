@@ -206,13 +206,17 @@ def _memory_search(data: Mapping[str, Any]) -> dict[str, Any] | None:
 
 def _context_search(data: Mapping[str, Any]) -> dict[str, Any] | None:
     """``{"results": {"memory": [row, ...], "knowledge_base": [row, ...], ...}}``. A bucket Meko
-    did not search is ``null`` (or missing); the gateway does not read the others."""
+    did not search is ``null`` (or missing); the gateway does not read the others. A
+    knowledge-base passage without ``score`` takes its ``rerank_score`` (see
+    :func:`_knowledgebase_search`); memory rows are read as they come."""
     buckets = data.get("results")
     if not isinstance(buckets, dict):
         return None
     kept: dict[str, Any] = {}
     for source in ("memory", "knowledge_base"):
         value = buckets.get(source)
+        if source == "knowledge_base" and isinstance(value, list):
+            value = _rerank_as_score(value)
         rows = None if value is None else _rows(value)
         if value is not None and rows is None:
             return None
@@ -246,7 +250,9 @@ def _track_token_usage(data: Mapping[str, Any]) -> dict[str, Any] | None:
 def _knowledgebase_upload_document(data: Mapping[str, Any]) -> dict[str, Any] | None:
     """The document's key, as ``key`` (or ``document_key``): a non-empty string. Where present,
     ``already_uploaded`` (a boolean) and the presigned upload form: ``url`` (a non-empty string)
-    and ``fields`` (an object of strings). The form is a short-lived credential: the gateway
+    and ``fields`` (an object of strings). An empty or missing ``url`` means no form, whatever
+    ``fields`` holds: Meko answers a file it already has with ``already_uploaded=true``, an empty
+    url and no fields (its tool description). The form is a short-lived credential: the gateway
     refuses to upload through a transport that records (see ``MemoryGateway.upload_document``)."""
     key = data.get("key") or data.get("document_key")
     if not _name(key):
@@ -258,7 +264,7 @@ def _knowledgebase_upload_document(data: Mapping[str, Any]) -> dict[str, Any] | 
             return None
         kept["already_uploaded"] = already
     url, fields = data.get("url"), data.get("fields")
-    if url is not None or fields is not None:
+    if url is not None and url != "":
         if not _name(url) or not isinstance(fields, dict):
             return None
         if not all(_unicode(k) and _unicode(v) for k, v in fields.items()):
@@ -280,14 +286,18 @@ def _knowledgebase_search(data: Mapping[str, Any]) -> dict[str, Any] | None:
     rows = data.get("results")
     if not isinstance(rows, list):
         return None
-    scored = [
+    kept = _rows(_rerank_as_score(rows))
+    return None if kept is None else {"results": kept}
+
+
+def _rerank_as_score(rows: list[Any]) -> list[Any]:
+    """Knowledge-base rows, each without ``score`` given its ``rerank_score`` as ``score``."""
+    return [
         {**row, "score": row["rerank_score"]}
         if isinstance(row, dict) and "score" not in row and "rerank_score" in row
         else row
         for row in rows
     ]
-    kept = _rows(scored)
-    return None if kept is None else {"results": kept}
 
 
 # The documented form of the answer of each tool the gateway calls, as a function that returns
