@@ -1,7 +1,8 @@
 # Draft: the README for submission
 
 This is a proposal for the README that replaces [`README.md`](../README.md) once, before
-submission. It is not the README yet. Text in square brackets is filled after the tuning freeze,
+submission. It is not the README yet. Its links are written for the repository root, where the
+README will live, so they do not resolve from this page in `docs/`. Text in square brackets is filled after the tuning freeze,
 from the frozen runs only. Everything else describes the code and the protocol as they are.
 
 ---
@@ -9,12 +10,13 @@ from the frozen runs only. Everything else describes the code and the protocol a
 # Remember the Attacker
 
 Account-takeover rings come back: the same phone, the same mule account, the same help-desk script,
-on a new victim a week later. Remember the Attacker is a multi-agent detector that remembers them.
+on a new victim a week or two later. Remember the Attacker is a multi-agent detector that remembers
+them.
 Four channel agents (login, device, transaction, support) share a memory on
 [Meko](https://docs.mekodata.ai/). When an analyst confirms an attack, the detector keeps it as a
-pattern and recognises a later campaign that reuses its infrastructure or follows its steps, before
-the money leaves. Every recalled memory is verified by code before it counts, and every decision
-comes with a trace.
+pattern and can recognise a later campaign that reuses its infrastructure or follows its steps,
+ideally before the money leaves. Every recalled memory is verified by code before it counts, every
+decision cites evidence ids, and every case update comes with a trace.
 
 Built for [ContextCon: Remember Everything](https://www.hackerearth.com/lp/challenges/contextcon),
 Challenge 3 (agentic fraud detection). All data is synthetic.

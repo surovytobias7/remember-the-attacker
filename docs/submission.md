@@ -3,8 +3,8 @@
 This page explains the project for the ContextCon judges (Challenge 3, Meko). It covers the problem,
 why memory helps, how the detector is built, and how it will be evaluated. **There are no results
 yet.** The final numbers come from the reported worlds, which do not exist before the tuning freeze
-(planned for January 2027). Every number on this page comes from the **development worlds 100-119**
-and is marked "development worlds; not a result". The [results section](#results-filled-after-the-freeze)
+(planned for January 2027). Every result figure on this page comes from the **development worlds
+100-119** and is marked "development worlds; not a result". The [results section](#results-filled-after-the-freeze)
 lists what will fill it.
 
 Other pages give the details: the binding [evaluation protocol](evaluation-protocol.md), the
@@ -17,7 +17,7 @@ Other pages give the details: the binding [evaluation protocol](evaluation-proto
 An account takeover is an attacker logging in as a customer and moving money out, or locking the
 customer out. Real takeovers are run by crews and rings, not by one-off attackers. A ring that
 succeeds once tries again: it uses the same phone, the same mule account, the same help-desk script,
-on a new victim a week later.
+on a new victim a week or two later.
 
 Two things make this hard to catch:
 
@@ -39,12 +39,15 @@ on Meko:
 - Each channel agent writes what it saw to a **shared signals** datapack, so one account's case can
   corroborate another's.
 - A later case that uses a confirmed identifier, or follows a confirmed pattern's steps in order and
-  at its tempo, is recognised **before the money leaves**.
+  at its tempo, can be recognised as that pattern and flagged, ideally **before the money leaves**.
+  Not every such case is caught in time: a match adds weight to the score, and the score still has
+  to reach the cutoff before the harm.
 
 Memory is a risk too. A recalled memory could be wrong, and an attacker could try to plant one. So
-**code verifies every recalled memory before it counts**, search scores never count, and the arms
-log ids rather than raw transcripts. The poisoning test (H6, below) measures whether that governance
-works.
+**code verifies every recalled memory before it counts**, search scores never count, and the
+governed arms log ids and signal names rather than raw transcripts (only the test arm D-naive logs
+raw transcripts, on purpose). The poisoning test (H6, below) measures part of what that governance
+does.
 
 ## Architecture
 
@@ -103,22 +106,27 @@ The parts:
 - **The decider** combines the channels and verified memory into a 0-100 score. A **guard** allows a
   block only with a confirmed-pattern match or two independent channels; otherwise a high score is a
   hold. One frozen cutoff turns the score into an action.
-- **Meko** holds the shared memory, through one gateway that meters every live call against the
-  quota. Memory is searched and written by code, never by the model. Every memory arm uses shared
+- **Meko** holds the shared memory, through one gateway that counts every quota-metered live call against
+  the quota. Memory is searched and written by code, never by the model. Every memory arm uses shared
   memory (signals, `memory_add` and `memory_search`) and conversations (one decision turn per case
   update); arm C also uses context search over its confirmed patterns. Two opt-in extras, used by
   the demo and off in every evaluated arm, add the knowledge base (fraud playbooks, for explanation
   only) and artifacts (one case file per update). Exact identifier lookups never go to Meko: they
-  run in process or as SQL on the event store (PostgreSQL, Meko AMP for real runs).
+  run in process (the default, used by the evaluation harness and the pilots) or, with
+  `rta run --store postgres`, as SQL on the event store (local PostgreSQL so far; a run on Meko AMP
+  is still to be measured).
   ([`docs/meko-usage.md`](meko-usage.md), [`docs/meko-gateway.md`](meko-gateway.md))
-- **Explanations.** Every decision cites evidence ids and has a trace: each agent's observation, the
-  memories recalled with their verification verdicts, the memories written and the matching playbook
-  section. `rta walkthrough` turns traces into the Challenge's trace walkthroughs.
+- **Explanations.** Every decision cites evidence ids. Every case update (an event that brings new
+  signals to an open case, where the agents are called) also writes a trace: each agent's
+  observation, the memories recalled with their verification verdicts, the memories written and,
+  with the demo's opt-in extra, the matching playbook section. Other events in a case carry the
+  case's standing score from its last update; events outside a case get a low score with no agent
+  call. `rta walkthrough` turns traces into the Challenge's trace walkthroughs.
 
 ### The arms: what is compared
 
-Each arm is the same detector with a different memory. The protocol compares them one pair at a
-time.
+Arms A to D-naive are the same detector with a different memory; B0 replaces the model agents
+with rules. The protocol compares them one pair at a time.
 
 | Arm | Memory | Question |
 |---|---|---|
@@ -126,7 +134,7 @@ time.
 | A | Model agents, no memory | The baseline |
 | B | Shared signals | Does one case's memory help another? |
 | C | Shared signals plus confirmed patterns | **Does remembering confirmed attacks catch later campaigns earlier?** (primary) |
-| D | As C, governed: logs ids only | Does governance keep planted claims out of decisions? |
+| D | As C, governed: logs ids only | Do fewer decisions cite a planted claim with governance? |
 | D-naive | As C, naive: logs raw support transcripts | The unprotected twin of D |
 
 ### Governed against naive memory: the poisoning arms
@@ -141,8 +149,10 @@ input word for word. H6 counts the decisions that cite a memory containing a pla
 ### FakeMeko and live Meko
 
 **FakeMeko** is an in-process stand-in that answers the same tools as Meko. It makes runs
-repeatable, free and offline: every test, the demo and every development run use it. **Live Meko**
-is the real service, metered by the gateway's quota ledger.
+repeatable, free and offline: the demo, the pilots and the default test suite (`pytest -m "not
+live"`) use it. **Live Meko** is the real service, metered by the gateway's quota ledger. It is
+used only on purpose: by a few live tests, marked `live`, and by live runs on development seeds that
+the owner confirms.
 
 The owner decided on 13 Dec 2026 that the confirmatory tests run on **FakeMeko over all twenty
 reported worlds**. That tests the memory design, not Meko itself. The standard Meko quota does not
@@ -160,7 +170,10 @@ existed, and revised after fifteen independent reviews. Its main safeguards:
 - **Preregistered.** The protocol fixes the primary endpoint, the statistical test and the wording of
   every possible outcome before the results exist. The version at the tuning freeze commit is
   binding. Every change is listed with its date, its reason and whether any arm result informed it
-  ([`docs/protocol-changes/`](protocol-changes/README.md)).
+  ([`docs/protocol-changes/`](protocol-changes/README.md)). Two changes before the freeze were
+  informed by tuning-world arm results and favour the hoped direction, and the protocol says so: the
+  generator's shared look-alike episodes (`world-v1`), which lowered arm A's catches, and
+  behaviour-level recall, which raised the memory arms' catches.
 - **A tuning freeze.** Prompts, rules, weights and every arm's cutoff are set on the **tuning
   worlds 0 and 1** only. The freeze commit adds only a record of the frozen values (cutoffs, model
   id, CLI version, settle time, world lists) and is tagged `tuning-freeze`. Nothing is refitted
@@ -185,8 +198,10 @@ existed, and revised after fifteen independent reviews. Its main safeguards:
   were seen during development. H2 cites those disclosures.
 - **A fixed family of secondary tests.** H2-H6 use the same world-level test and are Holm-adjusted
   together, so the family's error rate stays at 5%.
-- **The H6 poisoning test.** Does governance (arm D) keep planted claims out of decisions, compared
-  with naive logging (D-naive), under simulated word-for-word extraction?
+- **The H6 poisoning test.** Do fewer of the governed arm D's decisions than the naive arm D-naive's
+  cite a planted claim, under simulated word-for-word extraction? D logs only ids, so its count is
+  expected to be about zero by design; H6 mostly measures how often D-naive cites planted claims. It
+  does not show whether a claim changed an action, or what live Meko would extract.
 - **Failures are planned for.** Retries, usage-limit pauses, at most one repeat per run and a
   "missing pair" rule are all fixed in advance. A bad result is never a reason to repeat a run.
 
@@ -225,10 +240,11 @@ to end, not how the frozen system will do on the reported worlds. From
 | C (signals plus confirmed patterns) | 110 of 120 | 102 of 2,680 (3.8%) |
 
 In the development pilot, C caught more than A in 18 of 20 worlds and the same in 2, with the guard
-passing. About a quarter of the extra catches came from behaviour matches with no reused identifier.
-The rest came from exact identifiers: in the generator, the ring's wave-2 campaigns are linked to
-wave 1 by design. In the development poisoning pilot, D's decisions cited a planted claim 0 times
-and D-naive's 57 times. These pilots use rules agents. The reported runs use the frozen model agents
+passing. Of the 30 extra catches, 22 came from exact identifiers (in the generator, the ring's
+wave-2 campaigns are linked to wave 1 by design), 7 from behaviour matches with no reused identifier
+and 1 from a corroboration by another account's case. C still missed 10 of the 120 wave-2 campaigns
+early. In the development poisoning pilot, D's decisions cited a planted claim 0 times (expected by
+design) and D-naive's 57 times. These pilots use rules agents. The reported runs use the frozen model agents
 and may differ.
 
 The demo (`rta demo`) shows one development world, waves 1 and 2 only. On world 100, memory on
