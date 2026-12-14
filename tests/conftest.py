@@ -5,6 +5,7 @@ import os
 import pytest
 
 from rta.config import ENV_PREFIXES
+from tests.fast_fsync import use_quick_fsync
 from tests.reported_guard import guard_builder
 
 
@@ -41,6 +42,8 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     monkeypatch.setattr("rta.freeze.RECORD_PATH", tmp_path / "no-freeze-record.json")
     # No test ever builds seeds 2-22, even past the gate (tests/reported_guard.py).
     guard_builder(monkeypatch)
+    # The tests cannot crash the machine, so they skip the disk flush (tests/fast_fsync.py).
+    use_quick_fsync(monkeypatch)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

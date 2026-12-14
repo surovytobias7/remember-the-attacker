@@ -17,7 +17,7 @@ jobs:
   test:
     name: Lint and test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # The Windows suite takes about 10 minutes and once hit 15 with every test passing.
+    # Before the suite ran in parallel, the Windows job took up to 23 minutes (docs/testing.md).
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -39,7 +39,8 @@ jobs:
       - name: Format
         run: uv run ruff format --check .
       - name: Test (no live calls)
-        run: uv run pytest -m "not live"
+        # One worker per CPU core (pytest-xdist); docs/testing.md says why the tests are safe in parallel.
+        run: uv run pytest -m "not live" -n auto
       - name: Command-line smoke test
         run: uv run rta config
 
