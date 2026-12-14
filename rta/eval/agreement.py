@@ -130,10 +130,13 @@ def read_run(directory: Path, label: str) -> Run:
 
 def _run_id_ok(got: Any, run_id: str, kind: str, directory: Path) -> bool:
     """``fake``: the arm's id, exactly (``run_world``) or with ``rta reported``'s stamp and suffix
-    when the run's own ``run.json`` (which only ``rta reported`` writes) names that id; ``live``:
-    the arm's id plus the live path's stamp and suffix."""
+    when the run's own ``run.json`` (which only ``rta reported`` writes) names that id;
+    ``stand-in`` (a FakeMeko run standing in for the live one, without ``live.json``): exactly the
+    arm's id; ``live``: the arm's id plus the live path's stamp and suffix."""
     if not isinstance(got, str):
         return False
+    if kind == "stand-in":
+        return got == run_id
     stamped = got.startswith(run_id) and LIVE_SUFFIX.fullmatch(got[len(run_id) :]) is not None
     if kind != "fake":
         return stamped
@@ -158,6 +161,7 @@ def _identity_problems(run: Run, arm: Arm, seed: int, tau: int, *, kind: str) ->
     if not _run_id_ok(got, run_id, kind, run.directory):
         expected = {
             "fake": repr(run_id),
+            "stand-in": repr(run_id),
             "live": f"{run_id!r} plus the live path's stamp and suffix",
         }[kind]
         out.append(f"run_id is {got!r}, expected {expected}")
@@ -350,7 +354,7 @@ def check_pair(
     problems = []
     # A stand-in is a plain FakeMeko run (no live.json, the arm's exact run id) or a live-path dry
     # run (live.json, a stamped run id); a live run always has the stamped run id.
-    live_kind = "fake" if stand_in and live.live is None else "live"
+    live_kind = "stand-in" if stand_in and live.live is None else "live"
     for run, tau, kind in ((fake, tau_fake, "fake"), (live, tau_live, live_kind)):
         found = _identity_problems(run, arm, seed, tau, kind=kind)
         traced = _trace_problems(run)

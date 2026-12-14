@@ -409,6 +409,11 @@ def test_a_reported_run_of_rta_reported_is_the_fakemeko_run(runs, tmp_path, monk
     assert reported.is_run_id_of(json.loads((fake / "summary.json").read_text("utf-8"))["run_id"], RUN_ID)
     report = agree(fake, live)
     assert report["decisions"]["events"] > 0
+    # A stand-in for the live run is a plain FakeMeko run with the arm's exact id, never a reported run.
+    copy = tmp_path / "stand-in"
+    shutil.copytree(fake, copy)
+    with pytest.raises(AgreementError, match=r"live run stand-in: run_id is '[^']*', expected 'seed-100"):
+        agree(live, copy)
     (fake / "failure.json").write_text(json.dumps({"run_id": "x", "failure": "crash"}), "utf-8")
     with pytest.raises(AgreementError, match=r"the FakeMeko run failed .*compare its repeat"):
         agree(fake, live)
