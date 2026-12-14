@@ -34,6 +34,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
+from rta.memory.errors import MekoError
 from rta.memory.gateway import MemoryGateway
 from rta.memory.ledger import MONTH_END_MARGIN, POLL_BUCKETS, file_lock, heal_torn_tail
 
@@ -103,6 +104,8 @@ def worst_case(world: WorldShape, s: int, m: int, *, unmetered: Iterable[str] = 
     if s < 0 or m < MIN_M:
         raise ValueError(f"S is 0 or more and M at least {MIN_M}")
     skip = set(unmetered)
+    if skip - set(POLL_BUCKETS):
+        raise ValueError(f"only the poll tools may be left unmetered: {sorted(POLL_BUCKETS)}")
     out: dict[str, int] = {}
 
     def add(tool: str, bucket: str, calls: int) -> None:
@@ -161,7 +164,7 @@ def fit_sample_size(
 
 # ----- the measurement log (L10, L7, L11) ---------------------------------------------------------
 
-EVENTS = ("sample", "poll", "measured", "late", "wait")
+EVENTS = ("sample", "poll", "listed", "measured", "late", "wait")
 STATUSES = ("found", "not_found", "non_extracting", "stopped")
 
 
@@ -179,7 +182,8 @@ class Measurement:
 @dataclass
 class _State:
     samples: dict[str, dict[str, Any]] = field(default_factory=dict)
-    polls: int = 0
+    polls: int = 0  # poll attempts logged, sent or not
+    sent: int = 0  # poll attempts actually sent
     measurements: list[Measurement] = field(default_factory=list)
     late: list[tuple[str, str]] = field(default_factory=list)
     waits: list[float] = field(default_factory=list)
@@ -209,11 +213,28 @@ class SearchableLog:
         """A live tuning run's sample size and M, before its first poll."""
         self._append({"event": "sample", "run": run, "world": world, "s": s, "m": m})
 
-    def poll(self, run: str, kind: str, key: str, tool: str, sent_at: datetime, outcome: str) -> None:
+    def poll(
+        self,
+        run: str,
+        kind: str,
+        key: str,
+        tool: str,
+        attempt: int,
+        sent_at: datetime | None,
+        outcome: str,
+        metered: bool,
+    ) -> None:
+        """One attempt of a poll (a retry or a listing page is an attempt of its own): its actual
+        send time and month, None if it was never sent."""
         self._append({
-            "event": "poll", "run": run, "kind": kind, "key": key, "tool": tool, "outcome": outcome,
-            "sent_at": _stamp(sent_at), "month": sent_at.astimezone(UTC).strftime("%Y-%m"),
+            "event": "poll", "run": run, "kind": kind, "key": key, "tool": tool, "attempt": attempt,
+            "outcome": outcome, "metered": metered, "sent_at": None if sent_at is None else _stamp(sent_at),
+            "month": None if sent_at is None else sent_at.astimezone(UTC).strftime("%Y-%m"),
         })  # fmt: skip
+
+    def listed(self, run: str, key: str, memories: int) -> None:
+        """A sampled turn's memories so far, logged as soon as a listing finds more."""
+        self._append({"event": "listed", "run": run, "key": key, "memories": memories})
 
     def measured(self, item: Measurement) -> None:
         if item.status not in STATUSES:
@@ -274,9 +295,11 @@ class SearchableLog:
         when it is larger)."""
         return self._state().largest_turn
 
-    def report(self) -> dict[str, Any]:
+    def report(self, *, final: bool = False) -> dict[str, Any]:
         """What the freeze commit reports: S per run, the writes and turns measured per datapack
-        and run, the longest time, the last wait, the settle time and the assumption."""
+        and run, the poll attempts (logged and sent), the longest time, the last wait, the settle
+        time and the assumption. The freeze commit uses ``final=True``: no live tuning run can be
+        measured any more, so none measured at all means the assumption failed."""
         state = self._state()
         measured: dict[str, dict[str, int]] = {}
         for item in state.measurements:
@@ -291,11 +314,12 @@ class SearchableLog:
             },
             "measured": measured,
             "polls": state.polls,
+            "polls_sent": state.sent,
             "longest_seconds": self.longest(),
             "last_wait_seconds": state.waits[-1] if state.waits else None,
             "settle_seconds": self.settle_time(),
             "late_memories": len(state.late),
-            "assumption_failed": self.assumption_failed(),
+            "assumption_failed": self.assumption_failed(final=final),
         }
 
     def _state(self) -> _State:
@@ -337,8 +361,16 @@ def _apply(entry: Any, state: _State) -> None:
             raise ValueError
         state.samples[entry["run"]] = {"s": s, "m": m, "world": str(entry["world"])}
     elif kind == "poll":
-        datetime.fromisoformat(entry["sent_at"])
+        if entry["sent_at"] is not None:
+            datetime.fromisoformat(entry["sent_at"])
+        if type(entry["attempt"]) is not int or not isinstance(entry["metered"], bool):
+            raise ValueError
         state.polls += 1
+        state.sent += entry["sent_at"] is not None
+    elif kind == "listed":
+        if type(entry["memories"]) is not int or entry["memories"] < 0:
+            raise ValueError
+        state.largest_turn = max(state.largest_turn, entry["memories"])
     elif kind == "measured":
         status, seconds, memories = entry["status"], entry["seconds"], entry["memories"]
         if status not in STATUSES or entry["kind"] not in ("write", "turn") or type(memories) is not int:
@@ -370,13 +402,85 @@ def _stamp(at: datetime) -> str:
 # ----- the measurement (L4) -----------------------------------------------------------------------
 
 
-async def _await_poll(anchor: datetime, wait: int, clock: Clock, sleep: Sleep) -> datetime:
-    """Sleep until ``wait`` seconds after ``anchor`` (the previous poll's actual send) and return
-    the send time of the next poll."""
+class PollCutoff(Exception):
+    """Raised by the cutoff guard just before a poll (or a retry or page of one) would be reserved
+    and sent in the named month: the measurement stops without a result."""
+
+
+class _CutoffThrottle:
+    """The measurement gateway's throttle, wrapped: after the throttle's own wait, the gateway's
+    last step before it reserves the call in the ledger and sends it, it refuses an attempt that
+    would fall in the named month (retries and listing pages included, since each goes through
+    here). Not sent, so not reserved, not counted and not in doubt."""
+
+    def __init__(self, inner: Any, clock: Clock, named_month: str) -> None:
+        self.inner, self.clock, self.named_month = inner, clock, named_month
+
+    async def acquire(self) -> None:
+        if self.inner is not None:
+            await self.inner.acquire()
+        if not polls_allowed(self.clock(), self.named_month):
+            raise PollCutoff("no time-to-searchable poll is sent in the named month")
+
+
+def guard_polls(gateway: MemoryGateway, clock: Clock, named_month: str = NAMED_MONTH) -> None:
+    """Install the cutoff guard on the gateway the measurement polls through (once). It needs a
+    gateway whose transport meters its calls, as live Meko's does (and the dry run's FakeMeko):
+    only such a gateway passes every attempt through its throttle before reserving it. Use a
+    gateway of its own for the measurement, so that its refusals never degrade the arm's."""
+    if isinstance(gateway.throttle, _CutoffThrottle):
+        return
+    if not gateway.transport.spends_quota:
+        raise ValueError("the measurement polls through a gateway that meters its calls")
+    gateway.throttle = _CutoffThrottle(gateway.throttle, clock, named_month)
+
+
+class _Poller:
+    """Sends the polls of one measured write or turn and logs every attempt the gateway made for
+    each, retries and listing pages included, from the gateway's attempt log: its tool, attempt
+    number, actual send time (None if it was never sent), outcome and whether the ledger metered
+    it. Every poll and every retry is so taken out of the per-world cost."""
+
+    def __init__(self, gateway: MemoryGateway, log: SearchableLog, run: str, kind: str, key: str) -> None:
+        self.gateway, self.log, self.run, self.kind, self.key = gateway, log, run, kind, key
+
+    async def send(self, tool: str, call: Callable[[], Awaitable[Any]]) -> tuple[Any, datetime | None]:
+        """The call's result and the actual send time of its answered attempt (the last one, for
+        a listing of several pages). Raises PollCutoff at the named month, PollRefused when Meko
+        or the ledger refused it, its retries ran out, or the gateway degraded."""
+        attempts = self.gateway.attempt_log.attempts
+        start = len(attempts)
+        try:
+            result = await call()
+        except PollCutoff:
+            self._log(attempts[start:], tool)
+            raise
+        except MekoError:
+            self._log(attempts[start:], tool)
+            raise PollRefused(
+                f"a time-to-searchable poll ({tool}) was refused or its retries ran out"
+            ) from None
+        made = self._log(attempts[start:], tool)
+        if result is None or getattr(result, "degraded", False):
+            if not made:  # the gateway was degraded already: nothing was sent
+                self.log.poll(self.run, self.kind, self.key, tool, 0, None, "skipped", False)
+            raise PollRefused(f"a time-to-searchable poll ({tool}) was refused or degraded the gateway")
+        answered = [a for a in made if a.outcome == "answered" and a.sent_at]
+        return result, (datetime.fromisoformat(answered[-1].sent_at) if answered else None)
+
+    def _log(self, new: Sequence[Any], tool: str) -> list[Any]:
+        made = [a for a in new if a.agent_id == self.gateway.agent_id and a.run_id == self.gateway.run_id]
+        for a in made:
+            sent = datetime.fromisoformat(a.sent_at) if a.sent_at else None
+            self.log.poll(self.run, self.kind, self.key, a.tool, a.attempt, sent, a.outcome, a.metered)
+        return made
+
+
+async def _wait_until(anchor: datetime, wait: int, clock: Clock, sleep: Sleep) -> None:
+    """Sleep until ``wait`` seconds after ``anchor`` (the previous poll's actual send)."""
     remaining = (anchor + timedelta(seconds=wait) - clock()).total_seconds()
     if remaining > 0:
         await sleep(remaining)
-    return clock()
 
 
 async def measure_write(
@@ -394,27 +498,27 @@ async def measure_write(
     named_month: str = NAMED_MONTH,
 ) -> Measurement:
     """Poll one sampled explicit write with the arm's own read (its text as the query, the arm's
-    top-k) until a hit carries its ``rta_key``. Its time-to-searchable is the send time of the
-    poll that found it; anything found by the seventh poll counts. A poll that would fall in the
-    named month is not sent: the measurement stops without a result (``stopped``), and the write
-    needs a wait like an unmeasured one. Raises :class:`PollRefused` on a refusal."""
+    top-k) until a hit carries its ``rta_key``. Its time-to-searchable is the actual send time of
+    the poll that found it (after any retry or rate-limit wait), and each wait counts from the
+    previous poll's actual send; anything found by the seventh poll counts. An attempt that would
+    fall in the named month is not sent: the measurement stops without a result (``stopped``), and
+    the write needs a wait like an unmeasured one. Raises :class:`PollRefused` on a refusal."""
+    guard_polls(gateway, clock, named_month)
+    poller = _Poller(gateway, log, run, "write", key)
+    tool = SEARCH_TOOL[pack]
+    search = gateway.recall_behavior if pack == "signals" else gateway.recall_pattern_candidates
     anchor = written_at
     for wait in WAITS:
-        sent = await _await_poll(anchor, wait, clock, sleep)
-        if not polls_allowed(sent, named_month):
+        await _wait_until(anchor, wait, clock, sleep)
+        try:
+            recall, sent = await poller.send(tool, lambda: search(text, limit=top_k))
+        except PollCutoff:
             return _keep(log, Measurement(run, "write", key, pack, "stopped", None, 0))
-        if pack == "signals":
-            recall = await gateway.recall_behavior(text, limit=top_k)
-        else:
-            recall = await gateway.recall_pattern_candidates(text, limit=top_k)
-        if recall.degraded:
-            log.poll(run, "write", key, SEARCH_TOOL[pack], sent, "refused")
-            raise PollRefused("a time-to-searchable poll was refused or degraded the gateway")
-        found = any(hit.metadata.get("rta_key") == key for hit in recall.hits)
-        log.poll(run, "write", key, SEARCH_TOOL[pack], sent, "found" if found else "not_found")
-        if found:
-            seconds = (sent - written_at).total_seconds()
-            return _keep(log, Measurement(run, "write", key, pack, "found", seconds, 0))
+        sent = sent or clock()
+        if any(hit.metadata.get("rta_key") == key for hit in recall.hits):
+            return _keep(
+                log, Measurement(run, "write", key, pack, "found", (sent - written_at).total_seconds(), 0)
+            )
         anchor = sent
     return _keep(log, Measurement(run, "write", key, pack, "not_found", None, 0))
 
@@ -433,16 +537,15 @@ async def take_listing(
     clock: Clock,
     named_month: str = NAMED_MONTH,
 ) -> frozenset[str] | None:
-    """One listing of the signals datapack (all pages), logged as a poll: the one before a
+    """One listing of the signals datapack (every page, each logged as a poll): the one before a
     sampled turn, or the final one. None when no poll may be sent (the named month)."""
-    sent = clock()
-    if not polls_allowed(sent, named_month):
+    guard_polls(gateway, clock, named_month)
+    try:
+        listing, _ = await _Poller(gateway, log, run, "turn", key).send(
+            "memory_get_all", lambda: gateway.list_memories("signals")
+        )
+    except PollCutoff:
         return None
-    listing = await gateway.list_memories("signals")
-    if listing is None:
-        log.poll(run, "turn", key, "memory_get_all", sent, "refused")
-        raise PollRefused("a time-to-searchable listing was refused or degraded the gateway")
-    log.poll(run, "turn", key, "memory_get_all", sent, "listed")
     return frozenset(memory.id for memory in listing.memories)
 
 
@@ -460,58 +563,56 @@ async def measure_turn(
     named_month: str = NAMED_MONTH,
 ) -> TurnResult:
     """Poll one sampled logged turn: each poll reads the signals datapack's memory count and lists
-    it only when the count changed. The turn's memories are the ids listed that were not in
-    ``before`` (the listing taken just before the turn); each is searched with its own text, at
-    that poll and every later one, until a hit carries its id. Listing continues to the seventh
-    poll. Its time-to-searchable is the time until its last memory is found; with no memory by the
-    seventh poll it is ``non_extracting`` (not in the maximum), with one not found ``not_found``."""
-    # The count compared at the first poll is that of the listing taken just before the turn.
+    it only when the count differs from the last one seen (at the first poll, the listing taken
+    just before the turn, ``before``). The turn's memories are the ids listed that were not in
+    ``before``; their number is logged as soon as it grows (so a later failure cannot lose it). Each
+    is searched with its own text, at that poll and every later one, until a hit carries its id;
+    it is found at that search's actual send. Listing continues to the seventh poll. The turn's
+    time-to-searchable is the time until its last memory is found; with no memory by the seventh
+    poll it is ``non_extracting`` (not in the maximum), with one not found ``not_found``."""
+    guard_polls(gateway, clock, named_month)
+    poller = _Poller(gateway, log, run, "turn", key)
     anchor, count, listing = ended_at, len(before), before
     memories: dict[str, str] = {}
     found: dict[str, datetime] = {}
+
+    def result(status: str, seconds: float | None) -> TurnResult:
+        return TurnResult(
+            _keep(log, Measurement(run, "turn", key, "signals", status, seconds, len(memories))), listing
+        )
+
     for wait in WAITS:
-        sent = await _await_poll(anchor, wait, clock, sleep)
-        if not polls_allowed(sent, named_month):
-            return TurnResult(
-                _keep(log, Measurement(run, "turn", key, "signals", "stopped", None, len(memories))), listing
+        await _wait_until(anchor, wait, clock, sleep)
+        try:
+            now_count, sent = await poller.send(
+                "datapack_describe", lambda: gateway.count_memories("signals")
             )
-        now_count = await gateway.count_memories("signals")
-        if now_count is None:
-            log.poll(run, "turn", key, "datapack_describe", sent, "refused")
-            raise PollRefused("a time-to-searchable memory count was refused or degraded the gateway")
-        log.poll(run, "turn", key, "datapack_describe", sent, str(now_count))
-        if now_count != count:
-            count = now_count
-            listed = await gateway.list_memories("signals")
-            if listed is None:
-                log.poll(run, "turn", key, "memory_get_all", sent, "refused")
-                raise PollRefused("a time-to-searchable listing was refused or degraded the gateway")
-            log.poll(run, "turn", key, "memory_get_all", sent, "listed")
-            listing = frozenset(memory.id for memory in listed.memories)
-            for memory in listed.memories:
-                if memory.id not in before:
-                    memories.setdefault(memory.id, memory.text)
-        for memory_id, text in memories.items():
-            if memory_id in found:
-                continue
-            recall = await gateway.recall_behavior(text, limit=top_k)
-            if recall.degraded:
-                log.poll(run, "turn", key, "memory_search", sent, "refused")
-                raise PollRefused("a time-to-searchable poll was refused or degraded the gateway")
-            hit = any(h.id == memory_id for h in recall.hits)
-            log.poll(run, "turn", key, "memory_search", sent, "found" if hit else "not_found")
-            if hit:
-                found[memory_id] = sent
-        anchor = sent
+            anchor = sent or clock()
+            if now_count != count:
+                count = now_count
+                listed, _ = await poller.send("memory_get_all", lambda: gateway.list_memories("signals"))
+                listing = frozenset(memory.id for memory in listed.memories)
+                known = len(memories)
+                for memory in listed.memories:
+                    if memory.id not in before:
+                        memories.setdefault(memory.id, memory.text)
+                if len(memories) > known:
+                    log.listed(run, key, len(memories))
+            for memory_id, text in memories.items():
+                if memory_id in found:
+                    continue
+                recall, hit_sent = await poller.send(
+                    "memory_search", lambda text=text: gateway.recall_behavior(text, limit=top_k)
+                )
+                if any(h.id == memory_id for h in recall.hits):
+                    found[memory_id] = hit_sent or clock()
+        except PollCutoff:
+            return result("stopped", None)
     if not memories:
-        status, seconds = "non_extracting", None
-    elif len(found) < len(memories):
-        status, seconds = "not_found", None
-    else:
-        status, seconds = "found", (max(found.values()) - ended_at).total_seconds()
-    return TurnResult(
-        _keep(log, Measurement(run, "turn", key, "signals", status, seconds, len(memories))), listing
-    )
+        return result("non_extracting", None)
+    if len(found) < len(memories):
+        return result("not_found", None)
+    return result("found", (max(found.values()) - ended_at).total_seconds())
 
 
 def late_memories(
@@ -539,12 +640,13 @@ class Waits:
     and not found, a turn with no memory, a measurement stopped) is marked; before each model call
     or memory read the run waits, counted from the last of them, twice the longest
     time-to-searchable measured so far in any live tuning run (10 minutes before the first). Each
-    wait that still had time to run is logged with its length, which the settle time must reach
-    (L11)."""
+    wait is logged with its length, which the settle time must reach (L11), also one that time in
+    which the replay was held used up (slept 0)."""
 
     def __init__(self, log: SearchableLog, run: str, *, clock: Clock, sleep: Sleep) -> None:
         self.log, self.run, self.clock, self.sleep = log, run, clock, sleep
         self.last: datetime | None = None
+        self._logged: datetime | None = None  # the mark whose wait was logged last
 
     def needs_wait(self, at: datetime) -> None:
         if self.last is None or at > self.last:
@@ -561,9 +663,11 @@ class Waits:
             return 0.0
         length = self.log.wait_seconds()
         now = self.clock()
-        remaining = (self.last + timedelta(seconds=length) - now).total_seconds()
-        if remaining <= 0:
-            return 0.0
-        self.log.wait(self.run, length, round(remaining, 3), now)
-        await self.sleep(remaining)
+        remaining = max(0.0, (self.last + timedelta(seconds=length) - now).total_seconds())
+        if self._logged != self.last or remaining > 0:
+            # Logged once per mark, also when the hold used it up (slept 0): its length counts (L11).
+            self.log.wait(self.run, length, round(remaining, 3), now)
+            self._logged = self.last
+        if remaining > 0:
+            await self.sleep(remaining)
         return remaining

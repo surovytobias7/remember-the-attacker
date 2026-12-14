@@ -15,34 +15,45 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
 
 - **Polls** are planned at 5, 15, 35, 75, 155, 315 and 600 seconds after a write, or after the end
   of a turn. Each wait counts from the previous poll's actual send (waits of 5, 10, 20, 40, 80, 160
-  and 285 seconds). A time-to-searchable is the send time of the poll that found it, measured from
-  the write or the end of the turn; anything found by the seventh poll counts.
+  and 285 seconds). A time-to-searchable is the actual send time of the poll that found it,
+  measured from the write or the end of the turn; anything found by the seventh poll counts. The
+  actual send time is that of the call's answered attempt in the gateway's attempt log, so a
+  throttle wait, a retry or a rate-limit wait before it counts.
+- **The measurement gateway.** The measurement polls through a gateway of its own (so that its
+  refusals never degrade the arm's), whose transport meters its calls, as live Meko's does
+  (`guard_polls` refuses any other). It installs a cutoff guard on that gateway's throttle, the
+  gateway's last step before it reserves an attempt in the ledger and sends it.
 - **An explicit write** (`measure_write`) is polled with the arm's own read: `memory_search` for the
   signals datapack, `context_search` for the patterns datapack, with the write's text as the query
   and the arm's top-k. It is found when a hit carries its `rta_key`. Otherwise it is `not_found`
   after the seventh poll.
 - **A logged turn** (`measure_turn`): each poll reads the signals datapack's memory count
-  (`datapack_describe`). Only when the count changed does it list the datapack (`memory_get_all`,
-  every page). The turn's memories are the ids listed that were not in the listing taken just
-  before the turn (`take_listing`). Each memory is searched with its own text at that poll and every
-  later one, until a hit carries its id. Listing continues to the seventh poll.
+  (`datapack_describe`). Only when the count differs from the last one seen (at the first poll, that
+  of the listing taken just before the turn, `take_listing`) does it list the datapack
+  (`memory_get_all`, every page). The turn's memories are the ids listed that were not in that
+  listing; their number is logged (a `listed` line) as soon as it grows, so a failure later in the
+  measurement cannot lose it. Each memory is searched with its own text at that poll and every later
+  one, until a hit carries its id; it is found at that search's actual send. Listing continues to
+  the seventh poll.
   - A turn is `found` when every memory was found; its time is that of its last memory.
   - It is `non_extracting` when it produced no memory; such a turn does not enter the maximum.
   - It is `not_found` when one of its memories was never found.
 - **Late memories** (`late_memories`) are ids that appear between two listings and are not the
   memory id of an explicit write made in between. Each one is logged.
-- **A refused poll** is not a "not found". This covers Meko or the ledger refusing it, or the gateway
-  degrading. The poll is logged as `refused` and raises `PollRefused`, and the tuning run is an
+- **A refused poll** is not a "not found". This covers Meko or the ledger refusing it (a Meko
+  error, a rate limit whose retry was refused too, retries that ran out), or the gateway degrading.
+  Its attempts are logged with their outcomes and it raises `PollRefused`, and the tuning run is an
   infrastructure failure.
 
 ## No poll in the named month (L13)
 
-`polls_allowed(now)` refuses every poll and retry in the named month, January 2027
-(`NAMED_MONTH`). It also refuses them from ten minutes before that month starts
-(`MONTH_END_MARGIN`, the time from which the quota ledger counts an attempt in both months), so no
-poll goes out from 31 Dec 2026 23:50 UTC. A measurement that reaches that time stops without a
-result (`stopped`), and its write or turn needs a wait like an unmeasured one. Each poll's line in
-the log names its month.
+`polls_allowed(now)` refuses every poll in the named month, January 2027 (`NAMED_MONTH`). It also
+refuses them from ten minutes before that month starts (`MONTH_END_MARGIN`, the time from which the
+quota ledger counts an attempt in both months), so no poll goes out from 31 Dec 2026 23:50 UTC. The
+cutoff guard checks it before every attempt (each retry and each listing page included), before
+the ledger reserves it: such an attempt is not sent, not reserved and not counted, and is logged
+with no send time. The measurement then stops without a result (`stopped`), and its write or turn
+needs a wait like an unmeasured one. Each sent attempt's line in the log names its month.
 
 ## The poll budget (S and M)
 
@@ -57,7 +68,8 @@ make:
 A listing counts all of its pages (at most 100 memories each) for a signals datapack that holds
 every explicit write and M memories per turn. Every call counts five times, once for each retry.
 `datapack_describe` and `memory_get_all` count in the buckets `POLL_BUCKETS` names, unless a
-setting left them unmetered after the isolated test (`unmetered`).
+setting left them unmetered after the isolated test (`unmetered`; naming any other tool there is
+refused).
 
 `fit_sample_size` lowers S from 20 until the worst case of the worlds, plus their expected own
 cost, fits the month's unreserved balance in every bucket. S = 0 means no polls: the runs only take
@@ -71,7 +83,11 @@ tuning, which replaces M in later checks when it is larger.
 written under a file lock and synced to disk. It holds:
 
 - `sample` lines: a run's S and M;
-- `poll` lines: every call, with its tool, send time, month and outcome;
+- `poll` lines: every attempt of every call the measurement makes (each retry and each listing page
+  is an attempt of its own), with its tool, attempt number, actual send time and month (none for an
+  attempt never sent), outcome and whether the ledger metered it, so every poll and retry can be
+  taken out of the per-world cost;
+- `listed` lines: a sampled turn's memories so far;
 - `measured` lines: one per write or turn, with its status, seconds and number of memories;
 - `late` lines: one per late memory;
 - `wait` lines: one per tuning wait.
@@ -86,8 +102,11 @@ From the log:
 - `longest()` is the longest time-to-searchable over all runs.
 - `assumption_failed()` is true when a write or a turn's memory was not found, or a late memory
   appeared. With `final=True` it is also true when no run was measured at all.
+- `largest_turn()` is the most memories one turn produced (from the `listed` lines too).
 - `report()` gives what the freeze commit states: S per run, the writes and turns measured per
-  datapack and run, the polls, the longest time, the last wait, the settle time and the assumption.
+  datapack and run, the poll attempts (logged and sent), the longest time, the last wait, the
+  settle time and the assumption. The freeze commit uses `report(final=True)`, since no live tuning
+  run can be measured any more; then no run measured at all means the assumption failed.
 
 ## The waits (L7) and the settle time (L11)
 
@@ -96,5 +115,6 @@ measured and not found, when it is a turn with no memory, or when its measuremen
 each model call or memory read (`before_read`), the run waits, counted from the last write or turn
 that needs one, `wait_seconds()`: twice the longest time-to-searchable so far in any live tuning
 run, or 10 minutes before the first measurement. Time in which the replay was held counts toward
-it. Every wait that still had time to run is logged with its length. `settle_time()` is twice the
+it. Each wait is logged once per write or turn it counts from, with its length and the part still
+slept, also one the hold used up (slept 0), since the settle time must reach its length. `settle_time()` is twice the
 longest time-to-searchable and at least the last logged wait (L11).

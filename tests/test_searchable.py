@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -18,14 +19,16 @@ from rta.detect.searchable import (
     Waits,
     WorldShape,
 )
-from rta.memory import FakeMeko, MemoryGateway
+from rta.memory import FakeMeko, MemoryGateway, QuotaLedger
+from rta.memory.errors import MekoError, RateLimited
 from rta.memory.factory import FAKE_DATAPACKS
 
 START = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+TEXT = "login from new device in another country"
 
 
 class Clock:
-    """A clock that only moves when the code sleeps."""
+    """A clock that only moves when the code sleeps (or a test moves it)."""
 
     def __init__(self, at: datetime = START) -> None:
         self.at = at
@@ -44,12 +47,49 @@ class _NoWait:
         return None
 
 
-def gateway(fake: FakeMeko) -> MemoryGateway:
-    return MemoryGateway(fake, FAKE_DATAPACKS, agent_id="rta-decider", run_id="run-1", throttle=_NoWait())
+def gateway(tmp_path: Path, clock: Clock, fake: FakeMeko | None = None) -> MemoryGateway:
+    """A measurement gateway on FakeMeko that meters its calls (as live Meko's does), with a
+    private ledger, and the fake clock for its send times and retry waits."""
+    fake = fake or FakeMeko()
+    fake.spends_quota = True
+    return MemoryGateway(
+        fake, FAKE_DATAPACKS, agent_id="rta-measure", run_id="run-1-measure", throttle=_NoWait(),
+        ledger=QuotaLedger(tmp_path / "ledger.jsonl"), clock=clock, sleep=clock.sleep, retry_after=60,
+    )  # fmt: skip
+
+
+def new_log(tmp_path: Path) -> SearchableLog:
+    return SearchableLog(tmp_path / ts.SEARCHABLE_LOG)
+
+
+def lines(log: SearchableLog) -> list[dict]:
+    return [json.loads(line) for line in log.path.read_text("utf-8").splitlines()]
+
+
+def polls(log: SearchableLog) -> list[dict]:
+    return [line for line in lines(log) if line["event"] == "poll"]
 
 
 def run(coro):
     return asyncio.run(coro)
+
+
+def measure_write(gw, log, clock, key="w-1", text=TEXT):
+    return run(ts.measure_write(gw, log, "run-1", "signals", key, text, clock(), top_k=10, clock=clock,
+                                sleep=clock.sleep))  # fmt: skip
+
+
+def measure_turn(gw, log, clock, before=frozenset(), key="t-1"):
+    return run(ts.measure_turn(gw, log, "run-1", key, before, clock(), top_k=10, clock=clock,
+                               sleep=clock.sleep))  # fmt: skip
+
+
+def limited(*args):
+    raise RateLimited("memory_search", "Meko error PAT_RATE_LIMITED", "PAT_RATE_LIMITED")
+
+
+def bad_request(*args):
+    raise MekoError("memory_search", "Meko error BAD_REQUEST", "BAD_REQUEST")
 
 
 def test_the_schedule_and_its_waits():
@@ -83,6 +123,8 @@ def test_the_worst_case_counts_every_call_five_times():
     # A tool the isolated test showed Meko does not meter counts in no bucket.
     unmetered = ts.worst_case(world, s, m, unmetered={"memory_get_all", "datapack_describe"})
     assert unmetered["memory_search"] == 5 * searches
+    with pytest.raises(ValueError, match="only the poll tools"):  # no other tool may be unmetered
+        ts.worst_case(world, s, m, unmetered={"memory_search"})
 
 
 def test_s_is_lowered_until_the_worst_case_fits():
@@ -98,70 +140,103 @@ def test_s_is_lowered_until_the_worst_case_fits():
         ts.worst_case(worlds[0], 5, 3)
 
 
+def test_the_measurement_needs_a_metering_gateway(tmp_path):
+    clock = Clock()
+    plain = MemoryGateway(FakeMeko(), FAKE_DATAPACKS, agent_id="rta-measure", run_id="m")
+    with pytest.raises(ValueError, match="meters its calls"):
+        measure_write(plain, new_log(tmp_path), clock)
+
+
 def test_a_write_is_found_at_the_first_poll_on_fakemeko(tmp_path):
-    clock, fake = Clock(), FakeMeko()
-    gw = gateway(fake)
-    log = SearchableLog(tmp_path / ts.SEARCHABLE_LOG)
-    run(gw.write_signal("w-1", "login from new device in another country"))
-    written = clock()
-    text = "login from new device in another country"
-    item = run(ts.measure_write(gw, log, "run-1", "signals", "w-1", text, written, top_k=10, clock=clock,
-                                sleep=clock.sleep))  # fmt: skip
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-1", TEXT))
+    item = measure_write(gw, log, clock)
     assert item.status == "found"
     assert item.seconds == 5
     assert clock.slept == [5]
     assert log.longest() == 5
     assert log.wait_seconds() == 10
+    searches = [p for p in polls(log) if p["tool"] == "memory_search"]
+    assert [(p["attempt"], p["outcome"], p["metered"]) for p in searches] == [(1, "answered", True)]
+
+
+def test_the_time_is_the_actual_send_after_a_retry(tmp_path, monkeypatch):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-1", TEXT))
+    original, seen = FakeMeko._memory_search, {"n": 0}
+
+    def once(self, args):
+        seen["n"] += 1
+        return limited() if seen["n"] == 1 else original(self, args)
+
+    monkeypatch.setattr(FakeMeko, "_memory_search", once)
+    item = measure_write(gw, log, clock)
+    assert item.status == "found"
+    assert item.seconds == 65  # sent at 5 s, refused, sent again 60 s later and found then
+    searches = [p for p in polls(log) if p["tool"] == "memory_search"]
+    assert [(p["attempt"], p["outcome"]) for p in searches] == [(1, "rate_limited"), (2, "answered")]
 
 
 def test_a_write_never_found_is_polled_seven_times_and_fails_the_assumption(tmp_path):
-    clock, fake = Clock(), FakeMeko()
-    gw = gateway(fake)
-    log = SearchableLog(tmp_path / ts.SEARCHABLE_LOG)
-    item = run(ts.measure_write(gw, log, "run-1", "signals", "never-written", "nothing like it",
-                                clock(), top_k=10, clock=clock, sleep=clock.sleep))  # fmt: skip
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    item = measure_write(gw, log, clock, key="never-written", text="nothing like it")
     assert item.status == "not_found"
     assert clock.slept == list(ts.WAITS)
     assert clock() == START + timedelta(seconds=600)
-    assert log.report()["polls"] == 7
+    assert len([p for p in polls(log) if p["tool"] == "memory_search"]) == 7
     assert log.assumption_failed()
 
 
-def test_a_poll_in_the_named_month_is_not_sent(tmp_path):
-    clock, fake = Clock(datetime(2026, 12, 31, 23, 49, 50, tzinfo=UTC)), FakeMeko()
-    gw = gateway(fake)
-    log = SearchableLog(tmp_path / ts.SEARCHABLE_LOG)
-    item = run(ts.measure_write(gw, log, "run-1", "signals", "w-x", "text", clock(), top_k=10,
-                                clock=clock, sleep=clock.sleep))  # fmt: skip
+def test_no_attempt_is_sent_in_the_named_month(tmp_path):
+    clock = Clock(datetime(2026, 12, 31, 23, 49, 50, tzinfo=UTC))
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    item = measure_write(gw, log, clock, key="w-x", text="text")
     assert item.status == "stopped"  # its write needs a wait like an unmeasured one
-    assert log.report()["polls"] == 1  # the poll at 23:49:55; the next would fall at 23:50:05
+    sent = [p for p in polls(log) if p["sent_at"] is not None]
+    assert sent
+    assert all(p["sent_at"] < "2026-12-31T23:50" for p in sent)
+    assert any(p["sent_at"] is None for p in polls(log))  # the attempt at 23:50:05 was not sent
     assert not log.assumption_failed()
+    assert QuotaLedger(tmp_path / "ledger.jsonl").used("memory_search") == 1  # nothing reserved at 23:50
 
 
-def test_a_refused_poll_is_an_infrastructure_failure(tmp_path, monkeypatch):
-    clock, fake = Clock(), FakeMeko()
-    gw = gateway(fake)
-    monkeypatch.setattr(gw, "recall_behavior", _degraded)
+def test_a_retry_that_would_cross_into_the_named_month_is_not_sent(tmp_path, monkeypatch):
+    clock = Clock(datetime(2026, 12, 31, 23, 49, 20, tzinfo=UTC))
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    monkeypatch.setattr(FakeMeko, "_memory_search", lambda self, args: limited())
+    item = measure_write(gw, log, clock, key="w-x", text="text")  # sent at 23:49:25, retry at 23:50:25
+    assert item.status == "stopped"
+    searches = [p for p in polls(log) if p["tool"] == "memory_search"]
+    assert [(p["outcome"], p["sent_at"] is None) for p in searches] == [
+        ("rate_limited", False),
+        ("aborted", True),
+    ]
+
+
+@pytest.mark.parametrize("failure", ["degraded", "meko_error", "rate_limited_twice"])
+def test_a_refused_poll_is_an_infrastructure_failure(tmp_path, monkeypatch, failure):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    if failure == "degraded":
+        gw.degraded = "ledger: test"
+    else:
+        refusal = bad_request if failure == "meko_error" else limited
+        monkeypatch.setattr(FakeMeko, "_memory_search", lambda self, args: refusal())
     with pytest.raises(PollRefused):
-        run(ts.measure_write(gw, SearchableLog(tmp_path / "s.jsonl"), "run-1", "signals", "k", "t", clock(),
-                             top_k=10, clock=clock, sleep=clock.sleep))  # fmt: skip
-
-
-async def _degraded(*args, **kwargs):
-    from rta.memory.gateway import Recall
-
-    return Recall(degraded=True)
+        measure_write(gw, log, clock, key="k", text="t")
+    assert polls(log)  # the refusal is logged, attempt by attempt
 
 
 def test_a_turn_s_memories_are_listed_and_searched(tmp_path):
-    clock, fake = Clock(), FakeMeko(verbatim_extraction=True)
-    gw = gateway(fake)
-    log = SearchableLog(tmp_path / ts.SEARCHABLE_LOG)
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock, FakeMeko(verbatim_extraction=True)), new_log(tmp_path)
     before = run(ts.take_listing(gw, log, "run-1", "t-1", clock))
     assert before == frozenset()
     run(gw.log_turn("case 7: device fingerprint reused across accounts", "escalate", seed="t-1"))
-    result = run(ts.measure_turn(gw, log, "run-1", "t-1", before, clock(), top_k=10, clock=clock,
-                                 sleep=clock.sleep))  # fmt: skip
+    result = measure_turn(gw, log, clock, before)
     assert result.measurement.status == "found"
     assert result.measurement.memories == 1
     assert result.measurement.seconds == 5
@@ -170,21 +245,73 @@ def test_a_turn_s_memories_are_listed_and_searched(tmp_path):
     assert log.largest_turn() == 1
 
 
-def test_a_turn_with_no_memory_is_non_extracting(tmp_path):
-    clock, fake = Clock(), FakeMeko()  # FakeMeko extracts nothing without verbatim extraction
-    gw = gateway(fake)
-    log = SearchableLog(tmp_path / ts.SEARCHABLE_LOG)
+def test_a_turn_lists_only_when_the_count_changed(tmp_path):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
     run(gw.log_turn("nothing durable", "ok", seed="t-1"))
-    result = run(ts.measure_turn(gw, log, "run-1", "t-1", frozenset(), clock(), top_k=10, clock=clock,
-                                 sleep=clock.sleep))  # fmt: skip
+    measure_turn(gw, log, clock)
+    tools = [p["tool"] for p in polls(log) if p["tool"] in ("datapack_describe", "memory_get_all")]
+    assert tools == ["datapack_describe"] * 7  # the count never changed from the listing before the turn
+
+
+def test_a_turn_with_no_memory_is_non_extracting(tmp_path):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)  # FakeMeko extracts nothing by default
+    run(gw.log_turn("nothing durable", "ok", seed="t-1"))
+    result = measure_turn(gw, log, clock)
     assert result.measurement.status == "non_extracting"
     assert log.longest() is None  # not in the maximum
     assert not log.assumption_failed()
     assert log.assumption_failed(final=True)  # no live tuning run measured at all
+    assert log.report(final=True)["assumption_failed"]
+    assert not log.report()["assumption_failed"]
+
+
+def test_a_turn_memory_never_found_fails_the_assumption(tmp_path, monkeypatch):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock, FakeMeko(verbatim_extraction=True)), new_log(tmp_path)
+    run(gw.log_turn("case 9: payee reused", "escalate", seed="t-1"))
+    original = FakeMeko._memory_search
+    monkeypatch.setattr(
+        FakeMeko, "_memory_search", lambda self, args: {**original(self, args), "results": []}
+    )
+    result = measure_turn(gw, log, clock)
+    assert result.measurement.status == "not_found"
+    assert log.assumption_failed()
+
+
+def test_a_failed_turn_keeps_its_memory_count(tmp_path, monkeypatch):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock, FakeMeko(verbatim_extraction=True)), new_log(tmp_path)
+    for i in range(12):
+        run(gw.log_turn(f"case {i}: a durable fact", "escalate", seed=f"t-{i}"))
+    monkeypatch.setattr(FakeMeko, "_memory_search", lambda self, args: bad_request())
+    with pytest.raises(PollRefused):
+        measure_turn(gw, log, clock)
+    assert log.largest_turn() == 12  # logged as soon as the listing found them
+
+
+def test_a_turn_stops_at_the_named_month(tmp_path):
+    clock = Clock(datetime(2026, 12, 31, 23, 49, 30, tzinfo=UTC))
+    gw, log = gateway(tmp_path, clock, FakeMeko(verbatim_extraction=True)), new_log(tmp_path)
+    run(gw.log_turn("case 9: payee reused", "escalate", seed="t-1"))
+    result = measure_turn(gw, log, clock)
+    assert result.measurement.status == "stopped"
+    assert all(p["sent_at"] is None or p["sent_at"] < "2026-12-31T23:50" for p in polls(log))
+
+
+def test_a_listing_logs_every_page(tmp_path):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    for i in range(150):
+        run(gw.write_signal(f"w-{i}", f"signal number {i}"))
+    listing = run(ts.take_listing(gw, log, "run-1", "t-1", clock))
+    assert len(listing) == 150
+    assert len([p for p in polls(log) if p["tool"] == "memory_get_all"]) == 2
 
 
 def test_late_memories_are_logged_and_fail_the_assumption(tmp_path):
-    log = SearchableLog(tmp_path / ts.SEARCHABLE_LOG)
+    log = new_log(tmp_path)
     late = ts.late_memories(log, "run-1", frozenset({"a"}), frozenset({"a", "b", "w"}), written=["w"])
     assert late == ["b"]
     assert log.assumption_failed()
@@ -192,7 +319,7 @@ def test_late_memories_are_logged_and_fail_the_assumption(tmp_path):
 
 def test_the_waits_and_the_settle_time(tmp_path):
     clock = Clock()
-    log = SearchableLog(tmp_path / ts.SEARCHABLE_LOG)
+    log = new_log(tmp_path)
     waits = Waits(log, "run-1", clock=clock, sleep=clock.sleep)
     assert run(waits.before_read()) == 0  # nothing needs a wait yet
     waits.needs_wait(clock())  # an unmeasured write
@@ -200,17 +327,30 @@ def test_the_waits_and_the_settle_time(tmp_path):
     log.measured(Measurement("run-1", "write", "w", "signals", "found", 40.0, 0))
     waits.mark(Measurement("run-1", "write", "w2", "signals", "found", 40.0, 0), clock())  # found: no wait
     assert run(waits.before_read()) == 0
+    # The last wait (600 s) is longer than twice the longest time (80 s): the settle time is 600 (L11).
+    assert log.settle_time() == 600
     waits.mark(Measurement("run-1", "write", "w3", "signals", "not_found", None, 0), clock())
     assert run(waits.before_read()) == 80  # twice the longest so far
-    # The settle time is twice the longest, and at least the last wait (L11).
     assert log.settle_time() == 80
-    log.measured(Measurement("run-2", "write", "w", "signals", "found", 30.0, 0))
-    assert log.settle_time() == 80
+
+
+def test_a_wait_the_hold_used_up_is_logged(tmp_path):
+    clock = Clock()
+    log = new_log(tmp_path)
+    log.measured(Measurement("run-1", "write", "w", "signals", "found", 5.0, 0))
+    waits = Waits(log, "run-1", clock=clock, sleep=clock.sleep)
+    waits.needs_wait(clock())
+    clock.at += timedelta(seconds=30)  # the replay was held for a later measurement
+    assert run(waits.before_read()) == 0
+    (wait,) = [line for line in lines(log) if line["event"] == "wait"]
+    assert (wait["seconds"], wait["slept"]) == (10, 0)
+    assert log.settle_time() == 10
+    assert run(waits.before_read()) == 0
+    assert len([line for line in lines(log) if line["event"] == "wait"]) == 1  # once per mark
 
 
 def test_the_log_keeps_every_run_and_fails_closed(tmp_path):
-    path = tmp_path / ts.SEARCHABLE_LOG
-    log = SearchableLog(path)
+    log = new_log(tmp_path)
     log.sample("run-1", "seed-0/memory-patterns/rules/live", 20, 10)
     log.measured(Measurement("run-1", "write", "w", "signals", "found", 15.0, 0))
     log.sample("run-2", "seed-0/memory-patterns/rules/live", 20, 10)  # a repeat: run-1 is kept
@@ -219,22 +359,7 @@ def test_the_log_keeps_every_run_and_fails_closed(tmp_path):
     assert report["measured"] == {"run-1": {"signals": 1}, "run-2": {"turns": 1}}
     assert report["longest_seconds"] == 155
     assert set(report["samples"]) == {"run-1", "run-2"}
-    with path.open("a") as handle:
+    with log.path.open("a") as handle:
         handle.write(json.dumps({"event": "measured", "run": "run-3", "status": "maybe"}) + "\n")
     with pytest.raises(SearchableLogUnreadable):
         log.report()
-
-
-def test_a_turn_lists_only_when_the_count_changed(tmp_path):
-    clock, fake = Clock(), FakeMeko()
-    gw = gateway(fake)
-    log = SearchableLog(tmp_path / ts.SEARCHABLE_LOG)
-    run(gw.log_turn("nothing durable", "ok", seed="t-1"))
-    run(
-        ts.measure_turn(
-            gw, log, "run-1", "t-1", frozenset(), clock(), top_k=10, clock=clock, sleep=clock.sleep
-        )
-    )
-    lines = [json.loads(line) for line in log.path.read_text("utf-8").splitlines()]
-    tools = [line["tool"] for line in lines if line["event"] == "poll"]
-    assert tools == ["datapack_describe"] * 7  # the count never changed from the listing before the turn
