@@ -74,6 +74,7 @@ class RunEntry:
     reason: str | None = None
     repeatable: bool = False
     probes: dict[str, Any] | None = None  # the latest probe results logged (L2)
+    allocation: dict[str, int] | None = None  # its per-run caps, from its start line
 
 
 @dataclass(frozen=True)
@@ -336,9 +337,15 @@ def _apply(entry: Any, runs: dict[str, RunEntry]) -> None:
     if kind == "start":
         if run_id in runs:
             raise _Unreadable  # a second start would hide the first one's datapacks
+        allocation = entry.get("allocation")
+        if allocation is not None and (
+            not isinstance(allocation, dict)
+            or not all(isinstance(k, str) and type(v) is int and v >= 0 for k, v in allocation.items())
+        ):
+            raise _Unreadable
         runs[run_id] = RunEntry(
             run_id, _text(entry["world"]), _text(entry.get("repeat_of"), optional=True),
-            _text(entry.get("rerun"), optional=True), stamp,
+            _text(entry.get("rerun"), optional=True), stamp, allocation=allocation,
         )  # fmt: skip
         return
     run = runs[run_id]  # a line for a run that never started is unreadable (KeyError)

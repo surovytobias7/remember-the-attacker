@@ -146,6 +146,9 @@ do not read the log, so those settings must never be pointed at a retired datapa
   never ended as soon as it takes the run lock, with the writes the write index still holds
   pending for that run's datapacks (F4). The failed run is repeated by the next start of its
   world only if no other live run started in between (see below).
+- A repeat has the **failed run's allocation**: a later command that starts the repeat of an
+  interrupted run must give the same `--cost` values, or it is refused before the balance check
+  (and nothing is logged, so the command with the right costs can still run the repeat).
 - A repeat runs only **immediately after** the failed run: if another live run started after it,
   the failed run is not repeated.
 - A world with a complete run, or with a failed run and its failed repeat, takes no further run

@@ -771,7 +771,7 @@ def test_an_interrupted_run_s_repeat_refused_by_the_balance_is_never_run(tmp_pat
     log = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl")
     world = live.world_key(SEED, "patterns", "rules")
     with log.running():
-        log.start("run-1", world, log.slot(world))
+        log.start("run-1", world, log.slot(world), extra={"allocation": live.allocation_for(COSTS)})
         log.end("run-1", "failed", reason="interrupted: KeyboardInterrupt", repeatable=True)
     original = live._check_balance
 
@@ -784,3 +784,23 @@ def test_an_interrupted_run_s_repeat_refused_by_the_balance_is_never_run(tmp_pat
     monkeypatch.setattr(live, "_check_balance", original)
     with pytest.raises(LiveRunRefused, match="not repeated"):
         run(tmp_path)
+
+
+def test_a_later_repeat_needs_the_failed_run_s_allocation(tmp_path, monkeypatch):
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(live, "replay_world", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        run(tmp_path)
+    monkeypatch.undo()
+    typo = {**COSTS, "memory_search": 3000}
+    with pytest.raises(LiveRunRefused, match="needs its allocation"):
+        run(tmp_path, opts=options(tmp_path, costs=typo))
+    more = {**COSTS, "memory_search": 200}  # within the balance, but not the failed run's caps
+    with pytest.raises(LiveRunRefused, match="needs its allocation"):
+        run(tmp_path, opts=options(tmp_path, costs=more))
+    result = run(tmp_path)  # the right costs: the repeat runs
+    assert result["status"] == "completed"
+    assert result["runs"][0]["repeat_of"]
+    assert "no_repeat" not in [line["event"] for line in log_lines(tmp_path)]

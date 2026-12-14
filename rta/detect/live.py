@@ -410,6 +410,8 @@ async def run_live_world(
             reconciliation = reconcile(backend, options.portal)
         except LedgerCorrupt as exc:  # its message is fixed text, safe to show
             raise LiveRunRefused(f"the quota ledger cannot be reconciled: {exc}") from None
+        if slot.repeat_of is not None:
+            _check_repeat_allocation(log, slot.repeat_of, allocation)
         try:
             _check_balance(backend, allocation, pool)
         except LiveRunRefused as exc:
@@ -418,6 +420,22 @@ async def run_live_world(
             raise
         return await _world(seed, out, backend, log, slot, world, allocation, pool, reconciliation,
                             memory=memory, agents=agents, cutoff=cutoff, runner=runner)  # fmt: skip
+
+
+def _check_repeat_allocation(log: LiveLog, failed: str, allocation: Mapping[str, int]) -> None:
+    """A repeat has the failed run's allocation ("How many worlds run live", step 2: fixed per
+    world), so a later command that starts it must give the same costs. A different one is refused
+    before the balance check, and logs nothing: the repeat is still there for the right costs."""
+    logged = next((run.allocation for run in log.runs() if run.run_id == failed), None)
+    if logged is None:
+        raise LiveRunRefused(f"the live-run log holds no allocation for {failed}, so its repeat cannot start")
+    if dict(logged) != dict(allocation):
+        given = ", ".join(f"{b} {allocation.get(b)}" for b in sorted(logged))
+        wanted = ", ".join(f"{b} {logged[b]}" for b in sorted(logged))
+        raise LiveRunRefused(
+            f"the repeat of {failed} needs its allocation ({wanted}), not {given}:"
+            " give the failed run's --cost"
+        )
 
 
 async def _world(
