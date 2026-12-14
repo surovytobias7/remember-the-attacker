@@ -27,6 +27,12 @@
 The knowledge-base methods, their answer forms and why an upload is never recorded or replayed
 are described in [`docs/playbooks.md`](playbooks.md).
 
+`put_case_file` stores the bytes of `case_file_content(case)` (canonical JSON and a newline), so a
+case file's sha256 can be recomputed from the case. The pipeline calls it and `track_tokens` only
+with the opt-in Meko trace extras: one case file per decision turn, its sha256 in the turn's
+metadata, and one token record per model call and answering model ([`docs/detection.md`](detection.md),
+"Case files and token usage"). FakeMeko's artifact ids are content-addressed, like Meko's.
+
 Exact entity lookups (a device, an IP, an account) belong to the SQL event store, not to Meko. Pattern candidates are only candidates: research phase 2 showed that Meko's scores do not separate matches from non-matches, so a verification step accepts or rejects them.
 
 ## Rules it enforces

@@ -146,6 +146,8 @@ class _Stats:
     prefetched_keys: set[str] = field(default_factory=set)
     asked_keys: set[str] = field(default_factory=set)
     init: Mapping[str, Any] = field(default_factory=dict)
+    # Each CLI call's usage, by model, while a run tracks it (``track_usage``); None otherwise.
+    usage_pending: list[dict[str, Any]] | None = None
 
 
 def _answering(reply: CliReply) -> str | None:
@@ -395,6 +397,9 @@ class ModelClient:
             attempt += 1
             reply, cancelled = await self._attempt(request, attempt, prefetch)
             self._account(stats, reply)
+            if stats.usage_pending is not None and reply.usage:
+                usage = {m: dict(c) for m, c in reply.usage.items()}
+                stats.usage_pending.append({"channel": request.channel, "usage": usage})
             if cancelled:
                 raise asyncio.CancelledError
             if reply.kind == "mismatch":
@@ -579,6 +584,33 @@ class ModelClient:
             entry.update(ended=_iso(now), _end=now)
             self._log(scope, "pause_end", reason=entry["reason"], started=entry["started"],
                       seconds=round(now - entry["_start"], 1))  # fmt: skip
+
+    # ----- token usage, call by call -------------------------------------------------------------
+
+    @property
+    def collecting(self) -> bool:
+        """Whether a prefetch is replaying to collect case inputs (no call is made meanwhile)."""
+        return self._collecting
+
+    def track_usage(self, scope: str) -> None:
+        """From now on keep each CLI call's usage for the run ``scope`` until ``take_usage``
+        (``rta.detect.meko_trace``). Calls a prefetch makes for the run are kept too."""
+        stats = self._stats.setdefault(scope, _Stats())
+        if stats.usage_pending is None:
+            stats.usage_pending = []
+
+    def take_usage(self, scope: str) -> list[dict[str, Any]]:
+        """The calls' usage kept since the last take, oldest first; then forgets them."""
+        stats = self._stats.get(scope)
+        if stats is None or not stats.usage_pending:
+            return []
+        out, stats.usage_pending = stats.usage_pending, []
+        return out
+
+    def untrack_usage(self, scope: str) -> None:
+        stats = self._stats.get(scope)
+        if stats is not None:
+            stats.usage_pending = None
 
     # ----- record -------------------------------------------------------------------------------
 

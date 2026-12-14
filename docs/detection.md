@@ -127,7 +127,8 @@ Code is in [`rta/detect/`](../rta/detect/).
    names only, and its reasoning is built by code from signal phrases; no transcript or account id
    reaches Meko's extraction (a test checks every FakeMeko call of a seed-0 run). The one exception
    is the poisoning arm D-naive, which logs raw support transcripts on purpose to measure the
-   attack ([`docs/poisoning.md`](poisoning.md)).
+   attack ([`docs/poisoning.md`](poisoning.md)). With the opt-in Meko trace extras (below), each
+   update also stores a case file as a Meko artifact, and the turn's metadata names its sha256.
 
 ## Output format
 
@@ -144,7 +145,60 @@ It scores waves 1 and 2 only: before the tuning freeze wave 3 is held out of the
 is computed or written. The replay itself runs on the whole event stream, and `decisions.jsonl`
 has a line for every event. With the opt-in playbook explanation (`playbooks=True`, used only by
 the demo), each `trace.jsonl` line also names the best-matching fraud-playbook section; it
-changes no decision ([`docs/playbooks.md`](playbooks.md)).
+changes no decision ([`docs/playbooks.md`](playbooks.md)). With the opt-in Meko trace extras
+(`meko_trace=True`, also used only by the demo), each line also carries `case_file` and
+`token_records`, and `run_world` writes `case_files.jsonl` (next section).
+
+## Case files and token usage (opt-in)
+
+`replay_world(..., meko_trace=True)` and `run_world(..., meko_trace=True)` add two Meko features to
+the decision trace ([`rta/detect/meko_trace.py`](../rta/detect/meko_trace.py)). The default is off,
+and no arm, harness, pilot, stress, poisoning or model run turns it on. Only the demo does
+([`docs/ui.md`](ui.md)).
+
+- **A case file per decision turn.** At each case update, after the score, the action and the guard
+  are set, the pipeline builds a case file: deterministic JSON with the run id, the case and event
+  ids and time, the signal names, each channel's risk, signal names and evidence ids, the recalled
+  pattern ids (the pattern candidates the search returned) and the accepted ones (verified by code,
+  with how and their evidence), a verified corroboration's evidence, the evidence ids, the score,
+  the action and the guard verdict. It holds no label, no account id and no text (no reasoning,
+  no model rationale, no memory text). With memory on, the decider's gateway stores it with
+  `artifact_put` in the signals datapack (`MemoryGateway.put_case_file`), and its sha256 goes into
+  the decision turn's metadata (`case_file`: `filename`, `sha256`, `artifact_id`), not into its text,
+  so Meko's extraction does not see it. The trace line carries the same object. Meko addresses an
+  artifact by the sha256 of its bytes, which are canonical JSON (`case_file_content`), so anyone
+  holding a case file from `case_files.jsonl` can recompute the sha256 named in its turn
+  (`case_file_sha256`). With memory off there is no Meko: the case file and its sha256 are kept
+  locally and `artifact_id` is null.
+- **Token usage.** With model agents, each CLI call's token counts, one record per answering model,
+  are sent with `track_token_usage` from the calling channel agent's gateway right after its
+  observation, and the same numbers are kept in the run statistics (`meko_trace.token_usage`).
+  Input counts cache reads and cache writes, as the evaluation harness's cost columns do. A
+  parallel prefetch's calls are sent with the run's first case update. Each trace line names how
+  many records its update sent, per channel (`token_records`). Rules agents call no model, so no
+  record is made; with memory off the records are kept locally only.
+- **The run statistics** gain `meko_trace`: case files built and stored, token records made and
+  sent, and the input and output token sums.
+
+**Why it is opt-in.** Decisions are byte-identical with it on and off, and the memory reads,
+writes, turns and their order are unchanged, but it adds one `artifact_put` per case update with
+memory on, one `track_token_usage` per model call, turn metadata and two trace fields. The frozen
+arm protocol fixes each arm's Meko calls and outputs, and on live Meko the extra calls would also
+draw on the shared rate limit and lengthen the live runs. So the arms run without it, as with the
+playbook explanation. Neither tool is metered by the ledger (`ledger.TOOL_BUCKETS`), so no quota
+bucket gains a call, and neither is sent again when its outcome is unknown. FakeMeko's artifact ids
+are content-addressed (as Meko's are) and do not draw on its id counter, so storing case files
+leaves every memory id as it would be without them.
+
+**Tests** ([`tests/test_meko_trace.py`](../tests/test_meko_trace.py)) run every arm's memory
+(`off`, `signals`, `patterns`, and the poisoning arms D and D-naive) with rules agents on both
+tuning worlds with and without the extras. They check that the decisions and the injected
+decisions are byte-identical, that searches, writes, turns and observations are equal in number,
+that the traces differ only by the two new fields, and that the only Meko calls added are one
+`artifact_put` per case update. They also check that each turn names the stored case file, that
+a case file agrees with its trace line and holds no account id, campaign or text, that every
+scripted model call's tokens reach `track_token_usage` with the numbers the run keeps (also after a
+parallel prefetch), and that neither tool is metered.
 
 ## Behaviour-level recall
 
@@ -560,4 +614,5 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
   on the store (above), but the evaluation harness, the pilot and the poisoning arms still use the
   in-process joins, the replay reads the events from memory rather than from the store, traces
   are not stored, and the run on Meko AMP is still to be measured.
-- **Revocation, case files and token tracking** through the gateway are not used.
+- **Revocation** through the gateway is not used. Case files and token tracking are opt-in and
+  used only by the demo (above).

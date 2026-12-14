@@ -171,6 +171,7 @@ def run_stamp(seed: int, arm: str) -> dict[str, Any]:
         "agents": AGENTS,
         "cutoff": DEFAULT_CUTOFF,
         "playbooks": True,  # the demo's replays carry the playbook explanation (rta.ui.runs)
+        "meko_trace": True,  # and the case-file artifacts (rta.detect.meko_trace)
         "generator_version": GENERATOR_VERSION,
         "code": code_digest(),
     }

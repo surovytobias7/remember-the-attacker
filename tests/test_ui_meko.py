@@ -77,7 +77,8 @@ def test_usage_counts_come_from_the_shown_traces(meko: dict[str, M.MekoRun]) -> 
     assert by["Confirmed-pattern memory (patterns datapack)"].count == len(on.run.pattern_feed) == 3
     assert by["Knowledge base (fraud playbooks)"].count == 6
     assert by["Conversations as decision traces"].count == sum(1 for t in traces if t["turn_message_id"])
-    assert by["Artifacts (case files)"].count == 0
+    # One case file per case update, stored by the decider; rules agents leave no token record.
+    assert by["Artifacts (case files)"].count == len(traces) > 0
     assert by["Token-usage tracking"].count == 0
     calls = used.calls()
     assert calls["memory_search"] == calls["context_search"] > 0
@@ -85,7 +86,7 @@ def test_usage_counts_come_from_the_shown_traces(meko: dict[str, M.MekoRun]) -> 
     assert calls["memory_add"] == by["Shared memory (signals datapack)"].count + 3
     assert calls["conversation_create"] == 6  # four channel agents in signals, the decider in both
     assert calls["knowledgebase_upload_document"] == calls["knowledgebase_document_status"] == 6
-    assert "artifact_put" not in calls
+    assert calls["artifact_put"] == len(traces)
     assert "track_token_usage" not in calls
     # Who reads and writes which datapack.
     writers = {(a.agent, a.datapack, a.operation) for a in used.access if a.count}
@@ -101,6 +102,8 @@ def test_memory_off_makes_no_meko_call(meko: dict[str, M.MekoRun]) -> None:
     assert used.access == ()
     assert used.calls() == {}
     assert all(f.count == 0 for f in used.features)
+    artifacts = next(f for f in used.features if f.feature.startswith("Artifacts"))
+    assert f"({len(meko[D.OFF].run.traces)} case files hashed)" in artifacts.detail
     kb = next(f for f in used.features if f.feature.startswith("Knowledge base"))
     assert "ranked on this machine" in kb.detail
 
@@ -116,6 +119,7 @@ def test_whole_month_counts_match_the_run_statistics(runs: Path, monkeypatch: py
     assert calls["memory_add"] == stats["memory_writes"]
     assert calls["memory_search"] + calls["context_search"] == stats["memory_recalls"]
     assert calls["conversation_add_message"] == stats["turns_logged"]
+    assert calls["artifact_put"] == stats["meko_trace"]["artifacts_stored"] == stats["case_updates"]
     explained = next(f for f in M.usage(whole).features if f.feature.startswith("Knowledge base"))
     assert f"{stats['playbooks']['explained_updates']['meko']} case updates" in explained.detail
 
@@ -176,7 +180,8 @@ def test_case_context_follows_the_trace(runs: Path, meko: dict[str, M.MekoRun]) 
     traces = [t for t in on.run.traces if t["case_id"] == case_id]
     assert [u.event_id for u in context.updates] == [t["event_id"] for t in traces]
     assert context.turn_ids == tuple(t["turn_message_id"] for t in traces)
-    assert context.artifacts == ()
+    assert context.artifacts == tuple(t["case_file"]["artifact_id"] for t in traces)
+    assert [u.case_file_sha256 for u in context.updates] == [t["case_file"]["sha256"] for t in traces]
     for update, trace in zip(context.updates, traces, strict=True):
         used = trace["memories_used"]
         hits = [h for r in update.reads for h in r.hits]
