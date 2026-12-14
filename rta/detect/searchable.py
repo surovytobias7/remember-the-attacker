@@ -349,7 +349,7 @@ class SearchableLog:
             if not line.strip():
                 continue
             try:
-                _apply(json.loads(line, parse_constant=_no_constant), state)
+                _apply(json.loads(line, parse_constant=_no_constant, object_pairs_hook=_unique), state)
             except (ValueError, KeyError, TypeError):
                 raise SearchableLogUnreadable(
                     "the time-to-searchable log holds a line it cannot read; repair it first"
@@ -422,6 +422,11 @@ def _validate(entry: Any) -> None:
             and (sent_at is None or sent)
             # The month of its send, None if it was never sent.
             and entry["month"] == (_month(sent_at) if sent else None)
+            # An attempt never sent has no send time, one Meko answered has one; attempt 0 is a
+            # call refused before the gateway made an attempt for it.
+            and not (entry["outcome"] in NEVER_SENT and sent_at is not None)
+            and not (entry["outcome"] in ANSWERED and sent_at is None)
+            and (entry["attempt"] > 0 or (entry["outcome"] == "skipped" and not entry["metered"]))
         )
     elif kind == "listed":
         ok = _text(entry["key"]) and _count(entry["memories"])
@@ -436,8 +441,7 @@ def _validate(entry: Any) -> None:
             # A time exactly for a found write or turn.
             and (seconds is None) == (entry["status"] != "found")
             and (seconds is None or _duration(seconds))
-            # A write has no memories of its own; a turn's are in the signals datapack.
-            and (memories == 0 if entry["kind"] == "write" else entry["pack"] == "signals")
+            and _measurement_consistent(entry["kind"], entry["pack"], entry["status"], memories)
         )
     elif kind == "late":
         ok = _text(entry["memory"])
@@ -445,6 +449,24 @@ def _validate(entry: Any) -> None:
         ok = _duration(entry["seconds"]) and _duration(entry["slept"]) and _moment(entry["at"])
     if not ok:
         raise ValueError
+
+
+# Attempt outcomes that never left (see ``ATTEMPT_OUTCOMES``), and those Meko answered.
+NEVER_SENT = frozenset({"not_sent", "ledger_refused", "skipped"})
+ANSWERED = frozenset({"answered", "rate_limited", "quota"})
+
+
+def _measurement_consistent(kind: str, pack: str, status: str, memories: int) -> bool:
+    """A write has no memories of its own and always extracts; a turn is in the signals datapack,
+    has no memory exactly when it is non-extracting, and one at least when found or not found (a
+    stopped turn may have any number so far)."""
+    if kind == "write":
+        return memories == 0 and status != "non_extracting"
+    if pack != "signals":
+        return False
+    if status == "non_extracting":
+        return memories == 0
+    return memories > 0 or status == "stopped"
 
 
 def _apply(entry: Any, state: _State) -> None:
@@ -497,6 +519,14 @@ def _month(value: str) -> str:
 def _duration(value: Any) -> bool:
     """Whether ``value`` is a number of seconds: finite and not negative (a bool is no number)."""
     return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+
+def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A JSON object whose keys are all different: a repeated key makes the record ambiguous."""
+    entry = dict(pairs)
+    if len(entry) != len(pairs):
+        raise ValueError("a repeated key")
+    return entry
 
 
 def _no_constant(token: str) -> Any:

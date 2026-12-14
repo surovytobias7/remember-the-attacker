@@ -128,8 +128,13 @@ written under a file lock and synced to disk. It holds:
 It keeps every live tuning run, superseded ones included, because Meko's timing does not depend on
 the arm's configuration. Nothing is removed. Every record is checked against one schema
 when it is written and when it is read: each event has exactly its fields, with their types (a
-poll's tool and outcome among the gateway's, its month that of its send), a time is a finite
-number of seconds at least 0 and only a found write or turn has one, and counts are not negative.
+poll's tool and outcome among the gateway's, its month that of its send), no key appears twice, a
+time is a finite number of seconds at least 0 and only a found write or turn has one, and counts
+are not negative. Records must also be consistent. An attempt never sent (`not_sent`,
+`ledger_refused`, `skipped`) has no send time, one Meko answered (`answered`, `rate_limited`,
+`quota`) has one, and attempt 0 is only a `skipped` call. A write has no memories of its own and
+is never `non_extracting`. A turn is in the signals datapack, has no memory exactly when it is
+`non_extracting`, and has at least one when it is `found` or `not_found`.
 A record that fails it is never written (`ValueError`, the file unchanged). A line it cannot read
 (not UTF-8, or not such a record) makes every read fail (`SearchableLogUnreadable`) until the file is repaired. So does a last
 line without its newline, which also refuses every append: such a line is neither cut off nor

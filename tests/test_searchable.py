@@ -866,6 +866,11 @@ BROKEN = [
     ("measured", "set", ("pack", "elsewhere")),
     ("measured", "set", ("pack", "patterns")),  # a turn's memories are in the signals datapack
     ("measured", "drop", "key"),
+    ("measured", "set", ("memories", 0)),  # a found turn has memories
+    ("poll", "set", ("outcome", "skipped")),  # with a send time
+    ("poll", "set", ("outcome", "not_sent")),
+    ("poll", "set", ("outcome", "ledger_refused")),
+    ("poll", "set", ("attempt", 0)),  # attempt 0 is a skipped call only
     ("late", "set", ("memory", "")),
     ("wait", "set", ("at", "yesterday")),
     ("wait", "drop", "slept"),
@@ -913,3 +918,50 @@ def test_a_record_the_reader_would_refuse_is_never_written(tmp_path, write):
         write(log)
     assert log.path.read_bytes() == before
     log.report()  # still readable
+
+
+@pytest.mark.parametrize(
+    ("kind", "status", "memories"),
+    [
+        ("turn", "found", 0),
+        ("turn", "not_found", 0),
+        ("turn", "non_extracting", 2),
+        ("write", "non_extracting", 0),
+        ("write", "not_found", 1),
+    ],
+)
+def test_an_impossible_measurement_is_refused(tmp_path, kind, status, memories):
+    log = new_log(tmp_path)
+    seconds = 5.0 if status == "found" else None
+    with pytest.raises(ValueError, match="nothing was written"):
+        log.measured(Measurement("run-1", kind, "k", "signals", status, seconds, memories))
+    _with_line(log, {**VALID["measured"], "event": "measured", "kind": kind, "status": status,
+                     "seconds": seconds, "memories": memories})  # fmt: skip
+    with pytest.raises(SearchableLogUnreadable):
+        log.report(final=True)
+
+
+@pytest.mark.parametrize(("kind", "status", "memories"), [("turn", "stopped", 0), ("turn", "stopped", 4)])
+def test_a_stopped_turn_may_have_any_memories_so_far(tmp_path, kind, status, memories):
+    log = new_log(tmp_path)
+    log.measured(Measurement("run-1", kind, "k", "signals", status, None, memories))
+    assert log.largest_turn() == memories
+
+
+def test_a_skipped_attempt_with_a_send_time_is_refused(tmp_path):
+    log = new_log(tmp_path)
+    with pytest.raises(ValueError, match="nothing was written"):
+        log.poll("run-1", "write", "w", "memory_search", 0, START, "skipped", False)
+    with pytest.raises(ValueError, match="nothing was written"):
+        log.poll("run-1", "write", "w", "memory_search", 1, None, "answered", True)  # answered, never sent
+
+
+def test_a_repeated_key_fails_closed(tmp_path):
+    log = new_log(tmp_path)
+    line = (
+        '{"ts": "2026-12-20T12:00:00Z", "event": "measured", "run": "run-1", "kind": "write", "key": "w",'
+        ' "pack": "signals", "status": "not_found", "seconds": 5.0, "memories": 0, "status": "found"}'
+    )
+    log.path.write_text(line + "\n", "utf-8")
+    with pytest.raises(SearchableLogUnreadable):
+        log.report(final=True)
