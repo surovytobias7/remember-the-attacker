@@ -33,7 +33,7 @@ apart that agree; if they differ, read again 15 minutes later.
      point them at a datapack a run made (`uv run rta live runs` lists those).
    - `RTA_LEDGER_FILE` only if the ledger should not be the default `~/.rta/meko-ledger.jsonl`.
      Every checkout on the computer must use the same ledger.
-   - For model runs only (the live tuning runs, step 5): `RTA_CLAUDE_OAUTH_TOKEN`, from
+   - For model runs only (the live tuning runs, step 5, and the January replication, step 7): `RTA_CLAUDE_OAUTH_TOKEN`, from
      `claude setup-token` (run once, in a terminal with a browser), and `RTA_CLAUDE_EXECUTABLE`,
      the path of the pinned copy of the Claude Code CLI 2.1.346
      ([`docs/model-mode.md`](model-mode.md), "Keeping the CLI fixed during the study").
@@ -185,7 +185,11 @@ Before each live world of the replication, with no other Meko traffic:
 3. If it prints `Do not start the world.`, stop and tell the coordinator. Otherwise it prints the
    `--cost` and `--portal` options for the world's run.
 
-The command that runs a reported world live does not exist yet: the live path takes the tuning and
-development seeds only (`docs/tuning-freeze.md`, L1). This step gets that command when it is merged.
+4. Run the world (arm C, model agents; the cutoff is read from the freeze record):
+   `uv run rta run --seed <n> --memory patterns --agents model --live-confirm --out data/generated/live-runs <the --cost and --portal options that reconcile printed>`
+   It is refused before anything is spent unless the freeze record lists the seed, the run starts
+   in January 2027 before the end date, the costs are the record's and the `study` reservation
+   holds ([`docs/live-runs.md`](live-runs.md), "The live replication on the reported worlds (step 6)"). It waits the record's
+   settle time (or 20 minutes) after each write and turn, so one world takes many hours.
 
 **Send:** each `reconcile-<seed>.json` and the command's output.

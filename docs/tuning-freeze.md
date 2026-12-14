@@ -30,15 +30,15 @@ the first live session are in [`docs/live-day.md`](live-day.md).
    and arm C runs live on about 3 worlds as a descriptive replication. A live primary test would
    have needed the per-world cost cut to about 160 per bucket, or more quota; on 13 Dec 2026 the
    owner fixed the primary test on FakeMeko instead (decision 2).
-2. **The live tuning path exists; τ(C, live)'s fit and the reported runs' entry points do not.**
+2. **The live tuning path and the live replication exist; τ(C, live)'s fit and the FakeMeko entry point for the reported runs do not.**
    `rta run --live-confirm` runs a guided live tuning run of seed 0 or 1 (the time-to-searchable
    measurement, the tuning waits, a refused poll failing the run) and a live development run
    (seeds 100-119; `--measure-searchable` gives M), with new datapacks, probes, allocations,
    reconciliation, repeats and the live-run log; `rta searchable` and `rta budget` derive what the
-   freeze records. Still missing: the fit of τ(C, live) from the two live tuning runs' records
+   freeze records. After the freeze, `rta run --seed <3-22> --live-confirm` runs arm C on the record's
+   live replication worlds with their settle waits (L1, L12; `rta/detect/replication.py`). Still missing: the fit of τ(C, live) from the two live tuning runs' records
    (the live path refuses `--fit`; A8); an entry point for the reported runs, on FakeMeko with a
-   new run id per run and a repeat path (W5, F8, R6, G6) and on live Meko for the replication with
-   its settle waits (L1, L12); and the number of degraded worlds in the report (B12). The owner's
+   new run id per run and a repeat path (W5, F8, R6, G6); and the number of degraded worlds in the report (B12). The owner's
    isolated metering test (L8) decides the poll budget: at the planned costs, while `memory_get_all`
    is metered, S comes out as 0 (section 2), so the live tuning runs measure nothing, wait
    10 minutes per case update (about 38 and 46 hours per world), and `rta searchable --final`
@@ -304,7 +304,7 @@ them; the server holds no Meko key.
 | Dates | Work | Depends on |
 |---|---|---|
 | Sun 13 - Mon 14 Dec | This plan; owner decisions 1-7 (made 13 Dec); the protocol PR for them; the live path, time-to-searchable, guided live tuning, `rta budget`, `rta agreement`, the run identity and seed 22 (PRs #56 and #61-#66, merged) | |
-| Tue 15 - Fri 18 Dec | Code PRs still open: the fit of τ(C, live) from the live tuning runs' records (A8); the reported runs' entry points: FakeMeko runs with a new run id per run and repeats (W5, F8, R6, G6), and the live replication with its settle waits (L1, L12); degraded worlds in the report (B12). **Arm code frozen on Fri 18 Dec** | Reviews of each PR |
+| Tue 15 - Fri 18 Dec | Code PRs still open: the fit of τ(C, live) from the live tuning runs' records (A8); the reported runs' entry points: FakeMeko runs with a new run id per run and repeats (W5, F8, R6, G6); degraded worlds in the report (B12). **Arm code frozen on Fri 18 Dec** | Reviews of each PR |
 | Tue 15 - Fri 18 Dec | Owner set-up (step 2); then, as soon as the owner can, the isolated metering test (L8) and the development measurement of M (L5) (step 4); they need none of the code above | Owner |
 | Sat 19 Dec | Model check and smoke (step 3) | Owner's token |
 | Sat 19 - Mon 21 Dec | FakeMeko model fits and tuning runs, D and D-naive included (step 5) | Step 3 |

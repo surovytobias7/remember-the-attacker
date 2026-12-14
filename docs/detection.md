@@ -19,12 +19,14 @@ uv run rta run --seed 0 --store postgres    # exact joins and results on the eve
 ```
 
 `rta run` accepts the tuning seeds 0 and 1, and on the live path (`--live-confirm` or
-`--live-dry-run`) the development seeds 100-119; the pilot also runs the development seeds 100-119.
-No run accepts the reported seeds 3-22, which must not exist before the tuning freeze; after it,
-the freeze record unlocks the ones it names ([`docs/freeze-record.md`](freeze-record.md)). No run
+`--live-dry-run`) also the development seeds 100-119; the pilot also runs the development seeds 100-119.
+No run accepts the reported seeds 3-22 before the tuning freeze; after it, the live path takes arm C
+on the reported worlds of the record's live replication only
+([`docs/live-runs.md`](live-runs.md), [`docs/freeze-record.md`](freeze-record.md)). No run
 ever accepts the burned seed 2. Memory
-runs on FakeMeko unless the owner confirms a live run (`--live-confirm` in `record` or `live` mode;
-development seeds only for now, see [`docs/live-runs.md`](live-runs.md)). Output goes to
+runs on FakeMeko unless the owner confirms a live run (`--live-confirm` in `record` or `live` mode:
+the tuning and development seeds, and after the freeze the replication's reported worlds; see
+[`docs/live-runs.md`](live-runs.md)). Output goes to
 `data/generated/runs/seed-<n>-memory-<mode>-<agents>/` (ignored by git): the generated world,
 `decisions.jsonl`, `trace.jsonl` and `summary.json`. A live or dry run writes to `<run id>/` under
 `--out` instead, with `live.json` and the attempt log and without the world
