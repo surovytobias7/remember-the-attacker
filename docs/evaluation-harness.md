@@ -212,6 +212,9 @@ now add to `summary.json` the arm's `memory` and `poisoning`, the `cutoff` its a
 **Which run is used** (one run per arm, backend and world; at most one repeat, only after an
 infrastructure failure, and the repeat replaces the failed run):
 
+- A first run whose summary can be read must first be this arm's run of this world (run id,
+  seed, agents, memory, poisoning, generator version and cutoff), or the evaluation is refused: a
+  wrong file is never taken for a failed run.
 - The first run is **failed** when its outputs are incomplete (a crash: `summary.json` or
   `decisions.jsonl` missing or unreadable), its model record shows a rules-only fallback, or it ran
   under another model pin (another model, CLI version or configuration hash, which "Runs and
@@ -227,7 +230,8 @@ are not the arm's; its cutoff is not the arm's frozen τ; its generator version 
 its `decisions.jsonl` is not the file its summary's `decisions_sha256` names; a model run's pin
 (model, CLI version, effort, configuration, prompt and schema hashes) is not the pinned one (for
 the run used: a repeat, or a first run whose pin is fine), its client was not strict
-(`no_fallback`), its record lacks what the report reads (counts of fallbacks, answers from the
+(`no_fallback`), its answer cache was not per run (`cache` must be `run` or `off`; `shared` lets a
+run reuse another run's answers), its record lacks what the report reads (counts of fallbacks, answers from the
 answer cache and CLI calls, call seconds, token counts, and its pauses with their seconds), or some
 answers came from that cache (a run starts with no cached answers); a rules run has a model record;
 its run statistics lack the counts of memory writes, recalls and logged turns; its decisions are not

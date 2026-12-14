@@ -19,6 +19,8 @@ path, ``repeat/<run id>``.
 **Which run is used** ("Runs and reruns": one run per arm, backend and world; at most one repeat,
 only after an infrastructure failure, and the repeat replaces the failed run):
 
+- a first run whose summary can be read must be this arm's run of this world (run id, seed,
+  agents, memory, poisoning, generator version, cutoff), or the evaluation is refused;
 - the first run is **failed** when its outputs are incomplete (a crash: a missing or unreadable
   ``summary.json`` or ``decisions.jsonl``), its model record shows a rules-only fallback, or it
   ran under another model pin (another model, CLI version or configuration hash: an
@@ -32,15 +34,16 @@ only after an infrastructure failure, and the repeat replaces the failed run):
 run id, seed, agents, memory and poisoning are the arm's; its cutoff is the arm's frozen τ; its
 generator version is the code's (which the record's equals); its ``decisions.jsonl`` has the SHA-256
 its summary records, so the decisions are the run's own; a model run ran under the pinned model, CLI
-version, effort, configuration hashes and prompt and schema hashes, strict (``no_fallback``), and
-its record counts its fallbacks (0), its answers from the cache (0: a run starts with no cached
-model answers), its CLI calls, call seconds, tokens and pauses; a rules run has no model record; its
-statistics count its memory writes, recalls and logged turns; its decisions are exactly one per
-world event, each with its event's time and account, a case id or none, an integer score from 0 to
-100 and the policy's action at τ (``rta.detect.pipeline.action_for``); a poisoning arm's summary is
-its own arm's, of the current script, with a count of logged contact turns and counts of citing
-decisions and of citations per scripted claim that are exactly those of its recorded list of citing
-decisions. A record that is missing or not valid refuses the evaluation before any run is read.
+version, effort, configuration hashes and prompt and schema hashes, strict (``no_fallback``), with a
+per-run answer cache (``run`` or ``off``), and its record counts its fallbacks (0), its answers from
+the cache (0: a run starts with no cached model answers), its CLI calls, call seconds, tokens and
+pauses; a rules run has no model record; its statistics count its memory writes, recalls and logged
+turns; its decisions are exactly one per world event, each with its event's time and account, a case
+id or none, an integer score from 0 to 100 and the policy's action at τ
+(``rta.detect.pipeline.action_for``); a poisoning arm's summary is its own arm's, of the current
+script, with a count of logged contact turns and counts of citing decisions and of citations per
+scripted claim that are exactly those of its recorded list of citing decisions. A record that is
+missing or not valid refuses the evaluation before any run is read.
 """
 
 from __future__ import annotations
@@ -186,8 +189,9 @@ def _fallbacks(run: _Loaded) -> int:
     return value if _count(value) else 0
 
 
-def _problems(run: _Loaded, arm: Arm, seed: int, tau: int, world: WorldData) -> list[str]:
-    """Why ``run`` cannot serve as ``arm``'s run of ``seed`` at ``tau``: every mismatch found."""
+def _identity_problems(run: _Loaded, arm: Arm, seed: int, tau: int) -> list[str]:
+    """Whether ``run`` is ``arm``'s run of ``seed`` at ``tau`` at all: checked before a failure of
+    it is accepted as the reason for its repeat, so a wrong file is never taken for a failed run."""
     s = run.summary
     expected = {
         "run_id": run_id_for(seed, arm.memory, arm.agents, arm.poisoning),
@@ -198,11 +202,17 @@ def _problems(run: _Loaded, arm: Arm, seed: int, tau: int, world: WorldData) -> 
         "generator_version": GENERATOR_VERSION,
         "cutoff": tau,
     }
-    out = [
+    return [
         f"{key} is {s.get(key)!r}, expected {value!r}"
         for key, value in expected.items()
         if s.get(key) != value
     ]
+
+
+def _problems(run: _Loaded, arm: Arm, seed: int, tau: int, world: WorldData) -> list[str]:
+    """Why ``run`` cannot serve as ``arm``'s run of ``seed`` at ``tau``: every mismatch found."""
+    s = run.summary
+    out = _identity_problems(run, arm, seed, tau)
     if not isinstance(s.get("stats"), dict) or not isinstance(s.get("seconds"), (int, float)):
         out.append("its summary has no run statistics or seconds")
         return out
@@ -236,6 +246,9 @@ def _model_problems(model: Any, arm: Arm) -> list[str]:
     if not isinstance(model, dict) or not isinstance(model.get("pin"), dict):
         return ["a model run has no model record with its pin"]
     out = []
+    if model.get("cache") not in ("run", "off"):
+        # "shared" lets a run reuse another run's answers (rta.detect.model_client): no fresh sample.
+        out.append(f"the model client's answer cache was {model.get('cache')!r}, not per run")
     if model.get("no_fallback") is not True:
         out.append("the model client was not strict (no_fallback is not true)")
     if not _count(model.get("fallbacks")):
@@ -355,6 +368,12 @@ def choose_run(
         raise FrozenEvalError(f"arm {arm.name}, world {seed}: no run record {run_id} under {runs_dir}")
     try:
         first = _read(first_dir, run_id)
+        identity = _identity_problems(first, arm, seed, tau)
+        if identity:
+            raise FrozenEvalError(
+                f"arm {arm.name}, world {seed}: run {run_id} is not this arm's run of this world:"
+                f" {'; '.join(identity)}"
+            )
         pinned = _pin_problems(first, pin)
         if _fallbacks(first):
             failure = f"rules-only fallback in {_fallbacks(first)} channel observations"

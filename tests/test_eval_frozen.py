@@ -113,7 +113,8 @@ def model_record(**changes: Any) -> dict[str, Any]:
     """A model run's record as ``ModelClient.record`` writes it, for a strict run under the pin."""
     record = {
         "pin": {"file": "rta/detect/model_pin.json", **{key: PIN[key] for key in PIN_KEYS}},
-        "views_asked": 40, "strict": True, "no_fallback": True, "fallbacks": 0, "fallback_reasons": {},
+        "views_asked": 40, "strict": True, "cache": "run", "no_fallback": True, "fallbacks": 0,
+        "fallback_reasons": {},
         "answers": {"fresh": 40, "from_run": 0, "from_cache": 0}, "cli_calls": 40, "retries": 0,
         "pauses": [], "tokens": {}, "call_seconds": 12.0,
     }  # fmt: skip
@@ -423,6 +424,8 @@ def test_a_poisoning_run_without_citation_counts_is_refused(setup):
         ({"fallbacks": None}, "no count of fallbacks"),
         ({"answers": {"fresh": 40}}, "no count of answers from the cache"),
         ({"answers": None}, "no count of answers from the cache"),
+        ({"cache": "shared"}, "answer cache was 'shared', not per run"),
+        ({"cache": None}, "answer cache was None"),
         ({"pauses": None}, "no list of pauses"),
         ({"pauses": [{"reason": "usage_limit"}]}, "no list of pauses"),
         ({"cli_calls": None}, "no count of CLI calls"),
@@ -463,6 +466,18 @@ def test_a_repeat_under_another_pin_is_refused(setup):
     with pytest.raises(
         FrozenEvalError, match="repeat/seed-100-memory-off-model does not match: model pin model"
     ):
+        run_frozen_eval(runs, arms=("A",))
+
+
+def test_a_failed_run_of_another_world_is_not_taken_for_a_failure(setup):
+    """A failed run copied into the wrong world's directory is a wrong file, not a failed run: its
+    repeat does not make it acceptable."""
+    _, _, runs, _ = setup
+    first = make_model_run(runs, 100, fallbacks=2, no_fallback=False)
+    edit(first / "summary.json", lambda s: s.update(seed=101))
+    make_model_run(runs, 100, repeat=True)
+    make_model_run(runs, 101)
+    with pytest.raises(FrozenEvalError, match="is not this arm's run of this world: seed is 101"):
         run_frozen_eval(runs, arms=("A",))
 
 
