@@ -30,8 +30,11 @@ reported runs, say) may hold a reservation per bucket for one month (:meth:`Quot
 step 3): calls of a ledger with another pool, or none, are refused once they would leave less than
 the unspent part of that reservation under the cap, so other traffic can never spend it.
 
-The ledger sees only the gateway's own calls. The Meko portal and the research spikes use the same
-allowance without passing through it, which is why the monthly caps sit below the allowance.
+The ledger records the gateway's own calls. The Meko portal and the research spikes use the same
+allowance without passing through it, which is why the monthly caps sit below the allowance. Before
+a live world the owner's portal reading is reconciled (:meth:`QuotaLedger.reconcile`): when it is
+higher, one ``adjust`` record adds the difference, so from then on the month's count also holds
+calls made outside the gateway.
 """
 
 from __future__ import annotations
@@ -368,6 +371,27 @@ class QuotaLedger:
 
         self._locked(bucket, mark)
 
+    def reconcile(self, bucket: str, portal: int) -> dict[str, int]:
+        """Reconcile this month's count in ``bucket`` with the owner's reading of the Meko portal
+        before a live world (the evaluation protocol, "How many worlds run live", step 7): the
+        ledger takes the larger. If the portal is ahead, one record adds the difference, so every
+        ledger on the file counts it from then on (it belongs to no run and no pool). Returns the
+        ledger's count before, the portal's reading and what was added, for the run's log."""
+        if bucket not in MONTHLY_CAPS:
+            raise ValueError(f"not a metered bucket: {bucket!r}")
+        if not _whole(portal):
+            raise ValueError("a portal reading is a whole number of calls, 0 or more")
+
+        def reconcile() -> dict[str, int]:
+            now = self.clock()
+            before = self._month[(_month_of(now), bucket)]
+            added = max(0, portal - before)
+            if added:
+                self._append({"ts": _stamp(now), "bucket": bucket, "adjust": added, "portal": portal})
+            return {"ledger": before, "portal": portal, "added": added}
+
+        return self._locked(bucket, reconcile)
+
     # ----- internals ---------------------------------------------------------------------------
 
     def _reserve(self, tool: str, bucket: str) -> Reservation:
@@ -469,7 +493,14 @@ class QuotaLedger:
         for line in lines:
             if not line.strip():
                 continue
-            _count(_record(line), month, run, exhausted, reserved, pooled)
+            record = _record(line)
+            if "adjust" in record:
+                # A reconciliation raised the month's count to the portal's reading: it must still
+                # do so, counted from every record before it, or the file was edited (fail closed).
+                key = (str(record["ts"])[:7], str(record["bucket"]))
+                if self._month[key] + month[key] + int(str(record["adjust"])) != record["portal"]:
+                    raise _Unreadable
+            _count(record, month, run, exhausted, reserved, pooled)
         self._month.update(month)
         self._run.update(run)
         self._exhausted |= exhausted
@@ -497,6 +528,14 @@ def _record(line: str) -> dict[str, object]:
     pool = record.get("pool")
     if pool is not None and not (isinstance(pool, str) and _POOL.fullmatch(pool)):
         raise _Unreadable
+    if "adjust" in record or "portal" in record:
+        # A reconciliation is that and nothing else: exactly these fields, never mixed with an
+        # attempt, a reservation or an exhaustion record (any of which would hide or miscount it).
+        added, portal = record.get("adjust"), record.get("portal")
+        if set(record) != {"ts", "bucket", "adjust", "portal"}:
+            raise _Unreadable
+        if not (type(added) is int and added >= 1 and type(portal) is int and portal >= added):
+            raise _Unreadable
     if "reserve" in record:
         calls, month = record.get("reserve"), record.get("month")
         if not (type(calls) is int and calls >= 0 and pool is not None):
@@ -519,6 +558,9 @@ def _count(
         exhausted.add((ts[:7], bucket))
         return
     pool = record.get("pool")
+    if "adjust" in record:  # a reconciliation with the portal (see QuotaLedger.reconcile)
+        month[(ts[:7], bucket)] += int(str(record["adjust"]))
+        return
     if "reserve" in record:  # a reservation, not an attempt (see QuotaLedger.reserve_pool)
         reserved[(str(record["month"]), str(pool), bucket)] = int(str(record["reserve"]))
         return

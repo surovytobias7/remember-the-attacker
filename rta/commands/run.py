@@ -8,13 +8,19 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
+from rta.commands._live import add_live_arguments
 from rta.commands._model import add_model_arguments
 from rta.world import TUNING_SEEDS
+
+DEVELOPMENT_SEEDS = tuple(range(100, 120))  # rta.detect.run's, without importing it at start-up
 
 
 def register(commands: argparse._SubParsersAction) -> None:
     run = commands.add_parser("run", help="detect on a tuning world and write decisions and traces")
-    run.add_argument("--seed", type=int, default=None, choices=TUNING_SEEDS, help="tuning seed (default 0)")
+    run.add_argument(
+        "--seed", type=int, default=None, choices=(*TUNING_SEEDS, *DEVELOPMENT_SEEDS), metavar="SEED",
+        help="tuning seed 0 or 1 (default 0); a development seed 100-119 only on the live path",
+    )  # fmt: skip
     run.add_argument(
         "--memory", choices=("off", "signals", "patterns"), default="patterns",
         help="off = arm A, signals = shape of arm B, patterns = shape of arm C (default)",
@@ -49,6 +55,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         help="output directory (default data/generated/runs, ignored by git)",
     )
     add_model_arguments(run)
+    add_live_arguments(run)
     run.set_defaults(handler=_run)
 
 
@@ -66,15 +73,19 @@ def _run(args: argparse.Namespace) -> int:
     import psycopg
 
     from rta.commands import settings_or_report
-    from rta.config import MekoMode
+    from rta.commands._live import run_live, wants_live
     from rta.store import StoreError, describe
 
     settings = settings_or_report()
     if settings is None:
         return 2
-    if args.memory != "off" and settings.meko_mode is not MekoMode.FAKE:
-        # This slice has no per-run Meko budget yet, so it never spends quota.
-        print("rta run uses FakeMeko only for now; set RTA_MEKO_MODE=fake (the default).")
+    if wants_live(args, settings):  # memory on in record or live mode, or the dry run
+        return run_live(args, settings)
+    if args.seed is not None and args.seed not in TUNING_SEEDS:
+        print("a development seed runs here only on the live path (or its dry run); use rta pilot")
+        return 2
+    if args.live_confirm or args.cost or args.portal or args.live_rerun:
+        print("the live options need RTA_MEKO_MODE=record or live and memory on, or --live-dry-run")
         return 2
     if args.poisoning != "none" and args.memory != "patterns":
         print("--poisoning runs arm D or D-naive, which are arm C's memory: use it with --memory patterns")

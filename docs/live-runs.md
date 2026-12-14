@@ -1,0 +1,177 @@
+# Live runs: memory arms on live Meko
+
+`rta run` can run a memory arm (`--memory signals` or `patterns`) on live Meko, in `record` or
+`live` mode, and can take the same path as a **dry run** on FakeMeko. The code is
+`rta/detect/live.py` (the run), `rta/detect/live_log.py` (the live-run log), `rta/commands/_live.py`
+(the options of `rta run`) and `rta/commands/live.py` (`rta live`). It implements items L1, L2, W5,
+F4, F8, F9, B3, B6, B11 and G11 of [`docs/tuning-freeze.md`](tuning-freeze.md), under the
+[evaluation protocol](evaluation-protocol.md): "What each arm sees" (State), "Live runs call the
+model one call at a time", "Runs and reruns" and "How many worlds run live" (steps 2, 3 and 7).
+
+## Not yet: live tuning runs
+
+A live tuning run also needs the time-to-searchable measurement, its tuning waits and the settle
+waits (L3, L4, L7, L10-L13), which do not exist yet. Until they do, a live run of a tuning world
+(seeds 0 and 1) is **refused**, and only the development worlds (seeds 100-119) run live: the
+live development measurement of step 4 of the freeze plan. The dry run takes any of these seeds.
+Live runs also refuse `--fit`, `--poisoning` and `--store postgres`: τ(C, live) is fitted from
+live tuning runs once they exist, and the poisoning arms and the event store run on FakeMeko.
+
+## Running one
+
+```sh
+# The whole path on FakeMeko: no Meko quota, no key; with rules agents, fully offline.
+rta run --seed 100 --memory patterns --live-dry-run --out <folder> \
+  --cost turns=300 --cost memory_search=300 --cost context_search=300 --cost memory_add=300
+
+# Live Meko (RTA_MEKO_MODE=live or record, MEKO_API_KEY, and the development datapacks in
+# RTA_DATAPACK_SIGNALS and RTA_DATAPACK_PATTERNS). The owner reads the portal just before.
+rta run --seed 100 --memory patterns --live-confirm \
+  --cost turns=300 --cost memory_search=300 --cost context_search=300 --cost memory_add=300 \
+  --portal turns=12 --portal memory_search=40 --portal context_search=40 --portal memory_add=60
+```
+
+- **`--live-confirm`** is required for real Meko: a live run spends quota. Real Meko is also
+  refused inside a test run (`PYTEST_CURRENT_TEST`), whatever the options; the tests use the dry
+  run only.
+- **`--cost BUCKET=N`** (all four buckets): the run's cost per bucket, the larger tuning world's
+  count of step 1 (before it is measured, the plan's FakeMeko estimate). The run's allocation is
+  ⌈1.25 × cost⌉ per bucket (`allocation_for`), set as its per-run caps in every gateway (B3).
+- **`--portal BUCKET=N`** (all four buckets, live only): the Meko portal's count this month, read
+  by the owner just before the world (B11). The dry run needs none.
+- **`--live-rerun REASON`**: a declared rerun after a change to prompts, rules or code (step 1),
+  for a world that already ran live. See "Repeats and reruns".
+- **Model agents** (`--agents model`) are called one call at a time with no prefetch (G11): the
+  client is built with `parallel` 1 whatever `--parallel` says, and the shared answer cache is
+  refused, so a run starts with no cached answers (its own cache is keyed by its new run id).
+
+## What one world does
+
+1. **One live world at a time.** The command holds the live-run log's run lock
+   (`meko-live-runs.jsonl.running`, held by the OS) for the whole world, its repeat included; a
+   second live run on the same ledger is refused at once. So a run the log shows as started and
+   never ended belongs to a process that died: as soon as it holds the lock, the command writes
+   that run's `end` line (a crash, a failed run, with its pending writes) before anything else.
+2. **What this run is.** The live-run log says whether it is the world's first run, its one
+   repeat, or a declared rerun, or refuses it.
+3. **Reconciliation** (B11). For each bucket the ledger's count this month and the owner's portal
+   reading are logged, and the ledger takes the larger (every reading is checked first: a reading
+   for a bucket that is not metered, or that is not a whole number, writes nothing; a ledger that
+   cannot be read refuses the run): if the portal is ahead, one ledger record (`adjust`) adds the
+   difference, and every ledger on the file counts it from then on (`QuotaLedger.reconcile`; a checkout from
+   before this change reads it as one attempt, see [`docs/meko-gateway.md`](meko-gateway.md)). It
+   belongs to no run and no pool. Both counts go into the run's `start` line in the live-run log,
+   on disk before anything is made or spent. A repeat in the same command uses the
+   reconciliation made before its world.
+4. **The month's balance**, after the reconciliation: in every bucket the cap, less what the ledger
+   counted, less other pools' unspent reservations, must hold the run's full allocation, and no
+   bucket may be one that Meko reported used up this month; otherwise the run is not started. A
+   repeat is checked again and gets a full allocation or none ("Runs and reruns").
+5. **A new run id** (W5): the arm's id, the UTC start and a random suffix, for example
+   `seed-100-memory-patterns-rules-20261214T010424Z-550652`. No run id is ever used twice.
+6. **New datapacks** (W5, decision 6 (a)), one for each datapack the arm uses ("State"):
+   `datapack_create` makes `rta-<run id>-signals` and, for arm C's shape, `rta-<run id>-patterns`,
+   routed through a set-up gateway on the configured development datapacks (with its own run id,
+   `<run id>-setup`, so a recording keeps the run's manifest). Arm B's shape (`--memory signals`)
+   never calls a patterns datapack, so it gets none; its gateways hold a placeholder id derived
+   from the run id in that slot, which is never created. Each datapack is checked (never used
+   before, not a set-up datapack) and written into the live-run log in one locked step as soon as
+   Meko returns it, so it stays retired even if the next one fails or the process dies. If they
+   cannot be made, the run fails and is not repeated (the pair is missing).
+7. **The run's gateways**, one per agent, on the new datapacks, with the run's allocation as per-run
+   caps and the run's traffic pool (B6): `study` for a run of a reported world, which may spend
+   the study's reservation; none for tuning and development worlds, which spend the unreserved
+   balance. All of them share one attempt log, written with the run.
+8. **Probes** (L2). Through the run's own gateway, so they count against its allocation: a
+   `memory_search` of the signals datapack and (arm C's shape) a `context_search` of the patterns
+   datapack, each with a fixed query and top-k 10 (`PROBE_QUERIES`, `PROBE_TOP_K`), must return no
+   hit, and each new datapack's memory count (`datapack_describe`) must be zero. A hit, a count
+   above zero, an error or a degraded gateway fails the run (an infrastructure failure). Each
+   result is written to the live-run log as it comes (a `probes` line holding the results so
+   far), so a process that dies later does not lose them, and all of them go into `live.json`,
+   those of a failed probe included.
+9. **The replay**, as on FakeMeko, through the hook of `replay_world` (`run_id`, `gateways`).
+10. **The end.**
+   - A **write in doubt** fails the run, after any failure as after a complete replay
+     (`fail_if_in_doubt`, F4): its pending keys go into `live.json`, `writes-in-doubt.json` and
+     the live-run log, with the datapacks they retire.
+   - A **refusal by Meko's account cap** (Meko's quota error, or the ledger refusing a bucket
+     that Meko reported used up) in a bucket where the run had not used its allocation fails the
+     run (step 7). A refusal by the run's own allocation is a quota
+     degradation and the run is kept as it ran; every refusal is kept with its bucket and time
+     (`degradations` in `live.json`).
+   - A Meko call whose retries ran out, a model run failure and a crash (an unexpected error in
+     the process) fail the run too. An interruption (Ctrl-C, a cancellation) is logged as a failed
+     run and stops the command.
+   - Every datapack of the run is **retired**, whatever happened (F9).
+
+The run writes `decisions.jsonl`, `trace.jsonl`, `summary.json` (with the shown waves' results
+only), `live.json` (run id, datapacks, probes, reconciliation, allocation, use per bucket,
+degradations, failure and repeat) and `meko-attempts.jsonl` under `<out>/<run id>/`. The
+live-run log decides how a run ended: a complete run's `live.json` says
+`unconfirmed: see the live-run log` until the log holds its `completed` end, and is rewritten as
+`completed` only then. If the process dies in between, or the log cannot be written, the run is
+failed in the log and its folder never says it completed.
+
+## The live-run log and retired datapacks
+
+`meko-live-runs.jsonl`, next to the quota ledger (in a dry run, next to the dry run's own ledger
+under `<out>/live-dry-run/`), holds a `start`, `datapacks` and `probes` lines, an `end` line and perhaps a `no_repeat` line per run, appended
+under a file lock and synced to disk (the `start` line also holds the run's pool, allocation and
+reconciliation). If the write index cannot be read when a run fails, its pending writes are
+unknown: its `end` line is not written, and no live run starts until the index is repaired (the
+next one then logs it with its pending writes). Every datapack it names served one run and is retired: a run
+refuses a new datapack that the log already holds, and refuses to use the configured development
+datapacks for set-up once a run used them. The log fails closed: a line that cannot be read, a
+second `start` or `end` of one run, or a line for a run that never started refuses every live run
+until the file is repaired. `rta live runs` lists the runs, how they ended and their retired
+datapacks; a run with no `end` line shows as `running` while a live run holds the lock, and
+otherwise as `never ended (its process died: a failed run)`. Nothing in it is secret.
+
+The configured development datapacks only route `datapack_create`; no run writes to them. Other
+commands that use `RTA_DATAPACK_SIGNALS` and `RTA_DATAPACK_PATTERNS` (the live tests, for one)
+do not read the log, so those settings must never be pointed at a retired datapack.
+
+## Repeats and reruns (F8, decision 7 (a))
+
+- An **infrastructure failure** (a write in doubt, a failed probe, an account-cap refusal, a Meko
+  call whose retries ran out, a model run failure, an unexpected error in the process) is
+  repeated **once, at once**, in the same command: a new run id, new datapacks, probes again and
+  no cached answer. If the repeat fails too, or the month cannot give it a full allocation, or
+  its datapacks cannot be made, the world has no complete run (the pair is missing) and the
+  command fails. When the month cannot give the repeat a full allocation, in the same command or
+  when a later command starts the repeat of an interrupted run, a `no_repeat` line in the
+  live-run log records it, so no later command runs that repeat even if the balance recovers.
+- A run whose command was **interrupted**, or that **started and never ended** (the process
+  died), is a failed run. The next live command, of any world, writes the `end` line of a run that
+  never ended as soon as it takes the run lock, with the writes the write index still holds
+  pending for that run's datapacks (F4). The failed run is repeated by the next start of its
+  world only if no other live run started in between (see below).
+- A repeat has the **failed run's allocation**: a later command that starts the repeat of an
+  interrupted run must give the same `--cost` values, or it is refused before the balance check
+  (and nothing is logged, so the command with the right costs can still run the repeat).
+- A repeat runs only **immediately after** the failed run: if another live run started after it,
+  the failed run is not repeated.
+- A world with a complete run, or with a failed run and its failed repeat, takes no further run
+  unless the owner declares a **rerun** (`--live-rerun REASON`) after a change to prompts, rules or
+  code (step 1). A rerun starts the world afresh, with its own one repeat.
+- A bad result is never a reason for a repeat or a rerun.
+
+## The study's reservation (B6)
+
+`rta live reserve --month 2027-01 --worlds 3 --cost turns=... --cost memory_search=... ...`
+reserves, for the `study` pool in that UTC month, the reported runs' allocations and the two
+repeat allocations (`--repeats`, default 2): (worlds + repeats) × ⌈1.25 × cost⌉ per bucket
+(`QuotaLedger.reserve_pool`). A new reservation for the same month replaces the old one in every
+bucket (a bucket that costs nothing is released). Only
+runs of reported worlds use the `study` pool, and no reported world can run before the freeze.
+
+## The dry run
+
+`--live-dry-run` takes every step above through the same code, against one FakeMeko that meters
+into a ledger, write index and live-run log of its own under `<out>/live-dry-run/`, with no rate
+limit to keep under. It spends no Meko quota and needs no Meko key or portal reading (its
+reconciliation logs the ledger's own count). With `--agents model` it still calls the model
+through the CLI, one call at a time, on the subscription's usage; `--agents rules` (the default)
+makes it fully offline. Its repeat rules hold within that folder: a second dry run of a world
+in the same folder needs `--live-rerun`, or a new `--out`.
