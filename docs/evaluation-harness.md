@@ -40,11 +40,11 @@ agent, never a decision, score, label or campaign. Code is in [`rta/eval/`](../r
 
 **D and D-naive run for H6 only.** Each replays every evaluation world once, and the harness reads
 from the replay only its count of decisions citing an injected claim (`rta.detect.poisoning`, the
-same count as `rta poisoning`). They fit no τ: the protocol leaves their cutoff open (tuning-freeze
-gap G9, decision 4), and no citation depends on a cutoff, so their replays use the pipeline's
-default one and run no tuning world. They have no row in the arms table, and the actions on the
-events the claims target (the protocol's description next to H6) are not reported until their
-cutoff is decided. The count reads no label and covers every decision of the world, as the
+same count as `rta poisoning`). The harness fits no τ for them: their own τ (decision 4 of the protocol) is fitted by
+`rta run --fit --poisoning governed|naive` from their tuning runs, and no citation depends on a
+cutoff, so their replays here use the pipeline's default one and run no tuning world. They have no
+row in the arms table, and the actions on the events the claims target (the protocol's description
+next to H6) are not reported here yet. The count reads no label and covers every decision of the world, as the
 protocol defines it; it is not a campaign outcome, so the wave-3 rule below does not apply to it.
 
 **Rules shape (the default).** Model agents run through the developer's Claude Code subscription

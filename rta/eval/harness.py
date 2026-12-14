@@ -14,8 +14,8 @@
    load, step-ups per 100 benign sessions and ring accounts flagged after the first confirmation;
    cost and latency per 1,000 events from the run records (``rta.eval.runs``).
 5. **H6.** The poisoning arms D and D-naive replay every evaluation world once, for their counts
-   of decisions citing an injected claim only. They fit no τ (the protocol leaves their cutoff
-   open, tuning-freeze gap G9) and no count of theirs depends on one.
+   of decisions citing an injected claim only. The harness fits no τ for them: their own τ comes
+   from `rta run --fit --poisoning` (protocol, decision 4), and no count of theirs depends on one.
 
 Before the tuning freeze only the development worlds (100-119) can be evaluated, so nothing here
 is a result. **Wave 3 is withheld** until then: the protocol holds the wave-3 playbooks out of the

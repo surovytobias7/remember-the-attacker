@@ -657,7 +657,7 @@ def test_pauses_and_model_cost_come_from_the_model_records(tmp_path):
     from tests.test_model_mode import FakeCli, client
 
     cli = FakeCli([CliReply("usage_limit", resets_at=1_800_003_600.0)])
-    made, _ = client(cli)
+    made, _ = client(cli, strict=True)
     report = asyncio.run(run_eval(arms=("B0", "A"), seeds=(100,), agents=None, runner=made))
     [paused] = [row for row in report["runs"]["pauses"] if row["pauses"]]
     assert (paused["arms"], paused["seed"], paused["role"]) == (["A"], 0, "tuning")

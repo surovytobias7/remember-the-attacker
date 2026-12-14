@@ -245,6 +245,6 @@ case in the bullets below was measured before the change and was not measured ag
   model in any case: it opens no case update.
 - The evaluation harness (`rta eval`) runs arms D and D-naive for H6 only: it calls
   `replay_world(..., poisoning=...)` on every evaluation world and takes d_s from
-  `stats.poisoning.decisions_citing_injected_claims`. It fits no τ for them and does not report
-  the actions on targeted events yet (tuning-freeze gap G9;
-  [`docs/evaluation-harness.md`](evaluation-harness.md)).
+  `stats.poisoning.decisions_citing_injected_claims`. It fits no τ for them (their own τ comes from
+  `rta run --fit --poisoning`, decision 4) and does not report the actions on targeted events yet
+  ([`docs/evaluation-harness.md`](evaluation-harness.md)).
