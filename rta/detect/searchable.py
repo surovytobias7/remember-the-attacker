@@ -575,7 +575,8 @@ class ClockWentBack(MeasurementStopped):
 
 
 # How far a clock reading may fall behind the latest one seen before the measurement stops. A
-# smaller step back changes a time by less than this, and every time is at least 5 seconds.
+# smaller step back is kept: it makes a time at most this much shorter (a poll planned 5 seconds
+# after the write may be measured at 4.9 seconds), and the waits double the longest time anyway.
 CLOCK_TOLERANCE = 0.1
 
 
@@ -613,13 +614,15 @@ class _CutoffThrottle:
     would fall in the named month (retries and listing pages included, since each goes through
     here). Not sent, so not reserved, not counted and not in doubt."""
 
-    def __init__(self, inner: Any, clock: Clock, named_month: str) -> None:
-        self.inner, self.clock, self.named_month = inner, clock, named_month
+    def __init__(self, inner: Any, clock: Clock, named_month: str, moments: list[datetime]) -> None:
+        self.inner, self.clock, self.named_month, self.moments = inner, clock, named_month, moments
 
     async def acquire(self) -> None:
         if self.inner is not None:
             await self.inner.acquire()
-        if not polls_allowed(self.clock(), self.named_month):
+        now = self.clock()
+        self.moments.append(now)  # in the measurement's clock history (see _Watch)
+        if not polls_allowed(now, self.named_month):
             raise PollCutoff("no time-to-searchable poll is sent in the named month")
 
 
@@ -631,9 +634,16 @@ class _CutoffCheck:
     falls in the named month. Not sent, so not in doubt."""
 
     def __init__(
-        self, tool: str, inner: Reservation | None, clock: Clock, named_month: str, send: _Send
+        self,
+        tool: str,
+        inner: Reservation | None,
+        clock: Clock,
+        named_month: str,
+        send: _Send,
+        moments: list[datetime],
     ) -> None:
         self.tool, self.inner, self.clock, self.named_month, self.send = tool, inner, clock, named_month, send
+        self.moments = moments
 
     def confirm(self) -> None:
         expired: ReservationExpired | None = None
@@ -645,6 +655,7 @@ class _CutoffCheck:
         # Read after the reservation's own check, so it is the last reading before the send; and a
         # reservation that expired because the named month came is reported as the cutoff.
         now = self.clock()
+        self.moments.append(now)  # in the measurement's clock history (see _Watch)
         if not polls_allowed(now, self.named_month):
             raise PollCutoff("no time-to-searchable poll is sent in the named month")
         if expired is not None:
@@ -664,15 +675,16 @@ class _Send:
 class _CutoffConnection:
     """A connection whose every call carries a :class:`_CutoffCheck`."""
 
-    def __init__(self, inner: Any, clock: Clock, named_month: str, sends: list[_Send]) -> None:
-        self.inner, self.clock, self.named_month, self.sends = inner, clock, named_month, sends
+    def __init__(self, transport: _CutoffTransport, inner: Any) -> None:
+        self.transport, self.inner = transport, inner
 
     async def call(
         self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
     ) -> Any:
+        t = self.transport
         send = _Send(tool)
-        self.sends.append(send)
-        check = _CutoffCheck(tool, reservation, self.clock, self.named_month, send)
+        t.sends.append(send)
+        check = _CutoffCheck(tool, reservation, t.clock, t.named_month, send, t.moments)
         return await self.inner.call(tool, args, reservation=check)
 
 
@@ -680,10 +692,11 @@ class _CutoffTransport:
     """The measurement gateway's transport, wrapped so that every call it sends, through a session
     (``connect``) or not, carries a :class:`_CutoffCheck`. Anything else is the inner transport's
     (its quota flag, cassette, uploads). ``sends`` lists every call handed to the transport, in
-    order, with the time it left."""
+    order, with the time it left; ``moments``, every clock reading of the guard (the throttle's and
+    the last check's), in order."""
 
-    def __init__(self, inner: Any, clock: Clock, named_month: str) -> None:
-        self.inner, self.clock, self.named_month = inner, clock, named_month
+    def __init__(self, inner: Any, clock: Clock, named_month: str, moments: list[datetime]) -> None:
+        self.inner, self.clock, self.named_month, self.moments = inner, clock, named_month, moments
         self.sends: list[_Send] = []
 
     def __getattr__(self, name: str) -> Any:
@@ -692,7 +705,7 @@ class _CutoffTransport:
     async def connect(self) -> _CutoffConnection:
         connect = getattr(self.inner, "connect", None)
         connection = self.inner if connect is None else await connect()
-        return _CutoffConnection(connection, self.clock, self.named_month, self.sends)
+        return _CutoffConnection(self, connection)
 
     async def call(
         self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
@@ -712,11 +725,12 @@ def guard_polls(gateway: MemoryGateway, clock: Clock, named_month: str = NAMED_M
         return
     if not gateway.transport.spends_quota or gateway.ledger is None:
         raise ValueError("the measurement polls through a gateway that meters its calls")
-    gateway.throttle = _CutoffThrottle(gateway.throttle, clock, named_month)
+    moments: list[datetime] = []  # the guard's clock readings, shared by the throttle and the check
+    gateway.throttle = _CutoffThrottle(gateway.throttle, clock, named_month, moments)
     # The last check, at the send: every call the gateway sends carries a _CutoffCheck, which the
     # transport confirms immediately before the call leaves, metered or not (an unmetered tool has
     # no reservation for the transport to confirm otherwise).
-    gateway.transport = _CutoffTransport(gateway.transport, clock, named_month)
+    gateway.transport = _CutoffTransport(gateway.transport, clock, named_month, moments)
     # The hard stop: the ledger refuses to reserve an attempt that would count in the named month,
     # with the same clock reading that decides its months (scope "named-month"), however long the
     # step between the throttle and the reservation took. A copy of the gateway's ledger, so no
@@ -768,6 +782,8 @@ class _Poller:
         degradations = len(self.gateway.degradations)
         self._sends = self.gateway.transport.sends  # a _CutoffTransport (see guard_polls)
         self._first = len(self._sends)
+        self._moments = self.gateway.transport.moments
+        self._first_moment = len(self._moments)
         try:
             result = await call()
         except MeasurementStopped:
@@ -811,9 +827,10 @@ class _Poller:
             at = next(times) if a.sent_at else None
             self.log.poll(self.run, self.kind, self.key, a.tool, a.attempt, at, a.outcome, a.metered)
             out.append((a, at))
-        for _, at in out:  # every line logged first, then the send times checked in order
-            if at is not None:
-                self.watch.see(at)
+        # Every line logged first; then every clock reading the guard took for this poll (after each
+        # throttle wait, and at each send), in order, joins the measurement's clock history.
+        for moment in self._moments[self._first_moment :]:
+            self.watch.see(moment)
         return out
 
 

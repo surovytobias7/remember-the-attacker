@@ -1086,3 +1086,28 @@ def test_a_blank_line_fails_closed(tmp_path):
     log.path.write_bytes(data[0] + b"   \n")  # the late memory's record wiped
     with pytest.raises(SearchableLogUnreadable):
         log.assumption_failed(final=True)
+
+
+def test_a_clock_that_goes_back_between_the_throttle_and_the_send_stops_the_measurement(
+    tmp_path, monkeypatch
+):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-1", TEXT))
+
+    class _Slow:
+        async def acquire(self) -> None:
+            clock.at += timedelta(seconds=30)  # the throttle waits until 35 s
+
+    gw.throttle = _Slow()
+    original = FakeMeko.call
+
+    async def back(self, name, args, *, reservation=None):
+        if name == "memory_search":
+            clock.at -= timedelta(seconds=20)  # back to 15 s before the last check
+        return await original(self, name, args, reservation=reservation)
+
+    monkeypatch.setattr(FakeMeko, "call", back)
+    item = measure_write(gw, log, clock)
+    assert item.status == "stopped"  # not found at 15 s
+    assert log.longest() is None

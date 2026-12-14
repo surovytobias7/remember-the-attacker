@@ -48,10 +48,12 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
   cutoff (below), the measurement stops without a result (`stopped`), whatever the cause: an
   answer that comes back after 23:50 is not used, even for a poll sent before it.
 - **A clock that goes back** stops the measurement without a result too (`stopped`). Every clock
-  reading, actual send time and end of a wait in one measurement is checked against the latest
-  moment it has seen, from the write or the end of the turn on. One more than
-  `CLOCK_TOLERANCE` (0.1 seconds) earlier means the times cannot be trusted. A smaller step back
-  changes a time by less than that, and every time is at least 5 seconds.
+  reading in one measurement is checked against the latest moment it has seen, from the write or
+  the end of the turn on: the measurement's own readings, the end of each wait, and the cutoff
+  guard's readings after each throttle wait and at each send (the actual send times). One more
+  than `CLOCK_TOLERANCE` (0.1 seconds) earlier means the times cannot be trusted. A smaller step
+  back is kept: it makes a time at most 0.1 seconds shorter (a poll planned 5 seconds after the
+  write may be measured at 4.9 seconds).
 - **A refused poll** is not a "not found". Before the cutoff, Meko or the ledger refusing it (a
   Meko error, a rate limit whose retry was refused too, retries that ran out) or the gateway
   degrading, for this poll or earlier, raises `PollRefused`, and the tuning run is an
