@@ -53,8 +53,8 @@ off's first flag, or the harm when memory off never flags it); genuine customers
 wave 3 per arm; and the patterns memory on learned from the analyst. The first three are the
 evaluator's view and say so. Above them, an open expander **What am I looking at?** gives a
 first-time viewer five lines: a development world (not a result), the two arms and the actions,
-what memory adds, the two views kept apart, and where to start. 🧠 marks, everywhere in the app,
-memory on recognising a confirmed pattern. The texts come from [`rta/ui/guide.py`](../rta/ui/guide.py). Then six tabs:
+what memory adds, the two views kept apart, and where to start. 🧠 marks memory on recognising
+a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts come from [`rta/ui/guide.py`](../rta/ui/guide.py). Then six tabs:
 
 1. **From wave 1 to wave 2.** Four beats (the confirmed wave-1 campaign, the analyst's
    confirmation, the wave-2 campaign memory on recognised, the earlier flag). The beats say what
@@ -65,14 +65,16 @@ memory on recognising a confirmed pattern. The texts come from [`rta/ui/guide.py
    recognised as which confirmed pattern, learned from which analyst feed item, by what (the
    matched identifier or the behaviour), and what it did; a caption under it, marked as the
    evaluator's view, names the confirmed wave-1 campaign the pattern came from and how the crews
-   and the ring relate (on world 100: another crew of the same ring, sharing its infrastructure).
+   and the ring relate; only for an exact indicator match across two crews of one ring does it add
+   that the identifier is infrastructure the ring's crews share (world 100's case).
    Then a
    timeline of the campaign's events with each arm's score (line) and action (marker shape:
    ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the step-up level, the harm (marked as the
    evaluator's) and the update where memory on first counted the confirmed pattern. A table lists
    each event as both arms saw it with both arms' decisions. **Why?** explains either arm's decision on any event of the campaign from its
-   trace (an update that counted a confirmed pattern opens with a green 🧠 **Memory recognised a
-   confirmed attack pattern** line naming the pattern, its feed item and how it matched): score
+   trace (an event whose case counts a confirmed pattern, at that update or kept from an earlier
+   one, opens with a green 🧠 **Memory recognised a confirmed attack pattern** line naming the
+   pattern, its feed item and how it matched): score
    and action, the guard's verdict, confirmed-pattern matches, the four channel
    agents' observations, the memories used with their verification verdicts and writers, the
    memories written, the evidence ids and the best-matching fraud-playbook section with its text
@@ -139,8 +141,9 @@ memory on recognising a confirmed pattern. The texts come from [`rta/ui/guide.py
      received in the replays.
    - **A case's Meko context.** Pick an arm and a case (it opens on the showcase campaign's case);
      each case is labelled with its account, its most severe action and, after 🧠, the confirmed
-     patterns memory recognised in it, and each update's fold title counts its memory reads, the
-     hits code accepted and the memories written.
+     patterns memory recognised in it, a legend above the picker says what a case update does in
+     the chosen arm (with memory off: no Meko call at all), and each update's fold title counts its
+     memory reads, the hits code accepted and the memories written.
      A table lists the case's decision trace: each update with its score, action, conversation
      turn id and case-file artifact (none with memory off, and the tab says why); each update
      also names its case file's sha256. Each update then shows its

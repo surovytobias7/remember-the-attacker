@@ -9,6 +9,7 @@ without it.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import re
 import subprocess
 import sys
@@ -51,7 +52,9 @@ def test_the_intro_says_development_world_and_not_a_result(demo: D.Demo) -> None
     assert "FakeMeko" in text
     assert G.RECOGNISED in text
     assert not EVALUATOR_ONLY.search(text)
-    assert "wave 3" not in text.lower() or "held out" in text.lower()
+    # Agents are called on case updates only, and the intro must not say they score every event.
+    assert "score each event" not in text
+    assert "no agent call" in text
 
 
 def test_recognition_text_is_the_arms_view_only(demo: D.Demo) -> None:
@@ -89,6 +92,36 @@ def test_the_showcase_highlight_keeps_the_ring_in_the_evaluators_view(demo: D.De
         assert expected in link
     for text in (highlight, link):
         assert not any(f in text.lower() for f in FORBIDDEN)
+
+
+def test_the_ring_sentence_needs_an_indicator_match_across_two_crews(demo: D.Demo) -> None:
+    show = D.pick_showcase(demo)
+    assert show is not None
+    assert show.source is not None
+    shared = "infrastructure that the ring's crews share"
+    assert shared in (G.showcase_link(show) or "")  # world 100: indicator, crews static and harbor
+    same_crew = dataclasses.replace(show, campaign=dataclasses.replace(show.campaign, crew=show.source.crew))
+    behaviour = dataclasses.replace(show, how="behaviour", matched=())
+    other_ring = dataclasses.replace(show, campaign=dataclasses.replace(show.campaign, ring_id=None))
+    for variant in (same_crew, behaviour, other_ring):
+        link = G.showcase_link(variant)
+        assert link is not None
+        assert shared not in link
+        assert not any(f in link.lower() for f in FORBIDDEN)
+    assert "the crew of W1-04" in (G.showcase_link(same_crew) or "")
+    assert G.showcase_link(dataclasses.replace(show, source=None)) is None
+    text = G.showcase_highlight(demo, behaviour)
+    assert "ordered steps" in text
+    assert "fp-d6c71945d150" not in text
+    assert not EVALUATOR_ONLY.search(text)
+
+
+def test_the_case_legend_follows_the_arm() -> None:
+    off, on = G.case_section_note(D.OFF), G.case_section_note(D.ON)
+    assert "no Meko call" in off
+    assert "conversation turn" in on
+    assert "reads memory" in on
+    assert "reads memory (" not in off
 
 
 def test_the_queue_marks_exactly_the_cases_that_counted_a_pattern(demo: D.Demo) -> None:

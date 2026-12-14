@@ -26,13 +26,16 @@ def intro(demo: D.Demo) -> list[str]:
         f"{len(demo.world.accounts)} customers, waves 1 and 2 of three attack waves. A development "
         "world, not a result: the reported worlds do not exist before the tuning freeze.",
         f"**The same detector runs twice on the same events**: {D.ARM_NAMES[D.OFF].lower()} "
-        f"({D.ARM_SHAPES[D.OFF]}) and {D.ARM_NAMES[D.ON].lower()} ({D.ARM_SHAPES[D.ON]}). Four "
-        "channel agents (login, device, transaction, support) score each event, and the score sets "
-        "an action: ○ allow, ◆ step-up, ■ hold or ✕ block. Rules agents on FakeMeko: no API key, "
-        "no Meko quota.",
+        f"({D.ARM_SHAPES[D.OFF]}) and {D.ARM_NAMES[D.ON].lower()} ({D.ARM_SHAPES[D.ON]}). Every "
+        "event gets a risk score and an action: ○ allow, ◆ step-up, ■ hold or ✕ block. When an "
+        "event brings new signals to an open case, four channel agents (login, device, transaction, "
+        "support) are called and the decider scores the case; other events in a case keep its score, "
+        "and events outside a case get a low score with no agent call. Rules agents on FakeMeko: no "
+        "API key, no Meko quota.",
         "**What memory adds**: in wave 1 the analyst confirms some attacks. Memory on keeps each one "
         "as a confirmed pattern, and in wave 2 it can recognise a case that reuses a confirmed "
-        f"identifier or follows the confirmed steps. {RECOGNISED} marks every such recognition.",
+        f"identifier or follows the confirmed steps. {RECOGNISED} marks a recognition in the "
+        "highlights, the *Why?* panels, the analyst queue and the Meko context.",
         "**Two views, kept apart**: everything marked *evaluator's view* (campaigns, crews, rings, "
         "victims, outcomes) comes from the labels, read after the run. The agents never saw it.",
         "**Where to start**: the first tab tells one campaign's story; *Why?* explains any decision; "
@@ -97,13 +100,15 @@ def showcase_highlight(demo: D.Demo, show: D.Showcase) -> str:
 
 def showcase_link(show: D.Showcase) -> str | None:
     """Evaluator's view of the same recognition: which confirmed campaign the pattern came from and
-    how the two campaigns' crews and ring relate. A shared ring is not the same attacker."""
+    how the two campaigns' crews and ring relate. A shared ring is not the same attacker. Only an
+    indicator match across two crews of one ring is said to be infrastructure the crews share."""
     if show.source is None:
         return None
     src, c = show.source, show.campaign
+    shared_ring = c.ring_id is not None and c.ring_id == src.ring_id and c.crew != src.crew
     ring = (
-        " Memory recognised infrastructure that the ring's crews share."
-        if c.ring_id is not None and c.ring_id == src.ring_id
+        " The matched identifier is infrastructure that the ring's crews share."
+        if shared_ring and show.how == "indicator"
         else ""
     )
     return (
@@ -162,3 +167,21 @@ def update_counts(reads: int, accepted: int, written: int) -> str:
 
 def queue_index(run: D.Run) -> Mapping[str, D.QueueItem]:
     return {item.case_id: item for item in D.analyst_queue(run)}
+
+
+def case_section_note(arm: str) -> str:
+    """The Meko context's legend above the case picker, true to what the chosen arm does."""
+    labels = (
+        "Pick a case: its label gives the account, its most severe action and, after "
+        f"{RECOGNISED}, the confirmed patterns memory recognised in it."
+    )
+    if arm == D.OFF:
+        return (
+            "Memory off makes no Meko call: its case updates read no memory, write none and log no "
+            "conversation turn. " + labels
+        )
+    return (
+        "Each case update is logged as one conversation turn. An update with signals in its window "
+        "also reads memory (searches in Meko, then verification by code), and an update whose event "
+        "raised signals writes them as memories. " + labels
+    )

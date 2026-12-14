@@ -187,11 +187,7 @@ def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | No
     index = cases.index(default) if default in cases else 0
     queue = G.queue_index(demo.runs[arm])
     recognised = G.recognised_cases(demo.runs[arm])
-    st.caption(
-        "Each case update reads memory (searches in Meko, then verification by code), may write "
-        "memories, and is logged as one conversation turn. Pick a case: its label gives the account, "
-        f"its most severe action and, after {G.RECOGNISED}, the confirmed patterns memory recognised in it."
-    )
+    st.caption(G.case_section_note(arm))
     case_id = st.selectbox(
         "Case (account · most severe action · recognised patterns)",
         cases,
