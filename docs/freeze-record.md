@@ -63,9 +63,13 @@ worlds for the digest check only once.
 
 ## Validation
 
-A record is valid only when all of these hold. The three groups are checked in this order. Every
-shape error found is listed together. After the shape passes, the first rule or code check that
-fails is reported, and nothing after it is checked.
+A record is valid only when all of these hold. Errors are reported in two steps:
+
+- Every error in a single field or section is listed together. That covers the shape, and the
+  rules that need only one field or section: N_live's choices, M of at least 10, the settle time,
+  the τ grid, the reserve, the three Meko waits and each world list's own order.
+- When none is found, the rules that compare fields run, then the code checks. The first of them
+  that fails is reported, and nothing after it is checked.
 
 1. **Shape.** The file is UTF-8 JSON with no repeated key. pydantic validates it in strict mode
    with `extra="forbid"`. A missing field, an unknown field at any depth, or a wrong type is
@@ -81,8 +85,8 @@ fails is reported, and nothing after it is checked.
    - each bucket's available budget is the cap, minus the calls used at the freeze, minus the
      reserve of 500, minus two allocations. N_live allocations fit in it (steps 2-4);
    - N_live is 0 (none fits), 8, 10, 15 or 20. It is only reported and chooses no backend;
-   - the named month is December 2026 or January 2027 (step 3; the owner chose January 2027). The
-     end date is a UTC time within that month (step 4);
+   - the named month is January 2027 (step 3, the owner's decision of 13 Dec 2026). The end date
+     is a UTC time within that month (step 4);
    - a settle-time assumption that held needs the longest time-to-searchable and the last tuning
      wait. The settle time is then at least twice the first and at least the second (L3, L11);
    - every confirmatory list (primary, H2, H3, H4, H5 and H6) is FakeMeko over all of seeds 2-21,

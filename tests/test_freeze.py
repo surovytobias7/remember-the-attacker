@@ -321,6 +321,10 @@ INVALID = {
     "model usage repeated": mutate(lambda r: r["model_usage"].append(dict(r["model_usage"][0]))),
     "model usage of B0": mutate(lambda r: r["model_usage"][0].update(arm="B0")),
     "no last tuning wait": mutate(lambda r: r["settle"].update(last_tuning_wait_seconds=None)),
+    "named month December": mutate(
+        lambda r: r.update(named_month="2026-12", end_date="2026-12-01T00:00:00Z")
+    ),
+    "cost too large for a float": mutate(lambda r: r["costs"]["turns"].update(world_0=10**400)),
     "named month too early": mutate(
         lambda r: r.update(named_month="2020-01", end_date="2020-01-10T23:59:00Z")
     ),

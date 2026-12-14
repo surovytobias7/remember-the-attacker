@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from fractions import Fraction
@@ -61,11 +60,9 @@ BUCKETS: tuple[str, ...] = tuple(sorted(set(TOOL_BUCKETS.values())))
 REPORTED = tuple(range(2, 22))  # rta.world.generator.REPORTED_SEEDS, without importing the generator
 DEVELOPMENT_RESERVE = 500  # step 3
 REPEAT_ALLOCATIONS = 2  # step 3
-# The named month (step 3): January 2027 by the owner's decision of 13 Dec 2026. The protocol
-# allowed December 2026 too (with no poll in it), and nothing after January, because the Standard
-# plan's access ends on 1 Feb 2027.
-FIRST_NAMED_MONTH = "2026-12"
-LAST_NAMED_MONTH = "2027-01"
+# The named month (step 3): January 2027, by the owner's decision of 13 Dec 2026 ("The named month
+# is January 2027, with the polls made in December 2026").
+NAMED_MONTH = "2027-01"
 N_LIVE_CHOICES = frozenset({0, 8, 10, 15, 20})  # step 4; 0: none fits
 TUNING_FP_BUDGET = Fraction(5, 100)  # "Operating point": at most 5% of the pooled benign cohort
 MODEL_ARMS = ("A", "B", "C", "D", "D-naive")  # the arms whose agents are the model
@@ -284,7 +281,9 @@ class FreezeRecord(_Strict):
             raise ValueError("the record names the parts left out of the hash")
         for bucket in BUCKETS:
             cost, allocation, budget = self.costs[bucket].cost, self.allocation[bucket], self.budget[bucket]
-            if allocation != math.ceil(cost * 5 / 4):
+            if (
+                allocation != (cost * 5 + 3) // 4
+            ):  # 1.25 times the cost, rounded up, in integers (no float overflow)
                 raise ValueError(f"the allocation of {bucket} is not 1.25 times its cost {cost}, rounded up")
             held = DEVELOPMENT_RESERVE + REPEAT_ALLOCATIONS * allocation
             expected = budget.cap - budget.used_at_freeze - held
@@ -329,8 +328,8 @@ def _check_taus(record: FreezeRecord) -> None:
 
 
 def _check_month(record: FreezeRecord) -> None:
-    if not FIRST_NAMED_MONTH <= record.named_month <= LAST_NAMED_MONTH:
-        raise ValueError(f"the named month is {FIRST_NAMED_MONTH} or {LAST_NAMED_MONTH}")
+    if record.named_month != NAMED_MONTH:
+        raise ValueError(f"the named month is {NAMED_MONTH}")
     if record.end_date.tzinfo is None or record.end_date.utcoffset() != UTC.utcoffset(None):
         raise ValueError("the end date is a UTC time (with a Z or +00:00 offset)")
     if record.end_date.strftime("%Y-%m") != record.named_month:
