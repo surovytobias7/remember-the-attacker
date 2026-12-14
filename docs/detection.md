@@ -140,7 +140,9 @@ check's scoring); nothing in the pipeline reads `labels.jsonl` or the rest of `c
 It scores waves 1 and 2 only: before the tuning freeze wave 3 is held out of the design, so
 `score.py` first drops wave 3's campaigns and attack events (`shown_world`) and no wave-3 outcome
 is computed or written. The replay itself runs on the whole event stream, and `decisions.jsonl`
-has a line for every event.
+has a line for every event. With the opt-in playbook explanation (`playbooks=True`, used only by
+the demo), each `trace.jsonl` line also names the best-matching fraud-playbook section; it
+changes no decision ([`docs/playbooks.md`](playbooks.md)).
 
 ## Behaviour-level recall
 
