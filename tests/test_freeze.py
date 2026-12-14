@@ -222,6 +222,30 @@ def test_valid_record_loads_and_gives_tau(record_path):
     assert record.reported_seeds == frozenset(REPORTED_SEEDS)
 
 
+def test_the_last_tuning_wait_keeps_its_fraction(tmp_path):
+    """``rta searchable`` shows the last wait as the tuning log holds it, twice a measured time: the
+    record takes it as it is (tests/test_live_day_rehearsal.py copies it in)."""
+    record = fake_record()
+    record["settle"].update(longest_time_to_searchable_seconds=5.005492, last_tuning_wait_seconds=10.010984)
+    write(tmp_path / "record.json", record)
+    loaded = load_record(tmp_path / "record.json")
+    assert loaded is not None
+    assert loaded.settle.last_tuning_wait_seconds == 10.010984
+
+
+def test_a_record_with_no_poll_is_valid_when_the_assumption_failed(tmp_path):
+    """S = 0 (the poll budget left no room, docs/time-to-searchable.md): nothing was measured, the
+    settle-time assumption failed, and the freeze record can still be written."""
+    record = fake_record()
+    record["poll"].update(S=0, worst_case_per_bucket={}, writes_measured=0, turns_measured=0)
+    record["settle"] = {"seconds": 600, "assumption_held": False, "longest_time_to_searchable_seconds": None,
+                        "last_tuning_wait_seconds": 600.0}  # fmt: skip
+    write(tmp_path / "record.json", record)
+    loaded = load_record(tmp_path / "record.json")
+    assert loaded is not None
+    assert loaded.poll.S == 0
+
+
 def test_no_world_fits_with_a_negative_balance(record_path):
     """N_live = 0 and no replication are valid even when a bucket's balance is negative."""
     record = fake_record()
@@ -433,7 +457,20 @@ INVALID = {
     "missing contrast": mutate(lambda r: r["confirmatory"].pop("H6")),
     "settle below twice the longest": mutate(lambda r: r["settle"].update(seconds=479)),
     "settle below the last wait": mutate(lambda r: r["settle"].update(last_tuning_wait_seconds=601)),
+    "settle below a fractional last wait": mutate(
+        lambda r: r["settle"].update(last_tuning_wait_seconds=600.5)
+    ),
+    "last wait negative": mutate(lambda r: r["settle"].update(last_tuning_wait_seconds=-1.0)),
+    "last wait infinite": mutate(lambda r: r["settle"].update(last_tuning_wait_seconds=math.inf)),
+    "last wait as text": mutate(lambda r: r["settle"].update(last_tuning_wait_seconds="600")),
     "M below 10": mutate(lambda r: r["poll"].update(M=9)),
+    "S negative": mutate(lambda r: r["poll"].update(S=-1)),
+    "S 0 with measured writes": mutate(
+        lambda r: (r["poll"].update(S=0, turns_measured=0), r["settle"].update(assumption_held=False))
+    ),
+    "S 0 with the assumption held": mutate(
+        lambda r: r["poll"].update(S=0, writes_measured=0, turns_measured=0)
+    ),
     "named month too late": mutate(
         lambda r: r.update(named_month="2027-02", end_date="2027-02-10T23:59:00Z")
     ),
