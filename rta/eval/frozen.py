@@ -25,21 +25,23 @@ only after an infrastructure failure, and the repeat replaces the failed run):
   arm and world, seed, agents, memory, poisoning, generator version, cutoff), or the evaluation is
   refused;
 - the first run is **failed** when its outputs are incomplete (a crash: a missing or unreadable
-  ``summary.json`` or ``decisions.jsonl``), its model record shows a rules-only fallback, or it
-  ran under another model pin (another model, CLI version or configuration hash: an
-  infrastructure failure, not a wrong file). Then its repeat is used, and it must pass every
-  check below; if it does not, or there is none, the evaluation is refused (a second repeat is
-  never allowed);
+  ``summary.json`` or ``decisions.jsonl``), ``rta reported`` recorded a failure for it
+  (``failure.json``, whose reason the report gives), its summary lists memory writes in doubt
+  (``in_doubt``), its model record shows a rules-only fallback, or it ran under another model pin
+  (another model, CLI version or configuration hash: an infrastructure failure, not a wrong file).
+  Then its repeat is used, and it must pass every check below; if it does not, or there is none,
+  the evaluation is refused (a second repeat is never allowed);
 - otherwise the first run is used, and a repeat next to it is refused, because a run is repeated
   only after a failure, and choosing between two good runs would choose by result.
 
 **Checks** on the run that is used; any failure refuses the whole evaluation and names the run: its
 run id is a new one of this arm and world (and a repeat's is not the failed run's, and names it as
 ``repeat_of``), its seed, agents, memory and poisoning are the arm's; its summary lists its
-degradations (B12); its cutoff is the arm's frozen τ; its
-generator version is the code's (which the record's equals); its ``decisions.jsonl`` has the SHA-256
-its summary records, so the decisions are the run's own; a model run ran under the pinned model, CLI
-version, effort, configuration hashes and prompt and schema hashes, strict (``no_fallback``), with a
+degradations (B12) and no write in doubt (an empty ``in_doubt``), and it has no ``failure.json``;
+its cutoff is the arm's frozen τ; its generator version is the code's (which the record's equals);
+its ``decisions.jsonl`` has the SHA-256 its summary records, so the decisions are the run's own; a
+model run ran under the pinned model, CLI version, effort, configuration hashes and prompt and
+schema hashes, strict (``no_fallback``), with a
 per-run answer cache (``run`` or ``off``), and its record counts its fallbacks (0), its answers from
 the cache (0: a run starts with no cached model answers), its CLI calls, call seconds, tokens and
 pauses; a rules run has no model record; its statistics count its memory writes, recalls and logged
@@ -63,7 +65,7 @@ from pathlib import Path
 from typing import Any
 
 from rta import freeze
-from rta.detect.reported import FAILURE, STARTED, is_run_id_of
+from rta.detect.reported import FAILURE, STARTED, is_run_id_of, summary_failure
 from rta.detect.run import run_id_for
 from rta.detect.score import shown_waves
 from rta.eval import runs as records
@@ -244,6 +246,8 @@ def _problems(run: _Loaded, arm: Arm, seed: int, tau: int, world: WorldData) -> 
         out.append(f"its run statistics have no count of {', '.join(missing)}")
     if not isinstance(s.get("degradations"), list):
         out.append("its summary has no list of degradations")
+    if s.get("in_doubt") != []:
+        out.append("its summary has no empty list of writes in doubt (in_doubt)")
     if s.get("decisions_sha256") != run.decisions_sha256:
         out.append("its decisions.jsonl is not the one its summary records (decisions_sha256)")
     out += _model_problems(_model(run), arm)
@@ -409,11 +413,12 @@ def choose_run(
         elif pinned:
             failure = f"another model pin ({'; '.join(pinned)})"
         else:
-            failure = None
+            failure = _recorded_failure(first_dir, first)
     except _Incomplete as exc:
         first, failure = exc.partial, str(exc)
         if first is not None:  # its summary was read: it must be this arm's run of this world
             check_identity(first)
+        failure = _recorded_failure(first_dir, first) or failure  # rta reported's own reason
     if failure is None and first is not None:
         problems = _problems(first, arm, seed, tau, world)  # its pin was checked above
         if problems:
@@ -439,6 +444,11 @@ def choose_run(
             f"arm {arm.name}, world {seed}: the repeat {repeat_name} shows a rules-only fallback"
             " (at most one repeat per arm, backend and world)"
         )
+    if (repeat_failure := _recorded_failure(repeat_dir, repeat)) is not None:
+        raise FrozenEvalError(
+            f"arm {arm.name}, world {seed}: the repeat {repeat_name} failed too ({repeat_failure});"
+            " at most one repeat per arm, backend and world"
+        )
     failed_id = _failed_run_id(first_dir, first)
     problems = _pin_problems(repeat, pin) + _problems(repeat, arm, seed, tau, world)
     if failed_id is not None and repeat.summary.get("run_id") == failed_id:
@@ -451,6 +461,21 @@ def choose_run(
             f"arm {arm.name}, world {seed}: run {repeat_name} does not match: {'; '.join(problems)}"
         )
     return repeat, {"run_id": failed_id or run_id, "failure": failure, "loaded": first}
+
+
+def _recorded_failure(directory: Path, loaded: _Loaded | None) -> str | None:
+    """A failure that ``rta reported`` recorded (``failure.json``) or that the run's summary shows
+    (a rules-only fallback or memory writes in doubt, ``in_doubt``), or None."""
+    try:
+        value = json.loads((directory / FAILURE).read_text("utf-8"))
+    except FileNotFoundError:
+        value = None
+    except (OSError, ValueError):
+        return "its failure.json cannot be read"
+    if value is not None:
+        reason = value.get("failure") if isinstance(value, dict) else None
+        return str(reason) if reason else "its failure.json gives no reason"
+    return summary_failure(loaded.summary) if loaded is not None else None
 
 
 def _failed_run_id(directory: Path, loaded: _Loaded | None) -> str | None:

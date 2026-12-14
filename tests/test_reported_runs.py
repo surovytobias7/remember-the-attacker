@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from rta.detect.reported import ReportedRunRefused, is_run_id_of, new_run_id, ru
 from rta.detect.run import run_world
 from rta.eval.frozen import run_frozen_eval
 from rta.eval.report import render
+from rta.memory import InDoubt
 from rta.seeds import TUNING_SEEDS
 from tests.test_freeze import fake_record
 
@@ -145,8 +147,24 @@ def test_burned_seed_is_refused_even_if_a_list_named_it(nothing_built, frozen_re
 class Client:
     """A model client's settings, as ``ModelClient`` has them (not callable, so not a bare runner)."""
 
-    def __init__(self, strict: bool = True, cache_mode: str = "run") -> None:
-        self.strict, self.cache_mode = strict, cache_mode
+    def __init__(self, strict: bool = True, cache_mode: str = "run", cli: Any = None) -> None:
+        self.strict, self.cache_mode, self.cli = strict, cache_mode, cli
+        self.scopes: list[str] = []
+
+    def begin_run(self, scope: str) -> None:
+        self.scopes.append(scope)
+        if self.cli == "mismatch":
+            raise RuntimeError(
+                "the model configuration differs from rta/detect/model_pin.json in: cli_version"
+            )
+
+
+def test_a_client_whose_pin_does_not_hold_is_refused_before_any_run(nothing_built, frozen_record, tmp_path):
+    client = Client(cli="mismatch")
+    with pytest.raises(ReportedRunRefused, match=r"not ready: crash: RuntimeError: .* cli_version"):
+        run(tmp_path / "runs", arms=("C",), agents=None, runner=client)
+    assert client.scopes == [reported.PREFLIGHT_SCOPE]
+    assert not (tmp_path / "runs").exists()
 
 
 @pytest.mark.parametrize(
@@ -228,7 +246,8 @@ def test_a_completed_run_is_never_run_again(frozen_record, tmp_path, monkeypatch
 
 def failing(monkeypatch, fail: int, *, how: str = "crash"):
     """Replace the replay so that its first ``fail`` calls fail (``crash``: raise; ``fallback``: a
-    model record with a rules-only fallback), and record each call's run id and gateways."""
+    model record with a rules-only fallback; ``doubt``: a memory write in doubt), and record each
+    call's run id and gateways."""
     real = reported.replay_world
     calls: list[dict[str, Any]] = []
 
@@ -237,9 +256,17 @@ def failing(monkeypatch, fail: int, *, how: str = "crash"):
         if len(calls) <= fail and how == "crash":
             for gateway in (kwargs["gateways"] or {}).values():
                 await gateway.aclose()
-            raise RuntimeError("the model call's retries ran out")
+            raise RuntimeError(
+                "the model call's retries ran out (no rules fallback). Start it again to resume from the"
+                " cached answers."
+            )
+        with_memory = [c for c in calls if c["gateways"] is not None]
+        if how == "doubt" and kwargs["gateways"] is not None and len(with_memory) <= fail:
+            decider = kwargs["gateways"]["decider"]
+            doubt = InDoubt("write", str(decider.datapacks.signals), f"{kwargs['run_id']}/k1")
+            decider.in_doubt = lambda: [doubt]
         world, result = await real(seed, **kwargs)
-        if len(calls) <= fail:
+        if len(calls) <= fail and how == "fallback":
             result.stats["model"] = {"fallbacks": 3}
         return world, result
 
@@ -247,7 +274,7 @@ def failing(monkeypatch, fail: int, *, how: str = "crash"):
     return calls
 
 
-@pytest.mark.parametrize("how", ["crash", "fallback"])
+@pytest.mark.parametrize("how", ["crash", "fallback", "doubt"])
 def test_a_failed_run_is_repeated_once_at_once_with_new_state(frozen_record, tmp_path, monkeypatch, how):
     """F8: the repeat comes at once, before the next arm, with a new run id and new datapacks; the
     failed run, its reason and the repeat are recorded, and rta eval --frozen uses the repeat."""
@@ -267,30 +294,41 @@ def test_a_failed_run_is_repeated_once_at_once_with_new_state(frozen_record, tmp
     )
     failure = json.loads((first / "failure.json").read_text("utf-8"))
     assert failure["run_id"] == first_id
-    reason = "crash: RuntimeError: the model call's retries ran out" if how == "crash" else (
-        "rules-only fallback in 3 channel observations"
-    )  # fmt: skip
+    reason = {
+        "crash": "crash: RuntimeError: the model call's retries ran out (no rules fallback).",
+        "fallback": "rules-only fallback in 3 channel observations",
+        "doubt": f"memory writes in doubt: decider: write {first_id}/k1",
+    }[how]
     assert failure["failure"] == reason
     again = summary(repeat)
     assert (again["run_id"], again["repeat_of"], again["repeat_reason"]) == (repeat_id, first_id, reason)
     assert [(e["event"], e.get("run_id")) for e in log(runs)][:4] == [
         ("start", first_id), ("failed", first_id), ("start", repeat_id), ("done", repeat_id),
     ]  # fmt: skip
-    if how == "crash":  # a fallback's summary carries a model record, which a rules run may not have
+    if how != "fallback":  # a fallback's summary carries a model record, which a rules run may not have
         report = run_frozen_eval(runs, arms=("B0", "C"), agents="rules")
         [failed] = report["runs"]["failed"]
-        assert failed["run_id"] == first_id
-        assert failed["failure"].startswith("seed-100-memory-patterns-rules: its outputs are incomplete")
+        assert (failed["run_id"], failed["failure"]) == (first_id, reason)  # rta reported's own reason
         assert report["runs"]["repeats"][0]["repeat_of"] == first_id
         used = next(u for u in report["runs_used"] if u["arms"] == ["C"])
         assert (used["run_id"], used["repeat_of"]) == (repeat_id, first_id)
 
 
-def test_a_failed_repeat_leaves_the_pair_missing(frozen_record, tmp_path, monkeypatch):
+def started(run_id: str, *, commit: str = COMMIT, cutoff: int = 72) -> dict[str, Any]:
+    return {"run_id": run_id, "tuning_freeze_commit": commit, "cutoff": cutoff}
+
+
+def test_a_failed_repeat_leaves_the_pair_missing_and_stops_the_call(frozen_record, tmp_path, monkeypatch):
+    """A fault in the set-up would fail every run and its repeat: the call stops at the first pair
+    left missing, so the next arm (B0) keeps its runs for after the fix."""
     calls = failing(monkeypatch, 2)
     runs = tmp_path / "runs"
-    result = run(runs, arms=("C",))
+    result = run(runs, arms=("C", "B0"))
     assert [e["status"] for e in result["runs"]] == ["failed", "repeat failed"]
+    assert not (runs / "seed-100-memory-off-rules").exists()
+    assert log(runs)[-1]["event"] == "stopped"
+    result = run(runs, arms=("C",))
+    assert result["runs"] == []
     assert result["missing"][0]["failure"].startswith("the repeat failed too")
     assert len(calls) == 2
     # Called again: no second repeat.
@@ -300,6 +338,62 @@ def test_a_failed_repeat_leaves_the_pair_missing(frozen_record, tmp_path, monkey
     assert len(calls) == 2
 
 
+def test_a_repeat_in_doubt_is_refused_by_the_frozen_evaluation(frozen_record, tmp_path, monkeypatch):
+    failing(monkeypatch, 2, how="doubt")
+    runs = tmp_path / "runs"
+    run(runs, arms=("B0", "C"))
+    with pytest.raises(
+        frozen.FrozenEvalError, match=r"the repeat repeat/seed-100-memory-patterns-rules failed too"
+    ):
+        run_frozen_eval(runs, arms=("B0", "C"), agents="rules")
+
+
+def test_a_run_in_doubt_whose_failure_record_was_lost_still_counts_as_failed(
+    frozen_record, tmp_path, monkeypatch
+):
+    """The process stopped after the summary but before failure.json: the summary's in_doubt marks
+    the run failed, for rta reported (its repeat comes next) and for rta eval --frozen."""
+    failing(monkeypatch, 1, how="doubt")
+    runs = tmp_path / "runs"
+    first = runs / "seed-100-memory-patterns-rules"
+    run(runs, arms=("B0", "C"))
+    (first / "failure.json").unlink()
+    report = run_frozen_eval(runs, arms=("B0", "C"), agents="rules")
+    assert report["runs"]["failed"][0]["failure"].startswith("memory writes in doubt")
+    shutil.rmtree(runs / "repeat")
+    result = run(runs, arms=("C",))
+    assert [e["status"] for e in result["runs"]] == ["repeat done"]
+
+
+def test_a_repeat_owed_by_an_earlier_call_comes_first(frozen_record, tmp_path):
+    runs = tmp_path / "runs"
+    stopped = runs / "seed-100-memory-patterns-rules"
+    stopped.mkdir(parents=True)
+    (stopped / "run.json").write_text(json.dumps(started(new_run_id(100, "patterns", "rules"))), "utf-8")
+    with pytest.raises(ReportedRunRefused, match="has no repeat yet; its repeat comes before anything else"):
+        run(runs, arms=("B0",))
+    assert not (runs / "seed-100-memory-off-rules").exists()
+    result = run(runs, arms=("B0", "C"))
+    assert [(e["arms"], e["status"]) for e in result["runs"]] == [(["C"], "repeat done"), (["B0"], "done")]
+
+
+@pytest.mark.parametrize(
+    ("record", "message"),
+    [
+        (lambda slot: started(f"{slot}"), "run id"),
+        (lambda slot: started(new_run_id(100, "off", "rules"), commit="d" * 40), "freeze commit"),
+        (lambda slot: started(new_run_id(100, "off", "rules"), cutoff=50), "cutoff 50"),
+    ],
+)
+def test_runs_of_another_freeze_are_refused(nothing_built, frozen_record, tmp_path, record, message):
+    runs = tmp_path / "runs"
+    done = runs / "seed-100-memory-off-rules"
+    done.mkdir(parents=True)
+    (done / "run.json").write_text(json.dumps(record("seed-100-memory-off-rules")), "utf-8")
+    with pytest.raises(ReportedRunRefused, match=f"not made by rta reported under this freeze .*{message}"):
+        run(runs, arms=("B0",))
+
+
 def test_a_run_whose_process_stopped_is_repeated(frozen_record, tmp_path, monkeypatch):
     """A run started again after it failed is a repeat: the stopped run keeps its id and gets a
     failure record, and the repeat has a new run id."""
@@ -307,7 +401,7 @@ def test_a_run_whose_process_stopped_is_repeated(frozen_record, tmp_path, monkey
     stopped = runs / "seed-100-memory-off-rules"
     stopped.mkdir(parents=True)
     old = new_run_id(100, "off", "rules")
-    (stopped / "run.json").write_text(json.dumps({"run_id": old}), "utf-8")
+    (stopped / "run.json").write_text(json.dumps(started(old)), "utf-8")
     result = run(runs, arms=("B0",))
     assert [e["status"] for e in result["runs"]] == ["repeat done"]
     failure = json.loads((stopped / "failure.json").read_text("utf-8"))

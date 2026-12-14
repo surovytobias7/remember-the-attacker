@@ -68,7 +68,7 @@ def built(tmp_path_factory):
         # A run id of its own and its degradations, as rta reported writes them (W5, B12).
         edit(
             directory / "summary.json",
-            lambda s, slot=directory.name: s.update(run_id=fresh(slot), degradations=[]),
+            lambda s, slot=directory.name: s.update(run_id=fresh(slot), degradations=[], in_doubt=[]),
         )
     return direct, taus, runs
 

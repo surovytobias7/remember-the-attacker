@@ -219,7 +219,9 @@ infrastructure failure, and the repeat replaces the failed run):
   this arm and world, seed, agents, memory, poisoning, generator version and cutoff), or the evaluation is refused: a
   wrong file is never taken for a failed run.
 - The first run is **failed** when its outputs are incomplete (a crash: `summary.json` or
-  `decisions.jsonl` missing or unreadable), its model record shows a rules-only fallback, or it ran
+  `decisions.jsonl` missing or unreadable), `rta reported` recorded a failure for it
+  (`failure.json`, whose reason the report then gives), its summary lists memory writes in doubt
+  (`in_doubt`), its model record shows a rules-only fallback, or it ran
   under another model pin (another model, CLI version or configuration hash, which "Runs and
   reruns" counts as an infrastructure failure). Its
   repeat is then used and must pass every check below. With no repeat, or a repeat that fails too,
@@ -230,7 +232,8 @@ infrastructure failure, and the repeat replaces the failed run):
 **Checks.** The evaluation is refused, naming the arm, world and run, when the record is missing
 or not valid, or when the run used does not match: its run id is not a new run id of this arm and
 world (for a repeat: it is the failed run's, or its `repeat_of` does not name the failed run); its
-seed, agents, memory or poisoning are not the arm's; its summary has no list of `degradations`; its cutoff is not the arm's frozen τ; its generator version is not the code's;
+seed, agents, memory or poisoning are not the arm's; its summary has no list of `degradations` or
+lists a write in doubt, or it has a `failure.json` (a repeat that failed too); its cutoff is not the arm's frozen τ; its generator version is not the code's;
 its `decisions.jsonl` is not the file its summary's `decisions_sha256` names; a model run's pin
 (model, CLI version, effort, configuration, prompt and schema hashes) is not the pinned one (for
 the run used: a repeat, or a first run whose pin is fine), its client was not strict
@@ -259,9 +262,9 @@ arms table is the record's.
 
 Not covered yet: arm C's live replication in the report (its runs come from the live path of
 `rta run`, which after the freeze takes the replication's reported worlds, see
-[`docs/live-runs.md`](live-runs.md); frozen mode does not read them), a missing pair (the
-protocol's step 8 reports it as missing; frozen mode refuses instead), and an entry point that
-writes the reported runs on FakeMeko (`rta run` takes a reported seed on the live path only).
+[`docs/live-runs.md`](live-runs.md); frozen mode does not read them) and a missing pair (the
+protocol's step 8 reports it as missing; frozen mode refuses instead). The reported runs on
+FakeMeko are written by `rta reported` ([`docs/reported-runs.md`](reported-runs.md)).
 
 ## Wave 3 is withheld before the freeze
 

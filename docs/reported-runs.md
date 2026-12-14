@@ -26,8 +26,13 @@ command never calls Meko, whatever `RTA_MEKO_MODE` says: every run has its own F
   `rta eval --frozen`).
 - The burned seed 2, always, and any seed that the record's primary list does not name.
 - An unknown arm, and two arms that would share one run but have different τ.
-- A model client that is not strict (a reported run never falls back to the rules), and
-  `--model-cache shared` (a run starts with no cached answers).
+- A model client that is not strict (a reported run never falls back to the rules),
+  `--model-cache shared` (a run starts with no cached answers), and a model client whose isolated
+  configuration or pin check fails: before any run it restores the configuration and checks the
+  pin once, with no model call.
+- A runs directory holding a run that was not made by `rta reported` under this freeze (another
+  run id form, freeze commit or τ): a runs directory serves one freeze.
+- A selection (`--seeds`, `--arms`) that leaves out a failed run still owed its repeat.
 
 ## State per run (W5)
 
@@ -54,22 +59,28 @@ The run id and the datapack ids are recorded in the run's `summary.json`.
 
 Each `summary.json` holds what `run_world` writes (`memory`, `poisoning`, `cutoff`,
 `generator_version`, `seconds`, `decisions_sha256`, `stats`), plus `run_id`, `backend`,
-`tuning_freeze_commit`, `datapacks`, `degradations`, `repeat_of` and `repeat_reason`. It holds no
+`tuning_freeze_commit`, `datapacks`, `degradations`, `in_doubt` (memory writes whose outcome is
+unknown), `repeat_of` and `repeat_reason`. It holds no
 score: `rta eval --frozen` scores the runs.
 
 ## Failures and repeats (F8)
 
 A run fails on a crash (any exception, for example a model call whose retries ran out or a pin
-mismatch), a failed probe, a rules-only fallback or a memory write in doubt. It is then repeated
-**once, at once**, before the next arm or world, with all of the state above new. A failed repeat
-leaves the pair missing: nothing is repeated a second time, and the command ends with status 3 and
-lists the missing pairs.
+mismatch), a failed probe, a rules-only fallback or a memory write in doubt (listed in the
+summary's `in_doubt`). It is then repeated **once, at once**, before the next arm or world, with
+all of the state above new. The reason recorded drops the model client's advice to resume from
+cached answers, which does not hold here. A failed repeat leaves the pair missing: nothing is
+repeated a second time, and the command **stops** there, ends with status 3 and lists the missing
+pairs, so that a fault in the set-up cannot use up the repeats of every other pair. Check the
+set-up before calling it again.
 
 Called again on the same runs directory, the command skips every completed run and repeat, so a
 long study can continue where it stopped. A run whose process stopped (a `run.json` without
 `summary.json` or `failure.json`) counts as failed: it gets a `failure.json` ("the run did not
-finish") and is repeated, as the protocol counts a run started again after a failure as a repeat.
-Run one process at a time per runs directory.
+finish") and is repeated before anything else, as the protocol counts a run started again after a
+failure as a repeat. `rta eval --frozen` reads the same failures: `failure.json` and `in_doubt`
+mark a run failed, and a repeat with either is refused. Run one process at a time per runs
+directory.
 
 ## Degraded gateways (B12)
 

@@ -1,12 +1,13 @@
-"""Options shared by the commands that run model agents (``rta run``, ``rta eval``), and building
-their ``ModelClient``. A helper module (its name starts with ``_``), not a command.
+"""Options shared by the commands that run model agents (``rta run``, ``rta eval``, ``rta reported``),
+and building their ``ModelClient``. A helper module (its name starts with ``_``), not a command.
 
 Both commands include tuning runs (``rta run`` runs the tuning worlds only, except on its live path,
 which also takes the development worlds; ``rta eval`` fits every arm on them before its development
 worlds, with the same client), and the protocol disables the rules-only fallback in tuning and
 reported runs. So the client is always strict: a call whose retries ran out fails the run, which
-resumes from the cached answers when started again, except on the live path, where every run has a
-new run id and starts with no cached answers (docs/live-runs.md).
+resumes from the cached answers when started again, except on the live path and in ``rta reported``
+(the reported runs on FakeMeko), where every run and repeat has a new run id and starts with no
+cached answers (docs/live-runs.md, docs/reported-runs.md).
 ``--no-fallback`` is kept so that the commands written with it still parse; it changes nothing."""
 
 from __future__ import annotations
@@ -34,7 +35,8 @@ def add_model_arguments(parser: argparse.ArgumentParser) -> None:
     group.add_argument(
         "--model-cache", choices=("run", "shared", "off"), default="run",
         help="answers kept under data/generated/model-cache: run (default) = a stopped run resumes with"
-        " its own answers (not a live run: each has a new run id); shared = runs share answers to"
+        " its own answers (not a live run or rta reported: each run there has a new run id and finds"
+        " none); shared = runs share answers to"
         " identical inputs (development only);"
         " off = keep nothing",
     )  # fmt: skip

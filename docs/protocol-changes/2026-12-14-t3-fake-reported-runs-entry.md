@@ -20,10 +20,13 @@ it, and no arm's code, prompt or decision changes.
   repeated once, at once, before anything else, under `<dir>/repeat/<arm id>`. The failed run
   keeps `failure.json` (run id, reason), the repeat names it (`repeat_of`, `repeat_reason`), and
   `<dir>/reported-runs.jsonl` logs every start, failure, completion and skip. A failed repeat leaves
-  the pair missing. A run whose process stopped is repeated by the next call; a completed run is
-  never run again.
+  the pair missing and stops the call. A run whose process stopped is repeated by the next call,
+  before anything else; a completed run is never run again. A runs directory holding runs of
+  another freeze is refused, and a model client's pin is checked once before any run (no call).
 - **`rta eval --frozen` reads these runs.** A run's summary must carry a new run id of its arm and
-  world (the fixed id `run_id_for` alone is refused) and a list of degradations; a repeat must have
+  world (the fixed id `run_id_for` alone is refused), a list of degradations and an empty list of
+  writes in doubt (`in_doubt`); a first run with a `failure.json` or writes in doubt is failed (the
+  report gives `failure.json`'s reason), a repeat with either is refused, and a repeat must have
   another run id than the failed run and name it in `repeat_of`. The report lists the directory and
   run id used per arm and world, and the failed run's own run id. This replaces the interim rule of
   `2026-12-14-build-eval-from-frozen-records.md` that named a repeat by its path until F8.
