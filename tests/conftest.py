@@ -5,6 +5,7 @@ import os
 import pytest
 
 from rta.config import ENV_PREFIXES
+from tests.reported_guard import guard_builder
 
 
 def is_settings_env(name: str) -> bool:
@@ -38,6 +39,8 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     # No tuning freeze record: the reported seeds stay refused unless a test writes its own record
     # (tests/test_freeze.py checks the committed one, once it exists).
     monkeypatch.setattr("rta.freeze.RECORD_PATH", tmp_path / "no-freeze-record.json")
+    # No test ever builds seeds 2-22, even past the gate (tests/reported_guard.py).
+    guard_builder(monkeypatch)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

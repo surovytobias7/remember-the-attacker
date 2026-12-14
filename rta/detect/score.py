@@ -36,8 +36,10 @@ def shown_waves(seeds: Iterable[int]) -> frozenset[int]:
     ``FreezeRecordError`` when the record is not valid). Reported and other worlds never mix, and
     the burned seed 2 is always refused."""
     chosen = set(seeds)
-    if chosen & set(BURNED_SEEDS):
-        raise ValueError("seed 2 is burned: it is never scored, before or after the tuning freeze")
+    if burned := chosen & set(BURNED_SEEDS):
+        raise ValueError(
+            f"seed {min(burned)} is burned: it is never scored, before or after the tuning freeze"
+        )
     reported = chosen & set(REPORTED_SEEDS)
     if not reported:
         return PRE_FREEZE_WAVES

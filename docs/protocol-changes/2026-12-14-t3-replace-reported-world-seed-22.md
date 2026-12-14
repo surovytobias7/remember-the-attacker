@@ -26,7 +26,8 @@ and the gated unlock" in the protocol's Changes discloses it and left the decisi
 The protocol forbids generating, examining or using a reported world before the freeze, and
 replacing the world costs nothing, so the owner replaced it rather than keep a world that existed
 before the freeze. The owner chose seed 22, the next seed after the old range. It has never been
-generated, and the tests guard the generator so that no test builds any of seeds 2-22.
+generated. Every test now runs under a guard on the generator's builder (`tests/reported_guard.py`,
+installed by `tests/conftest.py`), so no test builds any of seeds 2-22.
 
 **Headings.** Entries dated 13 and 14 Dec 2026 in the protocol's Changes said "before any reported
 world existed" in their headings, which was not true for world 2 from commit `182877b` on. Those

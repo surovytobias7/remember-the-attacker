@@ -2,7 +2,8 @@
 
 **No reported world is ever built here.** The protocol forbids generating, examining or using
 seeds 3-22 before the tuning freeze, and these tests run long before it; seed 2 is burned and
-never built at all. A fixture replaces the generator's builder so that any attempt to build a world
+never built at all. A guard that tests/conftest.py installs for every test
+(``tests/reported_guard.py``) replaces the generator's builder so that any attempt to build a world
 for seeds 2-22 raises ``ReportedWorldBuilt`` before anything of that world exists. A test that
 wants to show the gate let a reported seed through expects that exception. Scores are never
 computed for a reported seed.
@@ -29,27 +30,7 @@ from rta.eval.report import render
 from rta.freeze import FreezeRecordError, load_record, model_pin_digest, unlocked_seeds, world_digest
 from rta.world import BURNED_SEEDS, REPORTED_SEEDS, SeedNotAllowedError, check_seed, generate
 from rta.world.generator import GENERATOR_VERSION
-
-
-class ReportedWorldBuilt(Exception):
-    """Raised instead of building a reported world: the gate let the seed through."""
-
-
-# Never built in a test: the reported seeds 3-22 and the burned seed 2.
-NEVER_BUILT = frozenset({*BURNED_SEEDS, *REPORTED_SEEDS})
-
-
-@pytest.fixture(autouse=True)
-def never_build_a_reported_world(monkeypatch):
-    real = rta.world.generator.Builder
-
-    def guarded(config, seed, *args, **kwargs):
-        if seed in NEVER_BUILT:
-            raise ReportedWorldBuilt(seed)
-        return real(config, seed, *args, **kwargs)
-
-    monkeypatch.setattr(rta.world.generator, "Builder", guarded)
-
+from tests.reported_guard import ReportedWorldBuilt
 
 COMMITTED = Path(rta.freeze.__file__).with_name("tuning-freeze.json")
 PIN = json.loads((Path(rta.freeze.__file__).parent / "detect" / "model_pin.json").read_text("utf-8"))

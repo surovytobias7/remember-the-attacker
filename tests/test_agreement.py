@@ -5,7 +5,7 @@ No live run exists, and none is made: two FakeMeko runs of development world 100
 the FakeMeko and the live run, written by ``run_world`` with the rules agents at two different
 cutoffs (as each backend has its own τ). Each test copies them into its own temporary directory
 and perturbs the copy (a trace line, a decision, a synthetic ``live.json``). No reported world is
-ever built: ``never_build_a_reported_world`` (tests/test_freeze.py) guards the generator.
+ever built: the guard of tests/reported_guard.py, which conftest installs, stops the generator.
 """
 
 from __future__ import annotations
@@ -28,7 +28,6 @@ from rta.detect.run import run_id_for, run_world
 from rta.eval.agreement import PIN_KEYS, AgreementError, compare, decision_agreement, hit_at_3, render
 from rta.eval.arms import arm_by_name
 from tests.test_freeze import PIN, fake_record
-from tests.test_freeze import never_build_a_reported_world as never_build_a_reported_world  # autouse
 
 SEED = 100  # a development world
 TAU_FAKE, TAU_LIVE = 60, 70  # each run's own cutoff, as each backend has its own τ
