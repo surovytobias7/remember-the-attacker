@@ -960,6 +960,7 @@ async def measure_turn(
     anchor, count, listing = ended_at, len(before), before
     memories: dict[str, str] = {}
     found: dict[str, datetime] = {}
+    missed = False  # a search at the seventh poll came back without its memory: not found
 
     def result(status: str, seconds: float | None) -> TurnResult:
         return TurnResult(
@@ -993,11 +994,14 @@ async def measure_turn(
                     found[memory_id] = hit_sent or poller.watch.read()
                 elif number == len(WAITS):
                     # Not found by the seventh poll: the turn is not found, whatever becomes of
-                    # the searches still to come, so it is recorded now, before any of them can
-                    # be refused or stopped.
-                    return result("not_found", None)
+                    # the searches still to come (they are still made).
+                    missed = True
         except MeasurementStopped:
-            return result("stopped", None)
+            return result("not_found" if missed else "stopped", None)
+        except PollRefused:
+            if missed:  # recorded before the refusal ends the tuning run
+                result("not_found", None)
+            raise
     if not memories:
         return result("non_extracting", None)
     if len(found) < len(memories):

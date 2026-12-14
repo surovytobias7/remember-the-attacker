@@ -1206,7 +1206,7 @@ def test_an_early_wake_up_stops_the_measurement(tmp_path):
 
 
 @pytest.mark.parametrize("then", ["refused", "cut_off"])
-def test_a_memory_missed_at_the_seventh_poll_is_recorded_at_once(tmp_path, monkeypatch, then):
+def test_a_memory_missed_at_the_seventh_poll_is_kept(tmp_path, monkeypatch, then):
     clock = Clock()
     gw, log = gateway(tmp_path, clock, FakeMeko(verbatim_extraction=True)), new_log(tmp_path)
     run(gw.log_turn("case 7: device fingerprint reused", "escalate", seed="t-1"))
@@ -1222,8 +1222,12 @@ def test_a_memory_missed_at_the_seventh_poll_is_recorded_at_once(tmp_path, monke
         return {**original(self, args), "results": []}  # never a hit
 
     monkeypatch.setattr(FakeMeko, "_memory_search", search)
-    result = measure_turn(gw, log, clock)
-    assert result.measurement.status == "not_found"
-    assert result.measurement.memories == 2
+    if then == "refused":
+        with pytest.raises(PollRefused):  # the tuning run is an infrastructure failure...
+            measure_turn(gw, log, clock)
+    else:
+        measure_turn(gw, log, clock)
+    # ...and the miss is kept: the turn is recorded as not found.
+    assert [(m.status, m.memories) for m in log.measurements()] == [("not_found", 2)]
     assert log.assumption_failed()
-    assert seen["n"] == 13  # recorded before the next search could be refused or stopped
+    assert seen["n"] == 14  # every memory is still searched at the seventh poll
