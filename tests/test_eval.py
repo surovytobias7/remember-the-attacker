@@ -490,7 +490,13 @@ def test_header_prints_not_frozen_until_the_freeze_record_gives_values(small_eva
     assert "not fitted: D, D-naive" in text
     # The header goes with every result table.
     stamp = f"_Generator {GENERATOR_VERSION}; freeze commit not frozen;"
-    assert text.count(stamp) == 5  # arms, primary, family, H6, descriptive
+    # Arms, primary, family, H6, the four descriptive tables, and arm C at arm A's cutoff.
+    assert text.count(stamp) == 9
+    for table in ("| Arm | FP per campaign caught", "| Arm | Step-ups per 100", "| Arm | Model calls |",
+                  "Per-world spread"):  # fmt: skip
+        after = text[text.index(table) :]
+        end = after.index("\n\n", after.index("|---|"))
+        assert after[end + 2 :].startswith(stamp), table
     assert text.index(stamp) > text.index("## Arms")
 
 
@@ -503,8 +509,30 @@ def test_frozen_header_values_are_printed_and_unknown_ones_refused():
     assert (h["tuning_freeze_commit"], h["n_live"], h["tau"]) == ("abc1234", 3, {"A": None, "C": 70})
     with pytest.raises(ValueError, match="unknown header fields: commit"):
         header({"commit": "x"}, arms=[], fitted_tau={}, records=[])
-    with pytest.raises(ValueError, match="unknown header fields"):
-        asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents="rules", frozen={"commit": "x"}))
+    refused = (
+        ({"tau": 72}, "map arm names"),
+        ({"tau": {"E": 72}}, "unknown arms in the frozen tau: E"),
+        ({"tau": {"C": "72"}}, "integer cutoff"),
+        ({"commit": "x"}, "unknown header fields"),
+    )
+    for bad, message in refused:
+        with pytest.raises(ValueError, match=message):
+            asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents="rules", frozen=bad))
+
+
+def test_frozen_values_that_differ_from_the_run_are_flagged():
+    from rta.eval.report import render
+
+    frozen = {"tau": {"B0": 60}, "model": "claude-opus-5-5"}
+    report = asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents="rules", frozen=frozen))
+    text = render(report)
+    assert "**Frozen values differ from this run's" in text
+    assert f"tau of B0: frozen 60, fitted {report['arms']['B0']['cutoff']}" in text
+    assert "model:" not in text.split("**Frozen values differ")[1].split("\n")[0]  # no model was called
+    same = {"tau": {"B0": report["arms"]["B0"]["cutoff"]}}
+    assert "Frozen values differ" not in render(
+        asyncio.run(run_eval(arms=("B0",), seeds=(100,), agents="rules", frozen=same))
+    )
 
 
 def test_step_ups_count_benign_cohort_decisions_per_session():

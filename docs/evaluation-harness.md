@@ -71,7 +71,9 @@ first such call ends the whole command instead (exit code 3). Answered calls are
 fallbacks and calls per minute. The cache holds model inputs and answers, never a decision, score
 or label. `--parallel N` (default 4) asks each replay's inputs N at a time; decisions stay
 those of a sequential run. `rta eval --agents arm` has not been run live: on the 20 development
-worlds, arms A, B and C need 17,844 calls on top of their fits, about 10 hours at 4 at a time.
+worlds, arms A, B and C need 17,844 calls on top of their fits, about 10 hours at 4 at a time. The
+default arms add D and D-naive, about arm C's calls each (an estimate: `rta model plan` cannot
+count the poisoning arms); `--arms B0,A,B,C` leaves them out.
 
 ## What it computes
 
@@ -131,14 +133,17 @@ worlds, arms A, B and C need 17,844 calls on top of their fits, about 10 hours a
      in the run records.
 6. **Result header.** The protocol prints the world generator version, the tuning freeze commit,
    the model id, the CLI version, N_live and every arm's τ with every result table. `eval.md`
-   opens with them and repeats them in one line under each result table; `eval.json` has them
+   opens with them and repeats them in one line under every result table; `eval.json` has them
    under `header`. Every value but the generator version comes from the freeze record, which
    `run_eval` takes as a plain input (`frozen`, keys `tuning_freeze_commit`, `model`,
    `cli_version`, `n_live` and `tau` by arm). Until it exists, `rta eval` passes none, and each
-   value prints as "not frozen". Next to them the header shows what the run itself used: the τ it
+   value prints as "not frozen". The frozen values are checked before any run: unknown keys,
+   a `tau` that is not a mapping from arm names to cutoffs, or an unknown arm are refused. Next to
+   them the header shows what the run itself used: the τ it
    fitted on the tuning worlds (until the evaluation reads frozen cutoffs, the tables use these),
    and the model and CLI version of the pin its model calls ran under ("no model called" in the
-   rules shape).
+   rules shape). Where a frozen value differs from what the run used (a τ, the model or the CLI
+   version), a warning under the header names it, since the tables use this run's values.
 7. **Runs.** Failed runs and repeats are listed next to the result, from the run records below,
    with each failed run's reason. Pauses are shown per arm, backend and world, tuning worlds
    included, with their count and length.
@@ -157,6 +162,12 @@ repeats no run yet, so `repeat_of` is always empty and `runs.repeats` lists none
 `--no-fallback`, the first fallback ends the command, which then writes no report. `runs.failed`,
 `runs.repeats` and `runs.pauses` are read from the records. A record holds counts and timings
 only: no decision, score, label or campaign.
+
+Records live in memory and describe this process only. When a model run is stopped and started
+again, the answers it already had come from the cache. Its earlier pauses and seconds are then
+not in the record, so the pauses table can show 0, and the latency row less time, for a replay
+that did pause. The attempt logs under `data/generated/model-calls` keep every pause of every
+process. The report says so under the pauses table whenever an answer came from the cache.
 
 The live-Meko machinery (allocations, probes and Meko's retries) is not covered yet, nor are D's
 and D-naive's cutoffs and actions (above). Retries and usage-limit pauses of model calls are in

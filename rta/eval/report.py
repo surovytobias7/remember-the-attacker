@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from rta.eval.runs import NOT_FROZEN
+from rta.eval.runs import NOT_FROZEN, mismatches
 
 
 def _pct(x: float | None) -> str:
@@ -98,6 +98,14 @@ def render(report: dict[str, Any]) -> str:
             " uses them reports p = 1, and their descriptive rows are marked (fallbacks)."
         )
     lines += ["", *_header(report)]
+    differ = mismatches(report["header"])
+    if differ:
+        lines += [
+            "",
+            "**Frozen values differ from this run's, and the tables use this run's:** "
+            + "; ".join(differ)
+            + ".",
+        ]
     lines += [
         "",
         "## Arms",
@@ -198,6 +206,8 @@ def render(report: dict[str, Any]) -> str:
         )
     lines += [
         "",
+        _stamp(report),
+        "",
         "| Arm | Step-ups per 100 benign sessions | Ring accounts flagged after the first confirmation |",
         "|---|---|---|",
     ]
@@ -209,6 +219,8 @@ def render(report: dict[str, Any]) -> str:
             f" | {ring['flagged']}/{ring['accounts']} ({_pct(ring['share'])}) |"
         )
     lines += [
+        "",
+        _stamp(report),
         "",
         "Cost and latency per 1,000 events (evaluation worlds; seconds are wall-clock replay time less"
         " pauses):",
@@ -224,6 +236,7 @@ def render(report: dict[str, Any]) -> str:
             f" | {_num(cost['output_tokens'])} | {_num(cost['memory_calls'])} | {_num(cost['seconds'])}"
             f" | {_num(cost['model_call_seconds'])} | {_num(cost['answers_from_cache'])} |"
         )
+    lines += ["", _stamp(report)]
     lines += ["", "Per-world spread (mean +/- sd over worlds):", ""]
     shown = report["waves_shown"]
     lines += [
@@ -248,6 +261,7 @@ def render(report: dict[str, Any]) -> str:
             f" | {cell('avoidable_share', 100)} % | {cell('step_ups_per_100_benign_sessions')}"
             f" | {cell('ring_accounts_flagged_share', 100)} % |"
         )
+    lines += ["", _stamp(report)]
     if "c_at_a_cutoff" in d:
         c = d["c_at_a_cutoff"]
         match = d["a_rate_to_match_c"]
@@ -261,7 +275,8 @@ def render(report: dict[str, Any]) -> str:
         ]
         if report["arms"]["A"]["model_fallbacks"] or report["arms"]["C"]["model_fallbacks"]:
             lines.append("(fallbacks: A or C fell back to the rules in some calls; see the warning above.)")
-    lines += ["", _stamp(report), *_runs(report)]
+        lines += ["", _stamp(report)]
+    lines += _runs(report)
     return "\n".join(lines)
 
 
@@ -300,4 +315,10 @@ def _runs(report: dict[str, Any]) -> list[str]:
         lines.append(
             f"| {arms} | {backend} | {cells('tuning')} | {cells('evaluation')} | {total} | {seconds} s |"
         )
+    if any(((r["model"] or {}).get("answers") or {}).get("from_cache") for r in runs["records"]):
+        lines += [
+            "",
+            "Some answers came from the cache of an earlier, stopped process: its pauses and"
+            " seconds are not in these records (see the attempt logs under data/generated/model-calls).",
+        ]
     return lines

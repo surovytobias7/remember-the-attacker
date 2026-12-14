@@ -267,7 +267,7 @@ async def run_eval(
         # the reported seeds 2-21 must not exist before the tuning freeze.
         raise ValueError("only the development worlds 100-119 may be evaluated before the tuning freeze")
     if frozen is not None:
-        records.header(frozen, arms=[], fitted_tau={}, records=[])  # unknown fields, before any run
+        records.check_frozen(frozen)  # before any run
     runs: dict[tuple[str, str, str], dict[str, Any]] = {}
     for arm in wanted:
         if arm.run_key in runs:  # same agents, memory and poisoning: one replay

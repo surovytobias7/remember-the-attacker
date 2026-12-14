@@ -13,7 +13,7 @@ uv run rta model pin                         # rewrite rta/detect/model_pin.json
 uv run rta model plan --seeds 0,1            # count the calls a model run would make (no call)
 uv run rta model smoke --calls 20            # 20 real calls: pin, retry and cache (spends usage)
 uv run rta run --fit --memory patterns --agents model --no-fallback   # arm C's model fit
-uv run rta eval --agents arm --no-fallback   # every arm with its own agents
+uv run rta eval --agents arm --no-fallback   # every arm with its own agents, D and D-naive included
 ```
 
 `rta run` and `rta eval` take three options for model agents: `--parallel N` (calls at a time,
@@ -365,9 +365,12 @@ hours. Arm C's fit needs about 640 × 2,260 ≈ 1.4 million tokens (mostly cache
 reported 15% of the window already used by other work. A pause, if one comes, waits for the
 reset and continues.
 
-`rta eval --agents arm` on the 20 development worlds asks, on top of the fits, 17,844 calls for
-arms A, B and C (11,984 for A and C only). That is about 10 hours at 30 calls per minute (6.7 hours
-for A and C), and almost certainly several usage-limit pauses. With the cache, it can be stopped
+`rta eval --agents arm --arms B0,A,B,C` on the 20 development worlds asks, on top of the fits,
+17,844 calls for arms A, B and C (11,984 for A and C only). That is about 10 hours at 30 calls per
+minute (6.7 hours for A and C), and almost certainly several usage-limit pauses. The default
+`--arms` also runs D and D-naive on every evaluation world (for H6, with no fit). Their injected
+contacts open no case update, so each should make about arm C's calls, roughly twice C's count
+together; that is an estimate only, since `rta model plan` cannot count the poisoning arms. With the cache, it can be stopped
 and resumed at any point. The times use the rate measured with the earlier prompt; without the
 prose answer, calls should be shorter, but that has not been measured.
 

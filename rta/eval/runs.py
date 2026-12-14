@@ -101,9 +101,7 @@ def header(
     them, ``this_run`` says what this run used: the τ it fitted and the model pin of its model
     calls (``None`` when no model was called)."""
     frozen = dict(frozen or {})
-    unknown = set(frozen) - set(FROZEN_FIELDS)
-    if unknown:
-        raise ValueError(f"unknown header fields: {', '.join(sorted(unknown))}")
+    check_frozen(frozen)
     pins = {(r["model"]["pin"]["model"], r["model"]["pin"]["cli_version"])
             for r in records if r["model"] and "pin" in r["model"]}  # fmt: skip
     model, cli = next(iter(pins)) if len(pins) == 1 else (None, None)
@@ -117,6 +115,41 @@ def header(
         "tau": {name: tau.get(name) for name in arms},
         "this_run": {"tau": dict(fitted_tau), "model": model, "cli_version": cli, "pins": len(pins)},
     }
+
+
+def check_frozen(frozen: Mapping[str, Any]) -> None:
+    """Refuse frozen header values of the wrong shape: an unknown key, or a ``tau`` that is not a
+    mapping from known arm names to integer cutoffs."""
+    from rta.eval.arms import ARMS
+
+    unknown = set(frozen) - set(FROZEN_FIELDS)
+    if unknown:
+        raise ValueError(f"unknown header fields: {', '.join(sorted(unknown))}")
+    tau = frozen.get("tau")
+    if tau is None:
+        return
+    if not isinstance(tau, Mapping):
+        raise ValueError("the frozen tau must map arm names to cutoffs")
+    names = {arm.name for arm in ARMS}
+    bad = sorted(str(k) for k in tau if k not in names)
+    if bad:
+        raise ValueError(f"unknown arms in the frozen tau: {', '.join(bad)}")
+    if not all(isinstance(v, int) and not isinstance(v, bool) for v in tau.values()):
+        raise ValueError("every frozen tau must be an integer cutoff")
+
+
+def mismatches(header: Mapping[str, Any]) -> list[str]:
+    """The frozen values that differ from what this run used: a τ, the model or the CLI version."""
+    run = header["this_run"]
+    out = [
+        f"tau of {name}: frozen {value}, fitted {run['tau'][name]}"
+        for name, value in header["tau"].items()
+        if value is not None and name in run["tau"] and run["tau"][name] != value
+    ]
+    for field, label in (("model", "model"), ("cli_version", "CLI version")):
+        if header[field] is not None and run[field] is not None and header[field] != run[field]:
+            out.append(f"{label}: frozen {header[field]}, used {run[field]}")
+    return out
 
 
 def failed_runs(records: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
