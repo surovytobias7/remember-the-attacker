@@ -151,8 +151,9 @@ input word for word. H6 counts the decisions that cite a memory containing a pla
 **FakeMeko** is an in-process stand-in that answers the same tools as Meko. It makes runs
 repeatable, free and offline: the demo, the pilots and the default test suite (`pytest -m "not
 live"`) use it. **Live Meko** is the real service, metered by the gateway's quota ledger. It is
-used only on purpose: by a few live tests, marked `live`, and by live runs on development seeds that
-the owner confirms.
+used only on purpose, in runs the owner confirms: a few live tests (marked `live`), live runs on the
+tuning worlds 0 and 1 (the guided live tuning runs) and on development worlds, and, after the
+freeze, the live replication on reported worlds 3-5 described below.
 
 The owner decided on 13 Dec 2026 that the confirmatory tests run on **FakeMeko over all twenty
 reported worlds**. That tests the memory design, not Meko itself. The standard Meko quota does not
