@@ -13,6 +13,7 @@ from pathlib import Path
 
 from rta.detect.run import DEVELOPMENT_SEEDS
 from rta.ui import data as D
+from rta.ui.meko_app import meko_tab
 from rta.ui.runs import prepare
 
 try:
@@ -728,6 +729,7 @@ def main() -> None:
             "Analyst queue",
             "Activity feed",
             "What memory learned",
+            "Meko context",
         ]
     )
     with tabs[0]:
@@ -740,6 +742,8 @@ def main() -> None:
         activity_tab(demo)
     with tabs[4]:
         learning_tab(demo)
+    with tabs[5]:
+        meko_tab(demo, args.runs, show)
 
 
 # Streamlit runs this file as the main script; importing it (as the tests do) runs nothing.
