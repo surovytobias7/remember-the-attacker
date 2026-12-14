@@ -560,7 +560,8 @@ def _stamp(at: datetime) -> str:
 
 class MeasurementStopped(Exception):
     """The measurement stops without a result (``stopped``): its write or turn needs a wait like
-    an unmeasured one."""
+    an unmeasured one. A turn already missed at its seventh poll is recorded as ``not_found``
+    instead (see :func:`measure_turn`)."""
 
 
 class PollCutoff(MeasurementStopped):
@@ -782,7 +783,8 @@ class _Poller:
     A poll's result is decided by the clock read once the call has come back, however it came
     back (an answer, a refusal, an error, a degraded gateway, the guard): at or after the cutoff
     (see :func:`polls_allowed`), the poll raises :class:`PollCutoff`, so the measurement stops
-    without a result. Only before it is an answer used or a refusal a :class:`PollRefused`."""
+    (see :class:`MeasurementStopped`). Only before it is an answer used or a refusal a
+    :class:`PollRefused`."""
 
     def __init__(
         self,
@@ -954,7 +956,10 @@ async def measure_turn(
     is searched with its own text, at that poll and every later one, until a hit carries its id;
     it is found at that search's actual send. Listing continues to the seventh poll. The turn's
     time-to-searchable is the time until its last memory is found; with no memory by the seventh
-    poll it is ``non_extracting`` (not in the maximum), with one not found ``not_found``."""
+    poll it is ``non_extracting`` (not in the maximum), with one not found ``not_found``. A search
+    at the seventh poll that misses its memory makes the turn ``not_found`` whatever becomes of
+    that poll's other searches (still made): a later stop records it as ``not_found``, and a later
+    refusal records it so before raising :class:`PollRefused`."""
     guard_polls(gateway, clock, named_month)
     poller = _Poller(gateway, log, run, "turn", key, clock, named_month, since=ended_at)
     anchor, count, listing = ended_at, len(before), before

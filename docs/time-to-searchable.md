@@ -49,8 +49,11 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
 - **A poll's result is decided by the clock read once the call has come back**, however it came
   back: an answer, a refusal, an error, a degraded gateway or the cutoff guard. At or after the
   cutoff (below), the measurement stops without a result (`stopped`), whatever the cause: an
-  answer that comes back after 23:50 is not used, even for a poll sent before it.
-- **A clock that goes back** stops the measurement without a result too (`stopped`). The
+  answer that comes back after 23:50 is not used, even for a poll sent before it. The one
+  exception, here and wherever a measurement stops: a turn already missed at its seventh poll is
+  recorded as `not_found` (see above).
+- **A clock that goes back** stops the measurement without a result too (`stopped`, or
+  `not_found` for a turn already missed at its seventh poll). The
   measurement gateway has one clock for the gateway itself, its ledger, the cutoff guard and the
   measurement, and every reading through it is kept in order. From the write or the end of the
   turn on, each reading must be no more than `CLOCK_TOLERANCE` (0.1 seconds) earlier than the
@@ -97,7 +100,7 @@ Such an attempt is not sent: a metered one stays counted (the ledger may overcou
 undercount), and an unmetered one charges nothing. Its line in the log has no send time. A
 poll starting at or after the cutoff is not attempted at all. The measurement always ends
 without a result (`stopped`), never as a refused poll, and its write or turn needs a wait like an
-unmeasured one. Each sent attempt's line in the log names its month.
+unmeasured one; only a turn already missed at its seventh poll is recorded as `not_found`. Each sent attempt's line in the log names its month.
 
 ## The poll budget (S and M)
 
