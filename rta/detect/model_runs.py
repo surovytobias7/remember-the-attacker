@@ -39,6 +39,7 @@ from rta.detect.model_client import ModelClient
 from rta.detect.pipeline import DEFAULT_CUTOFF, write_jsonl
 from rta.detect.poisoning import Poisoning
 from rta.detect.run import replay_world, require_strict, run_id_for
+from rta.detect.run_meta import run_fields
 from rta.detect.score import shown_waves
 from rta.eval.harness import PRE_FREEZE_WAVES, WorldRun, fit_cutoff
 from rta.world import TUNING_SEEDS, WorldData
@@ -101,8 +102,10 @@ async def run_world_model(
     """One world with model agents: the decisions, the traces and a summary with the shown waves'
     results only (``shown_score``) and the run's model record. Unlike ``run_world`` it writes no
     copy of the world (``rta world generate`` makes it again) and scores no withheld campaign."""
+    start = time.perf_counter()
     world, result = await replay_model(seed, client, memory=memory, cutoff=cutoff, settings=settings,
                                        poisoning=poisoning)  # fmt: skip
+    seconds = time.perf_counter() - start
     cut = DEFAULT_CUTOFF if cutoff is None else cutoff
     run_id = run_id_for(seed, memory, "model", poisoning)
     directory = out / run_id
@@ -116,6 +119,7 @@ async def run_world_model(
         "run_id": run_id,
         "seed": seed,
         "agents": "model",
+        **run_fields(memory=memory, poisoning=poisoning, cutoff=cut, seconds=seconds),
         "stats": result.stats,
         "score": shown_score(seed, world, decisions, cut),
         "at_smallest_cutoff_within_5pct": shown_score(seed, world, decisions, within),

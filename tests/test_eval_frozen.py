@@ -1,0 +1,463 @@
+"""``rta eval --frozen`` (rta.eval.frozen): the reported worlds scored from the freeze record's τ
+and the existing runs, with no replay, no refit and no model or Meko call.
+
+**No reported world is ever built here.** The tests run long before the tuning freeze, so the
+development worlds stand in for the reported ones: ``reported_worlds`` is replaced by a function
+that returns development seeds, and the record is a synthetic one in a temporary directory. The
+generator's builder is also guarded (``never_build_a_reported_world`` from tests/test_freeze.py):
+any attempt to build a world for a seed 2-21 raises before anything of it exists. The runs are
+written by ``run_world`` with the rules agents on FakeMeko; the model runs are synthetic copies of
+them with a model record, so no model is ever called.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import rta.eval.frozen as frozen
+import rta.freeze
+from rta.cli import main
+from rta.detect.run import run_id_for, run_world
+from rta.eval import arm_by_name, run_eval
+from rta.eval.frozen import PIN_KEYS, FrozenEvalError, run_frozen_eval
+from rta.eval.report import render
+from rta.world.generator import GENERATOR_VERSION
+from tests.test_freeze import PIN, fake_record
+from tests.test_freeze import never_build_a_reported_world as never_build_a_reported_world  # autouse
+
+SEEDS = (100, 101)  # development worlds standing in for the reported worlds
+ARMS = ("B0", "A", "B", "C", "D", "D-naive")
+COMMIT = "f" * 40
+COMPARED = ("seeds", "budget", "arms_requested", "agents", "waves_shown", "arms", "primary", "family")
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    """A direct ``run_eval`` in the rules shape on the stand-in worlds, and every arm's run of
+    every stand-in world written by ``run_world`` at the τ that run_eval fitted."""
+    direct = asyncio.run(run_eval(arms=ARMS, seeds=SEEDS, agents="rules"))
+    taus = direct["header"]["this_run"]["tau"]
+    runs = tmp_path_factory.mktemp("runs")
+    for name in ARMS:
+        arm = arm_by_name(name).with_agents("rules")
+        for seed in SEEDS:
+            if not (runs / run_id_for(seed, arm.memory, arm.agents, arm.poisoning)).exists():
+                asyncio.run(run_world(seed, runs, memory=arm.memory, agents="rules", cutoff=taus[name],
+                                      poisoning=arm.poisoning))  # fmt: skip
+    for directory in runs.iterdir():  # the frozen evaluation reads the summary and decisions only
+        shutil.rmtree(directory / "world")
+        (directory / "trace.jsonl").unlink()
+    return direct, taus, runs
+
+
+def record_for(direct: dict[str, Any], taus: dict[str, int]) -> dict[str, Any]:
+    """The synthetic freeze record: the fake record of tests/test_freeze.py with every arm's τ and
+    tuning false positives set to what ``run_eval`` fitted (12 of 268 for D and D-naive, which
+    have no row in the arms table)."""
+    record = fake_record()
+    for fit in record["taus"]:
+        fit["tau"] = taus[fit["arm"]]
+        if fit["arm"] in direct["arms"]:
+            fit["tuning_benign_fp_customers"], fit["tuning_benign_cohort"] = direct["arms"][fit["arm"]][
+                "tuning_benign_fp"
+            ]
+    return record
+
+
+@pytest.fixture
+def setup(built, tmp_path, monkeypatch):
+    """A private copy of the runs, the synthetic record at the record path, the stand-in worlds
+    and the tag's commit. Returns (direct report, τ by arm, runs directory, record path)."""
+    direct, taus, source = built
+    runs = tmp_path / "runs"
+    # Hard links keep the copies free on a small temporary disk; every edit below replaces a file
+    # (``replace``) rather than writing into it, so the shared runs are never changed.
+    shutil.copytree(source, runs, copy_function=os.link)
+    path = tmp_path / "tuning-freeze.json"
+    path.write_text(json.dumps(record_for(direct, taus)), "utf-8")
+    monkeypatch.setattr(rta.freeze, "RECORD_PATH", path)
+    monkeypatch.setattr(frozen, "reported_worlds", lambda record: list(SEEDS))
+    monkeypatch.setattr(frozen, "freeze_commit", lambda record: COMMIT)
+    return direct, taus, runs, path
+
+
+def summary_path(runs: Path, seed: int, name: str, agents: str = "rules", repeat: bool = False) -> Path:
+    arm = arm_by_name(name).with_agents(agents)  # type: ignore[arg-type]
+    base = runs / "repeat" if repeat else runs
+    return base / run_id_for(seed, arm.memory, arm.agents, arm.poisoning) / "summary.json"
+
+
+def replace(path: Path, text: str) -> None:
+    """Write ``path`` as a new file, never into a hard-linked one."""
+    path.unlink()
+    path.write_text(text, "utf-8")
+
+
+def edit(path: Path, change) -> None:
+    summary = json.loads(path.read_text("utf-8"))
+    change(summary)
+    replace(path, json.dumps(summary))
+
+
+def model_record(**changes: Any) -> dict[str, Any]:
+    """A model run's record as ``ModelClient.record`` writes it, for a strict run under the pin."""
+    record = {
+        "pin": {"file": "rta/detect/model_pin.json", **{key: PIN[key] for key in PIN_KEYS}},
+        "views_asked": 40, "strict": True, "no_fallback": True, "fallbacks": 0, "fallback_reasons": {},
+        "answers": {"fresh": 40, "from_run": 0, "from_cache": 0}, "cli_calls": 40, "retries": 0,
+        "pauses": [], "tokens": {}, "call_seconds": 12.0,
+    }  # fmt: skip
+    record.update(changes)
+    return record
+
+
+def make_model_run(runs: Path, seed: int, *, repeat: bool = False, **changes: Any) -> Path:
+    """Arm A's model run of ``seed``: B0's rules run (the same decisions in the rules shape) with
+    arm A's run id and a model record. Nothing is replayed and no model is called."""
+    source = summary_path(runs, seed, "B0").parent
+    target = summary_path(runs, seed, "A", agents="model", repeat=repeat).parent
+    target.mkdir(parents=True)
+    shutil.copy(source / "decisions.jsonl", target / "decisions.jsonl")
+    summary = json.loads((source / "summary.json").read_text("utf-8"))
+    summary.update(run_id=run_id_for(seed, "off", "model"), agents="model")
+    summary["stats"]["model"] = model_record(**changes)
+    (target / "summary.json").write_text(json.dumps(summary), "utf-8")
+    return target
+
+
+# ----- the happy path ----------------------------------------------------------------------------
+
+
+def test_run_outputs_record_how_they_were_run(built):
+    _, taus, runs = built
+    summary = json.loads(summary_path(runs, 100, "D").read_text("utf-8"))
+    assert summary["memory"] == "patterns"
+    assert summary["poisoning"] == "governed"
+    assert summary["cutoff"] == taus["D"]
+    assert summary["generator_version"] == GENERATOR_VERSION
+    assert isinstance(summary["seconds"], float)
+
+
+def test_frozen_eval_matches_a_direct_run_eval(setup):
+    direct, taus, runs, _ = setup
+    report = run_frozen_eval(runs, arms=ARMS, agents="rules")
+    for key in COMPARED:
+        assert report[key] == direct[key], key
+    descriptive = {k: v for k, v in report["descriptive"].items() if k != "cost_and_latency"}
+    assert descriptive == {k: v for k, v in direct["descriptive"].items() if k != "cost_and_latency"}
+    for name in ARMS:
+        assert (
+            report["descriptive"]["cost_and_latency"][name]["memory_calls"]
+            == (direct["descriptive"]["cost_and_latency"][name]["memory_calls"])
+        )
+    # R1: the header's frozen values come from the record, the tag and the pin.
+    header = report["header"]
+    assert header["tuning_freeze_commit"] == COMMIT
+    assert (header["model"], header["cli_version"], header["n_live"]) == (PIN["model"], PIN["cli_version"], 0)
+    assert header["tau"] == taus
+    assert header["this_run"]["tau"] == taus
+    # Which run record each arm and world used.
+    used = {(tuple(u["arms"]), u["seed"]): u["run"] for u in report["runs_used"]}
+    assert used[(("B0", "A"), 100)] == "seed-100-memory-off-rules"
+    assert used[(("D-naive",), 101)] == "seed-101-memory-patterns-rules-poisoning-naive"
+    assert len(used) == 5 * len(SEEDS)  # B0 and A share one run in the rules shape
+    assert report["runs"]["failed"] == []
+    assert report["runs"]["repeats"] == []
+    text = render(report)
+    assert text.startswith("# Evaluation (development worlds; not a result; τ read from the freeze record")
+    assert f"| Tuning freeze commit | {COMMIT} | |" in text
+    assert "| N_live | 0 |" in text
+    assert "not frozen" not in text
+    assert "| B0, A | 100 | seed-100-memory-off-rules | none |" in text
+    assert render({**report, "seeds": [2, 3]}).startswith("# Evaluation (reported worlds; τ read from")
+
+
+def test_model_runs_are_read_with_their_pin(setup):
+    _, _, runs, _ = setup
+    for seed in SEEDS:
+        make_model_run(runs, seed)
+    report = run_frozen_eval(runs, arms=("A",))
+    assert report["agents"] == {"A": "model"}
+    assert [u["run"] for u in report["runs_used"]] == [f"seed-{s}-memory-off-model" for s in SEEDS]
+    assert report["header"]["this_run"]["model"] == PIN["model"]
+    assert report["descriptive"]["cost_and_latency"]["A"]["model_calls"] is not None
+
+
+def test_frozen_eval_makes_no_model_or_meko_call(setup, monkeypatch):
+    """No runner, client, CLI, agent, FakeMeko or gateway is constructed, and nothing is replayed."""
+    _, _, runs, _ = setup
+    for seed in SEEDS:
+        make_model_run(runs, seed)
+
+    class Called(Exception):
+        pass
+
+    def forbid(*args, **kwargs):
+        raise Called
+
+    import rta.detect.agents
+    import rta.detect.claude_cli
+    import rta.detect.model_client
+    import rta.detect.run
+    import rta.eval.harness
+    import rta.memory
+    import rta.memory.factory
+    import rta.memory.fake
+    import rta.memory.gateway
+
+    for target, name in (
+        (rta.detect.run, "replay_world"), (rta.eval.harness, "replay_world"), (rta.detect.run, "make_agents"),
+        (rta.detect.agents, "make_agents"), (rta.detect.run, "open_gateway"), (rta.memory, "open_gateway"),
+        (rta.memory.factory, "open_gateway"),
+    ):  # fmt: skip
+        monkeypatch.setattr(target, name, forbid)
+    for cls in (rta.detect.model_client.ModelClient, rta.detect.claude_cli.IsolatedCli,
+                rta.memory.fake.FakeMeko, rta.memory.gateway.MemoryGateway):  # fmt: skip
+        monkeypatch.setattr(cls, "__init__", forbid)
+    # Arm A's own agents (its synthetic model runs), then every arm in the rules shape.
+    report = run_frozen_eval(runs, arms=("A",))
+    assert report["arms"]["A"]["cutoff"] > 0
+    report = run_frozen_eval(runs, arms=ARMS, agents="rules")
+    assert set(report["arms"]) == {"B0", "A", "B", "C"}
+
+
+# ----- refusals ----------------------------------------------------------------------------------
+
+
+def test_no_record_is_refused(setup, monkeypatch, tmp_path):
+    _, _, runs, path = setup
+    path.unlink()
+    with pytest.raises(FrozenEvalError, match="no tuning freeze record"):
+        run_frozen_eval(runs, agents="rules")
+
+
+def test_invalid_record_is_refused(setup):
+    direct, taus, runs, path = setup
+    record = record_for(direct, taus)
+    record["n_live"] = 7
+    path.write_text(json.dumps(record), "utf-8")
+    with pytest.raises(FrozenEvalError, match="not valid"):
+        run_frozen_eval(runs, agents="rules")
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda s: s.update(seed=102), "seed is 102, expected 100"),
+        (lambda s: s.update(memory="signals"), "memory is 'signals'"),
+        (lambda s: s.update(run_id="seed-100-memory-signals-rules"), "run_id is"),
+        (lambda s: s.update(agents="model"), "agents is 'model'"),
+        (lambda s: s.update(cutoff=s["cutoff"] - 1), "cutoff is"),
+        (lambda s: s.update(generator_version="world-v0"), "generator_version is 'world-v0'"),
+        (lambda s: s.pop("seconds"), "no run statistics or seconds"),
+        (lambda s: s["stats"].update(model=model_record()), "a rules run has a model record"),
+    ],
+)
+def test_mismatched_runs_are_refused(setup, change, message):
+    _, _, runs, _ = setup
+    edit(summary_path(runs, 100, "C"), change)
+    with pytest.raises(FrozenEvalError, match=message) as caught:
+        run_frozen_eval(runs, agents="rules")
+    assert "seed-100-memory-patterns-rules" in str(caught.value)
+
+
+def test_a_wrong_tau_in_the_record_is_refused(setup):
+    direct, taus, runs, path = setup
+    record = record_for(direct, taus)
+    for fit in record["taus"]:
+        if fit["arm"] == "B":
+            fit["tau"] += 1
+    path.write_text(json.dumps(record), "utf-8")
+    with pytest.raises(FrozenEvalError, match=r"arm B, world 100: .*cutoff is"):
+        run_frozen_eval(runs, agents="rules")
+
+
+def test_missing_run_is_refused(setup):
+    _, _, runs, _ = setup
+    shutil.rmtree(summary_path(runs, 101, "D-naive").parent)
+    with pytest.raises(FrozenEvalError, match="arm D-naive, world 101: no run record"):
+        run_frozen_eval(runs, agents="rules")
+
+
+def test_incomplete_decisions_are_refused(setup):
+    _, _, runs, _ = setup
+    decisions = summary_path(runs, 100, "B").with_name("decisions.jsonl")
+    lines = decisions.read_text("utf-8").splitlines()
+    replace(decisions, "\n".join(lines[:-1]) + "\n")
+    with pytest.raises(FrozenEvalError, match="not one per world event"):
+        run_frozen_eval(runs, agents="rules")
+
+
+def test_a_crashed_run_without_a_repeat_is_refused(setup):
+    _, _, runs, _ = setup
+    summary_path(runs, 100, "B").unlink()
+    with pytest.raises(
+        FrozenEvalError, match=r"seed-100-memory-signals-rules failed .*incomplete.* no repeat"
+    ):
+        run_frozen_eval(runs, agents="rules")
+
+
+def test_a_poisoning_run_without_citation_counts_is_refused(setup):
+    _, _, runs, _ = setup
+    edit(summary_path(runs, 100, "D"), lambda s: s["stats"].pop("poisoning"))
+    with pytest.raises(FrozenEvalError, match="no citation counts"):
+        run_frozen_eval(runs, agents="rules")
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"pin": {"file": "x", **{k: PIN[k] for k in PIN_KEYS}, "cli_version": "2.0.0"}}, "pin cli_version"),
+        ({"pin": {"file": "x", **{k: PIN[k] for k in PIN_KEYS}, "model": "claude-x"}}, "pin model"),
+        ({"no_fallback": False, "strict": False}, "not strict"),
+        ({"answers": {"fresh": 30, "from_run": 0, "from_cache": 10}}, "from the cache"),
+        ({"pin": None}, "no model record with its pin"),
+    ],
+)
+def test_model_runs_that_do_not_match_the_pin_are_refused(setup, changes, message):
+    _, _, runs, _ = setup
+    make_model_run(runs, 100, **changes)
+    make_model_run(runs, 101)
+    with pytest.raises(FrozenEvalError, match=message):
+        run_frozen_eval(runs, arms=("A",))
+
+
+def test_a_fallback_without_a_repeat_is_refused(setup):
+    _, _, runs, _ = setup
+    make_model_run(runs, 100, fallbacks=2, no_fallback=False)
+    make_model_run(runs, 101)
+    with pytest.raises(FrozenEvalError, match=r"failed .rules-only fallback in 2 .* no repeat"):
+        run_frozen_eval(runs, arms=("A",))
+
+
+def test_a_repeat_replaces_a_failed_run_and_is_listed(setup):
+    _, _, runs, _ = setup
+    make_model_run(runs, 100, fallbacks=2, no_fallback=False)
+    make_model_run(runs, 100, repeat=True)
+    make_model_run(runs, 101)
+    report = run_frozen_eval(runs, arms=("A",))
+    assert report["runs_used"][0] == {"arms": ["A"], "seed": 100, "run": "repeat/seed-100-memory-off-model",
+                                      "repeat_of": "seed-100-memory-off-model"}  # fmt: skip
+    assert report["runs"]["repeats"][0]["repeat_of"] == "seed-100-memory-off-model"
+    [failed] = report["runs"]["failed"]
+    assert failed["run_id"] == "seed-100-memory-off-model"
+    assert failed["failure"].startswith("rules-only fallback in 2")
+    assert report["arms"]["A"]["model_fallbacks"] == 0  # the failed run is in no analysis
+    assert report["descriptive"]["cost_and_latency"]["A"]["worlds"] == 2
+    text = render(report)
+    assert "| A | 100 | repeat/seed-100-memory-off-model | seed-100-memory-off-model |" in text
+
+
+def test_a_crashed_run_is_replaced_by_its_repeat(setup):
+    _, _, runs, _ = setup
+    make_model_run(runs, 100)
+    (summary_path(runs, 100, "A", agents="model")).unlink()
+    make_model_run(runs, 100, repeat=True)
+    make_model_run(runs, 101)
+    report = run_frozen_eval(runs, arms=("A",))
+    [failed] = report["runs"]["failed"]
+    assert failed["run_id"] == "seed-100-memory-off-model"
+    assert failed["failure"].startswith("seed-100-memory-off-model: its outputs are incomplete")
+    assert report["runs_used"][0]["run"] == "repeat/seed-100-memory-off-model"
+
+
+def test_a_failed_repeat_is_refused(setup):
+    _, _, runs, _ = setup
+    make_model_run(runs, 100, fallbacks=1, no_fallback=False)
+    make_model_run(runs, 100, repeat=True, fallbacks=1, no_fallback=False)
+    make_model_run(runs, 101)
+    with pytest.raises(FrozenEvalError, match=r"repeat .* shows a rules-only fallback"):
+        run_frozen_eval(runs, arms=("A",))
+
+
+def test_a_repeat_of_a_run_that_did_not_fail_is_refused(setup):
+    _, _, runs, _ = setup
+    make_model_run(runs, 100)
+    make_model_run(runs, 100, repeat=True)
+    make_model_run(runs, 101)
+    with pytest.raises(FrozenEvalError, match="did not fail, but repeat/seed-100-memory-off-model exists"):
+        run_frozen_eval(runs, arms=("A",))
+
+
+# ----- the freeze commit -------------------------------------------------------------------------
+
+
+def git(repo: Path, *args: str) -> str:
+    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True)  # noqa: S603, S607
+    return done.stdout.strip()
+
+
+def test_freeze_commit_is_the_tagged_commit_holding_this_record(built, tmp_path, monkeypatch):
+    """A private repository with the record committed and tagged: the tag's commit is printed, and
+    a tag missing or holding another record is refused."""
+    direct, taus, _ = built
+    repo = tmp_path / "repo"
+    (repo / "rta").mkdir(parents=True)
+    git(repo, "init", "-q")
+    for key, value in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
+        git(repo, "config", key, value)
+    monkeypatch.setattr(frozen, "REPO", repo)
+    record = record_for(direct, taus)
+    raw = json.dumps(record)
+    parsed = rta.freeze.parse_record(raw.encode())
+    with pytest.raises(FrozenEvalError, match="tag cannot be read"):
+        frozen.freeze_commit(parsed)
+    (repo / "rta" / "tuning-freeze.json").write_text(raw, "utf-8")
+    git(repo, "add", "rta/tuning-freeze.json")
+    git(repo, "commit", "-q", "-m", "record")
+    git(repo, "tag", "tuning-freeze")
+    assert frozen.freeze_commit(parsed) == git(repo, "rev-parse", "HEAD")
+    other = copy.deepcopy(record)
+    other["end_date"] = "2027-01-11T23:59:00Z"
+    other_record = rta.freeze.parse_record(json.dumps(other).encode())
+    with pytest.raises(FrozenEvalError, match="is not the record in use"):
+        frozen.freeze_commit(other_record)
+
+
+# ----- the command line --------------------------------------------------------------------------
+
+
+def test_cli_frozen_mode(setup, tmp_path, monkeypatch, capsys):
+    _, _, runs, _ = setup
+    # The command reads each arm's own agents: here arm A's synthetic model runs, and B0's rules runs.
+    for seed in SEEDS:
+        make_model_run(runs, seed)
+    out = tmp_path / "out"
+    assert main(["eval", "--frozen", "--runs", str(runs), "--arms", "B0,A", "--out", str(out)]) == 0
+    text = (out / "eval.md").read_text("utf-8")
+    assert f"| Tuning freeze commit | {COMMIT} | |" in text
+    assert "| A | 101 | seed-101-memory-off-model | none |" in text
+    assert json.loads((out / "eval.json").read_text("utf-8"))["mode"] == "frozen"
+    capsys.readouterr()
+    assert main(["eval", "--frozen", "--runs", str(runs), "--arms", "B", "--out", str(out)]) == 2
+    assert "refused: arm B, world 100: no run record seed-100-memory-signals-model" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--frozen"], "needs --runs"),
+        (["--runs", "x"], "--runs is read only with --frozen"),
+        (["--frozen", "--runs", "x", "--seeds", "100"], "takes no --seeds"),
+        (["--frozen", "--runs", "x", "--agents", "rules"], "takes no --agents"),
+        (["--frozen", "--runs", "x", "--arms", "E"], "unknown arm"),
+    ],
+)
+def test_cli_frozen_mode_guards(argv, message, capsys, tmp_path):
+    assert main(["eval", *argv, "--out", str(tmp_path / "out")]) == 2
+    assert message in capsys.readouterr().out
+    assert not (tmp_path / "out").exists()
+
+
+def test_cli_frozen_mode_refuses_without_a_record(capsys, tmp_path):
+    assert main(["eval", "--frozen", "--runs", str(tmp_path), "--out", str(tmp_path / "out")]) == 2
+    assert "refused: no tuning freeze record" in capsys.readouterr().out

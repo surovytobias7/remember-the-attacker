@@ -4,7 +4,9 @@
 cutoff on the tuning worlds, runs every arm on the evaluation worlds, and computes the primary
 test, the family H2-H6 and the descriptive results, under the protocol's result header and next to
 the failed runs, repeats and pauses of its run records. Before the tuning freeze it runs the
-development worlds 100-119 only, so nothing it prints is a result.
+development worlds 100-119 only, so nothing it prints is a result. After the freeze,
+`rta eval --frozen` scores the reported worlds from the frozen cutoffs and the existing runs,
+with no replay (see "Frozen mode" below).
 
 ```
 uv run rta eval                          # all six arms in the rules shape on worlds 100-119
@@ -12,6 +14,7 @@ uv run rta eval --seeds 100-104          # fewer worlds
 uv run rta eval --arms B0,C              # some arms (the tests that need others enter with p = 1)
 uv run rta eval --agents arm             # each arm's own agents: A-D call Claude Opus (slow)
 uv run rta eval --agents arm --parallel 4   # as the protocol runs them (docs/model-mode.md)
+uv run rta eval --frozen --runs <dir>    # after the freeze: reported worlds, frozen τ, no replay
 ```
 
 Output goes to `data/generated/eval/` (ignored by git): `eval.json` with every number, and
@@ -143,11 +146,12 @@ governed,naive`); `--arms B0,A,B,C` leaves them out.
    opens with them and repeats them in one line under every result table; `eval.json` has them
    under `header`. Every value but the generator version comes from the freeze record, which
    `run_eval` takes as a plain input (`frozen`, keys `tuning_freeze_commit`, `model`,
-   `cli_version`, `n_live` and `tau` by arm). Until it exists, `rta eval` passes none, and each
-   value prints as "not frozen". The frozen values are checked before any run: unknown keys,
+   `cli_version`, `n_live` and `tau` by arm). `rta eval` without `--frozen` passes none, and each
+   value prints as "not frozen"; `rta eval --frozen` fills every one (see "Frozen mode").
+   The frozen values are checked before any run: unknown keys,
    a `tau` that is not a mapping from arm names to cutoffs, or an unknown arm are refused. Next to
    them the header shows what the run itself used: the τ it
-   fitted on the tuning worlds (until the evaluation reads frozen cutoffs, the tables use these),
+   fitted on the tuning worlds (without `--frozen`, the tables use these),
    and the model and CLI version of the pin its model calls ran under ("no model called" in the
    rules shape). Where a frozen value differs from what the run used (a τ, the model or the CLI
    version), a warning under the header names it, since the tables use this run's values.
@@ -165,7 +169,8 @@ world, tuning or evaluation; arms that share a replay share its record. Fields: 
 `pauses` with `pause_seconds`, and three for the protocol's "Runs and reruns": `status`
 (`completed` or `failed`), `failure` (the reason) and `repeat_of` (the run id of the failed run a
 repeat replaces). A run with any rules fallback is failed, an infrastructure failure. The harness
-repeats no run yet, so `repeat_of` is always empty and `runs.repeats` lists none; with
+repeats no run yet, so without `--frozen` `repeat_of` is always empty and `runs.repeats` lists
+none (in frozen mode they come from the runs read, see "Frozen mode"); with
 `--no-fallback`, the first fallback ends the command, which then writes no report. `runs.failed`,
 `runs.repeats` and `runs.pauses` are read from the records. A record holds counts and timings
 only: no decision, score, label or campaign.
@@ -179,6 +184,62 @@ process. The report says so under the pauses table whenever an answer came from 
 The live-Meko machinery (allocations, probes and Meko's retries) is not covered yet, nor are the
 actions on the events D's and D-naive's claims target (above). Retries and usage-limit pauses of model calls are in
 place ([`docs/model-mode.md`](model-mode.md)).
+
+## Frozen mode: `rta eval --frozen`
+
+After the tuning freeze every arm's τ is fixed in the freeze record
+([`docs/freeze-record.md`](freeze-record.md)) and every arm runs every reported world once ("One
+replay serves every cutoff", "Runs and reruns"). Replaying the tuning worlds to refit τ, or the
+reported worlds to score them, would break the single-replay rule and spend the model and Meko
+calls twice. `rta eval --frozen --runs <dir>` (`rta.eval.frozen.run_frozen_eval`) therefore
+replays nothing and fits nothing. It reads every arm's τ (FakeMeko) from the record and each arm's
+run of each reported world from the outputs of `rta.detect.run.run_world` or
+`rta.detect.model_runs.run_world_model`, then scores them with the same code as development mode
+(`rta.eval.harness.evaluate`) and writes `eval.json` and `eval.md` as usual. It constructs no
+model client, CLI, agent, FakeMeko or gateway. The worlds are the primary test's list in the
+record (seeds 2-21, which every confirmatory list equals); `--seeds` and `--agents` are refused,
+because each arm's own agents' runs are read. The development mode above is unchanged.
+
+**Where a run is found.** Under `<dir>`, an arm's run of world `s` is the directory named by its
+run id, `run_id_for(s, memory, agents, poisoning)` (for example `seed-2-memory-patterns-model`),
+holding `summary.json` and `decisions.jsonl`. Its one allowed repeat is the same run written under
+`<dir>/repeat/<run id>`; until repeats get run ids of their own (item F8 of
+[`docs/tuning-freeze.md`](tuning-freeze.md)), the report names it `repeat/<run id>`. Both writers
+now add to `summary.json` the arm's `memory` and `poisoning`, the `cutoff` its actions used, the
+`generator_version` and the replay's `seconds`.
+
+**Which run is used** (one run per arm, backend and world; at most one repeat, only after an
+infrastructure failure, and the repeat replaces the failed run):
+
+- The first run is **failed** when its outputs are incomplete (a crash: `summary.json` or
+  `decisions.jsonl` missing or unreadable) or its model record shows a rules-only fallback. Its
+  repeat is then used and must pass every check below. With no repeat, or a repeat that fails too,
+  the evaluation is refused: a second repeat is never allowed.
+- Otherwise the first run is used, and a repeat next to it is refused: a run is repeated only after
+  a failure, and choosing between two good runs would choose by result.
+
+**Checks.** The evaluation is refused, naming the arm, world and run, when the record is missing
+or not valid, or when the run used does not match: its run id, seed, agents, memory or poisoning
+are not the arm's; its cutoff is not the arm's frozen τ; its generator version is not the code's;
+a model run's pin (model, CLI version, effort, configuration, prompt and schema hashes) is not the
+pinned one, its client was not strict (`no_fallback`), or some answers came from the answer cache
+(a run starts with no cached answers); a rules run has a model record; its decisions are not
+exactly one per world event with an integer score; or a poisoning arm's summary has no citation
+counts. It is also refused when the `tuning-freeze` tag cannot be read or the record at that tag
+is not the record in use.
+
+**Report.** The result header's frozen values are filled (item R1): the commit of the
+`tuning-freeze` tag, the model id and CLI version of the pin (whose digest the record holds), N_live
+and every arm's τ; the header's "this run" column shows the τ of the runs read, which equals the
+frozen one. The title says the τ was read from the freeze record and nothing was replayed. The
+"Runs" section lists, for every arm and world, the run directory used and the failed run it
+replaces (`runs_used` in `eval.json`); failed first runs are listed with their reason but enter no
+analysis, and cost and latency come from the runs used. Each tuning false-positive count in the
+arms table is the record's.
+
+Not covered yet: arm C's live replication (the live path is missing), a missing pair (the
+protocol's step 8 reports it as missing; frozen mode refuses instead), and an entry point that
+writes the reported runs (`rta run` takes the tuning seeds only).
 
 ## Wave 3 is withheld before the freeze
 
@@ -202,8 +263,8 @@ for reported worlds that the tuning freeze record unlocks
 
 The reported seeds 2-21 are refused before any run starts until the freeze record unlocks them,
 and reported and development worlds are never evaluated together. The tuning seeds are always
-refused: they fit τ and are never evaluation worlds. The `rta eval` command still takes the
-development worlds only.
+refused: they fit τ and are never evaluation worlds. The `rta eval` command replays the
+development worlds only; `rta eval --frozen` scores the reported worlds without a replay.
 
 ## Measured on the development worlds (rules shape, FakeMeko)
 
