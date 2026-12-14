@@ -25,7 +25,8 @@ the rules (see "Failed calls, usage limits and fallbacks"): both commands includ
 on them before it replays the development worlds 100-119), and the protocol disables the fallback
 in tuning and reported runs. The live path of `rta run` (`--live-confirm` or `--live-dry-run`,
 [`docs/live-runs.md`](live-runs.md)) runs the development worlds 100-119 too, and after the
-freeze arm C on the reported worlds of the record's live replication; it ignores
+freeze arm C on the reported worlds of the record's live replication, with `--live-confirm` only
+(never `--live-dry-run`); it ignores
 `--parallel` (it calls the model one call at a time, with no prefetch) and refuses
 `--model-cache shared`; each of its runs has a new run id, so it starts with no cached answers.
 `rta eval` keeps its client strict for the development replays too. `--no-fallback` is still

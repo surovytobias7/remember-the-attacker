@@ -123,6 +123,9 @@ no time measured at all means the assumption failed.
 
 ## Not here
 
+- τ(C, live) is fitted afterwards from the two live tuning runs' records, with no Meko or model
+  call: `rta tau` ([`docs/live-tau.md`](live-tau.md), item A8).
+
 - The settle wait of reported runs (the frozen settle time after every write and turn, or 20
   minutes if the assumption failed) is in `rta/detect/replication.py`
   ([`docs/live-runs.md`](live-runs.md), "The live replication on the reported worlds").

@@ -226,6 +226,7 @@ def pool_for(seed: int) -> str | None:
 
 def check_live_allowed(seed: int, memory: str, settings: Settings, options: LiveOptions, runner: Any) -> None:
     """Every refusal that needs no Meko call and no file (LiveRunRefused, fixed text)."""
+    replication.refuse_dry_run(seed, options.dry_run)  # no dry run of seeds 2-22 (14 Dec 2026)
     if MemoryMode(memory) is MemoryMode.OFF:
         raise LiveRunRefused("--memory off makes no Meko call; it needs no live run")
     if options.dry_run:
