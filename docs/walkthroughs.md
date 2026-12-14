@@ -16,8 +16,9 @@ Each `RUN_DIR` is a run output directory of one world, from `rta run`, `rta demo
 (`data/generated/demo/demo-seed-<n>-memory-<arm>-rules`), `run_world` or a model run:
 `summary.json`, `decisions.jsonl`, `trace.jsonl`, the world (`world/`, or `--world`), and for the
 poisoning arms `injections.jsonl` and `injected_decisions.jsonl` (the injections are rebuilt from
-the frozen script when a model run did not write them). The runs must have replayed the same
-world. The output is one Markdown file, by default
+the frozen script when a model run did not write them; a model run's summary has no campaign
+outcomes, so they are scored from its decisions by `rta.detect.score.score_run`, waves 1-2
+only). The runs must have replayed the same world. The output is one Markdown file, by default
 `data/generated/walkthroughs/<primary run id>.md` (ignored by git), or `--out`. The same runs give
 the same bytes: nothing in it depends on the time, the machine or the paths.
 

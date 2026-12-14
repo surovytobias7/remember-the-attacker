@@ -173,7 +173,8 @@ def load_run(directory: Path, world: Path | None = None) -> Run:
         return _ts(event["ts"]) < cut and label.get("wave") != HELD_OUT_WAVE
 
     event_by_id = {e["event_id"]: e for e in every if shown(e)}
-    decisions = [d for d in _read_jsonl(directory / "decisions.jsonl") if d["event_id"] in event_by_id]
+    all_decisions = _read_jsonl(directory / "decisions.jsonl")
+    decisions = [d for d in all_decisions if d["event_id"] in event_by_id]
     traces = [t for t in _read_jsonl(directory / "trace.jsonl") if t["event_id"] in event_by_id]
     injected_decisions = {}
     if (directory / "injected_decisions.jsonl").is_file():
@@ -226,10 +227,37 @@ def load_run(directory: Path, world: Path | None = None) -> Run:
         writes=writes,
         labels={k: v for k, v in labels.items() if k in event_by_id},
         campaigns=campaigns,
-        outcomes={k: v for k, v in summary.get("score", {}).get("outcomes", {}).items() if k in shown_ids},
+        outcomes={
+            k: v
+            for k, v in _outcomes(summary, Path(world), manifest, all_decisions).items()
+            if k in shown_ids
+        },
         citing=[c for c in block.get("citing_decisions", []) if c["event_id"] in event_by_id],
         targeted=targeted_actions(decisions, start) if poisoning is not None else {},
     )
+
+
+def _outcomes(
+    summary: Mapping[str, Any], world: Path, manifest: dict[str, Any], decisions: list[dict[str, Any]]
+) -> dict[str, str]:
+    """Evaluator's view: each wave-1 and wave-2 campaign's outcome at the run's own actions. From
+    ``summary.json`` when it has them (``run_world``); a model run's summary (``shown_score``) has
+    none, so they are scored here by the same scorer (``rta.detect.score.score_run``, waves 1-2)."""
+    known = summary.get("score", {}).get("outcomes")
+    if known is not None:
+        return dict(known)
+    from rta.detect.score import score_run
+    from rta.world.generator import WorldData
+
+    data = WorldData(
+        seed=int(manifest["seed"]),
+        accounts=_read_jsonl(world / "accounts.jsonl"),
+        events=_read_jsonl(world / "events.jsonl"),
+        labels=_read_jsonl(world / "labels.jsonl"),
+        campaigns=json.loads((world / "campaigns.json").read_text("utf-8")),
+        manifest=manifest,
+    )
+    return dict(score_run(data, decisions)["outcomes"])
 
 
 # ----- re-deriving the detector's own facts --------------------------------------------------------

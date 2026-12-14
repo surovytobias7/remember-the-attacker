@@ -280,3 +280,19 @@ def test_recall_pick_without_memory_off_claims_no_lead(loaded: dict[str, W.Run])
     with_off = W.pick_recall(loaded["on"], loaded["off"])
     assert with_off is not None
     assert "caught earlier" in with_off.why
+
+
+def test_model_run_summary_without_outcomes(runs: dict[str, Path], tmp_path: Path) -> None:
+    """A model run's summary (``shown_score``) has no outcomes and the run writes no world: they are
+    scored from the decisions, exactly as ``run_world``'s summary has them."""
+    model = tmp_path / "model"
+    model.mkdir()
+    for name in ("decisions.jsonl", "trace.jsonl"):
+        (model / name).write_bytes((runs["on"] / name).read_bytes())
+    summary = json.loads((runs["on"] / "summary.json").read_text("utf-8"))
+    summary["score"] = {k: v for k, v in summary["score"].items() if k != "outcomes"}
+    (model / "summary.json").write_text(json.dumps(summary), "utf-8")
+    run = W.load_run(model, runs["on"] / "world")
+    expected = W.load_run(runs["on"]).outcomes
+    assert expected
+    assert run.outcomes == expected
