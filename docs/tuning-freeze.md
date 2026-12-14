@@ -168,7 +168,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 |---|---|---|---|---|---|
 | H1 | Injection script | H6 in detail: "The injection script (claims, texts and times) ... frozen" | `poisoning-v1` | `rta/detect/poisoning.py`; [`docs/poisoning.md`](poisoning.md) | done |
 | H2 | Citation-matching rule | H6 in detail: "the citation-matching rule are frozen" | Canary match and the text rule per claim | `rta/detect/poisoning.py` | done |
-| H3 | H6 in the harness | Secondary results | Per-world counts | `rta/detect/h6.py`, `rta poisoning`; `rta eval` runs D and D-naive for H6 (no τ, G9) | done |
+| H3 | H6 in the harness | Secondary results | Per-world counts | `rta/detect/h6.py`, `rta poisoning`; `rta eval` fits D's and D-naive's τ and runs them for H6; H6 enters with p = 1 when either is infeasible | done |
 
 ### Reporting
 

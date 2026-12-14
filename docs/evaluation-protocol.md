@@ -1266,8 +1266,8 @@ that already had an entry here keeps it here.
   latency wall-clock seconds less pauses. The harness keeps one record per replay with its
   status, failure reason, repeat field, pauses, memory calls and timings, and lists failed runs,
   repeats and pauses per arm, backend and world next to the result. D and D-naive now run in the
-  harness for H6 only, with no τ (gap G9 stays open), so H6 enters the family with its sign-flip
-  p instead of p = 1. No arm, detector, memory or scoring code changed. The definitions were
+  harness for H6 only, so H6 enters the family with its sign-flip p instead of p = 1 (the τ fits
+  of D and D-naive were added later; see the file in `docs/protocol-changes/` of this branch). No arm, detector, memory or scoring code changed. The definitions were
   written before any of the rows had been computed on any world; a run on development worlds
   100-101, then 100-119 (rules shape, FakeMeko), checked the code, and nothing was changed after
   it. On 100-119 it gave H6 sum d = 57 (the same counts as `rta poisoning`), H4's Holm-adjusted p

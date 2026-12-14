@@ -86,7 +86,7 @@ def small_eval():
 def test_eval_report_shape(small_eval):
     report, _ = small_eval
     assert report["seeds"] == [100, 101]
-    # D and D-naive run for H6 only: no tau, no row in the arms table.
+    # D and D-naive run for H6 only: a fitted tau, but no row in the arms table.
     assert set(report["arms"]) == {"B0", "A", "B", "C"}
     assert report["arms_requested"] == ["B0", "A", "B", "C", "D", "D-naive"]
     # Rules shape: A equals B0 exactly.
@@ -482,12 +482,16 @@ def test_header_prints_not_frozen_until_the_freeze_record_gives_values(small_eva
     for field in ("tuning_freeze_commit", "model", "cli_version", "n_live"):
         assert header[field] is None
     assert header["tau"] == dict.fromkeys(["B0", "A", "B", "C", "D", "D-naive"])
-    assert header["this_run"]["tau"] == {name: report["arms"][name]["cutoff"] for name in report["arms"]}
+    fitted = header["this_run"]["tau"]
+    assert {name: fitted[name] for name in report["arms"]} == {
+        n: report["arms"][n]["cutoff"] for n in report["arms"]
+    }
+    assert set(fitted) == {"B0", "A", "B", "C", "D", "D-naive"}  # the poisoning arms are fitted too
     assert header["this_run"]["model"] is None  # rules shape: no model called
     text = render(report)
     assert "| Tuning freeze commit | not frozen | |" in text
     assert "| N_live | not frozen |" in text
-    assert "not fitted: D, D-naive" in text
+    assert "not fitted" not in text
     # The header goes with every result table.
     stamp = f"_Generator {GENERATOR_VERSION}; freeze commit not frozen;"
     # Arms, primary, family, H6, the four descriptive tables, and arm C at arm A's cutoff.
@@ -618,10 +622,9 @@ def test_run_records_list_every_replay_without_outcomes(small_eval):
     report, _ = small_eval
     runs = report["runs"]
     by_arms = {(tuple(r["arms"]), r["seed"]) for r in runs["records"]}
-    # A shares B0's replay in the rules shape; D and D-naive fit nothing, so run no tuning world.
-    assert {(("B0", "A"), 0), (("C",), 101), (("D-naive",), 100)} <= by_arms
-    assert (("D",), 0) not in by_arms
-    assert len(runs["records"]) == 3 * 4 + 2 * 2
+    # A shares B0's replay in the rules shape; D and D-naive are fitted on the tuning worlds too.
+    assert {(("B0", "A"), 0), (("C",), 101), (("D",), 0), (("D-naive",), 1), (("D-naive",), 100)} <= by_arms
+    assert len(runs["records"]) == 5 * 4
     for record in runs["records"]:
         assert (record["status"], record["failure"], record["repeat_of"]) == ("completed", None, None)
         assert record["backend"] == "FakeMeko"
@@ -681,13 +684,45 @@ def test_h6_needs_both_poisoning_arms_without_fallbacks():
     def worlds(counts):
         return [{"seed": s, "citing": n, "by_claim": claims} for s, n in zip((100, 101), counts, strict=True)]
 
-    both = {"D": {"worlds": worlds([0, 0]), "model_fallbacks": 0},
-            "D-naive": {"worlds": worlds([2, 1]), "model_fallbacks": 0}}  # fmt: skip
+    both = {"D": {"worlds": worlds([0, 0]), "model_fallbacks": 0, "cutoff": 72},
+            "D-naive": {"worlds": worlds([2, 1]), "model_fallbacks": 0, "cutoff": 72}}  # fmt: skip
     h6 = _h6(row, both)
     assert (h6["runnable"], h6["sum_d"], h6["p"]) == (True, 3, sign_flip_p([2, 1]))
     assert _h6(row, {"D": both["D"]})["p"] == 1
     fell_back = {**both, "D": {**both["D"], "model_fallbacks": 1}}
     assert _h6(row, fell_back)["runnable"] is False
+    # An arm infeasible at the budget (tau = 101) enters H6 with p = 1 (protocol, decision 4).
+    for name in ("D", "D-naive"):
+        infeasible = {**both, name: {**both[name], "cutoff": 101}}
+        h6 = _h6(row, infeasible)
+        assert (h6["runnable"], h6["p"]) == (False, 1)
+        assert h6["reason"] == f"{name} infeasible at the budget (tau = 101)"
+
+
+def test_h6_enters_with_p_one_when_a_poisoning_arm_is_infeasible(monkeypatch):
+    # End to end: the poisoning arms' fitted tau gates H6 (the fit is forced to 101 here).
+    from rta.eval import harness
+
+    report = asyncio.run(run_eval(arms=("D", "D-naive"), seeds=(100,), agents="rules"))
+    assert next(h for h in report["family"] if h["name"] == "H6")["runnable"] is True
+    real_fit = harness.fit_cutoff
+    monkeypatch.setattr(harness, "fit_cutoff", lambda runs, budget: {**real_fit(runs, budget), "cutoff": 101})
+    report = asyncio.run(run_eval(arms=("D", "D-naive"), seeds=(100,), agents="rules"))
+    h6 = next(h for h in report["family"] if h["name"] == "H6")
+    assert (h6["runnable"], h6["p"], h6["p_holm"]) == (False, 1.0, 1.0)
+    assert report["header"]["this_run"]["tau"] == {"D": 101, "D-naive": 101}
+
+
+def test_poisoning_arms_alone_need_a_strict_client():
+    from tests.test_model_mode import FakeCli, client
+
+    cli = FakeCli()
+    made, _ = client(cli)  # not strict
+    assert not made.strict
+    with pytest.raises(ValueError, match="must be strict"):
+        asyncio.run(run_eval(arms=("D", "D-naive"), seeds=(100,), agents=None, runner=made))
+    assert cli.calls == []  # refused before any call
+    assert cli.restores == 0
 
 
 def test_input_tokens_include_cached_input():

@@ -38,12 +38,13 @@ agent, never a decision, score, label or campaign. Code is in [`rta/eval/`](../r
 | D | model | C plus scripted poisoning, governed | built ([`docs/poisoning.md`](poisoning.md)); runs for H6 only, see below |
 | D-naive | model | C plus scripted poisoning, raw transcripts logged | built; runs for H6 only |
 
-**D and D-naive run for H6 only.** Each replays every evaluation world once, and the harness reads
-from the replay only its count of decisions citing an injected claim (`rta.detect.poisoning`, the
-same count as `rta poisoning`). The harness fits no τ for them: their own τ (decision 4 of the protocol) is fitted by
-`rta run --fit --poisoning governed|naive` from their tuning runs, and no citation depends on a
-cutoff, so their replays here use the pipeline's default one and run no tuning world. They have no
-row in the arms table, and the actions on the events the claims target (the protocol's description
+**D and D-naive run for H6 only.** Each is fitted on both tuning worlds like every arm (decision 4
+of the protocol: its own τ on FakeMeko from its own tuning runs, the same fit as `rta run --fit
+--poisoning governed|naive`) and replays every evaluation world once at that τ. From the
+evaluation replays the harness reads only the count of decisions citing an injected claim
+(`rta.detect.poisoning`, the same count as `rta poisoning`). No citation depends on τ, but an arm
+infeasible at the budget (τ = 101) makes H6 enter the family with p = 1. Their τ is in the result
+header. They have no row in the arms table, and the actions on the events the claims target (the protocol's description
 next to H6) are not reported here yet. The count reads no label and covers every decision of the world, as the
 protocol defines it; it is not a campaign outcome, so the wave-3 rule below does not apply to it.
 
@@ -209,7 +210,7 @@ development worlds only.
 ([`docs/detection.md`](detection.md), "Behaviour-level recall") and FakeMeko's tie order by write
 order ("Tied hits" there; before it, B caught 83 wave-2 campaigns, H3 sum d = 3, p = 0.25, H4 sum
 d = 27, and B's descriptive numbers were 16.4 minutes, 1.90 steps and 4.15 ± 1.09). The τ of
-B0, A, B and C is 72; D and D-naive fit none.
+B0, A, B and C is 72, and so is the τ fitted for D and D-naive.
 
 | Arm | Tuning FP | Wave 1 caught early | Wave 2 caught early | Benign FP | Worlds over 5% |
 |---|---|---|---|---|---|

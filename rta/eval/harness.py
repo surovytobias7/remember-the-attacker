@@ -13,9 +13,10 @@
    false positives per campaign caught, time early, potentially avoidable transfer value, analyst
    load, step-ups per 100 benign sessions and ring accounts flagged after the first confirmation;
    cost and latency per 1,000 events from the run records (``rta.eval.runs``).
-5. **H6.** The poisoning arms D and D-naive replay every evaluation world once, for their counts
-   of decisions citing an injected claim only. The harness fits no τ for them: their own τ comes
-   from `rta run --fit --poisoning` (protocol, decision 4), and no count of theirs depends on one.
+5. **H6.** The poisoning arms D and D-naive are fitted on the tuning worlds like every arm
+   (protocol, decision 4) and replay every evaluation world once at their τ, for their counts of
+   decisions citing an injected claim only. No count depends on τ, but an arm infeasible at the
+   budget (τ = 101) makes H6 enter the family with p = 1.
 
 Before the tuning freeze only the development worlds (100-119) can be evaluated, so nothing here
 is a result. **Wave 3 is withheld** until then: the protocol holds the wave-3 playbooks out of the
@@ -214,19 +215,34 @@ async def _run_arm(
 
 
 async def _run_poisoning_arm(
-    arm: Arm, seeds: Sequence[int], settings: Settings | None, runner: Runner | ModelClient | None
+    arm: Arm,
+    seeds: Sequence[int],
+    settings: Settings | None,
+    runner: Runner | ModelClient | None,
+    budget: float,
 ) -> dict[str, Any]:
-    """Arm D or D-naive on every evaluation world, once each, for H6: per world, the decisions
-    citing an injected claim (``rta.detect.poisoning.summarize``; no label is read). No τ is
-    fitted and the replay uses the pipeline's default cutoff, which no citation depends on."""
-    worlds, logged = [], []
+    """Arm D or D-naive for H6. Its τ is fitted on both tuning worlds by the protocol's procedure
+    (``fit_cutoff``, as for every arm; the same fit as ``rta run --fit --poisoning``), and it
+    replays every evaluation world once at that τ. Per world it keeps the decisions citing an
+    injected claim (``rta.detect.poisoning.summarize``; no label is read), which do not depend on
+    τ; the τ decides whether H6 can run (τ = 101 is infeasible, so H6 enters with p = 1)."""
+    tuning, logged = [], []
+    for seed in TUNING_SEEDS:
+        run, record, _ = await _replay(arm, seed, settings, runner, frozenset(), role="tuning")
+        tuning.append(run)
+        logged.append(record)
+    fit = fit_cutoff(tuning, budget)
+    worlds = []
     for seed in seeds:
-        _, record, stats = await _replay(arm, seed, settings, runner, frozenset())
+        _, record, stats = await _replay(arm, seed, settings, runner, frozenset(), cutoff=fit["cutoff"])
         poisoned = stats["poisoning"]
         worlds.append({"seed": seed, "citing": poisoned["decisions_citing_injected_claims"],
                        "by_claim": poisoned["citations_by_claim"]})  # fmt: skip
         logged.append(record)
     return {
+        "cutoff": fit["cutoff"],
+        "tuning_benign_fp_customers": fit["benign_fp_customers"],
+        "tuning_benign_cohort": fit["benign_cohort"],
         "worlds": worlds,
         "model_fallbacks": sum(r["model_fallbacks"] for r in logged),
         "records": logged,
@@ -276,7 +292,7 @@ async def run_eval(
         records.check_frozen(frozen)  # before any run
     waves = shown_waves(seeds)  # wave 3 only for reported worlds, after the freeze
     strict = not isinstance(runner, ModelClient) or runner.strict
-    if not strict and any(arm.available and arm.agents == "model" for arm in wanted):
+    if not strict and any(arm.agents == "model" for arm in wanted):
         # Every model arm is fitted on the tuning worlds first, and a tuning run never falls back
         # to the rules: checked before any call.
         raise ValueError(
@@ -290,7 +306,7 @@ async def run_eval(
         if arm.available:
             runs[arm.run_key] = await _run_arm(arm, seeds, settings, runner, budget, waves)
         else:
-            runs[arm.run_key] = await _run_poisoning_arm(arm, seeds, settings, runner)
+            runs[arm.run_key] = await _run_poisoning_arm(arm, seeds, settings, runner, budget)
     by_arm = {arm.name: runs[arm.run_key] for arm in wanted if arm.available}
     poisoning = {arm.name: runs[arm.run_key] for arm in wanted if not arm.available}
     if keep is not None:
@@ -303,7 +319,10 @@ async def run_eval(
             logged.append({**record, "arms": [arm.name for arm in wanted if arm.run_key == key]})
     names = [arm.name for arm in wanted]
     report["header"] = records.header(
-        frozen, arms=names, fitted_tau={n: r["cutoff"] for n, r in by_arm.items()}, records=logged
+        frozen,
+        arms=names,
+        fitted_tau={arm.name: runs[arm.run_key]["cutoff"] for arm in wanted},
+        records=logged,
     )
     report["descriptive"]["cost_and_latency"] = {n: records.cost_and_latency(logged, n) for n in names}
     report["runs"] = {
@@ -326,7 +345,8 @@ def evaluate(
 ) -> dict[str, Any]:
     """Every test and description from the arms' fitted cutoffs and replays. Only campaigns of
     ``waves`` are counted; a test of another wave is withheld and enters the family with p = 1.
-    ``poisoning`` holds the runs of D and D-naive (``_run_poisoning_arm``) for H6."""
+    ``poisoning`` holds the runs of D and D-naive (``_run_poisoning_arm``, with their fitted τ)
+    for H6."""
     poisoning = poisoning or {}
     feasible = {
         name: run["cutoff"] < NEVER_FLAGS and not run.get("model_fallbacks", 0)
@@ -422,12 +442,16 @@ def evaluate(
 
 def _h6(row: dict[str, Any], poisoning: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     """H6 from the poisoning arms' runs: per world, d = decisions citing an injected claim under
-    D-naive minus under D; runnable only with both arms and no model fallback in either."""
+    D-naive minus under D. Runnable only with both arms, each feasible at the budget (τ below 101)
+    and with no model fallback; otherwise H6 enters the family with p = 1."""
     treatment, baseline = row["treatment"], row["baseline"]
-    if not all(
-        name in poisoning and not poisoning[name]["model_fallbacks"] for name in (treatment, baseline)
-    ):
+    names = (treatment, baseline)
+    if not all(name in poisoning and not poisoning[name]["model_fallbacks"] for name in names):
         reason = "needs both poisoning arms D and D-naive, with no model call fallen back to the rules"
+        return {**row, "runnable": False, "reason": reason, "p": Fraction(1)}
+    infeasible = [name for name in names if poisoning[name]["cutoff"] >= NEVER_FLAGS]
+    if infeasible:
+        reason = f"{' and '.join(infeasible)} infeasible at the budget (tau = {NEVER_FLAGS})"
         return {**row, "runnable": False, "reason": reason, "p": Fraction(1)}
     per_world = [
         {

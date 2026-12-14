@@ -95,8 +95,8 @@ def render(report: dict[str, Any]) -> str:
     poisoning = [a for a in report["arms_requested"] if a not in report["arms"]]
     if poisoning:
         lines.append(
-            f"Arms {', '.join(poisoning)} run for H6 only: the harness fits no tau for them (their own tau"
-            " comes from rta run --fit --poisoning) and they have no row in the arms table."
+            f"Arms {', '.join(poisoning)} run for H6 only: their tau is fitted on the tuning worlds (see the"
+            " header) and decides only whether H6 can run; they have no row in the arms table."
         )
     fell_back = [name for name, arm in report["arms"].items() if arm["model_fallbacks"]]
     if fell_back:
