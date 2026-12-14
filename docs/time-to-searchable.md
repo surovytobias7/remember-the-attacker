@@ -23,9 +23,9 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
 - **The measurement gateway.** The measurement polls through a gateway of its own (so that its
   refusals never degrade the arm's), whose transport meters its calls, as live Meko's does
   (`guard_polls` refuses any other). It installs a cutoff guard on that gateway's throttle, gives
-  the gateway a copy of its ledger that refuses the named month (`refuse_months`), and wraps its
+  the gateway a copy of its ledger that refuses the named month (`refuse_months`), wraps its
   transport so that every call carries a last check, which the transport makes immediately before
-  the call leaves.
+  the call leaves, and gives the gateway and that ledger the measurement's clock.
 - **An explicit write** (`measure_write`) is polled with the arm's own read: `memory_search` for the
   signals datapack, `context_search` for the patterns datapack, with the write's text as the query
   and the arm's top-k. It is found when a hit carries its `rta_key`. Otherwise it is `not_found`
@@ -47,13 +47,13 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
   back: an answer, a refusal, an error, a degraded gateway or the cutoff guard. At or after the
   cutoff (below), the measurement stops without a result (`stopped`), whatever the cause: an
   answer that comes back after 23:50 is not used, even for a poll sent before it.
-- **A clock that goes back** stops the measurement without a result too (`stopped`). Every clock
-  reading in one measurement is checked against the latest moment it has seen, from the write or
-  the end of the turn on: the measurement's own readings, the end of each wait, and the cutoff
-  guard's readings after each throttle wait and at each send (the actual send times). One more
-  than `CLOCK_TOLERANCE` (0.1 seconds) earlier means the times cannot be trusted. A smaller step
-  back is kept: it makes a time at most 0.1 seconds shorter (a poll planned 5 seconds after the
-  write may be measured at 4.9 seconds).
+- **A clock that goes back** stops the measurement without a result too (`stopped`). The
+  measurement gateway has one clock for the gateway itself, its ledger, the cutoff guard and the
+  measurement, and every reading through it is kept in order. From the write or the end of the
+  turn on, each reading must be no more than `CLOCK_TOLERANCE` (0.1 seconds) earlier than the
+  latest moment seen. The end of each wait counts as its planned deadline. So an actual send time
+  is never more than 0.1 seconds before an earlier reading or before the planned poll; anything
+  further back means the times cannot be trusted.
 - **A refused poll** is not a "not found". Before the cutoff, Meko or the ledger refusing it (a
   Meko error, a rate limit whose retry was refused too, retries that ran out) or the gateway
   degrading, for this poll or earlier, raises `PollRefused`, and the tuning run is an

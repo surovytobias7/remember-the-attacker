@@ -1111,3 +1111,40 @@ def test_a_clock_that_goes_back_between_the_throttle_and_the_send_stops_the_meas
     item = measure_write(gw, log, clock)
     assert item.status == "stopped"  # not found at 15 s
     assert log.longest() is None
+
+
+def test_a_clock_that_goes_back_after_the_gateway_stamped_the_attempt_stops_it(tmp_path, monkeypatch):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-1", TEXT))
+    original_reserve, original_call = QuotaLedger._reserve, FakeMeko.call
+
+    def slow(self, tool, bucket):  # the reservation takes 30 s: the gateway stamps 35 s
+        clock.at += timedelta(seconds=30)
+        return original_reserve(self, tool, bucket)
+
+    async def back(self, name, args, *, reservation=None):
+        if name == "memory_search":
+            clock.at -= timedelta(seconds=20)  # back to 15 s before the last check
+        return await original_call(self, name, args, reservation=reservation)
+
+    monkeypatch.setattr(QuotaLedger, "_reserve", slow)
+    monkeypatch.setattr(FakeMeko, "call", back)
+    item = measure_write(gw, log, clock)
+    assert item.status == "stopped"  # not found at 15 s
+    assert log.longest() is None
+
+
+def test_the_tolerance_is_not_counted_twice(tmp_path, monkeypatch):
+    clock = _BackClock(0.09)  # the first wait ends at 4.91 s
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-1", TEXT))
+    original = FakeMeko.call
+
+    async def back(self, name, args, *, reservation=None):
+        if name == "memory_search":
+            clock.at -= timedelta(seconds=0.09)  # 4.82 s at the send: 0.18 s before the planned poll
+        return await original(self, name, args, reservation=reservation)
+
+    monkeypatch.setattr(FakeMeko, "call", back)
+    assert measure_write(gw, log, clock).status == "stopped"

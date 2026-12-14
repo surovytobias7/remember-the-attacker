@@ -574,18 +574,37 @@ class ClockWentBack(MeasurementStopped):
     measurement stops without a result."""
 
 
-# How far a clock reading may fall behind the latest one seen before the measurement stops. A
-# smaller step back is kept: it makes a time at most this much shorter (a poll planned 5 seconds
-# after the write may be measured at 4.9 seconds), and the waits double the longest time anyway.
+# How far a clock reading may fall behind the latest moment seen (a reading, or the deadline of a
+# wait) before the measurement stops. A smaller step back is kept: an actual send time is so never
+# more than this before an earlier reading or its planned poll (one planned 5 seconds after the
+# write may be measured at 4.9 seconds).
 CLOCK_TOLERANCE = 0.1
 
 
-class _Watch:
-    """The clock of one measurement: every reading, send time and wait is checked against the
-    latest moment seen (from the write or the end of the turn on)."""
+class _ClockHistory:
+    """The measurement gateway's clock (see :func:`guard_polls`): the gateway's, its ledger's, the
+    cutoff guard's and the measurement's own readings all go through it, and each is kept, in
+    order, for the measurement's :class:`_Watch`."""
 
-    def __init__(self, clock: Clock, since: datetime | None) -> None:
-        self.clock, self.latest = clock, since
+    def __init__(self, clock: Clock) -> None:
+        self.clock = clock
+        self.moments: list[datetime] = []
+
+    def __call__(self) -> datetime:
+        now = self.clock()
+        self.moments.append(now)
+        return now
+
+
+class _Watch:
+    """The clock history of one measurement, from the write or the end of the turn on: every
+    reading taken through the measurement gateway's clock, in order, must be no more than
+    ``CLOCK_TOLERANCE`` earlier than the latest moment seen, and every wait must end at its
+    deadline (which then counts as seen)."""
+
+    def __init__(self, history: _ClockHistory, since: datetime | None) -> None:
+        self.history, self.latest = history, since
+        self.cursor = len(history.moments)
 
     def see(self, moment: datetime) -> None:
         if self.latest is not None and (self.latest - moment).total_seconds() > CLOCK_TOLERANCE:
@@ -593,19 +612,28 @@ class _Watch:
         if self.latest is None or moment > self.latest:
             self.latest = moment
 
+    def sync(self) -> None:
+        """Check every reading taken since the last check, in the order taken."""
+        moments = self.history.moments
+        while self.cursor < len(moments):
+            moment = moments[self.cursor]
+            self.cursor += 1
+            self.see(moment)
+
     def read(self) -> datetime:
-        now = self.clock()
-        self.see(now)
+        now = self.history()
+        self.sync()
         return now
 
     async def sleep_until(self, deadline: datetime, sleep: Sleep) -> None:
-        """Sleep until ``deadline``; a clock that then reads earlier went back during the wait."""
+        """Sleep until ``deadline``. The clock must then read it (within the tolerance), and the
+        deadline counts as seen, so no later reading may fall more than the tolerance before it."""
         remaining = (deadline - self.read()).total_seconds()
         if remaining <= 0:
             return
         await sleep(remaining)
-        if (deadline - self.read()).total_seconds() > CLOCK_TOLERANCE:
-            raise ClockWentBack("the clock went back during a time-to-searchable wait")
+        self.read()
+        self.see(deadline)
 
 
 class _CutoffThrottle:
@@ -614,15 +642,13 @@ class _CutoffThrottle:
     would fall in the named month (retries and listing pages included, since each goes through
     here). Not sent, so not reserved, not counted and not in doubt."""
 
-    def __init__(self, inner: Any, clock: Clock, named_month: str, moments: list[datetime]) -> None:
-        self.inner, self.clock, self.named_month, self.moments = inner, clock, named_month, moments
+    def __init__(self, inner: Any, clock: Clock, named_month: str) -> None:
+        self.inner, self.clock, self.named_month = inner, clock, named_month
 
     async def acquire(self) -> None:
         if self.inner is not None:
             await self.inner.acquire()
-        now = self.clock()
-        self.moments.append(now)  # in the measurement's clock history (see _Watch)
-        if not polls_allowed(now, self.named_month):
+        if not polls_allowed(self.clock(), self.named_month):
             raise PollCutoff("no time-to-searchable poll is sent in the named month")
 
 
@@ -640,10 +666,8 @@ class _CutoffCheck:
         clock: Clock,
         named_month: str,
         send: _Send,
-        moments: list[datetime],
     ) -> None:
         self.tool, self.inner, self.clock, self.named_month, self.send = tool, inner, clock, named_month, send
-        self.moments = moments
 
     def confirm(self) -> None:
         expired: ReservationExpired | None = None
@@ -655,7 +679,6 @@ class _CutoffCheck:
         # Read after the reservation's own check, so it is the last reading before the send; and a
         # reservation that expired because the named month came is reported as the cutoff.
         now = self.clock()
-        self.moments.append(now)  # in the measurement's clock history (see _Watch)
         if not polls_allowed(now, self.named_month):
             raise PollCutoff("no time-to-searchable poll is sent in the named month")
         if expired is not None:
@@ -684,7 +707,7 @@ class _CutoffConnection:
         t = self.transport
         send = _Send(tool)
         t.sends.append(send)
-        check = _CutoffCheck(tool, reservation, t.clock, t.named_month, send, t.moments)
+        check = _CutoffCheck(tool, reservation, t.history, t.named_month, send)
         return await self.inner.call(tool, args, reservation=check)
 
 
@@ -692,11 +715,10 @@ class _CutoffTransport:
     """The measurement gateway's transport, wrapped so that every call it sends, through a session
     (``connect``) or not, carries a :class:`_CutoffCheck`. Anything else is the inner transport's
     (its quota flag, cassette, uploads). ``sends`` lists every call handed to the transport, in
-    order, with the time it left; ``moments``, every clock reading of the guard (the throttle's and
-    the last check's), in order."""
+    order, with the time it left; ``history``, the measurement gateway's clock."""
 
-    def __init__(self, inner: Any, clock: Clock, named_month: str, moments: list[datetime]) -> None:
-        self.inner, self.clock, self.named_month, self.moments = inner, clock, named_month, moments
+    def __init__(self, inner: Any, history: _ClockHistory, named_month: str) -> None:
+        self.inner, self.history, self.named_month = inner, history, named_month
         self.sends: list[_Send] = []
 
     def __getattr__(self, name: str) -> Any:
@@ -725,17 +747,22 @@ def guard_polls(gateway: MemoryGateway, clock: Clock, named_month: str = NAMED_M
         return
     if not gateway.transport.spends_quota or gateway.ledger is None:
         raise ValueError("the measurement polls through a gateway that meters its calls")
-    moments: list[datetime] = []  # the guard's clock readings, shared by the throttle and the check
-    gateway.throttle = _CutoffThrottle(gateway.throttle, clock, named_month, moments)
+    # One clock for the gateway, its ledger, the guard and the measurement, which keeps every
+    # reading in order, so the measurement can tell whether the clock went back (see _Watch).
+    history = _ClockHistory(clock)
+    gateway._clock = history  # the measurement's own gateway
+    gateway.throttle = _CutoffThrottle(gateway.throttle, history, named_month)
     # The last check, at the send: every call the gateway sends carries a _CutoffCheck, which the
     # transport confirms immediately before the call leaves, metered or not (an unmetered tool has
     # no reservation for the transport to confirm otherwise).
-    gateway.transport = _CutoffTransport(gateway.transport, clock, named_month, moments)
+    gateway.transport = _CutoffTransport(gateway.transport, history, named_month)
     # The hard stop: the ledger refuses to reserve an attempt that would count in the named month,
     # with the same clock reading that decides its months (scope "named-month"), however long the
     # step between the throttle and the reservation took. A copy of the gateway's ledger, so no
     # other gateway sharing that ledger object is affected; it reads the same file.
-    gateway.ledger = replace(gateway.ledger, refuse_months=gateway.ledger.refuse_months | {named_month})
+    gateway.ledger = replace(
+        gateway.ledger, refuse_months=gateway.ledger.refuse_months | {named_month}, clock=history
+    )
 
 
 class _Poller:
@@ -766,7 +793,7 @@ class _Poller:
     ) -> None:
         self.gateway, self.log, self.run, self.kind, self.key = gateway, log, run, kind, key
         self.clock, self.named_month = clock, named_month
-        self.watch = _Watch(clock, since)
+        self.watch = _Watch(gateway.transport.history, since)  # a _CutoffTransport (see guard_polls)
 
     def _stop_if_cut_off(self) -> None:
         if _cut_off(self.gateway) or not polls_allowed(self.watch.read(), self.named_month):
@@ -782,8 +809,6 @@ class _Poller:
         degradations = len(self.gateway.degradations)
         self._sends = self.gateway.transport.sends  # a _CutoffTransport (see guard_polls)
         self._first = len(self._sends)
-        self._moments = self.gateway.transport.moments
-        self._first_moment = len(self._moments)
         try:
             result = await call()
         except MeasurementStopped:
@@ -827,10 +852,9 @@ class _Poller:
             at = next(times) if a.sent_at else None
             self.log.poll(self.run, self.kind, self.key, a.tool, a.attempt, at, a.outcome, a.metered)
             out.append((a, at))
-        # Every line logged first; then every clock reading the guard took for this poll (after each
-        # throttle wait, and at each send), in order, joins the measurement's clock history.
-        for moment in self._moments[self._first_moment :]:
-            self.watch.see(moment)
+        # Every line logged first; then every clock reading taken for this poll (the gateway's, the
+        # ledger's, the guard's after each throttle wait and at each send) is checked, in order.
+        self.watch.sync()
         return out
 
 
