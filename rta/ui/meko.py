@@ -14,9 +14,11 @@ live Meko result; the app says so above the tab.
 ``rta.ui.data.queue_truth``, which the app shows under its own heading.
 
 **Wave 3 is held out.** ``rta.detect.walkthrough.load_run`` drops wave 3 as ``rta.ui.data`` does,
-and every count is taken from the shown traces. Of ``summary.json`` only the playbook uploads
-(made once before the first event) are read: its whole-month counts (writes, recalls, turns,
-explained updates) reach into wave 3, so they are never shown.
+and every count is taken from the shown traces, except two from ``summary.json``: the confirmed
+patterns, one per item of its analyst-feed log (``stats.feed_items``, wave-1 confirmations, read
+by ``load_run`` as the pattern-to-feed map), and the playbook uploads, made once before the first
+event. Its whole-month counts (writes, recalls, turns, explained updates) reach into wave 3, so
+they are never shown.
 """
 
 from __future__ import annotations

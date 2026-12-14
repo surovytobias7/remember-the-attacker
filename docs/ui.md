@@ -143,8 +143,9 @@ evaluator's view and say so. Then six tabs:
    `rta walkthrough` read the same files the same way. It loads only replays that `stale_reason`
    accepts, as the rest of the app does, and drops every event after the last shown one before it
    derives the queries, so no held-out event is read. Every count comes from the shown trace
-   lines; of `summary.json` it reads only the playbook uploads, made before the first event. Its
-   whole-month counts (writes, recalls, turns, explained updates) reach into wave 3 and are not
+   lines except two from `summary.json`: the confirmed patterns written, one per item of its
+   analyst-feed log (wave-1 confirmations), and the playbook uploads, made before the first
+   event. Its whole-month counts (writes, recalls, turns, explained updates) reach into wave 3 and are not
    shown, but a test checks that the tab's counts equal them when nothing is held out.
 
 ## Two views, kept apart
