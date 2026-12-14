@@ -352,3 +352,31 @@ def test_the_case_file_keeps_a_models_signals_beyond_the_window(monkeypatch: pyt
         guard_ok=False, independent=["login"],
     )  # fmt: skip
     assert case["channels"][0]["signals"] == ["hosting_ip", "new_device"]
+
+
+def test_a_replay_cancelled_in_setup_leaves_no_usage_for_a_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A traced prefetch, then a real replay cancelled while it uploads the playbooks (before its
+    trace exists): the retry makes no new call, so it records no token."""
+    import rta.detect.run as run_module
+
+    made, _ = client(CountingCli(), parallel=3)
+
+    def replay() -> Any:
+        return replay_world(
+            100, memory="signals", agents="model", runner=made, meko_trace=True, playbooks=True
+        )
+
+    async def cancelled(*args: Any, **kwargs: Any) -> Any:
+        raise asyncio.CancelledError
+
+    async def flow() -> Any:
+        await made.prefetch(replay)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(run_module, "attach_playbooks", cancelled)
+            with pytest.raises(asyncio.CancelledError):
+                await replay()
+        return await replay()
+
+    _, result = run(flow())
+    assert result.stats["meko_trace"]["token_records"] == 0
+    assert made.take_usage(SCOPE) == []

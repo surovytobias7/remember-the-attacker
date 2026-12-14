@@ -22,8 +22,10 @@ update), and the same numbers are kept in the run's statistics. Input counts cac
 writes as ``rta.eval.runs`` does. Rules agents make no model call, so no record is made.
 
 Tracking stops when a run's real replay ends, and also, with the queued usage dropped, when a
-replay fails or a prefetch's calls fail (``ModelClient.prefetch``), and when a real replay runs
-without the extras (``open_trace``).
+replay fails or a prefetch's calls fail (``ModelClient.prefetch``). A real replay claims the run's
+queued usage before anything else (``claim_usage``): with the extras it is that replay's to send,
+without them it is dropped and tracking stops. So a replay that fails at any point, setup
+included, leaves nothing queued for a later run of the same client and run id.
 
 Neither tool is metered by the ledger (``ledger.TOOL_BUCKETS``), and neither is retried when its
 outcome is unknown (``transport.REPEATABLE_TOOLS``).
@@ -33,7 +35,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from rta.detect.agents import Observation, PatternMatch
@@ -110,24 +112,49 @@ def _count(counts: Mapping[str, Any], keys: Sequence[str]) -> int:
     return sum(int(counts.get(k, 0) or 0) for k in keys)
 
 
+def claim_usage(runner: Any, run_id_of: Callable[[], str], *, enabled: bool) -> list[dict[str, Any]]:
+    """Called first by a replay, before anything can fail or suspend: the usage queued for the run
+    (by a prefetch's calls) leaves the client. With the extras it is returned for this replay's
+    trace to send, and tracking goes on; without them it is dropped and tracking stops. A prefetch's
+    collecting replay claims nothing, and neither does a runner that keeps no usage."""
+    if not hasattr(runner, "take_usage") or runner.collecting:
+        return []
+    try:
+        run_id = run_id_of()
+    except ValueError:  # arguments no run accepts: the replay refuses them next
+        return []
+    if not enabled:
+        runner.untrack_usage(run_id)
+        return []
+    runner.track_usage(run_id)
+    return runner.take_usage(run_id)
+
+
 def open_trace(
-    run_id: str, gateways: Mapping[str, MemoryGateway], client: Any, *, enabled: bool
+    run_id: str,
+    gateways: Mapping[str, MemoryGateway],
+    client: Any,
+    *,
+    enabled: bool,
+    claimed: Sequence[Mapping[str, Any]] = (),
 ) -> MekoTrace | None:
-    """The run's trace extras, or None when they are off. A real replay without them also stops
-    tracking the run's usage (an earlier traced prefetch may have left it on), so no later traced
-    run of the same client and run id is credited with these calls."""
-    if enabled:
-        return MekoTrace(run_id, gateways, client)
-    if client is not None and not client.collecting:
-        client.untrack_usage(run_id)
-    return None
+    """The run's trace extras with the usage the replay claimed (``claim_usage``), or None when
+    they are off."""
+    return MekoTrace(run_id, gateways, client, claimed=claimed) if enabled else None
 
 
 class MekoTrace:
     """One run's case files and token records. ``gateways`` are the run's (empty with memory off);
     ``client`` is its model client, or None for rules agents or a bare runner."""
 
-    def __init__(self, run_id: str, gateways: Mapping[str, MemoryGateway], client: Any = None) -> None:
+    def __init__(
+        self,
+        run_id: str,
+        gateways: Mapping[str, MemoryGateway],
+        client: Any = None,
+        *,
+        claimed: Sequence[Mapping[str, Any]] = (),
+    ) -> None:
         self.run_id = run_id
         self.gateways = gateways
         self.client = client
@@ -135,6 +162,7 @@ class MekoTrace:
         self.stored = 0
         self.tokens: list[dict[str, Any]] = []
         self._reported = 0  # token records already named on a trace line
+        self._claimed = list(claimed)  # queued before the replay started (a prefetch's calls)
         if client is not None:
             client.track_usage(run_id)
 
@@ -161,7 +189,8 @@ class MekoTrace:
         calls queued is left for the run's real replay."""
         if self.client is None or self.client.collecting:
             return
-        for call in self.client.take_usage(self.run_id):
+        calls, self._claimed = [*self._claimed, *self.client.take_usage(self.run_id)], []
+        for call in calls:
             channel = call["channel"]
             gateway = self.gateways.get(channel, self.gateways.get("decider"))
             for model, counts in sorted(call["usage"].items()):

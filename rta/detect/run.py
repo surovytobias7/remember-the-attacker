@@ -20,7 +20,7 @@ from typing import Any, Literal
 from rta.config import MekoMode, Settings
 from rta.detect.agents import Runner, make_agents, model_stats
 from rta.detect.feed import feed_from_campaigns
-from rta.detect.meko_trace import open_trace
+from rta.detect.meko_trace import claim_usage, open_trace
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
 from rta.detect.poisoning import Poisoning, injected_events, summarize
@@ -145,6 +145,7 @@ async def replay_world(
     ``meko_trace`` (opt-in, off in every arm; ``rta.detect.meko_trace``) stores a case file per
     case update as a Meko artifact, names its sha256 in the decision turn and the trace line, and
     sends model agents' token counts with ``track_token_usage``. Decisions are the same either way."""
+    claimed = claim_usage(runner, lambda: run_id_for(seed, memory, agents, poisoning), enabled=meko_trace)
     check_runnable(seed)
     mode = MemoryMode(memory)
     arm = Poisoning(poisoning)
@@ -206,7 +207,7 @@ async def replay_world(
         if backend is not None:
             backend.close()
         raise
-    trace = open_trace(run_id, gateways, client, enabled=meko_trace)
+    trace = open_trace(run_id, gateways, client, enabled=meko_trace, claimed=claimed)
     pipeline = Pipeline(
         accounts, channel_agents, shared, feed, run_id=run_id, cutoff=cutoff,
         reuse=backend.reuse if backend else None, trace=trace,
