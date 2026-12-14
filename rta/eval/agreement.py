@@ -36,7 +36,8 @@ seed, agents, memory or poisoning that is not the arm's, a generator version tha
 code's, a cutoff that is not the backend's τ, a ``decisions.jsonl`` that is not the one its summary
 names (``decisions_sha256``), decisions that are not one per world event with the policy's action
 at τ, a trace that is not the decisions' own (a line of another run, two lines of one event, a
-line without its guard, or not exactly one line per decision that called the agents, in order,
+line without its guard, a pattern candidate without a verdict or an accepted one without its
+pattern id, or not exactly one line per decision that called the agents, in order,
 with its case, score and action), an action at or above τ that is not ``block`` exactly when its
 case's guard allows one, a model run that did not run under the code's pin, strict, with no
 fallback and no cached answer (the checks of ``rta eval --frozen``), a rules run with a model
@@ -106,12 +107,13 @@ def read_run(directory: Path, label: str) -> Run:
         decisions, raw = _jsonl(directory / "decisions.jsonl")
         traces, _ = _jsonl(directory / "trace.jsonl")
         live_path = directory / "live.json"
-        live = json.loads(live_path.read_text("utf-8")) if live_path.exists() else None
+        has_live = live_path.exists()
+        live = json.loads(live_path.read_text("utf-8")) if has_live else None
     except (OSError, ValueError) as exc:
         raise AgreementError(
             f"{label} run {directory}: its outputs are incomplete ({exc.__class__.__name__}: {exc})"
         ) from None
-    if not isinstance(summary, dict) or not (live is None or isinstance(live, dict)):
+    if not isinstance(summary, dict) or (has_live and not isinstance(live, dict)):
         raise AgreementError(f"{label} run {directory}: its summary or live.json is not an object")
     if not all(isinstance(d, dict) for d in decisions) or not all(isinstance(t, dict) for t in traces):
         raise AgreementError(f"{label} run {directory}: a decision or trace line is not an object")
@@ -171,6 +173,11 @@ def _trace_problems(run: Run) -> list[str]:
         return ["a trace line has no list of memories used"]
     if not all(isinstance(m, dict) for t in run.traces for m in t["memories_used"]):
         return ["a memory used in a trace line is not an object"]
+    patterns = [m for t in run.traces for m in t["memories_used"] if m.get("pack") == PATTERNS_PACK]
+    if not all(isinstance(m.get("verified"), bool) for m in patterns):
+        return ["a pattern candidate in a trace line has no verdict (verified)"]
+    if not all(isinstance(m.get("pattern_id"), str) for m in patterns if m["verified"]):
+        return ["an accepted pattern in a trace line has no pattern id"]
     guards = [t.get("guard") for t in run.traces]
     if not all(isinstance(g, dict) and isinstance(g.get("allows_block"), bool) for g in guards):
         return ["a trace line has no guard (allows_block)"]
@@ -226,7 +233,8 @@ def _backend_problems(fake: Run, live: Run, stand_in: bool) -> list[str]:
         if not stand_in:
             out.append("the live run has no live.json (a FakeMeko run stands in only with stand_in)")
         return out
-    if not stand_in and record.get("backend") not in LIVE_BACKENDS:
+    backend = record.get("backend")
+    if not stand_in and not (isinstance(backend, str) and backend in LIVE_BACKENDS):
         out.append(f"the live run's backend is {record.get('backend')!r}, not live Meko")
     if record.get("status") != "completed":
         out.append(f"the live run's status is {record.get('status')!r}, not 'completed'")

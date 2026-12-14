@@ -75,7 +75,8 @@ It refuses, naming every problem, when:
   not one per world event, each with its event's time and account and the policy's action at τ
   (the same check as `rta eval --frozen`);
 - the trace is not the decisions' own: a line of another run, two lines of one event, a line
-  without its `memories_used` list or guard, or not exactly one line per decision that called the
+  without its `memories_used` list or guard, a pattern candidate without a `verified` verdict, an
+  accepted pattern without its `pattern_id`, or not exactly one line per decision that called the
   agents (`agent_called`), in the same order, with that decision's case, score and action;
 - an action at or above τ is not `block` exactly when its case's guard allows a block (the guard
   of the case's latest update, as the policy applies it; a decision that did not call the agents
@@ -88,7 +89,8 @@ It refuses, naming every problem, when:
   `completed`, or its run id, seed, agents or memory differ from its summary's (`--stand-in` drops
   the first two, so a FakeMeko run can stand in for development and tests; the report then says
   `STAND-IN`);
-- the FakeMeko run has a `live.json` (a live-path or dry run, not a FakeMeko run);
+- the FakeMeko run has a `live.json`, whatever it holds (a live-path or dry run, not a FakeMeko
+  run);
 - the arm makes no Meko call (B0, A: one run serves both backends), or is a poisoning arm (D,
   D-naive: they run on FakeMeko only, and the live path refuses them);
 - the seed may not be run (a reported seed before the freeze); with `--frozen`, there is no valid

@@ -359,6 +359,7 @@ LIVE_REFUSALS = {
     "other seed": ({"seed": 101}, "live.json has seed"),
     "other memory": ({"memory": "signals"}, "live.json has memory"),
     "other agents": ({"agents": "model"}, "live.json has agents"),
+    "backend not a string": ({"backend": []}, "not live Meko"),
 }
 
 
@@ -664,4 +665,22 @@ def test_refuses_a_decision_that_does_not_say_whether_it_called_the_agents(runs)
     fake, live = runs
     edit_decisions(live, lambda ds: ds[0].pop("agent_called"))
     with pytest.raises(AgreementError, match="agent_called"):
+        agree(fake, live)
+
+
+def test_refuses_an_accepted_pattern_without_its_id_or_a_candidate_without_a_verdict(runs):
+    fake, live = runs
+    edit_trace(live, lambda rows: [m.pop("pattern_id") for t in rows for m in accepted(t)])
+    with pytest.raises(AgreementError, match="accepted pattern in a trace line has no pattern id"):
+        agree(fake, live)
+    edit_trace(live, lambda rows: [m.update(verified=None) for t in rows for m in t["memories_used"]])
+    with pytest.raises(AgreementError, match="has no verdict"):
+        agree(fake, live)
+
+
+@pytest.mark.parametrize("text", ["null", "[]", '"live"'])
+def test_refuses_any_live_json_in_the_fakemeko_run_even_null(runs, text):
+    fake, live = runs
+    (fake / "live.json").write_text(text, "utf-8")
+    with pytest.raises(AgreementError, match=r"summary or live\.json is not an object"):
         agree(fake, live)
