@@ -10,18 +10,41 @@ world is first cut down by ``shown_world``, which drops the other waves' campaig
 events and the customers who are victims only there. The benign cohort and every benign customer's
 events stay the same, so a fitted cutoff does not change. The replay itself still reads the whole
 event stream, as every replay does. A caller must pass ``waves`` explicitly to score more.
+
+**After the tuning freeze**, wave 3 is shown for the reported worlds only: ``shown_waves`` gives
+every wave for reported worlds that the valid freeze record unlocks (``rta.freeze``), and waves 1
+and 2 for the tuning and development worlds, which stay as before.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
-from rta.world import WorldData
+from rta.world import REPORTED_SEEDS, WorldData
 from rta.world.oracle import evaluate
 
 FLAGS = ("hold", "block")
 PRE_FREEZE_WAVES = frozenset({1, 2})  # the waves that may be scored before the tuning freeze
+ALL_WAVES = frozenset({1, 2, 3})  # shown after the tuning freeze, for the reported worlds only
+
+
+def shown_waves(seeds: Iterable[int]) -> frozenset[int]:
+    """The waves that may be scored on the worlds ``seeds``. Tuning and development worlds:
+    ``PRE_FREEZE_WAVES``, before and after the freeze. Reported worlds (2-21): every wave, but only
+    when the valid tuning freeze record unlocks each of them; otherwise ``ValueError`` (a
+    ``FreezeRecordError`` when the record is not valid). Reported and other worlds never mix."""
+    chosen = set(seeds)
+    reported = chosen & set(REPORTED_SEEDS)
+    if not reported:
+        return PRE_FREEZE_WAVES
+    if reported != chosen:
+        raise ValueError("reported worlds are never scored together with tuning or development worlds")
+    from rta.freeze import unlocked_seeds
+
+    if not reported <= unlocked_seeds():
+        raise ValueError("wave 3 is shown only for reported worlds that the tuning freeze record unlocks")
+    return ALL_WAVES
 
 
 def shown_world(world: WorldData, waves: frozenset[int]) -> WorldData:

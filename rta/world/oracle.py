@@ -220,6 +220,7 @@ class ArmResult:
     fp_customers: int  # cohort customers with a flagged event
     fp_events: int  # flagged events of cohort customers
     victim_flags: int  # victims with a flag on an ordinary (benign) event
+    flagged_victims: frozenset[str] = frozenset()  # those victims' account ids
 
     @property
     def fp_rate(self) -> float:
@@ -280,7 +281,8 @@ def evaluate(world: WorldData, flags: list[bool]) -> ArmResult:
         cohort=cohort,
         fp_customers=len({e["account_id"] for e in in_cohort}),
         fp_events=len(in_cohort),
-        victim_flags=len({e["account_id"] for e in benign if e["account_id"] in victims}),
+        victim_flags=len(flagged_victims := {e["account_id"] for e in benign if e["account_id"] in victims}),
+        flagged_victims=frozenset(flagged_victims),
     )
 
 
@@ -292,19 +294,26 @@ class SeedReport:
     oracle: ArmResult
     world: WorldData
 
-    def as_dict(self) -> dict[str, Any]:
-        waves = sorted({c["wave"] for c in self.world.campaigns})
-        totals = {w: sum(1 for c in self.world.campaigns if c["wave"] == w) for w in waves}
+    def as_dict(self, shown: frozenset[int] | None = None) -> dict[str, Any]:
+        """The report as a dictionary. With ``shown``, only the campaigns of those waves are
+        reported: their counts, outcomes and flagged victims (a victim of another wave who is also
+        a victim of a shown wave still counts). The cohort and false positives do not depend on it."""
+        campaigns = [c for c in self.world.campaigns if shown is None or c["wave"] in shown]
+        waves = sorted({c["wave"] for c in campaigns})
+        totals = {w: sum(1 for c in campaigns if c["wave"] == w) for w in waves}
+        ids = {c["campaign_id"] for c in campaigns}
+        victims = {c["victim_account_id"] for c in campaigns}
 
         def arm(result: ArmResult) -> dict[str, Any]:
+            flagged = result.victim_flags if shown is None else len(result.flagged_victims & victims)
             return {
                 "caught_before_by_wave": {str(w): result.caught_before(self.world, w) for w in waves},
                 "benign_cohort": result.cohort,
                 "benign_fp_customers": result.fp_customers,
                 "benign_fp_rate": round(result.fp_rate, 4),
                 "benign_fp_events": result.fp_events,
-                "victims_flagged_on_ordinary_activity": result.victim_flags,
-                "outcomes": result.outcomes,
+                "victims_flagged_on_ordinary_activity": flagged,
+                "outcomes": {cid: o for cid, o in result.outcomes.items() if cid in ids},
             }
 
         return {

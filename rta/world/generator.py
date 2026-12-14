@@ -74,17 +74,29 @@ MERCHANTS = (
 
 
 class SeedNotAllowedError(ValueError):
-    """Raised for the reported seeds before the tuning freeze commit."""
+    """Raised for a reported seed that the tuning freeze record does not unlock."""
 
 
 def check_seed(seed: int) -> None:
+    """Refuse a negative seed, and a reported seed (2-21) unless the valid tuning freeze record
+    names it (``rta.freeze.unlocked_seeds``, the one gate every run goes through). With no record,
+    or a record that is not valid, every reported seed is refused."""
     if seed < 0:
         raise SeedNotAllowedError("seeds are non-negative integers")
     if seed in REPORTED_SEEDS:
-        raise SeedNotAllowedError(
-            f"seed {seed} is a reported seed (2-21); it may only be generated after the tuning "
-            "freeze commit. Use the tuning seeds 0 and 1."
-        )
+        from rta.freeze import FreezeRecordError, unlocked_seeds
+
+        try:
+            unlocked = unlocked_seeds()
+        except FreezeRecordError as exc:
+            raise SeedNotAllowedError(
+                f"seed {seed} is a reported seed (2-21), and it stays refused: {exc}"
+            ) from None
+        if seed not in unlocked:
+            raise SeedNotAllowedError(
+                f"seed {seed} is a reported seed (2-21); it may only be generated after the tuning "
+                "freeze commit, and only if the freeze record names it. Use the tuning seeds 0 and 1."
+            )
 
 
 @dataclass(slots=True)
@@ -1793,7 +1805,8 @@ def _fingerprint_drift(b: Builder, rng: random.Random, c: Customer, day: int, in
 
 
 def generate(seed: int, config: WorldConfig | None = None, *, ring_link_prob: float = 1.0) -> WorldData:
-    """Build one world. Refuses the reported seeds (see :data:`REPORTED_SEEDS`).
+    """Build one world. Refuses the reported seeds (see :data:`REPORTED_SEEDS`) that the tuning
+    freeze record does not unlock (see :func:`check_seed`).
 
     ``ring_link_prob`` is the chance that a wave-2 ring campaign keeps its link to wave 1 (mule M1
     or the ring's phone FP-X; see :func:`rta.world.attacks.emit`). The main world keeps every link

@@ -123,11 +123,15 @@ harness with the shared scoring on a copy of the run without the withheld campai
 events and decisions (`shown_run`). The runs that `run_eval` hands to tests (`keep`) are cut down
 the same way. H2 is reported as withheld
 and enters the family with p = 1, which can only raise the other tests' adjusted p-values. The
-switch is the `waves` argument of `rta.eval.harness.evaluate`. `run_eval` passes waves 1 and 2,
-because before the freeze it only runs development worlds.
+switch is the `waves` argument of `rta.eval.harness.evaluate`. `run_eval` passes
+`rta.detect.score.shown_waves(seeds)`: waves 1 and 2 for development worlds, and every wave only
+for reported worlds that the tuning freeze record unlocks
+([`docs/freeze-record.md`](freeze-record.md)).
 
-The reported seeds 2-21 are refused before any run starts, as are the tuning seeds: they fit τ
-and are never evaluation worlds.
+The reported seeds 2-21 are refused before any run starts until the freeze record unlocks them,
+and reported and development worlds are never evaluated together. The tuning seeds are always
+refused: they fit τ and are never evaluation worlds. The `rta eval` command still takes the
+development worlds only.
 
 ## Measured on the development worlds (rules shape, FakeMeko)
 
