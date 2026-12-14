@@ -58,7 +58,8 @@ rta run --seed 100 --memory patterns --live-confirm \
    reading are logged, and the ledger takes the larger (every reading is checked first: a reading
    for a bucket that is not metered, or that is not a whole number, writes nothing; a ledger that
    cannot be read refuses the run): if the portal is ahead, one ledger record (`adjust`) adds the
-   difference, and every ledger on the file counts it from then on (`QuotaLedger.reconcile`). It
+   difference, and every ledger on the file counts it from then on (`QuotaLedger.reconcile`; a checkout from
+   before this change reads it as one attempt, see [`docs/meko-gateway.md`](meko-gateway.md)). It
    belongs to no run and no pool. Both counts go into the run's `start` line in the live-run log,
    on disk before anything is made or spent. A repeat in the same command uses the
    reconciliation made before its world.

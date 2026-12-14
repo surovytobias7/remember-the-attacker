@@ -82,7 +82,7 @@ An answer is recorded as the gateway read it: only the fields it reads (rule 1),
 
 ## Quota ledger
 
-The ledger file is `RTA_LEDGER_FILE` (default `~/.rta/meko-ledger.jsonl`, outside the repository, shared by every checkout). `uv run rta usage` shows this month's counts against the caps. It counts only calls made through the gateway: the Meko portal and the research spikes draw on the same allowance, which is why the caps sit below it.
+The ledger file is `RTA_LEDGER_FILE` (default `~/.rta/meko-ledger.jsonl`, outside the repository, shared by every checkout). `uv run rta usage` shows this month's counts against the caps. It counts the calls made through the gateway; the Meko portal and the research spikes draw on the same allowance, which is why the caps sit below it. Before each live world, `rta run` also takes the owner's portal reading when it is higher than the ledger's count: `QuotaLedger.reconcile(bucket, portal)` appends one `adjust` record (`{"ts", "bucket", "adjust", "portal"}`, not an attempt, in no pool) that adds the difference to that month's count, so from then on the ledger also counts calls made outside the gateway ([`docs/live-runs.md`](live-runs.md), B11). **A checkout from before this record existed reads it as one attempt** and so undercounts the month: every checkout that may call live Meko must contain this change before the first reconciliation.
 
 | Bucket | Monthly cap |
 |---|---|
