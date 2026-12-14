@@ -35,9 +35,12 @@ More rules for shared files:
 
 ## While the branch is open
 
-- Fetch and merge `origin/main` at the start of each session and before each push
-  (`git fetch origin && git merge origin/main`). Never rebase. Run `git config rerere.enabled true`
-  once, so Git reuses resolutions it has seen.
+- On a branch without an approved head, fetch and merge `origin/main` at the start of each session
+  and before each push (`git fetch origin && git merge origin/main`). Never rebase. Run
+  `git config rerere.enabled true` once, so Git reuses resolutions it has seen.
+- A branch with an approved head takes `main` only as AGENTS.md, "Avoiding merge conflicts", says:
+  through `gh pr update-branch`, and by a local merge only when GitHub refuses because of a
+  conflict (see "When a conflict happens" below).
 - Keep PRs small and short-lived. Split a large feature into PRs that can merge on their own.
 - If your work needs another open PR, build on it only locally (merge its head into your branch)
   and push only after it has merged into `main`, so your PR shows only your own work.
