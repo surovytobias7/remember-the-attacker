@@ -709,8 +709,8 @@ def _write_outputs(directory: Path, record: dict[str, Any], world: Any, result: 
     write_jsonl(directory / "decisions.jsonl", decisions)
     write_jsonl(directory / "trace.jsonl", result.traces)
     backend.attempts.write_jsonl(directory / "meko-attempts.jsonl")
-    # The run's identity, as run_world writes it, so rta agreement and rta eval --frozen can check
-    # that they read the run they meant to (the live path runs no poisoning arm).
+    # The run's identity, as run_world writes it, so rta agreement can check that it reads the run
+    # it meant to (the live path runs no poisoning arm).
     meta = run_fields(memory=record["memory"], poisoning="none", cutoff=cut, seconds=seconds,
                       decisions=directory / "decisions.jsonl")  # fmt: skip
     summary = {

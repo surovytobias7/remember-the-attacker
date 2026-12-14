@@ -3,8 +3,9 @@ FakeMeko (the dry run) records the same summary fields as ``run_world`` (memory,
 generator version, decisions digest), so the comparison accepts it as the live side.
 
 No live Meko call, no quota and no model: rules agents on development world 100, the dry run's
-FakeMeko, in the test's own temporary directory. No reported world is ever built:
-``never_build_a_reported_world`` (tests/test_freeze.py) guards the generator.
+FakeMeko, in the test's own temporary directory. The runs are made per test, after the settings
+isolation (``isolated_settings``, tests/conftest.py) and the guard that no reported world is built
+(``never_build_a_reported_world``, tests/test_freeze.py), both asked for by the fixture.
 """
 
 from __future__ import annotations
@@ -30,10 +31,10 @@ ARM = arm_by_name("C").with_agents("rules")
 COSTS = {"turns": 300, "memory_search": 300, "context_search": 300, "memory_add": 300}
 
 
-@pytest.fixture(scope="module")
-def pair(tmp_path_factory) -> tuple[Path, Path]:
+@pytest.fixture
+def pair(isolated_settings, never_build_a_reported_world, tmp_path) -> tuple[Path, Path]:
     """Arm C's FakeMeko run of world 100, and its live-path dry run at the live cutoff."""
-    base = tmp_path_factory.mktemp("live-agreement")
+    base = tmp_path
     asyncio.run(run_world(SEED, base / "fake", memory="patterns", agents="rules", cutoff=TAU_FAKE))
     options = LiveOptions(costs=COSTS, portal=None, dry_run=True, dry_dir=base / "dry")
     result = asyncio.run(
