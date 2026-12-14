@@ -14,6 +14,7 @@ uv run rta run --memory off --fit           # both tuning worlds, then the poole
 uv run rta pilot                            # arms off and patterns on development worlds 100-119
 uv run rta recall                           # arms A, B, C side by side, extra catches split by evidence
 uv run rta run --seed 0 --poisoning naive   # poisoning arm D-naive (governed = arm D), docs/poisoning.md
+uv run rta run --poisoning governed --fit    # arm D's own cutoff from its two tuning runs (naive: D-naive)
 uv run rta run --seed 0 --store postgres    # exact joins and results on the event store (RTA_DATABASE)
 ```
 
@@ -71,8 +72,10 @@ Code is in [`rta/detect/`](../rta/detect/).
      that exist in the case, known signal names, the answering model is the pinned one; the
      CLI's small extra Haiku call is ignored by taking the model with most output tokens). A
      failed or invalid answer is retried after 10, 60 and 300 seconds, and a usage-limit stop
-     pauses until the window resets. A call whose retries ran out falls back to the rules
-     observation, marked `rules-fallback` in the trace, or with `--no-fallback` fails the run.
+     pauses until the window resets. A call whose retries ran out fails the run: `rta run` and
+     `rta eval` run tuning worlds, where the protocol allows no rules-only fallback, so neither
+     falls back (only a test's client falls back, to the rules observation, marked
+     `rules-fallback` in the trace).
      The same input in the same run is asked once, answers are cached so a stopped run resumes,
      and `--parallel` asks a run's inputs concurrently without changing a decision. An agent with
      no signal in its channel makes no call. The model sees safe event fields only: no account,
@@ -390,7 +393,10 @@ contacts are not events of the stored world.
 On `world-v1.1` (the shared look-alike episodes of [`docs/world.md`](world.md)). `rta run --fit`
 runs both tuning worlds and applies the protocol's operating-point rule to them: the smallest
 cutoff at which at most 5% of the pooled benign cohort (268 customers) is flagged. Each memory
-mode is fitted separately; all three get 72.
+mode is fitted separately; all three get 72. With `--poisoning governed` or `naive`, the fit runs
+arm D's or D-naive's own two tuning runs and reads the world events' decisions only (the injected
+contacts are kept apart, so the benign cohort is the same): both get 72 too, with the same 11
+false positives as patterns mode, since they decide every world event as arm C does.
 
 | Memory mode (arm shape) | Benign false positives | Wave 1 caught before completion | Wave 2 | Benign customers stepped up |
 |---|---|---|---|---|
@@ -514,10 +520,11 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
 ## What this slice does not do yet
 
 - **A cutoff for the model agents.** The model's risk is its own 0-100 judgement; the cutoff of
-  72 fits the rules agents only. `rta run --fit --agents model --no-fallback` fits it per memory
-  mode and is tested end to end on a fake CLI, but has not been run live: it costs 608 to 640
-  calls per memory mode, about 21 minutes at `--parallel 4` ([`docs/model-mode.md`](model-mode.md),
-  "Cost of a model fit").
+  72 fits the rules agents only. `rta run --fit --agents model` fits it per memory mode, and with
+  `--poisoning governed|naive` for arms D and D-naive from the tuning runs that record their
+  model usage. It is tested end to end on a fake CLI, but has not been run live: it costs 608 to
+  640 calls per memory mode or poisoning arm, about 21 minutes at `--parallel 4`
+  ([`docs/model-mode.md`](model-mode.md), "Cost of a model fit").
 - **Live Meko.** FakeMeko only; no per-run quota cap, probe searches, settle time or retry
   schedule from the protocol.
 - **Model mode for real.** It has run once against the CLI: seed 0, patterns mode, on 12 Dec

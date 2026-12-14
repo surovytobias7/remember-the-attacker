@@ -497,10 +497,20 @@ def test_cli_run_with_poisoning(tmp_path, capsys):
     assert (
         main(["run", "--seed", "0", "--memory", "off", "--poisoning", "naive", "--out", str(tmp_path)]) == 2
     )
-    assert main(["run", "--fit", "--poisoning", "governed", "--out", str(tmp_path)]) == 2
+    assert (
+        main(["run", "--fit", "--memory", "signals", "--poisoning", "governed", "--out", str(tmp_path)]) == 2
+    )
     out = capsys.readouterr().out
-    assert "--memory patterns" in out
-    assert "takes no --poisoning" in out
+    assert out.count("--memory patterns") == 2
+    # Decision 4 (a): arm D's own cutoff from its tuning runs; the fit reads the world's benign
+    # cohort only, so the injected contacts never enter it.
+    assert main(["run", "--fit", "--poisoning", "governed", "--out", str(tmp_path / "fit")]) == 0
+    out = capsys.readouterr().out
+    assert "memory patterns, arm D, agents rules: fitted cutoff" in out
+    assert "of 268 benign customers" in out
+    assert sorted(p.name for p in (tmp_path / "fit").iterdir()) == [
+        "seed-0-memory-patterns-rules-poisoning-governed", "seed-1-memory-patterns-rules-poisoning-governed",
+    ]  # fmt: skip
 
 
 def test_run_h6_on_the_tuning_worlds(tmp_path):

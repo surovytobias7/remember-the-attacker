@@ -226,6 +226,14 @@ async def run_eval(
         # Checked before any run: the tuning worlds fit τ and are never evaluation worlds, and
         # the reported seeds 2-21 must not exist before the tuning freeze.
         raise ValueError("only the development worlds 100-119 may be evaluated before the tuning freeze")
+    strict = not isinstance(runner, ModelClient) or runner.strict
+    if not strict and any(arm.available and arm.agents == "model" for arm in wanted):
+        # Every model arm is fitted on the tuning worlds first, and a tuning run never falls back
+        # to the rules: checked before any call.
+        raise ValueError(
+            "model arms fit τ on the tuning worlds with no rules-only fallback:"
+            " the model client must be strict"
+        )
     runs: dict[tuple[str, str, str], dict[str, Any]] = {}
     unavailable = [arm.name for arm in wanted if not arm.available]
     for arm in wanted:

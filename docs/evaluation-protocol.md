@@ -1185,3 +1185,18 @@ direction.
   15 and 16 through behaviour matches or corroboration. At ring link 0.5 C catches about half of
   the broken ring campaigns (13 and 12 of 26). These are development worlds of a variant,
   descriptive only; nothing was set on them.
+- **13 Dec 2026, τ of the poisoning arms, the cutoff test for every arm and no rules-only fallback
+  in the code (before any reported world existed).** ([`docs/tuning-freeze.md`](tuning-freeze.md),
+  items A9-A12 and decision 4.) Code only; the protocol's rules are unchanged. The owner accepted
+  decision 4 (a): `rta run --fit` now accepts `--poisoning governed|naive` and fits τ(D) and
+  τ(D-naive) from each arm's own two tuning runs, the same runs whose model record gives step 4
+  the arm's usage, so the fit costs no extra call; the injected contacts' decisions are kept apart,
+  so the fit reads the same benign cohort as every other arm's. `rta model plan --poisoning`
+  counts those runs (640 calls per arm, as arm C). The test that "one replay serves every cutoff"
+  now covers every arm shape (B0/A, B, C, D, D-naive) on both tuning worlds, with rules agents and
+  with model agents on a fake CLI. "No rules-only fallback" is now enforced, not an option: `rta
+  run` and `rta eval` always build a strict model client (`--no-fallback` is still accepted and
+  changes nothing), every model replay of a tuning world and `run_eval` with a model arm refuse
+  any other client before a call, a client built when none is given is strict, and a tuning run's record must show no fallback and is
+  marked `no_fallback`. No arm result informed these changes; with rules agents τ(D) and
+  τ(D-naive) come out at 72, as arm C's, since both decide every world event as C does.
