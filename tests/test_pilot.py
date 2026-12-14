@@ -90,7 +90,7 @@ def test_compare_counts_worlds_cells_and_the_guard():
         compare(a, c, baseline="off", treatment="patterns")
 
 
-@pytest.mark.parametrize("seed", [2, 21, 99, 120])
+@pytest.mark.parametrize("seed", [2, 3, 22, 99, 120])
 def test_run_world_refuses_reported_and_unknown_seeds(tmp_path, seed):
     with pytest.raises(ValueError, match="development seeds 100-119"):
         asyncio.run(run_world(seed, tmp_path, memory="off"))
@@ -98,7 +98,7 @@ def test_run_world_refuses_reported_and_unknown_seeds(tmp_path, seed):
 
 def test_development_seeds_never_include_reported_worlds():
     assert tuple(range(100, 120)) == DEVELOPMENT_SEEDS
-    assert not set(DEVELOPMENT_SEEDS) & set(range(2, 22))
+    assert not set(DEVELOPMENT_SEEDS) & set(range(2, 23))
 
 
 def test_run_pilot_refuses_equal_arms(tmp_path):

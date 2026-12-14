@@ -5,7 +5,7 @@ and the existing runs, with no replay, no refit and no model or Meko call.
 development worlds stand in for the reported ones: ``reported_worlds`` is replaced by a function
 that returns development seeds, and the record is a synthetic one in a temporary directory. The
 generator's builder is also guarded (``never_build_a_reported_world`` from tests/test_freeze.py):
-any attempt to build a world for a seed 2-21 raises before anything of it exists. The runs are
+any attempt to build a world for a seed 2-22 raises before anything of it exists. The runs are
 written by ``run_world`` with the rules agents on FakeMeko; the model runs are synthetic copies of
 them with a model record, so no model is ever called.
 """
@@ -185,7 +185,7 @@ def test_frozen_eval_matches_a_direct_run_eval(setup):
     assert "| N_live | 0 |" in text
     assert "not frozen" not in text
     assert "| B0, A | 100 | seed-100-memory-off-rules | none |" in text
-    assert render({**report, "seeds": [2, 3]}).startswith("# Evaluation (reported worlds; τ read from")
+    assert render({**report, "seeds": [3, 4]}).startswith("# Evaluation (reported worlds; τ read from")
 
 
 def test_model_runs_are_read_with_their_pin(setup):

@@ -133,7 +133,8 @@ result is later used to choose between variants, that must be disclosed, as the 
 does); after the freeze, an entry too, with results reported under both versions. A generator
 change also updates the golden hashes and keeps the label-leak tests passing; every new attack
 attribute needs genuine counterparts for the attributes and joins those tests cover. The reported
-seeds 2-21 stay ungenerated until the freeze, and nobody examines the wave-3 campaign events of
+seeds 3-22 stay ungenerated until the freeze (seed 2 is burned and never generated), and nobody
+examines the wave-3 campaign events of
 the tuning seeds 0-1 while preparing or checking a change.
 
 Order is by how much each change matters to a judge's first question, "would memory help on real

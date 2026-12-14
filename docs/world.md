@@ -408,9 +408,12 @@ generates worlds at that bound).
 
 ## Seeds
 
-Seeds 0 and 1 are for tuning. The reported seeds 2-21 (see the
+Seeds 0 and 1 are for tuning. The reported seeds 3-22 (see the
 evaluation protocol, PR #13) must not be generated, examined or used for
-tuning before the tuning freeze commit, so the generator refuses them. Other seeds, such as
+tuning before the tuning freeze commit, so the generator refuses them. Seed 2 is burned: tests
+generated it before the freeze, so the owner replaced it with seed 22 on 14 Dec 2026, and the
+generator refuses it forever, also after the freeze. The seeds are defined once, in
+[`rta/seeds.py`](../rta/seeds.py). Other seeds, such as
 100-119, may be used to check the generator itself. The same seed gives byte-identical files on
 Windows and Linux: the generator avoids floating-point library functions whose last bits differ
 between platforms, and CI pins the output digests of seeds 0 and 1 on both systems.
@@ -528,7 +531,7 @@ on seeds 0-1 at any budget up to 20% (at world-v0 they needed an 18% budget on t
 at 16.6% actual false positives against 3.8%, and never reached 12 on seeds 0-1). Earlier
 versions of this world gave other numbers, partly through shortcuts that let a single event shape
 give away an attack. Those are fixed (see above), and the gate result is reported as it is. The
-headline metric for the reported seeds 2-21 is fixed in the evaluation protocol (PR #13), before
+headline metric for the reported seeds 3-22 is fixed in the evaluation protocol (PR #13), before
 the tuning freeze and before those seeds are generated.
 
 The oracle adds nothing on wave 3 (fresh infrastructure), as expected: exact recall cannot

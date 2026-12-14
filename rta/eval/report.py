@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from rta.eval.runs import NOT_FROZEN, mismatches
+from rta.seeds import REPORTED_SEEDS
 
 
 def _pct(x: float | None) -> str:
@@ -84,12 +85,12 @@ def _num(x: float | None, unit: str = "") -> str:
 def render(report: dict[str, Any]) -> str:
     seeds = report["seeds"]
     rules = sorted({a for a, agents in report["agents"].items() if agents == "rules" and a != "B0"})
-    # Reported worlds (2-21) reach run_eval only after the tuning freeze unlocked them. run_eval
+    # Reported worlds (3-22) reach run_eval only after the tuning freeze unlocked them. run_eval
     # still refits τ on the tuning worlds; rta eval --frozen reads it from the freeze record.
     if _is_frozen(report):
-        kind = "reported worlds" if set(seeds) <= set(range(2, 22)) else "development worlds; not a result"
+        kind = "reported worlds" if set(seeds) <= set(REPORTED_SEEDS) else "development worlds; not a result"
         title = f"# Evaluation ({kind}; τ read from the freeze record, existing runs read, nothing replayed)"
-    elif set(seeds) <= set(range(2, 22)):
+    elif set(seeds) <= set(REPORTED_SEEDS):
         title = (
             "# Evaluation (reported worlds; τ refitted on the tuning worlds, not read from the freeze record)"
         )

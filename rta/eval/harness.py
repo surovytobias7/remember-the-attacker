@@ -53,7 +53,7 @@ from rta.detect.score import PRE_FREEZE_WAVES, score_run, shown_waves, shown_wor
 from rta.eval import runs as records
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.stats import holm, primary_verdict, secondary_verdict, sign_flip_p
-from rta.world import REPORTED_SEEDS, TUNING_SEEDS, WorldData, check_seed
+from rta.world import BURNED_SEEDS, REPORTED_SEEDS, TUNING_SEEDS, WorldData, check_seed
 
 GRID = tuple(range(1, 102))  # τ = 101 never flags
 NEVER_FLAGS = 101
@@ -280,8 +280,8 @@ async def run_eval(
     if len(set(seeds)) != len(seeds):
         # Worlds are the test's independent units: a repeated world would count as several.
         raise ValueError("each evaluation world may appear only once")
-    if set(seeds) & set(REPORTED_SEEDS):
-        # Checked before any run: a reported world (2-21) exists only once the tuning freeze record
+    if set(seeds) & {*REPORTED_SEEDS, *BURNED_SEEDS}:
+        # Checked before any run: a reported world (3-22) exists only once the tuning freeze record
         # unlocks it (check_seed), and it is never evaluated together with development worlds.
         for seed in seeds:
             check_seed(seed)

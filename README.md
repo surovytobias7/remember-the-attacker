@@ -30,7 +30,7 @@ uv run rta world oracle            # does remembering confirmed attackers catch 
 
 A seeded generator builds a fictional bank with 150 customers, four channels, 30 days and three
 attack waves; detectors read `accounts.jsonl` and `events.jsonl`, while labels stay in separate
-files. The reported seeds 2-21 are refused until the tuning freeze commit. The oracle check
+files. The reported seeds 3-22 are refused until the tuning freeze commit. The oracle check
 currently fails its gate at the default 5% false-positive budget, narrowly on both seed sets, so
 `rta world oracle` exits with status 1. See [`docs/world.md`](docs/world.md) for the design, the
 results and why the gate fails.

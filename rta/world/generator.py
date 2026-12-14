@@ -18,6 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from rta.seeds import BURNED_SEEDS, REPORTED_RANGE, REPORTED_SEEDS
 from rta.world.config import SHARED_LOOKALIKE_SIZES, TRANSFER_LIMITS_EUR, Persona, WorldConfig, load_config
 from rta.world.infra import (
     CITIES,
@@ -43,11 +44,10 @@ from rta.world.transcripts import (
 
 GENERATOR_VERSION = "world-v1.1"
 
-# Seeds 0 and 1 are for tuning. Seeds 2-21 are the reported seeds: they must not be generated,
+# Seeds 0 and 1 are for tuning. Seeds 3-22 are the reported seeds: they must not be generated,
 # examined or used for tuning before the tuning freeze commit (docs/evaluation-protocol.md), so
-# the generator refuses them until that commit unlocks them.
-TUNING_SEEDS = (0, 1)
-REPORTED_SEEDS = tuple(range(2, 22))
+# the generator refuses them until that commit unlocks them. Seed 2 is burned and refused forever.
+# The values live in rta.seeds, the one source of truth.
 
 DAY = 86_400
 HOUR = 3_600
@@ -74,15 +74,21 @@ MERCHANTS = (
 
 
 class SeedNotAllowedError(ValueError):
-    """Raised for a reported seed that the tuning freeze record does not unlock."""
+    """Raised for a reported seed that the tuning freeze record does not unlock, and always for the
+    burned seed 2."""
 
 
 def check_seed(seed: int) -> None:
-    """Refuse a negative seed, and a reported seed (2-21) unless the valid tuning freeze record
-    names it (``rta.freeze.unlocked_seeds``, the one gate every run goes through). With no record,
-    or a record that is not valid, every reported seed is refused."""
+    """Refuse a negative seed, the burned seed 2 always, and a reported seed (3-22) unless the
+    valid tuning freeze record names it (``rta.freeze.unlocked_seeds``, the one gate every run goes
+    through). With no record, or a record that is not valid, every reported seed is refused."""
     if seed < 0:
         raise SeedNotAllowedError("seeds are non-negative integers")
+    if seed in BURNED_SEEDS:
+        raise SeedNotAllowedError(
+            f"seed {seed} is burned and refused forever: it was generated before the tuning freeze, "
+            f"so the reported seeds are {REPORTED_RANGE} (docs/evaluation-protocol.md)"
+        )
     if seed in REPORTED_SEEDS:
         from rta.freeze import FreezeRecordError, unlocked_seeds
 
@@ -90,12 +96,12 @@ def check_seed(seed: int) -> None:
             unlocked = unlocked_seeds()
         except FreezeRecordError as exc:
             raise SeedNotAllowedError(
-                f"seed {seed} is a reported seed (2-21), and it stays refused: {exc}"
+                f"seed {seed} is a reported seed ({REPORTED_RANGE}), and it stays refused: {exc}"
             ) from None
         if seed not in unlocked:
             raise SeedNotAllowedError(
-                f"seed {seed} is a reported seed (2-21); it may only be generated after the tuning "
-                "freeze commit, and only if the freeze record names it. Use the tuning seeds 0 and 1."
+                f"seed {seed} is a reported seed ({REPORTED_RANGE}); it may only be generated after the "
+                "tuning freeze commit, and only if the freeze record names it. Use the tuning seeds 0 and 1."
             )
 
 

@@ -20,8 +20,9 @@ uv run rta run --seed 0 --store postgres    # exact joins and results on the eve
 
 `rta run` accepts the tuning seeds 0 and 1, and on the live path (`--live-confirm` or
 `--live-dry-run`) the development seeds 100-119; the pilot also runs the development seeds 100-119.
-No run accepts the reported seeds 2-21, which must not exist before the tuning freeze; after it,
-the freeze record unlocks the ones it names ([`docs/freeze-record.md`](freeze-record.md)). Memory
+No run accepts the reported seeds 3-22, which must not exist before the tuning freeze; after it,
+the freeze record unlocks the ones it names ([`docs/freeze-record.md`](freeze-record.md)). No run
+ever accepts the burned seed 2. Memory
 runs on FakeMeko unless the owner confirms a live run (`--live-confirm` in `record` or `live` mode;
 development seeds only for now, see [`docs/live-runs.md`](live-runs.md)). Output goes to
 `data/generated/runs/seed-<n>-memory-<mode>-<agents>/` (ignored by git): the generated world,

@@ -462,10 +462,11 @@ def test_refuses_a_model_run_without_a_record_and_a_rules_run_with_one(runs):
         agree(fake, live)
 
 
-def test_refuses_a_reported_world_before_the_freeze(runs):
+@pytest.mark.parametrize("seed", [2, 3, 22])
+def test_refuses_a_reported_world_before_the_freeze(runs, seed):
     fake, live = runs
     with pytest.raises(ValueError, match="tuning freeze"):
-        agree(fake, live, seed=2)
+        agree(fake, live, seed=seed)
 
 
 # --- The command -------------------------------------------------------------------------------
@@ -536,11 +537,11 @@ def test_frozen_reads_both_tau_from_the_record(tmp_path, monkeypatch, capsys, ru
     monkeypatch.setattr(rta.freeze, "RECORD_PATH", path)
     record = rta.freeze.load_record()
     assert record is not None
-    # World 2 is in the record's live replication; reading τ builds no world.
-    args = argparse.Namespace(frozen=True, tau_fake=None, tau_live=None, stand_in=False, agents=None, seed=2)
+    # World 3 is in the record's live replication; reading τ builds no world.
+    args = argparse.Namespace(frozen=True, tau_fake=None, tau_live=None, stand_in=False, agents=None, seed=3)
     assert _taus(args, "C") == (record.tau("C", "fake"), record.tau("C", "live"))
     assert "not in the freeze record's live replication" in str(
-        _taus(argparse.Namespace(**{**vars(args), "seed": 5}), "C")
+        _taus(argparse.Namespace(**{**vars(args), "seed": 6}), "C")
     )
     assert "arm C's" in str(_taus(args, "B"))  # step 6's report is arm C's only
     fake, live = runs
