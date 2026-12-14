@@ -48,7 +48,8 @@ be a completed live-path run (its run id the arm's id plus the live path's UTC s
 suffix, and a ``live.json`` with a live or record backend and status ``completed``, of the same run
 id, seed, agents and memory), and the FakeMeko run a plain FakeMeko run (``run_world``'s or
 ``run_world_model``'s outputs, its run id exactly the arm's, no ``live.json``). ``stand_in`` lets a
-FakeMeko run stand in for the live one, for development and tests; the report then says so.
+FakeMeko run (or a live-path dry run, never a live Meko run) stand in for the live one, for
+development and tests; the report then says so.
 """
 
 from __future__ import annotations
@@ -262,6 +263,8 @@ def _backend_problems(fake: Run, live: Run, stand_in: bool) -> list[str]:
             out.append("the live run has no live.json (a FakeMeko run stands in only with stand_in)")
         return out
     backend = record.get("backend")
+    if stand_in and isinstance(backend, str) and backend in LIVE_BACKENDS:
+        out.append("the live run is a live Meko run: compare it without stand_in")
     if not stand_in and not (isinstance(backend, str) and backend in LIVE_BACKENDS):
         out.append(f"the live run's backend is {record.get('backend')!r}, not live Meko")
     if not isinstance(record.get("degradations"), list):

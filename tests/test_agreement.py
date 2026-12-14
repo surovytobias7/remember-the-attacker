@@ -568,7 +568,7 @@ def test_refuses_a_live_run_without_the_live_paths_run_id(runs, run_id):
 def test_a_stand_in_may_have_either_run_id(runs):
     fake, live = runs
     assert agree(fake, live)["live"]["run_id"] == RUN_ID
-    make_live(live)
+    make_live(live, backend="fake-dry-run")  # a live-path dry run on FakeMeko
     assert agree(fake, live)["live"]["run_id"] == LIVE_ID
     _rename_live(live, f"{RUN_ID}-other")
     with pytest.raises(AgreementError, match="run_id is"):
@@ -727,3 +727,11 @@ def test_refuses_a_memory_used_without_a_known_datapack(runs, pack):
     edit_trace(live, strip)
     with pytest.raises(AgreementError, match="names no datapack"):
         agree(fake, live)
+
+
+@pytest.mark.parametrize("backend", sorted(["live", "record"]))
+def test_refuses_a_live_meko_run_with_stand_in(runs, backend):
+    fake, live = runs
+    make_live(live, backend=backend)
+    with pytest.raises(AgreementError, match="compare it without stand_in"):
+        agree(fake, live, stand_in=True)

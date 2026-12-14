@@ -86,12 +86,13 @@ It refuses, naming every problem, when:
   must also have that update's standing score);
 - a model run did not run under the code's pin (`rta/detect/model_pin.json`: model, CLI version,
   effort, configuration, system prompt and schema hashes), strict, with no rules-only fallback, a
-  per-run answer cache and no cached answer, or its record lacks what `rta eval --frozen` reads (the
+  per-run answer cache or none (`cache` `run` or `off`) and no cached answer, or its record lacks what `rta eval --frozen` reads (the
   same checks); a rules run has a model record;
 - the live run has no `live.json`, or its backend is not `live` or `record`, its status is not
   `completed`, it has no list of `degradations`, or its run id, seed, agents or memory differ from
-  its summary's (`--stand-in` drops the first two, so a FakeMeko run can stand in for development
-  and tests; the report then says `STAND-IN`);
+  its summary's (`--stand-in` drops the first two, so a FakeMeko run or a live-path dry run can
+  stand in for development and tests; the report then says `STAND-IN`); with `--stand-in`, a live
+  Meko run (backend `live` or `record`) is refused, since it needs no stand-in;
 - the FakeMeko run has a `live.json`, whatever it holds (a live-path or dry run, not a FakeMeko
   run);
 - the arm makes no Meko call (B0, A: one run serves both backends), or is a poisoning arm (D,

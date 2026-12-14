@@ -30,7 +30,7 @@ def register(commands: argparse._SubParsersAction) -> None:
     )  # fmt: skip
     agreement.add_argument(
         "--stand-in", action="store_true",
-        help="let a FakeMeko run stand in for the live run (development and tests; says so)",
+        help="let a FakeMeko run or dry run stand in for the live run (development, tests; says so)",
     )  # fmt: skip
     agreement.add_argument(
         "--out", type=Path, default=Path("data/generated/agreement"),
