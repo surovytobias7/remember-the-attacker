@@ -465,7 +465,8 @@ async def measure_turn(
     that poll and every later one, until a hit carries its id. Listing continues to the seventh
     poll. Its time-to-searchable is the time until its last memory is found; with no memory by the
     seventh poll it is ``non_extracting`` (not in the maximum), with one not found ``not_found``."""
-    anchor, count, listing = ended_at, None, before
+    # The count compared at the first poll is that of the listing taken just before the turn.
+    anchor, count, listing = ended_at, len(before), before
     memories: dict[str, str] = {}
     found: dict[str, datetime] = {}
     for wait in WAITS:

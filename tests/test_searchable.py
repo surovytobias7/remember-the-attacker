@@ -223,3 +223,18 @@ def test_the_log_keeps_every_run_and_fails_closed(tmp_path):
         handle.write(json.dumps({"event": "measured", "run": "run-3", "status": "maybe"}) + "\n")
     with pytest.raises(SearchableLogUnreadable):
         log.report()
+
+
+def test_a_turn_lists_only_when_the_count_changed(tmp_path):
+    clock, fake = Clock(), FakeMeko()
+    gw = gateway(fake)
+    log = SearchableLog(tmp_path / ts.SEARCHABLE_LOG)
+    run(gw.log_turn("nothing durable", "ok", seed="t-1"))
+    run(
+        ts.measure_turn(
+            gw, log, "run-1", "t-1", frozenset(), clock(), top_k=10, clock=clock, sleep=clock.sleep
+        )
+    )
+    lines = [json.loads(line) for line in log.path.read_text("utf-8").splitlines()]
+    tools = [line["tool"] for line in lines if line["event"] == "poll"]
+    assert tools == ["datapack_describe"] * 7  # the count never changed from the listing before the turn
