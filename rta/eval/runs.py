@@ -32,6 +32,13 @@ from rta.world.generator import GENERATOR_VERSION
 
 BACKEND = "FakeMeko"
 NOT_FROZEN = "not frozen"
+# Token counts per cost column, from the CLI's usage keys (``rta.detect.claude_cli._usage``): the
+# CLI reports cache reads and cache writes apart from ``inputTokens``, and most input is cached.
+TOKEN_COLUMNS = {
+    "input": ("inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"),
+    "cached_input": ("cacheReadInputTokens", "cacheCreationInputTokens"),
+    "output": ("outputTokens",),
+}
 # The values of the protocol's result header ("Runs and reruns") that the freeze record provides.
 FROZEN_FIELDS = ("tuning_freeze_commit", "model", "cli_version", "n_live", "tau")
 
@@ -181,7 +188,8 @@ def pauses(records: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
 def cost_and_latency(records: Iterable[Mapping[str, Any]], arm: str) -> dict[str, Any]:
     """Cost and latency per 1,000 events of ``arm``'s evaluation runs (docs/evaluation-harness.md):
-    model CLI calls (retries included), input and output tokens, memory calls, and seconds of
+    model CLI calls (retries included), input tokens (cache reads and writes included, and the
+    cached part apart), output tokens, memory calls, and seconds of
     wall-clock replay time less pause time. Model calls answered from the disk cache (a resumed
     run) cost nothing here and are counted apart. ``None`` where the run had no model record
     with that count (a test runner)."""
@@ -200,17 +208,20 @@ def cost_and_latency(records: Iterable[Mapping[str, Any]], arm: str) -> dict[str
 
     calls = total(lambda m: m.get("cli_calls"))
     tokens: dict[str, float | None] = {}
-    for kind in ("inputTokens", "outputTokens"):
-        tokens[kind] = total(
-            lambda m, kind=kind: sum(c.get(kind, 0) for c in m["tokens"].values()) if "tokens" in m else None
+    for column, kinds in TOKEN_COLUMNS.items():
+        tokens[column] = total(
+            lambda m, kinds=kinds: (
+                sum(c.get(k, 0) for c in m["tokens"].values() for k in kinds) if "tokens" in m else None
+            )
         )
     seconds = sum(max(0.0, r["seconds"] - r["pause_seconds"]) for r in rows)
     return {
         "worlds": len(rows),
         "events": events,
         "model_calls": per(calls),
-        "input_tokens": per(tokens["inputTokens"]),
-        "output_tokens": per(tokens["outputTokens"]),
+        "input_tokens": per(tokens["input"]),
+        "cached_input_tokens": per(tokens["cached_input"]),
+        "output_tokens": per(tokens["output"]),
         "answers_from_cache": total(lambda m: (m.get("answers") or {}).get("from_cache")),
         "memory_calls": per(sum(r["memory_calls"] for r in rows)),
         "seconds": per(seconds),

@@ -225,7 +225,8 @@ def render(report: dict[str, Any]) -> str:
         "Cost and latency per 1,000 events (evaluation worlds; seconds are wall-clock replay time less"
         " pauses):",
         "",
-        "| Arm | Model calls | Input tokens | Output tokens | Memory calls | Seconds | Model-call seconds"
+        "| Arm | Model calls | Input tokens (of which cached) | Output tokens | Memory calls | Seconds"
+        " | Model-call seconds"
         " | Answers from the cache (total) |",
         "|---|---|---|---|---|---|---|---|",
     ]
@@ -233,6 +234,7 @@ def render(report: dict[str, Any]) -> str:
         label = _label(report, name) if name in report["arms"] else name
         lines.append(
             f"| {label} | {_num(cost['model_calls'])} | {_num(cost['input_tokens'])}"
+            f" ({_num(cost['cached_input_tokens'])})"
             f" | {_num(cost['output_tokens'])} | {_num(cost['memory_calls'])} | {_num(cost['seconds'])}"
             f" | {_num(cost['model_call_seconds'])} | {_num(cost['answers_from_cache'])} |"
         )

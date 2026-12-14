@@ -688,3 +688,19 @@ def test_h6_needs_both_poisoning_arms_without_fallbacks():
     assert _h6(row, {"D": both["D"]})["p"] == 1
     fell_back = {**both, "D": {**both["D"], "model_fallbacks": 1}}
     assert _h6(row, fell_back)["runnable"] is False
+
+
+def test_input_tokens_include_cached_input():
+    from rta.eval.runs import cost_and_latency
+
+    usage = {"claude-opus-5-5": {"inputTokens": 10, "outputTokens": 40, "cacheReadInputTokens": 700,
+                                 "cacheCreationInputTokens": 290}}  # fmt: skip
+    model = {"cli_calls": 5, "tokens": usage, "answers": {"from_cache": 0}, "call_seconds": 2.0}
+    record = {"arms": ["C"], "role": "evaluation", "agents": "model", "events": 500, "model": model,
+              "memory_calls": 50, "seconds": 3.0, "pause_seconds": 1}  # fmt: skip
+    tuning = {**record, "role": "tuning", "events": 9999}  # tuning runs are not in the row
+    cost = cost_and_latency([record, tuning], "C")
+    assert cost["input_tokens"] == 2000.0  # (10 + 700 + 290) per 500 events
+    assert cost["cached_input_tokens"] == 1980.0
+    assert cost["output_tokens"] == 80.0
+    assert (cost["model_calls"], cost["memory_calls"], cost["seconds"]) == (10.0, 100.0, 4.0)

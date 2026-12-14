@@ -124,7 +124,8 @@ count the poisoning arms); `--arms B0,A,B,C` leaves them out.
      nothing. Shown as flagged of counted accounts, pooled over worlds.
    - Cost and latency per 1,000 events (feasibility), from the run records of the arm's
      evaluation worlds, divided by their world events: model CLI calls (retries included), input
-     and output tokens, memory calls (each signal or pattern write, search, conversation turn and
+     tokens (the CLI's input, cache-read and cache-write counts added up, with the cached part shown
+     apart, since most input is cached), output tokens, memory calls (each signal or pattern write, search, conversation turn and
      logged contact is one Meko call), seconds of wall-clock replay time (the parallel prefetch
      included) less the pauses, and seconds spent in model calls. Answers read from the answer
      cache (a resumed run) cost no call here; their total is shown next to the row. On the subscription no call is
