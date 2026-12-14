@@ -270,3 +270,13 @@ def test_queries_are_the_ones_sent_to_meko(
     # The run's searches after the wave-3 cut are not shown; the shown ones come first, in order.
     assert rendered == sent[: len(rendered)]
     assert len(rendered) < len(sent)
+
+
+def test_recall_pick_without_memory_off_claims_no_lead(loaded: dict[str, W.Run]) -> None:
+    pick = W.pick_recall(loaded["on"], None)
+    assert pick is not None
+    assert "caught earlier" not in pick.why
+    assert "no memory-off run given" in pick.why
+    with_off = W.pick_recall(loaded["on"], loaded["off"])
+    assert with_off is not None
+    assert "caught earlier" in with_off.why

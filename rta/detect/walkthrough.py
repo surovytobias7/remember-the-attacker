@@ -339,7 +339,8 @@ def _first(run: Run, campaign: Campaign, test: Any) -> int | None:
 def pick_recall(on: Run, off: Run | None) -> Pick | None:
     """A wave-2 campaign the memory arm flagged after the case of its first flag counted a confirmed
     pattern (no later than that flag), and earlier than the arm without memory when that run is
-    given (any flag is earlier when that arm never flagged it). Preferred: caught before the harm by
+    given (without it, nothing is compared and the reason says so; any flag is earlier when that
+    arm never flagged it). Preferred: caught before the harm by
     memory and not without it, then a first match by behaviour (a Meko candidate that code
     verified) over an exact indicator, then caught before the harm, then never flagged without
     memory, then the longest lead (in events), then the campaign id."""
@@ -386,8 +387,15 @@ def pick_recall(on: Run, off: Run | None) -> Pick | None:
         if how == "behaviour"
         else "an exact indicator of the confirmed pattern, kept by the memory arm"
     )
+    # "Earlier" needs the memory-off run: without it nothing was compared, and the text says so.
+    headline = (
+        "a campaign caught earlier thanks to a recalled confirmed pattern"
+        if off is not None
+        else "a campaign flagged after a recalled confirmed pattern (no memory-off run given, so "
+        "whether memory flagged it earlier was not compared)"
+    )
     why = (
-        f"Showcase 1, a campaign caught earlier thanks to a recalled confirmed pattern: {c.campaign_id} "
+        f"Showcase 1, {headline}: {c.campaign_id} "
         f"is a wave-2 campaign whose case counted a confirmed pattern ({by}) at its event {match + 1} and "
         f"was first flagged at its event {flag + 1} of {len(c.event_ids)}"
     )

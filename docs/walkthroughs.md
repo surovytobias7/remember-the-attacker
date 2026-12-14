@@ -40,7 +40,10 @@ run). A memory-off run, if given, is the comparison for the first walkthrough; a
    preferred one memory caught before the harm and the memory-off arm did not, then a first match
    by behaviour (a Meko candidate that code verified) over an exact indicator, then caught before
    the harm, then never flagged without memory, then the longest lead in events, then the campaign
-   id. The walkthrough shows the case of the memory arm's first flag.
+   id. The walkthrough shows the case of the memory arm's first flag. Without a memory-off run,
+   "earlier" cannot be checked: the case is chosen by the same rule without the comparison, and
+   the evaluator's view says that it was flagged after a recalled confirmed pattern and that no
+   memory-off run was compared, never that it was caught earlier.
 2. **A genuine customer stepped up or held: a false positive.** A case on an account with no
    labelled attack event in the shown period whose worst action was a hold or block (preferred) or
    a step-up; then the highest score, then the case id. The evaluator's view explains it: the
