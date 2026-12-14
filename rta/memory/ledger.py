@@ -23,6 +23,13 @@ be read or written at all (a missing permission, a full disk, a file where its f
 refuses calls the same way, with a fixed message: the file system's error names the path, which
 may hold anything, so it is neither the cause nor the context of the refusal.
 
+Two limits sit on top of the monthly caps. A ledger made for one run (``run_id``) may have
+per-run caps (``run_caps``), the evaluation protocol's per-world allocation ("How many worlds run
+live", step 2; :func:`allocation_for` computes it). And a named traffic *pool* (the study's
+reported runs, say) may hold a reservation per bucket for one month (:meth:`QuotaLedger.reserve_pool`,
+step 3): calls of a ledger with another pool, or none, are refused once they would leave less than
+the unspent part of that reservation under the cap, so other traffic can never spend it.
+
 The ledger sees only the gateway's own calls. The Meko portal and the research spikes use the same
 allowance without passing through it, which is why the monthly caps sit below the allowance.
 """
@@ -44,6 +51,18 @@ from types import MappingProxyType
 
 from rta.memory.errors import BudgetExceeded, LedgerCorrupt, ReservationExpired
 
+# The time-to-searchable measurement's poll tools that have no obvious bucket ("Measuring
+# time-to-searchable" in the evaluation protocol). Whether Meko meters them is not known yet (the
+# owner measures it, item L8 of docs/tuning-freeze.md), so they are metered conservatively, as
+# memory searches (the bucket a poll draws on in the worst case), until a ledger is told they are
+# not (``QuotaLedger.unmetered``, set from ``RTA_MEKO_METER_*`` by ``rta.memory.metering``).
+POLL_BUCKETS: Mapping[str, str] = MappingProxyType(
+    {
+        "datapack_describe": "memory_search",
+        "memory_get_all": "memory_search",
+    }
+)
+
 # Metered tools and the allowance each one draws on. ``selflearning_verify`` replays a saved
 # search and counts as a context search; ``memory_update`` is counted as an add to be safe.
 TOOL_BUCKETS: Mapping[str, str] = MappingProxyType(
@@ -55,6 +74,7 @@ TOOL_BUCKETS: Mapping[str, str] = MappingProxyType(
         "knowledgebase_search": "kb_search",
         "memory_add": "memory_add",
         "memory_update": "memory_add",
+        **POLL_BUCKETS,
     }
 )
 
@@ -71,10 +91,38 @@ MONTHLY_CAPS: Mapping[str, int] = MappingProxyType(
 )
 
 
+# The protocol's allocation per live world: ceil(ALLOCATION_FACTOR * cost) per bucket ("How many worlds
+# run live", step 2), as a fraction so that the ceiling is exact.
+ALLOCATION_FACTOR = (5, 4)
+
+
+def allocation_for(costs: Mapping[str, int]) -> dict[str, int]:
+    """The per-run caps of one live world, ceil(1.25 * cost) in every metered bucket (the cost is
+    the larger of the two tuning worlds' counts, step 1). A bucket missing from ``costs`` cost
+    nothing and gets an allocation of 0, so every bucket has a cap. For ``QuotaLedger.run_caps``."""
+    numerator, denominator = ALLOCATION_FACTOR
+    allocation: dict[str, int] = dict.fromkeys(MONTHLY_CAPS, 0)
+    for bucket, cost in costs.items():
+        if bucket not in MONTHLY_CAPS:
+            raise ValueError(f"not a metered bucket: {bucket!r}")
+        if not _whole(cost):
+            raise ValueError(f"the cost of {bucket} must be a whole number of calls, 0 or more")
+        allocation[bucket] = -(-cost * numerator // denominator)
+    return allocation
+
+
+def _whole(value: object) -> bool:
+    """A whole number of calls, 0 or more (not a bool)."""
+    return type(value) is int and value >= 0
+
+
 # An attempt reserved this close to midnight at a month boundary counts in both months.
 MONTH_END_MARGIN = timedelta(minutes=10)
 _STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-_MONTH = re.compile(r"^\d{4}-\d{2}$")
+# Matched whole (``fullmatch``) and in ASCII digits only: ``$`` also matches before a final
+# newline, and ``\d`` takes any script's digits, which ``int`` reads too.
+_MONTH = re.compile(r"[0-9]{4}-(?:0[1-9]|1[0-2])")
+_POOL = re.compile(r"[a-z0-9][a-z0-9_.-]{0,63}")
 
 
 def _now() -> datetime:
@@ -169,7 +217,15 @@ class QuotaLedger:
     Any number of ledgers, in one process or many, may share a file: every read and reservation
     takes an exclusive lock on ``<file>.lock`` (and a thread lock), reads what others appended
     since, checks the caps and appends, all under the lock. ``run_caps`` limit one run
-    (``run_id``) the same way.
+    (``run_id``) the same way: a run's allocation, settable from code (see :func:`allocation_for`).
+
+    ``pool`` names the traffic this ledger meters (``"study"`` for the reported runs, say). Its
+    attempts are recorded with the pool and draw on the pool's reservation for the month, if
+    :meth:`reserve_pool` made one; every other ledger on the file (another pool, or none) is
+    refused in a bucket once its attempt would leave less than the unspent part of every other
+    pool's reservation under the monthly cap (scope ``reserved``). ``unmetered`` names poll tools
+    (:data:`POLL_BUCKETS`) that this ledger does not meter, once the owner has shown that Meko
+    does not meter them.
     """
 
     path: Path
@@ -177,21 +233,42 @@ class QuotaLedger:
     run_caps: Mapping[str, int] = field(default_factory=dict)
     run_id: str | None = None
     clock: Callable[[], datetime] = _now
+    pool: str | None = None
+    unmetered: frozenset[str] = frozenset()
     _month: Counter[tuple[str, str]] = field(default_factory=Counter, init=False, repr=False)
     _run: Counter[tuple[str, str]] = field(default_factory=Counter, init=False, repr=False)
     _exhausted: set[tuple[str, str]] = field(default_factory=set, init=False, repr=False)
+    # Per (month, pool, bucket): the reservation (the latest record wins) and the pool's attempts.
+    _reserved: dict[tuple[str, str, str], int] = field(default_factory=dict, init=False, repr=False)
+    _pooled: Counter[tuple[str, str, str]] = field(default_factory=Counter, init=False, repr=False)
     _offset: int = field(default=0, init=False, repr=False)
     # The file counted (device, inode) and its last record counted, ending at ``_offset``.
     _identity: tuple[int, int] | None = field(default=None, init=False, repr=False)
     _tail: bytes = field(default=b"", init=False, repr=False)
     _guard: threading.RLock = field(default_factory=threading.RLock, init=False, repr=False)
 
+    def __post_init__(self) -> None:
+        unknown = sorted(bucket for bucket in self.run_caps if bucket not in MONTHLY_CAPS)
+        if unknown:
+            raise ValueError(f"run caps for buckets that are not metered: {', '.join(unknown)}")
+        if not all(_whole(cap) for cap in self.run_caps.values()):
+            raise ValueError("a run cap must be a whole number of calls, 0 or more")
+        if self.run_caps and not self.run_id:
+            raise ValueError("run caps need a run id")
+        if self.pool is not None and not (isinstance(self.pool, str) and _POOL.fullmatch(self.pool)):
+            raise ValueError("a pool name is 1-64 lower-case letters, digits, '_', '.' or '-'")
+        others = sorted(set(self.unmetered) - set(POLL_BUCKETS))
+        if others:
+            raise ValueError(f"only poll tools can be left unmetered, not: {', '.join(others)}")
+        self.unmetered = frozenset(self.unmetered)
+
     @property
     def lock_path(self) -> Path:
         return self.path.with_name(self.path.name + ".lock")
 
-    @staticmethod
-    def bucket_for(tool: str) -> str | None:
+    def bucket_for(self, tool: str) -> str | None:
+        if tool in self.unmetered:
+            return None
         return TOOL_BUCKETS.get(tool)
 
     def used(self, bucket: str) -> int:
@@ -200,6 +277,59 @@ class QuotaLedger:
 
     def used_in_run(self, bucket: str) -> int:
         return self._locked(bucket, lambda: self._run[(self.run_id, bucket)] if self.run_id else 0)
+
+    def reserved(self, pool: str, bucket: str, month: str | None = None) -> int:
+        """The reservation ``pool`` holds in ``bucket`` for ``month`` (default: this month)."""
+        return self._locked(
+            bucket, lambda: self._reserved.get((month or _month_of(self.clock()), pool, bucket), 0)
+        )
+
+    def held(self, bucket: str, month: str | None = None) -> int:
+        """What reservations still hold back from this ledger in ``bucket`` for ``month`` (default:
+        this month): the unspent part of every other pool's reservation."""
+        return self._locked(bucket, lambda: self._held(month or _month_of(self.clock()), bucket))
+
+    def reserve_pool(self, pool: str, month: str, allocations: Mapping[str, int]) -> None:
+        """Reserve ``allocations`` (calls per bucket) for ``pool`` in ``month`` (``YYYY-MM``, UTC):
+        until that month ends, only ledgers of that pool may spend them. A new reservation for the
+        same pool, month and bucket replaces the old one (0 releases it); buckets not named keep
+        theirs. The pool's attempts in the month count against it, also those made before.
+
+        Refused with :class:`BudgetExceeded` (scope ``reservation``), with nothing recorded, if in
+        any bucket the month's attempts, the other pools' unspent reservations and this one's
+        unspent part would exceed the monthly cap: a reservation cannot promise calls that are
+        already spent or promised. Refused the same way (scope ``meko``) for a bucket Meko has
+        reported used up for that month; a month already past raises ``ValueError``."""
+        if not (isinstance(pool, str) and _POOL.fullmatch(pool)):
+            raise ValueError("a pool name is 1-64 lower-case letters, digits, '_', '.' or '-'")
+        if not (isinstance(month, str) and _MONTH.fullmatch(month)):
+            raise ValueError("a month is written YYYY-MM")
+        if month < _month_of(self.clock()):
+            raise ValueError("a reservation is for this month or a later one")
+        for bucket, calls in allocations.items():
+            if bucket not in MONTHLY_CAPS:
+                raise ValueError(f"not a metered bucket: {bucket!r}")
+            if not _whole(calls):
+                raise ValueError("a reservation must be a whole number of calls, 0 or more")
+        if not allocations:
+            return
+
+        def reserve() -> None:
+            for bucket, calls in allocations.items():
+                if calls and (month, bucket) in self._exhausted:
+                    # Meko said the bucket is used up for that month: every call would be refused.
+                    raise BudgetExceeded(bucket, "meko", self._month[(month, bucket)])
+                cap = self.monthly_caps.get(bucket)
+                if cap is None:
+                    continue
+                unspent = max(0, calls - self._pooled[(month, pool, bucket)])
+                if self._month[(month, bucket)] + self._held(month, bucket, pool) + unspent > cap:
+                    raise BudgetExceeded(bucket, "reservation", cap)
+            stamp = _stamp(self.clock())
+            for bucket, calls in allocations.items():
+                self._append({"ts": stamp, "bucket": bucket, "pool": pool, "month": month, "reserve": calls})
+
+        self._locked(next(iter(allocations)), reserve)
 
     def check(self, tool: str) -> None:
         """Raise :class:`BudgetExceeded` if :meth:`reserve` would refuse ``tool`` now (a cap
@@ -243,6 +373,8 @@ class QuotaLedger:
             record["also"] = months[1]
         if self.run_id:
             record["run"] = self.run_id
+        if self.pool:
+            record["pool"] = self.pool
         self._append(record)
         # The months it counted in, not the time it was taken: writing and syncing the record
         # may take a while, and the transport checks the clock again just before it sends.
@@ -257,9 +389,22 @@ class QuotaLedger:
             cap = self.monthly_caps.get(bucket)
             if cap is not None and self._month[(month, bucket)] >= cap:
                 raise BudgetExceeded(bucket, "monthly", cap)
+            held = self._held(month, bucket)
+            if cap is not None and held and self._month[(month, bucket)] + held >= cap:
+                raise BudgetExceeded(bucket, "reserved", max(0, cap - held))
         run_cap = self.run_caps.get(bucket)
         if run_cap is not None and self.run_id and self._run[(self.run_id, bucket)] >= run_cap:
             raise BudgetExceeded(bucket, "run", run_cap)
+
+    def _held(self, month: str, bucket: str, pool: str | None = None) -> int:
+        """The unspent part of every reservation in ``month`` and ``bucket`` but ``pool``'s
+        (default: this ledger's pool)."""
+        own = self.pool if pool is None else pool
+        return sum(
+            max(0, calls - self._pooled[key])
+            for key, calls in self._reserved.items()
+            if key[0] == month and key[2] == bucket and key[1] != own
+        )
 
     def _locked[T](self, bucket: str, action: Callable[[], T]) -> T:
         """``action`` under the lock, once the records others appended are counted. A record that
@@ -309,6 +454,8 @@ class QuotaLedger:
         month: Counter[tuple[str, str]] = Counter()
         run: Counter[tuple[str, str]] = Counter()
         exhausted: set[tuple[str, str]] = set()
+        reserved: dict[tuple[str, str, str], int] = {}
+        pooled: Counter[tuple[str, str, str]] = Counter()
         try:
             lines = complete.decode("utf-8").split("\n")
         except UnicodeDecodeError:
@@ -316,10 +463,12 @@ class QuotaLedger:
         for line in lines:
             if not line.strip():
                 continue
-            _count(_record(line), month, run, exhausted)
+            _count(_record(line), month, run, exhausted, reserved, pooled)
         self._month.update(month)
         self._run.update(run)
         self._exhausted |= exhausted
+        self._reserved.update(reserved)
+        self._pooled.update(pooled)
         self._offset += len(complete)
         if complete:
             self._tail = complete[complete.rfind(b"\n", 0, len(complete) - 1) + 1 :]
@@ -335,10 +484,19 @@ def _record(line: str) -> dict[str, object]:
     ts, bucket, also, run = record.get("ts"), record.get("bucket"), record.get("also"), record.get("run")
     if not (isinstance(ts, str) and _STAMP.match(ts) and isinstance(bucket, str) and bucket):
         raise _Unreadable
-    if also is not None and not (isinstance(also, str) and _MONTH.match(also)):
+    if also is not None and not (isinstance(also, str) and _MONTH.fullmatch(also)):
         raise _Unreadable
     if run is not None and not isinstance(run, str):
         raise _Unreadable
+    pool = record.get("pool")
+    if pool is not None and not (isinstance(pool, str) and _POOL.fullmatch(pool)):
+        raise _Unreadable
+    if "reserve" in record:
+        calls, month = record.get("reserve"), record.get("month")
+        if not (type(calls) is int and calls >= 0 and pool is not None):
+            raise _Unreadable
+        if not (isinstance(month, str) and _MONTH.fullmatch(month)):
+            raise _Unreadable
     return record
 
 
@@ -347,14 +505,22 @@ def _count(
     month: Counter[tuple[str, str]],
     run: Counter[tuple[str, str]],
     exhausted: set[tuple[str, str]],
+    reserved: dict[tuple[str, str, str], int],
+    pooled: Counter[tuple[str, str, str]],
 ) -> None:
     ts, bucket = str(record["ts"]), str(record["bucket"])
     if record.get("exhausted"):
         exhausted.add((ts[:7], bucket))
         return
-    month[(ts[:7], bucket)] += 1
-    if record.get("also"):
-        month[(str(record["also"]), bucket)] += 1
+    pool = record.get("pool")
+    if "reserve" in record:  # a reservation, not an attempt (see QuotaLedger.reserve_pool)
+        reserved[(str(record["month"]), str(pool), bucket)] = int(str(record["reserve"]))
+        return
+    months = [ts[:7]] + ([str(record["also"])] if record.get("also") else [])
+    for name in months:
+        month[(name, bucket)] += 1
+        if pool:
+            pooled[(name, str(pool), bucket)] += 1
     if record.get("run"):
         run[(str(record["run"]), bucket)] += 1
 

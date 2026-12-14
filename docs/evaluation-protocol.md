@@ -240,11 +240,12 @@ Two lessons from step 2 shaped the design:
   after the last sampled turn. A listing counts as all of its pages (`memory_get_all` returns at
   most 100 memories per page), for a signals datapack holding every explicit write and M memories
   for every turn of the expected own cost below. Each call counts with every retry the schedule
-  allows, so five times (see "Failed calls and usage limits"). The quota ledger meters neither
-  `datapack_describe` nor `memory_get_all` today (`TOOL_BUCKETS` in `rta/memory/ledger.py`); if the
-  isolated test before tuning (step 1 of "How many worlds run live") shows that Meko meters either
-  tool, the ledger meters it in that bucket before the first live tuning run, and it counts in that
-  bucket's worst case. M bounds only the plan: a turn that produces more than M memories still has
+  allows, so five times (see "Failed calls and usage limits"). The quota ledger meters both
+  `datapack_describe` and `memory_get_all` as memory searches (`POLL_BUCKETS` in
+  `rta/memory/ledger.py`) until the isolated test before tuning (step 1 of "How many worlds run
+  live") shows that Meko does not meter one of them; that tool is then left unmetered by a
+  setting (`RTA_MEKO_METER_*`, [`docs/meko-gateway.md`](meko-gateway.md), "Quota ledger"). A tool the
+  ledger meters counts in that bucket's worst case. M bounds only the plan: a turn that produces more than M memories still has
   every one of them searched at every poll until it is found, and every later check uses the
   largest number one turn has produced in live tuning instead of M when it is larger.
   S is lowered until the worst case of both tuning worlds, plus their expected own cost from
@@ -1200,3 +1201,15 @@ direction.
   any other client before a call, a client built when none is given is strict, and a tuning run's record must show no fallback and is
   marked `no_fallback`. No arm result informed these changes; with rules agents τ(D) and
   τ(D-naive) come out at 72, as arm C's, since both decide every world event as C does.
+- **13 Dec 2026, quota ledger: run allocations, the study's reservation and the poll tools
+  (before any reported world existed).** ([`docs/meko-gateway.md`](meko-gateway.md), "Quota
+  ledger".) Items B3, B6 and L9 of [`docs/tuning-freeze.md`](tuning-freeze.md). The ledger gained
+  what step 2 and step 3 of "How many worlds run live" describe: a run's allocation (⌈1.25 × cost⌉
+  per bucket, `allocation_for`) set from code as its per-run caps, and a reservation per bucket
+  and UTC month for a named traffic pool (the study's reported runs) that every other traffic is
+  refused from spending. `datapack_describe` and `memory_get_all`, the poll tools of "Measuring
+  time-to-searchable", are metered as memory searches until the owner's isolated test shows that
+  Meko does not meter one of them, which a setting then records; the sentence of "Poll budget"
+  that said the ledger meters neither tool now says so. No arm result
+  informed this change: it is bookkeeping the protocol already required, and no arm calls these
+  tools or runs under a reservation yet.
