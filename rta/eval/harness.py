@@ -19,6 +19,8 @@ design, so no count, test or description that involves a wave-3 campaign is comp
 H2 enters the family with p = 1 instead, which can only raise the other tests' adjusted
 p-values. Campaigns of a withheld wave are never scored: ``WorldRun`` keeps only the campaigns of
 the shown waves, and analyst load identifies wave-3 events only to leave their cases out.
+After the freeze, the reported worlds that its record names (``rta.freeze``) can be evaluated
+too, on their own, with every wave shown (``shown_waves``); the development worlds keep waves 1-2.
 
 **Replays run in memory.** Nothing of a replay is written: its decisions and unfiltered counts,
 next to the world's labels, would let a withheld wave's results be reconstructed, also from a run
@@ -41,10 +43,10 @@ from rta.config import Settings
 from rta.detect.agents import Runner
 from rta.detect.model_client import ModelClient
 from rta.detect.run import DEVELOPMENT_SEEDS, replay_world
-from rta.detect.score import PRE_FREEZE_WAVES, score_run, shown_world
+from rta.detect.score import PRE_FREEZE_WAVES, score_run, shown_waves, shown_world
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.stats import holm, primary_verdict, secondary_verdict, sign_flip_p
-from rta.world import TUNING_SEEDS, WorldData
+from rta.world import REPORTED_SEEDS, TUNING_SEEDS, WorldData, check_seed
 
 GRID = tuple(range(1, 102))  # τ = 101 never flags
 NEVER_FLAGS = 101
@@ -222,10 +224,15 @@ async def run_eval(
     if len(set(seeds)) != len(seeds):
         # Worlds are the test's independent units: a repeated world would count as several.
         raise ValueError("each evaluation world may appear only once")
-    if not set(seeds) <= set(DEVELOPMENT_SEEDS):
-        # Checked before any run: the tuning worlds fit τ and are never evaluation worlds, and
-        # the reported seeds 2-21 must not exist before the tuning freeze.
+    if set(seeds) & set(REPORTED_SEEDS):
+        # Checked before any run: a reported world (2-21) exists only once the tuning freeze record
+        # unlocks it (check_seed), and it is never evaluated together with development worlds.
+        for seed in seeds:
+            check_seed(seed)
+    elif not set(seeds) <= set(DEVELOPMENT_SEEDS):
+        # The tuning worlds fit τ and are never evaluation worlds.
         raise ValueError("only the development worlds 100-119 may be evaluated before the tuning freeze")
+    waves = shown_waves(seeds)  # wave 3 only for reported worlds, after the freeze
     strict = not isinstance(runner, ModelClient) or runner.strict
     if not strict and any(arm.available and arm.agents == "model" for arm in wanted):
         # Every model arm is fitted on the tuning worlds first, and a tuning run never falls back
@@ -238,11 +245,11 @@ async def run_eval(
     unavailable = [arm.name for arm in wanted if not arm.available]
     for arm in wanted:
         if arm.available and arm.run_key not in runs:  # same agents and memory: one replay
-            runs[arm.run_key] = await _run_arm(arm, seeds, settings, runner, budget, PRE_FREEZE_WAVES)
+            runs[arm.run_key] = await _run_arm(arm, seeds, settings, runner, budget, waves)
     by_arm = {arm.name: runs[arm.run_key] for arm in wanted if arm.available}
     if keep is not None:
         keep.update({name: [shown_run(w) for w in run["worlds"]] for name, run in by_arm.items()})
-    return evaluate(by_arm, wanted, unavailable, seeds=list(seeds), budget=budget, waves=PRE_FREEZE_WAVES)
+    return evaluate(by_arm, wanted, unavailable, seeds=list(seeds), budget=budget, waves=waves)
 
 
 def evaluate(

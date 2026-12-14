@@ -39,6 +39,7 @@ from rta.detect.model_client import ModelClient
 from rta.detect.pipeline import DEFAULT_CUTOFF, write_jsonl
 from rta.detect.poisoning import Poisoning
 from rta.detect.run import replay_world, require_strict, run_id_for
+from rta.detect.score import shown_waves
 from rta.eval.harness import PRE_FREEZE_WAVES, WorldRun, fit_cutoff
 from rta.world import TUNING_SEEDS, WorldData
 from rta.world.generator import dumps_json
@@ -70,8 +71,9 @@ async def replay_model(
 def shown_score(seed: int, world: WorldData, decisions: list[dict[str, Any]], cutoff: int) -> dict[str, Any]:
     """The run's results at ``cutoff`` for the shown waves only: a withheld campaign is never
     scored (``WorldRun`` drops it before counting)."""
-    run = WorldRun(seed, world, decisions, PRE_FREEZE_WAVES)
-    waves = sorted(PRE_FREEZE_WAVES)
+    shown = shown_waves([seed])  # wave 3 only for a reported world, after the freeze
+    run = WorldRun(seed, world, decisions, shown)
+    waves = sorted(shown)
     victims = {c["victim_account_id"] for c in world.campaigns}
     stepped = {d["account_id"] for d in decisions if d["action"] == "step_up"} - victims
     return {

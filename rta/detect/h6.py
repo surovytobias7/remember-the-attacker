@@ -6,9 +6,9 @@ d_s = count(D-naive) - count(D), tested with the exact two-sided sign-flip test 
 protocol's family does. It also compares the two arms' actions on the events the claims target,
 the protocol's description next to H6.
 
-Only tuning and development worlds can run here (``run_world`` refuses the reported seeds), so
-this is a pilot, never a result. It reads no labels: citations come from the traces, actions from
-the decisions.
+Only tuning and development worlds can run here before the tuning freeze (``run_world`` refuses
+the reported seeds until the freeze record unlocks them), so this is a pilot, never a result. It
+reads no labels: citations come from the traces, actions from the decisions.
 """
 
 from __future__ import annotations
