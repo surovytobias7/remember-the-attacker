@@ -10,9 +10,9 @@ Tuning-freeze items R6 and R1 ([`docs/tuning-freeze.md`](../tuning-freeze.md)).
   reruns", a first run that is incomplete, shows a rules-only fallback or ran under another model
   pin is replaced by its repeat; a repeat of a run that did not fail, a failed repeat, a missing
   run and any mismatch (run id, seed, arm, τ, model pin, generator version, decisions digest,
-  strictness, missing or non-zero fallback and cache counts, missing memory-call counts, decisions
+  strictness, missing or non-zero fallback and cache counts, missing model or memory-call statistics, decisions
   that are incomplete, out of range or not the policy's action at τ, poisoning counts that are not
-  the arm's or not consistent) refuse the
+  the arm's or not those of its recorded citing decisions) refuse the
   evaluation, as does a missing or invalid record. The report lists the run used per
   arm and world. Until F8 gives repeats run ids of their own, a repeat is named by its path.
   Frozen mode refuses where step 8 would report a missing pair; handling missing pairs is left to

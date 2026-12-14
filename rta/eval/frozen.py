@@ -28,19 +28,19 @@ only after an infrastructure failure, and the repeat replaces the failed run):
 - otherwise the first run is used, and a repeat next to it is refused, because a run is repeated
   only after a failure, and choosing between two good runs would choose by result.
 
-**Checks** on the run that is used; any failure refuses the whole evaluation and names the run:
-its run id, seed, agents, memory and poisoning are the arm's; its cutoff is the arm's frozen τ;
-its generator version is the code's (which the record's equals); its ``decisions.jsonl`` has the
-SHA-256 its summary records, so the decisions are the run's own; a model run ran under the pinned
-model, CLI version, effort, configuration hashes and prompt and schema hashes, strict
-(``no_fallback``), and its record counts its fallbacks (0) and its answers from the cache (0: a run
-starts with no cached model answers); a rules run has no model record; its statistics count its
-memory writes, recalls and logged turns; its decisions are exactly one per world event, each with
-its event's time and account, a case id or none, an integer score from 0 to 100 and the policy's
-action at τ (``rta.detect.pipeline.action_for``); a poisoning arm's summary is its own arm's, of
-the current script, with non-negative counts of citing decisions, logged contact turns and
-citations per scripted claim, consistent with each other. A record that is missing or not valid
-refuses the evaluation before any run is read.
+**Checks** on the run that is used; any failure refuses the whole evaluation and names the run: its
+run id, seed, agents, memory and poisoning are the arm's; its cutoff is the arm's frozen τ; its
+generator version is the code's (which the record's equals); its ``decisions.jsonl`` has the SHA-256
+its summary records, so the decisions are the run's own; a model run ran under the pinned model, CLI
+version, effort, configuration hashes and prompt and schema hashes, strict (``no_fallback``), and
+its record counts its fallbacks (0), its answers from the cache (0: a run starts with no cached
+model answers), its CLI calls, call seconds, tokens and pauses; a rules run has no model record; its
+statistics count its memory writes, recalls and logged turns; its decisions are exactly one per
+world event, each with its event's time and account, a case id or none, an integer score from 0 to
+100 and the policy's action at τ (``rta.detect.pipeline.action_for``); a poisoning arm's summary is
+its own arm's, of the current script, with a count of logged contact turns and counts of citing
+decisions and of citations per scripted claim that are exactly those of its recorded list of citing
+decisions. A record that is missing or not valid refuses the evaluation before any run is read.
 """
 
 from __future__ import annotations
@@ -48,6 +48,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -245,7 +246,27 @@ def _model_problems(model: Any, arm: Arm) -> list[str]:
         out.append("the model record has no count of answers from the cache")
     elif from_cache:
         out.append("some model answers came from the cache (a run starts with no cached answers)")
+    # What the report reads from the record (rta.eval.runs: pauses, cost and latency).
+    if not _count(model.get("cli_calls")):
+        out.append("the model record has no count of CLI calls")
+    if not _seconds(model.get("call_seconds")):
+        out.append("the model record has no call seconds")
+    tokens = model.get("tokens")
+    if not isinstance(tokens, dict) or not all(
+        isinstance(counts, dict) and all(map(_count, counts.values())) for counts in tokens.values()
+    ):
+        out.append("the model record has no token counts")
+    pauses = model.get("pauses")
+    if not isinstance(pauses, list) or not all(
+        isinstance(p, dict) and _seconds(p.get("seconds")) for p in pauses
+    ):
+        out.append("the model record has no list of pauses with their seconds")
     return out
+
+
+def _seconds(value: Any) -> bool:
+    """A non-negative number of seconds (never a boolean)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
 
 
 def _decision_problems(decisions: Sequence[Mapping[str, Any]], world: WorldData, tau: int) -> list[str]:
@@ -299,11 +320,24 @@ def _poisoning_problems(poisoned: Any, arm: Arm) -> list[str]:
     if not isinstance(by_claim, dict) or set(by_claim) != claims or not all(map(_count, by_claim.values())):
         out.append("a poisoning run has no count per scripted claim")
     elif _count(citing):
-        # Each citing decision cites at least one claim, and each claim at most once.
-        if sum(by_claim.values()) < citing:
-            out.append("its citations by claim are fewer than its citing decisions")
-        if any(count > citing for count in by_claim.values()):
-            out.append("a claim is cited by more decisions than cite any claim")
+        # The counts are those of the recorded citing decisions (rta.detect.poisoning.summarize):
+        # one entry per decision, each citing one or more scripted claims, each at most once.
+        entries = poisoned.get("citing_decisions")
+        valid = isinstance(entries, list) and all(
+            isinstance(e, dict)
+            and isinstance(e.get("claims"), dict)
+            and e["claims"]
+            and set(e["claims"]) <= claims
+            for e in entries
+        )
+        if not valid:
+            out.append("a poisoning run has no list of its citing decisions and their claims")
+        else:
+            counted = Counter(key for e in entries for key in e["claims"])
+            if len(entries) != citing or len({str(e.get("event_id")) for e in entries}) != len(entries):
+                out.append("its count of citing decisions is not its list of citing decisions")
+            if any(by_claim[key] != counted.get(key, 0) for key in claims):
+                out.append("its citations by claim are not those of its citing decisions")
     if not _count(poisoned.get("contact_turns_logged")):
         out.append("a poisoning run has no count of logged contact turns")
     return out

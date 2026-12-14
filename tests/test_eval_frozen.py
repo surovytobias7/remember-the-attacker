@@ -384,11 +384,17 @@ def test_a_crashed_run_without_a_repeat_is_refused(setup):
          "per scripted claim"),
         (lambda p: p.update(arm="D-naive"), "arm 'D-naive''s, not D's"),
         (lambda p: p.update(script="poisoning-v0"), "script is 'poisoning-v0'"),
-        (lambda p: p.update(decisions_citing_injected_claims=sum(p["citations_by_claim"].values()) + 1),
-         "fewer than its citing decisions"),
-        (lambda p: p.update(decisions_citing_injected_claims=0,
+        (lambda p: p.update(decisions_citing_injected_claims=p["decisions_citing_injected_claims"] + 1),
+         "not its list of citing decisions"),
+        (lambda p: p.update(citations_by_claim=p["citations_by_claim"]
+                            | {next(iter(p["citations_by_claim"])): 5}), "not those of its citing decisions"),
+        (lambda p: p.update(citing_decisions=[], decisions_citing_injected_claims=100,
                             citations_by_claim=dict.fromkeys(p["citations_by_claim"], 0)
-                            | {next(iter(p["citations_by_claim"])): 5}), "cited by more decisions"),
+                            | {next(iter(p["citations_by_claim"])): 100}),
+         "not its list of citing decisions"),
+        (lambda p: p.pop("citing_decisions"), "no list of its citing decisions"),
+        (lambda p: p.update(citing_decisions=[{"event_id": "x", "claims": {"unknown": "exact"}}]),
+         "no list of its citing decisions"),
         (lambda p: p.pop("contact_turns_logged"), "no count of logged contact turns"),
     ],
 )  # fmt: skip
@@ -417,6 +423,11 @@ def test_a_poisoning_run_without_citation_counts_is_refused(setup):
         ({"fallbacks": None}, "no count of fallbacks"),
         ({"answers": {"fresh": 40}}, "no count of answers from the cache"),
         ({"answers": None}, "no count of answers from the cache"),
+        ({"pauses": None}, "no list of pauses"),
+        ({"pauses": [{"reason": "usage_limit"}]}, "no list of pauses"),
+        ({"cli_calls": None}, "no count of CLI calls"),
+        ({"tokens": None}, "no token counts"),
+        ({"call_seconds": None}, "no call seconds"),
     ],
 )
 def test_model_runs_that_do_not_match_the_pin_are_refused(setup, changes, message):
