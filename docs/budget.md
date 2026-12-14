@@ -118,7 +118,7 @@ turns                 226      272    272    340    9000      0    7820     1700
 Avail: cap - used at the freeze - 500 - two allocations. Reserve: the study's reservation (B6).
 Window 2027-01-01T00:00:00Z to 2027-01-10T23:59:00Z: 239.98 h. One world: arm C 12.37 h (frozen settle), 12.37 h (replication settle), arm A 2.5 h.
 N_live: none (reported only; the primary test runs on FakeMeko).
-Live replication: 3 world(s) (by budget 3, by time 14): seeds 2, 3, 4; 69.33 h with arm A and repeats, fits by the end date.
+Live replication: 3 world(s) (by budget 3, by time 14): seeds 3, 4, 5; 69.33 h with arm A and repeats, fits by the end date.
 ```
 
 The 300 polls come out of the ledger's `memory_search` increase (529 − 300 = 229), so the portal's

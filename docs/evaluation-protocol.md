@@ -52,14 +52,8 @@ Two lessons from step 2 shaped the design:
   set on these only.
 - **Reported worlds:** seeds 3-22, twenty independent worlds. They are not generated, examined
   or used for anything before the tuning freeze commit, and the generator refuses them until
-  then (see [The tuning freeze commit](#the-tuning-freeze-commit)). The lowest reported seeds,
-  from seed 3 on, are the first worlds to run live.
-- **Burned world:** seed 2. It was a reported world until 14 Dec 2026, when the owner replaced it
-  with seed 22 because tests had generated and scored it before the freeze (see
-  [Changes](#changes), 13 Dec 2026, the tuning freeze record, and
-  [`docs/protocol-changes/2026-12-14-t3-replace-reported-world-seed-22.md`](protocol-changes/2026-12-14-t3-replace-reported-world-seed-22.md)).
-  It is refused forever, before and after the freeze, and is never a tuning, development or
-  reported world.
+  then (see [The tuning freeze commit](#the-tuning-freeze-commit)). The live worlds start at
+  seed 3. Seed 2 is burned (Changes, 14 Dec 2026): refused forever, it is never any kind of world.
 - **Development worlds:** seeds 100 and up, for checking the generator and this protocol only,
   including pilots of the arms' comparison (`rta pilot`, seeds 100-119), also on stress
   variants of these worlds (`rta stress`), and the demo UI (`rta demo`, which replays one of
