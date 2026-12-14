@@ -13,6 +13,7 @@ from pathlib import Path
 
 from rta.detect.run import DEVELOPMENT_SEEDS
 from rta.ui import data as D
+from rta.ui import guide as G
 from rta.ui.meko_app import meko_tab
 from rta.ui.runs import prepare
 
@@ -238,6 +239,8 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
         "memory arm keeps it as a pattern, and recognises a later campaign that reuses its device, "
         "payee, caller number or hosting IP, or shows its behaviour."
     )
+    with st.expander(G.INTRO_TITLE, expanded=True):
+        st.markdown("\n".join(f"- {line}" for line in G.intro(demo)))
     st.caption(
         f"Replay of development world {demo.seed} ({demo.world.generator_version}, "
         f"{len(demo.world.events):,} events shown) with rules agents on FakeMeko: no API keys, no Meko "
@@ -330,6 +333,10 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
                     unsafe_allow_html=True,
                 )
                 st.write(beat.text)
+        st.success(G.showcase_highlight(demo, show))
+        link = G.showcase_link(show)
+        if link:
+            st.caption(link)
     campaigns = list(demo.world.campaigns)
     default = campaigns.index(show.campaign) if show else 0
     campaign = st.selectbox(
@@ -419,6 +426,9 @@ def render_why(demo: D.Demo, view: D.WhyView) -> None:
     st.caption(view.note)
     if view.kind == "outside":
         return
+    found = G.recognitions(view)
+    if found:
+        st.success(G.recognition_text(found))
     st.markdown(f"**Guard.** {D.guard_text(view)}")
     if view.pattern_matches:
         for m in view.pattern_matches:
@@ -566,14 +576,23 @@ def queue_tab(demo: D.Demo) -> None:
         or D.ON
     )
     only_flagged = st.toggle("Only cases with a hold or block", value=False, key="queue-flagged")
+    only_recognised = st.toggle(
+        f"Only cases where memory recognised a confirmed pattern ({G.RECOGNISED})",
+        value=False,
+        key="queue-recognised",
+    )
     truth = st.toggle("Show the evaluator's verdict (labels, after the run)", value=False, key="queue-truth")
     run = demo.runs[arm]
     cases = D.analyst_queue(run)
+    recognised = G.recognised_cases(run)
     items = [i for i in cases if i.flagged] if only_flagged else cases
+    if only_recognised:
+        items = [i for i in items if i.case_id in recognised]
     flagged = sum(i.flagged for i in cases)
     st.caption(
         f"{len(cases)} cases opened before wave 3, {flagged} of them with a hold or block (score ≥ "
-        f"{run.cutoff}). Cases are alerts for an analyst whatever the cutoff; a hold is temporary, and a "
+        f"{run.cutoff}), {sum(i.case_id in recognised for i in cases)} where memory recognised a confirmed "
+        "pattern. Cases are alerts for an analyst whatever the cutoff; a hold is temporary, and a "
         "block needs a confirmed pattern or at least two independent channels."
     )
     rows = []
@@ -586,11 +605,13 @@ def queue_tab(demo: D.Demo) -> None:
             "Peak score": item.peak_score,
             "First flagged": D.fmt_ts(item.first_flag) if item.first_flag else "",
             "Updates": item.updates,
-            "Confirmed patterns": ", ".join(item.patterns),
+            "Memory recognised": G.recognised_label(recognised.get(item.case_id, ())),
             "Signals": "; ".join(D.signal_phrase(s) for s in item.signals),
         }
         if truth:
             row["Evaluator's verdict"] = D.queue_truth(demo, run, item.case_id)
+            pairs = recognised.get(item.case_id, ())
+            row["Pattern learned from (evaluator)"] = G.pattern_sources(demo, pairs)
         rows.append(row)
     st.dataframe(
         rows,
