@@ -46,9 +46,12 @@ and its own temporary directory under the base temporary directory (`<basetemp>/
 
 - The autouse fixture in tests/conftest.py gives every test a clean environment, its own `tmp_path`
   as the working directory, its own secrets file and its own quota ledger. Tests and fixtures write
-  only under the base temporary directory: `tmp_path`, or `tmp_path_factory.mktemp(...)` in the
-  module-scoped fixtures. Each worker has its own base temporary directory, so no two workers share
-  a file.
+  under the base temporary directory: `tmp_path`, or `tmp_path_factory.mktemp(...)` in the
+  module-scoped fixtures. Each worker has its own base temporary directory. The one exception is
+  the code under test itself: `rta` creates a few uniquely named directories with `tempfile` (for
+  example `rta-searchable-*` in rta/detect/tuning.py and `rta-demo-*` in rta/commands/demo.py) and
+  deletes them when it is done. They go to the system temporary directory (`TMPDIR`), and their
+  unique names keep workers apart there too. So no two workers share a file.
 - No test opens a network port. Most tests that start subprocesses give them files under
   `tmp_path`. The ones in tests/test_memory_gateway.py that check the live tests are skipped run an
   inner pytest from the repository root with `-p no:cacheprovider`; it only collects and skips
@@ -58,11 +61,13 @@ and its own temporary directory under the base temporary directory (`<basetemp>/
 
 ## Running the suite locally
 
-Agents on the shared server should give the run a private temporary directory:
+Agents on the shared server should give the run a private temporary directory. `--basetemp`
+covers the tests' own files; `TMPDIR` also moves the directories that `rta` creates with
+`tempfile` out of the shared `/tmp`:
 
 ```bash
 W=$(mktemp -d -p "$HOME")
-uv run pytest -m "not live" -q -n auto --basetemp="$W/bt"
+TMPDIR="$W" uv run pytest -m "not live" -q -n auto --basetemp="$W/bt"
 rm -rf -- "${W:?}"
 ```
 
