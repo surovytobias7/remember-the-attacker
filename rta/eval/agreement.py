@@ -10,16 +10,20 @@ patterns datapack with the update's behaviour query and a limit of three (``RECA
 query and the limit come from the case window's signal names and steps, which are computed from
 the world's events alone, and pattern ids are given in the order the analyst feed confirms
 campaigns, in process. So a case update on the same event in both runs makes the same read, and a
-pattern id names the same confirmed pattern in both. The relevant items of an update are the
-confirmed patterns that code verification **accepted on live Meko** (``memories_used`` entries of
-the patterns datapack with ``verified`` true): the protocol counts a recalled pattern only when
-code verifies it, never by its search score, and live Meko is what FakeMeko stands in for. An
-update is a **hit** when every one of them is among the pattern ids of FakeMeko's top 3 for the
-same event (its first three patterns-datapack entries, in Meko's order). hit@3 is the share of
-hits among the live updates with at least one accepted pattern; it is undefined (``None``) when
-there are none. A live update with no FakeMeko update on its event counts as a miss: FakeMeko
-made no read there. Case updates that only FakeMeko has, and FakeMeko's acceptances that live
-did not make, have no relevant item and are only counted.
+pattern id names the same confirmed pattern in both. (An update whose window has no signal name,
+an exact indicator match alone, searches nothing; it has no accepted pattern in either run.) The
+relevant items of an update are the confirmed patterns that code verification **accepted on live
+Meko** (``memories_used`` entries of the patterns datapack with ``verified`` true): the protocol
+counts a recalled pattern only when code verifies it, never by its search score, and live Meko is
+what FakeMeko stands in for. An update is a **hit** when every one of them is among the pattern
+ids of FakeMeko's top 3 for the same event (its first three patterns-datapack entries, in Meko's
+order). Verification depends only on the pattern's and the case's steps, kept in process, so a
+pattern accepted on live and present in FakeMeko's top 3 for the same event passes the same
+verification there: a hit means FakeMeko's run accepted every pattern live Meko's did on that
+update. hit@3 is the share of hits among the live updates with at least one accepted pattern; it
+is undefined (``None``) when there are none. A live update with no FakeMeko update on its event
+counts as a miss: FakeMeko made no read there. Case updates that only FakeMeko has, and FakeMeko's
+acceptances that live did not make, have no relevant item and are only counted.
 
 **Decision agreement.** The share of world events whose action is the same in both runs, each
 run's action at its own backend's τ for the arm (the ``cutoff`` its summary records), with the
@@ -31,19 +35,24 @@ arm's runs of the same world at the given cutoffs: a missing or unreadable outpu
 seed, agents, memory or poisoning that is not the arm's, a generator version that is not the
 code's, a cutoff that is not the backend's τ, a ``decisions.jsonl`` that is not the one its summary
 names (``decisions_sha256``), decisions that are not one per world event with the policy's action
-at τ, a trace line of another run or two trace lines of one event, model runs under different
-pins, an arm with no memory (it makes no Meko call, so one run serves both backends), or the same
-directory given twice. The live run must be a completed live-path run (``live.json`` with a live
-or record backend and status ``completed``, of the same run id and seed), and the FakeMeko run a
-plain FakeMeko run (``run_world``'s or ``run_world_model``'s outputs, its run id exactly the
-arm's, no ``live.json``). ``stand_in`` lets a FakeMeko run stand in for the live one, for
-development and tests; the report then says so.
+at τ, a trace that is not the decisions' own (a line of another run, two lines of one event, a
+line without its guard, or not exactly one line per decision that called the agents, in order,
+with its case, score and action), an action at or above τ that is not ``block`` exactly when its
+case's guard allows one, model runs whose full pins differ or are missing, an arm with no memory
+(it makes no Meko call, so one run serves both backends), a poisoning arm (the live path refuses
+them), or the same directory given twice. The live run must be a completed live-path run (its run
+id the arm's id plus the live path's UTC stamp and random suffix, and a ``live.json`` with a live
+or record backend and status ``completed``, of the same run id, seed, agents and memory), and the
+FakeMeko run a plain FakeMeko run (``run_world``'s or ``run_world_model``'s outputs, its run id
+exactly the arm's, no ``live.json``). ``stand_in`` lets a FakeMeko run stand in for the live one,
+for development and tests; the report then says so.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -57,6 +66,8 @@ from rta.world.generator import GENERATOR_VERSION
 TOP_K = RECALL_LIMIT  # the pattern search's limit, so FakeMeko's top 3 is all it returned
 PATTERNS_PACK = "patterns"
 LIVE_BACKENDS = frozenset({"live", "record"})  # live.json's backend of a run on live Meko
+# The live path's run id after the arm's id: the UTC start and a random suffix (``new_run_id``).
+LIVE_SUFFIX = re.compile(r"-\d{8}T\d{6}Z-[0-9a-f]{6}")
 ACTIONS = ("allow", "step_up", "hold", "block")
 # The model pin's values both runs must share (``ModelClient.record``'s ``pin``).
 PIN_KEYS = ("model", "cli_version", "effort", "config_sha256", "system_prompt_sha256", "schema_sha256")
@@ -106,14 +117,27 @@ def read_run(directory: Path, label: str) -> Run:
     return Run(label, directory, summary, decisions, hashlib.sha256(raw).hexdigest(), traces, live)
 
 
-def _identity_problems(run: Run, arm: Arm, seed: int, tau: int, *, exact_id: bool) -> list[str]:
+def _run_id_ok(got: Any, run_id: str, kind: str) -> bool:
+    """``fake``: exactly the arm's id; ``live``: the arm's id plus the live path's stamp and
+    suffix; ``either`` (a stand-in for the live run): one of the two."""
+    if not isinstance(got, str):
+        return False
+    live = got.startswith(run_id) and LIVE_SUFFIX.fullmatch(got[len(run_id) :]) is not None
+    return {"fake": got == run_id, "live": live, "either": got == run_id or live}[kind]
+
+
+def _identity_problems(run: Run, arm: Arm, seed: int, tau: int, *, kind: str) -> list[str]:
     from rta.detect.run import run_id_for
 
     s, out = run.summary, []
     run_id = run_id_for(seed, arm.memory, arm.agents, arm.poisoning)
     got = s.get("run_id")
-    if not isinstance(got, str) or not (got == run_id or (not exact_id and got.startswith(run_id + "-"))):
-        expected = repr(run_id) if exact_id else f"{run_id!r} or a live run id that starts with it"
+    if not _run_id_ok(got, run_id, kind):
+        expected = {
+            "fake": repr(run_id),
+            "live": f"{run_id!r} plus the live path's stamp and suffix",
+            "either": f"{run_id!r}, or it plus the live path's stamp and suffix",
+        }[kind]
         out.append(f"run_id is {got!r}, expected {expected}")
     expected_fields = {
         "seed": seed,
@@ -146,6 +170,49 @@ def _trace_problems(run: Run) -> list[str]:
         return ["a trace line has no list of memories used"]
     if not all(isinstance(m, dict) for t in run.traces for m in t["memories_used"]):
         return ["a memory used in a trace line is not an object"]
+    guards = [t.get("guard") for t in run.traces]
+    if not all(isinstance(g, dict) and isinstance(g.get("allows_block"), bool) for g in guards):
+        return ["a trace line has no guard (allows_block)"]
+    return []
+
+
+def _alignment_problems(run: Run, tau: int) -> list[str]:
+    """Whether the trace is the decisions' own, complete and in order: one trace line per decision
+    that called the agents (a case update), in the same order, with its case, score and action;
+    and every action at or above τ is ``block`` exactly when the guard of its case's latest update
+    allows a block (``rta.detect.pipeline.action_for``). A decision that did not call the agents
+    takes its case's standing score and guard, from that case's latest update; outside a case the
+    guard never allows a block. Called once the decisions and the trace are each valid."""
+    traces, at = run.traces, 0
+    standing: dict[str, tuple[int, bool]] = {}  # case id -> (score, guard) of its latest update
+    for d in run.decisions:
+        name, case_id = f"decision {d['event_id']}", d["case_id"]
+        if d.get("agent_called") is True:
+            if at >= len(traces) or traces[at]["event_id"] != d["event_id"]:
+                return [f"{name} is a case update with no trace line in its place (an incomplete trace)"]
+            trace = traces[at]
+            at += 1
+            if (trace.get("case_id"), trace.get("score"), trace.get("action")) != (
+                case_id,
+                d["score"],
+                d["action"],
+            ):
+                return [f"{name} does not have its trace line's case, score and action"]
+            standing[case_id] = (d["score"], trace["guard"]["allows_block"])
+            guard = trace["guard"]["allows_block"]
+        elif d.get("agent_called") is False:
+            if case_id is None:
+                guard = False
+            elif case_id not in standing or standing[case_id][0] != d["score"]:
+                return [f"{name} does not have the standing score of its case's latest update"]
+            else:
+                guard = standing[case_id][1]
+        else:
+            return [f"{name} does not say whether it called the agents (agent_called)"]
+        if d["score"] >= tau and d["action"] != ("block" if guard else "hold"):
+            return [f"{name}: action {d['action']} does not follow its case's guard at τ = {tau}"]
+    if at != len(traces):
+        return [f"{len(traces) - at} trace lines are not of a case update among the decisions"]
     return []
 
 
@@ -187,21 +254,27 @@ def check_pair(
 
     if arm.memory == "off":
         raise AgreementError(f"arm {arm.name} makes no Meko call: one run serves both backends")
+    if arm.poisoning != "none":
+        raise AgreementError(
+            f"arm {arm.name} runs on FakeMeko only: the live path refuses the poisoning arms"
+        )
     if fake.directory.resolve() == live.directory.resolve():
         raise AgreementError("the FakeMeko and the live run are the same directory")
     check_runnable(seed)
     world = generate(seed)
     problems = []
-    for run, tau, exact in ((fake, tau_fake, True), (live, tau_live, False)):
-        found = _identity_problems(run, arm, seed, tau, exact_id=exact)
-        found += _trace_problems(run)
-        found += _decision_problems(run.decisions, world, tau)
+    for run, tau, kind in ((fake, tau_fake, "fake"), (live, tau_live, "either" if stand_in else "live")):
+        found = _identity_problems(run, arm, seed, tau, kind=kind)
+        traced, decided = _trace_problems(run), _decision_problems(run.decisions, world, tau)
+        found += traced + decided
+        if not traced and not decided:
+            found += _alignment_problems(run, tau)
         problems += [f"{run.label} run {run.directory.name}: {p}" for p in found]
     problems += _backend_problems(fake, live, stand_in)
     if arm.agents == "model":
         pins = _pin(fake), _pin(live)
-        if None in pins:
-            problems.append("a model run has no model record with its pin")
+        if None in pins or not all(v for pin in pins for v in pin.values()):  # type: ignore[union-attr]
+            problems.append(f"a model run has no model record with its full pin ({', '.join(PIN_KEYS)})")
         elif pins[0] != pins[1]:
             problems.append("the two runs ran under different model pins")
     if problems:

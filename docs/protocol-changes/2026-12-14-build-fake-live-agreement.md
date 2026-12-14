@@ -20,10 +20,12 @@ Tuning-freeze item R4 and gap G7 ([`docs/tuning-freeze.md`](../tuning-freeze.md)
   candidates FakeMeko ranks fourth or lower do not count. It is the most protocol-consistent:
   relevance is code verification ("What each arm sees": a recalled pattern counts only when
   verified, never by its search score), on the backend FakeMeko stands in for. Verification
-  depends only on the pattern's and the case's steps, both kept in process, so a pattern in
-  FakeMeko's top 3 is also accepted there; a hit therefore means FakeMeko's run used every
-  pattern live Meko's did. The overlap measure gives partial credit, and the "any pattern"
-  measure counts a different accepted pattern as agreement; both are more lenient. Patterns
+  depends only on the pattern's and the case's steps, both kept in process, so a pattern accepted
+  on live and present in FakeMeko's top 3 for the same event passes the same verification there; a
+  hit therefore means FakeMeko's run accepted every pattern live Meko's did on that update. (Other
+  candidates in FakeMeko's top 3 may still be rejected; they do not count.) The overlap measure
+  gives partial credit, and the "any pattern" measure counts a different accepted pattern as
+  agreement; both are more lenient. Patterns
   FakeMeko accepts and live does not are not in hit@3 (live has no relevant item there); they are
   counted next to it, and they show in decision agreement.
 - **Descriptive only.** Neither number is a test or enters any claim, family or guard.
@@ -33,8 +35,11 @@ Tuning-freeze item R4 and gap G7 ([`docs/tuning-freeze.md`](../tuning-freeze.md)
   that do not match: run id, seed, agents, memory, poisoning, the code's generator version, each
   run's cutoff against its backend's τ (given, or read from the freeze record with `--frozen`), the
   decisions digest, decisions that are not one per world event with the policy's action at τ, a
-  trace of another run, different model pins, a live run that is not a completed live-path run
-  (`live.json`), a FakeMeko run that is a live-path run, and an arm with no memory.
+  trace that is not the decisions' own (one line per case update, in order, with its case, score,
+  action and guard), a flagged action that is not `block` exactly when its case's guard allows one,
+  model pins that differ or are incomplete, a live run that is not a completed live-path run (its
+  stamped run id and `live.json`), a FakeMeko run that is a live-path run, an arm with no memory,
+  and the poisoning arms (the live path refuses them).
 - **Not yet.** The live path's `summary.json` (PR #56 as of today) does not record `memory`,
   `poisoning`, `cutoff`, `generator_version` or `decisions_sha256`; `rta agreement` refuses such a
   live run until the live path writes those fields (`rta.detect.run_meta.run_fields`), as

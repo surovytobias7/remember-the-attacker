@@ -25,7 +25,7 @@ import rta.freeze
 from rta.cli import main
 from rta.commands.agreement import _taus
 from rta.detect.run import run_id_for, run_world
-from rta.eval.agreement import AgreementError, compare, decision_agreement, hit_at_3, render
+from rta.eval.agreement import PIN_KEYS, AgreementError, compare, decision_agreement, hit_at_3, render
 from rta.eval.arms import arm_by_name
 from tests.test_freeze import PIN, fake_record
 from tests.test_freeze import never_build_a_reported_world as never_build_a_reported_world  # autouse
@@ -193,11 +193,16 @@ def test_every_accepted_pattern_must_be_in_fakes_top_3(runs):
     assert r["hits"] == r["live_updates_with_accepted_pattern"] - 1
 
 
+# A valid run's trace is one line per case update of its own decisions (see the refusals below),
+# and which events are case updates does not depend on memory, so two valid runs of one world have
+# the same updates. Unmatched updates are still defined; they are tested on the traces directly.
+
+
 def test_a_live_update_without_a_fake_update_is_a_miss_and_counted(runs):
     fake, live = runs
-    first = next(t["event_id"] for t in read_jsonl(live / "trace.jsonl") if accepted(t))
-    edit_trace(fake, lambda traces: traces.remove(next(t for t in traces if t["event_id"] == first)))
-    r = agree(fake, live)["retrieval"]
+    live_traces, fake_traces = read_jsonl(live / "trace.jsonl"), read_jsonl(fake / "trace.jsonl")
+    first = next(t["event_id"] for t in live_traces if accepted(t))
+    r = hit_at_3([t for t in fake_traces if t["event_id"] != first], live_traces)
     assert r["misses_without_fake_update"] == 1
     assert r["live_only_updates"] == 1
     assert r["fake_only_updates"] == 0
@@ -206,22 +211,18 @@ def test_a_live_update_without_a_fake_update_is_a_miss_and_counted(runs):
 
 def test_fake_only_updates_and_acceptances_are_counted_not_scored(runs):
     fake, live = runs
-    traces = read_jsonl(live / "trace.jsonl")
+    live_traces, fake_traces = read_jsonl(live / "trace.jsonl"), read_jsonl(fake / "trace.jsonl")
     plain = next(
         t["event_id"]
-        for t in traces
+        for t in live_traces
         if not accepted(t) and any(m["pack"] == "patterns" for m in t["memories_used"])
     )
-    with_pattern = next(t["event_id"] for t in traces if accepted(t))
-
-    def accept_more(rows):  # FakeMeko accepts a candidate live rejected
-        trace = next(t for t in rows if t["event_id"] == plain)
-        candidate = next(m for m in trace["memories_used"] if m["pack"] == "patterns")
-        candidate.update(pattern_id="pattern-1", verified=True)
-
-    edit_trace(fake, accept_more)
-    edit_trace(live, lambda rows: rows.remove(next(t for t in rows if t["event_id"] == with_pattern)))
-    r = agree(fake, live)["retrieval"]
+    with_pattern = next(t["event_id"] for t in live_traces if accepted(t))
+    trace = next(t for t in fake_traces if t["event_id"] == plain)  # FakeMeko accepts what live rejected
+    next(m for m in trace["memories_used"] if m["pack"] == "patterns").update(
+        pattern_id="pattern-1", verified=True
+    )
+    r = hit_at_3(fake_traces, [t for t in live_traces if t["event_id"] != with_pattern])
     assert r["fake_only_updates"] == 1
     assert r["live_only_updates"] == 0
     assert r["fake_updates_accepting_a_pattern_live_did_not"] == 2  # the edited one and the fake-only one
@@ -357,6 +358,7 @@ LIVE_REFUSALS = {
     "other run id": ({"run_id": f"{RUN_ID}-other"}, "live.json has run_id"),
     "other seed": ({"seed": 101}, "live.json has seed"),
     "other memory": ({"memory": "signals"}, "live.json has memory"),
+    "other agents": ({"agents": "model"}, "live.json has agents"),
 }
 
 
@@ -394,7 +396,7 @@ def _as_model(run: Path, pin: dict[str, Any]) -> None:
 
 def test_refuses_model_runs_under_different_pins(runs):
     fake, live = runs
-    pin = {key: PIN.get(key, "x") for key in ("model", "cli_version", "effort")}
+    pin = {key: PIN[key] for key in PIN_KEYS}
     _as_model(fake, pin)
     _as_model(live, pin)
     assert agree(fake, live, arm=arm_by_name("C"))["agents"] == "model"
@@ -403,6 +405,20 @@ def test_refuses_model_runs_under_different_pins(runs):
         agree(fake, live, arm=arm_by_name("C"))
     edit_summary(live, lambda s: s["stats"].pop("model"))
     with pytest.raises(AgreementError, match="no model record"):
+        agree(fake, live, arm=arm_by_name("C"))
+
+
+@pytest.mark.parametrize("missing", PIN_KEYS)
+def test_refuses_model_runs_with_the_same_incomplete_pin(runs, missing):
+    fake, live = runs
+    pin = {key: PIN[key] for key in PIN_KEYS if key != missing}
+    _as_model(fake, pin)
+    _as_model(live, pin)
+    with pytest.raises(AgreementError, match="full pin"):
+        agree(fake, live, arm=arm_by_name("C"))
+    _as_model(fake, {})
+    _as_model(live, {})
+    with pytest.raises(AgreementError, match="full pin"):
         agree(fake, live, arm=arm_by_name("C"))
 
 
@@ -489,3 +505,126 @@ def test_frozen_reads_both_tau_from_the_record(tmp_path, monkeypatch, capsys, ru
     fake, live = runs
     assert _cli(fake, live, tmp_path / "out", "--frozen") == 2  # world 100 is not in it
     assert "live replication" in capsys.readouterr().out
+
+
+def _rename_live(run: Path, run_id: str) -> None:
+    edit_summary(run, lambda s: s.update(run_id=run_id))
+    edit_trace(run, lambda traces: [t.update(run_id=run_id) for t in traces])
+    record = json.loads((run / "live.json").read_text("utf-8"))
+    (run / "live.json").write_text(json.dumps({**record, "run_id": run_id}), "utf-8")
+
+
+@pytest.mark.parametrize(
+    "run_id", [RUN_ID, f"{RUN_ID}-other", f"{RUN_ID}-20261214T000000Z-ABCDEF", f"{RUN_ID}-20261214-abcdef"]
+)
+def test_refuses_a_live_run_without_the_live_paths_run_id(runs, run_id):
+    fake, live = runs
+    make_live(live)
+    _rename_live(live, run_id)
+    with pytest.raises(AgreementError, match="plus the live path's stamp and suffix"):
+        agree(fake, live, stand_in=False)
+
+
+def test_a_stand_in_may_have_either_run_id(runs):
+    fake, live = runs
+    assert agree(fake, live)["live"]["run_id"] == RUN_ID
+    make_live(live)
+    assert agree(fake, live)["live"]["run_id"] == LIVE_ID
+    _rename_live(live, f"{RUN_ID}-other")
+    with pytest.raises(AgreementError, match="run_id is"):
+        agree(fake, live)
+
+
+def test_refuses_the_poisoning_arms(runs):
+    fake, live = runs
+    with pytest.raises(AgreementError, match="FakeMeko only"):
+        agree(fake, live, arm=arm_by_name("D").with_agents("rules"))
+
+
+# --- The trace must be the decisions' own, and the guard must explain hold and block -----------
+
+
+def test_refuses_an_empty_or_truncated_trace(runs):
+    fake, live = runs
+    edit_trace(live, lambda rows: rows.pop())
+    with pytest.raises(AgreementError, match="no trace line in its place"):
+        agree(fake, live)
+    edit_trace(live, lambda rows: rows.clear())
+    with pytest.raises(AgreementError, match=r"live run .*no trace line in its place"):
+        agree(fake, live)
+
+
+def test_refuses_a_trace_line_of_no_case_update(runs):
+    fake, live = runs
+    decisions = read_jsonl(live / "decisions.jsonl")
+    other = next(d for d in decisions if not d["agent_called"])
+
+    def add(rows):  # a line for an event that did not call the agents, at the end
+        rows.append({**rows[-1], "event_id": other["event_id"]})
+
+    edit_trace(live, add)
+    with pytest.raises(AgreementError, match="not of a case update"):
+        agree(fake, live)
+
+
+def test_refuses_a_trace_line_that_is_not_its_decisions(runs):
+    fake, live = runs
+    edit_trace(live, lambda rows: rows[0].update(score=rows[0]["score"] + 1))
+    with pytest.raises(AgreementError, match="trace line's case, score and action"):
+        agree(fake, live)
+
+
+def test_refuses_a_trace_line_without_its_guard(runs):
+    fake, live = runs
+    edit_trace(live, lambda rows: rows[0].pop("guard"))
+    with pytest.raises(AgreementError, match="no guard"):
+        agree(fake, live)
+
+
+def _swap(action: str) -> str:
+    return "hold" if action == "block" else "block"
+
+
+def test_refuses_hold_and_block_swapped_against_the_guard(runs):
+    fake, live = runs
+    decisions = read_jsonl(live / "decisions.jsonl")
+    updated = next(d["event_id"] for d in decisions if d["agent_called"] and d["score"] >= TAU_LIVE)
+
+    def swap_update(ds):
+        d = next(d for d in ds if d["event_id"] == updated)
+        d["action"] = _swap(d["action"])
+
+    edit_decisions(live, swap_update)
+    # The trace line says the same action, so only the guard can tell.
+    edit_trace(
+        live, lambda rows: [t.update(action=_swap(t["action"])) for t in rows if t["event_id"] == updated]
+    )
+    with pytest.raises(AgreementError, match="does not follow its case's guard"):
+        agree(fake, live)
+
+
+def test_refuses_a_standing_decision_against_its_cases_guard_or_score(runs):
+    fake, live = runs
+    decisions = read_jsonl(live / "decisions.jsonl")
+    standing = next(
+        d["event_id"] for d in decisions if not d["agent_called"] and d["case_id"] and d["score"] >= TAU_LIVE
+    )
+    edit_decisions(
+        live, lambda ds: [d.update(action=_swap(d["action"])) for d in ds if d["event_id"] == standing]
+    )
+    with pytest.raises(AgreementError, match="does not follow its case's guard"):
+        agree(fake, live)
+    edit_decisions(
+        live, lambda ds: [d.update(action=_swap(d["action"])) for d in ds if d["event_id"] == standing]
+    )
+    agree(fake, live)  # restored
+    edit_decisions(live, lambda ds: [d.update(score=d["score"] + 1) for d in ds if d["event_id"] == standing])
+    with pytest.raises(AgreementError, match="standing score"):
+        agree(fake, live)
+
+
+def test_refuses_a_decision_that_does_not_say_whether_it_called_the_agents(runs):
+    fake, live = runs
+    edit_decisions(live, lambda ds: ds[0].pop("agent_called"))
+    with pytest.raises(AgreementError, match="agent_called"):
+        agree(fake, live)

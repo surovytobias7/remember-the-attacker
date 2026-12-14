@@ -28,7 +28,8 @@ The command reads files only: it makes no Meko or model call and replays nothing
 query and the limit come from the case window, which the world's events alone determine, and
 pattern ids are given in the order the analyst feed confirms campaigns, in process. So a case
 update on the same event (`event_id` of a trace line) makes the same read in both runs, and a
-pattern id names the same confirmed pattern in both.
+pattern id names the same confirmed pattern in both. An update whose window has no signal name
+(an exact indicator match alone) searches nothing, so it has no accepted pattern in either run.
 
 - The **relevant** patterns of a live update are the entries of its `memories_used` from the
   patterns datapack with `verified` true: the patterns code verification accepted on live Meko.
@@ -45,8 +46,10 @@ Why this choice, and not the overlap of accepted ids or agreement on whether any
 accepted: it is the most conservative (one missing pattern or update is a miss; rank 4 and below
 does not count), and relevance is the protocol's own: a recalled pattern counts only when code
 verifies it, on the backend FakeMeko stands in for. Verification depends only on in-process steps,
-so a pattern in FakeMeko's top 3 is accepted there too, and a hit means FakeMeko's run used every
-pattern live Meko's did. See the protocol change of 14 Dec 2026
+so a pattern accepted on live and present in FakeMeko's top 3 for the same event passes the same
+verification there, and a hit means FakeMeko's run accepted every pattern live Meko's did on that
+update. Other candidates in FakeMeko's top 3 may still be rejected there; they do not count. See
+the protocol change of 14 Dec 2026
 ([`docs/protocol-changes/2026-12-14-build-fake-live-agreement.md`](protocol-changes/2026-12-14-build-fake-live-agreement.md)).
 
 **Decision agreement.** The share of world events with the same action (`allow`, `step_up`,
@@ -63,20 +66,27 @@ It refuses, naming every problem, when:
 
 - an output is missing or unreadable, a directory is missing, or both are the same directory;
 - a run's `run_id`, `seed`, `agents`, `memory` or `poisoning` is not the arm's (the FakeMeko run's
-  id exactly `run_id_for(...)`, the live run's that id plus the live path's stamp and suffix);
+  id exactly `run_id_for(...)`, the live run's that id plus the live path's UTC stamp and random
+  suffix, for example `-20261214T010424Z-550652`; a stand-in may have either);
 - a `generator_version` is not the code's, or a `cutoff` is not its backend's τ;
 - a `decisions.jsonl` is not the one its summary's `decisions_sha256` names, or its decisions are
   not one per world event, each with its event's time and account and the policy's action at τ
   (the same check as `rta eval --frozen`);
-- a trace line is of another run, two trace lines are of one event, or a line has no
-  `memories_used` list;
-- the arm uses model agents and the two runs' model pins differ, or one has none;
+- the trace is not the decisions' own: a line of another run, two lines of one event, a line
+  without its `memories_used` list or guard, or not exactly one line per decision that called the
+  agents (`agent_called`), in the same order, with that decision's case, score and action;
+- an action at or above τ is not `block` exactly when its case's guard allows a block (the guard
+  of the case's latest update, as the policy applies it; a decision that did not call the agents
+  must also have that update's standing score);
+- the arm uses model agents and the two runs' model pins differ, or one lacks any of the six pin
+  values (model, CLI version, effort, configuration, system prompt and schema hashes);
 - the live run has no `live.json`, or its backend is not `live` or `record`, its status is not
   `completed`, or its run id, seed, agents or memory differ from its summary's (`--stand-in` drops
   the first two, so a FakeMeko run can stand in for development and tests; the report then says
   `STAND-IN`);
 - the FakeMeko run has a `live.json` (a live-path or dry run, not a FakeMeko run);
-- the arm makes no Meko call (B0, A: one run serves both backends);
+- the arm makes no Meko call (B0, A: one run serves both backends), or is a poisoning arm (D,
+  D-naive: they run on FakeMeko only, and the live path refuses them);
 - the seed may not be run (a reported seed before the freeze); with `--frozen`, there is no valid
   record, the world is not in its live replication, or it has no τ for the arm on both backends.
 
