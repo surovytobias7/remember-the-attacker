@@ -290,7 +290,7 @@ class FreezeRecord(_Strict):
             if budget.available != expected:
                 raise ValueError(f"the available budget of {bucket} is not the cap minus the used calls, "
                                  "the reserve and two allocations")  # fmt: skip
-            if self.n_live * allocation > budget.available:
+            if self.n_live > 0 and self.n_live * allocation > budget.available:  # 0: none fits
                 raise ValueError(f"{self.n_live} allocations do not fit in the available budget of {bucket}")
         _check_month(self)
         _check_worlds(self)

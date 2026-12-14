@@ -199,6 +199,19 @@ def test_valid_record_loads_and_gives_tau(record_path):
     assert record.reported_seeds == frozenset(REPORTED_SEEDS)
 
 
+def test_no_world_fits_with_a_negative_balance(record_path):
+    """N_live = 0 and no replication are valid even when a bucket's balance is negative."""
+    record = fake_record()
+    turns = record["budget"]["turns"]
+    turns.update(used_at_freeze=2500, available=turns["available"] - 2400)
+    assert turns["available"] < 0
+    record.update(n_live=0, live_replication=None)
+    write(record_path, record)
+    loaded = load_record()
+    assert loaded is not None
+    assert loaded.n_live == 0
+
+
 def test_valid_record_unlocks_the_reported_seeds(record_path):
     write(record_path, n_live_record())
     record = load_record()
