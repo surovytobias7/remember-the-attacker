@@ -58,7 +58,9 @@ evaluation replay of an arm, which only a test's runner can produce: the arms ta
 for every arm, an arm with any fallback is named in a warning under the report's header, its
 descriptive rows are marked "(fallbacks)", and every test that uses it enters the family with p = 1
 (for the primary test: unavailable). Answered calls are cached under
-`data/generated/model-cache`, so the same command started again resumes where it stopped.
+`data/generated/model-cache`, so the same command started again resumes where it stopped. That
+is for development: the protocol counts a tuning run started again after a failure as a repeat,
+with a new run id and no cached answers ([`docs/model-mode.md`](model-mode.md), "Resuming and the protocol").
 `eval.json` gets every model run's record under `model_calls`: its pin, calls, retries, pauses,
 fallbacks and calls per minute. The cache holds model inputs and answers, never a decision, score
 or label. `--parallel N` (default 4) asks each replay's inputs N at a time; decisions stay
