@@ -1,10 +1,13 @@
 """τ(C, live) from the live tuning runs' records (rta.eval.live_tau, ``rta tau``; item A8).
 
-No live run is made here and no model or Meko is called. The "live" runs are synthetic: tuning
+No live run is made here and no model or Meko is called. Most "live" runs are synthetic: tuning
 worlds 0 and 1 replayed on FakeMeko with the rules agents (``run_world``), their decisions copied
 into run directories shaped like a guided live tuning run's (arm C's live run id, a model record
-under the pin, a completed ``live.json``), with a live-run log that holds them. Only tuning worlds 0
-and 1 are generated; a run that names any other seed is refused before any world is built (and the
+under the pin, a completed ``live.json``), with a live-run log that holds them. The end-to-end test
+at the end takes the live path's own dry run on FakeMeko instead: development world 100 (rules
+agents) to measure M, then tuning worlds 0 and 1 with model agents on a fake in-process CLI
+(tests/test_model_mode.py's ``FakeCli``: no program, no network, no model). Only worlds 0, 1 and
+100 are generated; a run that names any other seed is refused before any world is built (and the
 guard of tests/reported_guard.py stops seeds 2-22 in any case).
 """
 

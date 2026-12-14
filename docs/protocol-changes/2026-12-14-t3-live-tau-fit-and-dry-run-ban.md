@@ -25,8 +25,11 @@ runs of arm C on the tuning seeds 0 and 1 only (any other seed is refused before
 built), the last run of each world in the live-run log, strict under the model pin, and writes
 `fit-memory-patterns-model-live.json` with the freeze record's `taus` entry.
 
-No arm result informed either change: no live tuning run exists yet, and the tests use synthetic
-records from FakeMeko runs of tuning worlds 0 and 1 with the rules agents.
+No arm result informed either change: no live tuning run exists yet. The tests use synthetic
+records from FakeMeko runs of tuning worlds 0 and 1 with the rules agents, and one end-to-end test
+takes the live path's dry run on FakeMeko: development world 100 (rules agents) to measure M, then
+tuning worlds 0 and 1 with model agents on a fake in-process CLI (no program, no network, no model).
+None of their results is examined beyond the checks of the fit.
 
 In `docs/tuning-freeze.md`: rows A8 and L1, and the lines that listed τ(C, live)'s fit as missing
 (section 2's item 2, "Blocked on" and the "Tue 15 - Fri 18 Dec" row of the timetable).
