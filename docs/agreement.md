@@ -75,9 +75,14 @@ passed; fixing one problem can reveal the next.
 
 - an output is missing or unreadable, a directory is missing, or both are the same directory;
 - a run's `run_id`, `seed`, `agents`, `memory` or `poisoning` is not the arm's (the FakeMeko run's
-  id exactly `run_id_for(...)`, the live run's that id plus the live path's UTC stamp and random
+  id exactly `run_id_for(...)`, or, for a reported run of `rta reported`
+  ([`docs/reported-runs.md`](reported-runs.md)), that id plus its UTC stamp and random suffix,
+  which the run's own `run.json` must name; the
+  live run's that id plus the live path's UTC stamp and random
   suffix, for example `-20261214T010424Z-550652`; a stand-in without `live.json` has the exact
   id, and one with a `live.json` the stamped id);
+- the FakeMeko run is a reported run that failed (a `failure.json`, or writes in doubt in its
+  summary's `in_doubt`): its repeat, under `<runs>/repeat/<arm id>`, is the one to compare;
 - a `generator_version` is not the code's, or a `cutoff` is not its backend's τ;
 - a `decisions.jsonl` is not the one its summary's `decisions_sha256` names, or its decisions are
   not one per world event, each with its event's time and account and the policy's action at τ

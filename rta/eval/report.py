@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from rta.eval import degraded
 from rta.eval.runs import NOT_FROZEN, mismatches
 from rta.seeds import BURNED_SEEDS, REPORTED_SEEDS
 
@@ -330,12 +331,14 @@ def _runs(report: dict[str, Any]) -> list[str]:
             "Repeats: none." if _is_frozen(report) else "Repeats: none (the harness repeats no run)."
         )
     if _is_frozen(report):
-        lines += ["", "Run records used (directory under the runs directory):", "",
-                  "| Arms | World | Run | Replaces |", "|---|---|---|---|"]  # fmt: skip
+        lines += ["", "Run records used (directory under the runs directory, and run id):", "",
+                  "| Arms | World | Run | Run id | Replaces |", "|---|---|---|---|---|"]  # fmt: skip
         lines += [
-            f"| {', '.join(u['arms'])} | {u['seed']} | {u['run']} | {u['repeat_of'] or 'none'} |"
+            f"| {', '.join(u['arms'])} | {u['seed']} | {u['run']} | {u.get('run_id', u['run'])}"
+            f" | {u['repeat_of'] or 'none'} |"
             for u in report["runs_used"]
         ]
+        lines += degraded.render(report)  # B12: the number of degraded worlds
     lines += ["", "Usage-limit and login pauses per arm, backend and world (world: pauses):", "",
               "| Arms | Backend | Tuning worlds | Evaluation worlds | Pauses | Pause time |",
               "|---|---|---|---|---|---|"]  # fmt: skip

@@ -235,10 +235,11 @@ yet.
   pauses per call): the call counts as one whose retries ran out (`usage_limit_unresolved`).
 - **No rules-only fallback in tuning and reported runs.** `rta run` runs the tuning worlds only
   (its live path also the development worlds and, after the freeze, the live replication's
-  reported worlds, always strict), and `rta eval` fits every arm on them (and keeps the same client for its development worlds), so
-  both always build a strict client: a call whose retries ran out fails the run (`model run failed (infrastructure failure)`, exit code 3). Since
+  reported worlds, always strict), `rta eval` fits every arm on them (and keeps the same client for its development worlds), and
+  `rta reported` runs the reported worlds on FakeMeko after the freeze ([`docs/reported-runs.md`](reported-runs.md)), so
+  all three always build a strict client (`rta reported` also refuses one that is not): a call whose retries ran out fails the run (`model run failed (infrastructure failure)`, exit code 3). Since
   every answered call is cached, starting the same command again resumes the run (not on the live
-  path, where every run has a new run id and starts with no cached answers); that is for
+  path or in `rta reported`, where every run has a new run id and starts with no cached answers); that is for
   development, since the protocol counts a tuning or reported run started again after a failure as
   a repeat ("Resuming and the protocol" below). The code
   enforces it below the commands too: every replay of a tuning world with model agents
@@ -290,9 +291,10 @@ or reported run that is started again after it failed as a repeat, which gets a 
 starts with no cached answers ("What each arm sees", State; "Runs and reruns"). The live path of
 `rta run` does this: each run gets a new run id, so it starts with no cached answers, and a failed
 run is repeated once, at once, by the same command ([`docs/live-runs.md`](live-runs.md); W5 and F8
-of [`docs/tuning-freeze.md`](tuning-freeze.md)). Other runs still have a fixed run id
-(`run_id_for` in `rta/detect/run.py`), so restarting one reuses the failed run's answers; such a
-restart needs at least `--model-cache off`, and it still has the old run id.
+of [`docs/tuning-freeze.md`](tuning-freeze.md)). So does `rta reported`, which makes the reported
+runs on FakeMeko after the freeze ([`docs/reported-runs.md`](reported-runs.md)). Other runs still
+have a fixed run id (`run_id_for` in `rta/detect/run.py`), so restarting one reuses the failed run's
+answers; such a restart needs at least `--model-cache off`, and it still has the old run id.
 
 The cache holds case inputs (safe event fields only, as the model saw them) and answers: no
 decision, score, label or campaign. `--model-cache shared` lets runs share answers to identical

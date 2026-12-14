@@ -30,15 +30,17 @@ the first live session are in [`docs/live-day.md`](live-day.md).
    and arm C runs live on about 3 worlds as a descriptive replication. A live primary test would
    have needed the per-world cost cut to about 160 per bucket, or more quota; on 13 Dec 2026 the
    owner fixed the primary test on FakeMeko instead (decision 2).
-2. **The live tuning path, the live replication and τ(C, live)'s fit exist; the FakeMeko entry point for the reported runs does not.**
+2. **The live tuning path, the live replication, τ(C, live)'s fit and the FakeMeko entry point for the reported runs exist.**
    `rta run --live-confirm` runs a guided live tuning run of seed 0 or 1 (the time-to-searchable
    measurement, the tuning waits, a refused poll failing the run) and a live development run
    (seeds 100-119; `--measure-searchable` gives M), with new datapacks, probes, allocations,
    reconciliation, repeats and the live-run log; `rta searchable` and `rta budget` derive what the
    freeze records. After the freeze, `rta run --seed <3-22> --live-confirm` runs arm C on the record's
    live replication worlds with their settle waits (L1, L12; `rta/detect/replication.py`), and `rta tau` fits τ(C, live) from the two live tuning runs' records
-   (A8). Still missing: an entry point for the reported runs, on FakeMeko with a
-   new run id per run and a repeat path (W5, F8, R6, G6); and the number of degraded worlds in the report (B12). The owner's
+   (A8). After the freeze, `rta reported` runs every arm on the
+   reported worlds on FakeMeko, with a new run id and new datapacks per run and one immediate
+   repeat of a failed run (W5, F8, R6, G6; [`docs/reported-runs.md`](reported-runs.md)), and the
+   frozen report states the number of degraded worlds (B12). The owner's
    isolated metering test (L8) decides the poll budget: at the planned costs, while `memory_get_all`
    is metered, S comes out as 0 (section 2), so the live tuning runs measure nothing, wait
    10 minutes per case update (about 38 and 46 hours per world), and `rta searchable --final`
@@ -72,7 +74,7 @@ the first live session are in [`docs/live-day.md`](live-day.md).
    extra call.
 6. **`rta eval --frozen` evaluates frozen runs** (R6): it reads the frozen cutoffs and the existing
    run records, with no replay and no refit, so the single-replay rule holds. The records it reads
-   still need the reported runs' entry point (point 2).
+   are those `rta reported` writes (point 2).
 
 ## 1. Inventory
 
@@ -88,7 +90,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | W2 | Generator version | Runs and reruns: "The world generator version ... printed with every result table" | `world-v1.1` and the golden digests of seeds 0-1 | `GENERATOR_VERSION` in `generator.py`; freeze record | done (version and report header, R1) |
 | W3 | Wave 3 shown after the freeze | Worlds; Secondary results (H2) | Switch from waves 1-2 to all waves for reported worlds only | `shown_waves` in `rta/detect/score.py` (`PRE_FREEZE_WAVES` for tuning and development worlds; every wave for reported worlds the valid record unlocks); `run_eval` selects the waves with `shown_waves(seeds)` | done: waves 1-2 before the freeze; all waves for the reported worlds the record unlocks (`shown_waves`) |
 | W4 | Inputs, labels kept out, open-loop replay, same-time order | What each arm sees: "Inputs", "Labels", "Open-loop replay", "Same-time order" | Nothing new; frozen by the commit | `rta/detect/feed.py`, `rta/replay.py`, `rta/detect/pipeline.py` | done |
-| W5 | State reset per run: new datapacks made with `datapack_create`, never reused (decision 6), write index cleared, new run id, no cached answers (decision 7) | What each arm sees: "Each arm starts each world empty"; "A datapack is never cleared and used again" | Datapack ids and run id per run | FakeMeko: a new instance per replay. Live: the live path (`rta/detect/live.py`) makes new datapacks with `datapack_create` (`MemoryGateway.create_datapack`) and a new run id per run and per repeat (`new_run_id`: the arm's id, the UTC start and a random suffix), and refuses the shared answer cache. FakeMeko run ids are fixed strings (`seed-<n>-memory-<mode>-<agents>`, with `-poisoning-<governed|naive>` appended for D and D-naive; `run_id_for` in `rta/detect/run.py`) | partly: FakeMeko and live path done; a new run id per FakeMeko run missing (G6) |
+| W5 | State reset per run: new datapacks made with `datapack_create`, never reused (decision 6), write index cleared, new run id, no cached answers (decision 7) | What each arm sees: "Each arm starts each world empty"; "A datapack is never cleared and used again" | Datapack ids and run id per run | FakeMeko: a new instance per replay. Live: the live path (`rta/detect/live.py`) makes new datapacks with `datapack_create` (`MemoryGateway.create_datapack`) and a new run id per run and per repeat (`new_run_id`: the arm's id, the UTC start and a random suffix), and refuses the shared answer cache. Reported runs on FakeMeko: `rta reported` (`rta/detect/reported.py`, [`docs/reported-runs.md`](reported-runs.md)) gives every run and repeat a new run id (the arm's id `run_id_for`, the UTC start and a random suffix), a new FakeMeko instance with new datapacks made in it with `datapack_create` and probed empty, a new empty write index per gateway and no cached answers (the answer cache is keyed by the run id; a shared cache or a client that is not strict is refused), and records the run id and datapack ids in each summary. Other FakeMeko runs (`rta run`, `rta eval`, pilots) keep fixed run ids (`seed-<n>-memory-<mode>-<agents>`, plus `-poisoning-<governed|naive>`; `run_id_for` in `rta/detect/run.py`) | done (code): live path and reported FakeMeko runs; no reported run exists yet |
 
 ### Model and CLI
 
@@ -133,7 +135,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | F5 | A turn with a lost acknowledgement retried under its seed | Memory writes in doubt | Attempts | `MemoryGateway.log_turn` passes a seed and is retried under it (as F2); a turn whose retries run out after an attempt in doubt is a write in doubt (F4) | done |
 | F6 | Usage-limit pauses logged | Usage-limit pauses | Start, end, reason | `model_client.py` | done |
 | F7 | Run failure reasons | When a run fails | Reason per failed run | Model reasons done; the live path records a refusal by Meko's account cap, a failed probe, a Meko call whose retries ran out, a write in doubt and a crash as the reason in `live.json` and the live-run log; a guided live tuning run also fails when a time-to-searchable poll was refused by Meko or the ledger before the cutoff, or degraded the measurement gateway (`a time-to-searchable poll was refused or degraded the gateway`, `rta/detect/live.py` and `rta/detect/tuning.py`) | done |
-| F8 | At most one repeat, at once, with new datapacks, a new run id and no cached answers (decisions 6 and 7) | Runs and reruns: "it gets a new run id and starts with no cached model answers" | Failed run, reason, repeat | The live path (`rta/detect/live.py`, `rta/detect/live_log.py`) repeats an infrastructure failure once, at once, with a new run id, new datapacks, probes again and no cached answer; the live-run log keeps the failed run, its reason and the repeat (`repeat_of`), and each run's folder keeps its `live.json` when it can be written | partly: live path done; FakeMeko runs (the primary test and H2) have no repeat path yet (R5, G6) |
+| F8 | At most one repeat, at once, with new datapacks, a new run id and no cached answers (decisions 6 and 7) | Runs and reruns: "it gets a new run id and starts with no cached model answers" | Failed run, reason, repeat | The live path (`rta/detect/live.py`, `rta/detect/live_log.py`) repeats an infrastructure failure once, at once, with a new run id, new datapacks, probes again and no cached answer; the live-run log keeps the failed run, its reason and the repeat (`repeat_of`), and each run's folder keeps its `live.json` when it can be written. `rta reported` (`rta/detect/reported.py`) does the same for the FakeMeko runs of the primary test and H2-H6: a crash, a rules-only fallback, a failed probe or a write in doubt is repeated once, at once, before the next run, under `<runs>/repeat/<arm id>` with all state new; the failed run keeps `failure.json` (run id, reason), the repeat's summary names it (`repeat_of`, `repeat_reason`), `<runs>/reported-runs.jsonl` logs every start, failure, completion and skip, a run whose process stopped is repeated by the next call, and a failed repeat leaves the pair missing (no second repeat) | done (code); no reported run exists yet |
 | F9 | No datapack is used by a second run | What each arm sees: "it serves one run only, and no later run ... and no development work, uses it after that run" | Every datapack id used, with its run | The live-run log `meko-live-runs.jsonl` (next to the quota ledger; a dry run's under its own `<out>/live-dry-run/`) holds every datapack id with its run, written as soon as Meko returns it, and refuses a datapack it already holds and set-up datapacks that served a run (`LiveLog.add_datapack`, `retired`) | done |
 
 ### Live Meko: probes, settle time and time-to-searchable
@@ -169,7 +171,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | B9 | Wall-clock estimate and end date | Step 4: "an end date written into the freeze commit"; it is also the missing-pair cutoff (step 8, decision 3) | Per live world: model time with sequential model calls (gap G11), pauses, settle waits; the end date (proposed 10 Jan 2027, 23:59 UTC) | `rta budget plan` checks the runs against the end date; freeze record `end_date`, `live_world_hours` | code done; times not measured |
 | B10 | Confirmatory backend and world list | Step 5: "written into the freeze commit and never change after it" | FakeMeko and seeds 3-22 for the primary test and H2 (decision 2; seed 22 replaced world 2 on 14 Dec 2026) | freeze record | missing |
 | B11 | Ledger and portal reconciled before each live world | Step 7: "Meko's account cap" | Both counts, logged | `rta budget reconcile` checks them and refuses a world that cannot start; `rta run --portal` reconciles them (`QuotaLedger.reconcile`) and logs them in the live-run log's `start` line and `live.json` ([`docs/live-runs.md`](live-runs.md)) | done (code) |
-| B12 | Degraded gateways reported | Step 7 | Bucket and time per gateway; number of degraded worlds | `MemoryGateway.degradations` keeps every refusal with its bucket and time, and the live path writes them to `live.json` (`degradations`) | partly: the number of degraded worlds is not reported yet |
+| B12 | Degraded gateways reported | Step 7 | Bucket and time per gateway; number of degraded worlds | `MemoryGateway.degradations` keeps every refusal with its bucket and time; the live path writes them to `live.json` (`degradations`) and `rta reported` to each run's `summary.json` (`degradations`). `rta eval --frozen` requires that list, and its report (`rta/eval/degraded.py`, hooked into `rta/eval/report.py`) states the number of degraded worlds, overall and per arm, and lists each degraded gateway with its bucket and time | done (code) |
 
 ### H6 (poisoning)
 
@@ -187,8 +189,8 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | R2 | Descriptive rows | Descriptive results | Step-ups per 100 benign sessions; ring accounts flagged after the first confirmation; cost and latency per 1,000 events | `rta/eval/harness.py`, `rta/eval/runs.py`; defined in [`docs/evaluation-harness.md`](evaluation-harness.md) | done |
 | R3 | Pauses, and tests on worlds without pauses | The settle-time assumption | Pauses per arm, backend and world | The report shows pauses per arm, backend and world (`rta/eval/runs.py`); no test reruns on worlds without pauses | partly |
 | R4 | FakeMeko's agreement with live Meko | Step 6: "retrieval hit@3 and decision agreement on the same worlds" | Both, on the live worlds | `rta agreement` (`rta/eval/agreement.py`, [`docs/agreement.md`](agreement.md)) reads a FakeMeko and a live run of one arm and world and computes both as step 6 defines them (G7), with their counts; it refuses runs that do not match (run id, seed, agents, memory, poisoning, generator version, each backend's τ, decisions digest, policy actions, trace, model pin, a completed `live.json`) and makes no Meko or model call. The live path's summary records the same `run_fields` as `run_world` (`rta/detect/live.py`), so a live run or a live-path dry run is accepted | done (code); no live run of the replication exists yet |
-| R5 | Failed runs and repeats next to the result | Runs and reruns | Failed run, reason, repeat | Run records (`status`, `failure`, `repeat_of`) and the report's "Runs" section; the harness repeats no run (F8) | partly: no repeats yet |
-| R6 | Evaluation from frozen cutoffs and existing run records | One replay serves every cutoff: "Every run of an arm, in tuning and on the reported worlds, is a single replay"; Operating point: τ "never refitted on reported worlds" | Which run record (run id, its decisions) each arm and world used; the τ read from the freeze record | `rta eval --frozen --runs <dir>` (`rta/eval/frozen.py`) reads every arm's τ from the record and each arm's run of each reported world from `run_world`'s or `run_world_model`'s outputs (`<dir>/<run id>`, its one repeat `<dir>/repeat/<run id>`), with no replay, refit, model or Meko call; it refuses a missing or invalid record and any run that is missing, mismatched (seed, arm, τ, pin, generator version, decisions digest), incomplete or shows a fallback (a first run that failed, by a crash, a fallback or another pin, is replaced by its repeat), and lists the run used per arm and world ([`docs/evaluation-harness.md`](evaluation-harness.md), "Frozen mode"). The reported runs themselves need an entry point (`rta run` takes the tuning seeds, and the development seeds on the live path; its live path also takes arm C's live replication worlds after the freeze) and new run ids per repeat (F8) | done (code); no reported run exists yet |
+| R5 | Failed runs and repeats next to the result | Runs and reruns | Failed run, reason, repeat | Run records (`status`, `failure`, `repeat_of`) and the report's "Runs" section; the harness repeats no run; `rta reported` repeats a failed reported run once and logs it (F8), and `rta eval --frozen` lists the failed run's id and reason and the repeat that replaces it | done (code); no reported run exists yet |
+| R6 | Evaluation from frozen cutoffs and existing run records | One replay serves every cutoff: "Every run of an arm, in tuning and on the reported worlds, is a single replay"; Operating point: τ "never refitted on reported worlds" | Which run record (run id, its decisions) each arm and world used; the τ read from the freeze record | `rta reported` (`rta/detect/reported.py`) runs each arm once per reported world at the record's frozen τ (never refitted), refusing while no valid record exists, when the `tuning-freeze` tag holds another record, and for the burned seed 2. `rta eval --frozen --runs <dir>` (`rta/eval/frozen.py`) reads every arm's τ from the record and each arm's run of each reported world from those outputs (`<dir>/<arm id>`, its one repeat `<dir>/repeat/<arm id>`), with no replay, refit, model or Meko call; it refuses a missing or invalid record and any run that is missing, mismatched (a run id that is not a new one of this arm and world, seed, arm, τ, pin, generator version, decisions digest, a repeat with the failed run's id or not naming it), incomplete or shows a fallback (a first run that failed, by a crash, a fallback or another pin, is replaced by its repeat), and lists the directory and run id used per arm and world and the failed run each repeat replaces ([`docs/evaluation-harness.md`](evaluation-harness.md), "Frozen mode") | done (code); no reported run exists yet |
 
 ### Process
 
@@ -284,8 +286,8 @@ checked again with that S on what is left and may get no polls.
 **Blocked on:**
 
 - for the live tuning runs (step 6), the arm code freeze: a change to arm code after them requires
-  them again. The rest of step 1's code (the reported runs' entry points, B12)
-  changes no arm and blocks only the freeze computation and the reported runs;
+  them again. The rest of step 1's code (τ(C, live)'s fit, the reported runs' entry point and
+  B12, all done) changes no arm and blocks only the freeze computation and the reported runs;
 - the owner's set-up (steps 3-6) and the owner's presence for portal readings (steps 4 and 6),
   as [`docs/live-day.md`](live-day.md) lists them;
 - not on decision 2 any more: on 13 Dec 2026 the owner chose not to change arm C's reads before
@@ -450,8 +452,8 @@ this section gives for each gap that has one, and closed the gaps that the owner
 settle. A closed gap below describes the protocol as it was before that entry.
 
 - **Closed by that entry:** G1 (decision 3), G2 (decision 2), G4, G6
-  (decision 7; the live path makes a new run id per run, FakeMeko runs still use a fixed one, W5
-  and F8), G9 (decision 4; the code now
+  (decision 7; the live path and `rta reported`, which makes the reported FakeMeko runs, make a new
+  run id per run and repeat, W5 and F8), G9 (decision 4; the code now
   fits both, A9), G11, G12 (decision 6) and G13 (option (a) of section 3).
 - **Closed earlier:** G5.
 - **Still open, with no recommendation here:** G3, G7, G8, G10 and G14.
@@ -486,11 +488,12 @@ The gaps:
   protocol does not yet address"). **Closed in the protocol on 13 Dec 2026 by decision 7:** a
   repeat gets a new run id and starts with no cached answers, and a run started again after a
   failure is a repeat. The live path gives every run and repeat a new run id and refuses the
-  shared answer cache (`rta/detect/live.py`). Still missing for FakeMeko runs: the protocol asks
-  for a new run id per run and per repeat ("State"; "Runs and reruns"), while `run_world` uses a
-  fixed run id per seed, memory mode, agents and poisoning arm (`seed-<n>-memory-<mode>-<agents>`,
-  plus `-poisoning-<governed|naive>` for D and D-naive), so a repeat would get the same id and,
-  through the answer cache keyed by the run id, the failed run's answers (W5, F8).
+  shared answer cache (`rta/detect/live.py`). The reported FakeMeko runs of the primary test and
+  H2-H6 now do the same: `rta reported` (`rta/detect/reported.py`) gives every run and repeat a new
+  run id, so the answer cache, keyed by the run id, holds no answer for it, and refuses a shared
+  cache (W5, F8). Other FakeMeko runs (`run_world`: tuning and development runs) keep a fixed run
+  id per seed, memory mode, agents and poisoning arm (`seed-<n>-memory-<mode>-<agents>`, plus
+  `-poisoning-<governed|naive>` for D and D-naive).
 - **G7, "retrieval hit@3" is undefined** (step 6). **Closed in the protocol on 14 Dec 2026**
   (`docs/protocol-changes/2026-12-14-build-fake-live-agreement.md`): a live case update's relevant
   patterns are those verification accepted on live Meko, and it is a hit when all of them are in
