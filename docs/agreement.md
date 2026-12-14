@@ -110,9 +110,10 @@ passed; fixing one problem can reveal the next.
 - the seed may not be run (a reported seed before the freeze); with `--frozen`, there is no valid
   record, the world is not in its live replication, or it has no τ for the arm on both backends.
 
-## Not yet
+## Live-path runs
 
-The live path's `summary.json` (PR #56 as of 14 Dec 2026) does not record `memory`, `poisoning`,
-`cutoff`, `generator_version` or `decisions_sha256`, so `rta agreement` refuses its runs until the
-live path writes them (`rta.detect.run_meta.run_fields`), as `run_world` does. The tests use two
-FakeMeko runs of development world 100 as stand-ins (`tests/test_agreement.py`).
+The live path's `summary.json` records `memory`, `poisoning`, `cutoff`, `generator_version`,
+`seconds` and `decisions_sha256` (`rta.detect.run_meta.run_fields`), as `run_world` does, so
+`rta agreement` accepts a completed live run, and a live-path dry run with `--stand-in`.
+`tests/test_agreement.py` uses two FakeMeko runs of development world 100 as stand-ins;
+`tests/test_live_agreement.py` compares a FakeMeko run with a live-path dry run of the same world.
