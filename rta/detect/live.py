@@ -28,8 +28,9 @@ reruns" and "How many worlds run live" (steps 2, 3 and 7). One world goes like t
 
 The dry run (``dry_run=True``) takes every step above through the same code against one FakeMeko
 that meters into its own ledger, write index and live-run log in a folder of the caller's: it
-spends no quota and needs no key. Real Meko (``record`` or ``live`` mode) needs ``confirmed=True``
-(``rta run --live-confirm``) and is refused inside a test run.
+spends no Meko quota and needs no Meko key (model agents, if asked for, still call the model).
+Real Meko (``record`` or ``live`` mode) needs ``confirmed=True`` (``rta run --live-confirm``) and
+is refused inside a test run.
 
 Not here yet (docs/live-runs.md, "Not yet"): settle waits and the time-to-searchable measurement
 (L3, L4, L7, L10-L13), which a live tuning run needs; so a live run of a tuning world is refused
@@ -479,6 +480,12 @@ async def _one_run(
             record["account_cap_refusals"] = refused
             raise LiveRunFailed("refused by Meko's account cap before the run's allocation was used",
                                 repeatable=True)  # fmt: skip
+        # Writing the run's outputs is part of the run: if it fails, the run failed (and is
+        # repeated at once like any other crash).
+        record["degradations"] = _degradations(gateways)
+        record["used_in_run"] = _used(backend, run_id)
+        record["status"], record["reason"], record["repeatable"] = "completed", None, False
+        _write_outputs(directory, record, world_data, result, cutoff, backend)
     except WritesInDoubt as exc:
         pending = [asdict(doubt) for doubt in exc.pending]
         return _failed(record, log, gateways, backend, "a memory write in doubt", True, pending)
@@ -505,10 +512,8 @@ async def _one_run(
         if not handed:
             for gateway in gateways.values():
                 await gateway.aclose()
-    record["status"], record["reason"], record["repeatable"] = "completed", None, False
-    record["degradations"] = _degradations(gateways)
-    record["used_in_run"] = _used(backend, run_id)
-    _write_outputs(directory, record, world_data, result, cutoff, backend)
+    # Outside the run's handlers: if the log cannot be written, the run stays unfinished in it, and
+    # the world's next start is its repeat (the log fails closed rather than record two ends).
     log.end(run_id, "completed")
     return record
 

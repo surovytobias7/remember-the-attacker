@@ -69,19 +69,21 @@ def _runs(_: argparse.Namespace) -> int:
     if settings is None:
         return 2
     try:
-        runs = LiveLog.beside(settings.ledger_file).runs()
+        log = LiveLog.beside(settings.ledger_file)
+        runs = log.runs()
     except LiveRunRefused as exc:
         print(str(exc))
         return 2
     if not runs:
         print("no live run yet")
+    going = log.is_running()  # only the last run started can be the one going
     for run in runs:
         kind = (
             f"repeat of {run.repeat_of}"
             if run.repeat_of
             else (f"rerun: {run.rerun}" if run.rerun else "first")
         )
-        status = run.status or "never ended (a crash: its next start is its repeat)"
+        status = run.status or _unfinished(run, going=going and run is runs[-1])
         print(
             f"{run.started} {run.run_id} [{run.world}] {kind}: {status}"
             + (f" ({run.reason})" if run.reason else "")
@@ -89,3 +91,13 @@ def _runs(_: argparse.Namespace) -> int:
         for pack in run.datapacks:
             print(f"  retired datapack {pack}")
     return 0
+
+
+def _unfinished(run: object, *, going: bool) -> str:
+    """The status of a run with no end line: going (its process holds the run lock), or left by a
+    process that died, which makes it a failed run."""
+    if going:
+        return "running"
+    if getattr(run, "repeat_of", None):
+        return "never ended (its process died; it was the world's repeat, so the pair is missing)"
+    return "never ended (its process died: a failed run, and its world's next start is its repeat)"

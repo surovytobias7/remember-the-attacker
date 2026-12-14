@@ -490,7 +490,14 @@ class QuotaLedger:
         for line in lines:
             if not line.strip():
                 continue
-            _count(_record(line), month, run, exhausted, reserved, pooled)
+            record = _record(line)
+            if "adjust" in record:
+                # A reconciliation raised the month's count to the portal's reading: it must still
+                # do so, counted from every record before it, or the file was edited (fail closed).
+                key = (str(record["ts"])[:7], str(record["bucket"]))
+                if self._month[key] + month[key] + int(str(record["adjust"])) != record["portal"]:
+                    raise _Unreadable
+            _count(record, month, run, exhausted, reserved, pooled)
         self._month.update(month)
         self._run.update(run)
         self._exhausted |= exhausted

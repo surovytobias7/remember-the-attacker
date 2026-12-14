@@ -107,6 +107,17 @@ class LiveLog:
             finally:
                 _unlock(handle)
 
+    def is_running(self) -> bool:
+        """Whether a process holds the run lock now (a live world is going)."""
+        path = self.running_path
+        if not path.exists():
+            return False
+        with path.open("a+b") as handle:
+            if not _try_lock(handle):
+                return True
+            _unlock(handle)
+            return False
+
     # ----- reading ---------------------------------------------------------------------------------
 
     def runs(self) -> list[RunEntry]:

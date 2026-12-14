@@ -20,7 +20,8 @@ def add_live_arguments(parser: argparse.ArgumentParser) -> None:
     group.add_argument(
         "--live-dry-run", action="store_true",
         help="take the whole live path (new datapacks, probes, allocation, reconciliation, repeat)"
-        " against FakeMeko, metering into a ledger of its own under --out; spends nothing",
+        " against FakeMeko, metering into a ledger of its own under --out; spends no Meko quota"
+        " (with --agents model it still makes real model calls: use --agents rules to stay offline)",
     )  # fmt: skip
     group.add_argument(
         "--cost", action="append", default=[], type=_reading, metavar="BUCKET=N",
@@ -67,7 +68,7 @@ def run_live(args: argparse.Namespace, settings: Any) -> int:
         print("live runs take one world (no --fit), no --poisoning and the in-process store only")
         return 2
     if args.live_dry_run and args.live_confirm:
-        print("--live-dry-run spends nothing; it takes no --live-confirm")
+        print("--live-dry-run spends no Meko quota; it takes no --live-confirm")
         return 2
     seed = 0 if args.seed is None else args.seed
     options = LiveOptions(

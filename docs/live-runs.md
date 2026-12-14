@@ -20,7 +20,7 @@ live tuning runs once they exist, and the poisoning arms and the event store run
 ## Running one
 
 ```sh
-# The whole path on FakeMeko: spends nothing, needs no key.
+# The whole path on FakeMeko: no Meko quota, no key; with rules agents, fully offline.
 rta run --seed 100 --memory patterns --live-dry-run --out <folder> \
   --cost turns=300 --cost memory_search=300 --cost context_search=300 --cost memory_add=300
 
@@ -148,6 +148,8 @@ runs of reported worlds use the `study` pool, and no reported world can run befo
 
 `--live-dry-run` takes every step above through the same code, against one FakeMeko that meters
 into a ledger, write index and live-run log of its own under `<out>/live-dry-run/`, with no rate
-limit to keep under. It spends no quota and needs no key or portal reading (its reconciliation
-logs the ledger's own count). Its repeat rules hold within that folder: a second dry run of a world
+limit to keep under. It spends no Meko quota and needs no Meko key or portal reading (its
+reconciliation logs the ledger's own count). With `--agents model` it still calls the model
+through the CLI, one call at a time, on the subscription's usage; `--agents rules` (the default)
+makes it fully offline. Its repeat rules hold within that folder: a second dry run of a world
 in the same folder needs `--live-rerun`, or a new `--out`.

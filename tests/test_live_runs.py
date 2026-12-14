@@ -418,3 +418,59 @@ def test_arm_b_s_shape_gets_one_new_datapack_and_probes_it_alone(tmp_path):
     assert set(result["probes"]) == {"memory_search", "memory_count"}
     assert result["probes"]["memory_count"] == {"signals": 0}
     assert result["used_in_run"]["context_search"] == 0
+
+
+def test_a_reconciliation_record_must_still_match_the_count_before_it(tmp_path):
+    path = tmp_path / "ledger.jsonl"
+    # Read from scratch: no attempt before it, so +1 cannot make 8999.
+    path.write_text(json.dumps({"ts": "2026-12-14T00:00:00Z", "bucket": "turns", "adjust": 1,
+                                "portal": 8999}) + "\n", "utf-8")  # fmt: skip
+    with pytest.raises(LedgerCorrupt):
+        QuotaLedger(tmp_path / "ledger.jsonl").used("turns")
+    # Read incrementally: a ledger that counted earlier records checks the new one against them.
+    good = tmp_path / "good.jsonl"
+    ledger = QuotaLedger(good)
+    ledger.reserve("conversation_add_message")
+    ledger.reconcile("turns", 4)  # 1 + 3 = 4
+    reader = QuotaLedger(good)
+    assert reader.used("turns") == 4
+    stamp = json.loads(good.read_text("utf-8").splitlines()[-1])["ts"]
+    with good.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"ts": stamp, "bucket": "turns", "adjust": 2, "portal": 9}) + "\n")
+    with pytest.raises(LedgerCorrupt):
+        reader.used("turns")
+
+
+def test_a_failure_writing_the_outputs_fails_the_run_and_is_repeated(tmp_path, monkeypatch):
+    original = live._write_outputs
+    calls = {"n": 0}
+
+    def flaky(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OSError("disk full")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(live, "_write_outputs", flaky)
+    result = run(tmp_path)
+    failed, repeat = result["runs"]
+    assert failed["reason"] == "crash: OSError"
+    assert repeat["status"] == "completed"
+    assert [r.status for r in LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()] == [
+        "failed",
+        "completed",
+    ]
+
+
+def test_rta_live_runs_tells_a_running_run_from_a_dead_one(tmp_path, monkeypatch, capsys):
+    from rta.cli import main
+
+    ledger = tmp_path / "ledger.jsonl"
+    monkeypatch.setenv("RTA_LEDGER_FILE", str(ledger))
+    log = LiveLog.beside(ledger)
+    log.start("run-1", "w", log.slot("w"))
+    with log.running():
+        assert main(["live", "runs"]) == 0
+        assert "run-1 [w] first: running" in capsys.readouterr().out
+    assert main(["live", "runs"]) == 0
+    assert "its process died" in capsys.readouterr().out
