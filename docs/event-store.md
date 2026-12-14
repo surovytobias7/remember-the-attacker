@@ -118,6 +118,8 @@ Because nothing is committed, the timing excludes the commit (the WAL flush to d
 `rta store load` pays on top.
 `load` keeps a world under `seed-<seed>` unless `--world-id` says otherwise. Loading the same
 files again does nothing. Loading different files under an existing id needs `--replace`.
+`load` and `bench --load` refuse a world of the burned seed 2, and of a reported seed (3-22) until
+the tuning freeze record unlocks it, before reading any file but its manifest.
 
 Errors are reported by category only ("could not connect", "authentication failed", an SQL
 state). A driver message can name the host or the client address, and a URL can carry a
