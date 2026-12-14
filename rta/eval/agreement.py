@@ -38,14 +38,15 @@ names (``decisions_sha256``), decisions that are not one per world event with th
 at τ, a trace that is not the decisions' own (a line of another run, two lines of one event, a
 line without its guard, or not exactly one line per decision that called the agents, in order,
 with its case, score and action), an action at or above τ that is not ``block`` exactly when its
-case's guard allows one, model runs whose full pins differ or are missing, an arm with no memory
-(it makes no Meko call, so one run serves both backends), a poisoning arm (the live path refuses
-them), or the same directory given twice. The live run must be a completed live-path run (its run
-id the arm's id plus the live path's UTC stamp and random suffix, and a ``live.json`` with a live
-or record backend and status ``completed``, of the same run id, seed, agents and memory), and the
-FakeMeko run a plain FakeMeko run (``run_world``'s or ``run_world_model``'s outputs, its run id
-exactly the arm's, no ``live.json``). ``stand_in`` lets a FakeMeko run stand in for the live one,
-for development and tests; the report then says so.
+case's guard allows one, a model run that did not run under the code's pin, strict, with no
+fallback and no cached answer (the checks of ``rta eval --frozen``), a rules run with a model
+record, an arm with no memory (it makes no Meko call, so one run serves both backends), a
+poisoning arm (the live path refuses them), or the same directory given twice. The live run must
+be a completed live-path run (its run id the arm's id plus the live path's UTC stamp and random
+suffix, and a ``live.json`` with a live or record backend and status ``completed``, of the same run
+id, seed, agents and memory), and the FakeMeko run a plain FakeMeko run (``run_world``'s or
+``run_world_model``'s outputs, its run id exactly the arm's, no ``live.json``). ``stand_in`` lets a
+FakeMeko run stand in for the live one, for development and tests; the report then says so.
 """
 
 from __future__ import annotations
@@ -69,7 +70,7 @@ LIVE_BACKENDS = frozenset({"live", "record"})  # live.json's backend of a run on
 # The live path's run id after the arm's id: the UTC start and a random suffix (``new_run_id``).
 LIVE_SUFFIX = re.compile(r"-\d{8}T\d{6}Z-[0-9a-f]{6}")
 ACTIONS = ("allow", "step_up", "hold", "block")
-# The model pin's values both runs must share (``ModelClient.record``'s ``pin``).
+# The model pin's values a model run's record must show (``ModelClient.record``'s ``pin``).
 PIN_KEYS = ("model", "cli_version", "effort", "config_sha256", "system_prompt_sha256", "schema_sha256")
 
 
@@ -236,11 +237,25 @@ def _backend_problems(fake: Run, live: Run, stand_in: bool) -> list[str]:
     return out
 
 
-def _pin(run: Run) -> dict[str, Any] | None:
+def _model_record_problems(run: Run, arm: Arm, pinned: Mapping[str, Any]) -> list[str]:
+    """A model run must have run under the code's pin (``rta/detect/model_pin.json``), strict, with
+    no rules-only fallback and no cached answer, as ``rta eval --frozen`` requires (another pin or a
+    fallback is an infrastructure failure, "Runs and reruns"); a rules run has no model record."""
+    from rta.eval.frozen import _model_problems
+
     stats = run.summary.get("stats")
     model = stats.get("model") if isinstance(stats, dict) else None
-    pin = model.get("pin") if isinstance(model, dict) else None
-    return {key: pin.get(key) for key in PIN_KEYS} if isinstance(pin, dict) else None
+    out = _model_problems(model, arm)
+    if arm.agents == "model" and isinstance(model, dict) and isinstance(model.get("pin"), dict):
+        out += [
+            f"model pin {key} is {model['pin'].get(key)!r}, pinned {pinned.get(key)!r}"
+            for key in PIN_KEYS
+            if model["pin"].get(key) != pinned.get(key)
+        ]
+        fallbacks = model.get("fallbacks")
+        if isinstance(fallbacks, int) and fallbacks > 0:
+            out.append(f"{fallbacks} model calls fell back to the rules (an infrastructure failure)")
+    return out
 
 
 def check_pair(
@@ -271,12 +286,13 @@ def check_pair(
             found += _alignment_problems(run, tau)
         problems += [f"{run.label} run {run.directory.name}: {p}" for p in found]
     problems += _backend_problems(fake, live, stand_in)
-    if arm.agents == "model":
-        pins = _pin(fake), _pin(live)
-        if None in pins or not all(v for pin in pins for v in pin.values()):  # type: ignore[union-attr]
-            problems.append(f"a model run has no model record with its full pin ({', '.join(PIN_KEYS)})")
-        elif pins[0] != pins[1]:
-            problems.append("the two runs ran under different model pins")
+    from rta.detect.model_pin import PIN_FILE
+
+    pinned = json.loads(PIN_FILE.read_text("utf-8"))
+    for run in (fake, live):
+        problems += [
+            f"{run.label} run {run.directory.name}: {p}" for p in _model_record_problems(run, arm, pinned)
+        ]
     if problems:
         raise AgreementError("; ".join(problems))
 

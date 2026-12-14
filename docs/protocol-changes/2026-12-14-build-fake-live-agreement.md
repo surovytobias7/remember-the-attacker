@@ -37,7 +37,8 @@ Tuning-freeze item R4 and gap G7 ([`docs/tuning-freeze.md`](../tuning-freeze.md)
   decisions digest, decisions that are not one per world event with the policy's action at τ, a
   trace that is not the decisions' own (one line per case update, in order, with its case, score,
   action and guard), a flagged action that is not `block` exactly when its case's guard allows one,
-  model pins that differ or are incomplete, a live run that is not a completed live-path run (its
+  a model run not under the code's pin or with a fallback or cached answer (the checks of
+  `rta eval --frozen`), a live run that is not a completed live-path run (its
   stamped run id and `live.json`), a FakeMeko run that is a live-path run, an arm with no memory,
   and the poisoning arms (the live path refuses them).
 - **Not yet.** The live path's `summary.json` (PR #56 as of today) does not record `memory`,

@@ -38,9 +38,11 @@ pattern id names the same confirmed pattern in both. An update whose window has 
 - The update is a **hit** when every relevant pattern is in FakeMeko's top 3.
 - **hit@3** = hits / live updates with at least one accepted pattern; undefined when there are none.
 - A live update with no FakeMeko update on its event is a miss (FakeMeko made no read there).
-- Updates only FakeMeko has, and FakeMeko updates that accepted a pattern live did not, have no
-  relevant item: they are counted (`fake_only_updates`,
-  `fake_updates_accepting_a_pattern_live_did_not`), not scored.
+- Updates only FakeMeko has have no relevant item: they are counted (`fake_only_updates`), not
+  scored. Patterns FakeMeko accepted that live did not are never relevant: an update with such a
+  pattern is counted (`fake_updates_accepting_a_pattern_live_did_not`), and it is scored only by
+  live's own accepted patterns, if it has any (live `{A}` and FakeMeko `{A, B}` is a hit, and is
+  counted).
 
 Why this choice, and not the overlap of accepted ids or agreement on whether any pattern was
 accepted: it is the most conservative (one missing pattern or update is a miss; rank 4 and below
@@ -78,8 +80,10 @@ It refuses, naming every problem, when:
 - an action at or above τ is not `block` exactly when its case's guard allows a block (the guard
   of the case's latest update, as the policy applies it; a decision that did not call the agents
   must also have that update's standing score);
-- the arm uses model agents and the two runs' model pins differ, or one lacks any of the six pin
-  values (model, CLI version, effort, configuration, system prompt and schema hashes);
+- a model run did not run under the code's pin (`rta/detect/model_pin.json`: model, CLI version,
+  effort, configuration, system prompt and schema hashes), strict, with no rules-only fallback, a
+  per-run answer cache and no cached answer, or its record lacks what `rta eval --frozen` reads (the
+  same checks); a rules run has a model record;
 - the live run has no `live.json`, or its backend is not `live` or `record`, its status is not
   `completed`, or its run id, seed, agents or memory differ from its summary's (`--stand-in` drops
   the first two, so a FakeMeko run can stand in for development and tests; the report then says

@@ -384,42 +384,79 @@ def test_refuses_a_live_path_run_as_the_fakemeko_run(runs):
         agree(fake, live)
 
 
-def _as_model(run: Path, pin: dict[str, Any]) -> None:
-    """A synthetic model run: the summary and trace of a model-agent run with a pinned record.
-    No model is called; the decisions stay the rules agents'."""
+def _as_model(run: Path, **record: Any) -> None:
+    """A synthetic model run: the summary and trace of a model-agent run with a model record as
+    ``ModelClient.record`` writes it, under the code's pin unless ``record`` changes it. No model is
+    called; the decisions stay the rules agents'."""
     model_id = run_id_for(SEED, "patterns", "model")
+    model = {
+        "pin": {key: PIN[key] for key in PIN_KEYS}, "cache": "run", "no_fallback": True, "fallbacks": 0,
+        "answers": {"from_cache": 0}, "cli_calls": 10, "call_seconds": 1.0, "tokens": {}, "pauses": [],
+    }  # fmt: skip
+    model.update(record)
     edit_summary(
-        run, lambda s: s.update(run_id=model_id, agents="model", stats={**s["stats"], "model": {"pin": pin}})
+        run, lambda s: s.update(run_id=model_id, agents="model", stats={**s["stats"], "model": model})
     )
     edit_trace(run, lambda rows: [t.update(run_id=model_id) for t in rows])
 
 
-def test_refuses_model_runs_under_different_pins(runs):
+def test_model_runs_under_the_codes_pin_are_compared(runs):
     fake, live = runs
-    pin = {key: PIN[key] for key in PIN_KEYS}
-    _as_model(fake, pin)
-    _as_model(live, pin)
+    _as_model(fake)
+    _as_model(live)
     assert agree(fake, live, arm=arm_by_name("C"))["agents"] == "model"
-    edit_summary(live, lambda s: s["stats"]["model"]["pin"].update(cli_version="other"))
-    with pytest.raises(AgreementError, match="different model pins"):
+
+
+@pytest.mark.parametrize("key", PIN_KEYS)
+def test_refuses_model_runs_under_another_or_incomplete_pin_even_when_both_share_it(runs, key):
+    fake, live = runs
+    other = {k: PIN[k] for k in PIN_KEYS} | {key: "other"}
+    _as_model(fake, pin=other)
+    _as_model(live, pin=other)
+    with pytest.raises(
+        AgreementError, match=f"FakeMeko run .*model pin {key} is 'other'.*live run .*model pin {key}"
+    ):
         agree(fake, live, arm=arm_by_name("C"))
+    incomplete = {k: PIN[k] for k in PIN_KEYS if k != key}
+    _as_model(fake, pin=incomplete)
+    _as_model(live, pin=incomplete)
+    with pytest.raises(AgreementError, match=f"model pin {key} is None"):
+        agree(fake, live, arm=arm_by_name("C"))
+
+
+MODEL_REFUSALS = {
+    "fallback": ({"fallbacks": 2}, "fell back to the rules"),
+    "not strict": ({"no_fallback": False}, "not strict"),
+    "shared cache": ({"cache": "shared"}, "not per run"),
+    "cached answers": ({"answers": {"from_cache": 3}}, "came from the cache"),
+    "no fallback count": ({"fallbacks": None}, "no count of fallbacks"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(MODEL_REFUSALS))
+def test_refuses_a_model_run_that_failed_or_reused_answers(runs, name):
+    change, message = MODEL_REFUSALS[name]
+    fake, live = runs
+    _as_model(fake)
+    _as_model(live, **change)
+    with pytest.raises(AgreementError, match=f"live run .*{message}"):
+        agree(fake, live, arm=arm_by_name("C"))
+
+
+def test_refuses_a_model_run_without_a_record_and_a_rules_run_with_one(runs):
+    fake, live = runs
+    _as_model(fake)
+    _as_model(live)
     edit_summary(live, lambda s: s["stats"].pop("model"))
     with pytest.raises(AgreementError, match="no model record"):
         agree(fake, live, arm=arm_by_name("C"))
-
-
-@pytest.mark.parametrize("missing", PIN_KEYS)
-def test_refuses_model_runs_with_the_same_incomplete_pin(runs, missing):
-    fake, live = runs
-    pin = {key: PIN[key] for key in PIN_KEYS if key != missing}
-    _as_model(fake, pin)
-    _as_model(live, pin)
-    with pytest.raises(AgreementError, match="full pin"):
-        agree(fake, live, arm=arm_by_name("C"))
-    _as_model(fake, {})
-    _as_model(live, {})
-    with pytest.raises(AgreementError, match="full pin"):
-        agree(fake, live, arm=arm_by_name("C"))
+    # Back to rules runs, but the FakeMeko run keeps its model record.
+    edit_summary(fake, lambda s: s.update(run_id=RUN_ID, agents="rules"))
+    edit_trace(fake, lambda rows: [t.update(run_id=RUN_ID) for t in rows])
+    edit_summary(live, lambda s: s.update(run_id=RUN_ID, agents="rules"))
+    edit_trace(live, lambda rows: [t.update(run_id=RUN_ID) for t in rows])
+    with pytest.raises(AgreementError, match=r"FakeMeko run .*a rules run has a model record"):
+        agree(fake, live)
 
 
 def test_refuses_a_reported_world_before_the_freeze(runs):
