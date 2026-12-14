@@ -21,9 +21,10 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
   throttle wait, a retry or a rate-limit wait before it counts.
 - **The measurement gateway.** The measurement polls through a gateway of its own (so that its
   refusals never degrade the arm's), whose transport meters its calls, as live Meko's does
-  (`guard_polls` refuses any other). It installs a cutoff guard on that gateway's throttle, the
-  gateway's last step before it reserves an attempt in the ledger and sends it, and gives the
-  gateway a copy of its ledger that refuses the named month (`refuse_months`).
+  (`guard_polls` refuses any other). It installs a cutoff guard on that gateway's throttle, gives
+  the gateway a copy of its ledger that refuses the named month (`refuse_months`), and wraps its
+  transport so that every call carries a last check, which the transport makes immediately before
+  the call leaves.
 - **An explicit write** (`measure_write`) is polled with the arm's own read: `memory_search` for the
   signals datapack, `context_search` for the patterns datapack, with the write's text as the query
   and the arm's top-k. It is found when a hit carries its `rta_key`. Otherwise it is `not_found`
@@ -51,13 +52,29 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
 `polls_allowed(now)` refuses every poll in the named month, January 2027 (`NAMED_MONTH`). It also
 refuses them from ten minutes before that month starts (`MONTH_END_MARGIN`, the time from which the
 quota ledger counts an attempt in both months), so no poll goes out from 31 Dec 2026 23:50 UTC. The
-cutoff guard checks it before every attempt (each retry and each listing page included). The hard
-stop is the ledger's: the measurement gateway's ledger refuses to reserve an attempt that would
-count in the named month (`QuotaLedger(refuse_months=...)`, scope `named-month`), judged with the
-same clock reading that decides the months the attempt counts in, so a slow step between the guard
-and the reservation cannot carry a poll past 23:50. Such an attempt is not sent, not reserved and
-not counted; the gateway stops, and every later poll through it stops too. The measurement then stops without a result (`stopped`), and its write or turn
-needs a wait like an unmeasured one. Each sent attempt's line in the log names its month.
+rule applies to every attempt the measurement gateway makes, metered or not: a first attempt, a
+rate-limit retry, a retry after a session that could not be opened or a call lost in transit, every
+listing page, and the conversation the gateway opens before its first read. It is checked three
+times:
+
+1. The measurement gateway's ledger refuses an attempt that would count in the named month
+   (`QuotaLedger(refuse_months=...)`, scope `named-month`), both in its early check and in the
+   reservation. It decides with the same clock reading that sets the months the attempt counts in.
+   The refused month comes before every cap, so the refusal is the cutoff even when a cap is used
+   up as well. A tool the ledger does not meter (`conversation_create`, or a poll tool left out
+   of the ledger after the isolated test) is refused the same way, and nothing is recorded or charged for it.
+2. The cutoff guard on the throttle refuses the attempt after the throttle's wait.
+3. The last check, at the send, refuses the attempt if the clock falls in the named month
+   immediately before the call leaves. For live Meko's transport, no await separates that check
+   from the send. This is the final clock reading before the send, so no slow step after the
+   ledger (a stalled disk, a paused process) can carry a poll past 23:50, metered or not.
+
+Such an attempt is not sent: a metered one stays counted (the ledger may overcount, never
+undercount), and an unmetered one charges nothing. Its line in the log has no send time. A
+refusal by the ledger stops the gateway, and every later poll through it stops too; a later poll
+after a refusal by the guard or at the send is refused again by the ledger. The measurement always
+ends without a result (`stopped`), never as a refused poll, and its write or turn needs a wait
+like an unmeasured one. Each sent attempt's line in the log names its month.
 
 ## The poll budget (S and M)
 

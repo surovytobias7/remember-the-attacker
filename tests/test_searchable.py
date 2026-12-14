@@ -20,7 +20,7 @@ from rta.detect.searchable import (
     WorldShape,
 )
 from rta.memory import FakeMeko, MemoryGateway, QuotaLedger
-from rta.memory.errors import MekoError, RateLimited
+from rta.memory.errors import BudgetExceeded, ConnectFailed, MekoError, RateLimited, TransportFailed
 from rta.memory.factory import FAKE_DATAPACKS
 
 START = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
@@ -47,15 +47,15 @@ class _NoWait:
         return None
 
 
-def gateway(tmp_path: Path, clock: Clock, fake: FakeMeko | None = None) -> MemoryGateway:
+def gateway(tmp_path: Path, clock: Clock, fake: FakeMeko | None = None, **ledger_options) -> MemoryGateway:
     """A measurement gateway on FakeMeko that meters its calls (as live Meko's does), with a
     private ledger, and the fake clock for its send times and retry waits."""
     fake = fake or FakeMeko()
     fake.spends_quota = True
     return MemoryGateway(
         fake, FAKE_DATAPACKS, agent_id="rta-measure", run_id="run-1-measure", throttle=_NoWait(),
-        ledger=QuotaLedger(tmp_path / "ledger.jsonl", clock=clock), clock=clock, sleep=clock.sleep,
-        retry_after=60,
+        ledger=QuotaLedger(tmp_path / "ledger.jsonl", clock=clock, **ledger_options), clock=clock,
+        sleep=clock.sleep, retry_after=60,
     )  # fmt: skip
 
 
@@ -367,8 +367,6 @@ def test_the_log_keeps_every_run_and_fails_closed(tmp_path):
 
 
 def test_the_ledger_refuses_an_attempt_that_would_count_in_a_refused_month(tmp_path):
-    from rta.memory.errors import BudgetExceeded
-
     at = {"now": datetime(2026, 12, 31, 23, 49, 59, 999000, tzinfo=UTC)}
     ledger = QuotaLedger(
         tmp_path / "ledger.jsonl", clock=lambda: at["now"], refuse_months=frozenset({"2027-01"})
@@ -409,3 +407,185 @@ def test_s_is_the_same_for_a_list_and_an_iterator_of_unmetered_tools():
     assert ts.fit_sample_size(worlds, 10, balance, {}, unmetered=iter(tools)) == ts.fit_sample_size(
         worlds, 10, balance, {}, unmetered=tools
     )
+
+
+CUTOFF = datetime(2026, 12, 31, 23, 50, tzinfo=UTC)
+
+
+def ledger_records(tmp_path: Path) -> list[dict]:
+    path = tmp_path / "ledger.jsonl"
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()] if path.exists() else []
+
+
+def test_a_refused_month_comes_before_every_cap(tmp_path):
+    at = {"now": datetime(2026, 12, 31, 23, 49, 59, tzinfo=UTC)}
+    ledger = QuotaLedger(
+        tmp_path / "ledger.jsonl", clock=lambda: at["now"], monthly_caps={"memory_search": 1},
+        refuse_months=frozenset({"2027-01"}),
+    )  # fmt: skip
+    ledger.reserve("memory_search")  # December's cap is now used up
+    ledger.mark_exhausted("memory_search")  # and Meko said so
+    at["now"] = CUTOFF + timedelta(seconds=5)
+    for step in (ledger.check, ledger.reserve):
+        with pytest.raises(BudgetExceeded) as refused:
+            step("memory_search")
+        assert refused.value.scope == "named-month"
+
+
+def test_an_exhausted_cap_at_the_cutoff_ends_as_stopped(tmp_path):
+    clock = Clock(datetime(2026, 12, 31, 23, 49, 50, tzinfo=UTC))
+    gw, log = gateway(tmp_path, clock, monthly_caps={"memory_search": 1}), new_log(tmp_path)
+    item = measure_write(gw, log, clock, key="w-x", text="text")  # polls at 23:49:55, then 23:50:05
+    assert item.status == "stopped"  # not PollRefused, though December's cap is used up too
+    assert "named-month" in (gw.degraded or "")
+
+
+@pytest.mark.parametrize("tool", ["datapack_describe", "memory_get_all"])
+def test_the_ledger_refuses_an_unmetered_tool_in_a_refused_month_without_recording_it(tmp_path, tool):
+    at = {"now": CUTOFF - timedelta(milliseconds=1)}
+    ledger = QuotaLedger(
+        tmp_path / "ledger.jsonl", clock=lambda: at["now"], unmetered=frozenset({tool}),
+        refuse_months=frozenset({"2027-01"}),
+    )  # fmt: skip
+    assert ledger.reserve(tool) is None
+    ledger.check(tool)
+    at["now"] = CUTOFF + timedelta(milliseconds=1)
+    for step in (ledger.check, ledger.reserve):
+        with pytest.raises(BudgetExceeded) as refused:
+            step(tool)
+        assert (refused.value.scope, refused.value.bucket) == ("named-month", "memory_search")
+    assert ledger_records(tmp_path) == []  # no quota charged
+
+
+def _jump_at_the_ledger(monkeypatch, clock: Clock, tool: str, nth: int) -> None:
+    """The ``nth`` ledger reservation of ``tool`` (metered or not) passes at 23:49:59.999, and the
+    call reaches the transport at 23:50:00.001: only the check at the send can stop it."""
+    original, seen = QuotaLedger.reserve, {"n": 0}
+
+    def reserve(self, name):
+        if name == tool:
+            seen["n"] += 1
+            if seen["n"] == nth:
+                clock.at = CUTOFF - timedelta(milliseconds=1)
+                reservation = original(self, name)
+                clock.at = CUTOFF + timedelta(milliseconds=1)
+                return reservation
+        return original(self, name)
+
+    monkeypatch.setattr(QuotaLedger, "reserve", reserve)
+
+
+def _fail_first(monkeypatch, handler: str, failure: BaseException) -> None:
+    original, seen = getattr(FakeMeko, handler), {"n": 0}
+
+    def once(self, args):
+        seen["n"] += 1
+        if seen["n"] == 1:
+            raise failure
+        return original(self, args)
+
+    monkeypatch.setattr(FakeMeko, handler, once)
+
+
+# Every way the measurement can send an attempt. Each one passes the ledger at 23:49:59.999 and
+# reaches the transport at 23:50:00.001; each must end as stopped, with nothing sent at or after
+# 23:50, and an unmetered one with nothing charged.
+SEND_PATHS = [
+    "write_search_metered",
+    "write_context_search_metered",
+    "turn_describe_unmetered",
+    "turn_describe_metered",
+    "listing_unmetered",
+    "listing_page_2_unmetered",
+    "listing_metered",
+    "rate_limit_retry",
+    "connect_retry",
+    "transport_retry",
+    "conversation_create",
+]
+
+
+@pytest.mark.parametrize("path", SEND_PATHS)
+def test_every_send_path_is_refused_at_the_send_in_the_named_month(tmp_path, monkeypatch, path):
+    clock = Clock(datetime(2026, 12, 31, 23, 40, tzinfo=UTC))
+    unmetered = frozenset({"datapack_describe", "memory_get_all"}) if "unmetered" in path else frozenset()
+    fake = FakeMeko()
+    gw, log = gateway(tmp_path, clock, fake, unmetered=unmetered), new_log(tmp_path)
+    if path != "conversation_create":
+        run(gw.write_signal("w-0", "an earlier signal"))  # opens the conversations
+        run(gw.recall_pattern_candidates("warm up", limit=1))
+    if path == "listing_page_2_unmetered":
+        for i in range(1, 150):
+            run(gw.write_signal(f"w-{i}", f"signal number {i}"))
+    calls_before = len(fake.calls)
+    pack, tool, nth = "signals", "memory_search", 1
+    if path == "write_context_search_metered":
+        pack, tool = "patterns", "context_search"
+    elif path.startswith("turn_describe"):
+        tool = "datapack_describe"
+    elif path.startswith("listing"):
+        tool, nth = "memory_get_all", 2 if "page_2" in path else 1
+    elif path == "rate_limit_retry":
+        _fail_first(
+            monkeypatch, "_memory_search", RateLimited("memory_search", "Meko error", "PAT_RATE_LIMITED")
+        )
+        nth = 2
+    elif path == "connect_retry":
+        _fail_first(monkeypatch, "_memory_search", ConnectFailed("connect", "transport error (closed)"))
+        nth = 2
+    elif path == "transport_retry":
+        _fail_first(monkeypatch, "_memory_search", TransportFailed("memory_search", "transport error"))
+        nth = 2
+    elif path == "conversation_create":
+        tool = "conversation_create"
+    _jump_at_the_ledger(monkeypatch, clock, tool, nth)
+    if path.startswith("listing"):
+        assert run(ts.take_listing(gw, log, "run-1", "t-1", clock)) is None  # stopped
+    elif path.startswith("turn"):
+        assert measure_turn(gw, log, clock).measurement.status == "stopped"
+    else:
+        item = run(ts.measure_write(gw, log, "run-1", pack, "w-x", "text", clock(), top_k=10, clock=clock,
+                                    sleep=clock.sleep))  # fmt: skip
+        assert item.status == "stopped"
+    lines_ = polls(log)
+    assert lines_[-1]["sent_at"] is None  # the refused attempt was never sent
+    assert lines_[-1]["outcome"] == "aborted"
+    assert all(p["sent_at"] is None or p["sent_at"] < "2026-12-31T23:50" for p in lines_)
+    # The transport handled no call at or after the cutoff: every call it made is one logged as sent.
+    sent = [p for p in lines_ if p["sent_at"] is not None]
+    assert len(fake.calls) - calls_before == len(sent)
+    if "unmetered" in path:
+        assert not [r for r in ledger_records(tmp_path) if r.get("tool") in unmetered]  # nothing charged
+    # Every later poll through that gateway stops too.
+    assert measure_write(gw, log, clock, key="w-y", text="text").status == "stopped"
+
+
+class _SlowThrottle:
+    """A throttle whose wait carries the attempt from 23:49:59.999 to 23:50:00.001."""
+
+    def __init__(self, clock: Clock) -> None:
+        self.clock = clock
+
+    async def acquire(self) -> None:
+        if self.clock.at == CUTOFF - timedelta(milliseconds=1):
+            self.clock.at = CUTOFF + timedelta(milliseconds=1)
+
+
+@pytest.mark.parametrize("metered", [True, False])
+@pytest.mark.parametrize("start", ["throttle_wait", "after_the_cutoff"])
+def test_a_turn_poll_at_the_cutoff_ends_as_stopped(tmp_path, metered, start):
+    clock = Clock(datetime(2026, 12, 31, 23, 40, tzinfo=UTC))
+    unmetered = frozenset() if metered else frozenset({"datapack_describe", "memory_get_all"})
+    gw, log = gateway(tmp_path, clock, unmetered=unmetered), new_log(tmp_path)
+    run(gw.write_signal("w-0", "an earlier signal"))
+    gw.throttle = _SlowThrottle(clock)
+    # The first describe passes the ledger's check at 23:49:59.999 and leaves the throttle at
+    # 23:50:00.001, or the turn ended after the cutoff.
+    ended = CUTOFF - timedelta(seconds=5, milliseconds=1)
+    clock.at = ended if start == "throttle_wait" else CUTOFF + timedelta(seconds=1)
+    result = run(ts.measure_turn(gw, log, "run-1", "t-1", frozenset(), clock(), top_k=10, clock=clock,
+                                 sleep=clock.sleep))  # fmt: skip
+    assert result.measurement.status == "stopped"
+    assert all(p["sent_at"] is None for p in polls(log))
+    if not metered:
+        assert not [r for r in ledger_records(tmp_path) if r.get("tool") in unmetered]

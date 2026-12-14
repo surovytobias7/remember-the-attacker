@@ -34,9 +34,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-from rta.memory.errors import MekoError
+from rta.memory.errors import MekoError, ReservationExpired
 from rta.memory.gateway import MemoryGateway
-from rta.memory.ledger import MONTH_END_MARGIN, POLL_BUCKETS, file_lock, heal_torn_tail
+from rta.memory.ledger import MONTH_END_MARGIN, POLL_BUCKETS, Reservation, file_lock, heal_torn_tail
 
 SEARCHABLE_LOG = "meko-searchable.jsonl"  # next to the ledger
 # Planned poll times after a write (or the end of a turn), and the waits between them: each wait
@@ -424,6 +424,69 @@ class _CutoffThrottle:
             raise PollCutoff("no time-to-searchable poll is sent in the named month")
 
 
+class _CutoffCheck:
+    """The last check before a measurement call leaves, passed to the transport as the call's
+    reservation: the transport calls :meth:`confirm` immediately before it sends (live Meko's with
+    no await in between, FakeMeko first thing), for metered and unmetered calls alike. It confirms
+    the ledger's reservation, if there is one, and then refuses the call if the clock, read last,
+    falls in the named month. Not sent, so not in doubt."""
+
+    def __init__(self, tool: str, inner: Reservation | None, clock: Clock, named_month: str) -> None:
+        self.tool, self.inner, self.clock, self.named_month = tool, inner, clock, named_month
+
+    def confirm(self) -> None:
+        expired: ReservationExpired | None = None
+        if self.inner is not None:
+            try:
+                self.inner.confirm()
+            except ReservationExpired as exc:
+                expired = exc
+        # Read after the reservation's own check, so it is the last reading before the send; and a
+        # reservation that expired because the named month came is reported as the cutoff.
+        if not polls_allowed(self.clock(), self.named_month):
+            raise PollCutoff("no time-to-searchable poll is sent in the named month")
+        if expired is not None:
+            raise expired
+
+
+class _CutoffConnection:
+    """A connection whose every call carries a :class:`_CutoffCheck`."""
+
+    def __init__(self, inner: Any, clock: Clock, named_month: str) -> None:
+        self.inner, self.clock, self.named_month = inner, clock, named_month
+
+    async def call(
+        self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
+    ) -> Any:
+        check = _CutoffCheck(tool, reservation, self.clock, self.named_month)
+        return await self.inner.call(tool, args, reservation=check)
+
+
+class _CutoffTransport:
+    """The measurement gateway's transport, wrapped so that every call it sends, through a session
+    (``connect``) or not, carries a :class:`_CutoffCheck`. Anything else is the inner transport's
+    (its quota flag, cassette, uploads)."""
+
+    def __init__(self, inner: Any, clock: Clock, named_month: str) -> None:
+        self.inner, self.clock, self.named_month = inner, clock, named_month
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+    async def connect(self) -> _CutoffConnection:
+        connect = getattr(self.inner, "connect", None)
+        connection = self.inner if connect is None else await connect()
+        return _CutoffConnection(connection, self.clock, self.named_month)
+
+    async def call(
+        self, tool: str, args: Mapping[str, Any], *, reservation: Reservation | None = None
+    ) -> Any:
+        return await (await self.connect()).call(tool, args, reservation=reservation)
+
+    async def aclose(self) -> None:
+        await self.inner.aclose()
+
+
 def guard_polls(gateway: MemoryGateway, clock: Clock, named_month: str = NAMED_MONTH) -> None:
     """Install the cutoff guard on the gateway the measurement polls through (once). It needs a
     gateway whose transport meters its calls, as live Meko's does (and the dry run's FakeMeko):
@@ -434,6 +497,10 @@ def guard_polls(gateway: MemoryGateway, clock: Clock, named_month: str = NAMED_M
     if not gateway.transport.spends_quota or gateway.ledger is None:
         raise ValueError("the measurement polls through a gateway that meters its calls")
     gateway.throttle = _CutoffThrottle(gateway.throttle, clock, named_month)
+    # The last check, at the send: every call the gateway sends carries a _CutoffCheck, which the
+    # transport confirms immediately before the call leaves, metered or not (an unmetered tool has
+    # no reservation for the transport to confirm otherwise).
+    gateway.transport = _CutoffTransport(gateway.transport, clock, named_month)
     # The hard stop: the ledger refuses to reserve an attempt that would count in the named month,
     # with the same clock reading that decides its months (scope "named-month"), however long the
     # step between the throttle and the reservation took. A copy of the gateway's ledger, so no
@@ -461,7 +528,9 @@ class _Poller:
         try:
             result = await call()
         except PollCutoff:
-            self._log(attempts[start:], tool)
+            # The attempt the guard refused (at the throttle or at the send) was never sent, though
+            # the gateway may have stamped its send time just before handing it to the transport.
+            self._log(attempts[start:], tool, cut_off=True)
             raise
         except MekoError:
             self._log(attempts[start:], tool)
@@ -478,10 +547,11 @@ class _Poller:
         answered = [a for a in made if a.outcome == "answered" and a.sent_at]
         return result, (datetime.fromisoformat(answered[-1].sent_at) if answered else None)
 
-    def _log(self, new: Sequence[Any], tool: str) -> list[Any]:
+    def _log(self, new: Sequence[Any], tool: str, *, cut_off: bool = False) -> list[Any]:
         made = [a for a in new if a.agent_id == self.gateway.agent_id and a.run_id == self.gateway.run_id]
-        for a in made:
-            sent = datetime.fromisoformat(a.sent_at) if a.sent_at else None
+        for i, a in enumerate(made):
+            unsent = cut_off and i == len(made) - 1 and a.outcome == "aborted"
+            sent = datetime.fromisoformat(a.sent_at) if a.sent_at and not unsent else None
             self.log.poll(self.run, self.kind, self.key, a.tool, a.attempt, sent, a.outcome, a.metered)
         return made
 

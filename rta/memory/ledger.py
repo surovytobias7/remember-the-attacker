@@ -238,6 +238,8 @@ class QuotaLedger:
     ``named-month``): checked with the same clock reading that decides the months an attempt counts
     in, so an attempt within the month-end margin before such a month is refused too (the
     time-to-searchable polls, none of which may count in the month named for the reported runs).
+    A refused month comes before every cap, and refuses an unmetered tool too, without recording
+    it.
     """
 
     path: Path
@@ -350,6 +352,7 @@ class QuotaLedger:
         only refuses early: the reservation checks again, in the same step as it records."""
         bucket = self.bucket_for(tool)
         if bucket is None:
+            self._refuse_unmetered(tool, self.clock())
             return
         self._locked(bucket, lambda: self._refuse(bucket, _months_of(self.clock())))
 
@@ -358,6 +361,7 @@ class QuotaLedger:
         that is not metered), or raise :class:`BudgetExceeded` without recording it."""
         bucket = self.bucket_for(tool)
         if bucket is None:
+            self._refuse_unmetered(tool, self.clock())
             return None
         return self._locked(bucket, lambda: self._reserve(tool, bucket))
 
@@ -416,10 +420,12 @@ class QuotaLedger:
 
     def _refuse(self, bucket: str, months: list[str]) -> None:
         """Raise :class:`BudgetExceeded` if another attempt in ``months`` is over a cap. Called
-        under the lock, after catching up."""
+        under the lock, after catching up. A refused month comes before every cap, so an attempt
+        that would count in it is always refused as such (scope ``named-month``), even when a cap
+        of the other month it would count in is used up too."""
+        if any(month in self.refuse_months for month in months):
+            raise BudgetExceeded(bucket, "named-month", 0)
         for month in months:
-            if month in self.refuse_months:
-                raise BudgetExceeded(bucket, "named-month", 0)
             if (month, bucket) in self._exhausted:
                 raise BudgetExceeded(bucket, "meko", self._month[(month, bucket)])
             cap = self.monthly_caps.get(bucket)
@@ -431,6 +437,13 @@ class QuotaLedger:
         run_cap = self.run_caps.get(bucket)
         if run_cap is not None and self.run_id and self._run[(self.run_id, bucket)] >= run_cap:
             raise BudgetExceeded(bucket, "run", run_cap)
+
+    def _refuse_unmetered(self, tool: str, now: datetime) -> None:
+        """Refuse a tool that is not metered if ``now`` may count in a refused month (scope
+        ``named-month``, under the bucket it would meter as). Nothing is read or recorded: an
+        unmetered call charges no quota, but a refused month refuses it all the same."""
+        if any(month in self.refuse_months for month in _months_of(now)):
+            raise BudgetExceeded(TOOL_BUCKETS.get(tool, tool), "named-month", 0)
 
     def _held(self, month: str, bucket: str, pool: str | None = None) -> int:
         """The unspent part of every reservation in ``month`` and ``bucket`` but ``pool``'s
