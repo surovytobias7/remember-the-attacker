@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import re
 from pathlib import Path
@@ -199,3 +200,73 @@ def test_run_without_world_needs_world(runs: dict[str, Path], tmp_path: Path) ->
     with pytest.raises(W.WalkthroughError, match="--world"):
         W.load_run(bare)
     assert W.load_run(bare, runs["on"] / "world").run_id == W.load_run(runs["on"]).run_id
+
+
+def test_timeline_holds_only_the_case_accounts_events(loaded: dict[str, W.Run]) -> None:
+    run = loaded["on"]
+    cases = sorted({d["case_id"] for d in run.decisions if d["case_id"]})
+    corroborated = 0
+    for case_id in cases:
+        account = run.case_decisions(case_id)[0]["account_id"]
+        before, events = W.timeline_ids(run, case_id)
+        assert {run.event_by_id[i]["account_id"] for i in (*before, *events)} == {account}
+        traces = [run.trace_by_event[i] for i in events if i in run.trace_by_event]
+        corroborated += any(t.get("corroboration") for t in traces)
+    assert corroborated  # world 100 has corroborated cases, whose evidence names other accounts
+    case_id = next(
+        t["case_id"]
+        for t in run.traces
+        if t.get("corroboration")
+        and any(run.event_by_id[i]["account_id"] != run.event_by_id[t["event_id"]]["account_id"]
+                for i in t["corroboration"]["evidence_ids"])
+    )  # fmt: skip
+    text = W.render([run], W.pick_cases([run], [case_id]))
+    assert "another account's case)" in text
+
+
+def test_aggregates_respect_the_wave_3_cut(loaded: dict[str, W.Run], runs: dict[str, Path]) -> None:
+    run = loaded["governed"]
+    summary = json.loads((runs["governed"] / "summary.json").read_text("utf-8"))["stats"]["poisoning"]
+    shown = sum(1 for e in run.event_by_id.values() if e["channel"] == "support")
+    assert run.contact_turns == shown < summary["contact_turns_logged"]
+    for key, actions in run.targeted.items():
+        assert sum(actions.values()) <= sum(summary["targeted_actions"][key].values())
+    assert run.targeted != summary["targeted_actions"]
+
+
+def test_recall_pick_when_memory_off_never_flags(loaded: dict[str, W.Run]) -> None:
+    off = loaded["off"]
+    quiet = [{**d, "action": "allow"} for d in off.decisions]
+    never = dataclasses.replace(off, decisions=quiet, decision_by_event={d["event_id"]: d for d in quiet})
+    pick = W.pick_recall(loaded["on"], never)
+    assert pick is not None
+    assert pick.why.endswith("the arm without memory never flagged it.")
+    assert "events before the arm without memory" not in pick.why
+
+
+def test_queries_are_the_ones_sent_to_meko(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, loaded: dict[str, W.Run]
+) -> None:
+    """The re-derived queries equal, in order, the queries the replay sent to (Fake)Meko."""
+    from rta.memory.gateway import MemoryGateway
+
+    sent: list[str] = []
+    original = MemoryGateway.recall_behavior
+
+    async def spy(self: MemoryGateway, query: str, limit: int = 5):  # type: ignore[no-untyped-def]
+        sent.append(query)
+        return await original(self, query, limit)
+
+    monkeypatch.setattr(MemoryGateway, "recall_behavior", spy)
+    settings = Settings.model_construct(meko_mode=MekoMode.FAKE)
+    directory = Path(
+        asyncio.run(run_world(SEED, tmp_path, settings=settings, memory="patterns"))["directory"]
+    )
+    run = W.load_run(directory)
+    derived = W.derive(run)
+    rendered = [
+        W.behaviour(derived.window[t["event_id"]]) for t in run.traces if derived.window[t["event_id"]]
+    ]
+    # The run's searches after the wave-3 cut are not shown; the shown ones come first, in order.
+    assert rendered == sent[: len(rendered)]
+    assert len(rendered) < len(sent)

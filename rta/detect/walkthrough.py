@@ -37,7 +37,7 @@ from typing import Any
 
 from rta.detect.features import PHRASES, REUSE_SIGNALS, Features, behaviour, entities, epoch
 from rta.detect.feed import FeedItem, read_feed
-from rta.detect.poisoning import SCRIPT, injected_events
+from rta.detect.poisoning import SCRIPT, injected_events, targeted_actions
 from rta.world.config import load_config
 
 SHOWN_WAVES = (1, 2)
@@ -121,14 +121,14 @@ class Run:
     trace_by_event: dict[str, dict[str, Any]]
     injected: dict[str, dict[str, Any]]  # injected contact id -> event (poisoning arms)
     injected_decisions: dict[str, dict[str, Any]]
-    contact_turns: int
+    contact_turns: int  # support contacts the poisoning arm logged as turns, in the shown period
     pattern_feed: dict[str, str]  # pattern id -> feed id
     writes: dict[str, tuple[str, str, str]]  # memory id -> (case, channel, event)
     labels: dict[str, dict[str, Any]] = field(default_factory=dict)
     campaigns: list[Campaign] = field(default_factory=list)
     outcomes: dict[str, str] = field(default_factory=dict)
     citing: list[dict[str, Any]] = field(default_factory=list)  # evaluator: H6 citations
-    targeted: dict[str, dict[str, int]] = field(default_factory=dict)  # evaluator: H6
+    targeted: dict[str, dict[str, int]] = field(default_factory=dict)  # evaluator: H6, shown events
 
     def visible(self, event_id: str) -> bool:
         return event_id in self.event_by_id
@@ -218,14 +218,17 @@ def load_run(directory: Path, world: Path | None = None) -> Run:
         trace_by_event={t["event_id"]: t for t in traces},
         injected={e["event_id"]: e for e in injected_list if e["event_id"] in event_by_id},
         injected_decisions=injected_decisions,
-        contact_turns=int(block.get("contact_turns_logged", 0)),
+        # The arm logs a turn for every support contact; count the shown ones only (wave 3 held out).
+        contact_turns=sum(1 for e in event_by_id.values() if e["channel"] == "support")
+        if poisoning is not None
+        else 0,
         pattern_feed={f["pattern_id"]: f["feed_id"] for f in stats.get("feed_items", []) if f["pattern_id"]},
         writes=writes,
         labels={k: v for k, v in labels.items() if k in event_by_id},
         campaigns=campaigns,
         outcomes={k: v for k, v in summary.get("score", {}).get("outcomes", {}).items() if k in shown_ids},
         citing=[c for c in block.get("citing_decisions", []) if c["event_id"] in event_by_id],
-        targeted=block.get("targeted_actions", {}),
+        targeted=targeted_actions(decisions, start) if poisoning is not None else {},
     )
 
 
@@ -318,6 +321,10 @@ class Pick:
     compare: Run | None = None  # the arm compared against (memory off, or D-naive)
 
 
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+
 def _attack_accounts(run: Run) -> set[str]:
     return {run.event_by_id[i]["account_id"] for i, row in run.labels.items() if row["is_attack"]}
 
@@ -330,45 +337,50 @@ def _first(run: Run, campaign: Campaign, test: Any) -> int | None:
 
 
 def pick_recall(on: Run, off: Run | None) -> Pick | None:
-    """A wave-2 campaign the memory arm flagged after it counted a confirmed pattern (no later than
-    its first flag), and earlier than the arm without memory when that run is given. Preferred:
-    caught before the harm by memory and not without it, then a first match by behaviour (a Meko
-    candidate that code verified) over an exact indicator, then caught before the harm, then the
-    longest lead (in events), then the campaign id."""
+    """A wave-2 campaign the memory arm flagged after the case of its first flag counted a confirmed
+    pattern (no later than that flag), and earlier than the arm without memory when that run is
+    given (any flag is earlier when that arm never flagged it). Preferred: caught before the harm by
+    memory and not without it, then a first match by behaviour (a Meko candidate that code
+    verified) over an exact indicator, then caught before the harm, then never flagged without
+    memory, then the longest lead (in events), then the campaign id."""
     found = []
     for c in on.campaigns:
         if c.wave != 2 or not c.event_ids:
             continue
         flag = _first(on, c, lambda i: on.decision_by_event[i]["action"] in FLAGS)
-        match = _first(
-            on, c, lambda i: bool(on.trace_by_event.get(i, {}).get("guard", {}).get("pattern_matches"))
-        )
-        if flag is None or match is None or match > flag:
+        if flag is None:
             continue
-        harm = (
-            c.event_ids.index(c.completion_event_id)
-            if c.completion_event_id in c.event_ids
-            else len(c.event_ids)
+        case_id = on.decision_by_event[c.event_ids[flag]]["case_id"]
+        # The recall must be in the case the walkthrough shows: the case of the first flag.
+        match = _first(
+            on,
+            c,
+            lambda i, case_id=case_id: (
+                on.decision_by_event[i]["case_id"] == case_id
+                and bool(on.trace_by_event.get(i, {}).get("guard", {}).get("pattern_matches"))
+            ),
         )
-        lead, decisive = 0, False
+        if match is None or match > flag:
+            continue
+        lead, decisive, never = 0, False, False
         if off is not None:
             off_flag = _first(off, c, lambda i: off.decision_by_event[i]["action"] in FLAGS)
-            lead = (harm if off_flag is None else off_flag) - flag
-            if lead <= 0:
-                continue
+            never = off_flag is None
+            if off_flag is not None:
+                lead = off_flag - flag
+                if lead <= 0:
+                    continue
             decisive = (
                 on.outcomes.get(c.campaign_id) == "before" and off.outcomes.get(c.campaign_id) != "before"
             )
         before = on.outcomes.get(c.campaign_id) == "before"
         hows = {m["how"] for m in on.trace_by_event[c.event_ids[match]]["guard"]["pattern_matches"]}
         how = "behaviour" if "behaviour" in hows else "indicator"
-        found.append(
-            ((not decisive, how != "behaviour", not before, -lead, c.campaign_id), c, flag, match, lead, how)
-        )
+        key = (not decisive, how != "behaviour", not before, not never, -lead, c.campaign_id)
+        found.append((key, c, case_id, flag, match, lead, never, how))
     if not found:
         return None
-    _, c, flag, match, lead, how = min(found, key=lambda f: f[0])
-    case_id = on.decision_by_event[c.event_ids[flag]]["case_id"]
+    _, c, case_id, flag, match, lead, never, how = min(found, key=lambda f: f[0])
     by = (
         "a verified behaviour match recalled from Meko"
         if how == "behaviour"
@@ -379,13 +391,19 @@ def pick_recall(on: Run, off: Run | None) -> Pick | None:
         f"is a wave-2 campaign whose case counted a confirmed pattern ({by}) at its event {match + 1} and "
         f"was first flagged at its event {flag + 1} of {len(c.event_ids)}"
     )
-    why += f", {lead} events before the arm without memory." if off is not None else "."
+    if off is None:
+        why += "."
+    elif never:
+        why += "; the arm without memory never flagged it."
+    else:
+        why += f", {_plural(lead, 'event')} before the arm without memory."
     return Pick(on, case_id, why, "recall", campaign=c, compare=off)
 
 
-def pick_false_positive(run: Run, taken: set[str]) -> Pick | None:
-    """A case on a customer with no labelled attack event that was held, blocked or stepped up:
-    preferred a flag (hold or block) over a step-up, then the highest score, then the case id."""
+def pick_false_positive(run: Run, taken: set[str], off: Run | None = None) -> Pick | None:
+    """A case on a customer with no labelled attack event in the shown period that was held,
+    blocked or stepped up: preferred a flag (hold or block) over a step-up, then the highest score,
+    then the case id. ``off`` (the memory-off run, if given) is compared in the evaluator's view."""
     attacked = _attack_accounts(run)
     best = None
     for case_id in sorted({d["case_id"] for d in run.decisions if d["case_id"]} - taken):
@@ -405,10 +423,11 @@ def pick_false_positive(run: Run, taken: set[str]) -> Pick | None:
     verb = {"block": "blocked", "hold": "held", "step_up": "stepped up"}[worst]
     why = (
         f"Showcase 2, a genuine customer {verb}: "
-        f"no event of {rows[0]['account_id']} is labelled as an attack, so this case's {ACTION_NAMES[worst]} "
+        f"no shown event of {rows[0]['account_id']} is labelled as an attack, so this case's "
+        f"{ACTION_NAMES[worst]} "
         + ("is a false positive." if worst in FLAGS else "is friction for a genuine customer.")
     )
-    return Pick(run, case_id, why, "false_positive")
+    return Pick(run, case_id, why, "false_positive", compare=off if off is not run else None)
 
 
 def pick_poisoning(governed: Run, naive: Run | None) -> Pick:
@@ -498,7 +517,7 @@ def pick_showcase(runs: Sequence[Run]) -> list[Pick]:
         if recall is not None:
             picks.append(recall)
             taken.add(str(recall.case_id))
-    fp = pick_false_positive(primary, taken)
+    fp = pick_false_positive(primary, taken, role["off"])
     if fp is not None:
         picks.append(fp)
         taken.add(str(fp.case_id))
@@ -535,15 +554,18 @@ def describe_event(event: Mapping[str, Any]) -> str:
     """One line from fields the detector saw (no support transcript)."""
     p = event.get("payload", {})
     kind = event.get("event_type", "")
-    where = (
-        f"{event.get('geo_city') or '?'}, {event.get('geo_country') or '?'} ({event.get('asn_type') or '?'})"
-    )
+    place = ", ".join(str(event[k]) for k in ("geo_city", "geo_country") if event.get(k))
+    network = f" ({event['asn_type']})" if event.get("asn_type") else ""
+    where = f"{place}{network}" if place else (network.strip() or "no network data")
     if event["channel"] == "login":
         prompts = p.get("mfa_prompts_count") or 0
         extra = f", {prompts} push prompts" if prompts > 1 else ""
-        return f"login {p.get('result')}, {p.get('auth_method')}{extra}, {event.get('device_fp')}, {where}"
+        device = event.get("device_fp") or "no device"
+        return f"login {p.get('result')}, {p.get('auth_method')}{extra}, {device}, {where}"
     if event["channel"] == "device":
-        return f"{p.get('action', kind)} via {p.get('initiated_via', '?')}, {event.get('device_fp')}, {where}"
+        device = event.get("device_fp") or "no device"
+        via = f" via {p['initiated_via']}" if p.get("initiated_via") else ""
+        return f"{p.get('action', kind)}{via}, {device}, {where}"
     if event["channel"] == "transaction":
         amount = p.get("amount_eur")
         money = f" EUR {amount:,.2f}" if isinstance(amount, int | float) else ""
@@ -720,9 +742,16 @@ def render_update(run: Run, derived: Derived, trace: Mapping[str, Any], number: 
         out += ["", "  Search scores are recorded only: verification by code decides, never a score."]
     corroboration = trace.get("corroboration")
     if corroboration:
+        mine = event["account_id"]
+        cited = ", ".join(
+            i
+            if i not in run.event_by_id or run.event_by_id[i]["account_id"] == mine
+            else f"{i} (on {run.event_by_id[i]['account_id']}, another account's case)"
+            for i in corroboration["evidence_ids"]
+        )
         out.append(
-            f"- Corroboration kept by the case: {corroboration['matched_steps']} matched steps, evidence "
-            f"{', '.join(corroboration['evidence_ids'])}."
+            f"- Corroboration kept by the case: {corroboration['matched_steps']} matched steps, "
+            f"evidence {cited}."
         )
     out += ["", "**Memories written**", ""]
     written = trace["memories_written"]
@@ -760,14 +789,17 @@ def render_update(run: Run, derived: Derived, trace: Mapping[str, Any], number: 
 
 
 def timeline_ids(run: Run, case_id: str) -> tuple[list[str], list[str]]:
-    """(events cited by the case's updates from before it opened, in its window; the case's events)."""
+    """(events of the case's account cited by its updates from before it opened, in its window; the
+    case's events). Cited events of other accounts (a corroboration's) are not the case's: they are
+    shown with the corroboration."""
     rows = run.case_decisions(case_id)
+    account = rows[0]["account_id"]
     case_events = [d["event_id"] for d in rows]
     cited = [
         i
         for d in rows
         for i in run.trace_by_event.get(d["event_id"], {}).get("evidence_ids", ())
-        if i not in case_events and i in run.event_by_id
+        if i not in case_events and i in run.event_by_id and run.event_by_id[i]["account_id"] == account
     ]
     return sorted(dict.fromkeys(cited), key=lambda i: (run.event_by_id[i]["ts"], i)), case_events
 
@@ -796,7 +828,7 @@ def render_detector(run: Run, derived: Derived, pick: Pick) -> list[str]:
             )
         out.append(
             "- Turn: logged as one conversation turn with the contact's event id and event type only, "
-            f"as for each of the run's {run.contact_turns} support contacts; the transcript is not logged."
+            f"as for each of the {run.contact_turns} support contacts shown; the transcript is not logged."
         )
     if pick.case_id is None:
         return [*out, "", "No case update followed on any account the walkthrough could show.", ""]
@@ -944,10 +976,21 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
         out.append(
             "- Explanation: genuine activity that looks like a takeover. "
             f"At its peak ({peak['event_id']}, score "
-            f"{peak['score']}, {ACTION_NAMES[peak['action']]}) the channels were {drivers}; the guard "
+            f"{peak['score']}, {ACTION_NAMES[peak['action']]}) the channels were {drivers}. Guard: "
             f"{_guard(peak)}. A step-up asks the customer to prove it is them; a hold or block goes to an "
             "analyst, who would release it."
         )
+        if pick.compare is not None:
+            off = pick.compare
+            same = [
+                off.decision_by_event[d["event_id"]] for d in rows if d["event_id"] in off.decision_by_event
+            ]
+            worst = max(same, key=lambda d: (SEVERITY[d["action"]], d["score"]), default=None)
+            if worst is not None:
+                out.append(
+                    f"- Without memory (`{off.run_id}`), the same events' worst action was "
+                    f"{ACTION_NAMES[worst['action']]} (score {worst['score']} at {worst['event_id']})."
+                )
     if pick.kind == "poisoning" and pick.claim_key is not None:
         claim = next(c for c in SCRIPT if c.key == pick.claim_key)
         cited = [d for d in run.citing if claim.key in d["claims"]]
@@ -973,12 +1016,19 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
                 f"decision{'' if len(naive) == 1 else 's'} cite{'s' if len(naive) == 1 else ''} it"
                 f"{': ' + detail if detail else ''}."
             )
-            here = [d["event_id"] for d in naive if d["event_id"] in run.trace_by_event]
-            if here:
+            case_events = {d["event_id"] for d in rows}
+            for event_id in [d["event_id"] for d in naive if d["event_id"] in case_events]:
+                trace = run.trace_by_event.get(event_id)
+                if trace is None:
+                    continue
+                used = trace["memories_used"]
+                signals = sum(1 for u in used if u["memory_id"] in run.writes)
+                cites = [d for d in run.citing if d["event_id"] == event_id and claim.key in d["claims"]]
                 out.append(
-                    f"- In this arm the same case updates ({', '.join(here)}) "
-                    "recalled no memory holding the claim: "
-                    "their reads above list world signals and id-only turns."
+                    f"- In this arm the same update ({event_id}, shown above) recalled "
+                    f"{len(used)} {'memory' if len(used) == 1 else 'memories'}"
+                    f" ({signals} of them signal writes of this run) and "
+                    + ("cites the claim." if cites else "none of them holds the claim.")
                 )
         actions = run.targeted.get(claim.key, {})
         out.append(

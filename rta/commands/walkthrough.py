@@ -54,5 +54,11 @@ def _walkthrough(args: argparse.Namespace) -> int:
     except (WalkthroughError, OSError, ValueError, KeyError) as exc:
         print(f"rta walkthrough: {exc}")
         return 2
+    if len(picks) < 3:
+        # Challenge 3 asks for at least three walkthroughs.
+        print(
+            f"rta walkthrough: warning: only {len(picks)} walkthrough(s); Challenge 3 asks for at least "
+            "three (give a memory-on run, a memory-off run and an arm D run, or add --case)"
+        )
     print(f"{len(picks)} walkthroughs written to {out}")
     return 0

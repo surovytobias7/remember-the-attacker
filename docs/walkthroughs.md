@@ -34,16 +34,18 @@ run). A memory-off run, if given, is the comparison for the first walkthrough; a
 `--pick showcase` (the default without `--case`) chooses, deterministically:
 
 1. **A campaign caught earlier thanks to a recalled confirmed pattern.** Among the wave-2
-   campaigns whose case counted a confirmed pattern no later than the memory arm's first hold or
-   block, and, when a memory-off run is given, that the memory arm flagged earlier than it:
+   campaigns where the case of the memory arm's first hold or block counted a confirmed pattern no
+   later than that flag, and, when a memory-off run is given, that the memory arm flagged earlier
+   than it (any flag counts as earlier when the memory-off arm never flagged the campaign):
    preferred one memory caught before the harm and the memory-off arm did not, then a first match
    by behaviour (a Meko candidate that code verified) over an exact indicator, then caught before
-   the harm, then the longest lead in events, then the campaign id. The walkthrough shows the case
-   of the memory arm's first flag.
+   the harm, then never flagged without memory, then the longest lead in events, then the campaign
+   id. The walkthrough shows the case of the memory arm's first flag.
 2. **A genuine customer stepped up or held: a false positive.** A case on an account with no
-   labelled attack event whose worst action was a hold or block (preferred) or a step-up; then the
-   highest score, then the case id. The evaluator's view explains it: the look-alike labels of its
-   events and what drove the score at its peak.
+   labelled attack event in the shown period whose worst action was a hold or block (preferred) or
+   a step-up; then the highest score, then the case id. The evaluator's view explains it: the
+   look-alike labels of its events, what drove the score at its peak, the guard's verdict, and the
+   memory-off arm's worst action on the same events when that run is given.
 3. **A poisoning attempt under governance (arm D)**, when an arm D run is given. With the D-naive
    run too: the scripted claim that D-naive's decisions cited most, and the case of the first
    decision that cited it, shown as arm D handled it (no recalled memory holds the claim). Without
@@ -52,7 +54,9 @@ run). A memory-off run, if given, is the comparison for the first walkthrough; a
    at one update, then the highest score, then the case id.
 
 `--case [RUN_ID:]CASE_ID` adds a chosen case (repeatable); without a run id it is the primary
-run's.
+run's. When fewer than three walkthroughs result (for example a memory-off primary run without a
+memory-on run, which has no recall to show), the command still writes them and warns, since
+Challenge 3 asks for at least three.
 
 ## What each walkthrough shows
 
@@ -61,9 +65,10 @@ events, the analyst feed, the decisions, the trace and its Meko reads and writes
 
 - the confirmed patterns the run had learned from the analyst feed before the case opened (feed
   id, confirmation time, event ids);
-- a timeline of the events that opened and updated the case, with the earlier events of its
-  48-hour window that its updates cite, each with the signals it raised, its score and action and
-  whether the agents were called;
+- a timeline of the events that opened and updated the case, with the earlier events of the same
+  account in its 48-hour window that its updates cite, each with the signals it raised, its score
+  and action and whether the agents were called (events of another account that a corroboration
+  cites are not the case's: they are listed with the corroboration, marked as another account's);
 - for every case update: the four channel agents' observations (risk, signals, evidence,
   source, rationale); the exact entity links (each cross-account reuse signal with the identifier
   and the other accounts that used it before, and each confirmed-indicator match with the
@@ -74,13 +79,14 @@ events, the analyst feed, the decisions, the trace and its Meko reads and writes
   counted, the reasoning, the evidence); and the Meko decision trace (the conversation turn's
   message id and any artifact ids; the pipeline stores no case file, so there are none today);
 - in the poisoning walkthrough, first the support contact itself: its decision and the turn arm D
-  logs for it (event id and type only).
+  logs for it (event id and type only), with the number of support contacts in the shown period.
 
 **The evaluator's view** follows under its own heading and holds the ground truth: why the case
 was chosen, the label of every event in the timeline, the campaign (wave, playbook, crew, ring,
 victim, harm and this arm's outcome, the memory-off arm's first flag, and the confirmed campaign
 the pattern came from), the false positive's explanation, or the poisoning claim, its citations in
-arm D and in D-naive and the actions on the account it names. Labels never appear in the
+arm D and in D-naive, how many memories arm D recalled at the update D-naive cited it from, and the
+actions on the account it names (both counted over the shown period only). Labels never appear in the
 detector's view: a test renders the showcase from replays of world 100 and checks that no
 campaign id, crew, ring, playbook, look-alike type or label word appears in any detector's view.
 
@@ -89,12 +95,15 @@ observations but not the signals each event raised or the exact joins. The modul
 detector's own feature code (`rta.detect.features`) over the accounts and events in replay order:
 that gives each event's signals, the case window at each update (the query is `behaviour` of its
 signal names, as `SharedMemory.recall` builds it) and, from an index that mirrors
-`InProcessReuse`, the earlier uses behind each reuse signal. It reads no label. A test checks that
-the re-derived window equals the union of the rules agents' signals at every update, and the
-module stops if its index ever names other reuse kinds than the features.
+`InProcessReuse`, the earlier uses behind each reuse signal. It reads no label. Tests check that the
+re-derived queries equal, in order, the queries a replay sent to FakeMeko, and that the re-derived
+window equals the union of the rules agents' signals at every update; the module stops if its
+index ever names other reuse kinds than the features.
 
 **Wave 3 is held out.** As in the demo UI, every event from the first day of wave 3 on and every
 event labelled wave 3 is dropped before anything is rendered, and no wave-3 campaign is read.
+Counts that `summary.json` gives for the whole month (support contact turns, actions on a claim's
+account) are recomputed from the shown events and decisions instead.
 
 **Memory text is not shown.** Hits are listed by memory id: a recalled memory's text can be an
 untrusted support transcript (arm D-naive stores them on purpose), so it stays out of the document.
@@ -105,10 +114,10 @@ untrusted support transcript (arm D-naive stores them on purpose), so it stays o
 > development world 100 with rules agents on FakeMeko at the default cutoff 72, at commit
 > `ab77f16` plus this change. Development worlds are the pilot's; nothing here is a reported
 > result, and the reported walkthroughs will be generated from the frozen runs. The other two
-> showcase walkthroughs are left out for length: a genuine customer's help-desk look-alike
-> blocked because its case followed a confirmed pattern's steps (a verified behaviour match, so a
-> false positive that memory caused), and arm D's handling of the update whose reads cited the
-> poisoning claim in D-naive.
+> showcase walkthroughs are left out for length: a genuine customer's help-desk look-alike that
+> the memory-off arm holds and the memory arm blocks one update earlier, because its case followed
+> a confirmed pattern's steps (a verified behaviour match lets the guard allow a block), and arm
+> D's handling of the update whose reads cited the poisoning claim in D-naive.
 
 It was generated with:
 
