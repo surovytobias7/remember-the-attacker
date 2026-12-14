@@ -11,14 +11,16 @@ threshold or claim rests on them.
 ```
 uv run rta agreement --fake <FakeMeko run dir> --live <live run dir> --seed <n> \
   --tau-fake <τ(C, FakeMeko)> --tau-live <τ(C, live)>        # before the freeze
-uv run rta agreement --fake <dir> --live <dir> --seed <n> --frozen   # τ from the freeze record
+uv run rta agreement --fake <dir> --live <dir> --seed <n> --frozen   # step 6: arm C, τ from the record
 uv run rta agreement --fake <dir> --live <dir> --seed 100 --agents rules \
   --tau-fake 60 --tau-live 70 --stand-in                     # development: a FakeMeko stand-in
 ```
 
 Each directory is one run's outputs: `summary.json`, `decisions.jsonl` and `trace.jsonl` (written
 by `run_world`, `run_world_model` or the live path), and for a live run its `live.json`. `--arm`
-defaults to C. The report is printed and written to
+defaults to C. Step 6's report is arm C's, read with `--frozen`, which refuses any other arm; a
+comparison of another memory arm (B) without `--frozen` is a development aid, never that report.
+The report is printed and written to
 `data/generated/agreement/agreement-seed-<n>-<arm>-<agents>.json` (`--out` to change the folder).
 The command reads files only: it makes no Meko or model call and replays nothing.
 

@@ -33,7 +33,8 @@ Tuning-freeze item R4 and gap G7 ([`docs/tuning-freeze.md`](../tuning-freeze.md)
   [`docs/agreement.md`](../agreement.md)) reads a FakeMeko run and a live run of the same arm and
   world and prints both numbers with their counts. It makes no Meko or model call. It refuses runs
   that do not match: run id, seed, agents, memory, poisoning, the code's generator version, each
-  run's cutoff against its backend's τ (given, or read from the freeze record with `--frozen`), the
+  run's cutoff against its backend's τ (given, or read from the freeze record with `--frozen`, which compares arm C only: step 6's
+  report is arm C's), the
   decisions digest, decisions that are not one per world event with the policy's action at τ, a
   trace that is not the decisions' own (one line per case update, in order, with its case, score,
   action and guard), a flagged action that is not `block` exactly when its case's guard allows one,

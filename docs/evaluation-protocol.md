@@ -538,7 +538,8 @@ backend of every analysis before any reported world runs:
    action at its own backend's τ for arm C, with the counts of every pair of actions; both runs
    decide every world event once, so no event is unmatched. Both are computed from the runs'
    outputs only, and refused for runs that are not arm C's runs of the same world at those τ
-   ([`docs/agreement.md`](agreement.md)).
+   ([`docs/agreement.md`](agreement.md); the tool's `--frozen` mode, which reports them, compares
+   arm C only, and any other comparison it makes is a development aid, never this report).
 7. One analysis never mixes backends. A live run that uses up its allocation in a bucket is kept
    as it ran: arm C keeps calling the model as before, but each of its agents' gateways switches
    to degraded mode when it is refused by the exhausted bucket, and then makes no more Meko calls

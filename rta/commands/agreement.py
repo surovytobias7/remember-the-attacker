@@ -49,6 +49,8 @@ def _taus(args: argparse.Namespace, arm_name: str) -> tuple[int, int] | str:
         return "--frozen reads both τ from the freeze record: give no --tau-fake or --tau-live"
     if args.stand_in or args.agents is not None:
         return "--frozen compares the arm's own runs on both backends: no --stand-in or --agents"
+    if arm_name != "C":
+        return "--frozen reports step 6's agreement, which is arm C's (the live replication's arm)"
     from rta import freeze
 
     try:

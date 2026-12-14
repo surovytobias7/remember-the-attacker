@@ -519,6 +519,7 @@ def test_command_writes_the_report(runs, tmp_path, capsys):
         (("--frozen", "--tau-fake", "60"), "give no --tau-fake"),
         (("--frozen", "--stand-in"), "no --stand-in or --agents"),
         (("--frozen",), "no tuning freeze record"),
+        (("--frozen", "--arm", "B"), "arm C's"),
     ],
 )
 def test_command_refusals(runs, tmp_path, capsys, monkeypatch, extra, message):
@@ -541,7 +542,7 @@ def test_frozen_reads_both_tau_from_the_record(tmp_path, monkeypatch, capsys, ru
     assert "not in the freeze record's live replication" in str(
         _taus(argparse.Namespace(**{**vars(args), "seed": 5}), "C")
     )
-    assert "no τ for arm B on backend live" in str(_taus(args, "B"))
+    assert "arm C's" in str(_taus(args, "B"))  # step 6's report is arm C's only
     fake, live = runs
     assert _cli(fake, live, tmp_path / "out", "--frozen") == 2  # world 100 is not in it
     assert "live replication" in capsys.readouterr().out
