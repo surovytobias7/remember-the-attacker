@@ -87,7 +87,7 @@ def check_seed(seed: int) -> None:
     if seed in BURNED_SEEDS:
         raise SeedNotAllowedError(
             f"seed {seed} is burned and refused forever: it was generated before the tuning freeze, "
-            f"so the reported seeds are {REPORTED_RANGE} (docs/evaluation-protocol.md)"
+            f"so the reported seeds are {REPORTED_RANGE} (docs/evaluation-protocol.md)."
         )
     if seed in REPORTED_SEEDS:
         from rta.freeze import FreezeRecordError, unlocked_seeds

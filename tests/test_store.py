@@ -227,9 +227,9 @@ def test_advisory_keys_are_stable_signed_64_bit() -> None:
 
 
 def test_reads_a_valid_world(tmp_path: Path) -> None:
-    world = read_world(small_world(tmp_path, seed=7))
-    assert world.seed == 7
-    assert world.default_world_id == "seed-7"
+    world = read_world(small_world(tmp_path, seed=107))
+    assert world.seed == 107
+    assert world.default_world_id == "seed-107"
     assert [e["event_id"] for e in world.events] == ["ev-00001", "ev-00002"]
 
 

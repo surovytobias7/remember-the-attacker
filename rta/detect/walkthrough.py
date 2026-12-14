@@ -140,6 +140,19 @@ class Run:
         return next(c for c in self.campaigns if c.campaign_id == campaign_id)
 
 
+def _check_seed(seed: Any) -> None:
+    """Refuse a run of the burned seed 2 always, and of a reported seed (3-22) unless the valid
+    tuning freeze record unlocks it (``rta.world.check_seed``), as every run entry point does."""
+    from rta.world import SeedNotAllowedError, check_seed
+
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        raise WalkthroughError("summary.json has no valid seed: not a run output directory")
+    try:
+        check_seed(seed)  # passes every other non-negative seed
+    except SeedNotAllowedError as exc:
+        raise WalkthroughError(f"no walkthrough of this run: {exc}") from None
+
+
 def load_run(directory: Path, world: Path | None = None) -> Run:
     """Read one run directory. ``world`` is the world directory when the run has none of its own
     (a model run writes no world); it must be the world the run replayed (same seed)."""
@@ -147,10 +160,11 @@ def load_run(directory: Path, world: Path | None = None) -> Run:
     for name in ("summary.json", "decisions.jsonl", "trace.jsonl"):
         if not (directory / name).is_file():
             raise WalkthroughError(f"{directory.name} has no {name}: not a run output directory")
+    summary = json.loads((directory / "summary.json").read_text("utf-8"))
+    _check_seed(summary.get("seed"))  # before the world or any decision is read
     world = directory / "world" if (directory / "world").is_dir() else world
     if world is None:
         raise WalkthroughError(f"{directory.name} has no world directory; pass the world with --world")
-    summary = json.loads((directory / "summary.json").read_text("utf-8"))
     manifest = json.loads((Path(world) / "manifest.json").read_text("utf-8"))
     if manifest["seed"] != summary["seed"]:
         raise WalkthroughError(
