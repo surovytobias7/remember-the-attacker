@@ -73,9 +73,12 @@ It refuses, naming every problem, when:
 - a `generator_version` is not the code's, or a `cutoff` is not its backend's τ;
 - a `decisions.jsonl` is not the one its summary's `decisions_sha256` names, or its decisions are
   not one per world event, each with its event's time and account and the policy's action at τ
-  (the same check as `rta eval --frozen`);
+  (the same check as `rta eval --frozen`), or a decision's fields do not have their types (a
+  string event id and action, an integer score, a string or null case id, a boolean
+  `agent_called`);
 - the trace is not the decisions' own: a line of another run, two lines of one event, a line
-  without its `memories_used` list or guard, a pattern candidate without a `verified` verdict, an
+  without its `memories_used` list or guard, a memory used that names no datapack (`signals` or
+  `patterns`), a pattern candidate without a `verified` verdict, an
   accepted pattern without its `pattern_id`, or not exactly one line per decision that called the
   agents (`agent_called`), in the same order, with that decision's case, score and action;
 - an action at or above τ is not `block` exactly when its case's guard allows a block (the guard

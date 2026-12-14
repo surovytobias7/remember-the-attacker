@@ -664,7 +664,7 @@ def test_refuses_a_standing_decision_against_its_cases_guard_or_score(runs):
 def test_refuses_a_decision_that_does_not_say_whether_it_called_the_agents(runs):
     fake, live = runs
     edit_decisions(live, lambda ds: ds[0].pop("agent_called"))
-    with pytest.raises(AgreementError, match="agent_called"):
+    with pytest.raises(AgreementError, match="fields of a decision"):
         agree(fake, live)
 
 
@@ -683,4 +683,29 @@ def test_refuses_any_live_json_in_the_fakemeko_run_even_null(runs, text):
     fake, live = runs
     (fake / "live.json").write_text(text, "utf-8")
     with pytest.raises(AgreementError, match=r"summary or live\.json is not an object"):
+        agree(fake, live)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("action", []), ("action", None), ("score", "50"), ("score", True), ("case_id", 5), ("event_id", None)],
+)
+def test_refuses_a_decision_with_fields_of_the_wrong_type(runs, field, value):
+    fake, live = runs
+    edit_decisions(live, lambda ds: ds[0].update({field: value}))
+    with pytest.raises(AgreementError, match="fields of a decision"):
+        agree(fake, live)
+
+
+@pytest.mark.parametrize("pack", [None, "knowledge", ["patterns"]])
+def test_refuses_a_memory_used_without_a_known_datapack(runs, pack):
+    fake, live = runs
+
+    def strip(rows):
+        for t in rows:
+            for m in accepted(t):
+                m["pack"] = pack
+
+    edit_trace(live, strip)
+    with pytest.raises(AgreementError, match="names no datapack"):
         agree(fake, live)

@@ -35,8 +35,9 @@ arm's runs of the same world at the given cutoffs: a missing or unreadable outpu
 seed, agents, memory or poisoning that is not the arm's, a generator version that is not the
 code's, a cutoff that is not the backend's τ, a ``decisions.jsonl`` that is not the one its summary
 names (``decisions_sha256``), decisions that are not one per world event with the policy's action
-at τ, a trace that is not the decisions' own (a line of another run, two lines of one event, a
-line without its guard, a pattern candidate without a verdict or an accepted one without its
+at τ or whose fields do not have their types, a trace that is not the decisions' own (a line of
+another run, two lines of one event, a memory used that names no datapack, a line without its
+guard, a pattern candidate without a verdict or an accepted one without its
 pattern id, or not exactly one line per decision that called the agents, in order,
 with its case, score and action), an action at or above τ that is not ``block`` exactly when its
 case's guard allows one, a model run that did not run under the code's pin, strict, with no
@@ -67,6 +68,7 @@ from rta.world.generator import GENERATOR_VERSION
 
 TOP_K = RECALL_LIMIT  # the pattern search's limit, so FakeMeko's top 3 is all it returned
 PATTERNS_PACK = "patterns"
+PACKS = frozenset({"signals", PATTERNS_PACK})  # the datapacks a trace's memories_used names
 LIVE_BACKENDS = frozenset({"live", "record"})  # live.json's backend of a run on live Meko
 # The live path's run id after the arm's id: the UTC start and a random suffix (``new_run_id``).
 LIVE_SUFFIX = re.compile(r"-\d{8}T\d{6}Z-[0-9a-f]{6}")
@@ -173,7 +175,11 @@ def _trace_problems(run: Run) -> list[str]:
         return ["a trace line has no list of memories used"]
     if not all(isinstance(m, dict) for t in run.traces for m in t["memories_used"]):
         return ["a memory used in a trace line is not an object"]
-    patterns = [m for t in run.traces for m in t["memories_used"] if m.get("pack") == PATTERNS_PACK]
+    if not all(
+        isinstance(m.get("pack"), str) and m["pack"] in PACKS for t in run.traces for m in t["memories_used"]
+    ):
+        return [f"a memory used in a trace line names no datapack of {sorted(PACKS)}"]
+    patterns = [m for t in run.traces for m in t["memories_used"] if m["pack"] == PATTERNS_PACK]
     if not all(isinstance(m.get("verified"), bool) for m in patterns):
         return ["a pattern candidate in a trace line has no verdict (verified)"]
     if not all(isinstance(m.get("pattern_id"), str) for m in patterns if m["verified"]):
@@ -181,6 +187,23 @@ def _trace_problems(run: Run) -> list[str]:
     guards = [t.get("guard") for t in run.traces]
     if not all(isinstance(g, dict) and isinstance(g.get("allows_block"), bool) for g in guards):
         return ["a trace line has no guard (allows_block)"]
+    return []
+
+
+def _decision_shape_problems(decisions: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Each decision's fields have the types the checks below compare (a string event id and
+    action, an integer score, a string or null case id, a boolean ``agent_called``), so a
+    malformed file is refused rather than crashing a check."""
+    for d in decisions:
+        if not (
+            isinstance(d.get("event_id"), str)
+            and isinstance(d.get("action"), str)
+            and isinstance(d.get("score"), int)
+            and not isinstance(d.get("score"), bool)
+            and (d.get("case_id") is None or isinstance(d.get("case_id"), str))
+            and isinstance(d.get("agent_called"), bool)
+        ):
+            return [f"decision {d.get('event_id')!r} does not have the fields of a decision with their types"]
     return []
 
 
@@ -288,7 +311,8 @@ def check_pair(
     problems = []
     for run, tau, kind in ((fake, tau_fake, "fake"), (live, tau_live, "either" if stand_in else "live")):
         found = _identity_problems(run, arm, seed, tau, kind=kind)
-        traced, decided = _trace_problems(run), _decision_problems(run.decisions, world, tau)
+        traced = _trace_problems(run)
+        decided = _decision_shape_problems(run.decisions) or _decision_problems(run.decisions, world, tau)
         found += traced + decided
         if not traced and not decided:
             found += _alignment_problems(run, tau)
