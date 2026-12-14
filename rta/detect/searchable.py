@@ -36,7 +36,7 @@ from typing import Any, Literal
 
 from rta.memory.errors import MekoError, ReservationExpired
 from rta.memory.gateway import MemoryGateway
-from rta.memory.ledger import MONTH_END_MARGIN, POLL_BUCKETS, Reservation, file_lock, heal_torn_tail
+from rta.memory.ledger import MONTH_END_MARGIN, POLL_BUCKETS, Reservation, file_lock
 
 SEARCHABLE_LOG = "meko-searchable.jsonl"  # next to the ledger
 # Planned poll times after a write (or the end of a turn), and the waits between them: each wait
@@ -328,8 +328,14 @@ class SearchableLog:
         if not self.path.exists():
             return state
         with file_lock(self.lock_path):
-            heal_torn_tail(self.path)
-            lines = self.path.read_bytes().decode("utf-8", "replace").splitlines()
+            data = self.path.read_bytes()
+        _require_whole_lines(data)
+        try:
+            lines = data.decode("utf-8").splitlines()
+        except UnicodeDecodeError:
+            raise SearchableLogUnreadable(
+                "the time-to-searchable log holds a line it cannot read; repair it first"
+            ) from None
         for line in lines:
             if not line.strip():
                 continue
@@ -344,12 +350,24 @@ class SearchableLog:
     def _append(self, record: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with file_lock(self.lock_path):
-            heal_torn_tail(self.path)
+            if self.path.exists():
+                _require_whole_lines(self.path.read_bytes())
             with self.path.open("ab") as handle:
                 stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
                 handle.write((json.dumps({"ts": stamp, **record}, sort_keys=True) + "\n").encode())
                 handle.flush()
                 os.fsync(handle.fileno())
+
+
+def _require_whole_lines(data: bytes) -> None:
+    """Fail closed on a log whose last line has no newline: a record left by a writer that died
+    mid-write, or a whole record whose newline was lost. Neither is cut off nor glued onto: the
+    log keeps every record, and an unfinished one needs the owner's repair, since the measurement
+    it records may have happened (a late memory, say)."""
+    if data and not data.endswith(b"\n"):
+        raise SearchableLogUnreadable(
+            "the time-to-searchable log ends in an unfinished line; repair it first"
+        )
 
 
 def _apply(entry: Any, state: _State) -> None:

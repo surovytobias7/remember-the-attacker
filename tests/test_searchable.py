@@ -748,3 +748,27 @@ def test_a_listing_page_refused_before_its_attempt_is_logged(tmp_path, monkeypat
         run(ts.take_listing(gw, log, "run-1", "t-1", clock))
     pages = [(p["tool"], p["attempt"], p["outcome"], p["sent_at"] is None) for p in polls(log)]
     assert pages == [*first, ("memory_get_all", 0, "skipped", True)]
+
+
+@pytest.mark.parametrize("tail", ["whole_record", "torn_record"])
+def test_an_unfinished_last_line_fails_closed_without_losing_it(tmp_path, tail):
+    log = new_log(tmp_path)
+    log.measured(Measurement("run-1", "write", "w", "signals", "found", 5.0, 0))
+    log.late("run-1", "m-late")  # a failed assumption
+    assert log.assumption_failed(final=True)
+    data = log.path.read_bytes()
+    damaged = data[:-1] if tail == "whole_record" else data[:-10]
+    log.path.write_bytes(damaged)
+    with pytest.raises(SearchableLogUnreadable):  # read
+        log.assumption_failed(final=True)
+    with pytest.raises(SearchableLogUnreadable):  # append
+        log.measured(Measurement("run-1", "write", "w2", "signals", "found", 5.0, 0))
+    assert log.path.read_bytes() == damaged  # nothing cut off, nothing glued on
+
+
+def test_a_log_that_is_not_utf8_fails_closed(tmp_path):
+    log = new_log(tmp_path)
+    log.measured(Measurement("run-1", "write", "w", "signals", "found", 5.0, 0))
+    log.path.write_bytes(log.path.read_bytes() + b'{"event": "late", "run": "run-1", "memory": "m\xff"}\n')
+    with pytest.raises(SearchableLogUnreadable):
+        log.report()
