@@ -11,6 +11,7 @@ guard of tests/reported_guard.py stops seeds 2-22 in any case).
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import hashlib
 import json
 import shutil
@@ -25,7 +26,7 @@ from rta.detect.live import world_key
 from rta.detect.live_log import LiveLog, Slot
 from rta.detect.run import run_id_for, run_world
 from rta.detect.score import pooled_cutoff
-from rta.eval.live_tau import FILE_NAME, LiveTauRefused, fit_live_tau
+from rta.eval.live_tau import DRY_RUN_FILE_NAME, FILE_NAME, LiveTauRefused, fit_live_tau
 from rta.freeze import TauFit
 from rta.world import generate
 from tests.test_eval_frozen import model_record
@@ -63,7 +64,7 @@ def live_run(rules: Path, runs: Path, seed: int, *, backend: str = "live", statu
     live = {
         "run_id": run_id, "seed": seed, "memory": "patterns", "agents": "model", "backend": backend,
         "status": status, "allocation": {"turns": 10}, "used_in_run": {"turns": 8},
-        "reconciliation": {"turns": {"ledger": 3, "portal": 4}},
+        "reconciliation": {"turns": {"ledger": 3, "portal": 4}}, "degradations": [],
     }  # fmt: skip
     (target / "live.json").write_text(json.dumps(live), "utf-8")
     return target
@@ -113,7 +114,8 @@ def test_the_fit_is_the_protocol_s_on_the_live_records(setup, tmp_path, monkeypa
     written = json.loads((out / FILE_NAME).read_text("utf-8"))
     assert written["freeze_entry"] == result["freeze_entry"]
     run = written["runs"][json.loads((dirs[0] / "summary.json").read_text("utf-8"))["run_id"]]
-    assert run["reconciliation"] == {"turns": {"ledger": 3, "portal": 4}}
+    assert run["reconciliation_before_world"] == {"turns": {"ledger": 3, "portal": 4}}
+    assert run["degradations"] == []
     assert run["model"]["no_fallback"] is True
 
 
@@ -140,7 +142,7 @@ def test_seeds_that_disagree_or_are_not_integers_are_refused(setup, tmp_path):
     (dirs[0] / "live.json").write_text(json.dumps({**live, "seed": 1}), "utf-8")
     with pytest.raises(LiveTauRefused, match="name different seeds"):
         fit_live_tau(dirs, tmp_path / "fit", log_runs=[])
-    for bad in (0.0, True, "0"):
+    for bad in (0.0, True, "0", [0], {"a": 0}, None):
         for name in ("summary.json", "live.json"):
             data = json.loads((dirs[0] / name).read_text("utf-8"))
             (dirs[0] / name).write_text(json.dumps({**data, "seed": bad}), "utf-8")
@@ -162,8 +164,13 @@ def test_dry_runs_only_for_a_rehearsal_with_no_freeze_entry(rules_runs, tmp_path
     runs = log_runs(tmp_path / "ledger.jsonl", *dirs)
     with pytest.raises(LiveTauRefused, match=r"not live Meko.*--dry-run-records"):
         fit_live_tau(dirs, tmp_path / "fit", log_runs=runs)
+    real = tmp_path / "fit" / FILE_NAME
+    real.parent.mkdir()
+    real.write_text("the real fit", "utf-8")
     result = fit_live_tau(dirs, tmp_path / "fit", log_runs=runs, dry_run_records=True)
     assert result["cutoff"] == expected["cutoff"]
+    assert result["file"] == str(tmp_path / "fit" / DRY_RUN_FILE_NAME)
+    assert real.read_text("utf-8") == "the real fit"  # a rehearsal never replaces a real fit
     assert result["dry_run_records"] is True
     assert result["freeze_entry"] is None
 
@@ -184,6 +191,14 @@ def test_a_run_that_is_not_arm_c_s_live_run_is_refused(rules_runs, tmp_path, cha
     rules, _ = rules_runs
     dirs = [live_run(rules, tmp_path / "runs", 0, **change), live_run(rules, tmp_path / "runs", 1)]
     with pytest.raises(LiveTauRefused, match=message):
+        fit_live_tau(dirs, tmp_path / "fit", log_runs=log_runs(tmp_path / "ledger.jsonl", *dirs))
+
+
+@pytest.mark.parametrize("backend", [[], {"x": 1}, None, 7])
+def test_a_corrupt_backend_is_refused_not_a_crash(rules_runs, tmp_path, backend):
+    rules, _ = rules_runs
+    dirs = [live_run(rules, tmp_path / "runs", 0, backend=backend), live_run(rules, tmp_path / "runs", 1)]
+    with pytest.raises(LiveTauRefused, match="not live Meko"):
         fit_live_tau(dirs, tmp_path / "fit", log_runs=log_runs(tmp_path / "ledger.jsonl", *dirs))
 
 
@@ -267,3 +282,52 @@ def test_rta_tau(setup, tmp_path, capsys):
     assert (out / FILE_NAME).exists()
     assert main([*args[:3], "--ledger", str(ledger), "--out", str(out)]) == 2
     assert "τ(C, live) refused: give one live tuning run per tuning world" in capsys.readouterr().out
+
+
+# ----- end to end, through the live path's own records -------------------------------------------
+
+
+def test_the_fit_reads_the_records_the_live_path_writes(tmp_path, monkeypatch):
+    """The real guided path, as a dry run on FakeMeko: development world 100 measures M (rules
+    agents), then tuning worlds 0 and 1 run with model agents whose CLI is a fake in-process object
+    (tests/test_model_mode.py's ``FakeCli``: no program, no network, no model). The fit then takes
+    those two runs' own ``live.json``, summary, decisions and live-run log, so a change to the shape
+    the live path writes shows here."""
+    from rta.config import Settings
+    from rta.detect.live import LiveOptions, run_live_world
+    from rta.detect.model_client import ModelClient
+    from rta.detect.tuning import VirtualClock
+    from tests.test_live_tuning import COSTS, START
+    from tests.test_model_mode import FakeCli, FakeTime
+
+    monkeypatch.setenv("RTA_MEKO_METER_DATAPACK_DESCRIBE", "false")
+    monkeypatch.setenv("RTA_MEKO_METER_MEMORY_GET_ALL", "false")
+    dry = tmp_path / "out" / "live-dry-run"
+    opts = LiveOptions(costs=COSTS, portal=None, dry_run=True, dry_dir=dry, clock=VirtualClock(START))
+
+    def go(seed: int, **kwargs: Any) -> dict[str, Any]:
+        world = run_live_world(seed, tmp_path / "out", opts, memory="patterns", settings=Settings(), **kwargs)
+        return asyncio.run(world)
+
+    measured = dataclasses.replace(opts, measure=True)
+    asyncio.run(run_live_world(100, tmp_path / "out", measured, memory="patterns", settings=Settings()))
+    dirs = []
+    for seed in (0, 1):
+        fake = FakeTime()
+        client = ModelClient(FakeCli(by_input=True), strict=True, parallel=1, cache_mode="off",
+                             sleep=fake.sleep, clock=fake.clock, notify=lambda m: None)  # fmt: skip
+        result = go(seed, agents="model", runner=client)
+        assert result["status"] == "completed"
+        dirs.append(Path(result["directory"]))
+    out = tmp_path / "fit"
+    with pytest.raises(LiveTauRefused, match="--dry-run-records"):
+        fit_live_tau(dirs, out, log_runs=LiveLog.beside(dry / "ledger.jsonl").runs())
+    fit = fit_live_tau(dirs, out, log_runs=LiveLog.beside(dry / "ledger.jsonl").runs(), dry_run_records=True)
+    assert fit["dry_run_records"] is True
+    assert [w["seed"] for w in fit["worlds"]] == [0, 1]
+    assert 1 <= fit["cutoff"] <= 101
+    for run in fit["runs"].values():
+        assert run["backend"] == "fake-dry-run"
+        assert run["model"]["no_fallback"] is True
+        assert isinstance(run["degradations"], list)
+        assert set(run["reconciliation_before_world"]) >= {"turns", "memory_search"}

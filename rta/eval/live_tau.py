@@ -38,9 +38,12 @@ whole fit is refused (``LiveTauRefused``, naming the run) at the first problem:
 
 **What it writes.** ``fit-memory-patterns-model-live.json`` under ``out``: the fit, the tuning
 worlds' waves 1 and 2 counted at τ (no withheld campaign is scored), each run's model record and
-its live run's allocation, ledger and portal counts (``live.json``'s ``reconciliation`` and
-``used_in_run``), and ``freeze_entry``: τ(C, live) in the shape of one ``taus`` entry of the freeze
-record (``rta.freeze.TauFit``), checked by that model, for the record-only freeze PR to copy.
+its live run's allocation, its use of it (``used_in_run``), the ledger's and the portal's counts as
+reconciled before the world (``live.json``'s ``reconciliation``) and the refusals that degraded a
+gateway (``degradations``), and ``freeze_entry``: τ(C, live) in the shape of one ``taus`` entry of the freeze
+record (``rta.freeze.TauFit``), checked by that model, for the record-only freeze PR to copy. A
+rehearsal on dry-run records writes ``fit-memory-patterns-model-live-dry-run.json`` instead, so it
+never replaces a real fit.
 """
 
 from __future__ import annotations
@@ -61,6 +64,8 @@ LIVE_BACKENDS = frozenset({"live", "record"})  # live.json's backend of a run on
 DRY_RUN_BACKEND = "fake-dry-run"  # live.json's backend of the live path's dry run on FakeMeko
 BUDGET = 0.05  # "Operating point": at most 5% of the pooled benign cohort
 FILE_NAME = f"fit-memory-{MEMORY}-{AGENTS}-live.json"
+# A rehearsal on dry-run records writes its own file, so it never replaces a real fit.
+DRY_RUN_FILE_NAME = f"fit-memory-{MEMORY}-{AGENTS}-live-dry-run.json"
 
 
 class LiveTauRefused(ValueError):
@@ -69,11 +74,11 @@ class LiveTauRefused(ValueError):
 
 def check_seed(directory: Path, summary: Any, live: Any) -> int:
     """The run's seed, read from its summary and ``live.json``: a tuning seed, or refused."""
-    seeds = {summary.get("seed") if isinstance(summary, dict) else None,
-             live.get("seed") if isinstance(live, dict) else None}  # fmt: skip
-    if len(seeds) != 1:
+    seed = summary.get("seed") if isinstance(summary, dict) else None
+    other = live.get("seed") if isinstance(live, dict) else None
+    # Compared by type and value, never hashed: a corrupt record (a list, a float) is refused too.
+    if type(seed) is not type(other) or seed != other:
         raise LiveTauRefused(f"run {directory}: its summary and live.json name different seeds")
-    (seed,) = seeds
     if not isinstance(seed, int) or isinstance(seed, bool) or seed not in TUNING_SEEDS:
         raise LiveTauRefused(
             f"run {directory}: seed {seed!r} is not a tuning seed; τ(C, live) is fitted on the live"
@@ -98,7 +103,7 @@ def _identity_problems(summary: dict[str, Any], live: dict[str, Any], seed: int,
     out = []
     backend = live.get("backend")
     allowed = LIVE_BACKENDS | ({DRY_RUN_BACKEND} if dry_run_records else set())
-    if backend not in allowed:
+    if not isinstance(backend, str) or backend not in allowed:
         rehearsal = backend == DRY_RUN_BACKEND
         hint = " (a dry run counts only for a rehearsal: --dry-run-records)" if rehearsal else ""
         out.append(f"live.json's backend is {backend!r}, not live Meko{hint}")
@@ -242,7 +247,9 @@ def fit_live_tau(
             "model": item["summary"]["stats"].get("model"),
             "allocation": live.get("allocation"),
             "used_in_run": live.get("used_in_run"),
-            "reconciliation": live.get("reconciliation"),  # the ledger's and the portal's counts
+            # The ledger's and the portal's counts per bucket, as reconciled before the world.
+            "reconciliation_before_world": live.get("reconciliation"),
+            "degradations": live.get("degradations"),  # refusals that degraded a gateway, if any
         }
     dry = any(item["live"].get("backend") == DRY_RUN_BACKEND for item in loaded)
     entry = TauFit(arm=ARM, backend=BACKEND, tau=fit["cutoff"],
@@ -263,6 +270,6 @@ def fit_live_tau(
         "freeze_entry": None if dry else entry.model_dump(),
     }
     out.mkdir(parents=True, exist_ok=True)
-    path = out / FILE_NAME
+    path = out / (DRY_RUN_FILE_NAME if dry else FILE_NAME)
     path.write_bytes(dumps_json(report))
     return {**report, "file": str(path)}

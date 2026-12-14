@@ -87,7 +87,7 @@ def _run(args: argparse.Namespace) -> int:
         return run_live(args, settings)
     if args.seed in (*BURNED_SEEDS, *REPORTED_SEEDS):
         print("a reported seed runs only as a world of arm C's live replication, after the freeze: on the"
-              " live path (--live-confirm or --live-dry-run, --memory patterns --agents model); seed 2"
+              " live path (--live-confirm, --memory patterns --agents model; never --live-dry-run); seed 2"
               " is burned and never runs")  # fmt: skip
         return 2
     if args.seed is not None and args.seed not in TUNING_SEEDS:

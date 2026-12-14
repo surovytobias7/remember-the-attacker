@@ -52,7 +52,8 @@ Exactly one run directory per tuning world. Every check refuses the whole fit an
 
 `--dry-run-records` also takes live-path dry runs on FakeMeko (backend `fake-dry-run`), for a
 rehearsal with the dry run's own ledger (`--ledger <out>/live-dry-run/ledger.jsonl`). Its result
-says `dry_run_records: true` and has no freeze entry: a dry run is no live replay.
+says `dry_run_records: true`, has no freeze entry (a dry run is no live replay) and goes to its own
+file, `fit-memory-patterns-model-live-dry-run.json`, so it never replaces a real fit.
 
 ## What it writes
 
@@ -60,8 +61,10 @@ says `dry_run_records: true` and has no freeze entry: a dry run is no live repla
 
 - the fit: `cutoff` (τ(C, live)), `benign_fp_customers` and `benign_cohort`, pooled;
 - per tuning world, its run id and waves 1 and 2 counted at τ (no withheld campaign is scored);
-- per run, its directory, backend, model record, allocation, `used_in_run` and `reconciliation`
-  (the ledger's and the portal's counts per bucket, from `live.json`);
+- per run, its directory, backend, model record, allocation and `used_in_run`;
+  `reconciliation_before_world`, the ledger's and the portal's counts per bucket as reconciled
+  before the world (`live.json`'s `reconciliation`, not the run's cost); and `degradations`, the
+  refusals that degraded a gateway in the run, if any;
 - `freeze_entry`: `{arm: "C", backend: "live", tau, tuning_benign_fp_customers,
   tuning_benign_cohort}`, the freeze record's `taus` entry ([`docs/freeze-record.md`](freeze-record.md)),
   checked by its model (`rta.freeze.TauFit`). The record-only freeze PR copies it.

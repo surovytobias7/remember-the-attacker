@@ -30,8 +30,8 @@ def register(commands: argparse._SubParsersAction) -> None:
     )  # fmt: skip
     tau.add_argument(
         "--out", type=Path, default=Path("data/generated/runs"),
-        help="where to write fit-memory-patterns-model-live.json (default data/generated/runs, ignored"
-        " by git)",
+        help="where to write fit-memory-patterns-model-live.json (a rehearsal: ...-live-dry-run.json;"
+        " default data/generated/runs, ignored by git)",
     )  # fmt: skip
     tau.set_defaults(handler=_tau)
 

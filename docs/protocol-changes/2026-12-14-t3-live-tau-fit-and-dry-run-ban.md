@@ -28,7 +28,5 @@ built), the last run of each world in the live-run log, strict under the model p
 No arm result informed either change: no live tuning run exists yet, and the tests use synthetic
 records from FakeMeko runs of tuning worlds 0 and 1 with the rules agents.
 
-Rows changed in `docs/tuning-freeze.md`: A8 and L1. Not changed, for a later update: section 2's
-item 2 (its heading and "Still missing: the fit of τ(C, live) ..."), the "rest of step 1's code"
-sentence and the "Tue 15 - Fri 18 Dec" row of the timetable, which still list the fit of τ(C, live)
-as missing.
+In `docs/tuning-freeze.md`: rows A8 and L1, and the lines that listed τ(C, live)'s fit as missing
+(section 2's item 2, "Blocked on" and the "Tue 15 - Fri 18 Dec" row of the timetable).
