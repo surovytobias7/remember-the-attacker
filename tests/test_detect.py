@@ -423,8 +423,10 @@ def test_cli_run(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "caught before completion: wave 1:" in out
     assert "wave 3" not in out
+    assert main(["run", "--seed", "2", "--out", str(tmp_path)]) == 2  # burned: refused, never built
+    assert "burned" in capsys.readouterr().out
     with pytest.raises(SystemExit):
-        main(["run", "--seed", "2", "--out", str(tmp_path)])
+        main(["run", "--seed", "23", "--out", str(tmp_path)])
 
 
 def test_pooled_cutoff_holds_the_budget_over_both_cohorts():

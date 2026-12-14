@@ -95,11 +95,12 @@ answer. A live run with model agents adds `--agents model`. Then `rta agreement`
   ("S is lowered until the worst case ... fits"). The record refused `poll.S = 0`, so that session
   could never be frozen. The record now takes S = 0, but only with nothing measured and the
   settle-time assumption failed.
-- **Not wired yet (known):** `rta run` takes no reported seed, even after a valid freeze record.
-  So the live replication worlds that `rta budget plan` names have no command yet (here seeds 3-5
-  unmetered, and seed 3 only metered, where the 20-minute replication waits leave time for one)
-  ([`docs/live-tuning.md`](live-tuning.md), "Not here": the settle wait of reported runs). In (f), a
-  development world stands in for them.
+- **Wired since:** `rta run --live-confirm` takes the live replication worlds that `rta budget
+  plan` names (here seeds 3-5 unmetered, and seed 3 only metered, where the 20-minute replication
+  waits leave time for one), after the freeze and in January 2027 only
+  ([`docs/live-runs.md`](live-runs.md), "The live replication on the reported worlds"). With no
+  record installed, the rehearsal checks that it is refused; in (f), a development world stands in
+  for them.
 - **A choice in (g):** `rta run` makes a FakeMeko run of a tuning world only. The FakeMeko run of
   a development world comes from `rta pilot --out <folder>` (its `seed-101-memory-patterns-rules`
   folder, say), which replays all twenty development worlds in two modes. That is too slow for the

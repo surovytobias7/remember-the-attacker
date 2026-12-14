@@ -271,12 +271,12 @@ def test_the_first_live_session_runs_end_to_end_on_fakemeko(tmp_path, capsys, mo
     for seed in (2, *frozen.live_replication.seeds):
         with pytest.raises(SeedNotAllowedError):
             check_seed(seed)
-    # rta run takes no reported seed at all (docs/freeze-record.md): its live runs are not wired yet.
-    with pytest.raises(SystemExit) as refused:
-        main(["run", "--seed", str(frozen.live_replication.seeds[0]), "--live-dry-run",
-              "--out", str(tmp_path / "refused"), *options("--cost", costs)])  # fmt: skip
-    assert refused.value.code == 2
-    assert "invalid choice" in capsys.readouterr().err
+    # rta run refuses a replication world while no record is installed (docs/live-runs.md, "The
+    # live replication"), before anything is made: tests/test_live_replication.py runs it with one.
+    code, out = rta(capsys, "run", "--seed", str(frozen.live_replication.seeds[0]), "--live-dry-run",
+                    "--out", str(tmp_path / "refused"), *options("--cost", costs))  # fmt: skip
+    assert code == 2
+    assert "only after the tuning freeze" in out
     assert not (tmp_path / "refused").exists()
 
     # (f) Before a live world: the reconciliation, whose printed options start the world.

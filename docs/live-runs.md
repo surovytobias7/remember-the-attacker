@@ -3,10 +3,11 @@
 `rta run` can run a memory arm (`--memory signals` or `patterns`) on live Meko, in `record` or
 `live` mode, and can take the same path as a **dry run** on FakeMeko. The code is
 `rta/detect/live.py` (the run), `rta/detect/live_log.py` (the live-run log), `rta/commands/_live.py`
-(the options of `rta run`) and `rta/commands/live.py` (`rta live`). It implements items L1, L2, W5,
-F4, F8, F9, B3, B6, B11 and G11 of [`docs/tuning-freeze.md`](tuning-freeze.md), under the
+(the options of `rta run`), `rta/commands/live.py` (`rta live`) and `rta/detect/replication.py`
+(the live replication on the reported worlds). It implements items L1, L2, W5, F4, F8, F9, B3, B6,
+B7, B11, G11 and L12 of [`docs/tuning-freeze.md`](tuning-freeze.md), under the
 [evaluation protocol](evaluation-protocol.md): "What each arm sees" (State), "Live runs call the
-model one call at a time", "Runs and reruns" and "How many worlds run live" (steps 2, 3 and 7).
+model one call at a time", "Runs and reruns" and "How many worlds run live" (steps 2, 3, 6 and 7).
 
 ## Live tuning runs: guided
 
@@ -18,6 +19,47 @@ run live without it: the live development measurement of step 4 of the freeze pl
 takes any of these seeds.
 Live runs also refuse `--fit`, `--poisoning` and `--store postgres`: τ(C, live) is fitted from
 live tuning runs, and the poisoning arms and the event store run on FakeMeko.
+
+## The live replication on the reported worlds (step 6)
+
+After the tuning freeze, arm C runs live on the reported worlds that the freeze record's
+`live_replication` names (from seed 3 on, in seed order; `rta budget plan` chooses them), as a
+descriptive replication. `rta run --seed <3-22> --live-confirm` (or `--live-dry-run`) takes such a
+seed only when **all** of these hold, and refuses it otherwise before anything is made, logged or
+spent (`rta.detect.replication.gate`):
+
+- a valid freeze record exists (`rta.freeze.load_record`; a record that is not valid refuses);
+- the seed is in the record's live replication list;
+- the arm is arm C, the one step 6 names: `--memory patterns --agents model`, with no
+  `--measure-searchable` (reported runs make no time-to-searchable searches) and no
+  `--live-rerun` (one run per arm, backend and world, and its one repeat);
+- the cutoff is τ(C, live) read from the record; `--cutoff` may be left out, and any other value
+  is refused (`--fit` is refused on every live run);
+- the run starts in the record's named month (January 2027), before its end date (a repeat too:
+  none starts from the end date on);
+- `--cost` gives the record's costs, so the run's allocation is the record's;
+- the `study` pool holds a reservation for the named month of at least (replication worlds + 2)
+  allocations in every bucket the run spends (`rta live reserve`, below). The run's gateways meter
+  into the `study` pool.
+
+The burned seed 2 is refused always, and every other refusal of the live path still holds. The
+run then takes the path below: the live-run log's one-repeat rule, new datapacks, probes and the
+datapack registry. Its **settle wait** (L12): after the arm's memory writes and logged turns, it
+waits the replication's settle time, counted from the last of them, before its next model call or
+memory read; consecutive writes and turns do not wait for each other. The settle time is the
+record's frozen one, or 20 minutes if the settle-time assumption failed in tuning. `live.json`
+and the run's `start` line in the live-run log keep a `replication` block: τ(C, live), the settle
+time and why, the named month, the end date and the replication's worlds; `live.json` also counts
+the waits taken (`waits`, `waited_seconds`). The dry run takes the same waits on its virtual clock,
+which skips them, and its month check reads that clock, so a dry run of a reported world, like the
+live run, starts in January 2027 only. With `--agents model` a dry run still calls the model.
+
+```sh
+# January 2027, after the freeze and rta live reserve: the record's costs, the portal before.
+rta run --seed 3 --memory patterns --agents model --live-confirm \
+  --cost turns=<record> --cost memory_search=<record> --cost context_search=<record> --cost memory_add=<record> \
+  --portal turns=... --portal memory_search=... --portal context_search=... --portal memory_add=...
+```
 
 ## Running one
 
@@ -168,7 +210,9 @@ reserves, for the `study` pool in that UTC month, the reported runs' allocations
 repeat allocations (`--repeats`, default 2): (worlds + repeats) × ⌈1.25 × cost⌉ per bucket
 (`QuotaLedger.reserve_pool`). A new reservation for the same month replaces the old one in every
 bucket (a bucket that costs nothing is released). Only
-runs of reported worlds use the `study` pool, and no reported world can run before the freeze.
+runs of reported worlds use the `study` pool, and no reported world can run before the freeze. A
+run of the live replication is refused until the reservation for the named month holds at least
+(replication worlds + 2) allocations in every bucket it spends.
 
 ## The dry run
 

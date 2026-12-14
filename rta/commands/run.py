@@ -10,6 +10,7 @@ from typing import Any
 
 from rta.commands._live import add_live_arguments
 from rta.commands._model import add_model_arguments
+from rta.seeds import BURNED_SEEDS, REPORTED_SEEDS
 from rta.world import TUNING_SEEDS
 
 DEVELOPMENT_SEEDS = tuple(range(100, 120))  # rta.detect.run's, without importing it at start-up
@@ -18,8 +19,11 @@ DEVELOPMENT_SEEDS = tuple(range(100, 120))  # rta.detect.run's, without importin
 def register(commands: argparse._SubParsersAction) -> None:
     run = commands.add_parser("run", help="detect on a tuning world and write decisions and traces")
     run.add_argument(
-        "--seed", type=int, default=None, choices=(*TUNING_SEEDS, *DEVELOPMENT_SEEDS), metavar="SEED",
-        help="tuning seed 0 or 1 (default 0); a development seed 100-119 only on the live path",
+        "--seed", type=int, default=None, metavar="SEED",
+        choices=(*TUNING_SEEDS, *BURNED_SEEDS, *REPORTED_SEEDS, *DEVELOPMENT_SEEDS),
+        help="tuning seed 0 or 1 (default 0); a development seed 100-119 only on the live path; after"
+        " the freeze, a reported seed of the record's live replication, as arm C on the live path"
+        " (docs/live-runs.md); seed 2 is burned and always refused",
     )  # fmt: skip
     run.add_argument(
         "--memory", choices=("off", "signals", "patterns"), default="patterns",
@@ -81,6 +85,11 @@ def _run(args: argparse.Namespace) -> int:
         return 2
     if wants_live(args, settings):  # memory on in record or live mode, or the dry run
         return run_live(args, settings)
+    if args.seed in (*BURNED_SEEDS, *REPORTED_SEEDS):
+        print("a reported seed runs only as a world of arm C's live replication, after the freeze: on the"
+              " live path (--live-confirm or --live-dry-run, --memory patterns --agents model); seed 2"
+              " is burned and never runs")  # fmt: skip
+        return 2
     if args.seed is not None and args.seed not in TUNING_SEEDS:
         print("a development seed runs here only on the live path (or its dry run); use rta pilot")
         return 2

@@ -123,7 +123,8 @@ no time measured at all means the assumption failed.
 
 ## Not here
 
-- The settle wait of reported runs (the frozen settle time after every write and turn) is not
-  wired: reported worlds do not run live before the freeze.
+- The settle wait of reported runs (the frozen settle time after every write and turn, or 20
+  minutes if the assumption failed) is in `rta/detect/replication.py`
+  ([`docs/live-runs.md`](live-runs.md), "The live replication on the reported worlds").
 - Items L8 and L9 (which tools the portal meters, and their ledger buckets) are the owner's
   isolated test and its setting (`RTA_MEKO_METER_*`), read here through the ledger.
