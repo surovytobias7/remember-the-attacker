@@ -50,11 +50,13 @@ rta run --seed 100 --memory patterns --live-confirm \
 1. **One live world at a time.** The command holds the live-run log's run lock
    (`meko-live-runs.jsonl.running`, held by the OS) for the whole world, its repeat included; a
    second live run on the same ledger is refused at once. So a run the log shows as started and
-   never ended belongs to a process that died.
+   never ended belongs to a process that died: as soon as it holds the lock, the command writes
+   that run's `end` line (a crash, a failed run) before anything else.
 2. **What this run is.** The live-run log says whether it is the world's first run, its one
    repeat, or a declared rerun, or refuses it.
 3. **Reconciliation** (B11). For each bucket the ledger's count this month and the owner's portal
-   reading are logged, and the ledger takes the larger: if the portal is ahead, one ledger record
+   reading are logged, and the ledger takes the larger (every reading is checked first: a reading
+   for a bucket that is not metered, or that is not a whole number, writes nothing): if the portal is ahead, one ledger record
    (`adjust`) adds the difference, and every ledger on the file counts it from then on
    (`QuotaLedger.reconcile`). It belongs to no run and no pool. A repeat in the same command uses
    the reconciliation made before its world.
@@ -111,7 +113,8 @@ refuses a new datapack that the log already holds, and refuses to use the config
 datapacks for set-up once a run used them. The log fails closed: a line that cannot be read, a
 second `start` or `end` of one run, or a line for a run that never started refuses every live run
 until the file is repaired. `rta live runs` lists the runs, how they ended and their retired
-datapacks. Nothing in it is secret.
+datapacks; a run with no `end` line shows as `running` while a live run holds the lock, and
+otherwise as `never ended (its process died: a failed run)`. Nothing in it is secret.
 
 The configured development datapacks only route `datapack_create`; no run writes to them. Other
 commands that use `RTA_DATAPACK_SIGNALS` and `RTA_DATAPACK_PATTERNS` (the live tests, for one)

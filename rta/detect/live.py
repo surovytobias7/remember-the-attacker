@@ -99,8 +99,9 @@ PROBE_QUERIES: Mapping[str, str] = {
 class LiveRunFailed(RuntimeError):
     """A live run failed (an infrastructure failure when ``repeatable``)."""
 
-    def __init__(self, reason: str, *, repeatable: bool) -> None:
+    def __init__(self, reason: str, *, repeatable: bool, runs: list[dict[str, Any]] | None = None) -> None:
         super().__init__(reason)
+        self.runs = runs or []  # the world's runs in this command: id, reason, folder, files written
         self.reason = reason
         self.repeatable = repeatable
 
@@ -278,6 +279,12 @@ def _check_balance(backend: _Backend, allocation: Mapping[str, int], pool: str |
 def reconcile(backend: _Backend, portal: Mapping[str, int] | None) -> dict[str, dict[str, Any]]:
     """B11: the ledger's and the portal's counts per bucket before a live world, both logged; the
     ledger takes the larger. A dry run has no portal: its reading is the ledger's own count."""
+    # Every reading is checked before the first is written: a bad one must leave the ledger as it was.
+    for bucket, reading in (portal or {}).items():
+        if bucket not in MONTHLY_CAPS:
+            raise LiveRunRefused(f"not a metered bucket: {bucket}")
+        if type(reading) is not int or reading < 0:
+            raise LiveRunRefused(f"a portal reading is a whole number of calls, 0 or more: {bucket}")
     ledger = backend.ledger()
     out: dict[str, dict[str, Any]] = {}
     for bucket in RUN_BUCKETS:
@@ -288,8 +295,6 @@ def reconcile(backend: _Backend, portal: Mapping[str, int] | None) -> dict[str, 
             out[bucket] = dict(ledger.reconcile(bucket, reading))
     for bucket, reading in (portal or {}).items():
         if bucket not in RUN_BUCKETS:
-            if bucket not in MONTHLY_CAPS:
-                raise LiveRunRefused(f"not a metered bucket: {bucket}")
             out[bucket] = dict(ledger.reconcile(bucket, reading))
     return out
 
@@ -412,19 +417,24 @@ async def _world(
     runs: list[dict[str, Any]] = []
     while True:
         record = await _one_run(seed, out, backend, slot, world, allocation, pool, reconciliation, **run)
-        runs.append({k: record[k] for k in ("run_id", "status", "reason", "repeat_of", "directory")})
+        runs.append({
+            **{k: record[k] for k in ("run_id", "status", "reason", "repeat_of", "directory")},
+            "outputs_written": record.get("outputs_written", True),
+        })  # fmt: skip
         if record["status"] == "completed":
             return {**record, "runs": runs}
         if not record["repeatable"] or slot.repeat_of is not None:
             raise LiveRunFailed(f"{record['reason']} (runs: {', '.join(r['run_id'] for r in runs)})",
-                                repeatable=False)  # fmt: skip
+                                repeatable=False, runs=runs)  # fmt: skip
         # The one repeat, at once: the log must agree (it checks under its lock again), and the
         # month must still hold a full allocation; the reconciliation before the world stands.
         try:
             slot = log.slot(world)
             _check_balance(backend, allocation, pool)
         except LiveRunRefused as exc:
-            raise LiveRunFailed(f"{record['reason']}; not repeated: {exc}", repeatable=False) from None
+            raise LiveRunFailed(
+                f"{record['reason']}; not repeated: {exc}", repeatable=False, runs=runs
+            ) from None
 
 
 async def _one_run(

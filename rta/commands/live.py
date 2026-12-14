@@ -97,6 +97,5 @@ def _unfinished(run: object, *, going: bool) -> str:
     process that died, which makes it a failed run."""
     if going:
         return "running"
-    if getattr(run, "repeat_of", None):
-        return "never ended (its process died; it was the world's repeat, so the pair is missing)"
-    return "never ended (its process died: a failed run, and its world's next start is its repeat)"
+    # The next live run ends it as failed; whether it may be repeated is what rta run decides then.
+    return "never ended (its process died: a failed run)"

@@ -468,12 +468,20 @@ def test_rta_live_runs_tells_a_running_run_from_a_dead_one(tmp_path, monkeypatch
     ledger = tmp_path / "ledger.jsonl"
     monkeypatch.setenv("RTA_LEDGER_FILE", str(ledger))
     log = LiveLog.beside(ledger)
-    log.start("run-1", "w", log.slot("w"))
     with log.running():
+        log.start("run-1", "w", log.slot("w"))
         assert main(["live", "runs"]) == 0
         assert "run-1 [w] first: running" in capsys.readouterr().out
+    # Its process died (no end line, no run lock): a failed run, with no promise of a repeat.
     assert main(["live", "runs"]) == 0
-    assert "its process died" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "never ended (its process died: a failed run)" in printed
+    assert "repeat" not in printed
+    # The next live run takes the run lock and ends it as failed before anything else, so a
+    # listing while that run is going never shows the dead run as running.
+    with log.running():
+        assert main(["live", "runs"]) == 0
+        assert "run-1 [w] first: failed (crash: the run started and never ended)" in capsys.readouterr().out
 
 
 def test_a_folder_that_cannot_be_written_does_not_stop_the_repeat(tmp_path, monkeypatch):
@@ -542,3 +550,29 @@ def test_a_live_model_failure_gives_no_advice_to_resume_from_cached_answers(tmp_
         assert entry.reason.startswith("model run failed: a ")
         assert "cached answers" not in entry.reason
     assert "cached answers" not in str(failed.value)
+
+
+def test_a_bad_portal_reading_leaves_the_ledger_as_it_was(tmp_path):
+    portal = {"turns": 9000, "typo": 1}
+    with pytest.raises(LiveRunRefused, match="not a metered bucket"):
+        run(tmp_path, opts=options(tmp_path, portal=portal))
+    assert QuotaLedger(tmp_path / "dry" / "ledger.jsonl").used("turns") == 0
+
+
+def test_the_cli_says_when_a_failed_run_s_files_could_not_be_written(tmp_path, monkeypatch, capsys):
+    from rta.cli import main
+
+    original = FakeMeko._datapack_describe
+    monkeypatch.setattr(
+        FakeMeko, "_datapack_describe", lambda self, args: {**original(self, args), "memory_count": 1}
+    )
+
+    def unwritable(value):
+        raise OSError("not writable")
+
+    monkeypatch.setattr(live, "dumps_json", unwritable)
+    costs = [arg for bucket, n in COSTS.items() for arg in ("--cost", f"{bucket}={n}")]
+    assert main(["run", "--seed", str(SEED), "--live-dry-run", "--out", str(tmp_path / "out"), *costs]) == 3
+    printed = capsys.readouterr().out
+    assert printed.count("its files could not be written") == 2
+    assert "live.json, attempt log" not in printed

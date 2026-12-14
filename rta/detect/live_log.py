@@ -100,12 +100,31 @@ class LiveLog:
         path = self.running_path
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a+b") as handle:
-            if not _try_lock(handle):
-                raise LiveRunRefused("another live run is going on this ledger; one runs at a time")
+            # Under the log's lock, so a listing (snapshot) sees the run lock taken only together
+            # with the dead runs already ended.
+            with file_lock(self.lock_path):
+                if not _try_lock(handle):
+                    raise LiveRunRefused("another live run is going on this ledger; one runs at a time")
+                try:
+                    self._end_dead_runs()
+                except BaseException:
+                    _unlock(handle)
+                    raise
             try:
                 yield
             finally:
                 _unlock(handle)
+
+    def _end_dead_runs(self) -> None:
+        """With the run lock just taken, no other process is running a world: every run with no
+        end belongs to a process that died, and ends here, failed (it may be repeated). Called
+        under the log's lock."""
+        for run in self._runs():
+            if run.status is None:
+                self._append({
+                    "event": "end", "run": run.run_id, "status": "failed",
+                    "reason": "crash: the run started and never ended", "repeatable": True,
+                })  # fmt: skip
 
     def snapshot(self) -> tuple[list[RunEntry], bool]:
         """Every run and whether a live world is going, read together under the log's lock: a run

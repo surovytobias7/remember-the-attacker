@@ -102,7 +102,12 @@ def run_live(args: argparse.Namespace, settings: Any) -> int:
         return 2
     except LiveRunFailed as exc:
         print(f"live run failed: {exc}")
-        print("Each run's live.json, attempt log and pending writes are in its folder under --out.")
+        for run in exc.runs:
+            if run["outputs_written"]:
+                print(f"{run['run_id']}: live.json, attempt log and pending writes in {run['directory']}")
+            else:
+                print(f"{run['run_id']}: its files could not be written; the live-run log holds its failure"
+                      " and pending writes (rta live runs)")  # fmt: skip
         return 3
     for run in result["runs"]:
         repeat = f", repeat of {run['repeat_of']}" if run["repeat_of"] else ""
