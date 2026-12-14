@@ -75,6 +75,7 @@ from rta.memory.factory import FAKE_DATAPACKS, WRITE_INDEX, datapacks_from
 from rta.memory.gateway import in_doubt_of, retired_datapacks
 from rta.memory.ledger import MONTHLY_CAPS, allocation_for
 from rta.memory.metering import MeteringSettings
+from rta.seeds import REPORTED_SEEDS
 from rta.world import TUNING_SEEDS
 from rta.world.generator import dumps_json
 
@@ -207,8 +208,13 @@ def world_key(seed: int, memory: str, agents: str) -> str:
 
 
 def pool_for(seed: int) -> str | None:
-    """The study's pool for a reported world, none for tuning and development worlds."""
-    return None if seed in RUNNABLE_SEEDS else STUDY_POOL
+    """The study's pool for a reported world, none for tuning and development worlds. Any other
+    seed, the burned seed 2 included, is no world a live run may use: ``ValueError``."""
+    if seed in RUNNABLE_SEEDS:
+        return None
+    if seed in REPORTED_SEEDS:
+        return STUDY_POOL
+    raise ValueError(f"seed {seed} is neither a tuning, a development nor a reported world")
 
 
 def check_live_allowed(seed: int, memory: str, settings: Settings, options: LiveOptions, runner: Any) -> None:
