@@ -6,9 +6,10 @@ signal names, each channel's risk, the recalled and accepted pattern ids, a corr
 evidence, the evidence ids, the score, the action and the guard verdict; no label, account id or
 text) and, with memory on, stores it with `artifact_put` through the decider's gateway. Its sha256
 goes into the decision turn's metadata and the trace line, and `run_world` writes the case files to
-`case_files.jsonl`. With model agents, each CLI call's token counts (input with cache reads and
-writes, and output, per answering model) are sent with `track_token_usage` from the calling
-agent's gateway and kept in the run statistics. FakeMeko's artifact ids are now content-addressed
+`case_files.jsonl`. With model agents, the token counts of each CLI call the replay makes (input
+with cache reads and writes, and output, per answering model) are sent with `track_token_usage`
+from the calling agent's gateway and kept in the run statistics; calls a parallel prefetch makes
+before the replay are not sent. FakeMeko's artifact ids are now content-addressed
 and no longer draw on its id counter, so storing a case file changes no memory id.
 
 It is off in every arm, the harness, the pilot, the stress, poisoning and model runs, because it

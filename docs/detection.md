@@ -173,9 +173,13 @@ and no arm, harness, pilot, stress, poisoning or model run turns it on. Only the
 - **Token usage.** With model agents, each CLI call's token counts, one record per answering model,
   are sent with `track_token_usage` from the calling channel agent's gateway right after its
   observation, and the same numbers are kept in the run statistics (`meko_trace.token_usage`).
-  Input counts cache reads and cache writes, as the evaluation harness's cost columns do. A
-  parallel prefetch's calls are sent with the run's first case update. Each trace line names how
-  many records its update sent, per channel (`token_records`). Rules agents call no model, so no
+  Input counts cache reads and cache writes, as the evaluation harness's cost columns do. A trace
+  records exactly the calls its own replay makes: the model client keeps an append-only log of
+  each call's usage per run (`ModelClient.usage_log`) and the trace reads it from its own cursor, so
+  no earlier, failed or cancelled replay can be credited to it. Calls a parallel prefetch makes
+  before the replay are therefore not sent (they stay in the model record's token totals); runs on
+  live Meko call the model one call at a time inside the replay, so there every call is sent. Each
+  trace line names how many records its update sent, per channel (`token_records`). Rules agents call no model, so no
   record is made; with memory off the records are kept locally only.
 - **The run statistics** gain `meko_trace`: case files built and stored, token records made and
   sent, and the input and output token sums.
@@ -197,8 +201,9 @@ decisions are byte-identical, that searches, writes, turns and observations are 
 that the traces differ only by the two new fields, and that the only Meko calls added are one
 `artifact_put` per case update. They also check that each turn names the stored case file, that
 a case file agrees with its trace line and holds no account id, campaign or text, that every
-scripted model call's tokens reach `track_token_usage` with the numbers the run keeps (also after a
-parallel prefetch), and that neither tool is metered.
+scripted model call's tokens reach `track_token_usage` with the numbers the run keeps, that a trace
+records only its own replay's calls whatever ran before on the same client (a finished, failed,
+cancelled, untraced or collecting replay, or a prefetch), and that neither tool is metered.
 
 ## Behaviour-level recall
 

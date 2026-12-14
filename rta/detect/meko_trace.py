@@ -15,17 +15,19 @@ turn's metadata, so the turn and the artifact link up. Meko addresses artifacts 
 so anyone holding the case file can check it against the turn. With memory off there is no gateway:
 the case file and its sha256 are kept locally only.
 
-**Token usage.** With model agents, every CLI call's token counts are sent with
-``track_token_usage`` from the calling channel agent's gateway, one record per answering model,
-right after the agent's observation (calls a parallel prefetch made earlier go with the first
-update), and the same numbers are kept in the run's statistics. Input counts cache reads and cache
-writes as ``rta.eval.runs`` does. Rules agents make no model call, so no record is made.
+**Token usage.** With model agents, every CLI call the replay makes has its token counts sent
+with ``track_token_usage`` from the calling channel agent's gateway, one record per answering
+model, right after the agent's observation, and the same numbers are kept in the run's statistics.
+Input counts cache reads and cache writes as ``rta.eval.runs`` does. Rules agents make no model
+call, so no record is made.
 
-Tracking stops when a run's real replay ends, and also, with the queued usage dropped, when a
-replay fails or a prefetch's calls fail (``ModelClient.prefetch``). A real replay claims the run's
-queued usage before anything else (``claim_usage``): with the extras it is that replay's to send,
-without them it is dropped and tracking stops. So a replay that fails at any point, setup
-included, leaves nothing queued for a later run of the same client and run id.
+The model client keeps an append-only log of each call's usage per run
+(``ModelClient.usage_log``), and a trace reads only the calls logged after it started, from its own
+cursor. Nothing is switched on, drained or handed from one replay to another, so a replay that
+fails or is cancelled anywhere cannot credit another with its calls. Calls a parallel prefetch makes
+before the replay are therefore outside every trace: they are in the model record's token totals
+but not sent. Runs on live Meko call the model one call at a time, inside the replay (evaluation
+protocol, "Live runs call the model one call at a time"), so there every call is sent.
 
 Neither tool is metered by the ledger (``ledger.TOOL_BUCKETS``), and neither is retried when its
 outcome is unknown (``transport.REPEATABLE_TOOLS``).
@@ -35,7 +37,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from rta.detect.agents import Observation, PatternMatch
@@ -112,49 +114,18 @@ def _count(counts: Mapping[str, Any], keys: Sequence[str]) -> int:
     return sum(int(counts.get(k, 0) or 0) for k in keys)
 
 
-def claim_usage(runner: Any, run_id_of: Callable[[], str], *, enabled: bool) -> list[dict[str, Any]]:
-    """Called first by a replay, before anything can fail or suspend: the usage queued for the run
-    (by a prefetch's calls) leaves the client. With the extras it is returned for this replay's
-    trace to send, and tracking goes on; without them it is dropped and tracking stops. A prefetch's
-    collecting replay claims nothing, and neither does a runner that keeps no usage."""
-    if not hasattr(runner, "take_usage") or runner.collecting:
-        return []
-    try:
-        run_id = run_id_of()
-    except ValueError:  # arguments no run accepts: the replay refuses them next
-        return []
-    if not enabled:
-        runner.untrack_usage(run_id)
-        return []
-    runner.track_usage(run_id)
-    return runner.take_usage(run_id)
-
-
 def open_trace(
-    run_id: str,
-    gateways: Mapping[str, MemoryGateway],
-    client: Any,
-    *,
-    enabled: bool,
-    claimed: Sequence[Mapping[str, Any]] = (),
+    run_id: str, gateways: Mapping[str, MemoryGateway], client: Any, *, enabled: bool
 ) -> MekoTrace | None:
-    """The run's trace extras with the usage the replay claimed (``claim_usage``), or None when
-    they are off."""
-    return MekoTrace(run_id, gateways, client, claimed=claimed) if enabled else None
+    """The run's trace extras, or None when they are off."""
+    return MekoTrace(run_id, gateways, client) if enabled else None
 
 
 class MekoTrace:
     """One run's case files and token records. ``gateways`` are the run's (empty with memory off);
     ``client`` is its model client, or None for rules agents or a bare runner."""
 
-    def __init__(
-        self,
-        run_id: str,
-        gateways: Mapping[str, MemoryGateway],
-        client: Any = None,
-        *,
-        claimed: Sequence[Mapping[str, Any]] = (),
-    ) -> None:
+    def __init__(self, run_id: str, gateways: Mapping[str, MemoryGateway], client: Any = None) -> None:
         self.run_id = run_id
         self.gateways = gateways
         self.client = client
@@ -162,9 +133,8 @@ class MekoTrace:
         self.stored = 0
         self.tokens: list[dict[str, Any]] = []
         self._reported = 0  # token records already named on a trace line
-        self._claimed = list(claimed)  # queued before the replay started (a prefetch's calls)
-        if client is not None:
-            client.track_usage(run_id)
+        # The client's calls of this run logged before the trace started are not this replay's.
+        self._cursor = len(client.usage_log(run_id)) if client is not None else 0
 
     async def case_file(self, case: dict[str, Any]) -> dict[str, Any]:
         """Store one case file; returns what the decision turn's metadata and trace line carry:
@@ -184,12 +154,12 @@ class MekoTrace:
         return {"filename": filename, "sha256": sha256, "artifact_id": artifact_id}
 
     async def flush_tokens(self) -> None:
-        """Send the token counts of every model call made since the last flush, and keep them. A
-        prefetch's collecting replay makes no call and takes nothing: what an earlier prefetch's
-        calls queued is left for the run's real replay."""
+        """Send the token counts of every model call logged since the last flush, and keep them. A
+        prefetch's collecting replay makes no call and records nothing."""
         if self.client is None or self.client.collecting:
             return
-        calls, self._claimed = [*self._claimed, *self.client.take_usage(self.run_id)], []
+        log = self.client.usage_log(self.run_id)
+        calls, self._cursor = log[self._cursor :], len(log)
         for call in calls:
             channel = call["channel"]
             gateway = self.gateways.get(channel, self.gateways.get("decider"))
@@ -210,20 +180,8 @@ class MekoTrace:
         return dict(sorted(sent.items()))
 
     async def finish(self) -> dict[str, Any]:
-        """Flush the last token counts and return the run's statistics. A prefetch's collecting
-        replay keeps tracking, so the calls the prefetch then makes reach the run's real replay."""
+        """Flush the last token counts and return the run's statistics."""
         await self.flush_tokens()
-        if self.client is not None and not self.client.collecting:
-            self.client.untrack_usage(self.run_id)
-        return self.summary()
-
-    def abandon(self) -> None:
-        """The replay failed or was cancelled: stop tracking and drop the queued usage, so no later
-        run of the same client and run id is credited with this run's calls."""
-        if self.client is not None:
-            self.client.untrack_usage(self.run_id)
-
-    def summary(self) -> dict[str, Any]:
         return {
             "case_files": len(self.files),
             "artifacts_stored": self.stored,

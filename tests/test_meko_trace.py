@@ -177,6 +177,8 @@ class CountingCli(FakeCli):
     """Answers by input (the same in any call order) and reports usage that differs from call to
     call; every third call also carries a small second model's usage, as the CLI's extra Haiku call does."""
 
+    refuse = False  # refuse every call (after spending tokens), to make a strict run fail
+
     def call(self, system: str, prompt: str, schema: Any) -> CliReply:
         self.calls.append(prompt)
         n = len(self.calls)
@@ -184,34 +186,34 @@ class CountingCli(FakeCli):
                          "cacheCreationInputTokens": n % 3, "outputTokens": 20 + n % 5}}  # fmt: skip
         if n % 3 == 0:
             usage["claude-haiku-5-5"] = {"inputTokens": 4, "outputTokens": 1}
+        if self.refuse:
+            return CliReply("refusal", usage=usage)
         return CliReply("ok", answer=answer_for(prompt), model=MODEL, seconds=1.0, usage=usage)
 
 
-def _expected(cli: CountingCli) -> tuple[int, int, int]:
-    """(records, input tokens, output tokens) the scripted calls reported."""
-    n = len(cli.calls)
-    records = n + n // 3
-    tokens_in = sum(10 + i % 7 + 100 + i + i % 3 for i in range(1, n + 1)) + 4 * (n // 3)
-    tokens_out = sum(20 + i % 5 for i in range(1, n + 1)) + n // 3
-    return records, tokens_in, tokens_out
+def _expected(cli: CountingCli, first: int = 0) -> tuple[int, int, int]:
+    """(records, input tokens, output tokens) the scripted calls after the first ``first`` reported."""
+    calls = range(first + 1, len(cli.calls) + 1)
+    haiku = sum(1 for i in calls if i % 3 == 0)
+    tokens_in = sum(10 + i % 7 + 100 + i + i % 3 for i in calls) + 4 * haiku
+    tokens_out = sum(20 + i % 5 for i in calls) + haiku
+    return len(calls) + haiku, tokens_in, tokens_out
 
 
-@pytest.mark.parametrize("parallel", [1, 3])
-def test_every_model_call_reaches_track_token_usage(parallel: int, monkeypatch: pytest.MonkeyPatch) -> None:
+def _replay(made: Any, *, trace: bool = True, playbooks: bool = False) -> Any:
+    return replay_world(
+        100, memory="signals", agents="model", runner=made, meko_trace=trace, playbooks=playbooks
+    )
+
+
+def test_every_model_call_reaches_track_token_usage(monkeypatch: pytest.MonkeyPatch) -> None:
     fakes = recording(monkeypatch)
     cli = CountingCli()
-    made, _ = client(cli, parallel=parallel)
-
-    async def replay() -> Any:
-        await made.prefetch(
-            lambda: replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
-        )
-        return await replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
-
-    _, result = run(replay())
+    made, _ = client(cli)  # one call at a time, inside the replay, as on live Meko
+    _, result = run(_replay(made))
     stats = result.stats["meko_trace"]
     records, tokens_in, tokens_out = _expected(cli)
-    assert len(cli.calls) > 0
+    assert records > 0
     assert (stats["token_records"], stats["input_tokens"], stats["output_tokens"]) == (
         records,
         tokens_in,
@@ -219,8 +221,7 @@ def test_every_model_call_reaches_track_token_usage(parallel: int, monkeypatch: 
     )
     assert stats["token_records_sent"] == records
     # Meko got exactly the numbers the run keeps, from the calling agent.
-    fake = fakes[-1]
-    sent = [(a["name"], a["model"], a["input_tokens"], a["output_tokens"]) for a in fake.tokens]
+    sent = [(a["name"], a["model"], a["input_tokens"], a["output_tokens"]) for a in fakes[-1].tokens]
     kept = [
         (f"rta-{t['channel']}", t["model"], t["input_tokens"], t["output_tokens"])
         for t in stats["token_usage"]
@@ -230,23 +231,33 @@ def test_every_model_call_reaches_track_token_usage(parallel: int, monkeypatch: 
     totals = result.stats["model"]["tokens"]
     assert tokens_in == sum(sum(c.get(k, 0) for k in INPUT_KEYS) for c in totals.values())
     assert tokens_out == sum(c.get("outputTokens", 0) for c in totals.values())
-    # The trace lines name every record (a prefetch's calls go with the first update).
+    # The trace lines name every record.
     named = Counter[str]()
     for t in result.traces:
         named.update(t["token_records"])
     assert sum(named.values()) == records
     # And decisions are those of the same calls without the trace extras.
-    again = CountingCli()
-    plain_client, _ = client(again, parallel=parallel)
-
-    async def plain_replay() -> Any:
-        await plain_client.prefetch(
-            lambda: replay_world(100, memory="signals", agents="model", runner=plain_client)
-        )
-        return await replay_world(100, memory="signals", agents="model", runner=plain_client)
-
-    _, plain = run(plain_replay())
+    plain_client, _ = client(CountingCli())
+    _, plain = run(_replay(plain_client, trace=False))
     assert dump(plain.decisions) == dump(result.decisions)
+
+
+def test_a_prefetchs_calls_are_outside_the_trace() -> None:
+    """Calls a parallel prefetch makes before the replay are in the model record, not the trace."""
+    cli = CountingCli()
+    made, _ = client(cli, parallel=3)
+
+    async def flow() -> Any:
+        await made.prefetch(lambda: _replay(made))
+        before = len(cli.calls)
+        _, result = await _replay(made)
+        return before, result
+
+    before, result = run(flow())
+    assert before > 0
+    assert result.stats["meko_trace"]["token_records"] == _expected(cli, before)[0]
+    totals = result.stats["model"]["tokens"]
+    assert _expected(cli)[1] == sum(sum(c.get(k, 0) for k in INPUT_KEYS) for c in totals.values())
 
 
 def test_memory_off_keeps_token_usage_locally(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -261,82 +272,86 @@ def test_memory_off_keeps_token_usage_locally(monkeypatch: pytest.MonkeyPatch) -
     assert all(t["token_records"] == {} for t in result.traces)
 
 
-def test_usage_is_kept_only_while_a_run_tracks_it() -> None:
-    cli = CountingCli()
-    made, _ = client(cli)
-    run(replay_world(100, memory="signals", agents="model", runner=made))
-    assert made.take_usage("seed-100-memory-signals-model") == []
+async def _cancelled(*args: Any, **kwargs: Any) -> Any:
+    raise asyncio.CancelledError
 
 
-SCOPE = "seed-100-memory-signals-model"
+async def _cancel_in_setup(made: Any, *, trace: bool = True) -> None:
+    """A replay (real, or a prefetch's collecting replay) cancelled while it uploads the playbooks."""
+    import rta.detect.run as run_module
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(run_module, "attach_playbooks", _cancelled)
+        with pytest.raises(asyncio.CancelledError):
+            await _replay(made, trace=trace, playbooks=True)
 
 
-def test_a_second_prefetch_keeps_the_first_ones_calls(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A collecting replay takes no queued usage: two prefetches, then the replay, keep every call."""
-    fakes = recording(monkeypatch)
-    cli = CountingCli()
-    made, _ = client(cli, parallel=3)
-
-    def replay() -> Any:
-        return replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
-
-    async def twice() -> Any:
-        await made.prefetch(replay)
-        await made.prefetch(replay)
-        return await replay()
-
-    _, result = run(twice())
-    records, tokens_in, tokens_out = _expected(cli)
-    stats = result.stats["meko_trace"]
-    assert (stats["token_records"], stats["input_tokens"], stats["output_tokens"]) == (
-        records,
-        tokens_in,
-        tokens_out,
-    )
-    assert len(fakes[-1].tokens) == records
-    assert made.take_usage(SCOPE) == []
+async def _second_replay(made: Any, cli: CountingCli) -> None:
+    await _replay(made)
 
 
-class RefusingCli(FakeCli):
-    """Every call is refused, after spending tokens."""
-
-    def call(self, system: str, prompt: str, schema: Any) -> CliReply:
-        self.calls.append(prompt)
-        return CliReply("refusal", usage={MODEL: {"inputTokens": 123, "outputTokens": 1}})
+async def _prefetch_then_cancelled_replay(made: Any, cli: CountingCli) -> None:
+    await made.prefetch(lambda: _replay(made, playbooks=True))
+    await _cancel_in_setup(made)
+    await made.prefetch(lambda: _replay(made, trace=False))
 
 
-@pytest.mark.parametrize("parallel", [1, 3])
-def test_a_failed_run_drops_its_queued_usage(parallel: int) -> None:
-    """A replay or a prefetch that fails stops tracking: no later run of the same client and run id
-    is credited with its calls."""
-    made, _ = client(RefusingCli(), strict=True, parallel=parallel)
+async def _cancelled_collecting_replay(made: Any, cli: CountingCli) -> None:
+    await made.prefetch(lambda: _replay(made))
+    with pytest.raises(asyncio.CancelledError):
+        await made.prefetch(lambda: _cancel_in_setup_raising(made))
 
-    async def replay() -> Any:
-        await made.prefetch(
-            lambda: replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
-        )
-        return await replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
 
+async def _cancel_in_setup_raising(made: Any) -> Any:
+    import rta.detect.run as run_module
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(run_module, "attach_playbooks", _cancelled)
+        return await _replay(made, playbooks=True)
+
+
+async def _untraced_replay_after_traced_prefetch(made: Any, cli: CountingCli) -> None:
+    await made.prefetch(lambda: _replay(made))
+    await _replay(made, trace=False)
+
+
+async def _prefetched_replay(made: Any) -> Any:
+    await made.prefetch(lambda: _replay(made))
+    return await _replay(made)
+
+
+async def _failed_strict_run(made: Any, cli: CountingCli) -> None:
+    cli.refuse = True
+    made.strict = True
     with pytest.raises(ModelRunFailed):
-        run(replay())
-    assert made._stats[SCOPE].usage_pending is None
-    assert made.take_usage(SCOPE) == []
+        await _prefetched_replay(made)
+    cli.refuse = False
+    made.strict = False
 
 
-def test_an_untraced_replay_stops_a_traced_prefetchs_tracking(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A traced prefetch, then the real replay without the extras: a later traced replay of the same
-    client and run id makes no new call, so it must record no token, not the earlier run's."""
-    made, _ = client(CountingCli(), parallel=3)
+@pytest.mark.parametrize(
+    ("parallel", "before"),
+    [(p, b) for p in (1, 3) for b in (_second_replay, _prefetch_then_cancelled_replay,
+                                     _untraced_replay_after_traced_prefetch, _failed_strict_run)]
+    + [(3, _cancelled_collecting_replay)],  # a sequential client makes no collecting replay
+)  # fmt: skip
+def test_a_trace_records_only_its_own_replays_calls(parallel: int, before: Any) -> None:
+    """Whatever ran before on the same client and run id (a finished, failed, cancelled, untraced or
+    collecting replay, a prefetch), a traced replay records exactly the calls it made itself."""
+    cli = CountingCli()
+    made, _ = client(cli, parallel=parallel)
 
-    async def mixed() -> Any:
-        await made.prefetch(
-            lambda: replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
-        )
-        await replay_world(100, memory="signals", agents="model", runner=made)
-        return await replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
+    async def flow() -> Any:
+        await before(made, cli)
+        start = len(cli.calls)
+        _, result = await _replay(made)
+        return start, result
 
-    _, result = run(mixed())
-    assert result.stats["meko_trace"]["token_records"] == 0
+    start, result = run(flow())
+    stats = result.stats["meko_trace"]
+    assert (stats["token_records"], stats["input_tokens"], stats["output_tokens"]) == _expected(cli, start)
+    if before is _failed_strict_run:
+        assert len(cli.calls) > start > 0  # the failed run's calls were refused, so this run calls
 
 
 def test_the_case_file_keeps_a_models_signals_beyond_the_window(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -352,31 +367,3 @@ def test_the_case_file_keeps_a_models_signals_beyond_the_window(monkeypatch: pyt
         guard_ok=False, independent=["login"],
     )  # fmt: skip
     assert case["channels"][0]["signals"] == ["hosting_ip", "new_device"]
-
-
-def test_a_replay_cancelled_in_setup_leaves_no_usage_for_a_retry(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A traced prefetch, then a real replay cancelled while it uploads the playbooks (before its
-    trace exists): the retry makes no new call, so it records no token."""
-    import rta.detect.run as run_module
-
-    made, _ = client(CountingCli(), parallel=3)
-
-    def replay() -> Any:
-        return replay_world(
-            100, memory="signals", agents="model", runner=made, meko_trace=True, playbooks=True
-        )
-
-    async def cancelled(*args: Any, **kwargs: Any) -> Any:
-        raise asyncio.CancelledError
-
-    async def flow() -> Any:
-        await made.prefetch(replay)
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(run_module, "attach_playbooks", cancelled)
-            with pytest.raises(asyncio.CancelledError):
-                await replay()
-        return await replay()
-
-    _, result = run(flow())
-    assert result.stats["meko_trace"]["token_records"] == 0
-    assert made.take_usage(SCOPE) == []

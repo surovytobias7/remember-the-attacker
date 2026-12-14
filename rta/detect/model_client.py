@@ -146,8 +146,8 @@ class _Stats:
     prefetched_keys: set[str] = field(default_factory=set)
     asked_keys: set[str] = field(default_factory=set)
     init: Mapping[str, Any] = field(default_factory=dict)
-    # Each CLI call's usage, by model, while a run tracks it (``track_usage``); None otherwise.
-    usage_pending: list[dict[str, Any]] | None = None
+    # Each CLI call's usage by model, in call order (append-only; ``usage_log``).
+    usage: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _answering(reply: CliReply) -> str | None:
@@ -354,11 +354,7 @@ class ModelClient:
                 for request in pending:
                     group.create_task(one(request))
         except BaseExceptionGroup as failed:
-            self.untrack_usage(pending[0].scope)  # the run fails: its queued usage is dropped
             raise failed.exceptions[0] from None
-        except BaseException:
-            self.untrack_usage(pending[0].scope)
-            raise
         finally:
             elapsed = self.clock() - start
             stats.prefetch_seconds += elapsed
@@ -401,9 +397,9 @@ class ModelClient:
             attempt += 1
             reply, cancelled = await self._attempt(request, attempt, prefetch)
             self._account(stats, reply)
-            if stats.usage_pending is not None and reply.usage:
+            if reply.usage:
                 usage = {m: dict(c) for m, c in reply.usage.items()}
-                stats.usage_pending.append({"channel": request.channel, "usage": usage})
+                stats.usage.append({"channel": request.channel, "usage": usage})
             if cancelled:
                 raise asyncio.CancelledError
             if reply.kind == "mismatch":
@@ -596,26 +592,10 @@ class ModelClient:
         """Whether a prefetch is replaying to collect case inputs (no call is made meanwhile)."""
         return self._collecting
 
-    def track_usage(self, scope: str) -> None:
-        """From now on keep each CLI call's usage for the run ``scope`` until ``take_usage``
-        (``rta.detect.meko_trace``). Calls a prefetch makes for the run are kept too."""
-        stats = self._stats.setdefault(scope, _Stats())
-        if stats.usage_pending is None:
-            stats.usage_pending = []
-
-    def take_usage(self, scope: str) -> list[dict[str, Any]]:
-        """The calls' usage kept since the last take, oldest first; then forgets them."""
-        stats = self._stats.get(scope)
-        if stats is None or not stats.usage_pending:
-            return []
-        out, stats.usage_pending = stats.usage_pending, []
-        return out
-
-    def untrack_usage(self, scope: str) -> None:
-        """Stop keeping the run's usage and drop what is queued."""
-        stats = self._stats.get(scope)
-        if stats is not None:
-            stats.usage_pending = None
+    def usage_log(self, scope: str) -> list[dict[str, Any]]:
+        """Every CLI call's usage for the run ``scope`` (``channel``, and ``usage`` by model), in
+        call order. Append-only: a reader keeps its own cursor (``rta.detect.meko_trace``)."""
+        return self._stats.setdefault(scope, _Stats()).usage
 
     # ----- record -------------------------------------------------------------------------------
 
