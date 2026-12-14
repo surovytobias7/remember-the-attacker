@@ -76,7 +76,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | # | Item | Protocol | What must be recorded | Where | Status |
 |---|---|---|---|---|---|
 | W1 | Reported seeds refused until the freeze, then unlocked | Worlds: "the generator refuses them until then" | That seeds 2-21 were never generated before; the unlock | `rta/world/generator.py` `check_seed`; refusals in `rta/detect/run.py`, `rta/eval/harness.py` `run_eval`, `rta/commands/model.py` | partly: every refusal is done; no unlock exists |
-| W2 | Generator version | Runs and reruns: "The world generator version ... printed with every result table" | `world-v1.1` and the golden digests of seeds 0-1 | `GENERATOR_VERSION` in `generator.py`; freeze record | done (version); report header missing (R1) |
+| W2 | Generator version | Runs and reruns: "The world generator version ... printed with every result table" | `world-v1.1` and the golden digests of seeds 0-1 | `GENERATOR_VERSION` in `generator.py`; freeze record | done (version and report header, R1) |
 | W3 | Wave 3 shown after the freeze | Worlds; Secondary results (H2) | Switch from waves 1-2 to all waves for reported worlds only | `PRE_FREEZE_WAVES` in `rta/detect/score.py`; `run_eval` passes it always | partly: withholding done; no post-freeze path |
 | W4 | Inputs, labels kept out, open-loop replay, same-time order | What each arm sees: "Inputs", "Labels", "Open-loop replay", "Same-time order" | Nothing new; frozen by the commit | `rta/detect/feed.py`, `rta/replay.py`, `rta/detect/pipeline.py` | done |
 | W5 | State reset per run: new datapacks made with `datapack_create`, never reused (decision 6), write index cleared, new run id, no cached answers (decision 7) | What each arm sees: "Each arm starts each world empty"; "A datapack is never cleared and used again" | Datapack ids and run id per run | FakeMeko: a new instance per replay. Live: no `datapack_create` in the gateway; `WriteIndex.forget` clears only the local index. Run ids are fixed strings (`seed-<n>-memory-<mode>-<agents>`, with `-poisoning-<governed|naive>` appended for D and D-naive; `run_id_for` in `rta/detect/run.py`) | partly: FakeMeko done; live missing; new run id per run missing |
@@ -168,17 +168,17 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 |---|---|---|---|---|---|
 | H1 | Injection script | H6 in detail: "The injection script (claims, texts and times) ... frozen" | `poisoning-v1` | `rta/detect/poisoning.py`; [`docs/poisoning.md`](poisoning.md) | done |
 | H2 | Citation-matching rule | H6 in detail: "the citation-matching rule are frozen" | Canary match and the text rule per claim | `rta/detect/poisoning.py` | done |
-| H3 | H6 in the harness | Secondary results | Per-world counts | `rta/detect/h6.py`, `rta poisoning`; `rta eval` enters H6 with p = 1 | partly |
+| H3 | H6 in the harness | Secondary results | Per-world counts | `rta/detect/h6.py`, `rta poisoning`; `rta eval` fits D's and D-naive's τ and runs them for H6; H6 enters with p = 1 when either is infeasible | done |
 
 ### Reporting
 
 | # | Item | Protocol | What must be recorded | Where | Status |
 |---|---|---|---|---|---|
-| R1 | Result header | Runs and reruns: "the tuning freeze commit, the model id, the CLI version, N_live and every arm's τ are printed with every result table" | All six values | `rta/eval/report.py` prints τ per arm only | partly |
-| R2 | Descriptive rows | Descriptive results | Step-ups per 100 benign sessions; ring accounts flagged after the first confirmation; cost and latency per 1,000 events | [`docs/evaluation-harness.md`](evaluation-harness.md): "come in a later change" | missing |
-| R3 | Pauses, and tests on worlds without pauses | The settle-time assumption | Pauses per arm, backend and world | Model records hold pauses; the report shows neither | partly |
+| R1 | Result header | Runs and reruns: "the tuning freeze commit, the model id, the CLI version, N_live and every arm's τ are printed with every result table" | All six values | `rta/eval/report.py` prints all six with every table; `run_eval(frozen=...)` takes the frozen values, "not frozen" until P2 wires them | partly: waits for the freeze record (P2) |
+| R2 | Descriptive rows | Descriptive results | Step-ups per 100 benign sessions; ring accounts flagged after the first confirmation; cost and latency per 1,000 events | `rta/eval/harness.py`, `rta/eval/runs.py`; defined in [`docs/evaluation-harness.md`](evaluation-harness.md) | done |
+| R3 | Pauses, and tests on worlds without pauses | The settle-time assumption | Pauses per arm, backend and world | The report shows pauses per arm, backend and world (`rta/eval/runs.py`); no test reruns on worlds without pauses | partly |
 | R4 | FakeMeko's agreement with live Meko | Step 6: "retrieval hit@3 and decision agreement on the same worlds" | Both, on the live worlds | none | missing (and hit@3 is undefined, gap G7) |
-| R5 | Failed runs and repeats next to the result | Runs and reruns | Failed run, reason, repeat | none | missing |
+| R5 | Failed runs and repeats next to the result | Runs and reruns | Failed run, reason, repeat | Run records (`status`, `failure`, `repeat_of`) and the report's "Runs" section; the harness repeats no run (F8) | partly: no repeats yet |
 | R6 | Evaluation from frozen cutoffs and existing run records | One replay serves every cutoff: "Every run of an arm, in tuning and on the reported worlds, is a single replay"; Operating point: τ "never refitted on reported worlds" | Which run record (run id, its decisions) each arm and world used; the τ read from the freeze record | `rta eval` replays both tuning worlds, refits τ and replays every evaluation world itself (`rta/eval/harness.py` `_run_arm`); `run_world_model` writes decisions but refuses the reported seeds | missing |
 
 ### Process
