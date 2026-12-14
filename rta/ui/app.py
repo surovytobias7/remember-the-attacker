@@ -395,6 +395,21 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
         render_campaign_truth(demo, campaign, show)
 
 
+def render_playbook(playbook: D.PlaybookView) -> None:
+    where = (
+        "a passage of Meko's knowledge base returned by this update's own pattern search"
+        if playbook.source == "meko"
+        else "ranked on this machine (this arm makes no pattern search)"
+    )
+    score = "" if playbook.score is None else f", search score {playbook.score:.3f}"
+    st.markdown(f"**Fraud playbook.** {playbook.title}, section {playbook.section}")
+    with st.expander("What the playbook says"):
+        st.markdown(playbook.text)
+    st.caption(
+        f"From {where}{score}. Explanation only: the playbook changes no score, action or guard verdict."
+    )
+
+
 def render_why(demo: D.Demo, view: D.WhyView) -> None:
     st.markdown(chip(view.arm) + f" &nbsp; <small>{D.ARM_SHAPES[view.arm]}</small>", unsafe_allow_html=True)
     a, b = st.columns(2)
@@ -463,6 +478,8 @@ def render_why(demo: D.Demo, view: D.WhyView) -> None:
         )
     else:
         st.caption("Memory off: nothing is recalled." if view.arm == D.OFF else "No memory recalled.")
+    if view.playbook is not None:
+        render_playbook(view.playbook)
     written = len(view.memories_written)
     st.caption(
         f"Memories written at this update: {written}. "
