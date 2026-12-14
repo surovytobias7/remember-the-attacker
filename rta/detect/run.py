@@ -1,4 +1,5 @@
-"""Run the pipeline on one generated tuning or development world and write its outputs.
+"""Run the pipeline on one generated world and write its outputs: a tuning or development world,
+or, after the tuning freeze, a reported world its record names.
 
 The detector reads the accounts and the events, the analyst feed from the confirmed campaigns
 (``rta.detect.feed``), and nothing else. ``replay_world`` runs in memory; ``run_world`` also writes
@@ -22,15 +23,46 @@ from rta.detect.feed import feed_from_campaigns
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
 from rta.detect.poisoning import Poisoning, injected_events, summarize
-from rta.detect.score import pooled_cutoff, score_run, smallest_cutoff_within
+from rta.detect.score import pooled_cutoff, score_run, shown_waves, smallest_cutoff_within
 from rta.memory import FakeMeko, MemoryGateway, open_gateway
-from rta.world import TUNING_SEEDS, WorldData, generate, write_world
+from rta.playbooks import attach_playbooks
+from rta.world import (
+    REPORTED_SEEDS,
+    TUNING_SEEDS,
+    SeedNotAllowedError,
+    WorldData,
+    check_seed,
+    generate,
+    write_world,
+)
 from rta.world.generator import dumps_json
 
 # The development worlds of the protocol's pilot ("Pilot on development worlds"). Seeds 2-21 are
-# the reported worlds and must not be generated before the tuning freeze, so no run accepts them.
+# the reported worlds and must not be generated before the tuning freeze, so no run accepts them
+# until the freeze record unlocks them (check_runnable).
 DEVELOPMENT_SEEDS = tuple(range(100, 120))
 RUNNABLE_SEEDS = (*TUNING_SEEDS, *DEVELOPMENT_SEEDS)
+
+
+def check_runnable(seed: int) -> None:
+    """Refuse a seed no run may use: every run accepts the tuning seeds 0-1 and the development
+    seeds 100-119, and a reported seed (2-21) only once the valid tuning freeze record names it
+    (``rta.world.check_seed`` asks the record). Raises ``ValueError``, or its subclass
+    ``SeedNotAllowedError`` for a reported seed."""
+    if seed in RUNNABLE_SEEDS:
+        return
+    if seed in REPORTED_SEEDS:
+        try:
+            check_seed(seed)
+        except SeedNotAllowedError as exc:
+            raise SeedNotAllowedError(
+                f"{exc} Until then, runs accept the tuning seeds 0-1 and the development seeds 100-119."
+            ) from None
+        return
+    raise ValueError(
+        "only the tuning seeds 0-1, the development seeds 100-119 and, after the tuning freeze, the "
+        "reported seeds its record names may be run"
+    )
 
 
 def require_strict(runner: Any, seed: int) -> None:
@@ -77,6 +109,7 @@ async def replay_world(
     runner: Runner | None = None,
     poisoning: str = "none",
     store: str = "memory",
+    playbooks: bool = False,
 ) -> tuple[WorldData, RunResult]:
     """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
     at all; ``store="postgres"`` writes the run to the event store, see below). The detector gets
@@ -98,11 +131,15 @@ async def replay_world(
     With model agents on a tuning world, the client must be strict (``require_strict``, checked
     before any call) and the run's record must show no fallback (``checked_record``): the
     protocol allows no rules-only fallback in tuning runs. This holds for every entry point that
-    replays a world (``run_world``, ``fit_world_pair``, the model runs and the harness)."""
-    if seed not in RUNNABLE_SEEDS:
-        raise ValueError(
-            "only the tuning seeds 0-1 and the development seeds 100-119 may be run before the tuning freeze"
-        )
+    replays a world (``run_world``, ``fit_world_pair``, the model runs and the harness).
+
+    ``playbooks`` (opt-in, off in every arm; docs/playbooks.md) adds the fraud-playbook
+    explanation to each case update's trace line and decision turn. With memory ``patterns`` the
+    playbooks are first uploaded to FakeMeko's knowledge base through the decider's gateway, so
+    the explanation comes from the knowledge-base passages of each update's own pattern search;
+    otherwise it is ranked in process and no Meko call is added. Decisions are the same either
+    way; the traces, the run statistics and, with the upload, the run's Meko calls are not."""
+    check_runnable(seed)
     mode = MemoryMode(memory)
     arm = Poisoning(poisoning)
     backend_kind = Store(store)
@@ -152,6 +189,7 @@ async def replay_world(
     else:
         shared = SharedMemory(mode, gateways, poisoning=arm)
     try:
+        uploads = await attach_playbooks(shared, gateways.get("decider")) if playbooks else []
         channel_agents = make_agents(agents, runner, run_id=run_id)  # model: restores and checks the pin
         client = _client(channel_agents)
         if client is not None:
@@ -175,6 +213,8 @@ async def replay_world(
             await gateway.aclose()
         if backend is not None:
             backend.close()
+    if playbooks:
+        result.stats["playbooks"]["uploaded"] = [u.as_stat() for u in uploads]
     if agents == "model":
         result.stats["model"] = model_stats(channel_agents)
         if client is not None and client.cli is not None:
@@ -215,13 +255,14 @@ async def run_world(
     runner: Runner | None = None,
     poisoning: str = "none",
     store: str = "memory",
+    playbooks: bool = False,
 ) -> dict[str, Any]:
     """Replay one world (``replay_world``) and write the world, the decisions, the traces and a
     scored summary under ``out``; a poisoning arm also writes its injected contacts
     (``injections.jsonl``) and their decisions (``injected_decisions.jsonl``)."""
     world, result = await replay_world(
         seed, memory=memory, agents=agents, cutoff=cutoff, settings=settings, runner=runner,
-        poisoning=poisoning, store=store,
+        poisoning=poisoning, store=store, playbooks=playbooks,
     )  # fmt: skip
     run_id = run_id_for(seed, memory, agents, poisoning)
     directory = out / run_id
@@ -231,8 +272,9 @@ async def run_world(
         write_jsonl(directory / "injected_decisions.jsonl", result.injected_decisions)
     write_jsonl(directory / "decisions.jsonl", result.decisions)
     write_jsonl(directory / "trace.jsonl", result.traces)
-    score = score_run(world, result.decisions)
-    within = smallest_cutoff_within(world, result.decisions)
+    waves = shown_waves([seed])  # wave 3 only for a reported world, after the freeze
+    score = score_run(world, result.decisions, waves=waves)
+    within = smallest_cutoff_within(world, result.decisions, waves=waves)
     summary = {
         "run_id": run_id,
         "seed": seed,

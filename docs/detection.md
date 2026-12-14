@@ -19,7 +19,8 @@ uv run rta run --seed 0 --store postgres    # exact joins and results on the eve
 ```
 
 `rta run` accepts the tuning seeds 0 and 1; the pilot also runs the development seeds 100-119.
-No run accepts the reported seeds 2-21, which must not exist before the tuning freeze. Memory
+No run accepts the reported seeds 2-21, which must not exist before the tuning freeze; after it,
+the freeze record unlocks the ones it names ([`docs/freeze-record.md`](freeze-record.md)). Memory
 runs on FakeMeko only for now: the command refuses any other `RTA_MEKO_MODE`, so it never spends
 Meko quota. Output goes to
 `data/generated/runs/seed-<n>-memory-<mode>-<agents>/` (ignored by git): the generated world,
@@ -76,7 +77,8 @@ Code is in [`rta/detect/`](../rta/detect/).
      `rta eval` run tuning worlds, where the protocol allows no rules-only fallback, so neither
      falls back (only a test's client falls back, to the rules observation, marked
      `rules-fallback` in the trace).
-     The same input in the same run is asked once, answers are cached so a stopped run resumes,
+     The same input in the same run is asked once, answers are cached so a stopped run resumes
+     (for development; the protocol counts a restart after a failure as a repeat, [`docs/model-mode.md`](model-mode.md), "Resuming and the protocol"),
      and `--parallel` asks a run's inputs concurrently without changing a decision. An agent with
      no signal in its channel makes no call. The model sees safe event fields only: no account,
      session, device, IP, payee or caller identifiers and no support transcript.
@@ -140,7 +142,9 @@ check's scoring); nothing in the pipeline reads `labels.jsonl` or the rest of `c
 It scores waves 1 and 2 only: before the tuning freeze wave 3 is held out of the design, so
 `score.py` first drops wave 3's campaigns and attack events (`shown_world`) and no wave-3 outcome
 is computed or written. The replay itself runs on the whole event stream, and `decisions.jsonl`
-has a line for every event.
+has a line for every event. With the opt-in playbook explanation (`playbooks=True`, used only by
+the demo), each `trace.jsonl` line also names the best-matching fraud-playbook section; it
+changes no decision ([`docs/playbooks.md`](playbooks.md)).
 
 ## Behaviour-level recall
 

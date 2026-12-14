@@ -230,7 +230,9 @@ yet.
 - **No rules-only fallback in tuning and reported runs.** `rta run` runs the tuning worlds only,
   and `rta eval` fits every arm on them (and keeps the same client for its development worlds), so
   both always build a strict client: a call whose retries ran out fails the run (`model run failed (infrastructure failure)`, exit code 3). Since
-  every answered call is cached, starting the same command again resumes the run. The code
+  every answered call is cached, starting the same command again resumes the run; that is for
+  development, since the protocol counts a tuning or reported run started again after a failure as
+  a repeat ("Resuming and the protocol" below). The code
   enforces it below the commands too: every replay of a tuning world with model agents
   (`replay_world`, so also `run_world`, the fits and the harness) refuses a client that could fall
   back, before any call, and a client built for want of one is strict; `run_eval` with a model arm
@@ -274,6 +276,14 @@ every answer it already had and asks only the rest. Because the scoring reads an
 feeds into an input, a change to the scoring (weights, the guard, the cutoff) can be refitted from
 the cache with no new call.
 
+**Resuming and the protocol.** Resuming from the cache is how the code works today, and it is for
+development. The [evaluation protocol](evaluation-protocol.md) (since 13 Dec 2026) counts a tuning
+or reported run that is started again after it failed as a repeat, which gets a new run id and
+starts with no cached answers ("What each arm sees", State; "Runs and reruns"). The code still
+gives a run a fixed run id (`run_id_for` in `rta/detect/run.py`), so a restart would reuse the
+failed run's answers. Until each run gets a new run id ([`docs/tuning-freeze.md`](tuning-freeze.md),
+W5 and F8), such a restart needs at least `--model-cache off`, and it still has the old run id.
+
 The cache holds case inputs (safe event fields only, as the model saw them) and answers: no
 decision, score, label or campaign. `--model-cache shared` lets runs share answers to identical
 inputs (arms A and B see the same inputs, for example). That is for development only: the
@@ -309,7 +319,8 @@ campaign is never scored, printed or written.
   and each run's model record. The injected contacts' decisions are kept apart from the world's,
   so the fit reads the same benign cohort as every other arm's. A later `rta run --seed 0
   --poisoning governed --agents model` has the same run id as the fit's run of seed 0, so with the
-  default cache it is answered from the fit's answers.
+  default cache it is answered from the fit's answers. Such a later run is not a tuning run of its
+  own: the fit's two runs are the arm's tuning runs.
 
 ## Parallel calls
 

@@ -66,6 +66,20 @@ class LedgerCorrupt(BudgetExceeded):
         self.cap = 0
 
 
+class WritesInDoubt(RuntimeError):
+    """A run made Meko writes whose outcome is unknown (a memory write or a logged turn that was
+    sent and never acknowledged): Meko may have stored them, so the run fails and its memory state
+    is never used ("Memory writes in doubt" in the evaluation protocol). ``pending`` lists them
+    (``rta.memory.gateway.InDoubt``); the message gives only their number, because a key holds
+    the caller's ids."""
+
+    def __init__(self, pending: tuple[object, ...]) -> None:
+        super().__init__(
+            f"{len(pending)} Meko write(s) in doubt; the run fails and its memory state is not used"
+        )
+        self.pending = pending
+
+
 class StorageFailed(OSError):
     """A file the gateway keeps (a cassette, a run's manifest, the write index) could not be read
     or written. The message is fixed and the file system's error is neither the cause nor the

@@ -35,6 +35,9 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     monkeypatch.setenv("RTA_ENV_FILE", str(tmp_path / "no-secrets.env"))
     # Never touch the developer's real quota ledger.
     monkeypatch.setenv("RTA_LEDGER_FILE", str(tmp_path / "ledger" / "meko-ledger.jsonl"))
+    # No tuning freeze record: the reported seeds stay refused unless a test writes its own record
+    # (tests/test_freeze.py checks the committed one, once it exists).
+    monkeypatch.setattr("rta.freeze.RECORD_PATH", tmp_path / "no-freeze-record.json")
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

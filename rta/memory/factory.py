@@ -7,14 +7,16 @@ import hashlib
 import json
 import os
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from uuid import UUID
 
-from rta.config import MekoMode, Settings
+from rta.config import MekoMode, Settings, load
 from rta.memory.errors import guarded_io
 from rta.memory.fake import FakeMeko
 from rta.memory.gateway import Datapacks, MemoryGateway, WriteIndex
 from rta.memory.ledger import QuotaLedger
+from rta.memory.metering import MeteringSettings
 from rta.memory.throttle import TokenBucket
 from rta.memory.transport import Cassette, McpTransport, RecordingTransport, ReplayTransport, Transport
 
@@ -46,6 +48,9 @@ def open_gateway(
     agent_id: str,
     run_id: str | None = None,
     fake: FakeMeko | None = None,
+    run_caps: Mapping[str, int] | None = None,
+    pool: str | None = None,
+    metering: MeteringSettings | None = None,
 ) -> MemoryGateway:
     """A gateway for ``settings.meko_mode``.
 
@@ -62,6 +67,13 @@ def open_gateway(
     write index next to the ledger, shared by every gateway and process: two agents of one run
     never send the same key. A recording keeps each claim's outcome in the cassette, and its
     replay takes them from there instead of from an index.
+
+    In ``record`` and ``live`` mode the gateway's quota ledger takes ``run_caps`` (the run's
+    allocation per bucket, see ``rta.memory.ledger.allocation_for``; they need ``run_id``) and
+    ``pool`` (the traffic it meters, which may draw on that pool's reservation, see
+    ``QuotaLedger.reserve_pool``), and meters the poll tools as ``metering`` says (default: the
+    ``RTA_MEKO_METER_*`` settings, see ``rta.memory.metering``). The other modes spend no quota
+    and have no ledger, so they ignore all three.
 
     Every error has a fixed message. A file system failure (a missing permission, a file where a
     folder belongs) raises :class:`~rta.memory.errors.StorageFailed`, without the original error
@@ -95,7 +107,10 @@ def open_gateway(
     key = settings.meko_api_key.get_secret_value()
     transport = McpTransport(settings.meko_mcp_url, key, client_name=agent_id)
     writes = WriteIndex(settings.ledger_file.with_name(WRITE_INDEX))
-    ledger = QuotaLedger(settings.ledger_file, run_id=run_id)
+    unmetered = (metering if metering is not None else load(MeteringSettings)).unmetered()
+    ledger = QuotaLedger(
+        settings.ledger_file, run_caps=dict(run_caps or {}), run_id=run_id, pool=pool, unmetered=unmetered
+    )
     if mode is MekoMode.RECORD:
         # The cassette last, so that a failure above (another recording's datapacks, say) leaves
         # no empty cassette behind to block the run id.

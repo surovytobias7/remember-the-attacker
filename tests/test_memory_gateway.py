@@ -91,6 +91,9 @@ async def no_sleep(seconds: float) -> None:
 
 
 def gateway(transport: Any = None, **kwargs: Any) -> MemoryGateway:
+    # One attempt per call unless a test asks for retries: these tests predate the retry schedule,
+    # which tests/test_memory_retries.py covers, and its waits are minutes long.
+    kwargs.setdefault("retry_waits", ())
     return MemoryGateway(transport or FakeMeko(), PACKS, agent_id="arm-c", run_id="seed-0", **kwargs)
 
 
@@ -2263,6 +2266,7 @@ def test_a_session_that_began_closing_is_never_used(tmp_path: Path, caller: str)
             ledger=ledger,
             throttle=TokenBucket(per_minute=60, burst=1, clock=lambda: ticks[0], sleep=throttled),
             writes=WriteIndex(tmp_path / "writes.jsonl"),
+            retry_waits=(),  # one attempt: the retry of a call never sent is tested elsewhere
         )
         await closer.recall_behavior("x")  # opens the shared session
         await other.recall_behavior("x")  # the other gateway knows its conversation

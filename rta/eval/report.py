@@ -27,8 +27,16 @@ def _label(report: dict[str, Any], name: str) -> str:
 def render(report: dict[str, Any]) -> str:
     seeds = report["seeds"]
     rules = sorted({a for a, agents in report["agents"].items() if agents == "rules" and a != "B0"})
+    # Reported worlds (2-21) reach run_eval only after the tuning freeze unlocked them. Until
+    # item R6, τ is still refitted on the tuning worlds rather than read from the freeze record.
+    if set(seeds) <= set(range(2, 22)):
+        title = (
+            "# Evaluation (reported worlds; τ refitted on the tuning worlds, not read from the freeze record)"
+        )
+    else:
+        title = "# Evaluation (development worlds; not a result)"
     lines = [
-        "# Evaluation (development worlds; not a result)",
+        title,
         "",
         f"{_worlds(seeds)}, FakeMeko, false-positive budget"
         f" {report['budget'] * 100:g}% fitted on the tuning worlds 0-1.",

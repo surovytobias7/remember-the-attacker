@@ -21,7 +21,11 @@ def register(commands: argparse._SubParsersAction) -> None:
     )
     pin.set_defaults(handler=_pin)
     plan = actions.add_parser("plan", help="count the calls a model run would make (no model call)")
-    plan.add_argument("--seeds", default="0,1", help="tuning or development seeds (default 0,1)")
+    plan.add_argument(
+        "--seeds",
+        default="0,1",
+        help="tuning or development seeds, or reported seeds the freeze record names (default 0,1)",
+    )
     plan.add_argument(
         "--memory", default="off,signals,patterns", help="memory modes (default off,signals,patterns)"
     )
@@ -98,17 +102,18 @@ def _plan(args: argparse.Namespace) -> int:
 
     from rta.detect.answer_cache import AnswerCache
     from rta.detect.model_runs import plan_runs
-    from rta.detect.run import RUNNABLE_SEEDS
+    from rta.detect.run import check_runnable
 
     try:
         seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
     except ValueError:
         print("--seeds must be comma-separated numbers")
         return 2
-    if not set(seeds) <= set(RUNNABLE_SEEDS):
-        print(
-            "only the tuning seeds 0-1 and the development seeds 100-119 may be generated before the freeze"
-        )
+    try:
+        for seed in seeds:
+            check_runnable(seed)
+    except ValueError as exc:
+        print(exc)
         return 2
     memories = [m.strip() for m in args.memory.split(",") if m.strip()]
     if not set(memories) <= {"off", "signals", "patterns"}:
