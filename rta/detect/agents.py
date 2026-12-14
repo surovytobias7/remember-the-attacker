@@ -270,8 +270,8 @@ class ModelAgent:
 def make_agents(
     mode: Literal["rules", "model"], runner: Runner | ModelClient | None = None, *, run_id: str | None = None
 ) -> dict[str, ChannelAgent]:
-    """The four channel agents. In model mode, ``runner`` is a ``ModelClient`` (the default builds one
-    from the settings) or a bare runner for tests; a client restores its isolated configuration
+    """The four channel agents. In model mode, ``runner`` is a ``ModelClient`` (the default builds a
+    strict one from the settings) or a bare runner for tests; a client restores its isolated configuration
     and checks the pin for the run ``run_id`` before any call."""
     from rta.detect.features import CHANNELS
 
@@ -281,7 +281,7 @@ def make_agents(
     if runner is None:
         from rta.detect.model_client import ModelClient
 
-        runner = ModelClient.from_settings()
+        runner = ModelClient.from_settings(strict=True)  # no rules-only fallback (docs/model-mode.md)
     if not callable(runner):
         runner.begin_run(scope)
     return {c: ModelAgent(c, runner, scope) for c in CHANNELS}
