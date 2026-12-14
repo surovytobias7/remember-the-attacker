@@ -76,6 +76,10 @@ from rta.memory.metering import MeteringSettings
 from rta.world import TUNING_SEEDS
 from rta.world.generator import dumps_json
 
+# live.json's status between the run's outputs and the live-run log's end line: the log decides,
+# so a run whose end never reached the log is never shown completed in its folder.
+UNCONFIRMED = "unconfirmed: see the live-run log"
+
 # The buckets an arm's run meters, each with a cost (step 1) and an owner's portal reading (B11).
 RUN_BUCKETS = ("turns", "memory_search", "context_search", "memory_add")
 # A tool metered in each bucket, to ask the ledger whether the bucket can be spent at all.
@@ -508,7 +512,8 @@ async def _one_run(
         # repeated at once like any other crash).
         record["degradations"] = _degradations(gateways)
         record["used_in_run"] = _used(backend, run_id)
-        record["status"], record["reason"], record["repeatable"] = "completed", None, False
+        # Provisional until the live-run log, which decides, holds the run's end (below).
+        record["status"], record["reason"], record["repeatable"] = UNCONFIRMED, None, False
         _write_outputs(directory, record, world_data, result, cutoff, backend)
     except WritesInDoubt as exc:
         pending = [asdict(doubt) for doubt in exc.pending]
@@ -541,6 +546,11 @@ async def _one_run(
     # Outside the run's handlers: if the log cannot be written, the run stays unfinished in it, and
     # the world's next start is its repeat (the log fails closed rather than record two ends).
     log.end(run_id, "completed")
+    record["status"] = "completed"
+    try:  # live.json says completed only once the log does; if this fails it stays unconfirmed
+        (directory / "live.json").write_bytes(dumps_json(record))
+    except OSError:
+        record["live_json_confirmed"] = False
     return record
 
 

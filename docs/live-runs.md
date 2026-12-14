@@ -106,7 +106,11 @@ rta run --seed 100 --memory patterns --live-confirm \
 
 The run writes `decisions.jsonl`, `trace.jsonl`, `summary.json` (with the shown waves' results
 only), `live.json` (run id, datapacks, probes, reconciliation, allocation, use per bucket,
-degradations, failure and repeat) and `meko-attempts.jsonl` under `<out>/<run id>/`.
+degradations, failure and repeat) and `meko-attempts.jsonl` under `<out>/<run id>/`. The
+live-run log decides how a run ended: a complete run's `live.json` says
+`unconfirmed: see the live-run log` until the log holds its `completed` end, and is rewritten as
+`completed` only then. If the process dies in between, or the log cannot be written, the run is
+failed in the log and its folder never says it completed.
 
 ## The live-run log and retired datapacks
 

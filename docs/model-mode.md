@@ -21,8 +21,12 @@ uv run rta eval --agents arm                 # every arm with its own agents, D 
 `rta run` and `rta eval` take two options for model agents: `--parallel N` (calls at a time,
 default 4) and `--model-cache run|shared|off` (default `run`). Their model runs never fall back to
 the rules (see "Failed calls, usage limits and fallbacks"): both commands include tuning runs
-(`rta run` runs the tuning worlds only; `rta eval` fits every arm on them before it replays the
-development worlds 100-119), and the protocol disables the fallback in tuning and reported runs.
+(`rta run` runs the tuning worlds only, except on the live path below; `rta eval` fits every arm
+on them before it replays the development worlds 100-119), and the protocol disables the fallback
+in tuning and reported runs. The live path of `rta run` (`--live-confirm` or `--live-dry-run`,
+[`docs/live-runs.md`](live-runs.md)) runs the development worlds 100-119 too, ignores
+`--parallel` (it calls the model one call at a time, with no prefetch) and refuses
+`--model-cache shared`; each of its runs has a new run id, so it starts with no cached answers.
 `rta eval` keeps its client strict for the development replays too. `--no-fallback` is still
 accepted, so commands written with it work, but it changes nothing.
 
@@ -227,10 +231,11 @@ yet.
   stderr. If the run ends during a pause (a strict failure elsewhere, say), the pause is closed at
   that moment and marked `interrupted`. The 50th stop of the same call ends its retries, with no further pause (so at most 49
   pauses per call): the call counts as one whose retries ran out (`usage_limit_unresolved`).
-- **No rules-only fallback in tuning and reported runs.** `rta run` runs the tuning worlds only,
-  and `rta eval` fits every arm on them (and keeps the same client for its development worlds), so
+- **No rules-only fallback in tuning and reported runs.** `rta run` runs the tuning worlds only
+  (its live path also the development worlds, always strict), and `rta eval` fits every arm on them (and keeps the same client for its development worlds), so
   both always build a strict client: a call whose retries ran out fails the run (`model run failed (infrastructure failure)`, exit code 3). Since
-  every answered call is cached, starting the same command again resumes the run; that is for
+  every answered call is cached, starting the same command again resumes the run (not on the live
+  path, where every run has a new run id and starts with no cached answers); that is for
   development, since the protocol counts a tuning or reported run started again after a failure as
   a repeat ("Resuming and the protocol" below). The code
   enforces it below the commands too: every replay of a tuning world with model agents
@@ -279,10 +284,12 @@ the cache with no new call.
 **Resuming and the protocol.** Resuming from the cache is how the code works today, and it is for
 development. The [evaluation protocol](evaluation-protocol.md) (since 13 Dec 2026) counts a tuning
 or reported run that is started again after it failed as a repeat, which gets a new run id and
-starts with no cached answers ("What each arm sees", State; "Runs and reruns"). The code still
-gives a run a fixed run id (`run_id_for` in `rta/detect/run.py`), so a restart would reuse the
-failed run's answers. Until each run gets a new run id ([`docs/tuning-freeze.md`](tuning-freeze.md),
-W5 and F8), such a restart needs at least `--model-cache off`, and it still has the old run id.
+starts with no cached answers ("What each arm sees", State; "Runs and reruns"). The live path of
+`rta run` does this: each run gets a new run id, so it starts with no cached answers, and a failed
+run is repeated once, at once, by the same command ([`docs/live-runs.md`](live-runs.md); W5 and F8
+of [`docs/tuning-freeze.md`](tuning-freeze.md)). Other runs still have a fixed run id
+(`run_id_for` in `rta/detect/run.py`), so restarting one reuses the failed run's answers; such a
+restart needs at least `--model-cache off`, and it still has the old run id.
 
 The cache holds case inputs (safe event fields only, as the model saw them) and answers: no
 decision, score, label or campaign. `--model-cache shared` lets runs share answers to identical
@@ -324,7 +331,7 @@ campaign is never scored, printed or written.
 
 ## Parallel calls
 
-With `--parallel N` above 1, each run first replays its world without calling: every agent
+With `--parallel N` above 1 (not on the live path, which calls one at a time), each run first replays its world without calling: every agent
 records its case input and returns its rules observation. The recorded inputs are then asked
 with at most N calls at a time, and the real replay follows in event order, served from those
 answers. Decisions stay those of a sequential run because no agent's case input depends on an

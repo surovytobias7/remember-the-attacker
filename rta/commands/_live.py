@@ -119,6 +119,8 @@ def run_live(args: argparse.Namespace, settings: Any) -> int:
     if result["degradations"]:
         print(f"degraded gateways: {len(result['degradations'])} refusals (see live.json)")
     print(f"written to {result['directory']}")
+    if result.get("live_json_confirmed") is False:
+        print("its live.json could not be marked completed; the live-run log holds the completed end")
     return 0
 
 

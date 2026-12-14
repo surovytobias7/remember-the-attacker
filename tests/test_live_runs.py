@@ -722,3 +722,23 @@ def test_a_failed_probe_s_results_are_in_the_live_run_log(tmp_path, monkeypatch)
     first = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()[0]
     assert first.status == "failed"
     assert first.probes["memory_count"]["signals"] == 3
+
+
+def test_live_json_says_completed_only_once_the_log_does(tmp_path, monkeypatch):
+    original = LiveLog.end
+
+    def end(self, run_id, status, **kwargs):
+        if status == "completed":
+            raise OSError("the log cannot be written")
+        return original(self, run_id, status, **kwargs)
+
+    monkeypatch.setattr(LiveLog, "end", end)
+    with pytest.raises(OSError, match="cannot be written"):
+        run(tmp_path)
+    (saved,) = [json.loads(p.read_text("utf-8")) for p in (tmp_path / "out").glob("*/live.json")]
+    assert saved["status"] == live.UNCONFIRMED
+    monkeypatch.setattr(LiveLog, "end", original)
+    log = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl")
+    with log.running():  # the next live run ends it as failed; its folder never said completed
+        pass
+    assert log.runs()[0].status == "failed"
