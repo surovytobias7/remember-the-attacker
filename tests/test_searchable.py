@@ -1018,3 +1018,71 @@ def test_a_wait_with_fractional_milliseconds_is_logged_as_is(tmp_path):
     assert run(waits.before_read()) == 10.0008  # not rounded up past the wait itself
     (wait,) = [line for line in lines(log) if line["event"] == "wait"]
     assert wait["slept"] == wait["seconds"] == 10.0008
+
+
+class _BackClock(Clock):
+    """A clock that goes back ``back`` seconds during its first sleep."""
+
+    def __init__(self, back: float) -> None:
+        super().__init__()
+        self.back = back
+
+    async def sleep(self, seconds: float) -> None:
+        await super().sleep(seconds)
+        if self.back:
+            self.at -= timedelta(seconds=self.back)
+            self.back = 0
+
+
+@pytest.mark.parametrize("back", [3, 8])
+@pytest.mark.parametrize("what", ["write", "turn"])
+def test_a_clock_that_goes_back_during_a_wait_stops_the_measurement(tmp_path, back, what):
+    clock = _BackClock(back)
+    gw, log = gateway(tmp_path, clock, FakeMeko(verbatim_extraction=True)), new_log(tmp_path)
+    if what == "write":
+        run(gw.write_signal("w-1", TEXT))
+        item = measure_write(gw, log, clock)
+    else:
+        run(gw.log_turn("case 7: device fingerprint reused across accounts", "escalate", seed="t-1"))
+        item = measure_turn(gw, log, clock).measurement
+    assert item.status == "stopped"  # neither a short time nor a crash
+    assert item.seconds is None
+    assert log.longest() is None
+    assert polls(log) == []  # stopped before its first poll was sent
+
+
+def test_a_send_time_earlier_than_the_last_stops_the_measurement(tmp_path, monkeypatch):
+    clock = Clock()
+    gw, log = gateway(tmp_path, clock, FakeMeko(verbatim_extraction=True)), new_log(tmp_path)
+    run(gw.log_turn("case 7: device fingerprint reused across accounts", "escalate", seed="t-1"))
+    original = FakeMeko.call
+
+    async def back(self, name, args, *, reservation=None):
+        if name == "memory_search":
+            clock.at -= timedelta(seconds=4)  # between the describe and the search
+        return await original(self, name, args, reservation=reservation)
+
+    monkeypatch.setattr(FakeMeko, "call", back)
+    result = measure_turn(gw, log, clock)
+    assert result.measurement.status == "stopped"
+    assert [p["tool"] for p in polls(log)][-1] == "memory_search"  # logged, then refused as a time
+
+
+def test_a_small_step_back_within_the_tolerance_is_kept(tmp_path):
+    clock = _BackClock(0.05)
+    gw, log = gateway(tmp_path, clock), new_log(tmp_path)
+    run(gw.write_signal("w-1", TEXT))
+    item = measure_write(gw, log, clock)
+    assert item.status == "found"
+    assert item.seconds == pytest.approx(4.95)
+
+
+def test_a_blank_line_fails_closed(tmp_path):
+    log = new_log(tmp_path)
+    log.measured(Measurement("run-1", "write", "w", "signals", "found", 5.0, 0))
+    log.late("run-1", "m-late")
+    assert log.assumption_failed(final=True)
+    data = log.path.read_bytes().splitlines(keepends=True)
+    log.path.write_bytes(data[0] + b"   \n")  # the late memory's record wiped
+    with pytest.raises(SearchableLogUnreadable):
+        log.assumption_failed(final=True)

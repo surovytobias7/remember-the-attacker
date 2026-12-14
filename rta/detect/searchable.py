@@ -346,9 +346,7 @@ class SearchableLog:
             raise SearchableLogUnreadable(
                 "the time-to-searchable log holds a line it cannot read; repair it first"
             ) from None
-        for line in lines:
-            if not line.strip():
-                continue
+        for line in lines:  # a blank line too: it may be a record that was wiped
             try:
                 _apply(json.loads(line, parse_constant=_no_constant, object_pairs_hook=_unique), state)
             except (ValueError, KeyError, TypeError, OverflowError):
@@ -560,9 +558,53 @@ def _stamp(at: datetime) -> str:
 # ----- the measurement (L4) -----------------------------------------------------------------------
 
 
-class PollCutoff(Exception):
+class MeasurementStopped(Exception):
+    """The measurement stops without a result (``stopped``): its write or turn needs a wait like
+    an unmeasured one."""
+
+
+class PollCutoff(MeasurementStopped):
     """Raised by the cutoff guard just before a poll (or a retry or page of one) would be reserved
     and sent in the named month: the measurement stops without a result."""
+
+
+class ClockWentBack(MeasurementStopped):
+    """The clock read earlier than one already seen in this measurement (beyond
+    ``CLOCK_TOLERANCE``), or a wait ended before its deadline: its times cannot be trusted, so the
+    measurement stops without a result."""
+
+
+# How far a clock reading may fall behind the latest one seen before the measurement stops. A
+# smaller step back changes a time by less than this, and every time is at least 5 seconds.
+CLOCK_TOLERANCE = 0.1
+
+
+class _Watch:
+    """The clock of one measurement: every reading, send time and wait is checked against the
+    latest moment seen (from the write or the end of the turn on)."""
+
+    def __init__(self, clock: Clock, since: datetime | None) -> None:
+        self.clock, self.latest = clock, since
+
+    def see(self, moment: datetime) -> None:
+        if self.latest is not None and (self.latest - moment).total_seconds() > CLOCK_TOLERANCE:
+            raise ClockWentBack("the clock went back during a time-to-searchable measurement")
+        if self.latest is None or moment > self.latest:
+            self.latest = moment
+
+    def read(self) -> datetime:
+        now = self.clock()
+        self.see(now)
+        return now
+
+    async def sleep_until(self, deadline: datetime, sleep: Sleep) -> None:
+        """Sleep until ``deadline``; a clock that then reads earlier went back during the wait."""
+        remaining = (deadline - self.read()).total_seconds()
+        if remaining <= 0:
+            return
+        await sleep(remaining)
+        if (deadline - self.read()).total_seconds() > CLOCK_TOLERANCE:
+            raise ClockWentBack("the clock went back during a time-to-searchable wait")
 
 
 class _CutoffThrottle:
@@ -706,12 +748,14 @@ class _Poller:
         key: str,
         clock: Clock,
         named_month: str,
+        since: datetime | None = None,
     ) -> None:
         self.gateway, self.log, self.run, self.kind, self.key = gateway, log, run, kind, key
         self.clock, self.named_month = clock, named_month
+        self.watch = _Watch(clock, since)
 
     def _stop_if_cut_off(self) -> None:
-        if _cut_off(self.gateway) or not polls_allowed(self.clock(), self.named_month):
+        if _cut_off(self.gateway) or not polls_allowed(self.watch.read(), self.named_month):
             raise PollCutoff("no time-to-searchable poll is sent in the named month")
 
     async def send(self, tool: str, call: Callable[[], Awaitable[Any]]) -> tuple[Any, datetime | None]:
@@ -726,7 +770,7 @@ class _Poller:
         self._first = len(self._sends)
         try:
             result = await call()
-        except PollCutoff:
+        except MeasurementStopped:
             self._log(attempts[start:])
             raise
         except MekoError:
@@ -767,19 +811,15 @@ class _Poller:
             at = next(times) if a.sent_at else None
             self.log.poll(self.run, self.kind, self.key, a.tool, a.attempt, at, a.outcome, a.metered)
             out.append((a, at))
+        for _, at in out:  # every line logged first, then the send times checked in order
+            if at is not None:
+                self.watch.see(at)
         return out
 
 
 def _cut_off(gateway: MemoryGateway) -> bool:
     """Whether the gateway stopped because its ledger refused an attempt in the named month."""
     return "named-month" in (gateway.degraded or "")
-
-
-async def _wait_until(anchor: datetime, wait: int, clock: Clock, sleep: Sleep) -> None:
-    """Sleep until ``wait`` seconds after ``anchor`` (the previous poll's actual send)."""
-    remaining = (anchor + timedelta(seconds=wait) - clock()).total_seconds()
-    if remaining > 0:
-        await sleep(remaining)
 
 
 async def measure_write(
@@ -804,17 +844,17 @@ async def measure_write(
     the write needs a wait like an unmeasured one, as for any poll that comes back at or after the
     cutoff. Raises :class:`PollRefused` on a refusal before it."""
     guard_polls(gateway, clock, named_month)
-    poller = _Poller(gateway, log, run, "write", key, clock, named_month)
+    poller = _Poller(gateway, log, run, "write", key, clock, named_month, since=written_at)
     tool = SEARCH_TOOL[pack]
     search = gateway.recall_behavior if pack == "signals" else gateway.recall_pattern_candidates
     anchor = written_at
     for wait in WAITS:
-        await _wait_until(anchor, wait, clock, sleep)
         try:
+            await poller.watch.sleep_until(anchor + timedelta(seconds=wait), sleep)
             recall, sent = await poller.send(tool, lambda: search(text, limit=top_k))
-        except PollCutoff:
+            sent = sent or poller.watch.read()
+        except MeasurementStopped:
             return _keep(log, Measurement(run, "write", key, pack, "stopped", None, 0))
-        sent = sent or clock()
         if any(hit.metadata.get("rta_key") == key for hit in recall.hits):
             return _keep(
                 log, Measurement(run, "write", key, pack, "found", (sent - written_at).total_seconds(), 0)
@@ -844,7 +884,7 @@ async def take_listing(
         listing, _ = await _Poller(gateway, log, run, "turn", key, clock, named_month).send(
             "memory_get_all", lambda: gateway.list_memories("signals")
         )
-    except PollCutoff:
+    except MeasurementStopped:
         return None
     return frozenset(memory.id for memory in listing.memories)
 
@@ -871,7 +911,7 @@ async def measure_turn(
     time-to-searchable is the time until its last memory is found; with no memory by the seventh
     poll it is ``non_extracting`` (not in the maximum), with one not found ``not_found``."""
     guard_polls(gateway, clock, named_month)
-    poller = _Poller(gateway, log, run, "turn", key, clock, named_month)
+    poller = _Poller(gateway, log, run, "turn", key, clock, named_month, since=ended_at)
     anchor, count, listing = ended_at, len(before), before
     memories: dict[str, str] = {}
     found: dict[str, datetime] = {}
@@ -882,12 +922,12 @@ async def measure_turn(
         )
 
     for wait in WAITS:
-        await _wait_until(anchor, wait, clock, sleep)
         try:
+            await poller.watch.sleep_until(anchor + timedelta(seconds=wait), sleep)
             now_count, sent = await poller.send(
                 "datapack_describe", lambda: gateway.count_memories("signals")
             )
-            anchor = sent or clock()
+            anchor = sent or poller.watch.read()
             if now_count != count:
                 count = now_count
                 listed, _ = await poller.send("memory_get_all", lambda: gateway.list_memories("signals"))
@@ -905,8 +945,8 @@ async def measure_turn(
                     "memory_search", lambda text=text: gateway.recall_behavior(text, limit=top_k)
                 )
                 if any(h.id == memory_id for h in recall.hits):
-                    found[memory_id] = hit_sent or clock()
-        except PollCutoff:
+                    found[memory_id] = hit_sent or poller.watch.read()
+        except MeasurementStopped:
             return result("stopped", None)
     if not memories:
         return result("non_extracting", None)

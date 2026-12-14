@@ -47,6 +47,11 @@ development measurement, and S (L6) is fitted with `fit_sample_size` once the mo
   back: an answer, a refusal, an error, a degraded gateway or the cutoff guard. At or after the
   cutoff (below), the measurement stops without a result (`stopped`), whatever the cause: an
   answer that comes back after 23:50 is not used, even for a poll sent before it.
+- **A clock that goes back** stops the measurement without a result too (`stopped`). Every clock
+  reading, actual send time and end of a wait in one measurement is checked against the latest
+  moment it has seen, from the write or the end of the turn on. One more than
+  `CLOCK_TOLERANCE` (0.1 seconds) earlier means the times cannot be trusted. A smaller step back
+  changes a time by less than that, and every time is at least 5 seconds.
 - **A refused poll** is not a "not found". Before the cutoff, Meko or the ledger refusing it (a
   Meko error, a rate limit whose retry was refused too, retries that ran out) or the gateway
   degrading, for this poll or earlier, raises `PollRefused`, and the tuning run is an
@@ -138,7 +143,7 @@ is never `non_extracting`. A turn is in the signals datapack. A `non_extracting`
 a `found` or `not_found` turn has at least one, and a `stopped` turn has any number so far (none
 if it stopped before its first listing found one).
 A record that fails it is never written (`ValueError`, the file unchanged). A line it cannot read
-(not UTF-8, or not such a record) makes every read fail (`SearchableLogUnreadable`) until the file is repaired. So does a last
+(not UTF-8, blank, or not such a record) makes every read fail (`SearchableLogUnreadable`) until the file is repaired. So does a last
 line without its newline, which also refuses every append: such a line is neither cut off nor
 written onto, since the record it holds, whole or torn, may be one the freeze needs (a late memory,
 say). Nothing in it is secret: it holds run ids,
