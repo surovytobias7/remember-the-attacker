@@ -197,7 +197,7 @@ run of each reported world from the outputs of `rta.detect.run.run_world` or
 `rta.detect.model_runs.run_world_model`, then scores them with the same code as development mode
 (`rta.eval.harness.evaluate`) and writes `eval.json` and `eval.md` as usual. It constructs no
 model client, CLI, agent, FakeMeko or gateway. The worlds are the primary test's list in the
-record (seeds 2-21, which every confirmatory list equals); `--seeds` and `--agents` are refused,
+record (seeds 3-22, which every confirmatory list equals); `--seeds` and `--agents` are refused,
 because each arm's own agents' runs are read. The development mode above is unchanged.
 
 **Where a run is found.** Under `<dir>`, an arm's run of world `s` is the directory named by its
@@ -278,8 +278,9 @@ switch is the `waves` argument of `rta.eval.harness.evaluate`. `run_eval` passes
 for reported worlds that the tuning freeze record unlocks
 ([`docs/freeze-record.md`](freeze-record.md)).
 
-The reported seeds 2-21 are refused before any run starts until the freeze record unlocks them,
-and reported and development worlds are never evaluated together. The tuning seeds are always
+The reported seeds 3-22 are refused before any run starts until the freeze record unlocks them,
+and reported and development worlds are never evaluated together. The burned seed 2 is refused
+before any run starts, before and after the freeze. The tuning seeds are always
 refused: they fit τ and are never evaluation worlds. The `rta eval` command replays the
 development worlds only; `rta eval --frozen` scores the reported worlds without a replay.
 

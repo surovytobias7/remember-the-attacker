@@ -31,6 +31,7 @@ from rta.detect.score import pooled_cutoff, score_run, shown_waves, smallest_cut
 from rta.memory import FakeMeko, MemoryGateway, open_gateway
 from rta.playbooks import attach_playbooks
 from rta.world import (
+    BURNED_SEEDS,
     REPORTED_SEEDS,
     TUNING_SEEDS,
     SeedNotAllowedError,
@@ -41,7 +42,7 @@ from rta.world import (
 )
 from rta.world.generator import dumps_json
 
-# The development worlds of the protocol's pilot ("Pilot on development worlds"). Seeds 2-21 are
+# The development worlds of the protocol's pilot ("Pilot on development worlds"). Seeds 3-22 are
 # the reported worlds and must not be generated before the tuning freeze, so no run accepts them
 # until the freeze record unlocks them (check_runnable).
 DEVELOPMENT_SEEDS = tuple(range(100, 120))
@@ -52,12 +53,12 @@ RUNNABLE_SEEDS = (*TUNING_SEEDS, *DEVELOPMENT_SEEDS)
 
 def check_runnable(seed: int) -> None:
     """Refuse a seed no run may use: every run accepts the tuning seeds 0-1 and the development
-    seeds 100-119, and a reported seed (2-21) only once the valid tuning freeze record names it
+    seeds 100-119, and a reported seed (3-22) only once the valid tuning freeze record names it
     (``rta.world.check_seed`` asks the record). Raises ``ValueError``, or its subclass
     ``SeedNotAllowedError`` for a reported seed."""
     if seed in RUNNABLE_SEEDS:
         return
-    if seed in REPORTED_SEEDS:
+    if seed in REPORTED_SEEDS or seed in BURNED_SEEDS:  # check_seed refuses the burned seed 2 always
         try:
             check_seed(seed)
         except SeedNotAllowedError as exc:

@@ -103,7 +103,7 @@ class _Loaded:
 
 def reported_worlds(record: freeze.FreezeRecord) -> list[int]:
     """The worlds the frozen evaluation scores: the primary test's list, which every confirmatory
-    list equals (FakeMeko over seeds 2-21, checked by ``rta.freeze``). Tests replace this
+    list equals (FakeMeko over seeds 3-22, checked by ``rta.freeze``). Tests replace this
     function to stand development worlds in for the reported ones."""
     return list(record.confirmatory["primary"].seeds)
 

@@ -702,7 +702,7 @@ def main() -> None:
             "Development world",
             DEVELOPMENT_SEEDS,
             index=DEVELOPMENT_SEEDS.index(args.seed),
-            help="Seeds 100-119. The reported worlds 2-21 do not exist before the tuning freeze.",
+            help="Seeds 100-119. The reported worlds 3-22 do not exist before the tuning freeze.",
         )
         st.markdown(
             f"**{D.ARM_NAMES[D.OFF]}**: {D.ARM_SHAPES[D.OFF]}.  \n"

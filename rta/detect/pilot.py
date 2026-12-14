@@ -6,7 +6,7 @@ endpoint ("Primary endpoint", "The test: worlds, not campaigns, are the unit"): 
 wave-2 campaigns each arm catches before completion, d_s = k_s(C) - k_s(A), the exact two-sided
 sign-flip p-value over worlds, the four campaign cells and the false-alarm guard.
 
-These are development worlds, never the reported seeds 2-21, so a pilot is not a result. The
+These are development worlds, never the reported seeds 3-22, so a pilot is not a result. The
 protocol sets nothing on development worlds ("Worlds"): a pilot's numbers never change a prompt,
 rule, prefilter, weight or cutoff, and each pilot run is listed under its "Changes".
 """

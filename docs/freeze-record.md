@@ -4,7 +4,7 @@ The [evaluation protocol](evaluation-protocol.md) asks the tuning freeze commit 
 and [`docs/tuning-freeze.md`](tuning-freeze.md) lists them (section 1). Under its decision 5 (a),
 which the owner accepted, the freeze commit is the merge commit on `main` of a record-only PR,
 tagged `tuning-freeze`. That PR adds one file, `rta/tuning-freeze.json`, and nothing else. The code that reads it is already on `main`: the loader and the gate
-([`rta/freeze.py`](../rta/freeze.py)), which unlock the reported seeds 2-21 and wave 3. So no code
+([`rta/freeze.py`](../rta/freeze.py)), which unlock the reported seeds 3-22 and wave 3. So no code
 changes after the tuning runs. The file does not exist before the freeze.
 
 The record cannot hold the freeze commit's own SHA, because a commit cannot name itself. The
@@ -19,7 +19,8 @@ the missing-pair cutoff (steps 4 and 8).
 
 | Before the freeze (no record) | After the freeze (a valid record) |
 |---|---|
-| Every reported seed (2-21) is refused | The reported seeds that the record's world lists name may be generated and run. Every confirmatory list is seeds 2-21, so a valid record names all twenty |
+| Every reported seed (3-22) is refused | The reported seeds that the record's world lists name may be generated and run. Every confirmatory list is seeds 3-22, so a valid record names all twenty |
+| The burned seed 2 is refused | The burned seed 2 is still refused, and a record whose world lists name it is not valid |
 | Waves 1 and 2 are scored on every world | Every wave is scored on the unlocked reported worlds. Tuning and development worlds keep waves 1 and 2 |
 
 A record that exists but is **not valid** unlocks nothing: every reported seed stays refused, with
@@ -27,7 +28,10 @@ the reason. A hand edit that breaks the record therefore locks the seeds again. 
 variable or option can point the code at another file.
 
 The gate is one function, `rta.freeze.unlocked_seeds()`. `rta.world.generator.check_seed` asks
-it for every reported seed, and every refusal of a reported seed goes through `check_seed`.
+it for every reported seed, and every refusal of a reported seed goes through `check_seed`. It
+refuses seed 2 before it asks the record: tests generated world 2 before the freeze, so the owner
+replaced it with seed 22 on 14 Dec 2026, and seed 2 is burned for good. The seeds are defined once,
+in [`rta/seeds.py`](../rta/seeds.py).
 `shown_waves` asks it before it shows wave 3:
 
 | Where | What it refuses |
@@ -91,9 +95,9 @@ A record is valid only when all of these hold. Errors are reported in two steps:
      is a UTC time within that month (step 4);
    - a settle-time assumption that held needs the longest time-to-searchable and the last tuning
      wait. The settle time is then at least twice the first and at least the second (L3, L11);
-   - every confirmatory list (primary, H2, H3, H4, H5 and H6) is FakeMeko over all of seeds 2-21,
+   - every confirmatory list (primary, H2, H3, H4, H5 and H6) is FakeMeko over all of seeds 3-22,
      in seed order (step 5; "A fixed family of five tests"). Arm C's live replication, if any,
-     runs live from seed 2 on, in seed order, and its allocations fit in the available budget
+     runs live from seed 3 on, in seed order, and its allocations fit in the available budget
      (step 6);
    - B0 and A have one τ each (backend `none`). B, C, D and D-naive each have a FakeMeko τ
      (decision 4 (a)), and C has a live τ when a replication runs. τ lies on the grid 1-101, and
@@ -131,7 +135,7 @@ present.
 | `n_live` | B7 | 0, 8, 10, 15 or 20: the live worlds budget and time would have allowed for a live primary test, reported only |
 | `named_month` | B4 | `"YYYY-MM"` |
 | `end_date` | B9 | ISO 8601 UTC, for example `"2027-01-10T23:59:00Z"`. It is also the missing-pair cutoff on every backend (step 8) |
-| `confirmatory` | B10 | `{primary, H2, H3, H4, H5, H6}`, each `{backend: "fake", seeds: [2, ..., 21]}` |
+| `confirmatory` | B10 | `{primary, H2, H3, H4, H5, H6}`, each `{backend: "fake", seeds: [3, ..., 22]}` |
 | `live_replication` | B10, step 6 | `{backend: "live", seeds}`, or null |
 | `model_usage` | A12, B8 | List of `{arm, seed, calls, input_tokens, output_tokens, usage_limit_pauses}` per model-using arm and tuning world |
 | `live_world_hours` | B9 | Wall-clock estimate per live world, or null |

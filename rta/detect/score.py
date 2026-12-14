@@ -21,7 +21,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from rta.world import REPORTED_SEEDS, WorldData
+from rta.world import BURNED_SEEDS, REPORTED_SEEDS, WorldData
 from rta.world.oracle import evaluate
 
 FLAGS = ("hold", "block")
@@ -31,10 +31,15 @@ ALL_WAVES = frozenset({1, 2, 3})  # shown after the tuning freeze, for the repor
 
 def shown_waves(seeds: Iterable[int]) -> frozenset[int]:
     """The waves that may be scored on the worlds ``seeds``. Tuning and development worlds:
-    ``PRE_FREEZE_WAVES``, before and after the freeze. Reported worlds (2-21): every wave, but only
+    ``PRE_FREEZE_WAVES``, before and after the freeze. Reported worlds (3-22): every wave, but only
     when the valid tuning freeze record unlocks each of them; otherwise ``ValueError`` (a
-    ``FreezeRecordError`` when the record is not valid). Reported and other worlds never mix."""
+    ``FreezeRecordError`` when the record is not valid). Reported and other worlds never mix, and
+    the burned seed 2 is always refused."""
     chosen = set(seeds)
+    if burned := chosen & set(BURNED_SEEDS):
+        raise ValueError(
+            f"seed {min(burned)} is burned: it is never scored, before or after the tuning freeze"
+        )
     reported = chosen & set(REPORTED_SEEDS)
     if not reported:
         return PRE_FREEZE_WAVES

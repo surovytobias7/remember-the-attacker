@@ -5,7 +5,7 @@ No live run exists, and none is made: two FakeMeko runs of development world 100
 the FakeMeko and the live run, written by ``run_world`` with the rules agents at two different
 cutoffs (as each backend has its own τ). Each test copies them into its own temporary directory
 and perturbs the copy (a trace line, a decision, a synthetic ``live.json``). No reported world is
-ever built: ``never_build_a_reported_world`` (tests/test_freeze.py) guards the generator.
+ever built: the guard of tests/reported_guard.py, which conftest installs, stops the generator.
 """
 
 from __future__ import annotations
@@ -28,7 +28,6 @@ from rta.detect.run import run_id_for, run_world
 from rta.eval.agreement import PIN_KEYS, AgreementError, compare, decision_agreement, hit_at_3, render
 from rta.eval.arms import arm_by_name
 from tests.test_freeze import PIN, fake_record
-from tests.test_freeze import never_build_a_reported_world as never_build_a_reported_world  # autouse
 
 SEED = 100  # a development world
 TAU_FAKE, TAU_LIVE = 60, 70  # each run's own cutoff, as each backend has its own τ
@@ -462,10 +461,11 @@ def test_refuses_a_model_run_without_a_record_and_a_rules_run_with_one(runs):
         agree(fake, live)
 
 
-def test_refuses_a_reported_world_before_the_freeze(runs):
+@pytest.mark.parametrize("seed", [2, 3, 22])
+def test_refuses_a_reported_world_before_the_freeze(runs, seed):
     fake, live = runs
     with pytest.raises(ValueError, match="tuning freeze"):
-        agree(fake, live, seed=2)
+        agree(fake, live, seed=seed)
 
 
 # --- The command -------------------------------------------------------------------------------
@@ -536,11 +536,11 @@ def test_frozen_reads_both_tau_from_the_record(tmp_path, monkeypatch, capsys, ru
     monkeypatch.setattr(rta.freeze, "RECORD_PATH", path)
     record = rta.freeze.load_record()
     assert record is not None
-    # World 2 is in the record's live replication; reading τ builds no world.
-    args = argparse.Namespace(frozen=True, tau_fake=None, tau_live=None, stand_in=False, agents=None, seed=2)
+    # World 3 is in the record's live replication; reading τ builds no world.
+    args = argparse.Namespace(frozen=True, tau_fake=None, tau_live=None, stand_in=False, agents=None, seed=3)
     assert _taus(args, "C") == (record.tau("C", "fake"), record.tau("C", "live"))
     assert "not in the freeze record's live replication" in str(
-        _taus(argparse.Namespace(**{**vars(args), "seed": 5}), "C")
+        _taus(argparse.Namespace(**{**vars(args), "seed": 6}), "C")
     )
     assert "arm C's" in str(_taus(args, "B"))  # step 6's report is arm C's only
     fake, live = runs

@@ -33,8 +33,8 @@ them, and the manifest's file hashes follow. A variant with zero shares, ``reuse
 variant it is; with ``ring_link_prob`` below 1 the broken campaigns' mule and device differ.
 
 Only the tuning seeds 0-1 and the development seeds 100-119 of the protocol's pilot may be
-generated; the reported seeds 2-21 are refused before the tuning freeze, and so is every other
-seed.
+generated; the reported seeds 3-22 are refused before the tuning freeze, the burned seed 2
+always, and so is every other seed.
 """
 
 from __future__ import annotations
@@ -45,9 +45,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from rta.seeds import TUNING_SEEDS
 from rta.world.config import WorldConfig, load_config
 from rta.world.generator import (
-    TUNING_SEEDS,
     WorldData,
     _sha,
     check_seed,
