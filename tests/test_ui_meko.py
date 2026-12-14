@@ -289,3 +289,11 @@ def test_the_meko_tab_renders_and_says_it_is_fake_meko(runs: Path, monkeypatch: 
     at.segmented_control(key="meko-arm").set_value(D.ON).run()
     at.selectbox(key="meko-case").select_index(0).run()
     assert not at.exception, [e.value for e in at.exception]
+
+
+def test_the_walkthroughs_name_each_case_file(meko: dict[str, M.MekoRun]) -> None:
+    """The demo's replays store case files, so each walked-through update names its artifact and sha256
+    (memory on) or its locally kept sha256 (memory off)."""
+    text = M.showcase_walkthroughs(meko)
+    assert "- Case file: artifact `" in text
+    assert "the Meko trace extras are off" not in text
