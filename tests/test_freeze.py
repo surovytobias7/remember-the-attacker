@@ -16,6 +16,7 @@ from rta.cli import main
 from rta.detect.run import check_runnable, run_world
 from rta.detect.score import ALL_WAVES, PRE_FREEZE_WAVES, shown_waves
 from rta.eval.harness import run_eval
+from rta.eval.report import render
 from rta.freeze import FreezeRecordError, load_record, model_pin_digest, unlocked_seeds, world_digest
 from rta.world import REPORTED_SEEDS, SeedNotAllowedError, check_seed, generate
 from rta.world.generator import GENERATOR_VERSION
@@ -40,8 +41,9 @@ def budget(costs: dict[str, tuple[int, int]], used: int = 100) -> tuple[dict[str
 
 
 def fake_record() -> dict[str, Any]:
-    """A valid record under decision 2 (a): no N_live fits, so the primary test runs on FakeMeko over
-    all twenty worlds, and arm C runs live on seeds 2-4 as a descriptive replication."""
+    """A valid record under the owner's decisions of 13 Dec 2026: every confirmatory list is FakeMeko
+    over seeds 2-21, no N_live fits, and arm C runs live on seeds 2-4 as a descriptive replication.
+    The pooled benign cohort of tuning worlds 0 and 1 is 268 customers, so 5% is 13.4."""
     allocation, money = budget(COSTS)
     reported = list(REPORTED_SEEDS)
     return {
@@ -56,8 +58,8 @@ def fake_record() -> dict[str, Any]:
                 "arm": arm,
                 "backend": backend,
                 "tau": tau,
-                "tuning_benign_fp_customers": 120,
-                "tuning_benign_cohort": 2680,
+                "tuning_benign_fp_customers": 12,
+                "tuning_benign_cohort": 268,
             }
             for arm, backend, tau in (
                 ("B0", "none", 72),
@@ -94,13 +96,14 @@ def fake_record() -> dict[str, Any]:
         "live_replication": {"backend": "live", "seeds": [2, 3, 4]},
         "model_usage": [
             {
-                "arm": "C",
+                "arm": arm,
                 "seed": seed,
                 "calls": 1200,
                 "input_tokens": 9_000_000,
                 "output_tokens": 300_000,
                 "usage_limit_pauses": 0,
             }
+            for arm in ("A", "B", "C", "D", "D-naive")
             for seed in (0, 1)
         ],
         "live_world_hours": 30.5,
@@ -127,8 +130,9 @@ def fake_record() -> dict[str, Any]:
     }
 
 
-def live_record() -> dict[str, Any]:
-    """A valid record with a live primary test: N_live = 8 over seeds 2-9, every list on them."""
+def n_live_record() -> dict[str, Any]:
+    """A valid record in which N_live = 8 fits: N_live is only reported, and every confirmatory
+    list stays on FakeMeko over seeds 2-21 (step 5 as the owner's decision amends it)."""
     record = fake_record()
     costs = {b: (c[0] // 3, c[1] // 3) for b, c in COSTS.items()}
     allocation, money = budget(costs)
@@ -137,21 +141,7 @@ def live_record() -> dict[str, Any]:
         allocation=allocation,
         budget=money,
         n_live=8,
-        confirmatory={
-            name: {"backend": "live", "seeds": list(range(2, 10))} for name in rta.freeze.CONTRASTS
-        },
-        live_replication=None,
     )
-    for arm in ("B", "D", "D-naive"):
-        record["taus"].append(
-            {
-                "arm": arm,
-                "backend": "live",
-                "tau": 73,
-                "tuning_benign_fp_customers": 100,
-                "tuning_benign_cohort": 2680,
-            }
-        )
     return record
 
 
@@ -209,45 +199,60 @@ def test_valid_record_loads_and_gives_tau(record_path):
     assert record.reported_seeds == frozenset(REPORTED_SEEDS)
 
 
-def test_valid_record_unlocks_its_seeds_only(record_path):
-    write(record_path, live_record())
-    assert unlocked_seeds() == frozenset(range(2, 10))
-    for seed in range(2, 10):
+def test_valid_record_unlocks_the_reported_seeds(record_path):
+    write(record_path, n_live_record())
+    record = load_record()
+    assert record is not None
+    assert record.n_live == 8
+    assert unlocked_seeds() == frozenset(REPORTED_SEEDS)
+    for seed in REPORTED_SEEDS:
         check_seed(seed)
         check_runnable(seed)
     assert generate(2).seed == 2
-    for seed in range(10, 22):
-        with pytest.raises(SeedNotAllowedError, match="freeze record names it"):
-            check_seed(seed)
     with pytest.raises(ValueError, match="development seeds 100-119"):
         check_runnable(22)  # neither reported nor development: never runnable
+
+
+def test_only_the_unlocked_seeds_pass_the_gate(record_path, monkeypatch, tmp_path):
+    """The gate lets through only what ``unlocked_seeds`` returns, in every entry point. A valid
+    record names all twenty worlds today, so a narrower gate is simulated here."""
+    write(record_path, fake_record())
+    monkeypatch.setattr(rta.freeze, "unlocked_seeds", lambda: frozenset({2, 3}))
+    check_seed(2)
+    check_runnable(3)
+    assert shown_waves([2, 3]) == ALL_WAVES
+    with pytest.raises(SeedNotAllowedError, match="freeze record names it"):
+        check_seed(4)
+    with pytest.raises(SeedNotAllowedError, match="freeze record names it"):
+        asyncio.run(run_world(4, tmp_path, memory="off"))
+    with pytest.raises(ValueError, match="freeze record names it"):
+        asyncio.run(run_eval(arms=("B0",), seeds=(4,), agents="rules"))
+    with pytest.raises(ValueError, match="unlocks"):
+        shown_waves([4])
 
 
 def test_wave_three_is_shown_for_unlocked_reported_worlds_only(record_path):
     assert shown_waves([0, 1]) == PRE_FREEZE_WAVES
     assert shown_waves([100, 119]) == PRE_FREEZE_WAVES
-    write(record_path, live_record())
-    assert shown_waves([2, 9]) == ALL_WAVES
+    write(record_path, fake_record())
+    assert shown_waves([2, 21]) == ALL_WAVES
     assert shown_waves([100]) == PRE_FREEZE_WAVES  # development worlds keep waves 1-2 after the freeze
     with pytest.raises(ValueError, match="never scored together"):
         shown_waves([2, 100])
-    with pytest.raises(ValueError, match="unlocks"):
-        shown_waves([10])
 
 
 def test_run_eval_shows_wave_three_on_unlocked_reported_worlds(record_path):
-    write(record_path, live_record())
+    write(record_path, fake_record())
     report = asyncio.run(run_eval(arms=("B0",), seeds=(2,), agents="rules"))
     assert report["waves_shown"] == [1, 2, 3]
     assert report["seeds"] == [2]
-    with pytest.raises(ValueError, match="freeze record names it"):
-        asyncio.run(run_eval(arms=("B0",), seeds=(10,), agents="rules"))
+    assert render(report).startswith("# Evaluation (reported worlds")
     with pytest.raises(ValueError, match="never scored together"):
         asyncio.run(run_eval(arms=("B0",), seeds=(2, 100), agents="rules"))
 
 
 def test_run_world_scores_wave_three_on_an_unlocked_reported_world(record_path, tmp_path):
-    write(record_path, live_record())
+    write(record_path, fake_record())
     result = asyncio.run(run_world(2, tmp_path, memory="off"))
     assert set(result["score"]["caught_before_by_wave"]) == {"1", "2", "3"}
 
@@ -293,19 +298,31 @@ INVALID = {
     "replication does not fit": mutate(lambda r: r["live_replication"].update(seeds=[2, 3, 4, 5])),
     "replication not from seed 2": mutate(lambda r: r["live_replication"].update(seeds=[3, 4])),
     "primary not all twenty": mutate(lambda r: r["confirmatory"]["primary"].update(seeds=[2, 3])),
-    "live list without live primary": mutate(
-        lambda r: (
-            r["confirmatory"]["H3"].update(backend="live"),
-            r["taus"].append(
-                {
-                    "arm": "B",
-                    "backend": "live",
-                    "tau": 71,
-                    "tuning_benign_fp_customers": 1,
-                    "tuning_benign_cohort": 2680,
-                }
-            ),
-        )
+    "live primary": mutate(lambda r: r["confirmatory"]["primary"].update(backend="live")),
+    "H2 on other worlds": mutate(lambda r: r["confirmatory"]["H2"].update(seeds=[5])),
+    "H3 on few worlds": mutate(lambda r: r["confirmatory"]["H3"].update(seeds=[2])),
+    "H4 live": mutate(lambda r: r["confirmatory"]["H4"].update(backend="live")),
+    "H5 on few worlds": mutate(lambda r: r["confirmatory"]["H5"].update(seeds=list(range(2, 10)))),
+    "H6 live": mutate(lambda r: r["confirmatory"]["H6"].update(backend="live")),
+    "replication on FakeMeko": mutate(lambda r: r["live_replication"].update(backend="fake")),
+    "n_live false": mutate(lambda r: r.update(n_live=False)),
+    "n_live float": mutate(lambda r: r.update(n_live=0.0)),
+    "reserve float": mutate(lambda r: r["budget"]["turns"].update(reserve=500.0)),
+    "usage seed true": mutate(lambda r: r["model_usage"][1].update(seed=True)),
+    "backend value flag as 1": mutate(lambda r: r["hash_exclusions"].update(no_backend_value_in_prompts=1)),
+    "false positives above the cohort": mutate(lambda r: r["taus"][0].update(tuning_benign_fp_customers=300)),
+    "false positives above 5%": mutate(lambda r: r["taus"][0].update(tuning_benign_fp_customers=14)),
+    "tau 101 with false positives": mutate(lambda r: r["taus"][0].update(tau=101)),
+    "cohorts differ": mutate(lambda r: r["taus"][1].update(tuning_benign_cohort=269)),
+    "no model usage": mutate(lambda r: r.update(model_usage=[])),
+    "model usage of one arm missing": mutate(
+        lambda r: r.update(model_usage=[u for u in r["model_usage"] if u["arm"] != "B"])
+    ),
+    "model usage repeated": mutate(lambda r: r["model_usage"].append(dict(r["model_usage"][0]))),
+    "model usage of B0": mutate(lambda r: r["model_usage"][0].update(arm="B0")),
+    "no last tuning wait": mutate(lambda r: r["settle"].update(last_tuning_wait_seconds=None)),
+    "named month too early": mutate(
+        lambda r: r.update(named_month="2020-01", end_date="2020-01-10T23:59:00Z")
     ),
     "non-reported seed": mutate(lambda r: r["confirmatory"]["H2"].update(seeds=[2, 22])),
     "repeated seed": mutate(lambda r: r["confirmatory"]["H2"].update(seeds=[2, 2])),
@@ -346,17 +363,16 @@ def test_tampered_record_refuses_every_reported_seed(record_path, name):
         shown_waves([2])
 
 
-def test_live_primary_needs_the_assumption(record_path):
-    record = live_record()
-    record["settle"].update(assumption_held=False)
-    write(record_path, record)
-    with pytest.raises(FreezeRecordError, match="FakeMeko over seeds 2-21"):
-        load_record()
-
-
 @pytest.mark.parametrize(
     "raw",
-    ["", "not json", "[]", '{"schema": "rta-tuning-freeze-v1", "schema": "rta-tuning-freeze-v1"}'],
+    [
+        "",
+        "not json",
+        "[]",
+        '{"schema": "rta-tuning-freeze-v1", "schema": "rta-tuning-freeze-v1"}',
+        '{"n_live": ' + "9" * 5000 + "}",
+        "[" * 100_000 + "]" * 100_000,
+    ],
 )
 def test_unreadable_record_refuses(record_path, raw):
     write(record_path, raw)

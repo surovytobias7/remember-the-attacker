@@ -15,13 +15,15 @@ and every other refusal of a reported seed goes through ``check_seed``.
 A record is **valid** only when all of these hold:
 
 1. The file is UTF-8 JSON with no repeated key. Every field is present with the right type, and
-   the file has no field the schema does not name (pydantic, strict, ``extra="forbid"``).
+   the file has no field the schema does not name (pydantic, strict, ``extra="forbid"``). A
+   boolean or a float is never taken for an integer, also where only certain integers are allowed.
 2. Its values agree with each other and with the protocol: the allocation is 1.25 times the cost,
    rounded up; the available budget is the cap minus the calls used, the reserve of 500 and two
    allocations, and N_live allocations fit in it. The settle time is at least twice the longest
-   time-to-searchable and at least the last tuning wait. The primary test runs live exactly when
-   N_live is set and the settle-time assumption held, over seeds 2 to N_live + 1, and otherwise
-   on FakeMeko over all twenty worlds (steps 2-6 of "How many worlds run live").
+   time-to-searchable and at least the last tuning wait. Every confirmatory world list (the
+   primary test and H2-H6) is FakeMeko over all of seeds 2-21, whatever N_live is (step 5 as the
+   owner's decision of 13 Dec 2026 amends it; "A fixed family of five tests"). Arm C's descriptive
+   live replication runs from seed 2 on and fits in the available budget (step 6).
 3. Its values agree with the code: the generator version and the golden digests of seeds 0 and 1
    (both worlds are generated and hashed), the model pin's digest and the pin's retry schedule.
 
@@ -37,10 +39,11 @@ import json
 import math
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from fractions import Fraction
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from rta.memory.ledger import TOOL_BUCKETS
 
@@ -52,28 +55,44 @@ MEMORY_ARMS = ("B", "C", "D", "D-naive")  # the arms that read and write Meko
 Backend = Literal["none", "fake", "live"]  # "none": an arm with no memory, the same on both backends
 WorldBackend = Literal["fake", "live"]
 Contrast = Literal["primary", "H2", "H3", "H4", "H5", "H6"]
-# Each contrast's two arms (rta.eval.harness PRIMARY and FAMILY): a live list needs both arms' live τ.
-CONTRAST_ARMS: dict[str, tuple[str, str]] = {
-    "primary": ("C", "A"),
-    "H2": ("C", "A"),
-    "H3": ("B", "A"),
-    "H4": ("C", "B"),
-    "H5": ("A", "B0"),
-    "H6": ("D-naive", "D"),
-}
-CONTRASTS: tuple[str, ...] = tuple(CONTRAST_ARMS)
+CONTRASTS: tuple[str, ...] = ("primary", "H2", "H3", "H4", "H5", "H6")
 # The metered buckets of step 1 ("Cost"), as the quota ledger counts them.
 BUCKETS: tuple[str, ...] = tuple(sorted(set(TOOL_BUCKETS.values())))
 REPORTED = tuple(range(2, 22))  # rta.world.generator.REPORTED_SEEDS, without importing the generator
 DEVELOPMENT_RESERVE = 500  # step 3
 REPEAT_ALLOCATIONS = 2  # step 3
-LAST_NAMED_MONTH = "2027-01"  # the Standard plan's access ends on 1 Feb 2027 (step 3)
+# The named month (step 3): January 2027 by the owner's decision of 13 Dec 2026. The protocol
+# allowed December 2026 too (with no poll in it), and nothing after January, because the Standard
+# plan's access ends on 1 Feb 2027.
+FIRST_NAMED_MONTH = "2026-12"
+LAST_NAMED_MONTH = "2027-01"
+N_LIVE_CHOICES = frozenset({0, 8, 10, 15, 20})  # step 4; 0: none fits
+TUNING_FP_BUDGET = Fraction(5, 100)  # "Operating point": at most 5% of the pooled benign cohort
+MODEL_ARMS = ("A", "B", "C", "D", "D-naive")  # the arms whose agents are the model
 MIN_M = 10  # "Poll budget": M, memories per turn, is at least 10
 MEKO_RETRIES = 3  # "Failed calls and usage limits": up to 3 times with the same input
 
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Count = Annotated[int, Field(ge=0)]
 Text = Annotated[str, Field(min_length=1)]
+
+
+def _one_of(allowed: frozenset[int]):
+    """An integer that must be one of ``allowed``. ``Literal[0, 1]`` would also take ``false``,
+    ``true`` and ``0.0`` from JSON, because they compare equal; a strict int refuses them first."""
+
+    def check(value: int) -> int:
+        if value not in allowed:
+            raise ValueError(f"must be one of {', '.join(map(str, sorted(allowed)))}")
+        return value
+
+    return AfterValidator(check)
+
+
+def _true(value: bool) -> bool:
+    if value is not True:
+        raise ValueError("must be true")
+    return value
 
 
 class FreezeRecordError(ValueError):
@@ -110,7 +129,9 @@ class Settle(_Strict):
                 raise ValueError("an assumption that held needs the longest time-to-searchable")
             if self.seconds < 2 * longest:
                 raise ValueError("the settle time is less than twice the longest time-to-searchable")
-            if self.last_tuning_wait_seconds is not None and self.seconds < self.last_tuning_wait_seconds:
+            if self.last_tuning_wait_seconds is None:
+                raise ValueError("an assumption that held needs the last tuning wait")
+            if self.seconds < self.last_tuning_wait_seconds:
                 raise ValueError("the settle time is less than the last tuning wait")
         return self
 
@@ -152,7 +173,7 @@ class Budget(_Strict):
 
     cap: Count
     used_at_freeze: Count  # the larger of the ledger's and the portal's count
-    reserve: Literal[500]
+    reserve: Annotated[int, _one_of(frozenset({DEVELOPMENT_RESERVE}))]
     available: int  # may be negative: then no world fits
 
 
@@ -198,14 +219,14 @@ class HashExclusions(_Strict):
     """The parts left out of the configuration hash (M5)."""
 
     left_out: list[Text]
-    no_backend_value_in_prompts: Literal[True]
+    no_backend_value_in_prompts: Annotated[bool, AfterValidator(_true)]
 
 
 class ModelUsage(_Strict):
     """One model-using arm's usage on one tuning world (step 4, A12, B8)."""
 
     arm: ArmName
-    seed: Literal[0, 1]
+    seed: Annotated[int, _one_of(frozenset({0, 1}))]
     calls: Count
     input_tokens: Count
     output_tokens: Count
@@ -223,7 +244,7 @@ class FreezeRecord(_Strict):
     costs: dict[str, TuningCost]
     allocation: dict[str, Count]
     budget: dict[str, Budget]
-    n_live: Literal[0, 8, 10, 15, 20]
+    n_live: Annotated[int, _one_of(N_LIVE_CHOICES)]
     named_month: Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
     end_date: datetime
     confirmatory: dict[Contrast, WorldList]
@@ -274,6 +295,7 @@ class FreezeRecord(_Strict):
                 raise ValueError(f"{self.n_live} allocations do not fit in the available budget of {bucket}")
         _check_month(self)
         _check_worlds(self)
+        _check_usage(self)
         return self
 
 
@@ -290,23 +312,25 @@ def _check_taus(record: FreezeRecord) -> None:
     for arm in MEMORY_ARMS:
         if (arm, "fake") not in pairs:
             raise ValueError(f"the record has no τ for arm {arm} on FakeMeko")
-    needed = [arms for name, arms in CONTRAST_ARMS.items() if _backend(record, name) == "live"]
-    if record.live_replication is not None:
-        needed.append(("C",))
-    for arms in needed:
-        for arm in arms:
-            if arm in MEMORY_ARMS and (arm, "live") not in pairs:
-                raise ValueError(f"a live world list needs τ({arm}, live)")
-
-
-def _backend(record: FreezeRecord, contrast: str) -> str | None:
-    world_list = record.confirmatory.get(contrast)
-    return None if world_list is None else world_list.backend
+    if record.live_replication is not None and ("C", "live") not in pairs:
+        raise ValueError("the live replication needs τ(C, live)")
+    # Every fit pools the same two tuning worlds, so every τ has the same benign cohort.
+    if len({fit.tuning_benign_cohort for fit in record.taus}) > 1:
+        raise ValueError("every τ is fitted on the same pooled benign cohort of tuning worlds 0 and 1")
+    for fit in record.taus:
+        if fit.tuning_benign_fp_customers > fit.tuning_benign_cohort:
+            raise ValueError(f"τ({fit.arm}, {fit.backend}) flags more benign customers than its cohort has")
+        # τ is the smallest cutoff within the budget, or 101 (never flags) if none is.
+        within = fit.tuning_benign_fp_customers <= TUNING_FP_BUDGET * fit.tuning_benign_cohort
+        if fit.tau < 101 and not within:
+            raise ValueError(f"τ({fit.arm}, {fit.backend}) flags more than 5% of the benign cohort")
+        if fit.tau == 101 and fit.tuning_benign_fp_customers != 0:
+            raise ValueError(f"τ({fit.arm}, {fit.backend}) = 101 never flags, so it has no false positive")
 
 
 def _check_month(record: FreezeRecord) -> None:
-    if record.named_month > LAST_NAMED_MONTH:
-        raise ValueError(f"the named month ends no later than {LAST_NAMED_MONTH}")
+    if not FIRST_NAMED_MONTH <= record.named_month <= LAST_NAMED_MONTH:
+        raise ValueError(f"the named month is {FIRST_NAMED_MONTH} or {LAST_NAMED_MONTH}")
     if record.end_date.tzinfo is None or record.end_date.utcoffset() != UTC.utcoffset(None):
         raise ValueError("the end date is a UTC time (with a Z or +00:00 offset)")
     if record.end_date.strftime("%Y-%m") != record.named_month:
@@ -316,30 +340,32 @@ def _check_month(record: FreezeRecord) -> None:
 def _check_worlds(record: FreezeRecord) -> None:
     if set(record.confirmatory) != set(CONTRASTS):
         raise ValueError(f"the record has a world list for each of {', '.join(CONTRASTS)}")
-    primary = record.confirmatory["primary"]
-    live = record.n_live > 0 and record.settle.assumption_held
-    if live:
-        # Step 5: the primary test runs live over seeds 2 to N_live + 1.
-        if primary.backend != "live" or primary.seeds != list(range(2, record.n_live + 2)):
-            raise ValueError("with N_live set and the assumption held, the primary test runs live "
-                             "over seeds 2 to N_live + 1")  # fmt: skip
-        if record.live_replication is not None:
-            raise ValueError("a live primary test has no descriptive live replication")
-    else:
-        # Step 6: the primary test runs on FakeMeko over all twenty worlds.
-        if primary.backend != "fake" or primary.seeds != list(REPORTED):
-            raise ValueError("without a live primary test, the primary test runs on FakeMeko over seeds 2-21")
-        replication = record.live_replication
-        if replication is not None:
-            count = len(replication.seeds)
-            if replication.backend != "live" or replication.seeds != list(range(2, 2 + count)):
-                raise ValueError("the live replication runs live from seed 2 on, in seed order")
-            for bucket in BUCKETS:
-                if len(replication.seeds) * record.allocation[bucket] > record.budget[bucket].available:
-                    raise ValueError(f"the live replication does not fit in the available budget of {bucket}")
-    for name, world_list in record.confirmatory.items():
-        if world_list.backend == "live" and not live:
-            raise ValueError(f"the world list of {name} is live, but the primary test is not")
+    # Step 5 (the owner's decision of 13 Dec 2026): the primary test and H2 run on FakeMeko over all
+    # twenty worlds, whatever N_live is. H3, H4 and H6 run on FakeMeko over all twenty, and H5 uses
+    # all twenty ("A fixed family of five tests"). N_live is only reported.
+    for name in CONTRASTS:
+        world_list = record.confirmatory[name]
+        if world_list.backend != "fake" or world_list.seeds != list(REPORTED):
+            raise ValueError(f"the world list of {name} is FakeMeko over seeds 2-21")
+    # Step 6: arm C's descriptive live replication, from seed 2 on, within the available budget.
+    replication = record.live_replication
+    if replication is not None:
+        count = len(replication.seeds)
+        if replication.backend != "live" or replication.seeds != list(range(2, 2 + count)):
+            raise ValueError("the live replication runs live from seed 2 on, in seed order")
+        for bucket in BUCKETS:
+            if count * record.allocation[bucket] > record.budget[bucket].available:
+                raise ValueError(f"the live replication does not fit in the available budget of {bucket}")
+
+
+def _check_usage(record: FreezeRecord) -> None:
+    # Step 4: each model-using arm's model usage on each tuning world, once.
+    pairs = [(usage.arm, usage.seed) for usage in record.model_usage]
+    expected = {(arm, seed) for arm in MODEL_ARMS for seed in (0, 1)}
+    if len(set(pairs)) != len(pairs) or set(pairs) != expected:
+        raise ValueError(
+            "model_usage has one entry per model-using arm (A, B, C, D, D-naive) and tuning world"
+        )
 
 
 def model_pin_digest() -> str:
@@ -409,8 +435,10 @@ def _parse(raw: bytes) -> FreezeRecord:
     try:
         text = raw.decode("utf-8")
         json.loads(text, object_pairs_hook=_no_repeated_keys)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise FreezeRecordError(f"not UTF-8 JSON: {exc}") from None
+    except FreezeRecordError:
+        raise
+    except (ValueError, RecursionError) as exc:  # bad UTF-8 or JSON, an integer too long, too deep
+        raise FreezeRecordError(f"not UTF-8 JSON that can be read: {exc}") from None
     try:
         record = FreezeRecord.model_validate_json(text, strict=True)
     except ValidationError as exc:

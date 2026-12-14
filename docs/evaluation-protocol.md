@@ -1190,8 +1190,10 @@ direction.
   [`docs/tuning-freeze.md`](tuning-freeze.md), under its decision 5 (a), which the owner
   accepted.) The freeze commit's values will live in one committed file,
   `rta/tuning-freeze.json`, which `rta/freeze.py` reads and validates strictly: shape, the rules of
-  "How many worlds run live" and "Poll budget", and agreement with the code (generator version,
-  golden digests of seeds 0 and 1, model pin and its retry schedule). The file does not exist yet,
+  "How many worlds run live" (as the owner's decisions of 13 Dec 2026 amend it: every
+  confirmatory list is FakeMeko over seeds 2-21, and N_live is only reported), "Poll budget" and
+  "Operating point", and agreement with the code (generator version, golden digests of seeds 0
+  and 1, model pin and its retry schedule). The file does not exist yet,
   and the record-only freeze PR adds it. The reported seeds 2-21 stay refused while it is missing
   or not valid. A valid record unlocks only the seeds that its world lists name. All refusals now
   go through one gate (`check_seed`, which asks `rta.freeze.unlocked_seeds`). Wave 3 is shown only

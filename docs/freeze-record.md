@@ -3,19 +3,23 @@
 The [evaluation protocol](evaluation-protocol.md) asks the tuning freeze commit to fix many values,
 and [`docs/tuning-freeze.md`](tuning-freeze.md) lists them (section 1). Under its decision 5 (a),
 which the owner accepted, the freeze commit is the merge commit on `main` of a record-only PR,
-tagged `tuning-freeze`. That PR adds one file, [`rta/tuning-freeze.json`](../rta/tuning-freeze.json),
-and nothing else. The code that reads it is already on `main`: the loader and the gate
+tagged `tuning-freeze`. That PR adds one file, `rta/tuning-freeze.json`, and nothing else. The code that reads it is already on `main`: the loader and the gate
 ([`rta/freeze.py`](../rta/freeze.py)), which unlock the reported seeds 2-21 and wave 3. So no code
 changes after the tuning runs. The file does not exist before the freeze.
 
 The record cannot hold the freeze commit's own SHA, because a commit cannot name itself. The
-`tuning-freeze` tag names it. The result header (R1) prints the tag's commit.
+`tuning-freeze` tag names it, so a result header (item R1) can print the tag's commit.
+
+The rules below follow the protocol as the owner's decisions of 13 Dec 2026 amend it (its Changes
+entry of that date): the confirmatory backend is FakeMeko for the primary test and H2 whatever
+N_live is (step 5), N_live is only reported, and the end date written into the freeze commit is
+the missing-pair cutoff (steps 4 and 8).
 
 ## What the record unlocks
 
 | Before the freeze (no record) | After the freeze (a valid record) |
 |---|---|
-| Every reported seed (2-21) is refused | The reported seeds that the record's world lists name may be generated and run. The others stay refused |
+| Every reported seed (2-21) is refused | The reported seeds that the record's world lists name may be generated and run. Every confirmatory list is seeds 2-21, so a valid record names all twenty |
 | Waves 1 and 2 are scored on every world | Every wave is scored on the unlocked reported worlds. Tuning and development worlds keep waves 1 and 2 |
 
 A record that exists but is **not valid** unlocks nothing: every reported seed stays refused, with
@@ -35,8 +39,9 @@ it for every reported seed, and every refusal of a reported seed goes through `c
 
 Some paths still refuse the reported seeds after the freeze. `rta run` takes only the tuning
 seeds. `rta eval` takes only the development worlds. Stress variants and pilots run on tuning and
-development seeds only. `rta eval` still fits τ on the tuning worlds. Reading the frozen τ from
-the record instead is item R6, in a PR of its own.
+development seeds only. `run_eval` still fits τ on the tuning worlds, and the title of its
+rendered report on reported worlds says so. Reading the frozen τ from the record instead is item
+R6, in a PR of its own.
 
 ## Loader API
 
@@ -58,34 +63,40 @@ worlds for the digest check only once.
 
 ## Validation
 
-A record is valid only when all of these hold. They are checked in this order, and the first
-failure is reported:
+A record is valid only when all of these hold. The three groups are checked in this order. Every
+shape error found is listed together. After the shape passes, the first rule or code check that
+fails is reported, and nothing after it is checked.
 
 1. **Shape.** The file is UTF-8 JSON with no repeated key. pydantic validates it in strict mode
    with `extra="forbid"`. A missing field, an unknown field at any depth, or a wrong type is
-   refused. Strict mode refuses a string `"72"`, a float `20.0` and `true` where a count is
-   expected.
+   refused. A string `"72"`, a float `20.0` and `true` or `false` are refused where an integer is
+   expected, also in fields that allow only certain integers (`n_live`, `reserve`,
+   `model_usage[].seed`). `no_backend_value_in_prompts` must be the boolean `true`. A file that
+   cannot be read as JSON at all (an integer too long to parse, nesting too deep) is refused the
+   same way.
 2. **The protocol's rules** ("How many worlds run live", "Poll budget", "Operating point"):
    - each bucket's allocation is ⌈1.25 × cost⌉. The cost is the larger of the two tuning worlds'
      counts, in exactly the ledger's buckets (`context_search`, `kb_search`, `memory_add`,
      `memory_search`, `turns`; step 1);
    - each bucket's available budget is the cap, minus the calls used at the freeze, minus the
      reserve of 500, minus two allocations. N_live allocations fit in it (steps 2-4);
-   - N_live is 0 (none fits), 8, 10, 15 or 20;
-   - the named month is no later than January 2027. The end date is a UTC time within that month
-     (step 4, decision 3 (a));
-   - a settle-time assumption that held needs the longest time-to-searchable. The settle time is
-     then at least twice it, and at least the last tuning wait (L3, L11);
-   - the primary test runs live exactly when N_live is set and the assumption held, over seeds 2
-     to N_live + 1, with no descriptive replication (step 5). Otherwise it runs on FakeMeko over
-     all of seeds 2-21 (step 6). Then arm C's live replication, if any, runs from seed 2 in seed
-     order and fits in the available budget. A secondary list may be live only when the primary
-     test is;
+   - N_live is 0 (none fits), 8, 10, 15 or 20. It is only reported and chooses no backend;
+   - the named month is December 2026 or January 2027 (step 3; the owner chose January 2027). The
+     end date is a UTC time within that month (step 4);
+   - a settle-time assumption that held needs the longest time-to-searchable and the last tuning
+     wait. The settle time is then at least twice the first and at least the second (L3, L11);
+   - every confirmatory list (primary, H2, H3, H4, H5 and H6) is FakeMeko over all of seeds 2-21,
+     in seed order (step 5; "A fixed family of five tests"). Arm C's live replication, if any,
+     runs live from seed 2 on, in seed order, and its allocations fit in the available budget
+     (step 6);
    - B0 and A have one τ each (backend `none`). B, C, D and D-naive each have a FakeMeko τ
-     (decision 4 (a)). Every memory arm of a live list has a live τ, and so does C when a
-     replication runs. τ lies on the grid 1-101, and each arm has at most one τ per backend;
-   - every world list is non-empty, names reported seeds only, each once, in seed order. Each of
-     primary and H2-H6 has a list;
+     (decision 4 (a)), and C has a live τ when a replication runs. τ lies on the grid 1-101, and
+     each arm has at most one τ per backend;
+   - every τ has the same pooled benign cohort (tuning worlds 0 and 1). Its false positives are at
+     most that cohort and, for τ below 101, at most 5% of it ("Operating point"). τ = 101 never
+     flags, so it has none;
+   - `model_usage` has exactly one entry for each model-using arm (A, B, C, D and D-naive) on each
+     tuning world (step 4);
    - M is at least 10. There is at least one probe and at least one part left out of the hash.
      The Meko retry schedule has three waits.
 3. **The code.** The generator version is `GENERATOR_VERSION`, and the golden digests of seeds 0
@@ -111,10 +122,10 @@ present.
 | `costs` | B1 | Per bucket, `{world_0, world_1}`: each tuning world's count (the larger of the ledger's and the portal's increase, with the polls subtracted) |
 | `allocation` | B3 | Per bucket |
 | `budget` | B5 | Per bucket, `{cap, used_at_freeze, reserve, available}` |
-| `n_live` | B7 | 0, 8, 10, 15 or 20 |
+| `n_live` | B7 | 0, 8, 10, 15 or 20: the live worlds budget and time would have allowed for a live primary test, reported only |
 | `named_month` | B4 | `"YYYY-MM"` |
-| `end_date` | B9 | ISO 8601 UTC, for example `"2027-01-10T23:59:00Z"`. It is also the missing-pair cutoff (decision 3 (a)) |
-| `confirmatory` | B10 | `{primary, H2, H3, H4, H5, H6}`, each `{backend, seeds}` |
+| `end_date` | B9 | ISO 8601 UTC, for example `"2027-01-10T23:59:00Z"`. It is also the missing-pair cutoff on every backend (step 8) |
+| `confirmatory` | B10 | `{primary, H2, H3, H4, H5, H6}`, each `{backend: "fake", seeds: [2, ..., 21]}` |
 | `live_replication` | B10, step 6 | `{backend: "live", seeds}`, or null |
 | `model_usage` | A12, B8 | List of `{arm, seed, calls, input_tokens, output_tokens, usage_limit_pauses}` per model-using arm and tuning world |
 | `live_world_hours` | B9 | Wall-clock estimate per live world, or null |
