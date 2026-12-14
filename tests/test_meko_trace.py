@@ -321,3 +321,34 @@ def test_a_failed_run_drops_its_queued_usage(parallel: int) -> None:
         run(replay())
     assert made._stats[SCOPE].usage_pending is None
     assert made.take_usage(SCOPE) == []
+
+
+def test_an_untraced_replay_stops_a_traced_prefetchs_tracking(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A traced prefetch, then the real replay without the extras: a later traced replay of the same
+    client and run id makes no new call, so it must record no token, not the earlier run's."""
+    made, _ = client(CountingCli(), parallel=3)
+
+    async def mixed() -> Any:
+        await made.prefetch(
+            lambda: replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
+        )
+        await replay_world(100, memory="signals", agents="model", runner=made)
+        return await replay_world(100, memory="signals", agents="model", runner=made, meko_trace=True)
+
+    _, result = run(mixed())
+    assert result.stats["meko_trace"]["token_records"] == 0
+
+
+def test_the_case_file_keeps_a_models_signals_beyond_the_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A model agent may report a valid signal name the case window does not hold; the case file
+    keeps the observation's signals as validated."""
+    from rta.detect.agents import Observation
+    from rta.detect.meko_trace import build_case_file
+
+    seen = Observation(channel="login", risk=40, signals=("hosting_ip", "new_device"), evidence_ids=("ev-1",))
+    case = build_case_file(
+        run_id="r", case_id="case-0001", event_id="ev-1", ts="t", signals=["new_device"], observations=[seen],
+        memories=[], patterns=[], corroboration=None, evidence_ids=["ev-1"], score=40, action="allow",
+        guard_ok=False, independent=["login"],
+    )  # fmt: skip
+    assert case["channels"][0]["signals"] == ["hosting_ip", "new_device"]

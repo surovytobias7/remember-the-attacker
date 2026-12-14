@@ -22,7 +22,8 @@ update), and the same numbers are kept in the run's statistics. Input counts cac
 writes as ``rta.eval.runs`` does. Rules agents make no model call, so no record is made.
 
 Tracking stops when a run's real replay ends, and also, with the queued usage dropped, when a
-replay fails or a prefetch's calls fail (``ModelClient.prefetch``).
+replay fails or a prefetch's calls fail (``ModelClient.prefetch``), and when a real replay runs
+without the extras (``open_trace``).
 
 Neither tool is metered by the ledger (``ledger.TOOL_BUCKETS``), and neither is retried when its
 outcome is unknown (``transport.REPEATABLE_TOOLS``).
@@ -67,7 +68,9 @@ def build_case_file(
     guard_ok: bool,
     independent: Sequence[str],
 ) -> dict[str, Any]:
-    """One case update's case file (see the module docstring): ids, names and numbers only."""
+    """One case update's case file (see the module docstring): ids, names and numbers only. A
+    channel's signals are its observation's as validated (signal names from the fixed vocabulary,
+    which a model agent may report beyond the case window), so the file says what was decided on."""
     recalled = sorted(
         {str(m["pattern_id"]) for m in memories if m.get("pack") == "patterns" and m.get("pattern_id")}
     )
@@ -82,7 +85,7 @@ def build_case_file(
             {
                 "channel": o.channel,
                 "risk": o.risk,
-                "signals": sorted(set(o.signals) & set(signals)),
+                "signals": sorted(o.signals),
                 "evidence_ids": list(o.evidence_ids),
             }
             for o in observations
@@ -105,6 +108,19 @@ def build_case_file(
 
 def _count(counts: Mapping[str, Any], keys: Sequence[str]) -> int:
     return sum(int(counts.get(k, 0) or 0) for k in keys)
+
+
+def open_trace(
+    run_id: str, gateways: Mapping[str, MemoryGateway], client: Any, *, enabled: bool
+) -> MekoTrace | None:
+    """The run's trace extras, or None when they are off. A real replay without them also stops
+    tracking the run's usage (an earlier traced prefetch may have left it on), so no later traced
+    run of the same client and run id is credited with these calls."""
+    if enabled:
+        return MekoTrace(run_id, gateways, client)
+    if client is not None and not client.collecting:
+        client.untrack_usage(run_id)
+    return None
 
 
 class MekoTrace:

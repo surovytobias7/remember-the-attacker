@@ -20,7 +20,7 @@ from typing import Any, Literal
 from rta.config import MekoMode, Settings
 from rta.detect.agents import Runner, make_agents, model_stats
 from rta.detect.feed import feed_from_campaigns
-from rta.detect.meko_trace import MekoTrace
+from rta.detect.meko_trace import open_trace
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
 from rta.detect.poisoning import Poisoning, injected_events, summarize
@@ -206,7 +206,7 @@ async def replay_world(
         if backend is not None:
             backend.close()
         raise
-    trace = MekoTrace(run_id, gateways, client) if meko_trace else None
+    trace = open_trace(run_id, gateways, client, enabled=meko_trace)
     pipeline = Pipeline(
         accounts, channel_agents, shared, feed, run_id=run_id, cutoff=cutoff,
         reuse=backend.reuse if backend else None, trace=trace,
