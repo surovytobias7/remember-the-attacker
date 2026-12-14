@@ -8,14 +8,16 @@ F4, F8, F9, B3, B6, B11 and G11 of [`docs/tuning-freeze.md`](tuning-freeze.md), 
 [evaluation protocol](evaluation-protocol.md): "What each arm sees" (State), "Live runs call the
 model one call at a time", "Runs and reruns" and "How many worlds run live" (steps 2, 3 and 7).
 
-## Not yet: live tuning runs
+## Live tuning runs: guided
 
-A live tuning run also needs the time-to-searchable measurement, its tuning waits and the settle
-waits (L3, L4, L7, L10-L13), which do not exist yet. Until they do, a live run of a tuning world
-(seeds 0 and 1) is **refused**, and only the development worlds (seeds 100-119) run live: the
-live development measurement of step 4 of the freeze plan. The dry run takes any of these seeds.
+A live run of a tuning world (seeds 0 and 1) is a **guided run**: the time-to-searchable
+measurement, its tuning waits and the derived settle time (L3, L4-L7, L10-L13) run inside it, as
+[`docs/live-tuning.md`](live-tuning.md) describes. It needs M from a development run that measured
+time-to-searchable first (`--measure-searchable` on seeds 100-119). The development worlds also
+run live without it: the live development measurement of step 4 of the freeze plan. The dry run
+takes any of these seeds.
 Live runs also refuse `--fit`, `--poisoning` and `--store postgres`: τ(C, live) is fitted from
-live tuning runs once they exist, and the poisoning arms and the event store run on FakeMeko.
+live tuning runs, and the poisoning arms and the event store run on FakeMeko.
 
 ## Running one
 

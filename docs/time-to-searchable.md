@@ -5,11 +5,10 @@ Code: [`rta/detect/searchable.py`](../rta/detect/searchable.py). Tests: `tests/t
 [`docs/tuning-freeze.md`](tuning-freeze.md), under the [evaluation protocol](evaluation-protocol.md)'s
 "Measuring time-to-searchable" and "Poll budget".
 
-Not done yet: wiring the measurement into the replay of a live tuning run (holding the replay
-while it runs, picking the sample in replay order, the listing before each sampled turn and the
-final listing 600 seconds after the last one). Live tuning runs stay refused
-([`docs/live-runs.md`](live-runs.md)). S and M are inputs here; M itself (L5) needs a live
-development measurement, and S (L6) is fitted with `fit_sample_size` once the month's balance is known.
+The measurement is wired into the replay of a live run (holding the replay while it runs, the
+sample in replay order, the listing before each sampled turn and the final listing 600 seconds
+after the last one), and S and M are planned, in [`docs/live-tuning.md`](live-tuning.md)
+(`rta/detect/tuning.py`). Here S and M are inputs.
 
 ## The measurement (L4)
 

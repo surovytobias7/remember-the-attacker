@@ -19,8 +19,8 @@ What is here:
   the longest time-to-searchable, whether the settle-time assumption failed, the wait before each
   model call or memory read (L7) and the settle time, at least the last wait (L11).
 
-Wiring the measurement into the replay of a live tuning run (holding the replay while it runs) is
-not done yet: live tuning runs stay refused (docs/live-runs.md).
+The measurement is wired into the replay of a live run by :mod:`rta.detect.tuning`
+(docs/live-tuning.md).
 """
 
 from __future__ import annotations
@@ -266,6 +266,11 @@ class SearchableLog:
 
     def measurements(self) -> list[Measurement]:
         return list(self._state().measurements)
+
+    def samples(self) -> list[dict[str, Any]]:
+        """Every run's ``sample`` line, in the log's order: its run, world, S and M. The first is
+        the first live tuning run's, whose S and M are frozen."""
+        return [{"run": run, **sample} for run, sample in self._state().samples.items()]
 
     def longest(self) -> float | None:
         """The longest time-to-searchable over all live tuning runs (a found write, or a turn
