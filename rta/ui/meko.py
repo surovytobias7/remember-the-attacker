@@ -370,7 +370,8 @@ def usage(meko: MekoRun) -> MekoUsage:
             # One indexing check per upload: FakeMeko reports a document indexed at the first poll.
             access.append(Access(DECIDER, kb, "read", "knowledgebase_document_status", uploaded))
     # The gateway opens one conversation per agent and datapack, at that agent's first call there
-    # (the knowledge base belongs to the patterns datapack).
+    # (the knowledge base belongs to the patterns datapack). FakeMeko, whose calls these are, never
+    # loses a conversation, so none is opened in place of another.
     opened = sorted({(a.agent, a.datapack.removesuffix(" (knowledge base)")) for a in access if a.count})
     access += [Access(agent, pack, "open", "conversation_create", 1) for agent, pack in opened]
     off = "memory is off in this arm: no Meko call"

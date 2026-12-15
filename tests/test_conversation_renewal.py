@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -13,6 +14,7 @@ import pytest
 from rta.memory import Datapacks, FakeMeko, MekoError, MemoryGateway, TransportFailed
 from rta.memory.errors import classify
 from rta.memory.gateway import fail_if_in_doubt
+from rta.memory.transport import Cassette, RecordingTransport, ReplayTransport
 
 PACKS = Datapacks(UUID("37849a1a-0000-4000-8000-000000000001"), UUID("6ee5ba35-0000-4000-8000-000000000002"))
 TURN = "conversation_add_message"
@@ -149,3 +151,36 @@ def test_a_moved_call_keeps_the_limit_of_five_sends() -> None:
     with pytest.raises(TransportFailed):
         asyncio.run(gw.log_turn("a", "b", seed="t"))
     assert len(meko.sent(TURN)) == 5
+
+
+def test_a_turn_an_earlier_call_left_in_doubt_is_not_moved() -> None:
+    async def scenario() -> None:
+        lost = [TransportFailed(TURN, "transport error (ReadTimeout)") for _ in range(4)]
+        meko = Forgetful({TURN: [*lost, mismatch(TURN)]})
+        gw = gateway(meko)
+        with pytest.raises(TransportFailed):
+            await gw.log_turn("a", "b", seed="t")
+        with pytest.raises(MekoError, match="agent_id_mismatch"):
+            await gw.log_turn("a", "b", seed="t")
+        assert len(meko.sent("conversation_create")) == 1
+        assert [doubt.key for doubt in gw.in_doubt()] == ["t"]
+        assert await gw.log_turn("a", "b", seed="t")  # stored under its seed after all
+        assert gw.in_doubt() == []
+
+    asyncio.run(scenario())
+
+
+def test_a_read_moves_too() -> None:
+    meko = Forgetful({"memory_search": [mismatch("memory_search")]})
+    recall = asyncio.run(gateway(meko).recall_behavior("a new device"))
+    assert not recall.degraded
+    assert len({args["conversation_id"] for args in meko.sent("memory_search")}) == 2
+
+
+def test_a_moved_call_is_recorded_and_replayed_as_one_answer(tmp_path: Path) -> None:
+    tape = Cassette(tmp_path / "decider.jsonl")
+    recorder = gateway(RecordingTransport(Forgetful({TURN: [mismatch(TURN)]}), tape))
+    recorded = asyncio.run(recorder.log_turn("a", "b", seed="t"))
+    replay = gateway(ReplayTransport(Cassette(tape.path)))
+    assert asyncio.run(replay.log_turn("a", "b", seed="t")) == recorded
+    assert replay.in_doubt() == recorder.in_doubt() == []

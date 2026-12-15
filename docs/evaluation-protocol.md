@@ -172,9 +172,12 @@ values in its record.
   call whose retries ran out. A Meko call is therefore sent at most five times: once, up to three
   more times after a transport error, a timeout or a server error, and once more after a rate-limit
   refusal. A call that Meko refuses because it lost the agent's conversation (`agent_id_mismatch`)
-  is sent once more, in a new conversation, within the same five. The rate-limit retry is one per call, not one per server-error retry. A model call has
-  no rate-limit retry: not counting the attempts that a usage-limit stop ends (see "Usage-limit
-  pauses"), it is sent at most four times. The Meko gateway makes both kinds of retry
+  is also sent once more, at once, in a new conversation. That resend is one of the five, not a
+  sixth: a call that has used it and the rate-limit retry has at most two retries after a
+  transport error, a timeout or a server error left. Opening the new conversation is a separate
+  `conversation_create` call, which no quota bucket counts. The rate-limit retry is one per call,
+  not one per server-error retry. A model call has no rate-limit retry: not counting the attempts
+  that a usage-limit stop ends (see "Usage-limit pauses"), it is sent at most four times. The Meko gateway makes these retries
   (`rta/memory/gateway.py`): the rate-limit retry once per call after 60 seconds, and up to three
   retries after a transport error, a timeout or a server error, after 10, 60 and 300 seconds, for
   the calls that "Memory writes in doubt" allows to be retried; a quota refusal (the ledger's or

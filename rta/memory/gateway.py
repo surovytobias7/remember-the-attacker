@@ -684,7 +684,8 @@ class MemoryGateway:
         # meanwhile, Meko may still have stored it (and extract memories from it): it is a write
         # in doubt (see in_doubt()). If Meko refused every attempt, it was never stored.
         turn = (self.datapacks.id(pack), seed)
-        attempt = _Attempt()
+        # An earlier call under this seed may have left the turn in doubt: it still is.
+        attempt = _Attempt(ever_in_doubt=turn in self._turns_in_doubt)
         try:
             data = await self._call(
                 "conversation_add_message", pack, args, with_conversation=True, attempt=attempt
