@@ -276,8 +276,10 @@ values in its record.
   allows, so five times (see "Failed calls and usage limits"). The quota ledger meters both
   `datapack_describe` and `memory_get_all` as memory searches (`POLL_BUCKETS` in
   `rta/memory/ledger.py`) until the isolated test before tuning (step 1 of "How many worlds run
-  live") shows that Meko does not meter one of them; that tool is then left unmetered by a
-  setting (`RTA_MEKO_METER_*`, [`docs/meko-gateway.md`](meko-gateway.md), "Quota ledger"). A tool the
+  live") shows that Meko does not meter one of them, or, since the test of 15 Dec 2026 could not
+  tell, Meko's documentation does (see
+  [the change of that day](protocol-changes/2026-12-15-t3-poll-tools-unmetered.md)); that tool is then
+  left unmetered by a setting (`RTA_MEKO_METER_*`, [`docs/meko-gateway.md`](meko-gateway.md), "Quota ledger"). A tool the
   ledger meters counts in that bucket's worst case. M bounds only the plan: a turn that produces more than M memories still has
   every one of them searched at every poll until it is found, and every later check uses the
   largest number one turn has produced in live tuning instead of M when it is larger.
