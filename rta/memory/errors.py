@@ -110,7 +110,13 @@ QUOTA_CODES = frozenset({"free_tier_limit_reached"})
 RATE_CODES = frozenset({"PAT_RATE_LIMITED", "RATE_LIMITED"})
 # Answers that establish the tool refused the call before doing anything: a write refused this way
 # may be sent again. Any other failure leaves a write's outcome unknown.
-REJECTED_CODES = QUOTA_CODES | RATE_CODES | {"conversation_id_required", "unsupported_tool"}
+REJECTED_CODES = (
+    QUOTA_CODES | RATE_CODES | {"agent_id_mismatch", "conversation_id_required", "unsupported_tool"}
+)
+# Meko's refusal of a call because it no longer knows the conversation as this agent's, seen live on
+# 15 Dec 2026 for a conversation the agent had opened itself and logged 188 turns in. A new
+# conversation is accepted.
+CONVERSATION_LOST = "agent_id_mismatch"
 # The public error codes an exception may carry (Meko's documented codes and the gateway's own).
 # Anything else a server puts in an error field (an id, a key, a sentence) is not passed on.
 KNOWN_CODES = REJECTED_CODES | {"ARTIFACT_NOT_FOUND", "memory_not_found"}

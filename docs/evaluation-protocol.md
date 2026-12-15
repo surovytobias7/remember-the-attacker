@@ -171,7 +171,8 @@ values in its record.
   `RATE_LIMITED`) is retried once after 60 seconds, the Meko gateway's rule; a second refusal is a
   call whose retries ran out. A Meko call is therefore sent at most five times: once, up to three
   more times after a transport error, a timeout or a server error, and once more after a rate-limit
-  refusal. The rate-limit retry is one per call, not one per server-error retry. A model call has
+  refusal. A call that Meko refuses because it lost the agent's conversation (`agent_id_mismatch`)
+  is sent once more, in a new conversation, within the same five. The rate-limit retry is one per call, not one per server-error retry. A model call has
   no rate-limit retry: not counting the attempts that a usage-limit stop ends (see "Usage-limit
   pauses"), it is sent at most four times. The Meko gateway makes both kinds of retry
   (`rta/memory/gateway.py`): the rate-limit retry once per call after 60 seconds, and up to three
