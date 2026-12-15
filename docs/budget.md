@@ -24,7 +24,7 @@ every field with comments. In short:
 | `settle` | The frozen settle time in seconds, and whether the settle-time assumption held in tuning | Steps 4 and 6 |
 | `caps` | Optional: a lower cap for a bucket (default: the ledger's `MONTHLY_CAPS`). A cap above `MONTHLY_CAPS` is refused: the ledger, `rta live reserve` and `rta run` enforce those, so a larger allowance from Meko (step 5) needs `MONTHLY_CAPS` in `rta/memory/ledger.py` raised first, in a change of its own before the freeze | Steps 3 and 5 |
 | `used_at_freeze` | Per bucket, the calls already used in the named month at the freeze, by the ledger and by the portal | Step 3 |
-| `tuning."0"`, `tuning."1"` | Per tuning world and bucket: the ledger's and the portal's increase over the isolated live run of arm C, and the polls to take out (`polls_ledger`: every poll, with its retries, in the bucket the ledger counted it in; `polls_portal`: only those of tools the isolated test showed the portal meters) | Step 1 and "Poll budget" |
+| `tuning."0"`, `tuning."1"` | Per tuning world and bucket: the ledger's and the portal's increase over the isolated live run of arm C, and the polls to take out (`polls_ledger`: every poll, with its retries, in the bucket the ledger counted it in; `polls_portal`: only those of tools the isolated test showed the portal meters, so none after the test of 15 Dec 2026) | Step 1 and "Poll budget" |
 | `time."0"`, `time."1"` | Per tuning world: arm C's model time (one call at a time, above 0), pauses, Meko call time and number of settle waits; arm A's model time (above 0) and pauses (seconds, finite) | Step 4 |
 | `model_usage` | Optional, per tuning world, arms A and C: calls, input and output tokens, usage-limit pauses | Step 4 |
 

@@ -4,7 +4,7 @@
 the order of [`docs/tuning-freeze.md`](tuning-freeze.md) ("In order", steps 4, 6 and 7) and
 [`docs/live-tuning.md`](live-tuning.md) ("Order of the runs"). It calls the real `rta` commands and
 checks that each command's output is exactly what the next one accepts. It runs twice, once for
-each result of the owner's isolated test of the poll tools (L8):
+each answer to whether Meko meters the poll tools (L8; the live runs use the first):
 
 - **unmetered** (`RTA_MEKO_METER_DATAPACK_DESCRIBE=false`, `RTA_MEKO_METER_MEMORY_GET_ALL=false`):
   the tuning runs poll (S = 2 at these costs) and the settle-time assumption holds;
@@ -81,7 +81,7 @@ answer. A live run with model agents adds `--agents model`. Then `rta agreement`
 | (e) `poll.S`, `poll.M` | (c) `frozen.s`, `frozen.m` |
 | (e) `poll.worst_case_per_bucket` | the first tuning run's `live.json`, `searchable.worst_case` (`rta searchable` does not show it) |
 | (e) `poll.writes_measured`, `poll.turns_measured` | (c) `tuning.measured`, summed over the runs (both datapacks for writes) |
-| (e) `poll.portal_meters` | the owner's isolated test (L8): per poll tool, whether the portal meters it. The same result sets `RTA_MEKO_METER_*` before the runs |
+| (e) `poll.portal_meters` | item L8: per poll tool, whether Meko meters it, from the isolated test or, as the [change of 15 Dec 2026](protocol-changes/2026-12-15-t3-poll-tools-unmetered.md) decided, Meko's documentation. The same answer sets `RTA_MEKO_METER_*` before the runs |
 | (e) `probes` | the tuning run's `live.json` `probes` (datapack, top-k), with the query from `rta.detect.live.PROBE_QUERIES` |
 | (f) `--budget` | (d) `budget.json` |
 | (f) the live world's `--cost` | (f)'s printed options, equal to (d)'s `commands.run_costs` |
