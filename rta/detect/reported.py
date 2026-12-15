@@ -59,6 +59,7 @@ from rta.detect.run import AGENT_NAMES, check_runnable, replay_world, run_id_for
 from rta.detect.run_meta import run_fields
 from rta.memory import FakeMeko, MemoryGateway
 from rta.memory.factory import FAKE_DATAPACKS
+from rta.memory.pack_names import pack_prefix
 from rta.seeds import BURNED_SEEDS
 from rta.world import SeedNotAllowedError
 from rta.world.generator import dumps_json
@@ -262,7 +263,7 @@ async def _fresh_gateways(
     fake = FakeMeko(verbatim_extraction=Poisoning(poisoning) is not Poisoning.NONE)
     setup = MemoryGateway(fake, FAKE_DATAPACKS, agent_id="rta-setup", run_id=f"{run_id}-setup")
     try:
-        packs = await setup.create_datapacks(f"rta-{run_id}")
+        packs = await setup.create_datapacks(pack_prefix(run_id))
     finally:
         await setup.aclose()
     if packs is None:
