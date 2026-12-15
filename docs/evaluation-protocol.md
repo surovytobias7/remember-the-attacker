@@ -279,8 +279,8 @@ values in its record.
   live") shows that Meko does not meter one of them, or, since the test of 15 Dec 2026 could not
   tell, Meko's documentation does (see
   [the change of that day](protocol-changes/2026-12-15-t3-poll-tools-unmetered.md)); that tool is then
-  left unmetered by a setting (`RTA_MEKO_METER_*`, [`docs/meko-gateway.md`](meko-gateway.md), "Quota ledger"). A tool the
-  ledger meters counts in that bucket's worst case. M bounds only the plan: a turn that produces more than M memories still has
+  left unmetered by a setting (`RTA_MEKO_METER_*`, [`docs/meko-gateway.md`](meko-gateway.md),
+  "Quota ledger"). A tool the ledger meters counts in that bucket's worst case. M bounds only the plan: a turn that produces more than M memories still has
   every one of them searched at every poll until it is found, and every later check uses the
   largest number one turn has produced in live tuning instead of M when it is larger.
   S is lowered until the worst case of both tuning worlds, plus their expected own cost from

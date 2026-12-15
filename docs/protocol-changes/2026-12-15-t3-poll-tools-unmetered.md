@@ -27,6 +27,7 @@ time-to-searchable, and the settle time rests on measurements instead of failing
 small sample: one signal write, one pattern write and one turn per world.
 
 **If the reading is wrong.** The polls would use up Meko's own memory-search allowance unseen by the
-ledger. The owner's portal shows an allowance of 5,000 a month and the ledger stops at 2,500 metered
-calls, so up to 2,500 unmetered ones fit before Meko would refuse any; a refusal stops a run, it does
-not change a decision. No arm result informed this change.
+ledger. The owner's portal shows an allowance of 5,000 memory searches a month and the ledger stops at
+2,500 metered ones, so about 2,500 unmetered calls fit before Meko would refuse any. At S = 1 the
+unmetered polls of both worlds are at most about 550, or 2,770 if every one of them needed all five
+sends. A refusal would be recorded as a degraded gateway, so it would not pass unnoticed. No arm result informed this change.
