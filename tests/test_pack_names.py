@@ -51,4 +51,10 @@ def test_the_fake_refuses_a_name_over_the_limit_as_live_meko_does() -> None:
         asyncio.run(_gateway(fake).create_datapack(f"rta-{REFUSED}-signals"))
     assert not fake.datapacks
     assert isinstance(asyncio.run(_gateway(fake).create_datapack("r" * MAX_NAME_LENGTH)), UUID)
-    assert asyncio.run(_gateway(fake).create_datapacks(pack_prefix(REFUSED))) is not None
+
+
+def test_the_gateway_makes_exactly_the_names_the_limit_is_computed_for() -> None:
+    fake = FakeMeko()
+    prefix = pack_prefix(REFUSED)
+    assert asyncio.run(_gateway(fake).create_datapacks(prefix)) is not None
+    assert set(fake.datapacks) == {f"{prefix}-{pack}" for pack in PACKS}

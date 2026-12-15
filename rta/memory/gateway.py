@@ -744,7 +744,8 @@ class MemoryGateway:
 
     async def create_datapacks(self, prefix: str) -> Datapacks | None:
         """A fresh pair of datapacks, ``<prefix>-signals`` and ``<prefix>-patterns`` (W5: a new
-        pair per run; put the run id in ``prefix``), or ``None`` in degraded mode."""
+        pair per run; take ``prefix`` from ``pack_names.pack_prefix(run_id)``, which keeps both names
+        within Meko's limit), or ``None`` in degraded mode."""
         signals = await self.create_datapack(f"{prefix}-signals")
         if signals is None:
             return None
