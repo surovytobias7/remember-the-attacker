@@ -80,6 +80,7 @@ from rta.memory.factory import FAKE_DATAPACKS, WRITE_INDEX, datapacks_from
 from rta.memory.gateway import in_doubt_of, retired_datapacks
 from rta.memory.ledger import MONTHLY_CAPS, allocation_for
 from rta.memory.metering import MeteringSettings
+from rta.memory.pack_names import pack_prefix
 from rta.seeds import BURNED_SEEDS, REPORTED_SEEDS
 from rta.world import TUNING_SEEDS
 from rta.world.generator import dumps_json
@@ -534,7 +535,7 @@ async def _one_run(
     reported: replication.Replication | None = None,
 ) -> dict[str, Any]:
     run_id = new_run_id(seed, memory, agents)
-    prefix = f"rta-{run_id}"
+    prefix = pack_prefix(run_id)
     log = backend.log()
     backend.attempts = AttemptLog()
     # B11: the reconciliation (both counts per bucket) is in the start line, on disk before

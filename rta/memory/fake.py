@@ -42,6 +42,7 @@ from typing import Any
 
 from rta.memory.errors import MekoError, QuotaExhausted
 from rta.memory.ledger import TOOL_BUCKETS, Reservation
+from rta.memory.pack_names import MAX_NAME_LENGTH
 from rta.memory.transport import require_datapack
 
 _WORD = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
@@ -345,6 +346,8 @@ class FakeMeko:
         name = args.get("name")
         if not isinstance(name, str) or not name:
             raise MekoError("datapack_create", "a datapack needs a name")
+        if len(name) > MAX_NAME_LENGTH:  # as live Meko does (VALIDATION_ERROR)
+            raise MekoError("datapack_create", f"a name has at most {MAX_NAME_LENGTH} characters")
         if name in self.datapacks:  # names are unique across the platform
             raise MekoError("datapack_create", "a datapack with this name exists")
         datapack = self.datapacks[name] = self._new_id("datapack", name)

@@ -131,7 +131,9 @@ rta run --seed 100 --memory patterns --live-confirm \
 5. **A new run id** (W5): the arm's id, the UTC start and a random suffix, for example
    `seed-100-memory-patterns-rules-20261214T010424Z-550652`. No run id is ever used twice.
 6. **New datapacks** (W5, decision 6 (a)), one for each datapack the arm uses ("State"):
-   `datapack_create` makes `rta-<run id>-signals` and, for arm C's shape, `rta-<run id>-patterns`,
+   `datapack_create` makes `<prefix>-signals` and, for arm C's shape, `<prefix>-patterns`, where
+   the prefix is `rta-<run id>`, shortened and ended with a hash of the run id when a name would
+   pass Meko's limit of 60 characters (`rta/memory/pack_names.py`; the log's `datapack_prefix`),
    routed through a set-up gateway on the configured development datapacks (with its own run id,
    `<run id>-setup`, so a recording keeps the run's manifest). Arm B's shape (`--memory signals`)
    never calls a patterns datapack, so it gets none; its gateways hold a placeholder id derived
