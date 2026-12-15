@@ -40,6 +40,7 @@ from typing import Any, BinaryIO, Literal, NoReturn
 from uuid import UUID
 
 from rta.memory.errors import (
+    CONVERSATION_LOST,
     BudgetExceeded,
     ConnectFailed,
     MekoError,
@@ -614,6 +615,7 @@ class MemoryGateway:
         self._clock = clock
         self._turns_in_doubt: dict[tuple[str, str], InDoubt] = {}
         self._conversations: dict[Pack, str] = {}
+        self._renewals: dict[Pack, int] = {}  # conversations opened in place of one Meko lost
         self._conversation_locks: dict[Pack, asyncio.Lock] = {}
         self._write_locks: dict[tuple[str, str], asyncio.Lock] = {}
 
@@ -682,7 +684,8 @@ class MemoryGateway:
         # meanwhile, Meko may still have stored it (and extract memories from it): it is a write
         # in doubt (see in_doubt()). If Meko refused every attempt, it was never stored.
         turn = (self.datapacks.id(pack), seed)
-        attempt = _Attempt()
+        # An earlier call under this seed may have left the turn in doubt: it still is.
+        attempt = _Attempt(ever_in_doubt=turn in self._turns_in_doubt)
         try:
             data = await self._call(
                 "conversation_add_message", pack, args, with_conversation=True, attempt=attempt
@@ -936,6 +939,8 @@ class MemoryGateway:
                     # Stable, so a restarted run reconnects to its conversation instead of a new one.
                     "session_id": f"rta:{self.agent_id}:{self.run_id or 'session'}:{pack}",
                 }
+                if renewal := self._renewals.get(pack, 0):  # else Meko returns the one it lost
+                    args["session_id"] += f":{renewal + 1}"
                 if self.run_id:
                     args["run_id"] = self.run_id
                 inner = _Attempt()
@@ -949,6 +954,13 @@ class MemoryGateway:
                     raise
                 self._conversations[pack] = data["id"]  # checked: a non-empty string
             return self._conversations[pack]
+
+    def _forget_conversation(self, pack: Pack, lost: str) -> None:
+        """Make the next call in ``pack`` open a new conversation in place of ``lost``, unless
+        another call that met the same refusal already did."""
+        if self._conversations.get(pack) == lost:
+            del self._conversations[pack]
+            self._renewals[pack] = self._renewals.get(pack, 0) + 1
 
     @property
     def _replays(self) -> bool:
@@ -1061,7 +1073,11 @@ class MemoryGateway:
         with those waits, only for a tool in ``REPEATABLE_TOOLS`` (reads, and a logged turn under
         its seed); a call never sent (``ConnectFailed``) is retried the same way whatever the
         tool. No other write whose outcome is unknown is sent again. Every attempt goes to the
-        attempt log, and every metered one to the ledger; a call is sent at most five times."""
+        attempt log, and every metered one to the ledger; a call is sent at most five times.
+
+        A call Meko refused because it lost the conversation (``CONVERSATION_LOST``) is sent once
+        more, at once, in a new conversation. Not if an earlier attempt is in doubt: a turn's
+        message id depends on its conversation, so Meko could then store the turn twice."""
         self._check_degraded()
         full = dict(key_args)
         if tool in AGENTLESS_TOOLS:
@@ -1071,7 +1087,8 @@ class MemoryGateway:
             full["conversation_id"] = await self._conversation(pack, attempt)
         connect = getattr(self.transport, "connect", None)
         call = self.attempt_log.next_call()
-        number, waited, retries, rate_retried = 0, 0.0, 0, False
+        number, waited, retries, rate_retried, renewed = 0, 0.0, 0, False, False
+        max_sends = len(self._retry_waits) + 2  # the protocol's five, whatever the kinds of retry
         while True:
             number += 1
             started = self._clock()
@@ -1126,6 +1143,14 @@ class MemoryGateway:
                     with contextlib.suppress(BudgetExceeded):
                         self.ledger.mark_exhausted(tool)
                 self._degrade(f"meko: {failure.code}", tool, self._bucket(tool), attempt)
+            if number >= max_sends:
+                raise failure
+            if _conversation_lost(failure) and with_conversation and not (renewed or attempt.ever_in_doubt):
+                renewed = True
+                self._forget_conversation(pack, full["conversation_id"])
+                full["conversation_id"] = await self._conversation(pack, attempt)
+                waited = 0.0
+                continue
             if isinstance(failure, RateLimited) and not rate_retried:
                 rate_retried = True  # Meko refused it; the retry has not left yet
                 waited = self._retry_after
@@ -1207,6 +1232,10 @@ class MemoryGateway:
                 refused = exc
             if refused is not None:
                 self._degrade(f"ledger: {refused}", tool, refused.bucket, attempt)
+
+
+def _conversation_lost(failure: BaseException) -> bool:
+    return isinstance(failure, MekoError) and failure.code == CONVERSATION_LOST
 
 
 def _outcome(failure: BaseException | None) -> tuple[str, str | None]:

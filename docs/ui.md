@@ -135,7 +135,7 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
      reads or writes which datapack (each channel agent `rta-<channel>` writes the signals it
      raised; `rta-decider` searches both datapacks, writes the confirmed patterns, uploads the
      playbooks, checks each upload's indexing state once, logs the turns and stores the case files; the gateway opens one
-     conversation per agent and datapack), and a bar chart of memory on's Meko calls per tool has
+     conversation per agent and datapack on FakeMeko, which never loses one), and a bar chart of memory on's Meko calls per tool has
      a table of both arms' calls beside it. Memory off makes no Meko call, and the rows say so. A
      test checks that these calls, with nothing held out, equal tool by tool what FakeMeko
      received in the replays.
