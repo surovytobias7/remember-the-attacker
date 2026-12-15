@@ -88,7 +88,7 @@ times:
    reservation. It decides with the same clock reading that sets the months the attempt counts in.
    The refused month comes before every cap, so the refusal is the cutoff even when a cap is used
    up as well. A tool the ledger does not meter (`conversation_create`, or a poll tool left out
-   of the ledger after the isolated test) is refused the same way, and nothing is recorded or charged for it.
+   of the ledger by its setting) is refused the same way, and nothing is recorded or charged for it.
 2. The cutoff guard on the throttle refuses the attempt after the throttle's wait.
 3. The last check, at the send, refuses the attempt if the clock falls in the named month
    immediately before the call leaves. For live Meko's transport, no await separates that check
@@ -114,7 +114,7 @@ make:
 A listing counts all of its pages (at most 100 memories each) for a signals datapack that holds
 every explicit write and M memories per turn. Every call counts five times, once for each retry.
 `datapack_describe` and `memory_get_all` count in the buckets `POLL_BUCKETS` names, unless a
-setting left them unmetered after the isolated test (`unmetered`; naming any other tool there is
+setting left them unmetered (`unmetered`, item L8 of [`docs/tuning-freeze.md`](tuning-freeze.md); naming any other tool there is
 refused).
 
 `fit_sample_size` lowers S from 20 until the worst case of the worlds, plus their expected own

@@ -98,7 +98,8 @@ comes out as 0 for the live tuning runs at the planned costs (PR #66; `docs/tuni
 section 2): they then make no polls, wait 10 minutes per case update, and the settle-time
 assumption fails at the freeze.
 
-**Result, 15 Dec 2026.** The test could not tell: no portal counter moved, not even after whole live
+**Result, 15 Dec 2026** (it replaces the wait for an answer and the S = 0 case above). The test could
+not tell: no portal counter moved, not even after whole live
 worlds. Both settings are `false` for the live tuning runs on the strength of Meko's documentation
 ([the change](protocol-changes/2026-12-15-t3-poll-tools-unmetered.md)). While the portal's counters
 stay at 0, its readings add nothing and the ledger's counts are the ones that hold.

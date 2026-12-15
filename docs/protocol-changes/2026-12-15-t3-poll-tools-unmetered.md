@@ -13,7 +13,9 @@ inconclusive, for every tool.
 https://docs.mekodata.ai/reference/mcp-server/, read on 15 Dec 2026) lists what each meter counts:
 memory searches are "One for each `memory_search` call", and a context search "doesn't count as a
 memory search". Neither `datapack_describe` nor `memory_get_all` is in any meter. The page does not
-say outright that a tool it leaves out is free; that is our reading.
+say outright that a tool it leaves out is free; that is our reading. Nor has the page's list been
+checked against this account: the portal, the one place that could confirm it, does not show the
+calls the page says it counts.
 
 **The change.** The protocol left a poll tool unmetered only after the isolated test showed that Meko
 does not meter it. For these two tools, Meko's documentation now takes the place of the test. The
@@ -30,4 +32,6 @@ small sample: one signal write, one pattern write and one turn per world.
 ledger. The owner's portal shows an allowance of 5,000 memory searches a month and the ledger stops at
 2,500 metered ones, so about 2,500 unmetered calls fit before Meko would refuse any. At S = 1 the
 unmetered polls of both worlds are at most about 550, or 2,770 if every one of them needed all five
-sends. A refusal would be recorded as a degraded gateway, so it would not pass unnoticed. No arm result informed this change.
+sends. Two things would show it: the portal reading before each live run, which the ledger
+adopts when it is higher than its own count, and a quota refusal (`free_tier_limit_reached`), which
+puts the gateway into degraded mode and is recorded. No arm result informed this change.

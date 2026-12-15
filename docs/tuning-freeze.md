@@ -40,11 +40,14 @@ the first live session are in [`docs/live-day.md`](live-day.md).
    (A8). After the freeze, `rta reported` runs every arm on the
    reported worlds on FakeMeko, with a new run id and new datapacks per run and one immediate
    repeat of a failed run (W5, F8, R6, G6; [`docs/reported-runs.md`](reported-runs.md)), and the
-   frozen report states the number of degraded worlds (B12). The owner's
-   isolated metering test (L8) decides the poll budget: at the planned costs, while `memory_get_all`
-   is metered, S comes out as 0 (section 2), so the live tuning runs measure nothing, wait
-   10 minutes per case update (about 38 and 46 hours per world), and `rta searchable --final`
-   reports that the settle-time assumption failed.
+   frozen report states the number of degraded worlds (B12). Whether the ledger meters the poll
+   tools decides the poll budget (L8). The isolated test could not tell, so both are left unmetered
+   on Meko's documentation ([change of 15 Dec 2026](protocol-changes/2026-12-15-t3-poll-tools-unmetered.md)):
+   S comes out as 1 on the balance of that day, and the live tuning runs measure
+   time-to-searchable (about 6-10 hours per world). Only if `memory_get_all` had to be metered
+   would S be 0 (section 2): the runs would then measure nothing, wait 10 minutes per case update
+   (about 38 and 46 hours per world), and `rta searchable --final` would report that the settle-time
+   assumption failed.
 3. **Live tuning should finish in December, from code that no longer changes.** The protocol on
    `main` (Poll budget, "Polls and the named month", since 13 Dec 2026) plans the polling live
    tuning runs for December 2026, makes no poll from 31 Dec 2026 23:50 UTC, and never names a month
@@ -150,7 +153,7 @@ Status values: **done** (exists on `main` and would be frozen by the commit as i
 | L6 | S, sample size | Poll budget: "S is lowered until the worst case ... fits"; "S is set once"; Measuring time-to-searchable: "The freeze commit reports S, and the number of writes and turns actually measured" | S, the worst-case sum per bucket, and the writes and turns measured per datapack and run | The first live tuning run fits S (`plan_tuning`, `fit_sample_size`) for both tuning worlds, shaped by its `--cost`, on the month's unreserved balance, and the tuning log's first `sample` line freezes it; a later run checks it (`fits`) and makes no polls if it no longer fits; `rta searchable` reports S and the writes and turns measured | code done; not run. At the planned costs S comes out as 0 while `memory_get_all` is metered (L8; section 2) |
 | L7 | Tuning waits | Measuring time-to-searchable: "Every explicit write and logged turn of a tuning run that is not measured needs a wait"; "10 minutes before the first measurement" | Every wait, also after unmeasured writes and turns while a sample is open and after measured ones not found | `Waits` in `rta/detect/searchable.py`, taken by the guided run before each memory read and each model call (`rta/detect/tuning.py`, through `replay_world`'s `on_agents` hook); each wait is logged in the tuning log | done (code); not run |
 | L13 | No poll in the named month | Poll budget: "No time-to-searchable poll is made in the month named for the reported runs"; none from 31 Dec 2026 23:50 UTC | Every poll's month; measurements stopped at the month end | `polls_allowed`, the measurement ledger's `refuse_months`, the cutoff guard on its throttle and the last check before each send (`rta/detect/searchable.py`); every sent attempt's month is logged, and a measurement open at the cutoff stops | done (code) |
-| L8 | Which tools the portal meters | How many worlds run live, step 1: "an isolated test before tuning showed that the portal meters that tool" | Per poll tool: metered or not, with the readings | `rta meter` made 10 calls of each tool on 15 Dec 2026; no portal counter moved, but none moved after some 600 turns and 600 memory adds either, so the test could not tell. Meko's documentation names `memory_search` alone as what counts as a memory search, so both tools are taken as not metered ([change](protocol-changes/2026-12-15-t3-poll-tools-unmetered.md)) | done: neither is metered, by Meko's documentation; the portal test was inconclusive |
+| L8 | Which tools the portal meters | How many worlds run live, step 1: "an isolated test before tuning showed that the portal meters that tool" | Per poll tool: metered or not, with the readings | `rta meter` made 10 calls of each tool on 15 Dec 2026; no portal counter moved, but none moved after some 600 turns and 600 memory adds either, so the test could not tell. Meko's documentation names `memory_search` alone as what counts as a memory search, so both tools are taken as not metered ([change](protocol-changes/2026-12-15-t3-poll-tools-unmetered.md)) | done: both taken as not metered, on documentation; the portal test was inconclusive |
 | L9 | Ledger buckets of the poll tools | Poll budget ("per bucket") | Bucket of `datapack_describe` and `memory_get_all`; metered by the ledger before the first live tuning run if the portal meters them | `POLL_BUCKETS` in `rta/memory/ledger.py` meters both as `memory_search` by default; the live tuning runs leave both unmetered (`QuotaLedger.unmetered`, from `RTA_MEKO_METER_*=false`, L8) | done |
 | L10 | Measurements and failures kept over every live tuning run, superseded ones included | Measuring time-to-searchable: "in any live tuning run (superseded ones included ...)"; "The longest time-to-searchable is taken over all live tuning runs" | Every live tuning run's polls, times, non-extracting turns and late memories, also of runs a repeat or a rerun replaced; whether the assumption failed in any of them | `meko-searchable.jsonl` next to the quota ledger, append-only, keeps every live tuning run's polls, measurements, late memories and waits, failed and superseded runs included; `SearchableLog.longest` and `assumption_failed` read all of them (`rta/detect/searchable.py`) | done (code); not run |
 | L11 | Settle time at least the last tuning wait | Measuring time-to-searchable: "the frozen settle time is at least the last of them" | The last wait of the live tuning runs, next to twice the longest time measured; the settle time is the larger | `settle_time()` in `rta/detect/searchable.py` (twice the longest time, at least the last logged wait); `rta searchable` reports both and the result | done (code); not run |
@@ -271,11 +274,14 @@ about 550 taken out), the code gives:
 
 | Poll tools metered by the ledger (L8, L9) | S of the live tuning runs | S of a development measurement (one world) |
 |---|---|---|
-| Both (the default until the isolated test) | 0 | 1 |
+| Both (the ledger's default) | 0 | 1 |
 | `memory_get_all` only | 0 | 1 |
 | `datapack_describe` only, or neither | 2 | 5 |
 
-So while `memory_get_all` is metered, the worst case at S = 1 is about 1,800 `memory_search`
+The live tuning runs leave both unmetered ([change of 15 Dec 2026](protocol-changes/2026-12-15-t3-poll-tools-unmetered.md)). On the
+balance left on that day (1,840 of 2,500 memory searches), that gives S = 1, not the table's 2.
+
+While `memory_get_all` is metered, the worst case at S = 1 is about 1,800 `memory_search`
 calls, and no live tuning run makes a poll (PR #66). A development measurement still measures one
 turn, enough for M, if its `--cost` stays at about 300 or below (at 350 its S is 0 too). The polls
 actually made are far fewer, since a found write stops being polled, but the protocol sizes S on
@@ -366,8 +372,9 @@ them.
   update, plus arm A's runs and up to two repeats, and could not have run live at all with the
   20-minute fallback.
 - **S = 0 slows the live tuning and fixes the fallback** (from the code's poll budget, section 2).
-  If the isolated test shows that the portal meters `memory_get_all` (or it is not run), the live
-  tuning runs make no poll: each world waits 10 minutes per case update, about 38 and 46 hours, so
+  This is the fallback only: since the [change of 15 Dec 2026](protocol-changes/2026-12-15-t3-poll-tools-unmetered.md)
+  the runs poll with S = 1. If `memory_get_all` had to be metered after all, the live
+  tuning runs would make no poll: each world waits 10 minutes per case update, about 38 and 46 hours, so
   both take about four days of the slot above. No time-to-searchable is then measured, the
   settle-time assumption fails at the freeze, and the replication waits 20 minutes per case update:
   one world by the end date.
