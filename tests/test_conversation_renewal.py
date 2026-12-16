@@ -14,7 +14,7 @@ import pytest
 from rta.memory import Datapacks, FakeMeko, MekoError, MemoryGateway, TransportFailed
 from rta.memory.errors import classify
 from rta.memory.gateway import fail_if_in_doubt
-from rta.memory.transport import Cassette, RecordingTransport, ReplayTransport
+from rta.memory.transport import Cassette, RecordingTransport, ReplayTransport, decode
 
 PACKS = Datapacks(UUID("37849a1a-0000-4000-8000-000000000001"), UUID("6ee5ba35-0000-4000-8000-000000000002"))
 TURN = "conversation_add_message"
@@ -24,6 +24,12 @@ def mismatch(tool: str) -> MekoError:
     """Meko's answer of 15 Dec 2026, classified as the live transport does."""
     detail = "Conversation 43417037 belongs to agent 'None', not 'rta-decider'."
     return classify(tool, {"error": "agent_id_mismatch", "detail": detail})
+
+
+def missing(tool: str) -> MekoError:
+    """Meko's other answer, of 16 Dec 2026, for a conversation it no longer finds."""
+    detail = "Conversation 0123456789abcdef0123456789abcdef not found"
+    return classify(tool, {"error": "not_found", "detail": detail})
 
 
 class Forgetful:
@@ -184,3 +190,53 @@ def test_a_moved_call_is_recorded_and_replayed_as_one_answer(tmp_path: Path) -> 
     replay = gateway(ReplayTransport(Cassette(tape.path)))
     assert asyncio.run(replay.log_turn("a", "b", seed="t")) == recorded
     assert replay.in_doubt() == recorder.in_doubt() == []
+
+
+def test_a_turn_moves_when_meko_does_not_find_the_conversation() -> None:
+    meko = Forgetful({TURN: [missing(TURN)]})
+    gw = gateway(meko)
+    assert asyncio.run(gw.log_turn("a", "b", seed="t"))
+    assert len({args["conversation_id"] for args in meko.sent(TURN)}) == 2
+    assert len(meko.fake.messages) == 1
+    fail_if_in_doubt([gw])
+
+
+def test_a_turn_in_doubt_is_not_moved_when_the_conversation_is_not_found() -> None:
+    meko = Forgetful({TURN: [TransportFailed(TURN, "transport error (ReadTimeout)"), missing(TURN)]})
+    gw = gateway(meko)
+    with pytest.raises(MekoError, match="conversation_not_found"):
+        asyncio.run(gw.log_turn("a", "b", seed="t"))
+    assert len(meko.sent("conversation_create")) == 1
+    assert [doubt.key for doubt in gw.in_doubt()] == ["t"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "not_found",
+        {"error": "not_found"},
+        {"error": "not_found", "detail": "Datapack 0123456789abcdef0123456789abcdef not found"},
+        {"error": "not_found", "detail": "Conversation someone@example.com not found"},
+        {"error": "not_found", "detail": f"Conversation {'-' * 32} not found"},
+        {"error": "not_found", "detail": "Conversation 0123456789abcdef0123456789abcdef not found, stored"},
+        {"error": "other", "detail": "Conversation 0123456789abcdef0123456789abcdef not found"},
+    ],
+)
+def test_any_other_not_found_stays_unknown_and_leaves_the_turn_in_doubt(payload: object) -> None:
+    error = classify(TURN, payload)
+    assert error.code is None
+    assert "details withheld" in str(error)
+    meko = Forgetful({TURN: [error]})
+    gw = gateway(meko)
+    with pytest.raises(MekoError):
+        asyncio.run(gw.log_turn("a", "b", seed="t"))
+    assert len(meko.sent(TURN)) == 1
+    assert [doubt.key for doubt in gw.in_doubt()] == ["t"]
+
+
+def test_the_live_answer_is_read_as_a_lost_conversation() -> None:
+    answer = '{"error": "not_found", "detail": "Conversation 0123456789abcdef0123456789abcdef not found"}'
+    with pytest.raises(MekoError) as caught:
+        decode(TURN, answer, {"result": answer})
+    assert caught.value.code == "conversation_not_found"
+    assert "0123456789abcdef" not in str(caught.value)
