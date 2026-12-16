@@ -217,6 +217,7 @@ def test_a_turn_in_doubt_is_not_moved_when_the_conversation_is_not_found() -> No
         {"error": "not_found"},
         {"error": "not_found", "detail": "Datapack 0123456789abcdef0123456789abcdef not found"},
         {"error": "not_found", "detail": "Conversation someone@example.com not found"},
+        {"error": "not_found", "detail": f"Conversation {'-' * 32} not found"},
         {"error": "not_found", "detail": "Conversation 0123456789abcdef0123456789abcdef not found, stored"},
         {"error": "other", "detail": "Conversation 0123456789abcdef0123456789abcdef not found"},
     ],

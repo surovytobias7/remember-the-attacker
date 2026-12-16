@@ -121,7 +121,9 @@ REJECTED_CODES = (
 # 188 and 253 turns in. A new conversation is accepted. ``conversation_not_found`` is the gateway's
 # own name for Meko's generic ``not_found`` about a conversation (see ``_conversation_missing``).
 CONVERSATION_LOST = frozenset({"agent_id_mismatch", "conversation_not_found"})
-_CONVERSATION_MISSING = re.compile(r"Conversation [0-9a-f-]{32,36} not found")
+_CONVERSATION_MISSING = re.compile(
+    r"Conversation (?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}) not found"
+)
 # The public error codes an exception may carry (Meko's documented codes and the gateway's own).
 # Anything else a server puts in an error field (an id, a key, a sentence) is not passed on.
 KNOWN_CODES = REJECTED_CODES | {"ARTIFACT_NOT_FOUND", "memory_not_found"}
