@@ -1235,7 +1235,7 @@ class MemoryGateway:
 
 
 def _conversation_lost(failure: BaseException) -> bool:
-    return isinstance(failure, MekoError) and failure.code == CONVERSATION_LOST
+    return isinstance(failure, MekoError) and failure.code in CONVERSATION_LOST
 
 
 def _outcome(failure: BaseException | None) -> tuple[str, str | None]:

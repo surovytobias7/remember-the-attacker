@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 
@@ -111,12 +112,16 @@ RATE_CODES = frozenset({"PAT_RATE_LIMITED", "RATE_LIMITED"})
 # Answers that establish the tool refused the call before doing anything: a write refused this way
 # may be sent again. Any other failure leaves a write's outcome unknown.
 REJECTED_CODES = (
-    QUOTA_CODES | RATE_CODES | {"agent_id_mismatch", "conversation_id_required", "unsupported_tool"}
+    QUOTA_CODES
+    | RATE_CODES
+    | {"agent_id_mismatch", "conversation_id_required", "conversation_not_found", "unsupported_tool"}
 )
-# Meko's refusal of a call because it no longer knows the conversation as this agent's, seen live on
-# 15 Dec 2026 for a conversation the agent had opened itself and logged 188 turns in. A new
-# conversation is accepted.
-CONVERSATION_LOST = "agent_id_mismatch"
+# Meko's refusals of a call because it no longer knows the conversation, or no longer as this
+# agent's: both seen live on 15-16 Dec 2026 for conversations the agent had opened itself and logged
+# 188 and 253 turns in. A new conversation is accepted. ``conversation_not_found`` is the gateway's
+# own name for Meko's generic ``not_found`` about a conversation (see ``_conversation_missing``).
+CONVERSATION_LOST = frozenset({"agent_id_mismatch", "conversation_not_found"})
+_CONVERSATION_MISSING = re.compile(r"Conversation [0-9a-f-]{32,36} not found")
 # The public error codes an exception may carry (Meko's documented codes and the gateway's own).
 # Anything else a server puts in an error field (an id, a key, a sentence) is not passed on.
 KNOWN_CODES = REJECTED_CODES | {"ARTIFACT_NOT_FOUND", "memory_not_found"}
@@ -125,10 +130,12 @@ KNOWN_CODES = REJECTED_CODES | {"ARTIFACT_NOT_FOUND", "memory_not_found"}
 def error_code(payload: object) -> str | None:
     """The code in an error's explicit fields (``error``, ``error.code``, ``error.error``, ``code``),
     if it is a known one. Codes are never searched for in free text: an echoed request could
-    contain one."""
+    contain one. The one exception is the whole sentence :func:`_conversation_missing` matches."""
     if isinstance(payload, str):
         candidates: list[object] = [payload]
     elif isinstance(payload, dict):
+        if _conversation_missing(payload):
+            return "conversation_not_found"
         value = payload.get("error")
         candidates = [value, payload.get("code")]
         if isinstance(value, dict):
@@ -139,6 +146,18 @@ def error_code(payload: object) -> str | None:
         if isinstance(candidate, str) and candidate in KNOWN_CODES:
             return candidate
     return None
+
+
+def _conversation_missing(payload: dict[object, object]) -> bool:
+    """Whether ``payload`` is Meko's refusal of a call for a conversation it does not find. Its code,
+    ``not_found``, is generic, so its ``detail`` must be exactly the sentence about a conversation:
+    ``not_found`` about anything else, or in another wording, stays an unknown error."""
+    detail = payload.get("detail")
+    return (
+        payload.get("error") == "not_found"
+        and isinstance(detail, str)
+        and _CONVERSATION_MISSING.fullmatch(detail) is not None
+    )
 
 
 def classify(tool: str, payload: object) -> MekoError:
