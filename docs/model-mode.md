@@ -133,8 +133,8 @@ not, the first call fails with a login error and the run stops, before any answe
 
 **For long runs (the fits and `rta eval`), use the setup token.** It does not expire within a run
 and never touches the owner's own login. The owner creates it with `claude setup-token` before the
-full fit (decision of 12 Dec 2026) and puts it in the secrets file as `RTA_CLAUDE_OAUTH_TOKEN`; it
-has not been tried here, because creating one needs the owner at the keyboard. The copied login is
+full fit (decision of 12 Dec 2026) and puts it in the secrets file as `RTA_CLAUDE_OAUTH_TOKEN`; the
+tuning runs of 15-16 Dec 2026 used it ([results](tuning-results.md)). The copied login is
 for short runs such as the smoke test.
 
 ## Keeping the CLI fixed during the study
@@ -427,7 +427,7 @@ arm C's calls, on the tuning worlds and on the evaluation worlds alike, roughly 
 together; `rta model plan --memory patterns --poisoning governed,naive` counts them for given
 seeds. With the cache, it can be stopped
 and resumed at any point. The times use the rate measured with the earlier prompt; without the
-prose answer, calls should be shorter, but that has not been measured.
+prose answer, calls are shorter: 4.1 s in the smoke run and 4.3 to 4.7 s in the tuning runs ([results](tuning-results.md)).
 
 ## Caveats
 
@@ -437,9 +437,9 @@ prose answer, calls should be shorter, but that has not been measured.
   rerun without the cache would get other answers.
 - **The effort is `medium` for the study** (the owner's decision of 12 Dec 2026). The first live
   run inherited the calling session's effort. Changing it means a new pin.
-- **The structured-answer-only prompt is untried live**; its effect on output tokens and call time
-  is not measured.
-- **The setup-token login is untried**, and a copied login pauses an unattended run once the
+- **The call times and tokens of the structured-answer-only prompt** are those of the tuning runs of
+  15-16 Dec 2026 ([results](tuning-results.md)); the estimates on this page are older.
+- **A copied login** pauses an unattended run once the
   owner's own access token is within 15 minutes of expiry and nobody refreshes it.
 - **The parallel prefetch rests on inputs not depending on answers.** That holds today and is
   measured on every run (`prefetch.misses`). If it stopped holding, calls would be wasted, but no

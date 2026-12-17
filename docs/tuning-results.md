@@ -21,6 +21,10 @@ shown before the freeze.
 | D, poisoned, governed | FakeMeko | 89 | 5 of 10 | 12 of 12 | 13 |
 | D-naive, poisoned, no governance | FakeMeko | 89 | 6 of 10 | 12 of 12 | 12 |
 
+The FakeMeko fits were made on 15 Dec, before the gateway change of 16 Dec. On 17 Dec every one was
+repeated on the changed code from the runs' own stored answers, with no new model call, and gave the
+same cutoffs and counts.
+
 ## The live runs of arm C
 
 | Run | World | Outcome |
@@ -64,13 +68,17 @@ counts are the only ones. The fault is reported to Meko
 | Late memories | 0 |
 | Settle-time assumption | held, in every live tuning run |
 
-With S = 1 each run measured one write per datapack and one turn, so the settle time rests on few
-measurements.
+With S = 1, five runs measured one write per datapack and one turn each, also the failed
+`…fd3e21`. The killed `…5d1572` measured only its first signals write. That makes 11 writes, 6 in
+the signals and 5 in the patterns datapack, each searchable after 5.6 to 6.5 s, and 5 turns. No
+measured turn produced a memory, so the settle time rests on the explicit writes alone, and on few of
+them.
 
 ## Model usage
 
 Opus 5.5 under the [pin](model-mode.md), with no retry, no fallback and no usage-limit pause in any
-run. Output tokens and call time are per tuning world, world 0 / world 1.
+run. The smoke run of 15 Dec answered 20 of 20 calls at 4.1 s per call (8,007 output tokens). Output
+tokens and call time are per tuning world, world 0 / world 1.
 
 | Arm | Calls | Output tokens | Call time (s) |
 |---|---|---|---|

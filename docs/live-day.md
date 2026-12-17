@@ -1,8 +1,10 @@
 # The first live session: the owner's checklist
 
-This page is the owner's runbook for the first live Meko session, run from the owner's own
-computer. The school server stays offline and holds no Meko key: nothing here runs there. The
-steps follow the [evaluation protocol](evaluation-protocol.md) and items L5-L8, B1-B2 and B11 of
+This page was written as the owner's runbook for the first live Meko session, run from the owner's
+own computer. Since 14 Dec 2026 the owner's server holds the Meko key instead, and steps 1 to 5 ran
+there on 15-16 Dec ([results](tuning-results.md)). So **the quota ledger and the live-run log are on
+the server**, and the remaining steps (6 and 7) run there too, on the owner's go. Where a step says
+"the owner's computer", read the server. The steps follow the [evaluation protocol](evaluation-protocol.md) and items L5-L8, B1-B2 and B11 of
 [`docs/tuning-freeze.md`](tuning-freeze.md). The code is described in
 [`docs/live-runs.md`](live-runs.md) (live runs), [`docs/live-tuning.md`](live-tuning.md) (the
 guided tuning runs), [`docs/time-to-searchable.md`](time-to-searchable.md) and
@@ -176,7 +178,7 @@ measured any more:
    from `budget.json`, `searchable.json` and the τ of every arm. τ(C, live) comes from step 5's
    two completed runs, with no Meko or model call: `uv run rta tau --run data/generated/live-runs/<seed 0's run id> --run data/generated/live-runs/<seed 1's run id> --out data/generated/live-runs`
    ([`docs/live-tau.md`](live-tau.md)).
-5. Once it is merged and tagged, on the owner's computer (the ledger is there), the reservation
+5. Once it is merged and tagged, on the owner's server (the ledger is there), the reservation
    that `budget.json` prints under `commands.reserve`, of the form
    `uv run rta live reserve --month 2027-01 --worlds <n> --repeats 2 --cost turns=... --cost memory_search=... --cost context_search=... --cost memory_add=...`
 
