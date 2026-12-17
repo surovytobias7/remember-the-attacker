@@ -7,7 +7,7 @@ Status values:
 - **planned**: designed in the [research report](research/reports/Meko%20výskum%20Remember%20the%20Attacker.md), not built yet.
 - **tested and not used**: tried hands-on, then left out on purpose.
 
-The detection slice ([`docs/detection.md`](detection.md)) already calls the gateway for signal writes, behaviour recall, confirmed patterns and decision turns, on FakeMeko only; its numbers are development measurements, not results. The analyst console is still being built, and some "built" rows are gateway or store code that no part calls yet.
+The detection slice ([`docs/detection.md`](detection.md)) already calls the gateway for signal writes, behaviour recall, confirmed patterns and decision turns, on FakeMeko, and since 15 Dec 2026 also on live Meko for arm C on the tuning worlds ([results](tuning-results.md)); its numbers are development measurements, not results. The analyst console is still being built, and some "built" rows are gateway or store code that no part calls yet.
 
 | Meko feature | What we use it for, and why | Status | Where | Hands-on finding that shaped it |
 |---|---|---|---|---|

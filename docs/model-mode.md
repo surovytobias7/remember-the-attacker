@@ -168,8 +168,8 @@ recommended setup:
 
 Long runs (the fits and `rta eval`) may run on a server instead of the owner's computer, so they do
 not depend on that computer staying on. A server changes where the runs happen, not how the CLI
-logs in, and it needs the setup token even more than a desktop does. No server run has been tried
-yet.
+logs in, and it needs the setup token even more than a desktop does. The tuning
+runs of 15-16 Dec 2026 ran on the owner's server ([results](tuning-results.md)).
 
 - **The isolated CLI never sees the server's own login.** It runs in `RTA_CLAUDE_HOME` with its own
   configuration directory and a cut-down environment (see "The isolated configuration"), on a
@@ -307,8 +307,9 @@ The system prompt asks for the structured answer only: no text before or after i
 explanation in the `rationale` field (the owner's decision of 12 Dec 2026). The first live calls
 wrote a short prose answer before the structured one, about 490 output tokens per call. The
 change made a new pin (`rta model pin`: the system-prompt and configuration hashes of all four
-agents; the CLI version, flags and settings are unchanged). It has not been checked with live calls
-yet, so the token counts and times below were measured with the earlier prompt.
+agents; the CLI version, flags and settings are unchanged). The tuning runs of
+15-16 Dec 2026 used it ([results](tuning-results.md)). The token counts and times below were measured with the earlier
+prompt, unless they say otherwise.
 
 ## What model runs and fits write
 
@@ -388,7 +389,8 @@ the record counts such calls as `prefetch.misses` (0 today).
   so 31 calls per minute at 4 at a time (about 42 without the wait, against 9 sequentially). Tokens
   per call: about 1,770 input (mostly prompt cache) and 490 output. The owner's own login was left
   untouched. The smoke test prints no risk, score, case or campaign. This was before the prompt
-  change, the home checks and the attempt log; none of those has been tried live.
+  change, the home checks and the attempt log; the smoke run and the tuning runs of 15-16 Dec 2026
+  used all three ([results](tuning-results.md)).
 
 Earlier, a probe call checked the flags. It showed that safe mode still loads the CLI's four
 built-in plugins (including `cc-plugin-agents-md`, which found no project memory to load). It also
@@ -427,7 +429,7 @@ arm C's calls, on the tuning worlds and on the evaluation worlds alike, roughly 
 together; `rta model plan --memory patterns --poisoning governed,naive` counts them for given
 seeds. With the cache, it can be stopped
 and resumed at any point. The times use the rate measured with the earlier prompt; without the
-prose answer, calls are shorter: 4.1 s in the smoke run and 4.3 to 4.7 s in the tuning runs ([results](tuning-results.md)).
+prose answer, calls are shorter: 4.1 s in the smoke run and 4.2 to 4.7 s in the tuning runs ([results](tuning-results.md)).
 
 ## Caveats
 

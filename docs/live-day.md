@@ -66,7 +66,8 @@ its last:
 - no other checkout, script, agent or computer uses the Meko key (other branches, the demo UI,
   `pytest --live`);
 - nobody uses the portal's own tools (a playground, a search box);
-- the server has no Meko key, so it sends nothing.
+- nothing but the run itself uses the Meko key on the server, where it has been since 14 Dec 2026:
+  no agent, test or second run.
 
 Before each of those steps, take two portal readings 15 minutes apart. They must agree; if not,
 find the traffic first.

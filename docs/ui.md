@@ -253,5 +253,5 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
 ## Not yet
 
 - Model agents: the demo replays rules agents only (model mode needs its own cutoff fit).
-- Live Meko: FakeMeko only, like every run so far.
+- Live Meko: the UI uses FakeMeko only.
 - Arm B's and D's shapes, the poisoning arm and the evaluation harness's reports.
