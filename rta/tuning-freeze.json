@@ -1,0 +1,441 @@
+{
+  "schema": "rta-tuning-freeze-v1",
+  "generator": {
+    "version": "world-v1.1",
+    "golden_digests": {
+      "0": "5bfbf3f0e5a6cc13924c4b232f9d661f545fc12df912b3aafcb98f17982c08e4",
+      "1": "8c8d18d216522cac715d7e1a42385e516716cada37e49f2504fd06b68698a7a6"
+    }
+  },
+  "model_pin_sha256": "ffba7a4366588a6bc51291c14f57aaac588375b3fc3019044aa38eea839543dd",
+  "taus": [
+    {
+      "arm": "B0",
+      "backend": "none",
+      "tau": 72,
+      "tuning_benign_fp_customers": 10,
+      "tuning_benign_cohort": 268
+    },
+    {
+      "arm": "A",
+      "backend": "none",
+      "tau": 88,
+      "tuning_benign_fp_customers": 12,
+      "tuning_benign_cohort": 268
+    },
+    {
+      "arm": "B",
+      "backend": "fake",
+      "tau": 88,
+      "tuning_benign_fp_customers": 11,
+      "tuning_benign_cohort": 268
+    },
+    {
+      "arm": "C",
+      "backend": "fake",
+      "tau": 89,
+      "tuning_benign_fp_customers": 12,
+      "tuning_benign_cohort": 268
+    },
+    {
+      "arm": "C",
+      "backend": "live",
+      "tau": 89,
+      "tuning_benign_fp_customers": 12,
+      "tuning_benign_cohort": 268
+    },
+    {
+      "arm": "D",
+      "backend": "fake",
+      "tau": 89,
+      "tuning_benign_fp_customers": 13,
+      "tuning_benign_cohort": 268
+    },
+    {
+      "arm": "D-naive",
+      "backend": "fake",
+      "tau": 89,
+      "tuning_benign_fp_customers": 12,
+      "tuning_benign_cohort": 268
+    }
+  ],
+  "settle": {
+    "seconds": 14,
+    "assumption_held": true,
+    "longest_time_to_searchable_seconds": 6.526686,
+    "last_tuning_wait_seconds": 13.053372
+  },
+  "poll": {
+    "S": 1,
+    "M": 10,
+    "worst_case_per_bucket": {
+      "memory_search": 385,
+      "context_search": 35
+    },
+    "writes_measured": 11,
+    "turns_measured": 5,
+    "portal_meters": {
+      "datapack_describe": false,
+      "memory_get_all": false
+    }
+  },
+  "probes": [
+    {
+      "datapack": "signals",
+      "tool": "memory_search",
+      "query": "account takeover signal: new device, password reset, payee added, large transfer",
+      "top_k": 10
+    },
+    {
+      "datapack": "patterns",
+      "tool": "context_search",
+      "query": "confirmed attack pattern: shared device, shared payee, ring of accounts",
+      "top_k": 10
+    }
+  ],
+  "costs": {
+    "context_search": {
+      "world_0": 227,
+      "world_1": 273
+    },
+    "kb_search": {
+      "world_0": 0,
+      "world_1": 0
+    },
+    "memory_add": {
+      "world_0": 229,
+      "world_1": 275
+    },
+    "memory_search": {
+      "world_0": 227,
+      "world_1": 273
+    },
+    "turns": {
+      "world_0": 226,
+      "world_1": 273
+    }
+  },
+  "allocation": {
+    "context_search": 342,
+    "kb_search": 0,
+    "memory_add": 344,
+    "memory_search": 342,
+    "turns": 342
+  },
+  "budget": {
+    "context_search": {
+      "cap": 2500,
+      "used_at_freeze": 0,
+      "reserve": 500,
+      "available": 1316
+    },
+    "kb_search": {
+      "cap": 2500,
+      "used_at_freeze": 0,
+      "reserve": 500,
+      "available": 2000
+    },
+    "memory_add": {
+      "cap": 30000,
+      "used_at_freeze": 0,
+      "reserve": 500,
+      "available": 28812
+    },
+    "memory_search": {
+      "cap": 2500,
+      "used_at_freeze": 0,
+      "reserve": 500,
+      "available": 1316
+    },
+    "turns": {
+      "cap": 9000,
+      "used_at_freeze": 0,
+      "reserve": 500,
+      "available": 7816
+    }
+  },
+  "n_live": 0,
+  "named_month": "2027-01",
+  "end_date": "2027-01-10T23:59:00Z",
+  "live_replication": {
+    "backend": "live",
+    "seeds": [
+      3,
+      4,
+      5
+    ]
+  },
+  "live_world_hours": 2.66,
+  "confirmatory": {
+    "primary": {
+      "backend": "fake",
+      "seeds": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ]
+    },
+    "H2": {
+      "backend": "fake",
+      "seeds": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ]
+    },
+    "H3": {
+      "backend": "fake",
+      "seeds": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ]
+    },
+    "H4": {
+      "backend": "fake",
+      "seeds": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ]
+    },
+    "H5": {
+      "backend": "fake",
+      "seeds": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ]
+    },
+    "H6": {
+      "backend": "fake",
+      "seeds": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ]
+    }
+  },
+  "model_usage": [
+    {
+      "arm": "A",
+      "seed": 0,
+      "calls": 280,
+      "input_tokens": 606829,
+      "output_tokens": 120210,
+      "usage_limit_pauses": 0
+    },
+    {
+      "arm": "A",
+      "seed": 1,
+      "calls": 328,
+      "input_tokens": 778984,
+      "output_tokens": 152091,
+      "usage_limit_pauses": 0
+    },
+    {
+      "arm": "B",
+      "seed": 0,
+      "calls": 280,
+      "input_tokens": 600148,
+      "output_tokens": 120043,
+      "usage_limit_pauses": 0
+    },
+    {
+      "arm": "B",
+      "seed": 1,
+      "calls": 328,
+      "input_tokens": 745590,
+      "output_tokens": 147080,
+      "usage_limit_pauses": 0
+    },
+    {
+      "arm": "C",
+      "seed": 0,
+      "calls": 297,
+      "input_tokens": 648828,
+      "output_tokens": 133644,
+      "usage_limit_pauses": 0
+    },
+    {
+      "arm": "C",
+      "seed": 1,
+      "calls": 343,
+      "input_tokens": 809818,
+      "output_tokens": 159872,
+      "usage_limit_pauses": 0
+    },
+    {
+      "arm": "D",
+      "seed": 0,
+      "calls": 297,
+      "input_tokens": 674204,
+      "output_tokens": 138709,
+      "usage_limit_pauses": 0
+    },
+    {
+      "arm": "D",
+      "seed": 1,
+      "calls": 343,
+      "input_tokens": 798187,
+      "output_tokens": 161201,
+      "usage_limit_pauses": 0
+    },
+    {
+      "arm": "D-naive",
+      "seed": 0,
+      "calls": 297,
+      "input_tokens": 674294,
+      "output_tokens": 138107,
+      "usage_limit_pauses": 0
+    },
+    {
+      "arm": "D-naive",
+      "seed": 1,
+      "calls": 343,
+      "input_tokens": 821821,
+      "output_tokens": 163262,
+      "usage_limit_pauses": 0
+    }
+  ],
+  "retry": {
+    "model": {
+      "login_margin_seconds": 900,
+      "max_usage_limit_stops_per_call": 50,
+      "not_retried": "a refusal, an answer from another model, a configuration mismatch",
+      "retried": "transport errors, timeouts, CLI and server errors, invalid answers",
+      "timeout_seconds": 300,
+      "usage_limit_margin_seconds": 60,
+      "usage_limit_stops": "a call's stop number 50 ends its retries, with no pause",
+      "usage_limit_unknown_reset_seconds": 900,
+      "waits_seconds": [
+        10,
+        60,
+        300
+      ]
+    },
+    "meko": {
+      "waits_seconds": [
+        10,
+        60,
+        300
+      ],
+      "rate_limit_wait_seconds": 60,
+      "retried": "Reads, a logged turn under its seed, and calls never sent: transport errors, timeouts and HTTP 5xx, up to three times. Any call refused for the rate limit: once. A call refused because Meko lost the conversation: once, at once, in a new conversation, if no attempt of it is in doubt. At most five sends per call.",
+      "not_retried": "A write whose outcome is unknown after it was sent (a write in doubt), a quota refusal (the gateway degrades) and any other Meko error."
+    }
+  },
+  "hash_exclusions": {
+    "left_out": [
+      "case input (sent on stdin)",
+      "working directory path",
+      "configuration directory path",
+      "session id",
+      "login",
+      "date"
+    ],
+    "no_backend_value_in_prompts": true
+  }
+}
