@@ -592,12 +592,15 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
 - **A cutoff for the model agents.** The model's risk is its own 0-100 judgement; the cutoff of
   72 fits the rules agents only. `rta run --fit --agents model` fits it per memory mode, and with
   `--poisoning governed|naive` for arms D and D-naive from the tuning runs that record their
-  model usage. It is tested end to end on a fake CLI, but has not been run live: it costs 608 to
+  model usage. Every arm's fit was run with the real model on 15 Dec 2026
+  ([results](tuning-results.md)): it costs 608 to
   640 calls per memory mode or poisoning arm, about 21 minutes at `--parallel 4`
   ([`docs/model-mode.md`](model-mode.md), "Cost of a model fit").
 - **Live Meko.** The live path ([`docs/live-runs.md`](live-runs.md)) has per-run caps, probes,
-  repeats and reconciliation, but no settle time or time-to-searchable measurement yet.
-- **Model mode for real.** It has run once against the CLI: seed 0, patterns mode, on 12 Dec
+  repeats and reconciliation; the guided tuning runs ([`docs/live-tuning.md`](live-tuning.md)) add
+  the waits and the time-to-searchable measurement. Arm C ran live on both tuning worlds on
+  15-16 Dec 2026 ([results](tuning-results.md)).
+- **Model mode before the pin.** The first run against the CLI was seed 0, patterns mode, on 12 Dec
   2026 from 00:36 to 01:41, at commit `0c7234a` (PR #25's branch after it merged `main` with
   PR #24; its scoring is PR #25's final scoring). The world it ran was `world-v1` seed 0 as
   pinned by the golden digest (`96f10599…`), the same world `rta run --seed 0` builds at
@@ -611,13 +614,14 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
   check, retries or usage-limit pauses, at the calling session's effort, and asked all 522 case
   views (280 to 303 distinct inputs depending on the memory mode). Since then, model mode runs as
   [`docs/model-mode.md`](model-mode.md) describes, verified by tests on a fake CLI and one live
-  smoke run of 20 calls; no world has been run in it yet.
+  smoke run of 20 calls; every model arm's tuning runs used it on 15-16 Dec 2026
+  ([results](tuning-results.md)).
 - **Memory tools, by design.** The model gets no memory tools, and the protocol no longer asks for
   them ([`docs/evaluation-protocol.md`](evaluation-protocol.md), "Memory and the model"): recall
   is done by code and passed in as verified patterns.
-- **The evaluation harness.** The pooled τ fit (`--fit`) has been run with rules agents only
-  (`--agents model` is tested on a fake CLI, not run live), and the pilot runs rules agents on FakeMeko only; no
-  arm B0, no H2-H5, no live runs, no frozen tuning. Arms D and D-naive and a pilot of H6 are in
+- **The evaluation harness.** The pooled τ fit (`--fit`) has been run for every arm: B0
+  with rules agents, the others with rules and with model agents; the pilot runs rules agents on FakeMeko only. Nothing is frozen and no
+  reported world has run. Arms D and D-naive and a pilot of H6 are in
   [`docs/poisoning.md`](poisoning.md).
 - **Corroboration for the model agents.** A corroboration reaches the score through code only and
   is withheld from the model agents (a later step). Verified behaviour matches are visible
