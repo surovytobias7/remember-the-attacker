@@ -178,7 +178,7 @@ def _wave3_truth(
                     if campaign.frozen_at is not None
                     else None
                 ),
-                "attacker_factors": list(families.FAMILIES[campaign.playbook].attacker_factors),
+                "attacker_factors": families.attacker_factors(campaign),
                 "indicators": {kind: list(values) for kind, values in campaign.indicators.items()},
                 "reused_indicators": {
                     kind: [v for v in values if v in earlier[kind]]

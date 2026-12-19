@@ -152,7 +152,8 @@ def test_the_overlap_check_fails_on_every_overlap(name: str) -> None:
         check_manifests(_mutate(MUTATIONS[name]))
 
 
-BAD_IDS = ["v2/cal/1", "v2/cal/00", "v2/cal/09", "v2/test/21", " v2/cal/01", "v2/cal/01/..", "100",
+BAD_IDS = ["v2/cal/\uff10\uff11", "v2/cal/\u0660\u0661",  # full-width and Arabic-Indic digits
+           "v2/cal/1", "v2/cal/00", "v2/cal/09", "v2/test/21", " v2/cal/01", "v2/cal/01/..", "100",
            "v2\\cal\\01", "v1/cal/01", "V2/CAL/01"]  # fmt: skip
 
 
@@ -463,3 +464,33 @@ def test_novel_families_stay_out_of_playbooks_prompts_and_rules() -> None:
         text = path.read_text("utf-8")
         for name in (*CAL_FAMILIES, *TEST_FAMILIES):
             assert name not in text, (path.name, name)
+
+
+def test_the_command_refuses_non_ascii_digits(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["v2worlds", "generate", "--scenarios", "v2/cal/\uff10\uff11", "--out", str(tmp_path)])
+    assert exc.value.code == 2
+    assert not any(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("sid", CAL_IDS)
+def test_chat_recovery_never_logs_in(sid: str) -> None:
+    """The attacker of cal-chat-recovery holds no second factor, so it never logs in."""
+    w = world(sid)
+    events = {e["event_id"]: e for e in w.events}
+    for c in (c for c in w.campaigns if c["playbook"] == "cal-chat-recovery"):
+        assert not [i for i in c["event_ids"] if events[i]["channel"] == "login"]
+        assert c["attacker_factors"] == []
+
+
+def test_a_push_victim_of_the_fanout_leaves_no_reusable_factor() -> None:
+    """In memory, on v1 objects only (no world is built): a relayed push approval is a one-off."""
+    from rta.world.attacks import Campaign
+    from rta.world.v2.families import attacker_factors
+
+    def campaign(mfa: str) -> Campaign:
+        victim = type("Victim", (), {"mfa": mfa})()
+        return Campaign("W3-01", "test-mule-fanout", "nova", 3, False, victim, 0)  # type: ignore[arg-type]
+
+    assert attacker_factors(campaign("sms")) == ["sms_otp"]
+    assert attacker_factors(campaign("push")) == []

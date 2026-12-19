@@ -23,8 +23,10 @@ A v2 world is named by a scenario identifier, never by a seed. There are 28 scen
 Internal seeds are negative on purpose. The v1 generator refuses every negative seed
 (`rta.world.generator.check_seed`), so no v1 command can build a world from a v2 seed, and no v2
 seed can equal a v1 seed: tuning 0-1, burned 2, reported 3-22, development 100-399, or any other
-non-negative seed. Every random stream of a v2 world is keyed by a string that contains the seed,
-so a negative seed never shares a stream with its positive counterpart. Only canonical
+non-negative seed. Every random stream of a v2 world is keyed by a string: v1's builder and
+attack streams contain the seed, and the v2 streams (pool identifiers and addresses, new customers,
+wave 3) contain the scenario identifier. So no stream is shared with a v1 world, a negative seed
+never shares one with its positive counterpart, and no two scenarios share one. Only canonical
 identifiers are accepted (`v2/cal/1`, `v2/cal/09`, `v2/test/21`, a raw seed or a path are
 refused).
 
@@ -87,10 +89,10 @@ push retries and the rest ([world](world.md)).
 | Family | Split | Victims | What happens | Completes by |
 |---|---|---|---|---|
 | `cal-mfa-downgrade` | calibration | SMS | Relayed-SMS login on a new desktop; the attacker removes the second factor and changes the password, comes back the next day on a second new device with the password alone and pays a new payee by SEPA | cash-out |
-| `cal-chat-recovery` | calibration | anyone | Recovery entirely by chat: support changes the email, a password reset follows from a hosting address, a second chat gets the phone number changed; no login needed, no payment | lockout |
+| `cal-chat-recovery` | calibration | anyone | Recovery entirely by chat: support changes the email, a password reset follows from a hosting address, a second chat gets the phone number changed; no login, no payment | lockout |
 | `test-remote-access` | test | anyone | A coached victim lets a "support" caller drive their own computer at home: known device, known network, the limit goes up and money goes to a new payee | cash-out |
 | `test-sleeper-enrol` | test | SMS, push | Relayed login on a new phone that enrols itself as an authenticator, then nothing for two or three days; the phone returns on a mobile network, approves its own push, pays a small test sum and cashes out | cash-out |
-| `test-mule-fanout` | test | SMS, push | One relayed session on a new desktop adds three or four new payees and sends a SEPA cash-out to each | cash-out |
+| `test-mule-fanout` | test | SMS, push | One relayed session on a new desktop adds three or four new payees and sends a SEPA cash-out to each; the attacker holds the SMS factor of an SMS victim, and no factor of a push victim (a relayed push approval is a one-off, as in v1) | cash-out |
 
 None of them is a v1 playbook. No v1 playbook removes a factor, spans two days on two devices,
 recovers an account by chat alone, works from the victim's own device and network, goes dormant

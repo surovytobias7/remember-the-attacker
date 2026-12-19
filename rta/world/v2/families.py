@@ -133,7 +133,7 @@ def _mfa_downgrade(r: V2Run) -> None:
 
 
 def _chat_recovery(r: V2Run) -> None:
-    rng, t = r.rng, r.c.start
+    t = r.c.start
     r.chat(t, "email_change")
     t += r.minutes(10, 40)
     r.device_event(t, "email_change", via="support")
@@ -144,9 +144,6 @@ def _chat_recovery(r: V2Run) -> None:
     r.chat(t, "phone_change")
     t += r.minutes(10, 40)
     r.device_event(t, "phone_change", via="support")
-    if rng.random() < 0.5:  # the attacker checks the account works, from the same machine
-        t += r.minutes(5, 30)
-        r.login(t, device, place, auth="password")
 
 
 def _remote_access(r: V2Run) -> None:
@@ -210,6 +207,19 @@ FAMILIES: dict[str, Family] = {
         Family("test-mule-fanout", "test", ("sms", "push"), 22, (8, 19), ("sms_otp",), _mule_fanout),
     )
 }
+
+
+# Families whose attacker relays the victim's own login: an SMS code can be relayed again, a push
+# approval is a one-off, so a push victim leaves the attacker no reusable factor (as v1's
+# rta.world.attacks.attacker_factors says for the phishing proxy).
+RELAYED_LOGIN = frozenset({"test-mule-fanout"})
+
+
+def attacker_factors(campaign: Campaign) -> list[str]:
+    """The step-up factors this wave-3 campaign's attacker controls."""
+    if campaign.playbook in RELAYED_LOGIN and campaign.victim.mfa != "sms":
+        return []
+    return list(FAMILIES[campaign.playbook].attacker_factors)
 
 
 def latest_start_day(b: Builder, family: Family, last_day: int) -> int:

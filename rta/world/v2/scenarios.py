@@ -12,8 +12,10 @@ Internal seeds are negative: v2/cal/NN is ``-(20000 + NN)`` and v2/test/NN is ``
 The v1 generator refuses every negative seed (``rta.world.generator.check_seed``), so no v1 command
 can build a world from a v2 seed, and no v2 seed can equal a v1 seed (tuning 0-1, burned 2,
 reported 3-22, development 100-399, or any other non-negative seed). Every random stream of a v2
-world is keyed by a string that contains the seed, so a negative seed never shares a stream with
-its positive counterpart.
+world is keyed by a string: v1's builder and attack streams contain the seed, and the v2 streams
+(pool identifiers and addresses, new customers, wave 3) contain the scenario identifier. So no
+stream is shared with a v1 world, a negative seed never shares one with its positive counterpart,
+and no two scenarios share one.
 """
 
 from __future__ import annotations
@@ -46,7 +48,7 @@ WAVE3_CAMPAIGNS = 5
 DEVELOPMENT_SEEDS = tuple(range(100, 400))
 V1_RESERVED_SEEDS = frozenset({*TUNING_SEEDS, *BURNED_SEEDS, *REPORTED_SEEDS, *DEVELOPMENT_SEEDS})
 
-_ID = re.compile(r"v2/(cal|test)/(\d{2})")
+_ID = re.compile(r"v2/(cal|test)/([0-9]{2})")
 
 
 class ManifestError(ValueError):
