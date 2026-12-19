@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from rta.detect.hybrid import hybrid_action
+from rta.detect.profiles import Profiles
 from rta.detect.score import score_run
 from rta.eval.frozen import run_frozen_eval
 from rta.eval.harness import WorldRun
@@ -24,7 +25,7 @@ def _pattern(match: Any, evidence: list[str]) -> bool:
     )
 
 
-def matched_updates(path: Path, run_id: str, decisions: list[dict[str, Any]]) -> set[str]:
+def matched_updates(path: Path, run_id: str, decisions: list[dict[str, Any]]) -> dict[str, set[str]]:
     """Cross-check C's trace against the selected run. Standing decisions have no new trace."""
     expected = {}
     for d in decisions:
@@ -32,7 +33,7 @@ def matched_updates(path: Path, run_id: str, decisions: list[dict[str, Any]]) ->
             raise ValueError(f"{run_id}: missing update marker")
         if d["agent_called"]:
             expected[d["event_id"]] = d
-    matched = set()
+    matched = {}
     with path.open(encoding="utf-8") as lines:
         for line in lines:
             row = json.loads(line)
@@ -48,17 +49,39 @@ def matched_updates(path: Path, run_id: str, decisions: list[dict[str, Any]]) ->
             if not isinstance(patterns, list) or not all(_pattern(p, d["evidence_ids"]) for p in patterns):
                 raise ValueError(f"{run_id}: malformed pattern matches at {event}")
             if patterns:
-                matched.add(event)
+                matched[event] = {p["how"] for p in patterns}
     if expected:
         raise ValueError(f"{run_id}: missing trace updates")
     return matched
 
 
-def compare(runs: Path) -> dict[str, Any]:
+def _variants(a: WorldRun, c: WorldRun, matched: dict[str, set[str]], profiles: bool) -> dict[str, list]:
+    baseline = {d["event_id"]: d["action"] for d in a.decisions}
+    memory = {d["event_id"]: d["action"] for d in c.decisions}
+    variants = {"A": a.decisions, "C": c.decisions, "hybrid": []}
+    gate = Profiles(a.world.accounts) if profiles else None
+    if profiles:
+        variants.update(profiled=[], indicator_only=[], profiled_indicator=[])
+    for event in a.world.events:
+        eid = event["event_id"]
+        action = hybrid_action(baseline[eid], memory[eid], matched_pattern=eid in matched)
+        decision = {"event_id": eid, "account_id": event["account_id"], "action": action}
+        variants["hybrid"].append(decision)
+        if gate is not None:
+            original = {**decision, "action": baseline[eid]}
+            profiled = decision if gate.observe(event) else original
+            variants["profiled"].append(profiled)
+            exact = "indicator" in matched.get(eid, set())
+            variants["indicator_only"].append(decision if exact else original)
+            variants["profiled_indicator"].append(profiled if exact else original)
+    return variants
+
+
+def compare(runs: Path, *, profiles: bool = False) -> dict[str, Any]:
     kept: dict[str, list[WorldRun]] = {}
     frozen = run_frozen_eval(runs, arms=("A", "C"), keep=kept)
     sources = {u["seed"]: u for u in frozen["runs_used"] if "C" in u["arms"]}
-    totals = {name: Counter() for name in ("A", "C", "hybrid")}
+    totals: dict[str, Counter] = {}
     campaigns = Counter()
     cohort = 0
     for a, c in zip(kept["A"], kept["C"], strict=True):
@@ -66,15 +89,10 @@ def compare(runs: Path) -> dict[str, Any]:
             raise ValueError("unpaired A and C worlds")
         source = sources[c.seed]
         matched = matched_updates(runs / source["run"] / "trace.jsonl", source["run_id"], c.decisions)
-        memory = {d["event_id"]: d["action"] for d in c.decisions}
-        hybrid = []
-        for d in a.decisions:
-            event = d["event_id"]
-            action = hybrid_action(d["action"], memory[event], matched_pattern=event in matched)
-            hybrid.append({"event_id": event, "account_id": d["account_id"], "action": action})
-        for name, decisions in (("A", a.decisions), ("C", c.decisions), ("hybrid", hybrid)):
+        variants = _variants(a, c, matched, profiles)
+        for name, decisions in variants.items():
             result = score_run(a.world, decisions, waves=a.waves)
-            totals[name].update(result["caught_before_by_wave"])
+            totals.setdefault(name, Counter()).update(result["caught_before_by_wave"])
             totals[name]["false_positives"] += result["benign_fp_customers"]
             if name == "A":
                 campaigns.update(result["campaigns_by_wave"])
