@@ -2,8 +2,8 @@
 
 This is a proposal for the README that replaces [`README.md`](../README.md) once, before
 submission. It is not the README yet. Its links are written for the repository root, where the
-README will live, so they do not resolve from this page in `docs/`. Text in square brackets is filled after the tuning freeze,
-from the frozen runs only. Everything else describes the code and the protocol as they are.
+README will live, so they do not resolve from this page in `docs/`. The results come from the frozen runs only
+([`docs/results.md`](results.md)). Everything else describes the code and the protocol as they are.
 
 ---
 
@@ -26,15 +26,31 @@ architecture, the evaluation design and the results.
 
 ## Results
 
-[From the frozen runs on reported worlds 3-22, FakeMeko, as the
-[evaluation protocol](docs/evaluation-protocol.md) fixes them:]
+From the frozen runs on reported worlds 3-22, all on FakeMeko, scored by
+`rta eval --frozen` as the [evaluation protocol](docs/evaluation-protocol.md) fixes it. The full
+write-up, with every table, the limitations and how to reproduce it, is
+[`docs/results.md`](docs/results.md).
 
-- [Primary: wave-2 campaigns caught before completion, arm C against arm A: pooled lift in
-  percentage points, per-world differences, sign-flip p-value, the false-alarm guard, and the
-  protocol's fixed wording for the outcome.]
-- [Secondary H2-H6, Holm-adjusted; H6 is the poisoning test.]
-- [Live replication of arm C on worlds 3-5, with FakeMeko's agreement with live Meko. Descriptive.]
-- [Versions: generator, tuning freeze commit, model id, CLI version, cutoffs.]
+![Campaigns caught before the harm, per wave and arm](docs/images/results/early-catches.png)
+
+- **Primary (wave 2, C against A):** arm C (shared memory of signals and confirmed attack
+  patterns) caught 108 of 120 returning campaigns before the harm, arm A (no memory) 75: a pooled
+  lift of +27.5 percentage points, exact two-sided sign-flip p = 0.000015 over 20 worlds, no world
+  negative. False-alarm guard passes (genuine customers flagged: A 4.7%, C 4.7%). In the
+  protocol's words: **memory (arm C at its own frozen cutoff) caught more wave-2 campaigns early in
+  the reported worlds; no-difference rejected.**
+- **Secondary H2-H6, Holm-adjusted:** C beat B on wave 2 (H4, adjusted p = 0.000038). Shared
+  signals alone did not beat no memory (H3), nor did the model agents beat the rules (H5). On wave
+  3, new playbooks on new infrastructure, C caught 2 of 100 against A's 10 (H2, adjusted
+  p = 0.0645, not a finding either way): in these worlds memory did not help against attacks it
+  had not seen.
+- **Poisoning (H6):** under simulated verbatim extraction, 0 of the governed arm D's decisions
+  cited a planted claim, against 42 of D-naive's (adjusted p = 0.000244). This counts citations,
+  not changed actions.
+- **Live Meko:** not yet. A descriptive live replication of arm C on worlds 3-5 is planned for
+  January 2027.
+- **Versions:** generator world-v1.1, tuning freeze commit `bebcd298d20b`, model claude-opus-5-5
+  (CLI 2.1.346), cutoffs B0 72, A 88, B 88, C 89, D 89, D-naive 89.
 
 ## See it
 
