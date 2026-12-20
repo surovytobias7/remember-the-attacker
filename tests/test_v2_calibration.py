@@ -121,6 +121,33 @@ def test_runs_are_written_with_their_identity_and_no_score(runs):
     assert not {"score", "caught_before_by_wave", "benign_fp_customers"} & set(summary)
 
 
+def test_a_strict_model_client_writes_the_record_the_fit_accepts(tmp_path):
+    # The fixture's bare runner leaves no client record. Here the production client, strict, with
+    # the run's own answer cache, calls a scripted CLI, and the summary it writes passes the fit's
+    # checks as written.
+    from rta.detect.answer_cache import AnswerCache
+    from rta.detect.model_client import ModelClient
+    from rta.world.v2.generator import generate
+    from tests.test_model_mode import FakeCli
+
+    cli = FakeCli(by_input=True)
+    client = ModelClient(cli, cache=AnswerCache(tmp_path / "cache"), cache_mode="run", strict=True,
+                         notify=lambda message: None)  # fmt: skip
+    asyncio.run(v2.run("v2/cal/01", "C", client, tmp_path / "runs"))
+    summary = json.loads(
+        (tmp_path / "runs" / "v2-cal-01-arm-C-model" / "summary.json").read_text(encoding="utf-8")
+    )
+    model = summary["model"]
+    assert model["strict"] is True
+    assert model["cache"] == "run"
+    assert model["fallbacks"] == 0
+    assert model["views_asked"] > 0
+    assert model["cli_calls"] == len(cli.calls) > 0
+    assert v2.model_problems(model, _pin()) == []
+    loaded = v2.load(tmp_path / "runs", "v2/cal/01", "C", generate("v2/cal/01"))
+    assert loaded.summary["model"] == model
+
+
 def test_actions_at_the_run_cutoff_are_the_recorded_actions(runs):
     from rta.world.v2.generator import generate
 
