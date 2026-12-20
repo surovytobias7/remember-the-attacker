@@ -1,0 +1,28 @@
+{
+  "schema": "rta-world-v2-manifest-v1",
+  "generator_version": "world-v2",
+  "split": "test",
+  "novel_families": ["test-remote-access", "test-sleeper-enrol", "test-mule-fanout"],
+  "scenarios": [
+    {"id": "v2/test/01", "seed": -21001, "infrastructure_pool": 101, "wave3_families": ["test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol"]},
+    {"id": "v2/test/02", "seed": -21002, "infrastructure_pool": 102, "wave3_families": ["test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout"]},
+    {"id": "v2/test/03", "seed": -21003, "infrastructure_pool": 103, "wave3_families": ["test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access"]},
+    {"id": "v2/test/04", "seed": -21004, "infrastructure_pool": 104, "wave3_families": ["test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol"]},
+    {"id": "v2/test/05", "seed": -21005, "infrastructure_pool": 105, "wave3_families": ["test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout"]},
+    {"id": "v2/test/06", "seed": -21006, "infrastructure_pool": 106, "wave3_families": ["test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access"]},
+    {"id": "v2/test/07", "seed": -21007, "infrastructure_pool": 107, "wave3_families": ["test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol"]},
+    {"id": "v2/test/08", "seed": -21008, "infrastructure_pool": 108, "wave3_families": ["test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout"]},
+    {"id": "v2/test/09", "seed": -21009, "infrastructure_pool": 109, "wave3_families": ["test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access"]},
+    {"id": "v2/test/10", "seed": -21010, "infrastructure_pool": 110, "wave3_families": ["test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol"]},
+    {"id": "v2/test/11", "seed": -21011, "infrastructure_pool": 111, "wave3_families": ["test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout"]},
+    {"id": "v2/test/12", "seed": -21012, "infrastructure_pool": 112, "wave3_families": ["test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access"]},
+    {"id": "v2/test/13", "seed": -21013, "infrastructure_pool": 113, "wave3_families": ["test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol"]},
+    {"id": "v2/test/14", "seed": -21014, "infrastructure_pool": 114, "wave3_families": ["test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout"]},
+    {"id": "v2/test/15", "seed": -21015, "infrastructure_pool": 115, "wave3_families": ["test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access"]},
+    {"id": "v2/test/16", "seed": -21016, "infrastructure_pool": 116, "wave3_families": ["test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol"]},
+    {"id": "v2/test/17", "seed": -21017, "infrastructure_pool": 117, "wave3_families": ["test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout"]},
+    {"id": "v2/test/18", "seed": -21018, "infrastructure_pool": 118, "wave3_families": ["test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access"]},
+    {"id": "v2/test/19", "seed": -21019, "infrastructure_pool": 119, "wave3_families": ["test-remote-access", "test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol"]},
+    {"id": "v2/test/20", "seed": -21020, "infrastructure_pool": 120, "wave3_families": ["test-sleeper-enrol", "test-mule-fanout", "test-remote-access", "test-sleeper-enrol", "test-mule-fanout"]}
+  ]
+}
