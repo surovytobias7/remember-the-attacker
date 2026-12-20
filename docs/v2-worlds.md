@@ -143,5 +143,5 @@ even past the gate.
 - Generating a world says nothing about detector performance. The only detector run in this work
   is a rules-only B0 smoke check on `v2/cal/01` that checks one decision per event and reads no
   score.
-- The evaluation launcher, model pinning, cutoff fitting and the v2 freeze record and its verifier
-  are future work.
+- The calibration launcher and cutoff fitting are `rta v2cal` ([v2 calibration](v2-calibration.md)).
+  The test-world launcher and the v2 freeze record and its verifier are future work.

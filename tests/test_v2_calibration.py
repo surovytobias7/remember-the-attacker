@@ -1,0 +1,205 @@
+"""rta v2cal: model runs of A and C on the v2 calibration worlds, their fit and the budget check.
+A scripted runner stands in for the model; no call, no network."""
+
+import asyncio
+import json
+
+import pytest
+
+from rta.eval import v2_calibration as v2
+
+
+class Scripted:
+    """A strict stand-in client: answers each case view from its own signals, like a cautious model."""
+
+    strict = True
+
+    def __call__(self, system, prompt, schema):
+        view = json.loads(prompt)
+        signals = view["signals"]
+        names = sorted({s["name"] for s in signals})
+        answer = {
+            "risk": min(95, 25 * len(names)),
+            "signals": names,
+            "evidence_ids": sorted({s["event_id"] for s in signals}),
+            "rationale": "scripted",
+        }
+        from rta.detect import model_pin
+
+        return {"answer": answer, "model": model_pin.load()["model"]}
+
+    async def prefetch(self, replay):
+        return 0
+
+
+@pytest.fixture(scope="module")
+def runs(tmp_path_factory):
+    out = tmp_path_factory.mktemp("v2cal")
+    client = Scripted()
+
+    async def all_runs():
+        for scenario in v2.CALIBRATION:
+            for arm in v2.ARMS:
+                await v2.run(scenario, arm, client, out)
+
+    asyncio.run(all_runs())
+    # A bare runner leaves no client record; give each run the record a strict client writes.
+    for summary_path in out.glob("*/summary.json"):
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        summary["model"].update(strict=True, cache="run", pin=_pin())
+        summary_path.write_text(json.dumps(summary), encoding="utf-8")
+    return out
+
+
+def _pin():
+    from rta.detect import model_pin
+
+    return {key: model_pin.load()[key] for key in v2.PIN_KEYS}
+
+
+def _edit_model(directory, **changes):
+    path = directory / "v2-cal-05-arm-A-model" / "summary.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    summary["model"].update(changes)
+    path.write_text(json.dumps(summary), encoding="utf-8")
+
+
+def test_only_calibration_worlds_and_arms_a_and_c():
+    for bad in ("v2/test/01", "v2/cal/09", "v2/cal/1", "0"):
+        with pytest.raises(ValueError, match="only v2/cal/01-08"):
+            v2.run_id_for(bad, "A")
+    with pytest.raises(ValueError, match="arms A and C only"):
+        v2.run_id_for("v2/cal/01", "B")
+
+
+def test_a_client_that_is_not_strict_is_refused_before_any_replay(tmp_path):
+    class Loose(Scripted):
+        strict = False
+
+    with pytest.raises(ValueError, match="strict"):
+        asyncio.run(v2.run("v2/cal/01", "A", Loose(), tmp_path))
+    assert not any(tmp_path.iterdir())
+
+
+def test_a_shared_answer_cache_is_refused_before_any_replay(tmp_path):
+    class Shared(Scripted):
+        cache_mode = "shared"
+
+    with pytest.raises(ValueError, match="shared"):
+        asyncio.run(v2.run("v2/cal/01", "A", Shared(), tmp_path))
+    assert not any(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"pin": {**_pin(), "model": "claude-haiku-5-5"}}, "model pin model"),
+        ({"pin": {**_pin(), "system_prompt_sha256": "0" * 64}}, "system_prompt_sha256"),
+        ({"cache": "shared"}, "answer cache was 'shared'"),
+        ({"strict": False}, "not strict"),
+        ({"fallbacks": 2}, "fallback"),
+    ],
+)
+def test_fit_refuses_another_pin_a_shared_cache_or_a_loose_client(runs, tmp_path, changes, message):
+    import shutil
+
+    copy = tmp_path / "runs"
+    shutil.copytree(runs, copy)
+    _edit_model(copy, **changes)
+    with pytest.raises(ValueError, match=message):
+        v2.fit(copy)
+
+
+def test_runs_are_written_with_their_identity_and_no_score(runs):
+    rows = v2.status(runs)
+    assert len(rows) == 16
+    assert all(r["done"] for r in rows)
+    summary = json.loads((runs / "v2-cal-03-arm-C-model" / "summary.json").read_text(encoding="utf-8"))
+    assert summary["scenario"] == "v2/cal/03"
+    assert summary["memory"] == "patterns"
+    assert summary["generator_version"] == "world-v2"
+    assert not {"score", "caught_before_by_wave", "benign_fp_customers"} & set(summary)
+
+
+def test_actions_at_the_run_cutoff_are_the_recorded_actions(runs):
+    from rta.world.v2.generator import generate
+
+    for arm in v2.ARMS:
+        loaded = v2.load(runs, "v2/cal/02", arm, generate("v2/cal/02"))
+        recorded = [d["action"] for d in loaded.decisions]
+        assert v2.actions_at(loaded.decisions, loaded.traces, v2.RUN_CUTOFF) == recorded
+
+
+def test_fit_reads_all_sixteen_runs_and_checks_the_budget(runs):
+    report = v2.fit(runs)
+    assert set(report["cutoffs"]) == {"A", "C"}
+    for arm, fit in report["fits"].items():
+        assert fit["benign_fp_customers"] <= 0.05 * fit["benign_cohort"], arm
+    assert report["results"]["A"]["within_pooled_5_percent"]
+    assert report["results"]["A"]["downgrades_versus_A"] == 0
+    assert report["results"]["hybrid"]["downgrades_versus_A"] == 0
+    assert report["results"]["profiled"]["downgrades_versus_A"] == 0
+    assert report["passed"] == report["results"]["profiled"]["within_pooled_5_percent"]
+    assert set(report["campaigns_by_wave"]) == {"1", "2", "3"}
+    assert report["infeasible"] == [arm for arm in ("A", "C") if report["cutoffs"][arm] == 101]
+
+
+def test_c_downgrades_are_counted_against_a(runs):
+    from rta.world.v2.generator import generate
+
+    report = v2.fit(runs)
+    rank = {"allow": 0, "step_up": 1, "hold": 2, "block": 3}
+    expected = 0
+    for scenario in v2.CALIBRATION:
+        world = generate(scenario)
+        a, c = (v2.load(runs, scenario, arm, world) for arm in ("A", "C"))
+        base = v2.actions_at(a.decisions, a.traces, report["cutoffs"]["A"])
+        memory = v2.actions_at(c.decisions, c.traces, report["cutoffs"]["C"])
+        expected += sum(rank[m] < rank[b] for m, b in zip(memory, base, strict=True))
+    assert report["results"]["C"]["downgrades_versus_A"] == expected
+
+
+@pytest.mark.parametrize("cache_mode", ["run", "off"])
+def test_a_failed_run_tells_how_a_restart_behaves_in_its_cache_mode(cache_mode):
+    from rta.commands.v2cal import failure_message
+    from rta.detect.claude_cli import ModelRunFailed
+    from rta.detect.model_client import ModelClient
+
+    class Failing:
+        login = "x"
+
+        def call(self, system, prompt, schema):
+            from rta.detect.claude_cli import CliReply
+
+            return CliReply("error", detail="scripted")
+
+    client = ModelClient(Failing(), cache_mode="off", strict=True)
+    exc = None
+    try:
+        client._give_up(
+            type("R", (), {"scope": "s", "key": "k", "channel": "login", "prompt": "p"})(), "x", False
+        )
+    except ModelRunFailed as caught:
+        exc = caught
+    assert exc is not None
+    text = failure_message("v2-cal-01-arm-A-model", exc, cache_mode)
+    if cache_mode == "off":
+        assert "cached answers" not in text
+        assert "repeats every call" in text
+    else:
+        assert "resume" in text
+        assert "repeats every call" not in text
+
+
+def test_fit_refuses_a_missing_or_changed_run(runs, tmp_path):
+    import shutil
+
+    copy = tmp_path / "runs"
+    shutil.copytree(runs, copy)
+    shutil.rmtree(copy / "v2-cal-08-arm-A-model")
+    with pytest.raises(ValueError, match="v2-cal-08-arm-A-model: missing"):
+        v2.fit(copy)
+    path = copy / "v2-cal-01-arm-C-model" / "decisions.jsonl"
+    path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="decisions_sha256"):
+        v2.fit(copy)
