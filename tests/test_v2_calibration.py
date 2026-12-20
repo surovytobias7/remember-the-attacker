@@ -159,6 +159,38 @@ def test_c_downgrades_are_counted_against_a(runs):
     assert report["results"]["C"]["downgrades_versus_A"] == expected
 
 
+@pytest.mark.parametrize("cache_mode", ["run", "off"])
+def test_a_failed_run_tells_how_a_restart_behaves_in_its_cache_mode(cache_mode):
+    from rta.commands.v2cal import failure_message
+    from rta.detect.claude_cli import ModelRunFailed
+    from rta.detect.model_client import ModelClient
+
+    class Failing:
+        login = "x"
+
+        def call(self, system, prompt, schema):
+            from rta.detect.claude_cli import CliReply
+
+            return CliReply("error", detail="scripted")
+
+    client = ModelClient(Failing(), cache_mode="off", strict=True)
+    exc = None
+    try:
+        client._give_up(
+            type("R", (), {"scope": "s", "key": "k", "channel": "login", "prompt": "p"})(), "x", False
+        )
+    except ModelRunFailed as caught:
+        exc = caught
+    assert exc is not None
+    text = failure_message("v2-cal-01-arm-A-model", exc, cache_mode)
+    if cache_mode == "off":
+        assert "cached answers" not in text
+        assert "repeats every call" in text
+    else:
+        assert "resume" in text
+        assert "repeats every call" not in text
+
+
 def test_fit_refuses_a_missing_or_changed_run(runs, tmp_path):
     import shutil
 

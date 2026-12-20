@@ -38,6 +38,22 @@ def register(commands: argparse._SubParsersAction) -> None:
     cmd.set_defaults(handler=_run)
 
 
+# The model client's advice to resume from the cached answers (rta.detect.model_client) does not
+# hold with --model-cache off, so it is dropped there, as rta.detect.live and rta.detect.reported do.
+_RESUME_ADVICE = " Start it again to resume from the cached answers."
+
+
+def failure_message(run_id: str, exc: BaseException, cache_mode: str) -> str:
+    """What a failed run prints: the client's reason, then how a restart behaves in this cache mode."""
+    reason = str(exc)
+    if cache_mode == "off":
+        reason = reason.replace(_RESUME_ADVICE, "")
+        advice = "No answer was kept (--model-cache off): running again repeats every call."
+    else:
+        advice = "Answered calls are cached; run the same command again to resume."
+    return f"{run_id}: model run failed (infrastructure failure): {reason}\n{advice}"
+
+
 def _selection(args: argparse.Namespace) -> tuple[list[str], list[str]]:
     from rta.eval.v2_calibration import ARMS, CALIBRATION, check_scenario
 
@@ -111,11 +127,7 @@ def _runs(args: argparse.Namespace, scenarios: list[str], arms: list[str]) -> in
                 try:
                     result = await v2.run(scenario, arm, client, args.out, settings)
                 except ModelRunFailed as exc:
-                    print(f"{run_id}: model run failed (infrastructure failure): {exc}")
-                    if args.model_cache == "off":
-                        print("No answer was kept (--model-cache off): running again repeats every call.")
-                    else:
-                        print("Answered calls are cached; run the same command again to resume.")
+                    print(failure_message(run_id, exc, args.model_cache))
                     return 3
                 except (OSError, ValueError) as exc:
                     print(f"{run_id}: refused: {exc}")
