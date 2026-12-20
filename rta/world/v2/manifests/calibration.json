@@ -1,0 +1,16 @@
+{
+  "schema": "rta-world-v2-manifest-v1",
+  "generator_version": "world-v2",
+  "split": "cal",
+  "novel_families": ["cal-mfa-downgrade", "cal-chat-recovery"],
+  "scenarios": [
+    {"id": "v2/cal/01", "seed": -20001, "infrastructure_pool": 1, "wave3_families": ["cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade"]},
+    {"id": "v2/cal/02", "seed": -20002, "infrastructure_pool": 2, "wave3_families": ["cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery"]},
+    {"id": "v2/cal/03", "seed": -20003, "infrastructure_pool": 3, "wave3_families": ["cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade"]},
+    {"id": "v2/cal/04", "seed": -20004, "infrastructure_pool": 4, "wave3_families": ["cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery"]},
+    {"id": "v2/cal/05", "seed": -20005, "infrastructure_pool": 5, "wave3_families": ["cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade"]},
+    {"id": "v2/cal/06", "seed": -20006, "infrastructure_pool": 6, "wave3_families": ["cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery"]},
+    {"id": "v2/cal/07", "seed": -20007, "infrastructure_pool": 7, "wave3_families": ["cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade"]},
+    {"id": "v2/cal/08", "seed": -20008, "infrastructure_pool": 8, "wave3_families": ["cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery", "cal-mfa-downgrade", "cal-chat-recovery"]}
+  ]
+}
