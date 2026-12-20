@@ -179,8 +179,8 @@ existed, and revised after fifteen independent reviews. Its main safeguards:
   behaviour-level recall, which raised the memory arms' catches.
 - **A tuning freeze.** Prompts, rules, weights and every arm's cutoff were set on the **tuning
   worlds 0 and 1** only. The freeze commit (PR #81, 17 Dec 2026) added only a record of the frozen
-  values ([`rta/tuning-freeze.json`](../rta/tuning-freeze.json): cutoffs, model id, CLI version,
-  settle time, world lists) and is tagged `tuning-freeze`. Nothing was refitted after it. ([`docs/tuning-freeze.md`](tuning-freeze.md), [`docs/freeze-record.md`](freeze-record.md))
+  values ([`rta/tuning-freeze.json`](../rta/tuning-freeze.json): cutoffs, the digest of the model
+  pin that names the model id and CLI version, settle time, world lists) and is tagged `tuning-freeze`. Nothing was refitted after it. ([`docs/tuning-freeze.md`](tuning-freeze.md), [`docs/freeze-record.md`](freeze-record.md))
 - **Reported worlds made only after the freeze.** The results come from **seeds 3-22**, twenty fresh
   worlds. The generator refused them until the freeze record existed, so nobody could look at them
   early. Seed 2 is burned and never used. The development worlds 100-119 serve pilots and the demo
@@ -195,9 +195,9 @@ existed, and revised after fifteen independent reviews. Its main safeguards:
   false-positive rate at most 1 percentage point above arm A's. Every other combination is reported
   in fixed words, including "fewer caught early".
 - **Held-out wave 3.** The wave-3 playbooks (stolen-cookie replay, push bombing, a slow help-desk
-  reset, a reordered phishing proxy) appear in no prompt, rule or hand-written memory, and no
-  wave-3 outcome was shown before the freeze; the demo still shows waves 1 and 2 only. The protocol discloses where this
-  holdout is not strict: the cutoff is fitted on full 30-day tuning replays, and some wave-3 figures
+  reset, a reordered phishing proxy) appear in no prompt, rule or hand-written memory, and the
+  demo shows waves 1 and 2 only. The holdout was not strict before the freeze, and the protocol
+  discloses where: the cutoff is fitted on full 30-day tuning replays, and some wave-3 figures
   were seen during development. H2 cites those disclosures.
 - **A fixed family of secondary tests.** H2-H6 use the same world-level test and are Holm-adjusted
   together, so the family's error rate stays at 5%.
@@ -248,8 +248,8 @@ passing. Of the 30 extra catches, 22 came from exact identifiers (in the generat
 wave-2 campaigns are linked to wave 1 by design), 7 from behaviour matches with no reused identifier
 and 1 from a corroboration by another account's case. C still missed 10 of the 120 wave-2 campaigns
 early. In the development poisoning pilot, D's decisions cited a planted claim 0 times (expected by
-design) and D-naive's 57 times. These pilots use rules agents. The reported runs used the frozen model agents;
-their figures are in the [results](#results).
+design) and D-naive's 57 times. These pilots use rules agents. In the reported runs, arms A to D-naive used the frozen model
+agents and B0 the rules; their figures are in the [results](#results).
 
 The demo (`rta demo`) shows one development world, waves 1 and 2 only. On world 100, memory on
 blocks campaign W2-02 59 minutes earlier than memory off. It recognises a device that the confirmed
@@ -281,7 +281,8 @@ versions and cutoffs under every table.
   H6 counts citations, and the evaluator does not yet report the actions taken on the targeted
   events.
 - **Limits.** The worlds are synthetic, from one generator. The pooled benign rates are under the
-  5% budget, but each model arm exceeds it in 8 or 9 of the 20 worlds. One run was repeated after
+  5% budget, but arms A, B and C each exceed it in 8 or 9 of the 20 worlds (no rate is reported
+  for D and D-naive). One run was repeated after
   an infrastructure failure; no world is degraded.
 
 A descriptive **live replication of arm C on Meko, on worlds 3-5, is planned for January 2027**; it

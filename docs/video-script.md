@@ -109,7 +109,7 @@ before the harm per wave and arm. The shot-8 lower-third caption replaces the de
 **Narration:** "The evaluation was preregistered and frozen. On twenty fresh FakeMeko worlds, shared
 memory caught 108 of 120 returning campaigns early, against 75 without it, at about the same
 false-alarm rate. Against new attacks it caught fewer: 2 of 100 against 10. Live replication is
-planned for January." (46 words)
+planned for January." (47 words)
 
 ## Rules for the recording
 

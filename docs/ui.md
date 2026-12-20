@@ -182,9 +182,10 @@ and the comparison, the queue's verdict toggle and the expanders.
 
 ## Wave 3 is held out
 
-The protocol ("Worlds") holds the wave-3 playbooks out of the design, and no wave-3 outcome was
-shown before the tuning freeze. The demo keeps that rule after the freeze: it shows waves 1 and 2
-only, and the app's notice still says wave 3 is held out until the tuning freeze. The wave-3
+The protocol ("Worlds") holds the wave-3 playbooks out of the design, and the demo never showed
+a wave-3 outcome (the protocol discloses the few wave-3 figures seen elsewhere during development
+and tuning). The demo keeps that rule after the freeze: it shows waves 1 and 2 only, and the app's
+notice still says wave 3 is held out until the tuning freeze. The wave-3
 results of the reported worlds are in [the results](results.md). The loader (`rta.ui.data.load_world`, `load_run`) drops wave 3
 before any view model is built: every event from the first day of wave 3 on (day 22, from
 `world.toml`, never from the campaigns), every event labelled wave 3, every wave-3 campaign and
