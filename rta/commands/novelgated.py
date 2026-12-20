@@ -1,4 +1,4 @@
-"""``rta novel-gated``: the opt-in gated step-up reassessment (v2), calibrated on v2/cal/01-08 and
+"""``rta novelgated``: the opt-in gated step-up reassessment (v2), calibrated on v2/cal/01-08 and
 worlds 100-119 with rules-only B0 replays only. See docs/v2-novel-detection.md."""
 
 import argparse
@@ -7,7 +7,7 @@ import json
 
 def register(commands: argparse._SubParsersAction) -> None:
     cmd = commands.add_parser(
-        "novel-gated", help="exploratory gated step-up reassessment on v2 calibration worlds (offline)"
+        "novelgated", help="exploratory gated step-up reassessment on v2 calibration worlds (offline)"
     )
     mode = cmd.add_mutually_exclusive_group(required=True)
     mode.add_argument(
@@ -29,7 +29,7 @@ def _run(args: argparse.Namespace) -> int:
     try:
         report = calibrate() if args.calibrate else diagnose()
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        print(f"rta novel-gated refused: {exc}")
+        print(f"rta novelgated refused: {exc}")
         return 2
     print(json.dumps(report, indent=2, default=str))
     return 0

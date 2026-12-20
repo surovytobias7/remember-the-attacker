@@ -53,9 +53,9 @@ GRID = {
     "window_seconds": (6 * 3600, 24 * 3600),
 }
 
-# The selection rule's choice on the grid (``rta novel-gated --calibrate`` checks it). ``None`` would
-# mean the rule selected nothing and the gated policy is disabled.
-GATED_V1: GatedParams | None = None
+# The selection rule's choice on the grid, set after the grid ran on commit ``1fb8548``
+# (``rta novelgated --calibrate`` checks it). ``None`` would mean the rule selected nothing.
+GATED_V1: GatedParams | None = GatedParams(base=FROZEN, triggers=NO_TRANSFER_NEW)
 
 Run = tuple[Any, Any, list[dict[str, Any]]]  # (world key, world, B0 decisions)
 
@@ -211,7 +211,9 @@ class Evaluation:
         }
 
 
-def eligible(point_evals: Mapping[str, Mapping[str, Any]], reference: Mapping[str, Mapping[str, Any]]) -> bool:
+def eligible(
+    point_evals: Mapping[str, Mapping[str, Any]], reference: Mapping[str, Mapping[str, Any]]
+) -> bool:
     """Step 1 of the selection rule."""
     for name, ev in point_evals.items():
         ref = reference[name]
@@ -292,15 +294,18 @@ def calibrate() -> dict[str, Any]:
         report["chosen_totals"] = detail
         report["chosen_per_world"] = {
             name: [
-                {"world": r["world"], **{f"policy_{k}": v for k, v in r["policy"].items()},
-                 "floor_benign": r["floor"]["benign_flagged"], "holds": r["holds"]}  # fmt: skip
+                {
+                    "world": r["world"],
+                    **{f"policy_{k}": v for k, v in r["policy"].items()},
+                    "floor_benign": r["floor"]["benign_flagged"],
+                    "holds": r["holds"],
+                }
                 for r in ev.per_world(_gated(chosen))
             ]
             for name, ev in evals.items()
         }
-    report["gated_v1_matches_choice"] = (
-        (GATED_V1 is None and chosen is None)
-        or (GATED_V1 is not None and chosen is not None and GATED_V1 == params_for(chosen))
+    report["gated_v1_matches_choice"] = (GATED_V1 is None and chosen is None) or (
+        GATED_V1 is not None and chosen is not None and params_for(chosen) == GATED_V1
     )
     return report
 
@@ -333,8 +338,10 @@ def classify_holds(key: Any, world: Any, floor: Sequence[Mapping[str, Any]], hol
         elif account in victims:
             counts["victim:genuine_event"] += 1
         else:
-            kind = label["benign_lookalike_type"] or "+".join(sorted(types.get(account, ()))) or (
-                "new_customer" if account in new_customers else "routine"
+            kind = (
+                label["benign_lookalike_type"]
+                or "+".join(sorted(types.get(account, ())))
+                or ("new_customer" if account in new_customers else "routine")
             )
             counts[f"genuine:{kind}"] += 1
             if account in new_customers:

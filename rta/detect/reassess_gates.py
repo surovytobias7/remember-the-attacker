@@ -75,7 +75,8 @@ class GatedScorer(AnomalyScorer):
             and session
         ):
             self.agents[session] = agent  # the same sessions the frozen scorer records
-        if self.gated.session_gate == "same_agent" and "session" in kinds and self.agents.get(session) == agent:
+        same_agent = self.agents.get(session) == agent
+        if self.gated.session_gate == "same_agent" and "session" in kinds and same_agent:
             kinds.discard("session")
         return kinds
 
