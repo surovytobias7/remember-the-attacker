@@ -48,8 +48,8 @@ write-up, with the main tables, the limitations and how to reproduce it, is
 - **Poisoning (H6):** under simulated verbatim extraction, 0 of the governed arm D's decisions
   cited a planted claim, against 42 of D-naive's (adjusted p = 0.000244). This counts citations,
   not changed actions.
-- **Live Meko:** not yet. A descriptive live replication of arm C on worlds 3-5 is planned for
-  January 2027.
+- **Live Meko:** no reported run used it. Arm C ran on live Meko in tuning (worlds 0 and 1);
+  a descriptive live replication of arm C on worlds 3-5 is planned for January 2027.
 - **Versions:** generator world-v1.1, tuning freeze commit `bebcd298d20b`, model claude-opus-5-5
   (CLI 2.1.346), cutoffs B0 72, A 88, B 88, C 89, D 89, D-naive 89.
 

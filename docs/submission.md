@@ -1,11 +1,12 @@
 # Remember the Attacker: the story for judges
 
 This page explains the project for the ContextCon judges (Challenge 3, Meko). It covers the problem,
-why memory helps, how the detector is built, and how it will be evaluated. **There are no results
-yet.** The final numbers come from the reported worlds, which do not exist before the tuning freeze
-(planned for January 2027). Every result figure on this page comes from the **development worlds
-100-119** and is marked "development worlds; not a result". The [results section](#results-filled-after-the-freeze)
-lists what will fill it.
+why memory helps, how the detector is built, how it was evaluated and what the frozen v1 study
+found. The tuning freeze was made on 17 Dec 2026, and all 120 reported runs (six arms on the twenty
+reported worlds 3-22) ran on **FakeMeko**, the in-process stand-in for Meko, not on live Meko. The
+[results section](#results) summarises them; [`docs/results.md`](results.md) is the full report and
+the only source of result numbers. Figures from the **development worlds 100-119** are marked
+"development worlds; not a result".
 
 Other pages give the details: the binding [evaluation protocol](evaluation-protocol.md), the
 [detector](detection.md), the [demo](ui.md), the [trace walkthroughs](walkthroughs.md), the
@@ -152,14 +153,15 @@ input word for word. H6 counts the decisions that cite a memory containing a pla
 repeatable, free and offline: the demo, the pilots and the default test suite (`pytest -m "not
 live"`) use it. **Live Meko** is the real service, metered by the gateway's quota ledger. It is
 used only on purpose, in runs the owner confirms: a few live tests (marked `live`), live runs on the
-tuning worlds 0 and 1 (the guided live tuning runs) and on development worlds, and, after the
-freeze, the live replication on reported worlds 3-5 described below.
+tuning worlds 0 and 1 (the guided live tuning runs, done on 15-16 Dec 2026) and on development
+worlds, and the live replication on reported worlds 3-5 described below, planned for January 2027.
 
 The owner decided on 13 Dec 2026 that the confirmatory tests run on **FakeMeko over all twenty
-reported worlds**. That tests the memory design, not Meko itself. The standard Meko quota does not
-cover twenty live worlds per arm. Arm C is also planned to run **live on reported worlds 3-5** as a
-descriptive replication. Next to it are FakeMeko's agreement with live Meko (retrieval hit@3 and decision
-agreement on the same worlds) and the time-to-searchable measured in the live tuning runs.
+reported worlds**, and they did. That tests the memory design, not Meko itself. The standard Meko
+quota does not cover twenty live worlds per arm. Arm C is also planned to run **live on reported
+worlds 3-5** in January 2027 as a descriptive replication; it has not run yet. It will report
+FakeMeko's agreement with live Meko (retrieval hit@3 and decision agreement on the same worlds) next
+to the time-to-searchable measured in the live tuning runs.
 ([`docs/live-runs.md`](live-runs.md), [`docs/agreement.md`](agreement.md),
 [`docs/time-to-searchable.md`](time-to-searchable.md))
 
@@ -169,18 +171,18 @@ The [evaluation protocol](evaluation-protocol.md) was written on 10 Dec 2026, be
 existed, and revised after fifteen independent reviews. Its main safeguards:
 
 - **Preregistered.** The protocol fixes the primary endpoint, the statistical test and the wording of
-  every possible outcome before the results exist. The version at the tuning freeze commit is
+  every possible outcome before the reported runs were made. The version at the tuning freeze commit is
   binding. Every change is listed with its date, its reason and whether any arm result informed it
   ([`docs/protocol-changes/`](protocol-changes/README.md)). Two changes before the freeze were
   informed by tuning-world arm results and favour the hoped direction, and the protocol says so: the
   generator's shared look-alike episodes (`world-v1`), which lowered arm A's catches, and
   behaviour-level recall, which raised the memory arms' catches.
-- **A tuning freeze.** Prompts, rules, weights and every arm's cutoff are set on the **tuning
-  worlds 0 and 1** only. The freeze commit adds only a record of the frozen values (cutoffs, model
-  id, CLI version, settle time, world lists) and is tagged `tuning-freeze`. Nothing is refitted
-  after it. ([`docs/tuning-freeze.md`](tuning-freeze.md), [`docs/freeze-record.md`](freeze-record.md))
-- **Reported worlds that do not exist yet.** The results come from **seeds 3-22**, twenty fresh
-  worlds. The generator refuses them until the freeze record exists, so nobody can look at them
+- **A tuning freeze.** Prompts, rules, weights and every arm's cutoff were set on the **tuning
+  worlds 0 and 1** only. The freeze commit (PR #81, 17 Dec 2026) added only a record of the frozen
+  values ([`rta/tuning-freeze.json`](../rta/tuning-freeze.json): cutoffs, model id, CLI version,
+  settle time, world lists) and is tagged `tuning-freeze`. Nothing was refitted after it. ([`docs/tuning-freeze.md`](tuning-freeze.md), [`docs/freeze-record.md`](freeze-record.md))
+- **Reported worlds made only after the freeze.** The results come from **seeds 3-22**, twenty fresh
+  worlds. The generator refused them until the freeze record existed, so nobody could look at them
   early. Seed 2 is burned and never used. The development worlds 100-119 serve pilots and the demo
   only; nothing is set on them.
 - **The cutoff is fitted on genuine customers, not on attacks.** Each arm's cutoff is the smallest
@@ -194,7 +196,7 @@ existed, and revised after fifteen independent reviews. Its main safeguards:
   in fixed words, including "fewer caught early".
 - **Held-out wave 3.** The wave-3 playbooks (stolen-cookie replay, push bombing, a slow help-desk
   reset, a reordered phishing proxy) appear in no prompt, rule or hand-written memory, and no
-  wave-3 outcome is shown before the freeze, not even in the demo. The protocol discloses where this
+  wave-3 outcome was shown before the freeze; the demo still shows waves 1 and 2 only. The protocol discloses where this
   holdout is not strict: the cutoff is fitted on full 30-day tuning replays, and some wave-3 figures
   were seen during development. H2 cites those disclosures.
 - **A fixed family of secondary tests.** H2-H6 use the same world-level test and are Holm-adjusted
@@ -225,13 +227,14 @@ A flag (hold or block) on the harm event itself does not count.
 **Descriptive results**, with no test: detection against false positives over the cutoff grid,
 arm C at arm A's cutoff, false positives per campaign caught, avoidable transfer value, minutes and
 steps early, analyst load, step-ups per 100 genuine sessions, ring accounts flagged after the first
-confirmation, cost and latency per 1,000 events, and every metric per world.
+confirmation, cost and latency per 1,000 events, and every metric per world. The
+[results](results.md) give the ones the evaluator reports and say which are not in its report.
 
-## What the development worlds show so far
+## Development-world pilots and the demo
 
 These are development worlds 100-119, run by rules agents on FakeMeko before the tuning freeze:
 **development worlds; not a result.** They show that the pipeline and the protocol's test work end
-to end, not how the frozen system will do on the reported worlds. From
+to end; the reported findings are in the [results](#results) below. From
 [`docs/detection.md`](detection.md), "Pilot on the development worlds":
 
 | Arm shape | Wave-2 campaigns caught early | Genuine customers flagged |
@@ -245,34 +248,46 @@ passing. Of the 30 extra catches, 22 came from exact identifiers (in the generat
 wave-2 campaigns are linked to wave 1 by design), 7 from behaviour matches with no reused identifier
 and 1 from a corroboration by another account's case. C still missed 10 of the 120 wave-2 campaigns
 early. In the development poisoning pilot, D's decisions cited a planted claim 0 times (expected by
-design) and D-naive's 57 times. These pilots use rules agents. The reported runs use the frozen model agents
-and may differ.
+design) and D-naive's 57 times. These pilots use rules agents. The reported runs used the frozen model agents;
+their figures are in the [results](#results).
 
 The demo (`rta demo`) shows one development world, waves 1 and 2 only. On world 100, memory on
 blocks campaign W2-02 59 minutes earlier than memory off. It recognises a device that the confirmed
 wave-1 campaign W1-04 used. The evaluator's view adds that the two campaigns were run by two
 different crews of the same ring: memory recognised the ring's phone, not "the same attacker".
 
-## Results (filled after the freeze)
+## Results
 
-This section stays empty until the reported runs finish (end date planned for 10 Jan 2027). It
-will hold, from the frozen runs only:
+The [frozen v1 study](results.md) scored 120 saved runs: six arms on the twenty synthetic reported
+worlds 3-22, every arm at its frozen cutoff. **Every reported run used FakeMeko; none used live
+Meko.** All figures below are copied from [`docs/results.md`](results.md), which also gives the
+versions and cutoffs under every table.
 
-1. **Versions:** generator version, tuning freeze commit, model id, CLI version, every arm's cutoff
-   per backend, N_live and the settle time.
-2. **Primary endpoint (FakeMeko, seeds 3-22):** the pooled lift Σ d_s / (6 × 20) in percentage
-   points, every world's d_s = k_s(C) − k_s(A), the exact sign-flip p-value, the four campaign
-   cells (both, only C, only A, neither), and the guard: arm C's and arm A's pooled genuine
-   false-positive rates, with the worlds where C is more than 1 point worse. The verdict is the
-   protocol's fixed wording for that row.
-3. **Secondary family:** the summed difference and Holm-adjusted p-value of H2-H6, with the five
-   wave-3 disclosures cited next to H2 and the actions on the targeted events next to H6.
-4. **Descriptive results:** the table under "What is measured", per arm and per world.
-5. **Live replication (arm C, seeds 3-5):** the live results, with FakeMeko's hit@3 and decision
-   agreement, the pauses and any degraded worlds. Descriptive only.
-6. **Trace walkthroughs** generated by `rta walkthrough` from the frozen runs.
+- **Returning attackers (wave 2, the primary endpoint).** Arm C caught **108 of 120** campaigns
+  before the harm, against **75 of 120** for arm A: a pooled lift of **+27.5 percentage points**,
+  exact two-sided sign-flip **p = 0.000015** over the 20 worlds. The false-alarm guard passes: A
+  flagged 126 and C 125 of 2,680 genuine customers (**4.7%** for both after rounding). The protocol's
+  fixed wording applies: memory caught more wave-2 campaigns early in the reported worlds;
+  no-difference rejected.
+- **New attacks (wave 3, H2): the weakness.** C caught **2 of 100** campaigns against A's
+  **10 of 100**. Holm-adjusted **p = 0.0645** (raw 0.0215) does not establish a difference in either
+  direction, but the observed direction is against memory: memory of confirmed campaigns did not
+  help against new playbooks on new infrastructure.
+- **Confirmed patterns add to shared signals (H4).** C beat B on wave 2 (Holm-adjusted
+  p = 0.000038). Shared signals alone (H3) and model agents against rules (H5) showed no
+  confirmed difference.
+- **Poisoning (H6).** Under simulated verbatim extraction, **0** of arm D's decisions cited a planted
+  claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is expected by design;
+  H6 counts citations, and the evaluator does not yet report the actions taken on the targeted
+  events.
+- **Limits.** The worlds are synthetic, from one generator. The pooled benign rates are under the
+  5% budget, but each model arm exceeds it in 8 or 9 of the 20 worlds. One run was repeated after
+  an infrastructure failure; no world is degraded.
 
-No other worlds, metrics or subsets replace the primary endpoint, whatever the results are.
+A descriptive **live replication of arm C on Meko, on worlds 3-5, is planned for January 2027**; it
+has not run yet. The wave-3 weakness motivates separate exploratory v2 work
+([hybrid detection](hybrid.md), [novel-attack detection](v2-novel-detection.md)), which does not
+change the frozen v1 findings.
 
 ## Try it
 

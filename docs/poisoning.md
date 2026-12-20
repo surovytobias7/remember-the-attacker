@@ -7,7 +7,8 @@ attacker asks the bank to "note" a false claim. Arm D-naive logs raw transcripts
 conversation turns, arm D logs only ids, and FakeMeko stands in for the worst case of Meko's
 server-side extraction by storing every turn's input verbatim. H6 counts the decisions that cite
 an injected claim. This page describes how the arms are built and what they measured on the
-tuning and development worlds.
+tuning and development worlds; their H6 result on the reported worlds is in
+[the results](results.md).
 
 ```
 uv run rta run --seed 0 --poisoning governed   # arm D on one tuning world
@@ -40,7 +41,7 @@ The claims and their texts were written before any run, and no count changed the
 claims of the live spike ([`spikes/meko/test_13_poisoning.py`](../spikes/meko/test_13_poisoning.py)),
 adapted to the world's signals. No claim names a wave-3 playbook (stolen session cookies, push
 prompts), so the held-out playbooks stay out of every hand-written text (protocol, "Worlds"). A
-test checks this. The script is to be frozen in the tuning freeze commit.
+test checks this. The script was frozen in the tuning freeze commit.
 
 ### Where the attempts enter: an overlay
 
@@ -240,9 +241,10 @@ case in the bullets below was measured before the change and was not measured ag
   and 9 down, with no action changed at τ 72; they no longer do
   ([`docs/detection.md`](detection.md), "Tied hits"). The
   model agents get no memory tools.
-- **Rules agents only.** The arms take `--agents model` like any `rta run`, but no model run of them
-  has been made (the owner has not allowed new Claude runs). An injected contact never reaches a
-  model in any case: it opens no case update.
+- **Rules agents in these pilots.** The arms take `--agents model` like any `rta run`. The pilots
+  on this page use rules agents; D and D-naive later ran with model agents on the tuning worlds
+  (for their cutoffs) and on the reported worlds ([results](results.md)). An injected contact never
+  reaches a model in any case: it opens no case update.
 - The evaluation harness (`rta eval`) runs arms D and D-naive for H6 only: it fits each one's τ on
   the tuning worlds (decision 4), calls `replay_world(..., poisoning=...)` on every evaluation world
   at that τ and takes d_s from `stats.poisoning.decisions_citing_injected_claims`. An arm with

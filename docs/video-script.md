@@ -1,10 +1,11 @@
 # Video script (2-3 minutes)
 
 A shot-by-shot script for the submission video. It uses only offline material: the demo
-(`rta demo`) on **development world 100** and the trace walkthroughs (`rta walkthrough`) over the
-demo's two replays. Both run rules agents on FakeMeko, so recording needs no API key and spends no
-Meko quota. The video makes no claim about results: the reported worlds do not exist before the
-tuning freeze, and every figure on screen is from a development world.
+(`rta demo`) on **development world 100**, the trace walkthroughs (`rta walkthrough`) over the
+demo's two replays, and the published [results](results.md) of the frozen v1 study. The demo and
+the walkthroughs run rules agents on FakeMeko, so recording needs no API key and spends no Meko
+quota. Shots 2-7 show a development world, not a result; only shot 8 shows study results, read off
+[`docs/results.md`](results.md) (all 120 reported runs on FakeMeko, not live Meko).
 
 ## Before recording
 
@@ -23,12 +24,13 @@ uv run rta walkthrough data/generated/demo/demo-seed-100-memory-patterns-rules \
   are what world 100 showed at the time of writing. If the demo shows other figures, read them off
   the screen instead; do not edit the narration to sound stronger.
 - Add one lower-third caption, **"Development world 100 · FakeMeko · not a result"**, and keep it on
-  screen from shot 2 to the end, whenever a number can be seen.
+  screen in shots 2-7, whenever a number can be seen. In shot 8 replace it with **"Frozen v1 study ·
+  worlds 3-22 · FakeMeko, not live Meko"**.
 
 ## Shots
 
 Times are cumulative. The narration is about 320 words, about 2 minutes 25 seconds at a calm pace
-of about 135 words a minute; the shots last 2 minutes 40 seconds, at most about 130 words a minute in any shot, which leaves room for pauses.
+of about 135 words a minute; the shots last 2 minutes 45 seconds, at most about 130 words a minute in any shot, which leaves room for pauses.
 
 ### 1. The problem (0:00-0:17)
 
@@ -41,12 +43,13 @@ what the analyst confirmed." (37 words)
 ### 2. What you are looking at (0:17-0:40)
 
 **Screen:** the sidebar (development world 100, memory off and memory on, the action legend), then
-the blue notice "Wave 3 is held out until the tuning freeze". The lower-third caption appears.
+the blue notice that wave 3 is held out (its wording predates the freeze; the demo still shows
+waves 1 and 2 only). The lower-third caption appears.
 
 **Narration:** "Remember the Attacker gives four channel agents a shared memory on Meko. This is a
 replay of a synthetic bank, development world 100, run twice: memory off and memory on. Rules
-agents on FakeMeko. The third attack wave stays hidden for the final evaluation. A development
-world, not a result." (50 words)
+agents on FakeMeko. The demo hides the third attack wave. A development world, not a result."
+(47 words)
 
 ### 3. Wave 1: the analyst confirms an attack (0:40-0:56)
 
@@ -98,21 +101,27 @@ caught earlier, a genuine customer stepped up or held, a cross-channel case) and
 **Narration:** "The walkthroughs are generated from the run files, never written by hand. One shows
 a false alarm on a genuine customer: detectors have costs too." (25 words)
 
-### 8. How it will be judged (2:20-2:40)
+### 8. What the study found (2:20-2:45)
 
-**Screen:** [`docs/submission.md`](submission.md), section "The evaluation, and why it is
-rigorous", then the empty "Results (filled after the freeze)" section.
+**Screen:** [`docs/results.md`](results.md): the "In short" list, then the chart of campaigns caught
+before the harm per wave and arm. The shot-8 lower-third caption replaces the development one.
 
-**Narration:** "The evaluation was preregistered. Cutoffs will be fitted on two tuning worlds and
-frozen. Then twenty fresh worlds, which do not exist yet, are run on FakeMeko and tested world by
-world with a false-alarm guard, plus a poisoning test. Results in January." (43 words)
+**Narration:** "The evaluation was preregistered and frozen. On twenty fresh FakeMeko worlds, shared
+memory caught 108 of 120 returning campaigns early, against 75 without it, at about the same
+false-alarm rate. Against new attacks it caught fewer: 2 of 100 against 10. Live replication is
+planned for January." (46 words)
 
 ## Rules for the recording
 
-- Show only development worlds 100-119. Never type a seed from 2 to 22 anywhere, on screen or off.
+- Run and show only development worlds 100-119. Reported-world figures appear only as the published
+  [`docs/results.md`](results.md) page in shot 8. Never type a seed from 2 to 22 anywhere, on screen
+  or off, and never generate or replay a reported world for the recording.
 - Do not show any panel that runs live Meko, a model, or reads a settings file. The demo needs none.
 - Keep every "evaluator's view" label visible when showing campaigns, crews, rings or outcomes.
 - Whenever a number is on screen, the lower-third caption "Development world 100 · FakeMeko · not a
-  result" is visible (shots 2-8), and shot 1 shows no figures.
+  result" is visible (shots 2-7), the caption "Frozen v1 study · worlds 3-22 · FakeMeko, not live
+  Meko" in shot 8, and shot 1 shows no figures.
+- Do not say or imply that the results come from live Meko, and keep the wave-3 result (fewer
+  caught than without memory) in the narration.
 - Do not call a wave-2 campaign "the same attacker coming back" unless the evaluator's view says
   it is the same crew. On world 100 it is another crew of the same ring.

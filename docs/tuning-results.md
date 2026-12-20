@@ -2,8 +2,8 @@
 
 What the tuning runs of the [freeze plan](tuning-freeze.md) measured, steps 3 to 6. All of it is on
 the tuning worlds (seeds 0 and 1) and the development worlds, so it fits the cutoffs and is **not a
-result of the study**. The [freeze record](freeze-record.md) holds the frozen values once it exists;
-this page only says where they come from. The run records are not in Git.
+result of the study**. The [freeze record](freeze-record.md) (PR #81, 17 Dec 2026) holds the frozen values;
+this page only says where they come from. The study's results are in [results](results.md). The run records are not in Git.
 
 ## Cutoffs
 

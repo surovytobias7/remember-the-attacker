@@ -192,7 +192,7 @@ runs of 15-16 Dec 2026 ran on the owner's server ([results](tuning-results.md)).
   on Linux without `.exe`, then `chmod 755`), and a private `RTA_CLAUDE_HOME`. Before a long run,
   `uv run rta model check` must confirm the pin and print `login: token`; any other login means the
   token was not read and the run would fall back to the copied login.
-- **No Meko key or AMP for model runs today.** `rta eval` runs on FakeMeko only, and `rta run
+- **No Meko key or AMP for FakeMeko model runs.** `rta eval` and `rta reported` run on FakeMeko only, and `rta run
   --agents model` refuses the PostgreSQL event store, so a server needs neither for them. A live
   run (`rta run --live-confirm`, [`docs/live-runs.md`](live-runs.md)) needs `MEKO_API_KEY` in the secrets file.
   If it adds an AMP event store, the server needs `AMP_ADDRESS` and `AMP_PASSWORD` (with the TLS
@@ -313,8 +313,10 @@ prompt, unless they say otherwise.
 
 ## What model runs and fits write
 
-A model run and a model fit score only the waves shown before the freeze (1 and 2); a withheld
-campaign is never scored, printed or written.
+A model run and a model fit (`rta run`, on the tuning worlds) score only waves 1 and 2, the waves
+shown before the freeze; a withheld campaign is never scored, printed or written. The reported
+worlds, which the freeze record unlocked, are scored on all three waves by `rta eval --frozen`
+([results](results.md)).
 
 - `rta run --agents model` writes the run's decisions, traces and a `summary.json` with the shown
   waves' results and the run's model record. Unlike a rules run, it writes no copy of the world

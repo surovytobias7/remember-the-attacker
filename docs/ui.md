@@ -182,8 +182,10 @@ and the comparison, the queue's verdict toggle and the expanders.
 
 ## Wave 3 is held out
 
-The protocol ("Worlds") holds the wave-3 playbooks out of the design, and no wave-3 outcome may
-be shown before the tuning freeze. The loader (`rta.ui.data.load_world`, `load_run`) drops wave 3
+The protocol ("Worlds") holds the wave-3 playbooks out of the design, and no wave-3 outcome was
+shown before the tuning freeze. The demo keeps that rule after the freeze: it shows waves 1 and 2
+only, and the app's notice still says wave 3 is held out until the tuning freeze. The wave-3
+results of the reported worlds are in [the results](results.md). The loader (`rta.ui.data.load_world`, `load_run`) drops wave 3
 before any view model is built: every event from the first day of wave 3 on (day 22, from
 `world.toml`, never from the campaigns), every event labelled wave 3, every wave-3 campaign and
 every decision and trace line of those events. Of `summary.json` only the wave-1 and wave-2
@@ -193,7 +195,8 @@ and the header says so. Tests scramble every held-out input in both replays (wav
 decisions, trace lines, labels and events, the wave-3 campaigns and the summaries' wave-3 and
 whole-month figures) and check that every view model and everything the app renders (text,
 tables and the Plotly figures) stays the same. The demo shows development worlds only (100-119):
-the tuning worlds are not shown, and the reported worlds do not exist before the freeze.
+neither the tuning worlds nor the reported worlds are shown; the reported study is in
+[the results](results.md).
 
 ## The showcase campaign
 
@@ -252,6 +255,7 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
 
 ## Not yet
 
-- Model agents: the demo replays rules agents only (model mode needs its own cutoff fit).
+- Model agents: the demo replays rules agents only (the model arms' cutoffs are fitted and frozen
+  for the study, but the demo does not use them).
 - Live Meko: the UI uses FakeMeko only.
 - Arm B's and D's shapes, the poisoning arm and the evaluation harness's reports.

@@ -410,7 +410,8 @@ generates worlds at that bound).
 
 Seeds 0 and 1 are for tuning. The reported seeds 3-22 (see the
 evaluation protocol, PR #13) must not be generated, examined or used for
-tuning before the tuning freeze commit, so the generator refuses them. Seed 2 is burned: tests
+tuning before the tuning freeze commit, so the generator refused them until the freeze record
+unlocked them (PR #81, 17 Dec 2026). Seed 2 is burned: tests
 generated it before the freeze, so the owner replaced it with seed 22 on 14 Dec 2026, and the
 generator refuses it forever, also after the freeze. The seeds are defined once, in
 [`rta/seeds.py`](../rta/seeds.py). Other seeds, such as
@@ -532,7 +533,7 @@ at 16.6% actual false positives against 3.8%, and never reached 12 on seeds 0-1)
 versions of this world gave other numbers, partly through shortcuts that let a single event shape
 give away an attack. Those are fixed (see above), and the gate result is reported as it is. The
 headline metric for the reported seeds 3-22 is fixed in the evaluation protocol (PR #13), before
-the tuning freeze and before those seeds are generated.
+the tuning freeze and before those seeds were generated.
 
 The oracle adds nothing on wave 3 (fresh infrastructure), as expected: exact recall cannot
 generalise. That gap is what behaviour-level recall in Meko is meant to close, and the wave-3
