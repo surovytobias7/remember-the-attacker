@@ -247,9 +247,9 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
         f"quota. Both arms use the cutoff {demo.cutoff} fitted on the tuning worlds."
     )
     st.info(
-        f'**Wave 3 is held out until the tuning freeze** (evaluation protocol, "Worlds"): its '
+        f'**Wave 3 is held out of the demo** (evaluation protocol, "Worlds"): its '
         f"campaigns are hidden from every view, and every view ends at {D.fmt_ts(demo.world.holdout_start)}, "
-        "when wave 3 begins.",
+        "when wave 3 begins. The wave-3 results of the frozen study are in docs/results.md.",
         icon="🔒",
     )
     result = D.comparison(demo)

@@ -43,8 +43,8 @@ what the analyst confirmed." (37 words)
 ### 2. What you are looking at (0:17-0:40)
 
 **Screen:** the sidebar (development world 100, memory off and memory on, the action legend), then
-the blue notice that wave 3 is held out (its wording predates the freeze; the demo still shows
-waves 1 and 2 only). The lower-third caption appears.
+the blue notice that wave 3 is held out of the demo (the demo shows waves 1 and 2 only; the
+notice points to the results for wave 3). The lower-third caption appears.
 
 **Narration:** "Remember the Attacker gives four channel agents a shared memory on Meko. This is a
 replay of a synthetic bank, development world 100, run twice: memory off and memory on. Rules
