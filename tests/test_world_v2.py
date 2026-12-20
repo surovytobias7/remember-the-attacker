@@ -138,6 +138,10 @@ MUTATIONS = {
     "wrong version": lambda m: m["cal"].__setitem__("generator_version", "world-v1.1"),
     "wrong split": lambda m: m["test"].__setitem__("split", "cal"),
     "short wave 3": lambda m: m["cal"]["scenarios"][0]["wave3_families"].pop(),
+    "object in novel families": lambda m: m["cal"]["novel_families"].append({"name": "x"}),
+    "list in wave 3": lambda m: m["cal"]["scenarios"][0]["wave3_families"].__setitem__(
+        0, ["cal-mfa-downgrade"]
+    ),
     "bool seed": lambda m: m["cal"]["scenarios"][0].__setitem__("seed", True),
 }
 

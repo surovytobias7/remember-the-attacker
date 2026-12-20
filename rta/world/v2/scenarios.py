@@ -186,7 +186,7 @@ def check_manifests(manifests: dict[str, dict[str, Any]]) -> None:
         if manifest["split"] != split:
             raise ManifestError(f"the {MANIFEST_FILES[split]} manifest says split {manifest['split']!r}")
         families = manifest["novel_families"]
-        if not isinstance(families, list) or len(families) != len(set(families)):
+        if not _names(families) or len(families) != len(set(families)):
             raise ManifestError(f"the {split} manifest must list each novel family once")
         declared[split] = set(families)
         rows = manifest["scenarios"]
@@ -223,7 +223,7 @@ def check_manifests(manifests: dict[str, dict[str, Any]]) -> None:
                 raise ManifestError(f"{sid} and {pools[pool]} share infrastructure pool {pool}")
             pools[pool] = sid
             wave3 = row["wave3_families"]
-            if not isinstance(wave3, list) or len(wave3) != WAVE3_CAMPAIGNS:
+            if not _names(wave3) or len(wave3) != WAVE3_CAMPAIGNS:
                 raise ManifestError(f"{sid}: wave 3 must run {WAVE3_CAMPAIGNS} campaigns")
             strays = sorted(set(wave3) - declared[split])
             if strays:
@@ -253,3 +253,8 @@ def check_manifests(manifests: dict[str, dict[str, Any]]) -> None:
     spaces = [namespace(pool) for pool in pools]
     if len(set(spaces)) != len(spaces):
         raise ManifestError("two infrastructure pools share a namespace")
+
+
+def _names(value: Any) -> bool:
+    """Whether ``value`` is a list of family names (strings), as the manifests need."""
+    return isinstance(value, list) and all(isinstance(name, str) for name in value)
