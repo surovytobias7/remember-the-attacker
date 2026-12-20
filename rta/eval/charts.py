@@ -181,6 +181,35 @@ def _text(value: Any, where: str) -> str:
     return value
 
 
+def _rows(value: Any, where: str) -> list[Mapping[str, Any]]:
+    """A list whose every item is a mapping (a JSON array of objects)."""
+    if not isinstance(value, list) or not all(isinstance(v, Mapping) for v in value):
+        raise ResultsError(f"{where} is not a list of records")
+    return value
+
+
+def _check_worlds(raw: Mapping[str, Any], t: Comparison, arms: dict[str, ArmResult], seeds: tuple) -> None:
+    """A detection comparison's per-world counts must add up to its sum d and to both arms' counts in
+    the arms table, so a chart can never show counts that contradict the test beside them."""
+    worlds = _rows(_need(raw, "worlds", t.name), f"{t.name}.worlds")
+    if sorted(_need(w, "seed", f"{t.name} world") for w in worlds) != list(seeds):
+        raise ResultsError(f"{t.name} does not have one record per reported world")
+    if t.wave is None:
+        raise ResultsError(f"{t.name} names no wave")
+    for arm in (t.treatment, t.baseline):
+        total = sum(_count(_need(w, arm, f"{t.name} world"), f"{t.name} {arm}") for w in worlds)
+        if total != arms[arm].caught[t.wave - 1]:
+            raise ResultsError(
+                f"{t.name}: {arm} caught {total} in its worlds but {arms[arm].caught[t.wave - 1]}"
+                f" in the arms table (wave {t.wave})"
+            )
+    sum_d = sum(w[t.treatment] - w[t.baseline] for w in worlds)
+    if sum_d != t.sum_d or any(
+        _need(w, "d", f"{t.name} world") != w[t.treatment] - w[t.baseline] for w in worlds
+    ):
+        raise ResultsError(f"{t.name}'s per-world differences do not add up to its sum d")
+
+
 def _test(raw: Any, where: str, *, family: bool) -> Comparison:
     if not _flag(_need(raw, "runnable", where), f"{where}.runnable"):
         raise ResultsError(f"{where} did not run; this report has no result for it")
@@ -259,36 +288,62 @@ def parse_results(report: Mapping[str, Any]) -> FrozenResults:
 
     raw_primary = _need(report, "primary", "report")
     primary = _test(raw_primary, "primary", family=False)
-    raw_family = _need(report, "family", "report")
-    if not isinstance(raw_family, list):
-        raise ResultsError("the report's family is not a list")
-    by_name = {f.get("name"): f for f in raw_family if isinstance(f, Mapping)}
+    raw_family = _rows(_need(report, "family", "report"), "family")
+    by_name = {f.get("name"): f for f in raw_family}
     if len(by_name) != len(raw_family) or len(raw_family) != 5:
         raise ResultsError("the report's family is not five distinct tests")
     family = tuple(_test(_need(by_name, n, "family"), n, family=True) for n in ("H2", "H3", "H4", "H5", "H6"))
-    worlds = _need(by_name["H6"], "worlds", "H6")
-    if not isinstance(worlds, list) or sorted(_need(w, "seed", "H6 world") for w in worlds) != list(seeds):
+    worlds = _rows(_need(by_name["H6"], "worlds", "H6"), "H6.worlds")
+    if sorted(_need(w, "seed", "H6 world") for w in worlds) != list(seeds):
         raise ResultsError("H6 does not have one record per reported world")
     poisoning = {a: sum(_count(_need(w, a, "H6 world"), f"H6 {a}") for w in worlds) for a in POISONING_ARMS}
     if poisoning["D-naive"] - poisoning["D"] != family[-1].sum_d:
         raise ResultsError("H6's per-world counts do not add up to its sum d")
 
-    # Every arm needs exactly one run used per reported world, and every run used a completed record.
-    used = _need(report, "runs_used", "report")
-    pairs = [(a, _need(r, "seed", "runs_used")) for r in used for a in _need(r, "arms", "runs_used")]
-    expected = [(a, s) for a in (*DETECTION_ARMS, *POISONING_ARMS) for s in seeds]
-    if sorted(pairs) != sorted(expected):
-        raise ResultsError("the report does not use exactly one run per arm and reported world")
-    records = _need(_need(report, "runs", "report"), "records", "runs")
+    # The detection counts must agree with the tests that compare them.
+    by_arm = {a.name: a for a in arms}
+    for t in (primary, *family[:-1]):
+        _check_worlds(raw_primary if t is primary else by_name[t.name], t, by_arm, seeds)
+    campaigns = _count(_need(raw_primary, "campaigns", "primary"), "primary.campaigns")
+    if campaigns != by_arm["A"].campaigns[1]:
+        raise ResultsError(
+            f"primary.campaigns {campaigns} is not the {by_arm['A'].campaigns[1]} wave-2 campaigns"
+        )
+    lift_pp = _number(_need(raw_primary, "lift_pp", "primary"), "primary.lift_pp")
+    if abs(lift_pp - 100 * primary.sum_d / campaigns) > 0.05:
+        raise ResultsError(f"primary.lift_pp {lift_pp} does not match sum d {primary.sum_d} of {campaigns}")
+    guard_rates = _need(raw_primary, "benign_fp_rate", "primary")
+    for name in ("A", "C"):
+        rate = _prob(_need(guard_rates, name, "primary.benign_fp_rate"), f"guard rate {name}")
+        if abs(rate - by_arm[name].benign_rate) > 1e-9:
+            raise ResultsError(f"the guard's benign rate for {name} is not the arms table's")
+
+    # Every arm needs exactly one run used per reported world, each a completed evaluation record of
+    # that world and those arms.
+    used = _rows(_need(report, "runs_used", "report"), "runs_used")
+    records = _rows(_need(_need(report, "runs", "report"), "records", "runs"), "runs.records")
     completed = {
         _need(r, "run_id", "runs.records"): r
         for r in records
-        if isinstance(r, Mapping) and r.get("status") == "completed" and r.get("role") == "evaluation"
+        if r.get("status") == "completed" and r.get("role") == "evaluation"
     }
-    used_ids = [_need(r, "run_id", "runs_used") for r in used]
-    if any(i not in completed for i in used_ids):
-        raise ResultsError("a run the report used has no completed evaluation record")
-    backends = tuple(sorted({_text(completed[i].get("backend"), "backend") for i in used_ids}))
+    pairs = []
+    for r in used:
+        run_id, seed = _need(r, "run_id", "runs_used"), _need(r, "seed", "runs_used")
+        run_arms = _need(r, "arms", "runs_used")
+        if not isinstance(run_arms, list):
+            raise ResultsError(f"runs_used {run_id}: arms is not a list")
+        record = completed.get(run_id)
+        if record is None:
+            raise ResultsError(f"run {run_id}, which the report used, has no completed evaluation record")
+        if record.get("seed") != seed or record.get("arms") != run_arms:
+            raise ResultsError(f"run {run_id}: its record is not world {seed}, arms {run_arms}")
+        pairs += [(a, seed) for a in run_arms]
+    expected = [(a, s) for a in (*DETECTION_ARMS, *POISONING_ARMS) for s in seeds]
+    run_ids = [r["run_id"] for r in used]
+    if sorted(pairs) != sorted(expected) or len(run_ids) != len(set(run_ids)):
+        raise ResultsError("the report does not use exactly one run per arm and reported world")
+    backends = tuple(sorted({_text(completed[i].get("backend"), "backend") for i in run_ids}))
     return FrozenResults(
         arms=tuple(arms),
         budget=budget,
@@ -301,7 +356,7 @@ def parse_results(report: Mapping[str, Any]) -> FrozenResults:
         cli_version=_text(_need(header, "cli_version", "header"), "CLI version"),
         tau=tau,
         primary=primary,
-        lift_pp=_number(_need(raw_primary, "lift_pp", "primary"), "primary.lift_pp"),
+        lift_pp=lift_pp,
         guard_passes=_flag(_need(raw_primary, "guard_passes", "primary"), "primary.guard_passes"),
         family=family,
         poisoning=poisoning,

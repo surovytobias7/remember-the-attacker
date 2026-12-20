@@ -7,6 +7,7 @@ Nothing generates, replays or scores a world: the charts only read a report.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import io
 import json
 from pathlib import Path
@@ -20,38 +21,61 @@ SEEDS = list(range(3, 23))
 ARMS = ["B0", "A", "B", "C", "D", "D-naive"]
 
 
-def _arm(caught: tuple[int, int, int], flagged: int) -> dict:
+CAUGHT = {"B0": (45, 75, 1), "A": (40, 70, 9), "B": (41, 72, 8), "C": (44, 90, 3)}
+FLAGGED = {"B0": 90, "A": 120, "B": 121, "C": 119}
+
+
+def _spread(total: int) -> list[int]:
+    """A wave's total split over the 20 worlds (as even as possible)."""
+    base, extra = divmod(total, len(SEEDS))
+    return [base + (i < extra) for i in range(len(SEEDS))]
+
+
+def _arm(name: str) -> dict:
     return {
         "benign_cohort": 2680,
-        "benign_fp_customers": flagged,
-        "benign_fp_rate": flagged / 2680,
+        "benign_fp_customers": FLAGGED[name],
+        "benign_fp_rate": FLAGGED[name] / 2680,
         "campaigns_by_wave": {"1": 100, "2": 120, "3": 100},
-        "caught_before_by_wave": {str(w): k for w, k in zip((1, 2, 3), caught, strict=True)},
+        "caught_before_by_wave": {str(w): k for w, k in zip((1, 2, 3), CAUGHT[name], strict=True)},
         "worlds_over_budget": 2,
     }
 
 
-def _comparison(name: str, treatment: str, baseline: str, wave: int | None, sum_d: int, p: float) -> dict:
-    return {
+def _comparison(name: str, treatment: str, baseline: str, wave: int | None, p: float) -> dict:
+    raw = {
         "name": name,
         "treatment": treatment,
         "baseline": baseline,
         "wave": wave,
-        "sum_d": sum_d,
         "p": p,
         "p_holm": min(1.0, 2 * p),
         "runnable": True,
         "verdict": "made-up verdict",
     }
+    if wave is not None:  # a detection comparison: per-world counts consistent with the arms table
+        t, b = _spread(CAUGHT[treatment][wave - 1]), _spread(CAUGHT[baseline][wave - 1])
+        raw["worlds"] = [
+            {"seed": s, treatment: x, baseline: y, "d": x - y, "campaigns": 6}
+            for s, x, y in zip(SEEDS, t, b, strict=True)
+        ]
+        raw["sum_d"] = sum(t) - sum(b)
+    return raw
 
 
 def synthetic_report() -> dict:
     naive = [i % 3 for i in range(len(SEEDS))]
-    h6 = _comparison("H6", "D-naive", "D", None, sum(naive), 0.001)
+    h6 = _comparison("H6", "D-naive", "D", None, 0.001)
     h6["worlds"] = [{"seed": s, "D": 0, "D-naive": n, "d": n} for s, n in zip(SEEDS, naive, strict=True)]
-    primary = _comparison("primary", "C", "A", 2, 20, 0.0001)
+    h6["sum_d"] = sum(naive)
+    primary = _comparison("primary", "C", "A", 2, 0.0001)
     del primary["p_holm"]
-    primary |= {"lift_pp": 16.7, "guard_passes": True}
+    primary |= {
+        "lift_pp": round(100 * primary["sum_d"] / 120, 1),
+        "campaigns": 120,
+        "guard_passes": True,
+        "benign_fp_rate": {"A": FLAGGED["A"] / 2680, "C": FLAGGED["C"] / 2680},
+    }
     return {
         "mode": "frozen",
         "seeds": SEEDS,
@@ -67,29 +91,31 @@ def synthetic_report() -> dict:
             "tau": {"B0": 70, "A": 80, "B": 81, "C": 82, "D": 83, "D-naive": 84},
         },
         # Sorted like json.dumps(sort_keys=True), so the arm order must come from the module.
-        "arms": {
-            "A": _arm((40, 70, 9), 120),
-            "B": _arm((41, 72, 8), 121),
-            "B0": _arm((45, 75, 1), 90),
-            "C": _arm((44, 90, 3), 119),
-        },
+        "arms": {name: _arm(name) for name in sorted(CAUGHT)},
         "primary": primary,
         # Out of order, so H6 must be found by name.
         "family": [
             h6,
-            _comparison("H3", "B", "A", 2, 2, 0.8),
-            _comparison("H2", "C", "A", 3, -6, 0.03),
-            _comparison("H5", "A", "B0", 2, -5, 0.3),
-            _comparison("H4", "C", "B", 2, 18, 0.0002),
+            _comparison("H3", "B", "A", 2, 0.8),
+            _comparison("H2", "C", "A", 3, 0.03),
+            _comparison("H5", "A", "B0", 2, 0.3),
+            _comparison("H4", "C", "B", 2, 0.0002),
         ],
         "runs_used": [{"arms": [a], "seed": s, "run_id": f"run-{a}-{s}"} for a in ARMS for s in SEEDS],
         "runs": {
             "records": [
-                {"run_id": f"run-{a}-{s}", "status": "completed", "role": "evaluation", "backend": "FakeMeko"}
+                {
+                    "run_id": f"run-{a}-{s}",
+                    "arms": [a],
+                    "seed": s,
+                    "status": "completed",
+                    "role": "evaluation",
+                    "backend": "FakeMeko",
+                }
                 for a in ARMS
                 for s in SEEDS
             ]
-            + [{"run_id": "failed-run", "status": "failed", "role": "evaluation", "backend": "FakeMeko"}]
+            + [{"run_id": "failed-run", "arms": ["B0"], "seed": 3, "status": "failed", "role": "evaluation"}]
         },
     }
 
@@ -169,6 +195,18 @@ def _broken(change) -> dict:
         (lambda r: r["runs_used"].pop(), "exactly one run per arm"),
         (lambda r: r["runs_used"].append(r["runs_used"][0]), "exactly one run per arm"),
         (lambda r: r["runs_used"][0].update(run_id="failed-run"), "no completed evaluation record"),
+        # Round 2: every use pointing at one completed run, counts that contradict the tests, nulls.
+        (lambda r: [u.update(run_id="run-B0-3") for u in r["runs_used"]], "its record is not world"),
+        (lambda r: r["runs"]["records"][1].update(seed=99), "its record is not world"),
+        (lambda r: r["arms"]["C"]["caught_before_by_wave"].update({"2": 0}), "primary: C caught 90"),
+        (lambda r: r["arms"]["A"]["caught_before_by_wave"].update({"3": 0}), "H2: A caught 9"),
+        (lambda r: r["primary"]["worlds"][0].update(d=5), "per-world differences"),
+        (lambda r: r["primary"].update(lift_pp=27.5), "lift_pp 27.5 does not match"),
+        (lambda r: r["primary"]["benign_fp_rate"].update(C=0.01), "guard's benign rate for C"),
+        (lambda r: r["runs"].update(records=None), "runs.records is not a list"),
+        (lambda r: r.update(runs_used=None), "runs_used is not a list"),
+        (lambda r: r.update(family=None), "family is not a list"),
+        (lambda r: r["family"][0].update(worlds=None), "H6.worlds is not a list"),
     ],
 )
 def test_an_incomplete_or_inconsistent_report_is_refused(change, message: str) -> None:
@@ -236,13 +274,10 @@ def test_a_chart_changes_with_its_numbers() -> None:
 def test_zero_and_full_counts_draw(tmp_path: Path) -> None:
     pytest.importorskip("PIL")
 
-    def extremes(r: dict) -> None:
-        r["arms"]["C"]["caught_before_by_wave"] = {"1": 100, "2": 120, "3": 0}
-        for w in r["family"][0]["worlds"]:
-            w.update({"D-naive": 0, "d": 0})
-        r["family"][0]["sum_d"] = 0
-
-    paths = C.write_charts(C.parse_results(_broken(extremes)), tmp_path / "out")
+    r = C.parse_results(synthetic_report())
+    full = dataclasses.replace(r.arm("C"), caught=(100, 120, 0))
+    r = dataclasses.replace(r, arms=(*r.arms[:3], full), poisoning={"D": 0, "D-naive": 0})
+    paths = C.write_charts(r, tmp_path / "out")
     assert [p.name for p in paths] == list(C.FILES)
 
 
