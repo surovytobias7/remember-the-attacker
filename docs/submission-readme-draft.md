@@ -28,7 +28,7 @@ architecture, the evaluation design and the results.
 
 From the frozen runs on reported worlds 3-22, all on FakeMeko, scored by
 `rta eval --frozen` as the [evaluation protocol](docs/evaluation-protocol.md) fixes it. The full
-write-up, with every table, the limitations and how to reproduce it, is
+write-up, with the main tables, the limitations and how to reproduce it, is
 [`docs/results.md`](docs/results.md).
 
 ![Campaigns caught before the harm, per wave and arm](docs/images/results/early-catches.png)
@@ -36,7 +36,8 @@ write-up, with every table, the limitations and how to reproduce it, is
 - **Primary (wave 2, C against A):** arm C (shared memory of signals and confirmed attack
   patterns) caught 108 of 120 returning campaigns before the harm, arm A (no memory) 75: a pooled
   lift of +27.5 percentage points, exact two-sided sign-flip p = 0.000015 over 20 worlds, no world
-  negative. False-alarm guard passes (genuine customers flagged: A 4.7%, C 4.7%). In the
+  negative. False-alarm guard passes (genuine customers flagged: A 126, C 125 of 2,680, both 4.7%
+  after rounding). In the
   protocol's words: **memory (arm C at its own frozen cutoff) caught more wave-2 campaigns early in
   the reported worlds; no-difference rejected.**
 - **Secondary H2-H6, Holm-adjusted:** C beat B on wave 2 (H4, adjusted p = 0.000038). Shared

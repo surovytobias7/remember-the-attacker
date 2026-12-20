@@ -70,7 +70,8 @@ def render(results: C.FrozenResults) -> None:
     images = C.render_charts(results)
     a, c = results.arm("A"), results.arm("C")
     st.title("Frozen v1 results")
-    st.caption(C.source_note(results, (*C.DETECTION_ARMS, *C.POISONING_ARMS)))
+    stamp = C.version_stamp(results)
+    st.caption(C.source_note(results))
     st.markdown(
         f"Arm C (shared memory of signals and confirmed attack patterns) caught **{c.caught[1]} of"
         f" {c.campaigns[1]}** wave-2 campaigns before the harm, against **{a.caught[1]}** for arm A"
@@ -83,15 +84,18 @@ def render(results: C.FrozenResults) -> None:
         f" {c.caught[2]}/{c.campaigns[2]} against A's {a.caught[2]}/{a.campaigns[2]}"
         f" (H2: p = {C.format_p(results.test('H2').p)}, Holm-adjusted"
         f" p = {C.format_p(results.test('H2').p_holm or 1.0)}, so no difference is established either"
-        " way). All runs used FakeMeko; a live replication of arm C on Meko is planned for January."
+        f" way). All runs used {', '.join(results.backends)} (N_live {results.n_live}); a live"
+        " replication of arm C on Meko is planned for January 2027."
     )
     st.image(images["early-catches.png"], caption="Campaigns caught before the harm, per wave")
     st.image(images["benign-flags.png"], caption="Genuine customers flagged, against the budget")
     st.image(images["poisoning.png"], caption="Decisions citing an injected claim, D against D-naive")
     st.subheader("Per arm")
     st.table(detection_rows(results))
+    st.caption(stamp)
     st.subheader("Pre-registered tests")
     st.table(comparison_rows(results))
+    st.caption(stamp)
     st.caption("Full write-up and limitations: docs/results.md.")
 
 

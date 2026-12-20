@@ -26,6 +26,16 @@ from rta.seeds import REPORTED_SEEDS
 DETECTION_ARMS = ("B0", "A", "B", "C")
 POISONING_ARMS = ("D", "D-naive")
 WAVES = (1, 2, 3)
+# What each comparison must be, by name (protocol, "Primary endpoint" and "A fixed family of five
+# tests"): (treatment, baseline, wave); H6 counts decisions, not a wave.
+COMPARISONS = {
+    "primary": ("C", "A", 2),
+    "H2": ("C", "A", 3),
+    "H3": ("B", "A", 2),
+    "H4": ("C", "B", 2),
+    "H5": ("A", "B0", 2),
+    "H6": ("D-naive", "D", None),
+}
 FILES = ("early-catches.png", "benign-flags.png", "poisoning.png")
 
 # What each arm is, in a few words (docs/submission.md, "The arms").
@@ -61,7 +71,7 @@ WIDTH = 1600  # output pixels; drawn at twice the size and scaled down for smoot
 _S = 2
 _HEADER = 156  # y below a title and two subtitle lines
 _FOOTER_PAD = 30
-_BELOW_PLOT = 150  # axis title, a gap and two footer lines under the last row
+_BELOW_PLOT = 176  # axis title, a gap and three footer lines under the last row
 
 
 class ResultsError(ValueError):
@@ -102,6 +112,7 @@ class FrozenResults:
     generator_version: str
     freeze_commit: str
     model: str
+    cli_version: str
     tau: dict[str, int]
     primary: Comparison
     lift_pp: float
@@ -152,22 +163,44 @@ def _prob(value: Any, where: str) -> float:
     return float(value)
 
 
+def _flag(value: Any, where: str) -> bool:
+    if not isinstance(value, bool):
+        raise ResultsError(f"{where} is not true or false: {value!r}")
+    return value
+
+
+def _number(value: Any, where: str) -> float:
+    if not isinstance(value, int | float) or isinstance(value, bool) or not math.isfinite(value):
+        raise ResultsError(f"{where} is not a number: {value!r}")
+    return float(value)
+
+
+def _text(value: Any, where: str) -> str:
+    if not isinstance(value, str) or not value:
+        raise ResultsError(f"{where} is not a text: {value!r}")
+    return value
+
+
 def _test(raw: Any, where: str, *, family: bool) -> Comparison:
-    if not _need(raw, "runnable", where):
+    if not _flag(_need(raw, "runnable", where), f"{where}.runnable"):
         raise ResultsError(f"{where} did not run; this report has no result for it")
     sum_d = _need(raw, "sum_d", where)
     if not isinstance(sum_d, int) or isinstance(sum_d, bool):
         raise ResultsError(f"{where}.sum_d is not an integer: {sum_d!r}")
-    wave = raw.get("wave")
+    name = _need(raw, "name", where)
+    identity = (_need(raw, "treatment", where), _need(raw, "baseline", where), raw.get("wave"))
+    if name != where or identity != COMPARISONS[where]:
+        raise ResultsError(f"{where} is {name} {identity}, not the protocol's {COMPARISONS[where]}")
+    treatment, baseline, wave = COMPARISONS[where]
     return Comparison(
-        name=str(_need(raw, "name", where)),
-        treatment=str(_need(raw, "treatment", where)),
-        baseline=str(_need(raw, "baseline", where)),
-        wave=wave if isinstance(wave, int) else None,
+        name=where,
+        treatment=treatment,
+        baseline=baseline,
+        wave=wave,
         sum_d=sum_d,
         p=_prob(_need(raw, "p", where), f"{where}.p"),
         p_holm=_prob(_need(raw, "p_holm", where), f"{where}.p_holm") if family else None,
-        verdict=str(_need(raw, "verdict", where)),
+        verdict=_text(_need(raw, "verdict", where), f"{where}.verdict"),
     )
 
 
@@ -175,7 +208,7 @@ def parse_results(report: Mapping[str, Any]) -> FrozenResults:
     """Check a report from ``rta eval --frozen`` and keep the fields the charts and the page use."""
     if _need(report, "mode", "report") != "frozen":
         raise ResultsError("not a frozen report: run `rta eval --frozen` on the saved reported runs")
-    seeds = tuple(_need(report, "seeds", "report"))
+    seeds = tuple(_need(report, "seeds", "report") or ())
     if seeds != tuple(REPORTED_SEEDS):
         raise ResultsError(f"the report covers worlds {list(seeds)}, not the reported worlds 3-22")
     if tuple(_need(report, "waves_shown", "report")) != WAVES:
@@ -193,12 +226,14 @@ def parse_results(report: Mapping[str, Any]) -> FrozenResults:
     for name in DETECTION_ARMS:
         raw = _need(raw_arms, name, "arms")
         where = f"arms.{name}"
+        by_wave = _need(raw, "caught_before_by_wave", where)
         caught = tuple(
-            _count(_need(raw["caught_before_by_wave"], str(w), where), f"{where} wave {w} caught")
+            _count(_need(by_wave, str(w), f"{where}.caught_before_by_wave"), f"{where} wave {w} caught")
             for w in WAVES
         )
+        by_wave = _need(raw, "campaigns_by_wave", where)
         campaigns = tuple(
-            _count(_need(raw["campaigns_by_wave"], str(w), where), f"{where} wave {w} campaigns")
+            _count(_need(by_wave, str(w), f"{where}.campaigns_by_wave"), f"{where} wave {w} campaigns")
             for w in WAVES
         )
         for w, k, n in zip(WAVES, caught, campaigns, strict=True):
@@ -224,33 +259,50 @@ def parse_results(report: Mapping[str, Any]) -> FrozenResults:
 
     raw_primary = _need(report, "primary", "report")
     primary = _test(raw_primary, "primary", family=False)
-    by_name = {f.get("name"): f for f in _need(report, "family", "report") if isinstance(f, Mapping)}
+    raw_family = _need(report, "family", "report")
+    if not isinstance(raw_family, list):
+        raise ResultsError("the report's family is not a list")
+    by_name = {f.get("name"): f for f in raw_family if isinstance(f, Mapping)}
+    if len(by_name) != len(raw_family) or len(raw_family) != 5:
+        raise ResultsError("the report's family is not five distinct tests")
     family = tuple(_test(_need(by_name, n, "family"), n, family=True) for n in ("H2", "H3", "H4", "H5", "H6"))
-    h6 = by_name["H6"]
-    if (h6.get("treatment"), h6.get("baseline")) != ("D-naive", "D"):
-        raise ResultsError("H6 is not D-naive - D")
-    worlds = _need(h6, "worlds", "H6")
-    if sorted(w.get("seed") for w in worlds) != list(seeds):
+    worlds = _need(by_name["H6"], "worlds", "H6")
+    if not isinstance(worlds, list) or sorted(_need(w, "seed", "H6 world") for w in worlds) != list(seeds):
         raise ResultsError("H6 does not have one record per reported world")
     poisoning = {a: sum(_count(_need(w, a, "H6 world"), f"H6 {a}") for w in worlds) for a in POISONING_ARMS}
     if poisoning["D-naive"] - poisoning["D"] != family[-1].sum_d:
         raise ResultsError("H6's per-world counts do not add up to its sum d")
 
+    # Every arm needs exactly one run used per reported world, and every run used a completed record.
+    used = _need(report, "runs_used", "report")
+    pairs = [(a, _need(r, "seed", "runs_used")) for r in used for a in _need(r, "arms", "runs_used")]
+    expected = [(a, s) for a in (*DETECTION_ARMS, *POISONING_ARMS) for s in seeds]
+    if sorted(pairs) != sorted(expected):
+        raise ResultsError("the report does not use exactly one run per arm and reported world")
     records = _need(_need(report, "runs", "report"), "records", "runs")
-    backends = tuple(sorted({str(r.get("backend")) for r in records if r.get("role") == "evaluation"}))
+    completed = {
+        _need(r, "run_id", "runs.records"): r
+        for r in records
+        if isinstance(r, Mapping) and r.get("status") == "completed" and r.get("role") == "evaluation"
+    }
+    used_ids = [_need(r, "run_id", "runs_used") for r in used]
+    if any(i not in completed for i in used_ids):
+        raise ResultsError("a run the report used has no completed evaluation record")
+    backends = tuple(sorted({_text(completed[i].get("backend"), "backend") for i in used_ids}))
     return FrozenResults(
         arms=tuple(arms),
         budget=budget,
         seeds=seeds,
         backends=backends,
         n_live=_count(_need(header, "n_live", "header"), "N_live"),
-        generator_version=str(_need(header, "generator_version", "header")),
-        freeze_commit=str(_need(header, "tuning_freeze_commit", "header")),
-        model=str(_need(header, "model", "header")),
+        generator_version=_text(_need(header, "generator_version", "header"), "generator version"),
+        freeze_commit=_text(_need(header, "tuning_freeze_commit", "header"), "freeze commit"),
+        model=_text(_need(header, "model", "header"), "model"),
+        cli_version=_text(_need(header, "cli_version", "header"), "CLI version"),
         tau=tau,
         primary=primary,
-        lift_pp=float(_need(raw_primary, "lift_pp", "primary")),
-        guard_passes=bool(_need(raw_primary, "guard_passes", "primary")),
+        lift_pp=_number(_need(raw_primary, "lift_pp", "primary"), "primary.lift_pp"),
+        guard_passes=_flag(_need(raw_primary, "guard_passes", "primary"), "primary.guard_passes"),
         family=family,
         poisoning=poisoning,
     )
@@ -268,13 +320,26 @@ def load_results(path: Path) -> FrozenResults:
     return parse_results(report)
 
 
-def source_note(results: FrozenResults, arms: tuple[str, ...] = DETECTION_ARMS) -> str:
-    tau = ", ".join(f"{a} {results.tau[a]}" for a in arms)
+def version_stamp(results: FrozenResults) -> str:
+    """What the protocol prints with every result table: generator, freeze commit, model, CLI
+    version, N_live and every arm's cutoff τ (the chart font has no τ glyph, so it says "cutoffs")."""
+    tau = ", ".join(f"{a} {results.tau[a]}" for a in (*DETECTION_ARMS, *POISONING_ARMS))
     return (
-        f"Source: rta eval --frozen on the saved reported runs · worlds {_worlds_label(results.seeds)}"
-        f" · {', '.join(results.backends)} (N_live {results.n_live}) · {results.generator_version}"
-        f" · freeze {results.freeze_commit[:12]} · cutoffs {tau}"
+        f"Generator {results.generator_version} · freeze {results.freeze_commit[:12]} · model"
+        f" {results.model}, CLI {results.cli_version} · N_live {results.n_live} · cutoffs {tau}"
     )
+
+
+def source_lines(results: FrozenResults) -> list[str]:
+    return [
+        f"Source: rta eval --frozen on the saved reported runs · worlds {_worlds_label(results.seeds)}"
+        f" · {', '.join(results.backends)}",
+        version_stamp(results),
+    ]
+
+
+def source_note(results: FrozenResults) -> str:
+    return " · ".join(source_lines(results))
 
 
 # ----- drawing -------------------------------------------------------------------------------------
@@ -402,7 +467,7 @@ def early_catches_png(results: FrozenResults) -> bytes:
     c.footer(
         [
             "D and D-naive run for the poisoning test (H6) only; the report has no detection row for them.",
-            source_note(results),
+            *source_lines(results),
         ]
     )
     return c.png()
@@ -450,7 +515,7 @@ def benign_flags_png(results: FrozenResults) -> bytes:
         [
             "Each arm's cutoff was fitted to the budget on the tuning worlds 0-1; the rates shown are"
             " achieved on the reported worlds.",
-            source_note(results),
+            *source_lines(results),
         ]
     )
     return c.png()
@@ -490,7 +555,7 @@ def poisoning_png(results: FrozenResults) -> bytes:
         [
             "Counts citations only: it does not show whether an uncited claim reached the model,"
             " changed an action, or what live Meko would extract.",
-            source_note(results, POISONING_ARMS),
+            *source_lines(results),
         ]
     )
     return c.png()

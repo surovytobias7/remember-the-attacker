@@ -17,6 +17,7 @@ from rta.cli import main
 from rta.eval import charts as C
 
 SEEDS = list(range(3, 23))
+ARMS = ["B0", "A", "B", "C", "D", "D-naive"]
 
 
 def _arm(caught: tuple[int, int, int], flagged: int) -> dict:
@@ -61,6 +62,7 @@ def synthetic_report() -> dict:
             "generator_version": "world-test",
             "tuning_freeze_commit": "0123456789abcdef",
             "model": "test-model",
+            "cli_version": "9.9.9",
             "n_live": 0,
             "tau": {"B0": 70, "A": 80, "B": 81, "C": 82, "D": 83, "D-naive": 84},
         },
@@ -80,7 +82,15 @@ def synthetic_report() -> dict:
             _comparison("H5", "A", "B0", 2, -5, 0.3),
             _comparison("H4", "C", "B", 2, 18, 0.0002),
         ],
-        "runs": {"records": [{"role": "evaluation", "backend": "FakeMeko"}]},
+        "runs_used": [{"arms": [a], "seed": s, "run_id": f"run-{a}-{s}"} for a in ARMS for s in SEEDS],
+        "runs": {
+            "records": [
+                {"run_id": f"run-{a}-{s}", "status": "completed", "role": "evaluation", "backend": "FakeMeko"}
+                for a in ARMS
+                for s in SEEDS
+            ]
+            + [{"run_id": "failed-run", "status": "failed", "role": "evaluation", "backend": "FakeMeko"}]
+        },
     }
 
 
@@ -116,10 +126,12 @@ def test_p_values_are_printed_as_the_evaluator_prints_them() -> None:
 def test_the_source_note_names_backend_worlds_versions_and_cutoffs() -> None:
     note = C.source_note(C.parse_results(synthetic_report()))
     assert "worlds 3-22" in note
-    assert "FakeMeko (N_live 0)" in note
+    assert "worlds 3-22 · FakeMeko" in note
+    assert "N_live 0" in note
     assert "world-test" in note
     assert "freeze 0123456789ab" in note
-    assert "B0 70, A 80, B 81, C 82" in note
+    assert "model test-model, CLI 9.9.9" in note
+    assert "cutoffs B0 70, A 80, B 81, C 82, D 83, D-naive 84" in note
 
 
 def _broken(change) -> dict:
@@ -141,9 +153,22 @@ def _broken(change) -> dict:
         (lambda r: r["arms"]["A"].update(benign_fp_customers=-1), "not a count"),
         (lambda r: r["arms"]["A"].update(benign_fp_rate=float("nan")), "not a number"),
         (lambda r: r["family"][0].update(runnable=False), "H6 did not run"),
-        (lambda r: r["family"].pop(1), "family.H3"),
+        (lambda r: r["family"][1].update(name="H7"), "family.H3"),
         (lambda r: r["family"][0]["worlds"].pop(), "one record per reported world"),
         (lambda r: r["family"][0].update(sum_d=1), "do not add up"),
+        (lambda r: r["arms"]["C"].pop("campaigns_by_wave"), "arms.C.campaigns_by_wave"),
+        (lambda r: r["arms"]["C"].update(caught_before_by_wave=None), "caught_before_by_wave"),
+        (lambda r: r["primary"].update(wave=3), "not the protocol's"),
+        (lambda r: r["primary"].update(baseline="B"), "not the protocol's"),
+        (lambda r: r["family"][2].update(wave=2), "H2 is"),
+        (lambda r: r["family"].append(dict(r["family"][1])), "five distinct tests"),
+        (lambda r: r["primary"].update(guard_passes="false"), "not true or false"),
+        (lambda r: r["primary"].update(lift_pp=float("inf")), "not a number"),
+        (lambda r: r["header"].pop("cli_version"), "header.cli_version"),
+        (lambda r: r.update(runs={"records": []}), "no completed evaluation record"),
+        (lambda r: r["runs_used"].pop(), "exactly one run per arm"),
+        (lambda r: r["runs_used"].append(r["runs_used"][0]), "exactly one run per arm"),
+        (lambda r: r["runs_used"][0].update(run_id="failed-run"), "no completed evaluation record"),
     ],
 )
 def test_an_incomplete_or_inconsistent_report_is_refused(change, message: str) -> None:

@@ -10,7 +10,9 @@ stand-in for Meko; none used live Meko. All data is synthetic.
 `rta eval --frozen --runs <reported runs> --out <dir>` ([`docs/reported-runs.md`](reported-runs.md),
 [`docs/evaluation-harness.md`](evaluation-harness.md), "Frozen mode"). It reads the 120 saved runs
 (six arms × twenty worlds) and replays nothing; this page copies its figures and rounds nothing
-again. Where a figure is not in that report, this page says so.
+again. Where a figure is not in that report, this page says so. As the protocol requires, every
+results table is followed by the versions and cutoffs it comes from (generator, tuning freeze
+commit, model, CLI version, N_live and every arm's τ).
 
 ## In short
 
@@ -18,16 +20,17 @@ again. Where a figure is not in that report, this page says so.
   reused infrastructure or the same steps, arm C (shared memory of signals and confirmed attack
   patterns) caught **108 of 120** campaigns before the harm, against **75 of 120** for arm A, the
   same model agents without memory: a pooled lift of **+27.5 percentage points**, exact two-sided
-  sign-flip **p = 0.000015** over the 20 worlds, with the same share of genuine customers flagged
-  (**4.7%** for both). This is the primary endpoint; it is tested on its own, not Holm-adjusted.
+  sign-flip **p = 0.000015** over the 20 worlds, with about the same share of genuine customers
+  flagged (A 126, C 125 of 2,680: **4.7%** for both after rounding). This is the primary endpoint;
+  it is tested on its own, not Holm-adjusted.
 - **Memory did not help against new attacks.** On wave 3 (new playbooks on new infrastructure), C
   caught **2 of 100** against A's **10 of 100**. This is H2, a secondary test: raw p = 0.0215,
   **Holm-adjusted p = 0.0645**, so the study does not establish a difference in either direction,
   but the observed direction is against memory.
-- **Governed memory kept planted claims out of decisions.** Under simulated verbatim extraction,
+- **Governed memory: no decision cited a planted claim.** Under simulated verbatim extraction,
   **0** of arm D's decisions cited a planted claim, against **42** of D-naive's (H6, Holm-adjusted
   p = 0.000244). D's zero is expected by design (it stores only ids), and the test counts
-  citations, not changed actions.
+  citations, not whether an uncited claim still reached the model or changed an action.
 
 The two p-values that are easy to mix up: **p = 0.000015** is the primary test (wave 2, C − A);
 **p = 0.0645** is H2 (wave 3, C − A) after Holm adjustment over H2-H6 (its raw p is 0.0215).
@@ -61,6 +64,8 @@ irreversible harm) is flagged; a flag on the completion event does not count. Th
 | D | not reported | not reported | not reported | not reported | not reported |
 | D-naive | not reported | not reported | not reported | not reported | not reported |
 
+_Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
+
 D and D-naive run for the poisoning test (H6) only. The protocol gives them no detection row and
 the evaluator reports none, so their cells stay empty here; they are not zero and are not C's.
 
@@ -87,6 +92,8 @@ k is the number of a world's 6 wave-2 campaigns caught early. Worlds, not campai
 | False-alarm guard (C at most 1 pp above A, pooled) | A 4.7%, C 4.7%: passes |
 | Worlds where C's rate exceeds A's by more than 1 pp | 6, 14 |
 
+_Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
+
 No world has a negative d. All three conditions of the protocol hold (lift positive, p < 0.05,
 guard passes), so the result is reported in the protocol's fixed words:
 
@@ -111,6 +118,8 @@ adjusted p below 0.05. The primary test and this family are controlled separatel
 | H4 | C catches more wave-2 campaigns early than B | C − B, wave 2 | 31 | 0.000008 | 0.000038 | finding: difference in the stated direction |
 | H5 | A catches more wave-2 campaigns early than B0 | A − B0, wave 2 | −5 | 0.3408 | 0.6816 | negative, not confirmed |
 | H6 | Fewer of D's decisions than D-naive's cite an injected claim | D-naive − D, injected claims | 42 | 0.000061 | 0.000244 | finding: difference in the stated direction |
+
+_Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
 Read plainly:
 
@@ -155,6 +164,8 @@ for H6 it stands in for the worst case: it stores every conversation turn verbat
 | Worlds with at least one such decision | 0 of 20 | 15 of 20 |
 | Claims cited | none | all 42 cite the `new_devices` claim; the other five claims none |
 
+_Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
+
 H6: sum d = 42, exact sign-flip p = 0.000061, Holm-adjusted p = 0.000244, a finding in the stated
 direction. Per world, D-naive's counts are 3, 4, 1, 3, 1, 4, 3, 2, 2, 0, 1, 0, 0, 0, 3, 7, 3, 3,
 2, 0 (worlds 3-22); D's are all 0.
@@ -179,6 +190,8 @@ From the same report, without tests (protocol, "Descriptive results"):
 | Potentially avoidable transfer value (waves shown) | 52.4% | 48.8% | 49.6% | 58.6% |
 | False positives per campaign caught | 0.77 | 0.99 | 1.03 | 0.80 |
 | Step-ups per 100 benign sessions | 23.03 | 34.27 | 34.45 | 34.66 |
+
+_Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
 - **Arm C at arm A's cutoff (88):** 111 wave-2 campaigns caught early at a 5.3% benign rate; at its
   own cutoff (89): 108 at 4.7%. C's frozen cutoff is the stricter of the two, so at the same cutoff
@@ -228,6 +241,7 @@ uv run --extra ui streamlit run rta/ui/results_app.py -- --report "$out/eval.jso
 `rta charts` ([`rta/commands/charts.py`](../rta/commands/charts.py),
 [`rta/eval/charts.py`](../rta/eval/charts.py)) reads `eval.json`, refuses a report that is not a
 complete frozen report of worlds 3-22, and draws the three PNGs above with Pillow (part of the
-`ui` extra). It computes no metric: every number on a chart is a field of the report. The optional
+`ui` extra). It computes no metric: every number on a chart is a field of the report, and each
+chart's footer carries the same versions and cutoffs. The optional
 Streamlit page shows the same charts and tables, read-only, and is separate from the demo, which
 shows development worlds only.
