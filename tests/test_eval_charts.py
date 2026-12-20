@@ -207,6 +207,19 @@ def _broken(change) -> dict:
         (lambda r: r.update(runs_used=None), "runs_used is not a list"),
         (lambda r: r.update(family=None), "family is not a list"),
         (lambda r: r["family"][0].update(worlds=None), "H6.worlds is not a list"),
+        # Round 3: denominators that differ between arms, and nulls or wrong types anywhere.
+        (lambda r: r["arms"]["C"]["campaigns_by_wave"].update({"2": 200}), "same number of wave-2"),
+        (lambda r: r.update(waves_shown=None), "waves_shown is not a list"),
+        (lambda r: r.update(arms_requested=None), "arms_requested is not a list"),
+        (lambda r: r.update(seeds=None), "seeds is not a list"),
+        (lambda r: r["arms_requested"].append(["B0"]), "an arm is not a text"),
+        (lambda r: r["family"][0]["worlds"][0].update(seed="3"), "H6 seed is not a count"),
+        (lambda r: r["primary"]["worlds"][0].update(seed=None), "primary seed is not a count"),
+        (lambda r: r["family"][1].update(name=["H3"]), "five distinct tests"),
+        (lambda r: r["runs_used"][0].update(seed="3"), "seed is not a count"),
+        (lambda r: r["runs_used"][0].update(run_id=["x"]), "a run id is not a text"),
+        (lambda r: r["runs"]["records"][0].update(run_id={"x": 1}), "a run id is not a text"),
+        (lambda r: r["runs_used"][0].update(arms="B0"), "arms is not a list"),
     ],
 )
 def test_an_incomplete_or_inconsistent_report_is_refused(change, message: str) -> None:

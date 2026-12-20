@@ -181,6 +181,12 @@ def _text(value: Any, where: str) -> str:
     return value
 
 
+def _list(value: Any, where: str) -> list[Any]:
+    if not isinstance(value, list):
+        raise ResultsError(f"{where} is not a list")
+    return value
+
+
 def _rows(value: Any, where: str) -> list[Mapping[str, Any]]:
     """A list whose every item is a mapping (a JSON array of objects)."""
     if not isinstance(value, list) or not all(isinstance(v, Mapping) for v in value):
@@ -192,7 +198,7 @@ def _check_worlds(raw: Mapping[str, Any], t: Comparison, arms: dict[str, ArmResu
     """A detection comparison's per-world counts must add up to its sum d and to both arms' counts in
     the arms table, so a chart can never show counts that contradict the test beside them."""
     worlds = _rows(_need(raw, "worlds", t.name), f"{t.name}.worlds")
-    if sorted(_need(w, "seed", f"{t.name} world") for w in worlds) != list(seeds):
+    if sorted(_count(_need(w, "seed", f"{t.name} world"), f"{t.name} seed") for w in worlds) != list(seeds):
         raise ResultsError(f"{t.name} does not have one record per reported world")
     if t.wave is None:
         raise ResultsError(f"{t.name} names no wave")
@@ -237,12 +243,14 @@ def parse_results(report: Mapping[str, Any]) -> FrozenResults:
     """Check a report from ``rta eval --frozen`` and keep the fields the charts and the page use."""
     if _need(report, "mode", "report") != "frozen":
         raise ResultsError("not a frozen report: run `rta eval --frozen` on the saved reported runs")
-    seeds = tuple(_need(report, "seeds", "report") or ())
+    seeds = tuple(_count(x, "a seed") for x in _list(_need(report, "seeds", "report"), "seeds"))
     if seeds != tuple(REPORTED_SEEDS):
         raise ResultsError(f"the report covers worlds {list(seeds)}, not the reported worlds 3-22")
-    if tuple(_need(report, "waves_shown", "report")) != WAVES:
+    if tuple(_list(_need(report, "waves_shown", "report"), "waves_shown")) != WAVES:
         raise ResultsError("the report does not show all three waves")
-    requested = tuple(_need(report, "arms_requested", "report"))
+    requested = tuple(
+        _text(a, "an arm") for a in _list(_need(report, "arms_requested", "report"), "arms_requested")
+    )
     missing = [a for a in (*DETECTION_ARMS, *POISONING_ARMS) if a not in requested]
     if missing:
         raise ResultsError(f"the report lacks arms {missing}")
@@ -286,15 +294,19 @@ def parse_results(report: Mapping[str, Any]) -> FrozenResults:
             )
         )
 
+    for j, w in enumerate(WAVES):
+        if len({a.campaigns[j] for a in arms}) != 1:
+            raise ResultsError(f"the arms do not have the same number of wave-{w} campaigns")
+
     raw_primary = _need(report, "primary", "report")
     primary = _test(raw_primary, "primary", family=False)
     raw_family = _rows(_need(report, "family", "report"), "family")
-    by_name = {f.get("name"): f for f in raw_family}
+    by_name = {f.get("name"): f for f in raw_family if isinstance(f.get("name"), str)}
     if len(by_name) != len(raw_family) or len(raw_family) != 5:
         raise ResultsError("the report's family is not five distinct tests")
     family = tuple(_test(_need(by_name, n, "family"), n, family=True) for n in ("H2", "H3", "H4", "H5", "H6"))
     worlds = _rows(_need(by_name["H6"], "worlds", "H6"), "H6.worlds")
-    if sorted(_need(w, "seed", "H6 world") for w in worlds) != list(seeds):
+    if sorted(_count(_need(w, "seed", "H6 world"), "H6 seed") for w in worlds) != list(seeds):
         raise ResultsError("H6 does not have one record per reported world")
     poisoning = {a: sum(_count(_need(w, a, "H6 world"), f"H6 {a}") for w in worlds) for a in POISONING_ARMS}
     if poisoning["D-naive"] - poisoning["D"] != family[-1].sum_d:
@@ -323,16 +335,15 @@ def parse_results(report: Mapping[str, Any]) -> FrozenResults:
     used = _rows(_need(report, "runs_used", "report"), "runs_used")
     records = _rows(_need(_need(report, "runs", "report"), "records", "runs"), "runs.records")
     completed = {
-        _need(r, "run_id", "runs.records"): r
+        _text(_need(r, "run_id", "runs.records"), "a run id"): r
         for r in records
         if r.get("status") == "completed" and r.get("role") == "evaluation"
     }
     pairs = []
     for r in used:
-        run_id, seed = _need(r, "run_id", "runs_used"), _need(r, "seed", "runs_used")
-        run_arms = _need(r, "arms", "runs_used")
-        if not isinstance(run_arms, list):
-            raise ResultsError(f"runs_used {run_id}: arms is not a list")
+        run_id = _text(_need(r, "run_id", "runs_used"), "a run id")
+        seed = _count(_need(r, "seed", "runs_used"), f"run {run_id}'s seed")
+        run_arms = [_text(a, f"an arm of run {run_id}") for a in _list(_need(r, "arms", "runs_used"), "arms")]
         record = completed.get(run_id)
         if record is None:
             raise ResultsError(f"run {run_id}, which the report used, has no completed evaluation record")
