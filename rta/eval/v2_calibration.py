@@ -319,7 +319,7 @@ def fit(out: Path) -> dict[str, Any]:
                 for wave, n in result["campaigns_by_wave"].items():
                     campaigns[wave] = campaigns.get(wave, 0) + n
         rank = {"allow": 0, "step_up": 1, "hold": 2, "block": 3}
-        for name in ("hybrid", "profiled"):
+        for name in ("C", "hybrid", "profiled"):
             totals[name]["downgrades_versus_A"] += sum(
                 rank[v["action"]] < rank[b] for v, b in zip(variants[name], base, strict=True)
             )

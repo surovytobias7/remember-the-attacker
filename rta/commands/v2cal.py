@@ -112,7 +112,10 @@ def _runs(args: argparse.Namespace, scenarios: list[str], arms: list[str]) -> in
                     result = await v2.run(scenario, arm, client, args.out, settings)
                 except ModelRunFailed as exc:
                     print(f"{run_id}: model run failed (infrastructure failure): {exc}")
-                    print("Answered calls are cached; run the same command again to resume.")
+                    if args.model_cache == "off":
+                        print("No answer was kept (--model-cache off): running again repeats every call.")
+                    else:
+                        print("Answered calls are cached; run the same command again to resume.")
                     return 3
                 except (OSError, ValueError) as exc:
                     print(f"{run_id}: refused: {exc}")

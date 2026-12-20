@@ -136,11 +136,27 @@ def test_fit_reads_all_sixteen_runs_and_checks_the_budget(runs):
     for arm, fit in report["fits"].items():
         assert fit["benign_fp_customers"] <= 0.05 * fit["benign_cohort"], arm
     assert report["results"]["A"]["within_pooled_5_percent"]
+    assert report["results"]["A"]["downgrades_versus_A"] == 0
     assert report["results"]["hybrid"]["downgrades_versus_A"] == 0
     assert report["results"]["profiled"]["downgrades_versus_A"] == 0
     assert report["passed"] == report["results"]["profiled"]["within_pooled_5_percent"]
     assert set(report["campaigns_by_wave"]) == {"1", "2", "3"}
     assert report["infeasible"] == [arm for arm in ("A", "C") if report["cutoffs"][arm] == 101]
+
+
+def test_c_downgrades_are_counted_against_a(runs):
+    from rta.world.v2.generator import generate
+
+    report = v2.fit(runs)
+    rank = {"allow": 0, "step_up": 1, "hold": 2, "block": 3}
+    expected = 0
+    for scenario in v2.CALIBRATION:
+        world = generate(scenario)
+        a, c = (v2.load(runs, scenario, arm, world) for arm in ("A", "C"))
+        base = v2.actions_at(a.decisions, a.traces, report["cutoffs"]["A"])
+        memory = v2.actions_at(c.decisions, c.traces, report["cutoffs"]["C"])
+        expected += sum(rank[m] < rank[b] for m, b in zip(memory, base, strict=True))
+    assert report["results"]["C"]["downgrades_versus_A"] == expected
 
 
 def test_fit_refuses_a_missing_or_changed_run(runs, tmp_path):
