@@ -317,20 +317,22 @@ def classify_holds(key: Any, world: Any, floor: Sequence[Mapping[str, Any]], hol
     """Count the holds by what they hit. Labels are read for scoring only. On a development world
     the victims of unscored waves are left out entirely, so no withheld label is used."""
     waves = waves_for(key)
-    labels = {lab["event_id"]: lab for lab in world.labels}
     hidden = {c["victim_account_id"] for c in world.campaigns if c["wave"] not in waves}
     victims = {c["victim_account_id"] for c in world.campaigns} - hidden
+    events = [e for e in world.events if e["account_id"] not in hidden]  # dropped before any label
+    shown = {e["event_id"] for e in events}
+    labels = {lab["event_id"]: lab for lab in world.labels if lab["event_id"] in shown}
     new_customers = {r["account_id"] for r in world.manifest.get("new_customers", [])}
     flagged = {d["account_id"] for d in floor if d["action"] in ("hold", "block")}
     types: dict[str, set[str]] = {}
-    for e in world.events:
+    for e in events:
         kind = labels[e["event_id"]]["benign_lookalike_type"]
         if kind:
             types.setdefault(e["account_id"], set()).add(kind)
     counts: Counter = Counter()
     newly: set[str] = set()
-    for e in world.events:
-        if e["event_id"] not in holds or e["account_id"] in hidden:
+    for e in events:
+        if e["event_id"] not in holds:
             continue
         account, label = e["account_id"], labels[e["event_id"]]
         if label["is_attack"]:

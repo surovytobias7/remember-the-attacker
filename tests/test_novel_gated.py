@@ -183,6 +183,25 @@ def test_gated_policy_never_downgrades_a_on_real_and_shuffled_floors(runs):
                     assert c["action"] == a["action"] or (c["action"] == "hold" and SEVERITY[a["action"]] < 2)
 
 
+@pytest.mark.parametrize("widen", [None, novel_gated.WIDEN_AT])
+def test_gated_v1_holds_fewer_events_each_on_a_new_kind_other_than_transfer_new(runs, widen):
+    params = novel_gated.GATED_V1
+    for _, world, decisions in runs:
+        floor = novel_gated.stand_in(decisions, widen)
+        frozen = extra_holds(world.accounts, world.events, floor, params=FROZEN)["reassess"]
+        scorer, reassessor = GatedScorer(world.accounts, params=params), GatedReassessor(params=params)
+        held = []
+        for e, d in zip(world.events, floor, strict=True):
+            a = scorer.observe(e)
+            case = reassessor.cases.get(e["account_id"])
+            seen = set(case.seen) if case and case.case_id == d.get("case_id") else set(a.kinds - a.current)
+            if reassessor.observe(e, d, a):
+                held.append(e["event_id"])
+                assert (a.current - seen) - {"transfer_new"}
+        assert len(held) <= len(frozen)
+        assert set(held) == gated_holds(world.accounts, world.events, floor, params=params)
+
+
 def test_stand_in_raises_only_in_case_allows_at_the_threshold():
     decisions = [
         {"event_id": f"e{i}", "action": action, "case_id": case, "score": score}

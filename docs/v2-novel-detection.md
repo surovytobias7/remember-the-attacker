@@ -269,7 +269,10 @@ The gated reassessment (`rta/detect/reassess_gates.py`) is the frozen one plus t
   case's first step-up.
 
 A trigger that a gate rejects does not end the reassessment. A later event in the window may still
-escalate the case.
+escalate the case. As in the frozen reassessment, every kind an event raises counts as shown for
+the rest of the case, rejected or not. A kind a gate rejected once is therefore never new again in
+that case. For the cross-channel gate, this means a kind first raised on the step-up's channel
+cannot escalate later on another channel.
 
 ### Grid and selection rule (fixed before the grid ran)
 
@@ -392,8 +395,11 @@ Tests (`tests/test_novel_gated.py`) cover these points:
 - Zero downgrades against A, on B0, `S40` and randomly shuffled floors of a calibration and a
   development world.
 - With every gate off, the gated reassessment holds exactly the events the frozen one holds.
-- Each gate: the session gate on and off; a rejected trigger keeps the case open; the
-  cross-channel gate; no gate reopens a closed case or extends the window.
+- Each gate, on synthetic events: the session gate on and off; a rejected trigger keeps the case
+  open; the cross-channel gate; no gate reopens a closed case or extends the window.
+- `GATED_V1` on a calibration and a development world, under both stand-ins: it holds no more
+  events than the frozen reassessment, and each of its holds raised a new kind other than
+  `transfer_new`. The added benign counts themselves come from `rta novelgated --calibrate`.
 - The world guard refuses v2 test worlds, other calibration ids and every v1 seed outside
   100–119.
 - The selection rule's steps and tie-breaks, and that `GATED_V1` is the documented choice.

@@ -12,9 +12,10 @@ the frozen scorer ``rta.detect.anomaly``) plus three optional precision gates:
   case's first step-up.
 
 A trigger a gate rejects does not end the reassessment; a later event in the window may still
-escalate. With every gate off, the gated reassessment holds exactly the events the frozen one holds
-(a test checks this). Neither module of the frozen policy is changed, and the frozen pipeline
-imports neither.
+escalate. As in the frozen reassessment, every kind an event raises counts as shown for the rest
+of the case, rejected or not, so a rejected kind is never new again in that case. With every gate
+off, the gated reassessment holds exactly the events the frozen one holds (a test checks this).
+Neither module of the frozen policy is changed, and the frozen pipeline imports neither.
 """
 
 from __future__ import annotations
