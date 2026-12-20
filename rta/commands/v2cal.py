@@ -91,6 +91,9 @@ def _runs(args: argparse.Namespace, scenarios: list[str], arms: list[str]) -> in
     from rta.detect.claude_cli import ModelRunFailed
     from rta.eval import v2_calibration as v2
 
+    if args.model_cache == "shared":
+        print("rta v2cal refused: calibration runs share no answers; use --model-cache run (default) or off")
+        return 2
     settings = settings_or_report()
     if settings is None:
         return 2

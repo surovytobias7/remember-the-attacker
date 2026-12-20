@@ -32,6 +32,8 @@ is over budget.
 - **No fallback.** The model client is strict, as for the v1 tuning runs: a call whose retries ran
   out fails the run, and a run whose record shows a fallback is not written. A failed run resumes
   from its cached answers when the same command runs again (`--model-cache run`, the default).
+- **No shared answers.** Each run is its own sample, so `--model-cache shared` (development only,
+  [model mode](model-mode.md)) is refused, and the fit refuses a run recorded with it.
 - **Calls.** `rta v2cal plan` counts 4,997 distinct model inputs for the 16 runs (about 307 for A
   and 320 for C per world), one call each before retries. At 4 calls at a time, a world (A and C)
   takes roughly 20-30 minutes.
@@ -42,10 +44,12 @@ is over budget.
 ## Fit
 
 `rta v2cal fit` reads the saved runs only and makes no call. It refuses unless all 16 runs exist
-and each matches its identity, its file digests and the world built again, with no fallback.
+and each matches its identity, its file digests and the world built again, with no fallback, a
+strict client, no shared cache and the pin of `rta/detect/model_pin.json`.
 
 1. Each arm's cutoff is the smallest from 1 to 100 at which at most 5% of the pooled benign cohort
-   of the eight worlds is flagged (`rta.eval.harness.fit_cutoff`).
+   of the eight worlds is flagged (`rta.eval.harness.fit_cutoff`). If none is, the cutoff is 101,
+   which never flags, and the fit lists that arm under `infeasible`.
 2. Each run's actions are re-derived at its arm's cutoff, as the pipeline would have written them:
    a case update's block guard comes from its trace line, and a standing decision keeps its case's
    last guard (`actions_at`). At the run's own cutoff this gives back the recorded actions.

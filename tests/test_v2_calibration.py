@@ -43,7 +43,25 @@ def runs(tmp_path_factory):
                 await v2.run(scenario, arm, client, out)
 
     asyncio.run(all_runs())
+    # A bare runner leaves no client record; give each run the record a strict client writes.
+    for summary_path in out.glob("*/summary.json"):
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        summary["model"].update(strict=True, cache="run", pin=_pin())
+        summary_path.write_text(json.dumps(summary), encoding="utf-8")
     return out
+
+
+def _pin():
+    from rta.detect import model_pin
+
+    return {key: model_pin.load()[key] for key in v2.PIN_KEYS}
+
+
+def _edit_model(directory, **changes):
+    path = directory / "v2-cal-05-arm-A-model" / "summary.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    summary["model"].update(changes)
+    path.write_text(json.dumps(summary), encoding="utf-8")
 
 
 def test_only_calibration_worlds_and_arms_a_and_c():
@@ -61,6 +79,35 @@ def test_a_client_that_is_not_strict_is_refused_before_any_replay(tmp_path):
     with pytest.raises(ValueError, match="strict"):
         asyncio.run(v2.run("v2/cal/01", "A", Loose(), tmp_path))
     assert not any(tmp_path.iterdir())
+
+
+def test_a_shared_answer_cache_is_refused_before_any_replay(tmp_path):
+    class Shared(Scripted):
+        cache_mode = "shared"
+
+    with pytest.raises(ValueError, match="shared"):
+        asyncio.run(v2.run("v2/cal/01", "A", Shared(), tmp_path))
+    assert not any(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"pin": {**_pin(), "model": "claude-haiku-5-5"}}, "model pin model"),
+        ({"pin": {**_pin(), "system_prompt_sha256": "0" * 64}}, "system_prompt_sha256"),
+        ({"cache": "shared"}, "answer cache was 'shared'"),
+        ({"strict": False}, "not strict"),
+        ({"fallbacks": 2}, "fallback"),
+    ],
+)
+def test_fit_refuses_another_pin_a_shared_cache_or_a_loose_client(runs, tmp_path, changes, message):
+    import shutil
+
+    copy = tmp_path / "runs"
+    shutil.copytree(runs, copy)
+    _edit_model(copy, **changes)
+    with pytest.raises(ValueError, match=message):
+        v2.fit(copy)
 
 
 def test_runs_are_written_with_their_identity_and_no_score(runs):
@@ -93,6 +140,7 @@ def test_fit_reads_all_sixteen_runs_and_checks_the_budget(runs):
     assert report["results"]["profiled"]["downgrades_versus_A"] == 0
     assert report["passed"] == report["results"]["profiled"]["within_pooled_5_percent"]
     assert set(report["campaigns_by_wave"]) == {"1", "2", "3"}
+    assert report["infeasible"] == [arm for arm in ("A", "C") if report["cutoffs"][arm] == 101]
 
 
 def test_fit_refuses_a_missing_or_changed_run(runs, tmp_path):

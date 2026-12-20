@@ -9,10 +9,13 @@ combined action. See docs/v2-calibration.md.
   through a strict client: a call whose retries ran out fails the run, and a run whose record shows
   a fallback is refused. Each run writes ``decisions.jsonl``, ``trace.jsonl`` and ``summary.json``
   under ``<out>/<run id>``; the summary holds the run's identity and model record, no score. A
-  stopped run resumes from the answer cache when started again (``--model-cache run``).
+  stopped run resumes from the answer cache when started again (``--model-cache run``). Runs never
+  share answers (``--model-cache shared`` is refused): each run is its own sample.
 - **Fit.** Reads the saved runs only (no call): every one of the 16 must exist and match its
-  identity. Each arm's cutoff is the smallest from 1 to 100 that flags at most 5% of the pooled
-  benign cohort of the eight worlds (``rta.eval.harness.fit_cutoff``). The combined actions are
+  identity, and its model record must show a strict client, no shared cache and the pin of
+  ``rta/detect/model_pin.json``. Each arm's cutoff is the smallest from 1 to 100 that flags at most
+  5% of the pooled benign cohort of the eight worlds (``rta.eval.harness.fit_cutoff``); 101, which
+  never flags, when none does, and the fit then reports that arm as ``infeasible``. The combined actions are
   then derived from the same decisions at those cutoffs: ``hybrid`` (``rta.detect.hybrid``) and
   the plan's primary candidate ``profiled`` (``rta.eval.hybrid``). If ``profiled`` flags more than
   5% of the pooled cohort, the plan stops before any test world: ``passed`` is false.
@@ -35,6 +38,8 @@ CALIBRATION = tuple(f"v2/cal/{n:02d}" for n in range(1, 9))
 ARMS = {"A": "off", "C": "patterns"}
 RUN_CUTOFF = 72  # the actions written with the runs; the fit re-derives them at each arm's own cutoff
 SCHEMA = "rta-v2-calibration-run-v1"
+NEVER_FLAGS = 101  # fit_cutoff's answer when no cutoff from 1 to 100 meets the budget
+PIN_KEYS = ("model", "cli_version", "effort", "config_sha256", "system_prompt_sha256", "schema_sha256")
 WAVES = frozenset({1, 2, 3})  # calibration worlds are scored on every wave (docs/v2-novel-detection.md)
 
 
@@ -102,6 +107,8 @@ async def run(scenario: str, arm: str, client: Any, out: Path, settings: Any = N
     run_id_for(scenario, arm)
     if not getattr(client, "strict", False):
         raise ValueError("v2 calibration runs allow no rules-only fallback: the model client must be strict")
+    if getattr(client, "cache_mode", None) == "shared":
+        raise ValueError("v2 calibration runs share no answers: use --model-cache run or off, not shared")
     start = time.perf_counter()
     await client.prefetch(lambda: replay(scenario, arm, client, settings))
     world, result, run_id = await replay(scenario, arm, client, settings)
@@ -181,8 +188,34 @@ def _jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
-def load(out: Path, scenario: str, arm: str, world: Any) -> Loaded:
-    """A saved run, checked against its identity and the world built again; raises ValueError."""
+def model_problems(model: Any, pin: Mapping[str, Any]) -> list[str]:
+    """What makes a saved run's model record unusable for the fit: a fallback, no model call, a
+    client that was not strict, a shared answer cache, or another pin than ``pin``."""
+    if not isinstance(model, dict):
+        return ["no model record"]
+    problems = []
+    if model.get("fallbacks") != 0 or not model.get("views_asked"):
+        problems.append("its model record shows a fallback or no model call")
+    if model.get("strict") is not True:
+        problems.append("its model client was not strict")
+    if model.get("cache") not in ("run", "off"):
+        problems.append(f"its answer cache was {model.get('cache')!r}, not run or off")
+    recorded = model.get("pin") if isinstance(model.get("pin"), dict) else {}
+    problems += [
+        f"model pin {key} is {recorded.get(key)!r}, pinned {pin[key]!r}"
+        for key in PIN_KEYS
+        if recorded.get(key) != pin[key]
+    ]
+    return problems
+
+
+def load(out: Path, scenario: str, arm: str, world: Any, pin: Mapping[str, Any] | None = None) -> Loaded:
+    """A saved run, checked against its identity, the model pin (``rta/detect/model_pin.json`` by
+    default) and the world built again; raises ValueError."""
+    if pin is None:
+        from rta.detect.model_pin import load as load_pin
+
+        pin = load_pin()
     run_id = run_id_for(scenario, arm)
     directory = out / run_id
     if not (directory / "summary.json").is_file():
@@ -199,9 +232,9 @@ def load(out: Path, scenario: str, arm: str, world: Any) -> Loaded:
     wrong = sorted(k for k, v in expected.items() if summary.get(k) != v)
     if wrong:
         raise ValueError(f"{run_id}: does not match its identity ({', '.join(wrong)})")
-    model = summary.get("model") or {}
-    if model.get("fallbacks", 0) != 0 or not model.get("views_asked"):
-        raise ValueError(f"{run_id}: its model record shows a fallback or no model call")
+    problems = model_problems(summary.get("model"), pin)
+    if problems:
+        raise ValueError(f"{run_id}: {'; '.join(problems)}")
     decisions = _jsonl(directory / "decisions.jsonl")
     if [d["event_id"] for d in decisions] != [e["event_id"] for e in world.events]:
         raise ValueError(f"{run_id}: its decisions are not one per world event, in order")
@@ -229,19 +262,21 @@ def fit(out: Path) -> dict[str, Any]:
     """The cutoffs of A and C on the eight calibration worlds and the combined actions' budget
     check. Reads the saved runs only; refuses before fitting if any run is missing or wrong."""
     from rta.detect.hybrid import hybrid_action
+    from rta.detect.model_pin import load as load_pin
     from rta.detect.profiles import Profiles
     from rta.detect.score import score_run
     from rta.eval.harness import WorldRun, fit_cutoff
     from rta.eval.hybrid import matched_updates
     from rta.world.v2.generator import generate
 
+    pin = load_pin()
     loaded: dict[str, list[Loaded]] = {arm: [] for arm in ARMS}
     problems = []
     for scenario in CALIBRATION:
         world = generate(scenario)
         for arm in ARMS:
             try:
-                loaded[arm].append(load(out, scenario, arm, world))
+                loaded[arm].append(load(out, scenario, arm, world, pin))
             except (OSError, ValueError, KeyError) as exc:
                 problems.append(str(exc))
     if problems:
@@ -296,6 +331,8 @@ def fit(out: Path) -> dict[str, Any]:
         "study": "v2 calibration (step 1 of docs/v2-protocol.md)",
         "worlds": list(CALIBRATION),
         "cutoffs": {arm: f["cutoff"] for arm, f in cutoffs.items()},
+        # 101 never flags: no cutoff from 1 to 100 kept this arm within the budget.
+        "infeasible": sorted(arm for arm, f in cutoffs.items() if f["cutoff"] == NEVER_FLAGS),
         "fits": cutoffs,
         "benign_cohort": cohort,
         "budget_customers": limit,
