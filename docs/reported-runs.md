@@ -5,7 +5,8 @@ After the tuning freeze, the primary test and H2-H6 run on FakeMeko over the rep
 (`rta/detect/reported.py`) makes those runs: every arm once on every reported world, at the arm's
 frozen τ. `rta eval --frozen --runs <dir>` then scores them without replaying anything
 ([`docs/evaluation-harness.md`](evaluation-harness.md), "Frozen mode"). It covers items W5, F8, R5,
-R6, G6 and B12 of [`docs/tuning-freeze.md`](tuning-freeze.md).
+R6, G6 and B12 of [`docs/tuning-freeze.md`](tuning-freeze.md). All 120 reported runs were made after
+the freeze of 17 Dec 2026 and are scored in [`docs/results.md`](results.md).
 
 ```bash
 uv run rta reported --runs data/generated/reported            # every arm, every reported world

@@ -5,7 +5,8 @@ and [`docs/tuning-freeze.md`](tuning-freeze.md) lists them (section 1). Under it
 which the owner accepted, the freeze commit is the merge commit on `main` of a record-only PR,
 tagged `tuning-freeze`. That PR adds one file, `rta/tuning-freeze.json`, and nothing else. The code that reads it is already on `main`: the loader and the gate
 ([`rta/freeze.py`](../rta/freeze.py)), which unlock the reported seeds 3-22 and wave 3. So no code
-changes after the tuning runs. The file does not exist before the freeze.
+changes after the tuning runs. The file does not exist before the freeze. PR #81 merged it on
+17 Dec 2026 (merge commit `bebcd298`, tag `tuning-freeze`), and the [results](results.md) use it.
 
 The record cannot hold the freeze commit's own SHA, because a commit cannot name itself. The
 `tuning-freeze` tag names it, so a result header (item R1) can print the tag's commit.

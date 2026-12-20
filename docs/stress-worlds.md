@@ -16,7 +16,7 @@ A **stress variant** changes these two things, and `rta stress` runs the arms pi
 setting, added on 13 Dec 2026 and used only by the ring-link sweep, also breaks the ring's link to
 wave 1 (`ring_link_prob`, see "Breaking the ring's link"); every variant of the sweep below keeps
 it at 1, so those variants change the two things above and nothing else. It is a **descriptive sensitivity analysis on development worlds**,
-decided before any reported world exists. It does not change the main world, the confirmatory
+decided before any reported world existed. It does not change the main world, the confirmatory
 design or any of the protocol's numbers (see the entry of 12 Dec 2026 under the protocol's
 [Changes](evaluation-protocol.md#changes)). Its numbers are not results. Nothing is set on them: no
 prompt, rule, prefilter, weight or cutoff changes because of them, and no setting of the main
@@ -84,8 +84,8 @@ Details:
   by chance keeps the main world's data files, and only its manifest differs (at probability 0.5,
   seeds 100, 107 and 108).
 - **Seeds.** Only the tuning seeds 0-1 and the development seeds 100-119 can be generated. The
-  reported seeds 3-22 and the burned seed 2 are refused, as by the main generator, and so is every
-  other seed.
+  reported seeds 3-22 and the burned seed 2 are refused (the main generator refuses seed 2 always
+  and refused seeds 3-22 until the freeze), and so is every other seed.
 
 ### What the variants leave out
 

@@ -3,7 +3,8 @@
 `rta run` takes one tuning world from events to explained decisions. It is the first thin path
 through the whole detector, so later pieces (the evaluation harness, the UI, model prompts, the
 poisoning arm) have something to plug into. It is rough on purpose; its numbers are below, as
-measured.
+measured on tuning and development worlds. The same detector, frozen on 17 Dec 2026, made the
+reported runs of the study; their results are in [`docs/results.md`](results.md).
 
 ```
 uv run rta run --seed 0 --memory off        # arm A's shape: no memory, no Meko call
@@ -511,7 +512,7 @@ flag and by how the campaign links to wave 1:
   at 4, the prior set from the signal scale (half an indicator match); it was not swept again.
   The minimum match was set on these worlds ("Behaviour-level recall", above).
 - **The weights and the scale were set on these two worlds**, which the protocol allows before
-  the tuning freeze; the reported worlds do not exist yet. Twelve wave-2 campaigns are a small
+  the tuning freeze; the reported worlds did not exist yet. Twelve wave-2 campaigns are a small
   sample. These are not results.
 
 ## Pilot on the development worlds (rules agents, FakeMeko)
@@ -587,7 +588,7 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
   indicator match: as an entry of the case's verified patterns, with its match type (`behaviour`)
   and evidence ids. Corroborations do not; showing them to the model agents is a later step.
 
-## What this slice does not do yet
+## Status and limits of this slice
 
 - **A cutoff for the model agents.** The model's risk is its own 0-100 judgement; the cutoff of
   72 fits the rules agents only. `rta run --fit --agents model` fits it per memory mode, and with
@@ -609,7 +610,8 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
   came from `claude-opus-5-5` and 8 fell back to the rules (1.5%). The model's risks sit on
   another scale: at the rules' cutoff 72 it flags 22 of 134 benign customers (16.4%), and the
   smallest cutoff within 5% on this world alone is 92, where it catches 5 of 6 wave-2 campaigns
-  early with 6 false positives. Model mode needs its own pooled fit on both tuning worlds. That
+  early with 6 false positives. Model mode needed its own pooled fit on both tuning worlds (made on
+  15 Dec 2026, see the first item). That
   run predates the pinned configuration: it ran without an isolated `CLAUDE_CONFIG_DIR`, a pin
   check, retries or usage-limit pauses, at the calling session's effort, and asked all 522 case
   views (280 to 303 distinct inputs depending on the memory mode). Since then, model mode runs as
@@ -620,8 +622,8 @@ The first arms pilot (before behaviour-level recall), for the record: off 80 and
   them ([`docs/evaluation-protocol.md`](evaluation-protocol.md), "Memory and the model"): recall
   is done by code and passed in as verified patterns.
 - **The evaluation harness.** The pooled τ fit (`--fit`) has been run for every arm: B0
-  with rules agents, the others with rules and with model agents; the pilot runs rules agents on FakeMeko only. Nothing is frozen and no
-  reported world has run. Arms D and D-naive and a pilot of H6 are in
+  with rules agents, the others with rules and with model agents; the pilot runs rules agents on FakeMeko only. The tuning freeze was made on
+  17 Dec 2026, and the 120 reported FakeMeko runs are scored in [the results](results.md). Arms D and D-naive and a pilot of H6 are in
   [`docs/poisoning.md`](poisoning.md).
 - **Corroboration for the model agents.** A corroboration reaches the score through code only and
   is withheld from the model agents (a later step). Verified behaviour matches are visible

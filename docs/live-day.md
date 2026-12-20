@@ -3,7 +3,10 @@
 This page was written as the owner's runbook for the first live Meko session, run from the owner's
 own computer. Since 14 Dec 2026 the owner's server holds the Meko key instead, and steps 1 to 5 ran
 there on 15-16 Dec ([results](tuning-results.md)). So **the quota ledger and the live-run log are on
-the server**, and the remaining steps (6 and 7) run there too, on the owner's go. Where a step says
+the server**. Step 6's freeze was made on 17 Dec 2026 (PR #81, tag `tuning-freeze`,
+[`rta/tuning-freeze.json`](../rta/tuning-freeze.json)); its reservation (item 5) and step 7, the
+live replication of arm C on worlds 3-5 planned for January 2027, run on the server too, on the
+owner's go. Where a step says
 "the owner's computer", read the server. The steps follow the [evaluation protocol](evaluation-protocol.md) and items L5-L8, B1-B2 and B11 of
 [`docs/tuning-freeze.md`](tuning-freeze.md). The code is described in
 [`docs/live-runs.md`](live-runs.md) (live runs), [`docs/live-tuning.md`](live-tuning.md) (the
@@ -161,6 +164,11 @@ command wrote (a failed run and its repeat both).
 
 ## 6. The freeze: `rta searchable`, `rta budget plan`, the record-only PR
 
+**Done on 17 Dec 2026** for items 1-4: the record-only freeze PR is PR #81, tagged
+`tuning-freeze`. Whether the reservation of item 5 was made is not recorded in the repository;
+check it in January with `rta usage`, which shows the month's reservations, before the first live
+world. The items are kept as they were planned.
+
 After the last live tuning run (its repeat or a rerun included), when no live tuning run will be
 measured any more:
 
@@ -185,9 +193,11 @@ measured any more:
 
 **Send:** `searchable.json`, and the output of `rta live reserve` and `rta usage` after it.
 
-## 7. In January: before each live world
+## 7. In January 2027: before each live world
 
-Before each live world of the replication, with no other Meko traffic:
+The freeze record names the replication: arm C on worlds 3-5, planned for January 2027, before
+the end date 10 Jan 2027, 23:59 UTC. Before each live world of the replication, with no other Meko
+traffic:
 
 1. Portal reading.
 2. `uv run rta budget reconcile --budget budget.json --ledger <ledger file> --portal turns=<t> --portal memory_search=<s> --portal context_search=<c> --portal memory_add=<a> --worlds-done <worlds already run> --repeats-used <repeat allocations spent> --out reconcile-<seed>.json`
