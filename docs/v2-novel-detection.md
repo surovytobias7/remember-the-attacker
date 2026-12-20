@@ -33,10 +33,12 @@ Everything here is new opt-in code. The frozen pipeline imports none of it.
   A *direct hold* needs four things. The current event must raise change or money evidence that
   completes a stage pair. The window must hold evidence from at least two channels and two
   events. The score must reach `hold_at`.
-- **Step-up reassessment** (`rta/detect/reassess.py`). The baseline steps up an event in a case.
-  A later event of the same account and case triggers a hold only when all of these hold:
-  - The event itself raises an evidence kind the case had not shown at the step-up.
-  - That kind has not already appeared since the step-up.
+- **Step-up reassessment** (`rta/detect/reassess.py`). The baseline first steps up an event in a
+  case. A later event of the same account and case, within the window after that first step-up,
+  triggers a hold only when all of these hold:
+  - The event itself raises an evidence kind the case has not shown before. "Shown" covers every
+    event of the case, plus the kinds active in the window when the case began, not only the
+    scorer's window.
   - The local score reaches `reassess_at`, with evidence from at least two channels.
 
   These never escalate:
@@ -44,7 +46,9 @@ Everything here is new opt-in code. The frozen pipeline imports none of it.
   - Elapsed time, or a missing challenge outcome. Silence is never read as a failed challenge.
   - Another case, another account, or an event after the window ends.
 
-  A baseline hold or block, or a new case, ends the pending step-up.
+  Each case gets at most one reassessment. It ends for good when it escalates, when its window
+  ends, or when the baseline holds or blocks. A continuing step-up in the same case never
+  starts another. A new case starts afresh.
 - **Policies on saved decisions** (`rta/eval/novel.py`). Each policy keeps a floor's action. It
   may only raise an allow or a step-up to a hold. The floors are A and `indicator_only` from the
   [v2 plan](v2-protocol.md). The extras are `anomaly`, `reassess` and `combined`. Reassessment
@@ -115,14 +119,25 @@ the secondary choice and whether `FROZEN` matches it.
 
 ## Retrospective diagnostic on the reported runs (exploratory)
 
-This diagnostic ran once, after the freeze, with no tuning afterwards. Command:
+The diagnostic first ran once, after the freeze, with no tuning afterwards. Review round 1 then
+found two defects in the step-up reassessment of that code (`1731256`):
+
+- A continuing step-up could start a second reassessment in the same case after the first had
+  expired.
+- Evidence the case had shown before the scorer's window could count as new again.
+
+Both fixes make reassessment stricter and change no parameter. Rerunning `rta novel --calibrate`
+after the fixes gave the same choice and the same development and tuning numbers. The diagnostic
+then ran a second and final time with the corrected code (`519a6ad`). The table below shows the
+corrected run. The first run differed only in benign customers flagged: 169 instead of 167 for
+every `reassess` and `combined` row. Command:
 
 ```sh
 uv run rta novel --runs /work/Projects/rta-reported/data/generated/reported
 ```
 
-It read the saved runs and wrote nothing into them. A file listing taken before and after the run
-was identical. Setup: FakeMeko, worlds 3–22, world-v1.1, freeze
+It read the saved runs and wrote nothing into them. File listings taken before and after each run
+were identical. Setup: FakeMeko, worlds 3–22, world-v1.1, freeze
 `bebcd298d20bcd1dcb9b6a0eddf343397ceef897`, `claude-opus-5-5`, CLI 2.1.346, N_live 0. Frozen
 cutoffs: B0 72, A 88, B 88, C 89, D 89 and D-naive 89. There were no degraded worlds. The A, C,
 hybrid and `indicator_only` rows match [hybrid](hybrid.md) and [v2 plan](v2-protocol.md).
@@ -134,11 +149,11 @@ hybrid and `indicator_only` rows match [hybrid](hybrid.md) and [v2 plan](v2-prot
 | hybrid | 51 | 108 | 10 | 136 | 0 |
 | indicator_only | 51 | 105 | 10 | 126 | 0 |
 | A+anomaly | 42 | 75 | 10 | 126 | 0 |
-| A+reassess | 69 | 92 | 29 | 169 | 0 |
-| A+combined | 69 | 92 | 29 | 169 | 0 |
+| A+reassess | 69 | 92 | 29 | 167 | 0 |
+| A+combined | 69 | 92 | 29 | 167 | 0 |
 | indicator_only+anomaly | 51 | 105 | 10 | 126 | 0 |
-| indicator_only+reassess | 75 | 112 | 29 | 169 | 0 |
-| indicator_only+combined | 75 | 112 | 29 | 169 | 0 |
+| indicator_only+reassess | 75 | 112 | 29 | 167 | 0 |
+| indicator_only+combined | 75 | 112 | 29 | 167 | 0 |
 
 The `anomaly` rows equal their floors because direct holds are frozen off. `combined` therefore
 equals `reassess`.
@@ -148,11 +163,11 @@ equals `reassess`.
 - **Wave 2:** 112 of 120 (93%) meets the 90% target.
 - **Wave 3:** 29 of 100 misses the 30% target by one campaign. That is still 19 more than A, the
   hybrid or `indicator_only`.
-- **Benign:** 169 of 2,680 (6.3%) misses the 5% target (134) by 35 customers.
+- **Benign:** 167 of 2,680 (6.2%) misses the 5% target (134) by 33 customers.
 - **Downgrades vs A:** zero, as required.
 
 On the development worlds, the B0 proxy added 13 benign customers. On the reported worlds,
-A's step-ups added 43. The model steps up far more genuine customers than the rules do, so a
+A's step-ups added 41. The model steps up far more genuine customers than the rules do, so a
 rules-only calibration underestimated the benign cost. Leave every variant offline.
 
 ### Limitations
