@@ -184,6 +184,92 @@ rules-only calibration underestimated the benign cost. Leave every variant offli
 - Equal counts can cover different campaigns. Counts are pooled. The diagnostic reports no
   uncertainty and no per-world results.
 
+## Gated reassessment on fresh calibration data (opt-in, version `reassess-gated-v1`)
+
+This section adds a second, opt-in reassessment beside the frozen one above. It changes no frozen
+v1 code and none of the parameters frozen above (`rta.detect.anomaly.FROZEN`). The aim is fewer
+genuine customers flagged with no lost early catch. The reported numbers above are spent: this work
+did not read, run or score the reported runs or the v1 seeds 2–22, and it generated and scored no
+v2 test world.
+
+### Data and stand-ins
+
+- **Seed sets.** The eight v2 calibration worlds `v2/cal/01`–`v2/cal/08` ([v2 worlds](v2-worlds.md)),
+  scored on waves 1–3, and the development worlds 100–119, scored on waves 1 and 2 only. The
+  calibration worlds' wave 3 holds only the calibration families, so scoring it is allowed. No
+  tuning world (0–1) is used here.
+- **Floor.** Rules-only B0 replays (memory off, frozen cutoff 72), in memory, writing nothing.
+  No model decision exists for these worlds, and none was created.
+- **Two stand-ins for A's step-ups.** B0 under-stated the benign cost of the frozen reassessment
+  (13 extra customers on worlds 100–119 against 41 on the reported worlds), because A steps up far
+  more events than B0. So every configuration is scored twice:
+  - `S0`: B0's own actions.
+  - `S40`: B0's actions, with every allowed event inside a case whose score is 40 or more raised to a
+    step-up. This pessimistic stand-in was fixed before it was run. A step-up is not a flag, so
+    the floor's own counts do not change; only the reassessment sees more step-ups.
+
+### Diagnosis: why reassessment holds genuine customers
+
+`rta novel-gated --diagnose` lists every frozen-reassessment hold on these worlds with its
+look-alike type (from the labels, read for scoring only). Holds on the victims of development wave
+3 are left out, so no development wave-3 label is used. One such row was printed once, by mistake,
+in an early version of the diagnostic script. It was not used for any choice.
+
+<!-- diagnosis results are filled in after the grid -->
+
+### Gates
+
+The gated reassessment (`rta/detect/reassess_gates.py`) is the frozen one plus three optional gates:
+
+- **Session gate (`same_agent`).** A session continued on another fingerprint raises `session`
+  evidence only when the user agent family or the operating system changed too. A browser or app
+  update changes the fingerprint and keeps both. The other evidence is unchanged.
+- **Trigger gate (`no_transfer_new`).** A transfer to a payee added in the window still counts in
+  the score, but cannot be the new evidence that escalates a case on its own.
+- **Cross-channel gate.** The new evidence must arrive on a channel other than the channel of the
+  case's first step-up.
+
+A trigger that a gate rejects does not end the reassessment. A later event in the window may still
+escalate the case.
+
+### Grid and selection rule (fixed before the grid ran)
+
+| Parameter | Values |
+|---|---|
+| session gate | off, `same_agent` |
+| trigger gate | all kinds, `no_transfer_new` |
+| cross-channel gate | off, on |
+| `reassess_at` | 13, 14, 15, 16 |
+| window | 6 h, 24 h |
+
+Direct holds stay off (`hold_at` 99), and the weights are the frozen ones. The reference is the
+frozen reassessment, scored the same way. An *evaluation* is one seed set under one stand-in, so
+there are four.
+
+1. **Eligible** configurations meet all of these:
+   - In every evaluation and every scored wave, early catches are at least the reference's.
+   - In every evaluation, added benign customers are at most the reference's.
+   - Pooled over the four evaluations, added benign customers are strictly fewer than the
+     reference's.
+2. **Choice.** Take the fewest added benign customers under `S40`, pooled over both seed sets. Break
+   ties in this order:
+   1. fewer added benign customers under `S0`, pooled;
+   2. more added early catches, pooled over all four evaluations;
+   3. fewer gates on;
+   4. `reassess_at` closer to 14, the higher one on equal distance;
+   5. the shorter window.
+3. **No choice.** If nothing is eligible, nothing is selected and the gated policy stays disabled.
+   There is no secondary rule.
+4. **Reported only.** For each evaluation, whether the floor plus the policy stays within 5% of the
+   benign cohort. This check does not enter the choice.
+
+**Disclosure.** While diagnosing, before this rule was written, an exploratory prototype scored
+the session and trigger gates at `reassess_at` 14–16 with the 6-hour window on these same worlds.
+That prototype treated a rejected trigger as ending the reassessment. The rule above was written
+after those numbers were seen. The final grid runs on the committed code.
+
+<!-- grid results are filled in after the grid -->
+
 ## Next steps
 
 These belong to a fresh v2 study ([v2 plan](v2-protocol.md)), not to these worlds:
