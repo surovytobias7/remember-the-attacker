@@ -184,6 +184,247 @@ rules-only calibration underestimated the benign cost. Leave every variant offli
 - Equal counts can cover different campaigns. Counts are pooled. The diagnostic reports no
   uncertainty and no per-world results.
 
+## Gated reassessment on fresh calibration data (opt-in, version `reassess-gated-v1`)
+
+This section adds a second, opt-in reassessment beside the frozen one above. It changes no frozen
+v1 code and none of the parameters frozen above (`rta.detect.anomaly.FROZEN`). The aim is fewer
+genuine customers flagged with no lost early catch. The reported numbers above are spent: this work
+did not read, run or score the reported runs or the v1 seeds 2–22, and it generated and scored no
+v2 test world.
+
+### Data and stand-ins
+
+- **Seed sets.** The eight v2 calibration worlds `v2/cal/01`–`v2/cal/08` ([v2 worlds](v2-worlds.md)),
+  scored on waves 1–3, and the development worlds 100–119, scored on waves 1 and 2 only. The
+  calibration worlds' wave 3 holds only the calibration families, so scoring it is allowed. No
+  tuning world (0–1) is used here. The calibration worlds were written once with
+  `uv run rta v2worlds generate --all-calibration`; the calibration code rebuilds them in memory
+  from the same scenario ids, which gives the same worlds.
+- **Floor.** Rules-only B0 replays (memory off, frozen cutoff 72), in memory, writing nothing.
+  No model decision exists for these worlds, and none was created.
+- **Two stand-ins for A's step-ups.** B0 under-stated the benign cost of the frozen reassessment
+  (13 extra customers on worlds 100–119 against 41 on the reported worlds), because A steps up far
+  more events than B0. So every configuration is scored twice:
+  - `S0`: B0's own actions.
+  - `S40`: B0's actions, with every allowed event inside a case whose score is 40 or more raised to a
+    step-up. This pessimistic stand-in was fixed before it was run. In the prototype, 30 instead
+    of 40 gave the same counts. A step-up is not a flag, so
+    the floor's own counts do not change; only the reassessment sees more step-ups.
+
+### Diagnosis: why reassessment holds genuine customers
+
+`rta novelgated --diagnose` counts the frozen reassessment's holds on these worlds with its
+look-alike type (from the labels, read for scoring only). Holds on the victims of development wave
+3 are left out, so no development wave-3 label is used. One such row was printed once, by mistake,
+in an early version of the diagnostic script. That early version also counted, pooled into
+totals, the evidence kinds of holds on development wave-3 victims. Neither was used for any choice.
+
+On the scored campaigns and genuine customers, every hold of the frozen reassessment was
+triggered by *money* evidence: either a new payee, or a transfer to a payee added in the window.
+The useful holds and the costly ones differ in which of the two fired:
+
+- **Attack holds.** Every hold on an attack event in waves 1 and 2 was raised by a new payee being
+  added, after an access or change step-up (a help-desk takeover or a foreign login on a new
+  device). No attack hold on these worlds was triggered by `transfer_new` alone. Neither policy held
+  an event of a calibration wave-3 family.
+- **Genuine holds under `S40`.** The largest group was fingerprint drift (11 holds on calibration,
+  28 on development). A browser update inside a running session raises `session` (weight 3) and
+  `device`. The genuine customer then adds a payee and pays it in the same session, so the
+  first-time transfer is the "new" evidence that escalates. Routine, travel, shared new payee,
+  new phone and contact-update holds were rarer and had the same `transfer_new` trigger. So did
+  three device-upgrade holds on each seed set.
+- **Genuine holds under both stand-ins.** Help-desk resets, relatives calling support for a parent,
+  and device upgrades behind a self-hosted VPN followed by a new payee. They raise the same evidence
+  kinds, in the same order, as the help-desk takeover and the foreign-login playbooks. No local
+  gate tried here separates them from attacks.
+- **No hold reached a new customer.** Their day-0 snapshot has no devices or payees, so they raise
+  no device or payee evidence.
+
+Holds by what they hit, pooled per seed set (`rta novelgated --diagnose`). "Customers" counts
+genuine customers flagged by the policy and not by the floor. The other columns count held events.
+
+| Seed set | Stand-in | Policy | Attack holds (waves 1/2/3) | Customers | Fingerprint drift | Help-desk / relative calls | Device upgrade | Other genuine |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| v2/cal/01–08 | S0 | frozen | 6 / 2 / 0 | 7 | 0 | 7 | 6 | 0 |
+| v2/cal/01–08 | S0 | gated v1 | 6 / 2 / 0 | 4 | 0 | 7 | 3 | 0 |
+| v2/cal/01–08 | S40 | frozen | 6 / 2 / 0 | 20 | 11 | 7 | 6 | 2 |
+| v2/cal/01–08 | S40 | gated v1 | 6 / 2 / 0 | 4 | 0 | 7 | 3 | 0 |
+| 100–119 | S0 | frozen | 21 / 19 / – | 13 | 1 | 12 | 9 | 0 |
+| 100–119 | S0 | gated v1 | 21 / 19 / – | 9 | 0 | 12 | 6 | 0 |
+| 100–119 | S40 | frozen | 21 / 19 / – | 46 | 28 | 12 | 9 | 7 |
+| 100–119 | S40 | gated v1 | 21 / 19 / – | 9 | 0 | 12 | 6 | 0 |
+
+"Other genuine" includes one genuine event of a wave-1 or wave-2 victim (development, `S40`).
+
+### Gates
+
+The gated reassessment (`rta/detect/reassess_gates.py`) is the frozen one plus three optional gates:
+
+- **Session gate (`same_agent`).** A session continued on another fingerprint raises `session`
+  evidence only when the user agent family or the operating system changed too. A browser or app
+  update changes the fingerprint and keeps both. The other evidence is unchanged.
+- **Trigger gate (`no_transfer_new`).** A transfer to a payee added in the window still counts in
+  the score, but cannot be the new evidence that escalates a case on its own.
+- **Cross-channel gate.** The new evidence must arrive on a channel other than the channel of the
+  case's first step-up.
+
+A trigger that a gate rejects does not end the reassessment. A later event in the window may still
+escalate the case. As in the frozen reassessment, every kind an event raises counts as shown for
+the rest of the case, rejected or not. A kind a gate rejected once is therefore never new again in
+that case. For the cross-channel gate, this means a kind first raised on the step-up's channel
+cannot escalate later on another channel.
+
+### Grid and selection rule (fixed before the grid ran)
+
+| Parameter | Values |
+|---|---|
+| session gate | off, `same_agent` |
+| trigger gate | all kinds, `no_transfer_new` |
+| cross-channel gate | off, on |
+| `reassess_at` | 13, 14, 15, 16 |
+| window | 6 h, 24 h |
+
+Direct holds stay off (`hold_at` 99), and the weights are the frozen ones. The reference is the
+frozen reassessment, scored the same way. An *evaluation* is one seed set under one stand-in, so
+there are four.
+
+1. **Eligible** configurations meet all of these:
+   - In every evaluation and every scored wave, early catches are at least the reference's.
+   - In every evaluation, added benign customers are at most the reference's.
+   - Pooled over the four evaluations, added benign customers are strictly fewer than the
+     reference's.
+2. **Choice.** Take the fewest added benign customers under `S40`, pooled over both seed sets. Break
+   ties in this order:
+   1. fewer added benign customers under `S0`, pooled;
+   2. more added early catches, pooled over all four evaluations;
+   3. fewer gates on;
+   4. `reassess_at` closer to 14, the higher one on equal distance;
+   5. the shorter window.
+3. **No choice.** If nothing is eligible, nothing is selected and the gated policy stays disabled.
+   There is no secondary rule.
+4. **Reported only.** For each evaluation, whether the floor plus the policy stays within 5% of the
+   benign cohort. This check does not enter the choice.
+
+**Disclosure.** While diagnosing, before this rule was written, an exploratory prototype scored
+the session and trigger gates at `reassess_at` 14–16 with the 6-hour window on these same worlds.
+That prototype treated a rejected trigger as ending the reassessment. The rule above was written
+after those numbers were seen. The final grid runs on the committed code.
+
+### Grid results
+
+`uv run rta novelgated --calibrate` runs the grid in about four minutes and prints every row. The
+grid first ran on commit `1fb8548`, after the rule above was committed in `eb4687b`.
+
+**The rule selected one configuration**, frozen as `rta.eval.novel_gated.GATED_V1`
+(version `reassess-gated-v1`):
+
+| Parameter | Value |
+|---|---|
+| session gate | off |
+| trigger gate | `no_transfer_new` |
+| cross-channel gate | off |
+| `reassess_at` | 14 (as frozen) |
+| window | 6 hours (as frozen) |
+| weights, direct holds | the frozen ones (`hold_at` 99) |
+
+24 of the 64 configurations were eligible. Three others tied with the choice on every count:
+the trigger gate combined with the session gate, the cross-channel gate or both. The rule's
+"fewer gates" step then chose the trigger gate alone. Every configuration with `reassess_at` 15 or
+16 lost early catches. The session gate alone (14, 6 h) was eligible but added more
+genuine customers (7, 7, 12, 12) than the choice.
+
+Added benign customers over the floor for some of the rows, with waves 1/2(/3) early catches added.
+Every row listed keeps the reference's catches: 6/2/0 on calibration and 21/19 on development.
+
+| Configuration (`reassess_at` 14, 6 h) | cal S0 | cal S40 | dev S0 | dev S40 | Eligible |
+|---|---:|---:|---:|---:|---|
+| reference: frozen reassessment | 7 | 20 | 13 | 46 | – |
+| session gate | 7 | 7 | 12 | 12 | yes |
+| cross-channel gate | 4 | 8 | 10 | 13 | yes |
+| **trigger gate (chosen)** | **4** | **4** | **9** | **9** | **yes** |
+| trigger + session + cross-channel | 4 | 4 | 9 | 9 | yes |
+| trigger gate, `reassess_at` 15 | 2 | 2 | 6 | 6 | no: loses 2 / 0 and 10 / 5 catches |
+
+### Calibration tables per seed set
+
+Calibration worlds `v2/cal/01`–`08`, all three waves scored. The cohort is 1,072 genuine
+customers, so 5% is 53. There are 40 wave-1, 48 wave-2 and 40 wave-3 campaigns.
+
+| Stand-in | Policy | Wave 1 early | Wave 2 early | Wave 3 early | Benign customers flagged | Within 5% |
+|---|---|---:|---:|---:|---:|---|
+| – | B0 floor | 16 / 40 | 36 / 48 | 20 / 40 | 46 / 1,072 | yes |
+| S0 | B0 + frozen reassess | 22 / 40 | 38 / 48 | 20 / 40 | 53 / 1,072 | yes |
+| S0 | B0 + gated v1 | 22 / 40 | 38 / 48 | 20 / 40 | 50 / 1,072 | yes |
+| S40 | B0 + frozen reassess | 22 / 40 | 38 / 48 | 20 / 40 | 66 / 1,072 | no |
+| S40 | B0 + gated v1 | 22 / 40 | 38 / 48 | 20 / 40 | 50 / 1,072 | yes |
+
+Development worlds 100–119, waves 1 and 2 scored. The cohort is 2,680, so 5% is 134. There are
+100 wave-1 and 120 wave-2 campaigns.
+
+| Stand-in | Policy | Wave 1 early | Wave 2 early | Benign customers flagged | Within 5% |
+|---|---|---:|---:|---:|---|
+| – | B0 floor | 49 / 100 | 80 / 120 | 93 / 2,680 | yes |
+| S0 | B0 + frozen reassess | 70 / 100 | 99 / 120 | 106 / 2,680 | yes |
+| S0 | B0 + gated v1 | 70 / 100 | 99 / 120 | 102 / 2,680 | yes |
+| S40 | B0 + frozen reassess | 70 / 100 | 99 / 120 | 139 / 2,680 | no |
+| S40 | B0 + gated v1 | 70 / 100 | 99 / 120 | 102 / 2,680 | yes |
+
+Per calibration world, the gated policy gave the same counts under both stand-ins:
+
+| World | Wave 1 / 5 | Wave 2 / 6 | Wave 3 / 5 | Benign flagged: floor → gated v1 (of 134) |
+|---|---:|---:|---:|---|
+| v2/cal/01 | 2 | 5 | 2 | 5 → 6 |
+| v2/cal/02 | 3 | 5 | 3 | 4 → 4 |
+| v2/cal/03 | 2 | 5 | 2 | 8 → 8 |
+| v2/cal/04 | 2 | 5 | 3 | 5 → 7 |
+| v2/cal/05 | 3 | 5 | 2 | 7 → 7 |
+| v2/cal/06 | 3 | 4 | 3 | 6 → 7 |
+| v2/cal/07 | 4 | 4 | 2 | 6 → 6 |
+| v2/cal/08 | 3 | 5 | 3 | 5 → 5 |
+
+### The opt-in policy
+
+`rta.eval.novel_gated.gated_policy(accounts, events, floor, params=GATED_V1)` raises the floor
+(A, or a hybrid on A) to a hold on the events that the gated reassessment of the floor's own cases
+holds. It raises only an allow or a step-up, so it never downgrades the floor. It checks this on
+every call. Nothing calls it by default. The frozen `rta novel` command, its parameters
+(`rta.detect.anomaly.FROZEN`) and its diagnostic are unchanged.
+
+Tests (`tests/test_novel_gated.py`) cover these points:
+
+- Zero downgrades against A, on B0, `S40` and randomly shuffled floors of a calibration and a
+  development world.
+- With every gate off, the gated reassessment holds exactly the events the frozen one holds.
+- Each gate, on synthetic events: the session gate on and off; a rejected trigger keeps the case
+  open; the cross-channel gate; no gate reopens a closed case or extends the window.
+- `GATED_V1` on a calibration and a development world, under both stand-ins: it holds no more
+  events than the frozen reassessment, and each of its holds raised a new kind other than
+  `transfer_new`. The added benign counts themselves come from `rta novelgated --calibrate`.
+- The world guard refuses v2 test worlds, other calibration ids and every v1 seed outside
+  100–119.
+- The selection rule's steps and tie-breaks, and that `GATED_V1` is the documented choice.
+
+### What this does and does not show
+
+- **Gain.** On these worlds, B0 plus the gated policy keeps every early catch of the frozen
+  reassessment. It flags 3 (calibration) and 4 (development) fewer genuine customers with B0's own
+  step-ups. With the pessimistic stand-in, it flags 16 and 37 fewer. With the gate, the extra cost
+  no longer depends on how many events the floor steps up: under `S40` it is the same as under `S0`.
+- **Confirmation needs model runs, which this work did not do.** A's step-ups differ from both
+  stand-ins. Confirming the gain needs model runs of A and C on `v2/cal/01`–`08`, checked against the
+  [v2 plan](v2-protocol.md), then the frozen v2 record, and only then one run on `v2/test/01`–`20`.
+  Nothing here opens a test world.
+- **Possible cost on novel attacks.** On these worlds no attack hold depended on a first transfer
+  to a new payee alone, but a novel family could. Example: a session hijack that pays a payee added
+  earlier in the window. The gate gives up such a trigger. The calibration families do not test it,
+  and the reported wave-3 holds were not examined.
+- **Over-fitting.** The gate was chosen after a diagnosis on the same worlds that scored it. Eight
+  calibration worlds and twenty development worlds are small samples. The counts carry no
+  uncertainty.
+- **Look-alikes remain.** Help-desk resets, relatives' calls and VPN device upgrades still cost 4
+  customers on calibration and 9 on development under both stand-ins.
+- **Wave 3 on calibration.** Neither policy adds a wave-3 catch there. B0 alone catches 20 of 40.
+
 ## Next steps
 
 These belong to a fresh v2 study ([v2 plan](v2-protocol.md)), not to these worlds:
