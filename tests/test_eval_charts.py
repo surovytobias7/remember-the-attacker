@@ -234,6 +234,10 @@ def test_a_missing_or_unreadable_report_is_refused(tmp_path: Path) -> None:
     bad.write_text("{", "utf-8")
     with pytest.raises(C.ResultsError, match="cannot read"):
         C.load_results(bad)
+    binary = tmp_path / "chart.png"
+    binary.write_bytes(b"\x89PNG\r\n\x1a\n\xff\xfe")
+    with pytest.raises(C.ResultsError, match="cannot read"):
+        C.load_results(binary)
 
 
 def test_the_command_refuses_a_bad_report_and_writes_nothing(tmp_path: Path, capsys) -> None:

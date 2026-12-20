@@ -379,7 +379,7 @@ def load_results(path: Path) -> FrozenResults:
         report = json.loads(Path(path).read_text("utf-8"))
     except FileNotFoundError:
         raise ResultsError(f"no report at {path}") from None
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ResultsError(f"cannot read {path}: {exc}") from None
     if not isinstance(report, Mapping):
         raise ResultsError(f"{path} is not an evaluator report")
