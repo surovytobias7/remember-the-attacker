@@ -77,6 +77,7 @@ def apply_cohort(
             c.payee_since[payee] = t
             t += rng.randrange(20, 180)
         _first_seen(b, rng, c, t0)
+        _no_exemption_before_seen(b, c)
         snapshot[c.account_id]["known_devices"] = []
         snapshot[c.account_id]["payees"] = []
     # Payees added in a removed session were never added: their later payments go too.
@@ -111,6 +112,27 @@ def _first_seen(b: Builder, rng: random.Random, c: Customer, t0: int) -> None:
                 device=d.device,
                 place=d.place,
             )
+
+
+def _no_exemption_before_seen(b: Builder, c: Customer) -> None:
+    """A new customer's devices are unknown to the bank until their ``new_device_seen``: v1 built
+    some of their logins as trusted-device exemptions (password alone), which on an unknown device
+    ask for the second factor instead."""
+    seen: dict[str, int] = {}
+    for d in b.drafts:
+        if d.account_id == c.account_id and d.event_type == "new_device_seen" and d.device is not None:
+            seen[d.device.fp] = min(seen.get(d.device.fp, d.t), d.t)
+    auth = mfa_auth(c.mfa)
+    for d in b.drafts:
+        if d.account_id != c.account_id or d.channel != "login" or d.device is None:
+            continue
+        p = d.payload
+        if (
+            p["result"] == "success"
+            and p["auth_method"] == "password"
+            and d.t <= seen.get(d.device.fp, b.end)
+        ):
+            p["auth_method"], p["mfa_prompts_count"] = auth, 1 if auth == "password+push" else 0
 
 
 def manifest_rows(cohort: list[Onboarding]) -> list[dict[str, Any]]:

@@ -494,3 +494,30 @@ def test_a_push_victim_of_the_fanout_leaves_no_reusable_factor() -> None:
 
     assert attacker_factors(campaign("sms")) == ["sms_otp"]
     assert attacker_factors(campaign("push")) == []
+
+
+@pytest.mark.parametrize("sid", CAL_IDS)
+def test_new_customers_use_their_factor_until_a_device_is_seen(sid: str) -> None:
+    w = world(sid)
+    joined = {row["account_id"] for row in w.manifest["new_customers"]}
+    mfa = {a["account_id"]: a["mfa_method"] for a in w.accounts}
+    seen: dict[str, set[str]] = {account: set() for account in joined}
+    for e in w.events:
+        if e["account_id"] not in joined:
+            continue
+        if e["event_type"] == "new_device_seen":
+            seen[e["account_id"]].add(e["device_fp"])
+        p = e["payload"]
+        fresh = e["channel"] == "login" and p["result"] == "success" and p["auth_method"] != "session_cookie"
+        if fresh and e["device_fp"] not in seen[e["account_id"]]:
+            assert p["auth_method"] != "password" or mfa[e["account_id"]] == "none", e["event_id"]
+
+
+@pytest.mark.parametrize("sid", CAL_IDS)
+def test_mfa_downgrade_returns_the_next_day(sid: str) -> None:
+    w = world(sid)
+    events = {e["event_id"]: e for e in w.events}
+    for c in (c for c in w.campaigns if c["playbook"] == "cal-mfa-downgrade"):
+        logins = [events[i]["ts"][:10] for i in c["event_ids"] if events[i]["channel"] == "login"]
+        first, second = (datetime.fromisoformat(day) for day in logins)
+        assert (second - first).days == 1

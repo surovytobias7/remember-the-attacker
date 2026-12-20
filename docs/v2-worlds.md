@@ -90,7 +90,7 @@ push retries and the rest ([world](world.md)).
 |---|---|---|---|---|
 | `cal-mfa-downgrade` | calibration | SMS | Relayed-SMS login on a new desktop; the attacker removes the second factor and changes the password, comes back the next day on a second new device with the password alone and pays a new payee by SEPA | cash-out |
 | `cal-chat-recovery` | calibration | anyone | Recovery entirely by chat: support changes the email, a password reset follows from a hosting address, a second chat gets the phone number changed; no login, no payment | lockout |
-| `test-remote-access` | test | anyone | A coached victim lets a "support" caller drive their own computer at home: known device, known network, the limit goes up and money goes to a new payee | cash-out |
+| `test-remote-access` | test | anyone | A coached victim lets a "support" caller drive their own computer at home: known device, known network, the transfer limit is reset and money goes to a new payee | cash-out |
 | `test-sleeper-enrol` | test | SMS, push | Relayed login on a new phone that enrols itself as an authenticator, then nothing for two or three days; the phone returns on a mobile network, approves its own push, pays a small test sum and cashes out | cash-out |
 | `test-mule-fanout` | test | SMS, push | One relayed session on a new desktop adds three or four new payees and sends a SEPA cash-out to each; the attacker holds the SMS factor of an SMS victim, and no factor of a push victim (a relayed push approval is a one-off, as in v1) | cash-out |
 

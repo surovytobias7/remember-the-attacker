@@ -24,7 +24,7 @@ Family                      Split  Observable sequence (what no v1 playbook does
                                    a phone call and cashes out; no v1 playbook uses only chat.)
 ``test-remote-access``      test   A coached victim lets a "support" caller drive their own
                                    device: the session comes from a device and network the bank
-                                   knows, the limit goes up and money goes to a new payee. Only
+                                   knows, the transfer limit is reset and money goes to a new payee. Only
                                    the mule is new. (Every v1 playbook brings a new device, a
                                    stolen cookie or a support reset.)
 ``test-sleeper-enrol``      test   Relayed login on a new phone that enrols itself as an
@@ -122,7 +122,7 @@ def _mfa_downgrade(r: V2Run) -> None:
     t += r.minutes(2, 10)
     r.device_event(t, "password_change", via="web", session=session)
     # Back the next day, on another new device, with the password alone.
-    t += rng.randrange(18 * HOUR, 30 * HOUR)
+    t = (t // DAY + 1) * DAY + rng.randrange(8 * HOUR, 20 * HOUR)
     second, place = r.fresh_device(NOVA_PHONE), r.handset()
     session = r.login(t, second, place, auth="password")
     _new_device_seen(r, t + rng.randrange(5, 60), second, session)
@@ -200,7 +200,7 @@ def _mule_fanout(r: V2Run) -> None:
 FAMILIES: dict[str, Family] = {
     family.name: family
     for family in (
-        Family("cal-mfa-downgrade", "cal", ("sms",), 52, (8, 19), ("sms_otp",), _mfa_downgrade),
+        Family("cal-mfa-downgrade", "cal", ("sms",), 46, (8, 19), ("sms_otp",), _mfa_downgrade),
         Family("cal-chat-recovery", "cal", None, 26, (8, 19), (), _chat_recovery),
         Family("test-remote-access", "test", None, 21, (9, 18), ("coached_victim",), _remote_access),
         Family("test-sleeper-enrol", "test", ("sms", "push"), 96, (8, 19), ("push",), _sleeper_enrol),
