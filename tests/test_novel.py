@@ -24,28 +24,60 @@ def test_raise_action_never_lowers_and_only_adds_holds():
         novel.raise_action("deny", hold=True)
 
 
+EXTRA = (frozenset(), frozenset({"anomaly"}), frozenset({"reassess"}), frozenset({"anomaly", "reassess"}))
+
+
 def test_every_variant_preserves_every_a_action_exhaustively():
-    """Every A action x C action x indicator match x extra hold: no variant goes below A."""
-    events = stream(TAKEOVER * 10, step=60)[: len(ACTIONS) ** 2 * 3]
-    a, c, matched = [], [], {}
-    combos = list(product(ACTIONS, ACTIONS, (None, "indicator", "behaviour")))
-    for e, (x, y, how) in zip(events, combos, strict=True):
-        a.append(dict(event_id=e["event_id"], account_id="a", action=x, case_id="c1"))
-        c.append(dict(event_id=e["event_id"], account_id="a", action=y, case_id="c1"))
-        if how:
-            matched[e["event_id"]] = {how}
-    params = novel.FROZEN.__class__(**{**novel.FROZEN.__dict__, "hold_at": 0, "reassess_at": 0})
-    variants = novel.reported_variants([snapshot()], events, a, c, matched, params=params)
-    assert set(variants) >= {"A", "C", "hybrid", "indicator_only", "A+combined", "indicator_only+combined"}
-    holds = novel.extra_holds([snapshot()], events, a, params=params)
-    assert holds["anomaly"]  # the extras do act here
+    """Every A action x C action x indicator match x extra holds, each set explicitly on one event:
+    every variant gets exactly the expected action, and none goes below A."""
+    combos = list(product(ACTIONS, ACTIONS, (None, "indicator", "behaviour"), EXTRA))
+    ids = [f"e{i:03d}" for i in range(len(combos))]
+    a = [
+        dict(event_id=i, account_id="a", action=x, case_id="c1")
+        for i, (x, *_) in zip(ids, combos, strict=True)
+    ]
+    c = [dict(d, action=y) for d, (_, y, *_) in zip(a, combos, strict=True)]
+    matched = {i: {how} for i, (_, _, how, _) in zip(ids, combos, strict=True) if how}
+    holds = {
+        k: {i for i, (*_, extra) in zip(ids, combos, strict=True) if k in extra}
+        for k in ("anomaly", "reassess")
+    }
+    variants = novel.reported_variants([snapshot()], [], a, c, matched, holds=holds)
+    assert set(variants) == {
+        "A", "C", "hybrid", "indicator_only",
+        *(f"{f}+{x}" for f in ("A", "indicator_only") for x in novel.EXTRAS),
+    }  # fmt: skip
+    for n, (x, y, how, extra) in enumerate(combos):
+        floor = {
+            "A": x,
+            "hybrid": "hold" if x == "step_up" and y == "block" and how else x,
+            "indicator_only": "hold" if x == "step_up" and y == "block" and how == "indicator" else x,
+        }
+        expected = {"A": x, "C": y, "hybrid": floor["hybrid"], "indicator_only": floor["indicator_only"]}
+        for f in ("A", "indicator_only"):
+            for name, used in (
+                ("anomaly", {"anomaly"}),
+                ("reassess", {"reassess"}),
+                ("combined", set(EXTRA[3])),
+            ):
+                raised = bool(extra & used) and floor[f] in ("allow", "step_up")
+                expected[f"{f}+{name}"] = "hold" if raised else floor[f]
+        assert {name: v[n]["action"] for name, v in variants.items()} == expected, combos[n]
     for name, decisions in variants.items():
         if name != "C":
             assert novel.downgrades(a, decisions) == 0, name
-            assert all(
-                d["action"] == "block" for d, x in zip(decisions, a, strict=True) if x["action"] == "block"
-            )
     assert novel.downgrades(a, variants["C"]) > 0  # the counter does see downgrades
+
+
+def test_extra_holds_from_the_scorer_feed_the_variants():
+    events = stream(TAKEOVER, step=60)
+    a = [dict(event_id=e["event_id"], account_id="a", action="allow", case_id=None) for e in events]
+    params = novel.FROZEN.__class__(**{**novel.FROZEN.__dict__, "hold_at": 0})
+    holds = novel.extra_holds([snapshot()], events, a, params=params)
+    assert holds["anomaly"]
+    assert not holds["reassess"]  # no step-up, no reassessment
+    variants = novel.reported_variants([snapshot()], events, a, a, {}, params=params)
+    assert {d["event_id"] for d in variants["A+anomaly"] if d["action"] == "hold"} == holds["anomaly"]
 
 
 def test_downgrades_needs_aligned_decisions():

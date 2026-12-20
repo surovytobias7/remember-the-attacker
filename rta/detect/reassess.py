@@ -1,17 +1,23 @@
 """Step-up reassessment (v2, opt-in; docs/v2-novel-detection.md).
 
-After the baseline steps up an event in a case, later events of the same case may justify a hold,
-but only on **new corroborating evidence**: the later event itself must raise an evidence kind
-(``rta.detect.anomaly``) that the case had not shown up to and including the step-up, and the local
-score must reach ``reassess_at`` with evidence from at least two channels.
+After the baseline first steps up an event in a case, later events of the same case may justify a
+hold, but only on **new corroborating evidence**: the later event itself must raise an evidence
+kind (``rta.detect.anomaly``) that the case had not shown before, and the local score must reach
+``reassess_at`` with evidence from at least two channels.
+
+"Shown before" covers the whole case, not only the scorer's window: every kind raised by an event
+of the case, plus the kinds active in the window when the case's first event arrived. Each case
+gets at most one reassessment, anchored at its first step-up. It ends for good when it escalates,
+when its window ends, or when the baseline holds or blocks; a continuing step-up in the same case
+never starts another.
 
 What never escalates:
 
 - the step-up event itself, a repeated or standing step-up, or a later event that raises no
-  evidence or only kinds already seen while the step-up was pending;
+  evidence or only kinds the case already showed;
 - elapsed time, or the absence of a challenge outcome: a missing outcome is never read as a
   failed challenge (the world has no outcome events, and silence proves nothing);
-- another case, another account, or an event after the pending step-up expired.
+- another case, another account, or an event after the reassessment ended.
 
 The baseline's case and action come from its saved decision for the same event, which the
 baseline produced from the events up to that one. The reassessment reads no label.
@@ -28,10 +34,11 @@ from rta.detect.features import epoch
 
 
 @dataclass
-class PendingStepUp:
+class CaseState:
     case_id: str
-    started: tuple[int, str]
-    seen: set[str]  # kinds active at the step-up, plus kinds already seen since
+    seen: set[str]  # every evidence kind the case has shown so far
+    started: tuple[int, str] | None = None  # the case's first step-up
+    closed: bool = False  # the reassessment escalated, expired or met a baseline hold or block
 
 
 class Reassessor:
@@ -39,7 +46,7 @@ class Reassessor:
 
     def __init__(self, *, params: AnomalyParams = FROZEN) -> None:
         self.params = params
-        self.pending: dict[str, PendingStepUp] = {}
+        self.cases: dict[str, CaseState] = {}
         self.last: tuple[int, str] | None = None
 
     def observe(self, event: Mapping[str, Any], decision: Mapping[str, Any], assessment: Assessment) -> bool:
@@ -53,21 +60,27 @@ class Reassessor:
         self.last = key
         account = event["account_id"]
         case, action = decision.get("case_id"), decision["action"]
-        pending = self.pending.get(account)
-        if pending is not None and (
-            case != pending.case_id
-            or action in ("hold", "block")
-            or t - pending.started[0] > self.params.window_seconds
-        ):
-            del self.pending[account]
-            pending = None
-        if pending is not None:
-            fresh = {k for k in assessment.current - pending.seen if STAGE[k] in self.params.reassess_stages}
-            pending.seen |= assessment.current
+        if case is None:
+            self.cases.pop(account, None)
+            return False
+        state = self.cases.get(account)
+        if state is None or state.case_id != case:
+            state = self.cases[account] = CaseState(case, set(assessment.kinds - assessment.current))
+        fresh = {k for k in assessment.current - state.seen if STAGE[k] in self.params.reassess_stages}
+        state.seen |= assessment.current
+        if state.closed:
+            return False
+        if action in ("hold", "block"):
+            state.closed = True
+            return False
+        if state.started is not None:
+            if t - state.started[0] > self.params.window_seconds:
+                state.closed = True
+                return False
             if fresh and assessment.score >= self.params.reassess_at and len(assessment.channels) >= 2:
-                del self.pending[account]
+                state.closed = True
                 return True
             return False
-        if action == "step_up" and case is not None:
-            self.pending[account] = PendingStepUp(case, key, set(assessment.kinds))
+        if action == "step_up":
+            state.started = key
         return False

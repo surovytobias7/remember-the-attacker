@@ -89,9 +89,11 @@ def reported_variants(
     matched: Mapping[str, set[str]],
     *,
     params: AnomalyParams = FROZEN,
+    holds: Mapping[str, set[str]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """A, C, the PR #82 floors and every extra on top of A and of ``indicator_only``. The step-up
-    reassessment always follows A's own cases and step-ups."""
+    reassessment always follows A's own cases and step-ups. ``holds`` (tests only) replaces the
+    extra holds ``extra_holds`` would compute."""
     memory = {d["event_id"]: d["action"] for d in c}
     floors: dict[str, list[dict[str, Any]]] = {"A": [dict(d) for d in a], "hybrid": [], "indicator_only": []}
     for d in a:
@@ -102,7 +104,8 @@ def reported_variants(
         )
         floors["hybrid"].append({**d, "action": hybrid})
         floors["indicator_only"].append({**d, "action": exact})
-    holds = extra_holds(accounts, events, a, params=params)
+    if holds is None:
+        holds = extra_holds(accounts, events, a, params=params)
     variants = {"A": floors["A"], "C": [dict(d) for d in c], "hybrid": floors["hybrid"]}
     variants["indicator_only"] = floors["indicator_only"]
     for floor in ("A", "indicator_only"):

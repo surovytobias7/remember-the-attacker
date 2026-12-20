@@ -211,3 +211,26 @@ def test_threshold_and_mismatched_inputs():
     a = scorer.observe(events[0])
     with pytest.raises(ValueError, match="same event"):
         r.observe(events[0], decision(events[1], "allow"), a)
+
+
+def test_a_continuing_step_up_never_restarts_an_expired_reassessment():
+    """Review round 1: after the window ends, a standing step-up in the same case starts nothing."""
+    w = FROZEN.window_seconds
+    events = [
+        event(1, "card", seconds=0),
+        event(2, "card", seconds=w + 1),  # the first step-up has expired here
+        *stream(TAKEOVER, start=w + 2, first=3),
+    ]
+    assert not any(reassess(events, ["step_up"] * len(events), LOW))
+
+
+def test_evidence_shown_earlier_in_the_case_is_never_new_again():
+    """Review round 1: a kind the case showed before the window still counts as seen."""
+    w = FROZEN.window_seconds
+    events = [
+        event(1, "support"),  # support and caller, long before the step-up
+        event(2, "new_login", seconds=w + 1800),  # the step-up; the support call has left the window
+        event(3, "support", seconds=w + 2400),  # repeats support and caller: not new
+        event(4, "payee", seconds=w + 3000),  # a payee the case never showed: new
+    ]
+    assert reassess(events, ["allow", "step_up", "step_up", "step_up"], LOW) == [False, False, False, True]
