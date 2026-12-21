@@ -62,7 +62,7 @@ run). A memory-off run, if given, is the comparison for the first walkthrough; a
    "earlier" cannot be checked: the case is chosen by the same rule without the comparison, and
    the evaluator's view says that it was flagged after a recalled confirmed pattern and that no
    memory-off run was compared, never that it was caught earlier.
-2. **A genuine customer stepped up or held: a false positive.** A case on an account with no
+2. **A genuine customer blocked or held (a false positive), or else stepped up (friction).** A case on an account with no
    labelled attack event in the shown period whose worst action was a hold or block (preferred) or
    a step-up; then the highest score, then the case id. The evaluator's view explains it: the
    look-alike labels of its events, what drove the score at its peak, the guard's verdict, and the
@@ -152,7 +152,7 @@ untrusted support transcript (arm D-naive stores them on purpose), so it stays o
 > a confirmed pattern's steps (a verified behaviour match lets the guard allow a block), and arm
 > D's handling of the update whose reads cited the poisoning claim in D-naive.
 
-It was generated with:
+It was generated with (in a POSIX shell such as bash):
 
 ```
 uv run python -c "
