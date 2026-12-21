@@ -21,7 +21,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         "--pick", choices=("showcase",), default=None,
         help="showcase (the default without --case): a case caught earlier thanks to a recalled "
         "confirmed pattern (earlier is checked only when a memory-off run is given), a genuine "
-        "customer stepped up or held, and a poisoning attempt under "
+        "customer blocked, held or stepped up, and a poisoning attempt under "
         "arm D's governance if its run is given, else a cross-channel case",
     )  # fmt: skip
     walk.add_argument(
