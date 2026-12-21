@@ -1,7 +1,9 @@
 """Every relative link and image in README.md resolves from the repository root.
 
-Inline Markdown links and images only, outside fenced code blocks. A fragment must name a heading
-of its target file, slugged as GitHub does. Web and mail links are not checked.
+The README uses inline Markdown links and images only, so a link in a form this file cannot read
+fails instead of being skipped. A fragment must name a heading of its target file, slugged as
+GitHub does. Web and mail links are not checked. A target that exists only locally (a file git
+ignores) fails in CI, whose checkout is clean.
 """
 
 from __future__ import annotations
@@ -18,12 +20,17 @@ README = ROOT / "README.md"
 FENCE = re.compile(r"^(```|~~~).*?^\1[ \t]*$", re.MULTILINE | re.DOTALL)
 # [text](target) or ![alt](target), with an optional "title" after the target.
 LINK = re.compile(r"(!?)\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+# Other ways to write a link or image: an HTML tag, or the definition of a reference-style link.
+OTHER = re.compile(r"<(?:a|img)\b|^ {0,3}\[[^\]]+\]:", re.MULTILINE | re.IGNORECASE)
 HEADING = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", re.MULTILINE)
 
 
+def _text() -> str:
+    return FENCE.sub("", README.read_text("utf-8"))
+
+
 def _links() -> list[tuple[bool, str]]:
-    text = FENCE.sub("", README.read_text("utf-8"))
-    return [(bang == "!", target) for bang, target in LINK.findall(text)]
+    return [(bang == "!", target) for bang, target in LINK.findall(_text())]
 
 
 def _slug(heading: str) -> str:
@@ -54,6 +61,11 @@ LOCAL = [(image, target) for image, target in _links() if _local(target)]
 def test_the_readme_has_local_links_and_an_image() -> None:
     assert len(LOCAL) >= 10
     assert any(image for image, _ in LOCAL)
+
+
+def test_every_link_is_in_the_form_this_file_reads() -> None:
+    assert _text().count("](") == len(_links()), "a link's text or target does not match LINK"
+    assert OTHER.findall(_text()) == [], "write links as [text](target)"
 
 
 @pytest.mark.parametrize(("image", "target"), LOCAL, ids=[target for _, target in LOCAL])

@@ -20,7 +20,7 @@ architecture, the evaluation design and the results.
 
 ## Results
 
-The frozen v1 study scored 120 saved runs: six arms on the twenty synthetic reported worlds 3-22,
+The frozen v1 study covers 120 saved runs: six arms on the twenty synthetic reported worlds 3-22,
 every arm at the cutoff frozen in the tuning freeze (tag `tuning-freeze`), scored by
 `rta eval --frozen` as the [evaluation protocol](docs/evaluation-protocol.md) fixes it.
 **Every reported run used FakeMeko, the in-process stand-in for Meko; none used live Meko.** The
@@ -57,8 +57,8 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
 
 Exploratory v2 work ([hybrid detection](docs/hybrid.md), [customer profiles](docs/v2-protocol.md),
 [v2 worlds](docs/v2-worlds.md), [novel-attack detection](docs/v2-novel-detection.md)) is opt-in,
-offline and separate from the frozen v1 study. Its figures are exploratory, not reported results,
-and change none of the results above.
+uses no live Meko and is separate from the frozen v1 study. Its figures are exploratory, not
+reported results, and change none of the results above.
 
 ## See it
 
@@ -66,8 +66,7 @@ and change none of the results above.
 uv sync --extra ui
 uv run --extra ui rta demo                  # development world 100, opens http://127.0.0.1:8501
 uv run rta demo --prepare-only --seed 100   # only the two replays, no UI
-uv run rta walkthrough data/generated/demo/demo-seed-100-memory-patterns-rules \
-                       data/generated/demo/demo-seed-100-memory-off-rules
+uv run rta walkthrough data/generated/demo/demo-seed-100-memory-patterns-rules data/generated/demo/demo-seed-100-memory-off-rules
 ```
 
 The demo replays one development world (100-119, `--seed`) with memory off and on, using rules
