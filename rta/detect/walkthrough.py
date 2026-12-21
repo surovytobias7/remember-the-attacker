@@ -29,7 +29,8 @@ for no other (``rta.detect.score.shown_waves``, the gate the evaluation uses).
 
 **Reported runs** (``rta reported``) print the protocol's result header: the generator version, the
 freeze commit, the model, the CLI version, N_live and every arm's cutoff. Every run whose world is
-given apart (``--world``) is checked against it: the same events, in the same order.
+given apart (``--world``) is checked against it: the same events, in the same order. A reported run
+is also checked against the signals re-derived from that world (``_check_views``).
 """
 
 from __future__ import annotations
@@ -216,7 +217,6 @@ def _versions(summary: Mapping[str, Any]) -> dict[str, Any] | None:
         "model": pin.get("model"),
         "cli": pin.get("cli_version"),
         "degraded": len(summary["degradations"]),
-        "events": summary["stats"]["events"],
     }
 
 
@@ -409,12 +409,13 @@ class Derived:
     signals: Mapping[str, tuple[str, ...]]  # event id -> signal names it raised
     window: Mapping[str, tuple[str, ...]]  # event id -> signal names in its account's window
     links: Mapping[str, tuple[Link, ...]]  # event id -> reused identifiers
+    channels: Mapping[str, frozenset[str]] = field(default_factory=dict)  # event id -> window's channels
 
 
 def derive(run: Run) -> Derived:
     features = Features(run.accounts)
     index = LinkIndex(run.accounts)
-    signals, window, links = {}, {}, {}
+    signals, window, links, channels = {}, {}, {}, {}
     for event in run.all_events:
         raised = features.observe(event)
         found = index.links(event)
@@ -423,10 +424,26 @@ def derive(run: Run) -> Derived:
             raise WalkthroughError(f"the link index disagrees with the features on {event['event_id']}")
         if event["event_id"] in run.event_by_id:
             signals[event["event_id"]] = tuple(s.name for s in raised)
-            names = {s.name for s in features.window(event["account_id"], epoch(event["ts"]))}
+            in_window = features.window(event["account_id"], epoch(event["ts"]))
+            names = {s.name for s in in_window}
+            channels[event["event_id"]] = frozenset(s.channel for s in in_window)
             window[event["event_id"]] = tuple(n for n in PHRASES if n in names)
             links[event["event_id"]] = tuple(found)
-    return Derived(signals, window, links)
+    return Derived(signals, window, links, channels)
+
+
+def _check_views(run: Run) -> None:
+    """A model agent is asked about a case exactly when its channel has a signal in the case window
+    (``ModelAgent.observe``). The signals come from the world and the source of each observation from
+    the trace, so a world with other events than the run's would show here."""
+    channels = derive(run).channels
+    for trace in run.traces:
+        for o in trace["observations"]:
+            if (o["source"] == "model") != (o["channel"] in channels[trace["event_id"]]):
+                raise WalkthroughError(
+                    f"{run.run_id} does not match the given world: the {o['channel']} agent at "
+                    f"{trace['event_id']}"
+                )
 
 
 # ----- choosing cases ------------------------------------------------------------------------------
@@ -1112,8 +1129,8 @@ def _why_missed(run: Run, c: Campaign, rows: Sequence[Mapping[str, Any]]) -> lis
         f"- Recall over the case's {_plural(len(traces), 'update')}: Meko returned "
         f"{_plural(len(hits), 'pattern candidate')}, and verification accepted {accepted or 'none'}"
         + (" (the case did not follow a confirmed pattern's ordered steps)" if unlike else "")
-        + f". A confirmed pattern counted at {counted or 'no'} update{'' if counted == 1 else 's'}, a "
-        f"corroboration by another account's case at {corroborated or 'none'}."
+        + f". Updates at which a confirmed pattern counted: {counted}; at which another account's case "
+        f"corroborated this one: {corroborated}."
     )
     return out
 
@@ -1248,6 +1265,12 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
                 if trace is None:
                     continue
                 used = trace["memories_used"]
+                if not used:
+                    out.append(
+                        f"- In this arm the same update ({event_id}, shown above) recalled no memory, so "
+                        "none that holds the claim."
+                    )
+                    continue
                 signals = sum(1 for u in used if u["memory_id"] in run.writes)
                 cites = [d for d in run.citing if d["event_id"] == event_id and claim.key in d["claims"]]
                 out.append(
@@ -1287,9 +1310,12 @@ def _versions_block(runs: Sequence[Run]) -> list[str]:
         arm = next((a for a in ARMS if a.run_key == (run.agents, run.memory, poisoning)), None)
         if arm is None or v["backend"] != "fake" or run.cutoff != record.tau(arm.name, "fake"):
             raise WalkthroughError(f"{run.run_id} is not a FakeMeko run of an arm at its frozen cutoff")
+        if run.agents == "model":
+            _check_views(run)
+        contacts = f" and {len(run.injected)} injected contacts" if run.injected else ""
         rows.append(
             f"| `{run.run_id}` | {arm.name} | {run.agents} | {run.memory} | {poisoning} | {run.cutoff} "
-            f"| {v['events']} | {v['degraded'] or 'none'} |"
+            f"| {len(run.all_events) - len(run.injected)}{contacts} | {v['degraded'] or 'none'} |"
         )
     called = {(v["model"], v["cli"]) for v in every if v["model"]}
     if len({(v["commit"], v["generator"]) for v in every}) > 1 or len(called) > 1:
@@ -1305,8 +1331,10 @@ def _versions_block(runs: Sequence[Run]) -> list[str]:
         "|---|---|---|---|---|---:|---:|---|",
         *rows,
         "",
-        "The world given to the command was checked against each run: the same generator version, and one "
-        "decision for each of its events, with the same id, time and account, in the same order.",
+        "The world given to the command was checked against each run: the same generator version; one "
+        "decision for each of its events, with the same id, time and account, in the same order; and, at "
+        "every shown case update, the model was asked about a channel exactly when this world's events "
+        "raise a signal in it.",
         "",
         f"_Generator {every[0]['generator']}; tuning freeze commit {every[0]['commit']}; model {model}; "
         f"CLI {cli}; N_live {record.n_live}; τ {taus}._",

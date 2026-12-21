@@ -366,7 +366,10 @@ def reported(runs: dict[str, Path], tmp_path_factory: pytest.TempPathFactory) ->
         if name == "on":
             decisions = [{**d, "action": "allow"} if d["event_id"] in new_attack else d for d in decisions]
         _dump(directory / "decisions.jsonl", decisions)
-        _dump(directory / "trace.jsonl", [t for t in _lines(run / "trace.jsonl") if t["event_id"] in kept])
+        traces = [t for t in _lines(run / "trace.jsonl") if t["event_id"] in kept]
+        for o in (o for t in traces for o in t["observations"] if o["signals"]):
+            o |= {"source": "model", "model": PIN["model"]}  # an agent is asked when it has a signal
+        _dump(directory / "trace.jsonl", traces)
         if (run / "injected_decisions.jsonl").is_file():
             (directory / "injected_decisions.jsonl").write_bytes(
                 (run / "injected_decisions.jsonl").read_bytes()
@@ -407,6 +410,11 @@ def test_reported_runs_print_the_result_header(
     assert "is one illustration, not a result" in text
     for name, arm in (("on", "C"), ("off", "A"), ("governed", "D"), ("naive", "D-naive")):
         assert f"| `stand-in-{name}` | {arm} | model |" in text
+    events = len(_lines(reported["world"] / "events.jsonl"))
+    assert text.count(f" | {events} | none |") == 2
+    assert text.count(f" | {events} and {len(runs[2].injected)} injected contacts | none |") == 2
+    # The model names itself on every observation it made.
+    assert "| model (claude-opus-5-5) |" in text
     # A run that is not a reported one (rta run, rta demo) has no such header.
     assert "tuning freeze commit" not in document
     assert "live Meko" not in document
@@ -452,6 +460,16 @@ def test_a_world_the_run_did_not_replay_is_refused(reported: dict[str, Path], tm
     (other / "manifest.json").write_text(json.dumps({**manifest, "generator_version": "world-v9"}), "utf-8")
     with pytest.raises(W.WalkthroughError, match=r"ran on generator world-v1\.1, not world-v9"):
         W.load_run(reported["on"], other)
+
+
+def test_a_world_with_other_signals_is_refused(reported: dict[str, Path], frozen_record: None) -> None:
+    """An update whose agents were not asked although the world raises a signal in their channel."""
+    (on,) = _load(reported, "on")
+    trace = on.traces[0]
+    silent = [{**o, "source": "rules", "model": None} for o in trace["observations"]]
+    other = dataclasses.replace(on, traces=[{**trace, "observations": silent}, *on.traces[1:]])
+    with pytest.raises(W.WalkthroughError, match=r"does not match the given world: the \w+ agent"):
+        W.render([other], W.pick_cases([on], [trace["case_id"]]))
 
 
 def test_wave_3_stays_held_out_unless_the_freeze_unlocks_it(
@@ -525,6 +543,7 @@ def test_missed_wave_3_is_added_and_changes_nothing_else(
         "- Confirmed patterns the run had learned before the case: pattern-1 (W1-",
         "- Exact identifiers: the campaign shares ",  # the stand-in is a returning campaign
         "- Recall over the case's ",
+        "Updates at which a confirmed pattern counted: ",
     ):
         assert part in evaluator, part
     parts = W.detector_parts(with_miss.read_text("utf-8"))
