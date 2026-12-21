@@ -23,7 +23,7 @@ settings and reads no settings file, so it stays on FakeMeko even when `RTA_MEKO
 otherwise. A replay takes a few seconds; the outputs go to `data/generated/demo/` (ignored by
 git), one `rta run` output per arm in a directory named `demo-seed-<n>-memory-<arm>-rules`, so
 the demo never takes an `rta run` directory for one of its own. Streamlit and Plotly are the optional `ui` extra, so the
-detector, its tests and CI do not install them.
+detector and its tests do not need them. CI runs the whole suite without the extra, then installs it for the tests that open the app.
 
 **Only complete, current replays are shown.** Each replay is written to a temporary directory,
 stamped (`demo-stamp.json`: seed, arm, rules agents, cutoff, the playbook explanation and the case

@@ -5,7 +5,10 @@ uv run pytest -m "not live" -q          # the whole suite, one process
 uv run pytest -m "not live" -q -n auto  # the same tests, one worker per CPU core (pytest-xdist)
 ```
 
-Both commands run the same tests and must give the same result. Nothing in either calls Meko, AMP or
+Both commands run the same tests and must give the same result. The tests that open the demo app or
+draw the result charts need the optional `ui` extra and are skipped without it; with it installed
+(`uv sync --extra ui`) the same commands run them too. CI does both: the suite without the extra, then
+these test files with it, where a skipped test fails the step. Nothing in either calls Meko, AMP or
 the Claude CLI: tests marked `live` run only with `--live` (tests/conftest.py).
 
 ## Where the time goes
