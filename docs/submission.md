@@ -278,8 +278,9 @@ versions and cutoffs under every result table.
   confirmed difference.
 - **Poisoning (H6).** Under simulated verbatim extraction, **0** of arm D's decisions cited a planted
   claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is expected by design;
-  H6 counts citations, and the evaluator does not yet report the actions taken on the targeted
-  events.
+  H6 counts citations, not changed actions. As a description without a test, computed after the other
+  results were known, the two arms took a different action on 7 of the 1,201 events the claims
+  target; this does not show why ([table](results.md#actions-on-the-events-the-claims-target-description-no-test)).
 - **Limits.** The worlds are synthetic, from one generator. The pooled benign rates are under the
   5% budget, but arms A, B and C each exceed it in 8 or 9 of the 20 worlds (no rate is reported
   for D and D-naive). One run was repeated after

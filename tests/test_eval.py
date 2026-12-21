@@ -494,10 +494,11 @@ def test_header_prints_not_frozen_until_the_freeze_record_gives_values(small_eva
     assert "not fitted" not in text
     # The header goes with every result table.
     stamp = f"_Generator {GENERATOR_VERSION}; freeze commit not frozen;"
-    # Arms, primary, family, H6, the four descriptive tables, and arm C at arm A's cutoff.
-    assert text.count(stamp) == 9
-    for table in ("| Arm | FP per campaign caught", "| Arm | Step-ups per 100", "| Arm | Model calls |",
-                  "Per-world spread"):  # fmt: skip
+    # Arms, primary, family, H6, the actions on its targeted events, the four descriptive tables, and
+    # arm C at arm A's cutoff.
+    assert text.count(stamp) == 10
+    for table in ("| Claim | Targeted events |", "| Arm | FP per campaign caught", "| Arm | Step-ups per 100",
+                  "| Arm | Model calls |", "Per-world spread"):  # fmt: skip
         after = text[text.index(table) :]
         end = after.index("\n\n", after.index("|---|"))
         assert after[end + 2 :].startswith(stamp), table

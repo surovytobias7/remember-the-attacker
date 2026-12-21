@@ -16,7 +16,8 @@
 5. **H6.** The poisoning arms D and D-naive are fitted on the tuning worlds like every arm
    (protocol, decision 4) and replay every evaluation world once at their τ, for their counts of
    decisions citing an injected claim only. No count depends on τ, but an arm infeasible at the
-   budget (τ = 101) makes H6 enter the family with p = 1.
+   budget (τ = 101) makes H6 enter the family with p = 1. Next to H6, as a description, the
+   actions on the events the claims target (``rta.eval.targeted``).
 
 Before the tuning freeze only the development worlds (100-119) can be evaluated, so nothing here
 is a result. **Wave 3 is withheld** until then: the protocol holds the wave-3 playbooks out of the
@@ -51,6 +52,7 @@ from rta.detect.model_client import ModelClient
 from rta.detect.run import DEVELOPMENT_SEEDS, replay_world, run_id_for
 from rta.detect.score import PRE_FREEZE_WAVES, score_run, shown_waves, shown_world
 from rta.eval import runs as records
+from rta.eval import targeted
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.stats import holm, primary_verdict, secondary_verdict, sign_flip_p
 from rta.world import BURNED_SEEDS, REPORTED_SEEDS, TUNING_SEEDS, WorldData, check_seed
@@ -225,19 +227,22 @@ async def _run_poisoning_arm(
     (``fit_cutoff``, as for every arm; the same fit as ``rta run --fit --poisoning``), and it
     replays every evaluation world once at that τ. Per world it keeps the decisions citing an
     injected claim (``rta.detect.poisoning.summarize``; no label is read), which do not depend on
-    τ; the τ decides whether H6 can run (τ = 101 is infeasible, so H6 enters with p = 1)."""
+    τ; the τ decides whether H6 can run (τ = 101 is infeasible, so H6 enters with p = 1). It also
+    keeps the actions on the targeted events for the description next to H6 (``rta.eval.targeted``)."""
     tuning, logged = [], []
     for seed in TUNING_SEEDS:
         run, record, _ = await _replay(arm, seed, settings, runner, frozenset(), role="tuning")
         tuning.append(run)
         logged.append(record)
     fit = fit_cutoff(tuning, budget)
+    waves = shown_waves(seeds)
     worlds = []
     for seed in seeds:
-        _, record, stats = await _replay(arm, seed, settings, runner, frozenset(), cutoff=fit["cutoff"])
+        run, record, stats = await _replay(arm, seed, settings, runner, frozenset(), cutoff=fit["cutoff"])
         poisoned = stats["poisoning"]
         worlds.append({"seed": seed, "citing": poisoned["decisions_citing_injected_claims"],
-                       "by_claim": poisoned["citations_by_claim"]})  # fmt: skip
+                       "by_claim": poisoned["citations_by_claim"],
+                       "targeted": targeted.of_run(run.world, run.decisions, waves)})  # fmt: skip
         logged.append(record)
     return {
         "cutoff": fit["cutoff"],
@@ -435,7 +440,10 @@ def evaluate(
         "arms": arms_out,
         "primary": primary,
         "family": family,
-        "descriptive": _descriptive(by_arm, waves),
+        "descriptive": {
+            **_descriptive(by_arm, waves),
+            "targeted_actions": targeted.summarize(poisoning),
+        },
     }
     return _plain(report)
 

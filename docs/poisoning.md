@@ -248,5 +248,5 @@ case in the bullets below was measured before the change and was not measured ag
 - The evaluation harness (`rta eval`) runs arms D and D-naive for H6 only: it fits each one's τ on
   the tuning worlds (decision 4), calls `replay_world(..., poisoning=...)` on every evaluation world
   at that τ and takes d_s from `stats.poisoning.decisions_citing_injected_claims`. An arm with
-  τ = 101 makes H6 enter with p = 1. It does not report the actions on targeted events yet
+  τ = 101 makes H6 enter with p = 1. Next to H6 it describes the actions on the targeted events
   ([`docs/evaluation-harness.md`](evaluation-harness.md)).

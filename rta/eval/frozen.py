@@ -69,6 +69,7 @@ from rta.detect.reported import FAILURE, STARTED, is_run_id_of, summary_failure
 from rta.detect.run import run_id_for
 from rta.detect.score import shown_waves
 from rta.eval import runs as records
+from rta.eval import targeted
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.harness import WorldRun, _plain, evaluate, shown_run
 from rta.world import WorldData, generate
@@ -576,8 +577,10 @@ def run_frozen_eval(
                 run["worlds"].append(WorldRun(seed, world, chosen.decisions, waves))
             else:
                 poisoned = chosen.summary["stats"]["poisoning"]
+                actions = targeted.of_run(world, chosen.decisions, waves)
                 run["worlds"].append({"seed": seed, "citing": poisoned["decisions_citing_injected_claims"],
-                                      "by_claim": poisoned["citations_by_claim"]})  # fmt: skip
+                                      "by_claim": poisoned["citations_by_claim"],
+                                      "targeted": actions})  # fmt: skip
 
     def run_of(arm: Arm) -> dict[str, Any]:
         return runs[(*arm.run_key, taus[arm.name])]
