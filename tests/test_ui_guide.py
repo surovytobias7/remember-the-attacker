@@ -48,6 +48,9 @@ def test_the_intro_says_development_world_and_not_a_result(demo: D.Demo) -> None
     text = " ".join(G.intro(demo))
     assert f"development world {SEED}" in text
     assert "not a result" in text
+    # The study is frozen and published: the intro points to it and shows none of its figures.
+    assert "docs/results.md" in text
+    assert "before the tuning freeze" not in text
     assert "evaluator's view" in text
     assert "FakeMeko" in text
     assert G.RECOGNISED in text
@@ -163,6 +166,8 @@ def test_case_labels_and_update_counts() -> None:
     assert G.recognised_label(pairs) == f"{G.RECOGNISED} pattern-1 (behaviour, exact indicator)"
     assert G.update_counts(2, 1, 1) == "2 memory reads, 1 accepted by code, 1 memory written"
     assert G.update_counts(1, 0, 4) == "1 memory read, 0 accepted by code, 4 memories written"
+    assert G.memories(0, "recalled") == "0 recalled memories"
+    assert G.memories(1, "recalled") == "1 recalled memory"
 
 
 def _guide_views(demo: D.Demo) -> list:

@@ -11,7 +11,7 @@ that carries evaluator facts says so in its name or docstring (``Campaign``, ``q
 ``shared_indicators``), and the app shows them under an "evaluator's view" heading.
 
 **Wave 3 is held out.** The evaluation protocol ("Worlds") holds the wave-3 playbooks out of the
-design, and no wave-3 outcome may be shown before the tuning freeze. So the loader drops wave 3
+design, and the demo keeps hiding wave 3 after the tuning freeze. So the loader drops wave 3
 before anything else sees it: every event from the first day of wave 3 on (from the world
 config, not from the campaigns), every event labelled wave 3, every wave-3 campaign, and every
 decision and trace line of those events. Of ``summary.json`` only the wave-1 and wave-2 outcomes

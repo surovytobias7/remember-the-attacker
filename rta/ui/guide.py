@@ -24,7 +24,7 @@ def intro(demo: D.Demo) -> list[str]:
     return [
         f"**A replay of a synthetic bank**: development world {demo.seed}, "
         f"{len(demo.world.accounts)} customers, waves 1 and 2 of three attack waves. A development "
-        "world, not a result: the reported worlds do not exist before the tuning freeze.",
+        "world, not a result: the frozen study ran on other worlds, and its results are in docs/results.md.",
         f"**The same detector runs twice on the same events**: {D.ARM_NAMES[D.OFF].lower()} "
         f"({D.ARM_SHAPES[D.OFF]}) and {D.ARM_NAMES[D.ON].lower()} ({D.ARM_SHAPES[D.ON]}). Every "
         "event gets a risk score and an action: ○ allow, ◆ step-up, ■ hold or ✕ block. When an "
@@ -161,8 +161,12 @@ def case_label(case_id: str, item: D.QueueItem | None, pairs: Sequence[tuple[str
 
 def update_counts(reads: int, accepted: int, written: int) -> str:
     """The fold title's summary of one case update's memory traffic."""
-    wrote = f"{written} {'memory' if written == 1 else 'memories'} written"
-    return f"{D.plural(reads, 'memory read')}, {accepted} accepted by code, {wrote}"
+    return f"{D.plural(reads, 'memory read')}, {accepted} accepted by code, {memories(written)} written"
+
+
+def memories(count: int, kind: str = "") -> str:
+    """``1 memory``, ``2 memories``; with a kind, ``2 recalled memories``."""
+    return f"{count} {kind + ' ' if kind else ''}{'memory' if count == 1 else 'memories'}"
 
 
 def queue_index(run: D.Run) -> Mapping[str, D.QueueItem]:

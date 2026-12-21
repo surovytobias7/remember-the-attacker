@@ -12,7 +12,8 @@ uv run --extra ui rta demo                  # world 100, opens http://127.0.0.1:
 uv run --extra ui rta demo --seed 107       # another development world (100-119)
 uv run rta demo --prepare-only              # only produce the two replays (no Streamlit needed)
 uv run --extra ui rta demo --refresh        # replay both arms again
-uv run --extra ui streamlit run rta/ui/app.py -- --seed 100   # the app alone; replays if needed
+# the app alone; replays if needed
+uv run --extra ui streamlit run rta/ui/app.py --server.showEmailPrompt false -- --seed 100
 ```
 
 It needs no API key and spends no Meko quota: both replays use rules agents on FakeMeko through
@@ -25,8 +26,9 @@ the demo never takes an `rta run` directory for one of its own. Streamlit and Pl
 detector, its tests and CI do not install them.
 
 **Only complete, current replays are shown.** Each replay is written to a temporary directory,
-stamped (`demo-stamp.json`: seed, arm, rules agents, cutoff, generator version and a SHA-256 of
-the code that produces a replay: `rta/world`, `rta/detect`, `rta/memory` and `rta/replay.py`) and
+stamped (`demo-stamp.json`: seed, arm, rules agents, cutoff, the playbook explanation and the case
+files being on, generator version and a SHA-256 of the code that produces a replay: `rta/world`,
+`rta/detect`, `rta/memory`, `rta/playbooks` and `rta/replay.py`) and
 only then moved into place, so a replay that stopped half-way is never shown; the previous
 replay is kept until its replacement is in place. The app refuses a replay that lacks any file
 the loader reads (the stamp, `summary.json`, `decisions.jsonl`, `trace.jsonl` and the world's
@@ -42,8 +44,11 @@ directory, which is empty and removed when the app stops, so Streamlit reads no 
 (it would otherwise copy their values into the environment). A set address also keeps a headless
 Streamlit from looking up the machine's external IP address online. `.streamlit/config.toml`
 sets the same for a direct `streamlit run` from the repository root (`[secrets] files = []`).
+`rta demo` also turns off Streamlit's first-run question for an email address: on a machine where
+Streamlit never ran, the terminal would wait for an answer, with no app served until then. A direct
+`streamlit run` needs `--server.showEmailPrompt false` for that, as in the command above.
 
-![From wave 1 to wave 2 on development world 100](images/ui-journey.png)
+![The demo on development world 100: the wave-3 notice, the header figures, the six tabs and the story cards of the first tab](images/ui-journey.png)
 
 ## What it shows
 
@@ -219,9 +224,11 @@ by an exact indicator (device fp-d6c71945d150, which the confirmed help-desk tak
 used) at step 3 and blocks there. It is not the same attacker returning: W1-04 was run by crew
 harbor and W2-02 by crew static, two crews of ring R1 that share the ring's phone (evaluator's
 view). Memory on blocks 59 minutes and four steps before memory off, which first flags
-the cash-out itself. Memory on catches 4 of 6 wave-2 campaigns before the harm, memory off 3;
-each arm flags 4 of 139 genuine customers and steps up 25 before wave 3, and opens 65 cases, 14
-of them with a hold or block. One development world is an example, not a result; the pilot over
+the cash-out itself. Memory on catches 4 of 6 wave-2 campaigns before the harm, memory off 3.
+Before wave 3 memory on flags 5 of 139 genuine customers, one more than memory off (4): on C0018's
+case code accepted a corroboration from another case, which turned a step-up into a hold. Each arm
+steps up 25 genuine customers and opens 65 cases, 15 of them with a hold or block with memory on
+and 14 with memory off. One development world is an example, not a result; the pilot over
 the twenty development worlds is in [`docs/detection.md`](detection.md).
 
 ## Code
@@ -240,8 +247,8 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   [`tests/test_ui_guide.py`](../tests/test_ui_guide.py), with held-out inputs scrambled.
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
   each in a temporary directory that is stamped and then moved into place. The replays carry the
-  opt-in playbook explanation, which changes no decision; the stamp records it, and the code
-  digest covers the playbooks' files.
+  opt-in playbook explanation and the case files, which change no decision; the stamp records
+  both, and the code digest covers the playbooks' files.
 - [`rta/ui/app.py`](../rta/ui/app.py): the Streamlit app, a layout over the view models.
   Colours follow the arms (memory off blue, memory on orange); lines also differ by dash and
   actions by marker shape, so colour never carries meaning alone, and every chart has a table or
@@ -259,4 +266,7 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
 - Model agents: the demo replays rules agents only (the model arms' cutoffs are fitted and frozen
   for the study, but the demo does not use them).
 - Live Meko: the UI uses FakeMeko only.
-- Arm B's and D's shapes, the poisoning arm and the evaluation harness's reports.
+- Arm B's and D's shapes, the poisoning arm and the evaluation harness's reports. The frozen
+  study's charts and tables have an optional page of their own,
+  [`rta/ui/results_app.py`](../rta/ui/results_app.py), which needs the evaluator's report
+  ([the results](results.md), "Provenance and reproduction") and is not part of the demo.

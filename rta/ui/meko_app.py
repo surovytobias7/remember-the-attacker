@@ -38,6 +38,7 @@ def calls_figure(calls: dict[str, int]) -> go.Figure:
             text=[str(calls[t]) for t in tools],
             textposition="outside",
             textfont={"color": INK},
+            cliponaxis=False,  # a label past the axis runs into the margin instead of being cut
             hovertemplate="%{y}: %{x} calls<extra></extra>",
             name="Meko calls, memory on",
         )
@@ -200,7 +201,7 @@ def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | No
     st.caption(
         f"{context.case_id} on {context.account_id}, run `{context.run_id}`: "
         f"{D.plural(len(context.updates), 'case update')}, "
-        f"{D.plural(len(context.accepted), 'recalled memory')} accepted by code verification."
+        f"{G.memories(len(context.accepted), 'recalled')} accepted by code verification."
     )
     st.markdown("**Decision trace: one conversation turn per case update**")
     st.dataframe(
@@ -234,8 +235,8 @@ def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
     markdown = M.showcase_walkthroughs(runs)
     st.caption(
         "`rta walkthrough --pick showcase` over these two replays: a case caught earlier thanks to a "
-        "recalled confirmed pattern, a genuine customer stepped up or held, and a cross-channel case. "
-        "Each walkthrough ends with its evaluator's view under its own heading."
+        "recalled confirmed pattern, a genuine customer blocked, held or stepped up, and a "
+        "cross-channel case. Each walkthrough ends with its evaluator's view under its own heading."
     )
     st.download_button(
         "Download the showcase walkthroughs (Markdown)",

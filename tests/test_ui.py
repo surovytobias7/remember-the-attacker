@@ -960,6 +960,8 @@ def test_demo_launches_streamlit_without_usage_statistics(
     flags = dict(zip(command[5:end:2], command[6:end:2], strict=True))
     assert flags["--browser.gatherUsageStats"] == "false"
     assert flags["--server.headless"] == "true"
+    # A first-ever start must not wait in the terminal for an email address (seen on a clean HOME).
+    assert flags["--server.showEmailPrompt"] == "false"
     assert flags["--server.port"] == "9001"
     # Loopback only, so Streamlit also never looks up the machine's external address.
     assert flags["--server.address"] == flags["--browser.serverAddress"] == "127.0.0.1"
