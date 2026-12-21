@@ -48,6 +48,9 @@ def test_the_intro_says_development_world_and_not_a_result(demo: D.Demo) -> None
     text = " ".join(G.intro(demo))
     assert f"development world {SEED}" in text
     assert "not a result" in text
+    # The study is frozen and published: the intro points to it and shows none of its figures.
+    assert "docs/results.md" in text
+    assert "before the tuning freeze" not in text
     assert "evaluator's view" in text
     assert "FakeMeko" in text
     assert G.RECOGNISED in text

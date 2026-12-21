@@ -270,9 +270,14 @@ def test_the_meko_tab_renders_and_says_it_is_fake_meko(runs: Path, monkeypatch: 
     shown = _rendered(at)
     text = repr(shown)
     assert "How Meko is used" in text
+    assert "0 recalled memories accepted by code verification" in text
+    # The walkthrough pick prefers a blocked or held customer, and the caption says so.
+    assert "a genuine customer blocked, held or stepped up" in text
     assert "rta-decider" in text
     assert "context_search" in text
     assert "W3-" not in text
+    # The calls chart's numbers are not cut off at the end of its axis.
+    assert any('"cliponaxis":false' in spec.replace(" ", "") for spec in shown["charts"])
     # The showcase case's flagged update shows its playbook passage, not only its heading.
     demo = D.load_demo(runs, SEED)
     show = D.pick_showcase(demo)

@@ -64,6 +64,9 @@ def streamlit_command(runs: Path, seed: int, *, port: int, headless: bool, secre
         "--server.address", ADDRESS,
         "--server.port", str(port),
         "--server.headless", "true" if headless else "false",
+        # On a machine where Streamlit never ran, a start with a browser asks for an email address
+        # in the terminal and serves nothing until it is answered (and would send the address).
+        "--server.showEmailPrompt", "false",
         "--browser.serverAddress", ADDRESS,
         # Streamlit sends usage statistics unless told not to; the demo sends nothing anywhere.
         "--browser.gatherUsageStats", "false",
