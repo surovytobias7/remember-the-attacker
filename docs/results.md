@@ -80,7 +80,7 @@ them, so their cells stay empty here; they are not zero and are not C's (see
 ![Genuine customers flagged per arm against the 5% budget: B0 3.7%, A 4.7%, B 4.9%, C 4.7%](images/results/benign-flags.png)
 
 The pooled rates are all under the 5% budget, but the budget was fitted on the tuning worlds:
-on the reported worlds 8 or 9 of the 20 worlds exceed it for each model arm (column above). Per
+on the reported worlds 8 or 9 of the 20 worlds exceed it for each of A, B and C (column above). Per
 world, of 134 benign customers (7 or more is over the budget):
 
 | Arm | Benign customers flagged, worlds 3-22 |
@@ -347,8 +347,8 @@ The protocol asks for these too, and the evaluator's report does not have them:
   30 days, three attack waves. The effect size is the one observed in these worlds.
 - **Wave 3 weakness.** C caught 2/100 wave-3 campaigns against A's 10/100; memory of confirmed
   campaigns does not generalise to new playbooks on new infrastructure here (see above).
-- **Budget overruns per world.** Pooled benign rates are under 5%, but each model arm exceeds the
-  budget in 8 or 9 of the 20 worlds.
+- **Budget overruns per world.** Pooled benign rates are under 5%, but arms A, B and C each exceed
+  the budget in 8 or 9 of the 20 worlds (no rate is reported for D and D-naive).
 - **H6 counts citations only**, under a simulated worst case of extraction (see above).
 - **Repeats and pauses.** One run was repeated after an infrastructure failure (D-naive on world 5:
   the first run's process stopped). Usage-limit pauses occurred in some runs; a pause changes only
@@ -371,7 +371,7 @@ Scoring and charts, offline (no model and no Meko calls; the runs directory is o
 out="$(mktemp -d -p "$HOME")"
 uv run rta eval --frozen --runs <reported runs> --out "$out"
 uv run --extra ui rta charts --report "$out/eval.json" --out docs/images/results
-uv run --extra ui streamlit run rta/ui/results_app.py -- --report "$out/eval.json"   # optional page
+uv run --extra ui streamlit run rta/ui/results_app.py --server.showEmailPrompt false -- --report "$out/eval.json"   # optional page
 ```
 
 `rta charts` ([`rta/commands/charts.py`](../rta/commands/charts.py),
