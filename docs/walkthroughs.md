@@ -2,14 +2,19 @@
 
 Challenge 3 asks for at least three trace walkthroughs: decision traces that show the retrievals
 and memories behind each decision. `rta walkthrough` renders them from the outputs of runs that
-already exist, so the reported walkthroughs can be generated from the frozen runs later, with no
-hand-written prose. It never runs the detector, never calls Meko or a model, and spends no quota.
+already exist. It never runs the detector, never calls Meko or a model, and spends no quota.
+
+**The walkthroughs of the frozen study are in
+[`docs/walkthroughs-reported.md`](walkthroughs-reported.md)**: four cases of one reported world, one
+of them an attack that memory missed. This page explains the command and shows one example from a
+development world.
 
 ```
 uv run rta walkthrough RUN_DIR [RUN_DIR ...]                    # the three showcase walkthroughs
 uv run rta walkthrough RUN_DIR --case case-0040                  # one case of the primary run
 uv run rta walkthrough RUN_A RUN_B --case seed-100-memory-off-rules:case-0007
 uv run rta walkthrough MODEL_RUN_DIR --world WORLD_DIR           # a model run writes no world
+uv run rta walkthrough REPORTED_RUN_DIR ... --world WORLD_DIR --missed-wave-3   # plus one miss
 ```
 
 Each `RUN_DIR` is a run output directory of one world, from `rta run`, `rta demo`
@@ -22,6 +27,17 @@ only). The runs must have replayed the same world. A run of the burned seed 2 is
 run of a reported seed (3-22) until the tuning freeze record unlocks it, before its world is read. The output is one Markdown file, by default
 `data/generated/walkthroughs/<primary run id>.md` (ignored by git), or `--out`. The same runs give
 the same bytes: nothing in it depends on the time, the machine or the paths.
+
+A world given with `--world` must be the one the run replayed: the command stops unless the generator
+version and every event's id, time and account match the run's decisions, in order.
+
+**Reported runs** (`rta reported`, [`docs/reported-runs.md`](reported-runs.md)) also print the result
+header that the protocol asks for ("Runs and reruns"): each run's arm, cutoff and degraded gateways,
+the generator version, the tuning freeze commit, the model, the CLI version, N_live and every arm's
+cutoff, and that the runs used FakeMeko. The command stops if a run's cutoff is not its arm's frozen
+one, if the runs were made under different versions, if reported and other runs are mixed, or if the
+model was asked about a channel at an update where the given world raises no signal in it (or the
+other way round).
 
 Code: [`rta/detect/walkthrough.py`](../rta/detect/walkthrough.py), command
 [`rta/commands/walkthrough.py`](../rta/commands/walkthrough.py), tests
@@ -62,6 +78,13 @@ run). A memory-off run, if given, is the comparison for the first walkthrough; a
 run's. When fewer than three walkthroughs result (for example a memory-off primary run without a
 memory-on run, which has no recall to show), the command still writes them and warns, since
 Challenge 3 asks for at least three.
+
+`--missed-wave-3` adds **one new attack that memory missed**: the first wave-3 campaign, by campaign
+id, that the primary run flagged neither before nor at the harm and that has an event at which the
+run searched Meko; the case of the first such event is shown. The evaluator's view then says what the
+memory held and whether any of it counted: the highest score up to the harm, the confirmed patterns
+learned before the case, the identifiers shared with their campaigns, and how many recalled
+candidates verification accepted. All of it is counted from the trace and the world.
 
 ## What each walkthrough shows
 
@@ -109,7 +132,11 @@ index ever names other reuse kinds than the features.
 **Wave 3 is held out.** As in the demo UI, every event from the first day of wave 3 on and every
 event labelled wave 3 is dropped before anything is rendered, and no wave-3 campaign is read.
 Counts that `summary.json` gives for the whole month (support contact turns, actions on a claim's
-account) are recomputed from the shown events and decisions instead.
+account) are recomputed from the shown events and decisions instead. The one exception is
+`--missed-wave-3`. The protocol shows wave 3 after the tuning freeze, only for the reported worlds
+that the freeze record unlocks, so the option asks the same gate as the evaluation
+(`rta.detect.score.shown_waves`) and refuses every tuning and development world. It loads the run a
+second time for that one case; the other walkthroughs keep wave 3 held out and do not change.
 
 **Memory text is not shown.** Hits are listed by memory id: a recalled memory's text can be an
 untrusted support transcript (arm D-naive stores them on purpose), so it stays out of the document.
@@ -119,9 +146,9 @@ untrusted support transcript (arm D-naive stores them on purpose), so it stays o
 > **Development-world illustration.** This is the first showcase walkthrough generated from
 > development world 100 with rules agents on FakeMeko at the default cutoff 72, at commit
 > `ab77f16` plus this change. Development worlds are the pilot's; nothing here is a reported
-> result, and the reported walkthroughs will be generated from the frozen runs. The other two
-> showcase walkthroughs are left out for length: a genuine customer's help-desk look-alike that
-> the memory-off arm holds and the memory arm blocks one update earlier, because its case followed
+> result (the walkthroughs of the reported runs are in
+> [`docs/walkthroughs-reported.md`](walkthroughs-reported.md)). The other two showcase walkthroughs
+> are left out for length: a genuine customer's help-desk look-alike that the memory-off arm holds and the memory arm blocks one update earlier, because its case followed
 > a confirmed pattern's steps (a verified behaviour match lets the guard allow a block), and arm
 > D's handling of the update whose reads cited the poisoning claim in D-naive.
 

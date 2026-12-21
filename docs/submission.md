@@ -9,7 +9,8 @@ the only source of result numbers. Figures from the **development worlds 100-119
 "development worlds; not a result".
 
 Other pages give the details: the binding [evaluation protocol](evaluation-protocol.md), the
-[detector](detection.md), the [demo](ui.md), the [trace walkthroughs](walkthroughs.md), the
+[detector](detection.md), the [demo](ui.md), the
+[trace walkthroughs of the reported runs](walkthroughs-reported.md), the
 [poisoning arms](poisoning.md), the [Meko gateway](meko-gateway.md) and the
 [synthetic world](world.md).
 
@@ -122,7 +123,8 @@ The parts:
   observation, the memories recalled with their verification verdicts, the memories written and,
   with the demo's opt-in extra, the matching playbook section. Other events in a case carry the
   case's standing score from its last update; events outside a case get a low score with no agent
-  call. `rta walkthrough` turns traces into the Challenge's trace walkthroughs.
+  call. `rta walkthrough` turns traces into the Challenge's trace walkthroughs:
+  [four decisions of the reported runs](walkthroughs-reported.md), one of them a miss.
 
 ### The arms: what is compared
 
