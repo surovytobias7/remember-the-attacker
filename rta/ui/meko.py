@@ -14,11 +14,11 @@ live Meko result; the app says so above the tab.
 ``rta.ui.data.queue_truth``, which the app shows under its own heading.
 
 **Wave 3 is held out.** ``rta.detect.walkthrough.load_run`` drops wave 3 as ``rta.ui.data`` does,
-and every count is taken from the shown traces, except two from ``summary.json``: the confirmed
+and every count is taken from the shown traces, except these from ``summary.json``: the confirmed
 patterns, one per item of its analyst-feed log (``stats.feed_items``, wave-1 confirmations, read
-by ``load_run`` as the pattern-to-feed map), and the playbook uploads, made once before the first
-event. Its whole-month counts (writes, recalls, turns, explained updates) reach into wave 3, so
-they are never shown.
+by ``load_run`` as the pattern-to-feed map), and the uploads: the playbooks, made once before the
+first event, and the pattern cards, one per confirmation (``rta.ui.learning``). Its whole-month
+counts (writes, recalls, turns, explained updates) reach into wave 3, so they are never shown.
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ from typing import Any
 
 from rta.detect import walkthrough as W
 from rta.detect.features import behaviour
+from rta.detect.pattern_cards import CURATOR
 from rta.ui.data import (
     ARMS,
     CHANNELS,
@@ -44,6 +45,7 @@ from rta.ui.data import (
     run_directory,
     stale_reason,
 )
+from rta.ui.learning import CardRef, CardView, card_refs, load_cards
 
 DECIDER = "rta-decider"
 SIGNALS, PATTERNS = "signals", "patterns"
@@ -80,6 +82,7 @@ class MekoRun:
     derived: W.Derived
     uploads: tuple[tuple[str, str], ...]  # (playbook id, upload state), made before the first event
     sections: int  # playbook sections uploaded
+    cards: tuple[CardView, ...] = ()  # the pattern cards, with memory on
 
 
 def _shown_only(run: W.Run) -> W.Run:
@@ -111,7 +114,8 @@ def load_meko(runs: Path, seed: int) -> dict[str, MekoRun]:
         stats = json.loads((directory / "summary.json").read_text("utf-8"))["stats"]
         books = stats.get("playbooks") or {}
         uploads = tuple((str(u["playbook_id"]), str(u["state"])) for u in books.get("uploaded", ()))
-        out[arm] = MekoRun(arm, run, derived, uploads, int(books.get("sections", 0)) if uploads else 0)
+        sections = int(books.get("sections", 0)) if uploads else 0
+        out[arm] = MekoRun(arm, run, derived, uploads, sections, load_cards(run, stats))
     return out
 
 
@@ -158,6 +162,7 @@ class UpdateContext:
     turn_id: str | None
     artifacts: tuple[str, ...]
     case_file_sha256: str | None  # the case file's id, also in the decision turn's metadata
+    cards: tuple[CardRef, ...] = ()  # the pattern cards the update's trace and turn name
 
 
 @dataclass(frozen=True)
@@ -236,6 +241,7 @@ def update_context(meko: MekoRun, trace: Mapping[str, Any]) -> UpdateContext:
         turn_id=trace.get("turn_message_id"),
         artifacts=_artifacts(trace),
         case_file_sha256=(trace.get("case_file") or {}).get("sha256"),
+        cards=card_refs(trace),
     )
 
 
@@ -342,6 +348,8 @@ def usage(meko: MekoRun) -> MekoUsage:
     context = searches if run.memory == PATTERNS else 0
     explained = Counter(str((t.get("playbook") or {}).get("source", "none")) for t in traces)
     uploaded = sum(1 for _, state in meko.uploads if state == "completed")
+    cards = [c for c in meko.cards if c.stored]
+    named = sum(1 for t in traces if t.get("pattern_cards"))
     turns = sum(1 for t in traces if t.get("turn_message_id"))
     artifacts = sum(len(_artifacts(t)) for t in traces)
     hashed = sum(1 for t in traces if (t.get("case_file") or {}).get("sha256"))
@@ -369,6 +377,10 @@ def usage(meko: MekoRun) -> MekoUsage:
             access.append(Access(DECIDER, kb, "write", "knowledgebase_upload_document", uploaded))
             # One indexing check per upload: FakeMeko reports a document indexed at the first poll.
             access.append(Access(DECIDER, kb, "read", "knowledgebase_document_status", uploaded))
+        if cards:  # a gateway of their own, and one indexing check each too
+            curator = agent_of(CURATOR)
+            access.append(Access(curator, kb, "write", "knowledgebase_upload_document", len(cards)))
+            access.append(Access(curator, kb, "read", "knowledgebase_document_status", len(cards)))
     # The gateway opens one conversation per agent and datapack, at that agent's first call there
     # (the knowledge base belongs to the patterns datapack). FakeMeko, whose calls these are, never
     # loses a conversation, so none is opened in place of another.
@@ -397,9 +409,18 @@ def usage(meko: MekoRun) -> MekoUsage:
             f"{meko.sections} sections, each upload checked once for its indexing state; "
             f"{explained['meko']} case updates explained by a passage of "
             "their own pattern search (explanation only, changes no decision)"
+            + (f"; {explained['local']} by a section ranked on this machine, where that search returned "
+               "no playbook passage" if explained["local"] else "")
             if uploaded else
             f"no upload in this arm; {explained['local']} case updates explained by a playbook "
             "section ranked on this machine (no Meko call)",
+        ),
+        FeatureUse(
+            "Knowledge base (pattern cards)", "knowledgebase_upload_document", f"{PATTERNS} (knowledge base)",
+            len(cards), "pattern cards written",
+            "one card per confirmed pattern, written by code and uploaded by the curator when the "
+            f"analyst confirms an attack; {named} case updates name the card of a pattern they counted "
+            "(explanation only, changes no decision)" if run.memory == PATTERNS else off,
         ),
         FeatureUse(
             "Conversations as decision traces", "conversation_add_message", SIGNALS, turns,

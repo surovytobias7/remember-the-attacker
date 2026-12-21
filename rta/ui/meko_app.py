@@ -10,7 +10,9 @@ from pathlib import Path
 
 from rta.ui import data as D
 from rta.ui import guide as G
+from rta.ui import learning as L
 from rta.ui import meko as M
+from rta.ui.learning_app import learning_section
 
 try:
     import plotly.graph_objects as go
@@ -89,7 +91,8 @@ def usage_section(runs: dict[str, M.MekoRun]) -> None:
         )  # fmt: skip
         st.caption(
             "Every channel agent writes the signals it raised; the decider reads both datapacks, "
-            "writes the confirmed patterns and logs one decision turn per case update. Memory off "
+            "writes the confirmed patterns and logs one decision turn per case update; the curator "
+            "writes each confirmed pattern's card. Memory off "
             "makes no Meko call at all."
         )
     with b:
@@ -130,7 +133,7 @@ def _hits_table(read: M.Read) -> None:
     )
 
 
-def _update(n: int, update: M.UpdateContext, flagged: bool) -> None:
+def _update(n: int, update: M.UpdateContext, flagged: bool, arm: str) -> None:
     accepted = sum(h.accepted for read in update.reads for h in read.hits)
     title = (
         f"Update {n}: {update.event_id} at {D.fmt_ts(D.parse_ts(update.ts))} · score {update.score} · "
@@ -147,15 +150,13 @@ def _update(n: int, update: M.UpdateContext, flagged: bool) -> None:
             st.caption("Search scores are recorded only: verification by code decides, never a score.")
         if update.playbook is not None:
             p = update.playbook
-            where = (
-                "a passage of Meko's knowledge base returned by this update's own pattern search"
-                if p.source == "meko"
-                else "ranked on this machine (this arm makes no pattern search)"
-            )
+            where = G.playbook_where(p.source, arm)
             score = "" if p.score is None else f", search score {p.score:.3f}"
             st.markdown(f"**Fraud playbook.** {p.title}, section {p.section}")
             st.markdown("\n".join(f"> {line}" if line else ">" for line in p.text.split("\n")))
             st.caption(f"From {where}{score}. Explanation only: it changes no score or action.")
+        for ref in update.cards:
+            st.markdown(f"**Pattern card.** {L.card_ref_text(ref)}")
         st.markdown("**Memories written**")
         if update.written:
             st.dataframe(
@@ -226,7 +227,7 @@ def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | No
         st.caption("Each case file's sha256 is also in its conversation turn's metadata.")
     first_flag = next((u.event_id for u in context.updates if u.action in D.FLAGS), None)
     for n, update in enumerate(context.updates, start=1):
-        _update(n, update, update.event_id == first_flag)
+        _update(n, update, update.event_id == first_flag, arm)
     with st.expander("Evaluator's view: what this case really was (labels, after the run)"):
         st.markdown(D.queue_truth(demo, demo.runs[arm], case_id))
 
@@ -258,6 +259,7 @@ def meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
     except D.DemoDataError as exc:
         st.error(f"The replays cannot be shown: {exc}")
         return
+    learning_section(loaded[D.ON], show)
     usage_section(loaded)
     case_section(demo, loaded, show)
     walkthrough_section(loaded, demo.seed)

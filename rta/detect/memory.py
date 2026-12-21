@@ -29,7 +29,9 @@ so the citations of injected claims can be counted.
 With ``playbooks`` (opt-in, off in every arm; docs/playbooks.md) the knowledge-base passages of the
 pattern search are kept apart for the trace's playbook explanation (:attr:`SharedMemory.knowledge`)
 instead of being listed as rejected pattern candidates. They were never verified either way, so no
-score, action or call count changes.
+score, action or call count changes. With ``cards`` (opt-in, off in every arm;
+``rta.detect.pattern_cards``) they are kept apart the same way, and a case update's trace names the
+cards of the patterns it counts.
 """
 
 from __future__ import annotations
@@ -37,7 +39,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from rta.detect.agents import Observation, PatternMatch
 from rta.detect.behaviour import (
@@ -55,6 +57,9 @@ from rta.detect.feed import FeedItem
 from rta.detect.poisoning import Poisoning
 from rta.memory import MemoryGateway
 from rta.playbooks import PlaybookLibrary
+
+if TYPE_CHECKING:
+    from rta.detect.pattern_cards import PatternCards
 
 RECALL_LIMIT = 3
 
@@ -90,6 +95,7 @@ class SharedMemory:
     # (text, search score) of the last pattern search, in Meko's order.
     playbooks: PlaybookLibrary | None = None
     knowledge: tuple[tuple[str, float | None], ...] = ()
+    cards: PatternCards | None = None  # opt-in explanation (None in every arm): the pattern cards
 
     def __post_init__(self) -> None:
         if self.mode is not MemoryMode.OFF and "decider" not in self.gateways:
@@ -203,7 +209,7 @@ class SharedMemory:
             candidates = await decider.recall_pattern_candidates(query, RECALL_LIMIT)
             self.recalls += 1
             for hit in candidates.hits:
-                if self.playbooks is not None and hit.source == "knowledge_base":
+                if hit.source == "knowledge_base" and (self.playbooks is not None or self.cards is not None):
                     self.knowledge += ((hit.text, hit.score),)  # an explanation, never a candidate
                     continue
                 pattern = self.patterns.get(str(hit.metadata.get("pattern_id")))
