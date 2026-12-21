@@ -70,7 +70,7 @@ uv run rta walkthrough data/generated/demo/demo-seed-100-memory-patterns-rules d
 ```
 
 The demo replays one development world (100-119, `--seed`) with memory off and on, using rules
-agents on FakeMeko: no API key, no Meko quota, waves 1 and 2 only (wave 3 stays held out). The
+agents on FakeMeko: no API key, no Meko quota. It shows waves 1 and 2 only (wave 3 stays held out). The
 walkthrough command writes trace walkthroughs of the replays to `data/generated/walkthroughs/`.
 See [`docs/ui.md`](docs/ui.md), [`docs/walkthroughs.md`](docs/walkthroughs.md) and the demo video's
 script, [`docs/video-script.md`](docs/video-script.md).
