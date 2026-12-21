@@ -270,7 +270,9 @@ def test_the_meko_tab_renders_and_says_it_is_fake_meko(runs: Path, monkeypatch: 
     shown = _rendered(at)
     text = repr(shown)
     assert "How Meko is used" in text
-    assert "memorys" not in text
+    assert "0 recalled memories accepted by code verification" in text
+    # The walkthrough pick prefers a blocked or held customer, and the caption says so.
+    assert "a genuine customer blocked, held or stepped up" in text
     assert "rta-decider" in text
     assert "context_search" in text
     assert "W3-" not in text

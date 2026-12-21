@@ -201,7 +201,8 @@ def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | No
     st.caption(
         f"{context.case_id} on {context.account_id}, run `{context.run_id}`: "
         f"{D.plural(len(context.updates), 'case update')}, "
-        f"{G.memories(len(context.accepted), 'recalled')} accepted by code verification."
+        f"{D.plural(len(context.accepted), 'recalled memory', 'recalled memories')} accepted by code "
+        "verification."
     )
     st.markdown("**Decision trace: one conversation turn per case update**")
     st.dataframe(

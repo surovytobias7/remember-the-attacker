@@ -1109,8 +1109,9 @@ def match_text(match: PatternMatchView) -> str:
     if not match.scored:
         weight = " An indicator match on this update already sets the pattern weight, so it adds nothing."
     elif match.alongside:
+        others = plural(match.alongside, f"other {match.how} match", f"other {match.how} matches")
         weight = (
-            f" It and {plural(match.alongside, f'other {match.how} match')} here add one {match.how} "
+            f" It and {others} here add one {match.how} "
             "weight to the score: the weight counts once per update, however many patterns match."
         )
     else:
@@ -1239,8 +1240,9 @@ def first_confirmation(demo: Demo) -> tuple[datetime, Campaign] | None:
     return (datetime.fromtimestamp(item.confirmed_at, UTC), campaign) if campaign else None
 
 
-def plural(count: int, word: str) -> str:
-    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+def plural(count: int, word: str, many: str | None = None) -> str:
+    """``1 case``, ``2 cases``; ``many`` is the plural when it is not ``word`` + s."""
+    return f"{count} {word}" if count == 1 else f"{count} {many or f'{word}s'}"
 
 
 def campaign_rows(demo: Demo) -> list[CampaignRow]:

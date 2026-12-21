@@ -161,12 +161,8 @@ def case_label(case_id: str, item: D.QueueItem | None, pairs: Sequence[tuple[str
 
 def update_counts(reads: int, accepted: int, written: int) -> str:
     """The fold title's summary of one case update's memory traffic."""
-    return f"{D.plural(reads, 'memory read')}, {accepted} accepted by code, {memories(written)} written"
-
-
-def memories(count: int, kind: str = "") -> str:
-    """``1 memory``, ``2 memories``; with a kind, ``2 recalled memories``."""
-    return f"{count} {kind + ' ' if kind else ''}{'memory' if count == 1 else 'memories'}"
+    wrote = f"{D.plural(written, 'memory', 'memories')} written"
+    return f"{D.plural(reads, 'memory read')}, {accepted} accepted by code, {wrote}"
 
 
 def queue_index(run: D.Run) -> Mapping[str, D.QueueItem]:

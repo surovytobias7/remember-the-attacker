@@ -1,6 +1,9 @@
 """A read-only page of the frozen v1 results (docs/results.md), from the evaluator's report.
 
-    uv run --extra ui streamlit run rta/ui/results_app.py -- --report data/generated/eval/eval.json
+    uv run --extra ui streamlit run rta/ui/results_app.py --server.showEmailPrompt false
+
+Another report goes after ``--``: ``-- --report <eval.json>`` (default data/generated/eval/eval.json).
+Without the option, Streamlit's first run on a machine waits in the terminal for an email address.
 
 It reads one ``eval.json`` written by ``rta eval --frozen`` and shows the same three charts as
 ``docs/images/results/`` (drawn by ``rta.eval.charts``) with the tables behind them. It replays

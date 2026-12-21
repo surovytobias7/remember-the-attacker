@@ -713,6 +713,14 @@ def test_match_text_for_behaviour_and_unscored_matches() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("alongside", "words"), [(1, "1 other indicator match"), (2, "2 other indicator matches")]
+)
+def test_match_text_counts_the_matches_that_share_the_weight(alongside: int, words: str) -> None:
+    match = D.PatternMatchView("pattern-1", "indicator", ("ev-1",), None, "ev-1", False, True, alongside)
+    assert f" It and {words} here add one indicator weight" in D.match_text(match)
+
+
 def test_guard_text_follows_the_guard(demo: D.Demo) -> None:
     for trace in demo.runs[D.ON].traces:
         view = D.why(demo, D.ON, trace["event_id"])
@@ -1022,6 +1030,8 @@ def _rendered(at) -> dict[str, list[str]]:
 def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch)
     assert len(at.tabs) == 6
+    # The world picker points to the published results instead of showing a reported world.
+    assert "docs/results.md" in at.sidebar.selectbox[0].help
     labels = [m.label for m in at.metric]
     assert "Wave 2 caught early" in labels
     assert "Genuine customers flagged" in labels

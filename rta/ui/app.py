@@ -1,4 +1,5 @@
-"""The demo UI: ``uv run --extra ui rta demo`` (or ``streamlit run rta/ui/app.py``).
+"""The demo UI: ``uv run --extra ui rta demo``, or the app alone with
+``uv run --extra ui streamlit run rta/ui/app.py --server.showEmailPrompt false``.
 
 A thin layout over ``rta.ui.data``: every number and sentence shown comes from a view model there.
 Arguments after ``--``: ``--runs <dir>`` (default data/generated/demo) and ``--seed <100-119>``.
