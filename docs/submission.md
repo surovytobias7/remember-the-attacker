@@ -84,7 +84,23 @@ two runs that count made about 500 decision turns, 500 memory searches, 500 cont
 memory writes. They caught as many campaigns as on FakeMeko (6 of 10 in wave 1, 12 of 12 in wave 2),
 flagged as many genuine customers (12 of 268) and gave the same cutoff. The cutoffs were fitted on these
 worlds, so this checks the stand-in and is **not a study result**
-([`docs/tuning-results.md`](tuning-results.md)).
+([`docs/tuning-results.md`](tuning-results.md)). What the two runs show was counted afterwards, on 22
+December ([the live runs, next to FakeMeko](live-evidence.md)):
+
+- **On live Meko, 99.5% of events got the same action as on FakeMeko** (4,266 of 4,287). Most events are
+  quiet and open no case; of the case updates, where the agents are asked, 483 of 498 did (97.0%). The model
+  was asked afresh in each run. With its answers held, live Meko's evidence changes no action, so the
+  differences are the model's and not Meko's.
+- **Live Meko almost never returned a signal that holds every word of the question:** for 1 of 89 such
+  questions, FakeMeko for 98 of 98. It also gave patterns that hold every word a lower score than others. In
+  these two worlds no action depended on it. We do not know the cause and have not tested it on purpose
+  ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
+- **We saw no old answers to repeated questions,** which another team reported
+  ([yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588)), but few were repeated within minutes.
+- **[One live decision, step by step](live-evidence.md#one-live-decision-step-by-step):** a returning attack
+  is blocked before the cash-out. Code accepted two of the three patterns that live Meko returned, and no
+  exact identifier matched. The points for these memories did not decide it: without them, and with the
+  same agent risks, it is still a block.
 
 The study itself ran on FakeMeko because the standard Meko quota does not cover twenty live worlds per
 arm. It therefore tests this memory design, not Meko's own retrieval: the pattern search asks for three

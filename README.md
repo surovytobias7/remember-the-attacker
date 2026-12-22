@@ -15,8 +15,8 @@ Built for [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon), Ch
 synthetic.
 
 **For judges:** [four traced decisions](docs/walkthroughs-reported.md) (one a miss),
-[how we use Meko](docs/meko-usage.md), [the longer story](docs/submission.md),
-[the full results](docs/results.md).
+[what ran on live Meko](docs/live-evidence.md), [how we use Meko](docs/meko-usage.md),
+[the longer story](docs/submission.md), [the full results](docs/results.md).
 
 ## Results
 
@@ -60,10 +60,17 @@ More findings, such as stricter cutoffs and planted memories, are in
 ### What ran on live Meko
 
 On 15-16 December 2026 the detector with memory and the same model agents ran on live Meko, on the two
-tuning worlds. The two runs that count made about 500 each of decision turns, memory searches, context
-searches and writes, and caught and flagged as many as on FakeMeko. The cutoffs were fitted on these
-worlds, so this is **not a study result** ([details](docs/tuning-results.md)). Planned, not run yet: a
-[live replication](docs/live-january.md) on three study worlds (January 2027) and a
+tuning worlds, where the cutoffs were fitted. The two runs that count made about 500 each of decision turns,
+memory searches, context searches and writes, and caught and flagged as many as on FakeMeko
+([counts](docs/tuning-results.md)).
+
+**On live Meko, 99.5% of events got the same action as on FakeMeko** (two tuning worlds, **not a result of
+the study**). Most events are quiet; where the agents were asked, it was 97.0%. With the model's answers held,
+live Meko's evidence changed no action. The searches did differ: live Meko almost never returned a signal
+that holds every word of the search question (for 1 of 89 such questions, FakeMeko for 98 of 98). See
+[the counts, their limits and one live decision step by step](docs/live-evidence.md).
+
+Planned, not run yet: a [live replication](docs/live-january.md) on three study worlds (January 2027) and a
 [live showcase](docs/live-showcase.md) of the Meko features used only on FakeMeko so far.
 
 ## See it
