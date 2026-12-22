@@ -17,15 +17,17 @@ owner's decision of 14 Dec 2026). ``rta.detect.live`` calls this module through 
      would call for a rerun);
    - the cutoff is τ(C, live) read from the record (never fitted); a ``--cutoff`` that differs is
      refused;
-   - the run starts in the record's named month (January 2027) and before its end date, by the
-     run's clock (the real one, or a virtual clock in the tests);
+   - the run starts in the record's named month (January 2027), from 00:10 UTC of its first day
+     (:func:`opens`), and before its end date, by the run's clock (the real one, or a virtual clock
+     in the tests);
    - the run's allocation, 1.25 times ``--cost`` rounded up per bucket, is the record's;
    - the ``study`` pool holds a reservation for the named month of at least the replication's
      allocations and the two repeat allocations (``rta live reserve``), in every bucket the run
      spends. The run's gateways then meter into that pool (``rta.detect.live.pool_for``).
 
    The burned seed 2 is refused always, before the record is read. The one-repeat rule, the
-   live-run log and the datapack registry hold as for every live run.
+   live-run log and the datapack registry hold as for every live run. While a reported world's
+   failed run waits for its repeat, no other world runs live (:func:`refuse_before_a_waiting_repeat`).
 2. **Before a repeat** (:meth:`Replication.check_time`, :meth:`Replication.check_repeat`): a
    repeat starts only before the end date ("The replication does not run past the end date"), and
    only while the live-run log holds fewer than two repeats of reported runs: all of them together
@@ -54,11 +56,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from rta.detect.live_log import LiveLog, LiveRunRefused
+from rta.detect.live_log import LiveLog, LiveRunRefused, RunEntry
 from rta.detect.tuning import FALLBACK_SETTLE_SECONDS
 from rta.freeze import REPEAT_ALLOCATIONS, FreezeRecord, FreezeRecordError, load_record
 from rta.memory.errors import LedgerCorrupt
-from rta.memory.ledger import QuotaLedger, allocation_for
+from rta.memory.ledger import MONTH_END_MARGIN, QuotaLedger, allocation_for
 from rta.seeds import BURNED_SEEDS, REPORTED_RANGE, REPORTED_SEEDS
 
 ARM = "C"  # step 6: "Arm C also runs live on as many worlds as the available budget allows"
@@ -98,10 +100,10 @@ class Replication:
     def check_repeat(self, log: LiveLog, failed: str) -> None:
         """Refuse the repeat of ``failed`` when reported runs already had their two repeats, and log
         that it is not repeated (``LiveRunRefused``)."""
-        repeats = [run.run_id for run in log.runs() if run.repeat_of is not None and _reported(run.world)]
-        if len(repeats) >= REPEAT_ALLOCATIONS:
+        used = repeats(log.runs())
+        if len(used) >= REPEAT_ALLOCATIONS:
             reason = (
-                f"the reported runs had their {REPEAT_ALLOCATIONS} repeats ({', '.join(repeats)}): the"
+                f"the reported runs had their {REPEAT_ALLOCATIONS} repeats ({', '.join(used)}): the"
                 " repeat allocations are used, so the pair is missing"
             )
             log.no_repeat(failed, reason)
@@ -115,6 +117,11 @@ class Replication:
             raise LiveRunRefused(
                 f"the live replication runs in the named month {self.named_month} only (now"
                 f" {now:%Y-%m-%d %H:%M} UTC)"
+            )
+        if now < (first := opens(self.named_month)):
+            raise LiveRunRefused(
+                f"the live replication starts from {first:%Y-%m-%d %H:%M} UTC on: until then the quota"
+                " ledger counts every call in the month before as well, whose caps may be used up"
             )
         if now >= self.end_date:
             raise LiveRunRefused(
@@ -135,6 +142,42 @@ def _reported(world: str) -> bool:
     """Whether a live-run log's world key (``seed-<n>/...``) is a reported world's."""
     seed = world.split("/", 1)[0].removeprefix("seed-")
     return seed.isdigit() and int(seed) in REPORTED_SEEDS
+
+
+def opens(named_month: str) -> datetime:
+    """When the replication's first run may start: once the ledger counts a call in the named month
+    alone. Within ``MONTH_END_MARGIN`` of the month's first midnight it counts it in the month before
+    too, so a cap used up there would degrade the run at its first memory call."""
+    return datetime.strptime(named_month, "%Y-%m").replace(tzinfo=UTC) + MONTH_END_MARGIN
+
+
+def refuse_before_a_waiting_repeat(log: LiveLog, world: str, now: datetime) -> None:
+    """Refuse a live run of another world while a reported world's failed run waits for its repeat.
+    A repeat runs "immediately after the failed run and before anything else of the study" ("Runs and
+    reruns"), so any other live run started first would take it away (``LiveLog.slot``) and leave the
+    pair missing. A repeat that can no longer run holds nothing up: from the end date on, or with
+    the two repeats of the reported runs used."""
+    runs = log.runs()
+    if not runs or runs[-1].world == world or not _reported(runs[-1].world):
+        return
+    last = runs[-1]
+    waits = last.repeat_of is None and (last.status is None or (last.status == "failed" and last.repeatable))
+    if not waits or len(repeats(runs)) >= REPEAT_ALLOCATIONS:
+        return
+    try:
+        record = load_record()
+    except FreezeRecordError:
+        return  # no reported world runs without a valid record, a repeat included
+    if record is not None and now < record.end_date:
+        raise LiveRunRefused(
+            f"run {last.run_id} failed and its repeat comes first: start its world again. Any other live"
+            " run before it would leave that world without a complete run"
+        )
+
+
+def repeats(runs: list[RunEntry]) -> list[str]:
+    """The run ids of the reported runs' repeats."""
+    return [run.run_id for run in runs if run.repeat_of is not None and _reported(run.world)]
 
 
 def settle_of(record: FreezeRecord) -> tuple[int, str]:
