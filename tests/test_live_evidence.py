@@ -545,7 +545,8 @@ def test_the_command_writes_the_page_and_its_counts(tmp_path, capsys, monkeypatc
     monkeypatch.setattr(live_evidence, "report", counted)
     assert main(["liveruns", "--out", str(tmp_path / "out")]) == 0
     for name in ("live-evidence.md", "results/live-evidence.json"):
-        assert (tmp_path / "out" / name).read_bytes() == (DOCS / name).read_bytes()
+        published = (DOCS / name).read_text("utf-8").encode()  # Git may check it out with CRLF on Windows
+        assert (tmp_path / "out" / name).read_bytes() == published
     assert "99.5% of events" in capsys.readouterr().out
 
 

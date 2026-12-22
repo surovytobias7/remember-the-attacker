@@ -68,10 +68,11 @@ fitted on, so this is not a result of the study either.
 - **We saw no old answers to repeated questions.** On all 47 repeated questions with a newly stored pattern,
   the answer held it. In all 53 cases in which a new signal belonged in the answer by Meko's own score, it
   was there. But few were repeated within minutes.
-- **Live Meko left out the signals that hold every word of the question.** It returned one for 1 of 89 such
-  questions, FakeMeko for 98 of 98. [yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588) says
-  that a new memory with the exact question in it did not come back either. We saw it on first askings too,
-  so here an old answer does not explain it.
+- **Live Meko almost always left out the signals that hold every word of the question.** It returned one for
+  1 of 89 such questions, FakeMeko for 98 of 98.
+  [yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588) says that a new memory with the exact
+  question in it did not come back either. We saw it on first askings too, so here an old answer does not
+  explain it.
 
 [The live runs, next to FakeMeko](live-evidence.md) has the tables, what these counts do not show, and one
 live decision step by step.
