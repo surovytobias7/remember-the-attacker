@@ -25,6 +25,10 @@ is undefined (``None``) when there are none. A live update with no FakeMeko upda
 counts as a miss: FakeMeko made no read there. Case updates that only FakeMeko has, and FakeMeko's
 acceptances that live did not make, have no relevant item and are only counted.
 
+In these worlds hit@3 cannot fail: at most three patterns are stored, and FakeMeko returns all of them
+on every search. The report therefore adds measures of live Meko's own search that can
+(``rta.eval.live_retrieval``).
+
 **Decision agreement.** The share of world events whose action is the same in both runs, each
 run's action at its own backend's τ for the arm (the ``cutoff`` its summary records), with the
 counts of every pair of actions. Both runs decide exactly one action per world event, so no event
@@ -68,6 +72,7 @@ from typing import Any
 
 from rta.detect.memory import RECALL_LIMIT
 from rta.eval.arms import Arm
+from rta.eval.live_retrieval import live_retrieval, render_live_retrieval
 from rta.world.generator import GENERATOR_VERSION
 
 TOP_K = RECALL_LIMIT  # the pattern search's limit, so FakeMeko's top 3 is all it returned
@@ -474,6 +479,7 @@ def compare(
             "degradations": len(degradations) if isinstance(degradations, list) else 0,  # checked
         },
         "retrieval": hit_at_3(fake.traces, live.traces),
+        "live_retrieval": live_retrieval(fake.traces, live.traces),
         "decisions": decision_agreement(fake.decisions, live.decisions),
     }
 
@@ -501,6 +507,7 @@ def render(report: Mapping[str, Any]) -> str:
         f"case updates: {r['matched_updates']} on the same event, {r['live_only_updates']} live only, "
         f"{r['fake_only_updates']} FakeMeko only; FakeMeko accepted a pattern live did not in "
         f"{r['fake_updates_accepting_a_pattern_live_did_not']}",
+        *render_live_retrieval(report["live_retrieval"]),
         f"decision agreement: {_share(d['agreement'])} ({d['same']} of {d['events']} world events with "
         "the same action)",
         "action pairs (FakeMeko/live): " + (", ".join(f"{k} {v}" for k, v in d["pairs"].items()) or "none"),
