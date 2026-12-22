@@ -31,6 +31,12 @@ What has run where:
 | Roles and projects | A read-only Postgres role for the analyst console. A Meko project that groups the datapacks for judges. | planned | [`test_12_amp_features.py`](../spikes/meko/test_12_amp_features.py) (role creation succeeded, then rolled back) | Meko member roles were dropped, because they need a second account. The `project_*` tools are exposed but have not been exercised. |
 | Quota and rate limits (all metered tools) | A local ledger counts every call before it is sent and stops at caps below the Standard allowance. Calls are throttled to 50 per minute. | built | [`rta/memory/ledger.py`](../rta/memory/ledger.py), [`rta/memory/throttle.py`](../rta/memory/throttle.py), `uv run rta usage` | Every usage and quota endpoint returned 404 with an API key, so the remaining quota cannot be read from Meko. |
 
+## The pattern search never had to choose
+
+The search for confirmed patterns (`context_search`) asks for three, and the analyst confirms three attacks per world. So in the study, the pilots, the stress worlds and the demo, FakeMeko returned every pattern confirmed so far, whatever its search score. A loop over the patterns that the detector also keeps in process would have found the same matches. What decides is the code's check of the steps, not the ranking, and none of these runs shows how well a search finds the right pattern in a larger library. The live tuning runs asked for three of three as well. The limit (`RECALL_LIMIT` in [`rta/detect/memory.py`](../rta/detect/memory.py)) is frozen with the study, so it is described here and not raised.
+
+The search for other cases' signals (`memory_search`) does choose: it asks for 3 or 10 out of all the signals written so far.
+
 ## Tried and deliberately left out
 
 - **`memory_promote` for live patterns.** After promotion a pattern stopped coming back from semantic search, and promotion cannot be undone. Confirmed patterns stay plain memories in the patterns datapack. In the demo each one also gets a card in the knowledge base ([pattern cards](playbooks.md#pattern-cards-what-the-system-learned-written-down)).

@@ -53,13 +53,14 @@ before any decision, trace, event or label of a reported world was read for this
 
 1. **The world** is the first reported world in seed order (3, 4, ... 22) for which
    `rta walkthrough --pick showcase`, given that world's saved runs of arms C, A, D and D-naive,
-   picks all three kinds of case: a returning campaign caught earlier thanks to a recalled
-   confirmed pattern (compared with arm A, which has no memory), a genuine customer flagged or
-   stepped up, and a poisoning attempt under arm D's governance. A failed run is represented by its
-   one repeat, as in the evaluation.
+   picks all three kinds of case: a returning campaign caught earlier thanks to a confirmed attack,
+   recalled by its steps or remembered by an exact identifier (compared with arm A, which has no
+   memory), a genuine customer flagged or stepped up, and a poisoning attempt under arm D's
+   governance. A failed run is represented by its one repeat, as in the evaluation.
 2. **The three cases** are the ones the tool picks in that world. Its rules are in
    [`docs/walkthroughs.md`](walkthroughs.md), "Which cases". They were written on 14 Dec 2026,
-   before the tuning freeze and before any reported world existed, and have not changed since.
+   before the tuning freeze and before any reported world existed, and the way they pick has not
+   changed since.
 3. **One miss**, because memory did not help on new attacks: in the same world, the first wave-3
    campaign, in the order of the campaign ids, that arm C flagged neither before nor at its harm
    and that has at least one event at which arm C searched Meko. The case shown is the case of the
@@ -108,11 +109,15 @@ world but needs the runs to repeat the last step.
   versions, the checks above and `--missed-wave-3`. The rules that pick the first three cases were
   not touched. After the first rendering, the check of the model's channels was added and a few lines
   were worded more clearly; the cases and the facts stayed the same.
+- **One line was corrected on 22 Dec 2026.** The reason given for Walkthrough 1, and rule 1 above,
+  said "thanks to a recalled confirmed pattern". The match behind it is an exact identifier, which code
+  keeps outside Meko, not a recall. The command now says how the attack was matched. The text was
+  generated again as above, and only that line changed; the rules that pick the cases did not.
 - **World 3 is used again.** The live replication of arm C planned for January 2027 runs on worlds
   3-5. This page tells that run nothing: the model agents have no tools and never see labels, and the
   world generator is public.
 - **Bytes.** The generated text has sha256
-  `b762bc4fb9bdd5e60c423f3a32a204ce50dda7eb2c40464f4bfc669d10a1a69a`.
+  `82a9a7e4f0523207d1ab25c46c96316e64854d7ca0ebf17a2c18286a2b8c62d4`.
 
 ---
 
@@ -510,7 +515,7 @@ Event: transaction, instant_transfer EUR 2,562.49 to py-e2e31e3dd778. Signals it
 
 ### Evaluator's view (ground truth, never seen by the detector)
 
-Why this case: Showcase 1, a campaign caught earlier thanks to a recalled confirmed pattern: W2-01 is a wave-2 campaign whose case counted a confirmed pattern (an exact indicator of the confirmed pattern, kept by the memory arm) at its event 1 and was first flagged at its event 1 of 8, 5 events before the arm without memory.
+Why this case: Showcase 1, a campaign caught earlier thanks to a confirmed attack remembered by an exact identifier: W2-01 is a wave-2 campaign whose case counted a confirmed pattern (an exact indicator of the confirmed pattern, kept by the memory arm) at its event 1 and was first flagged at its event 1 of 8, 5 events before the arm without memory.
 
 | Event | Label |
 |---|---|
