@@ -79,6 +79,7 @@ class Kind:
     world: str  # its world key in the live-run log: never read as a study world's
     packs: tuple[str, ...]  # the new datapacks it makes
     about: Mapping[str, Any]  # what its start line and its record say of it
+    series: tuple[str, ...] = ()  # world keys that run once each, in this order; its own is one of them
 
 
 @dataclass(frozen=True)
@@ -202,6 +203,9 @@ class Checks:
         name = self.kind.name
         replication.refuse_before_a_waiting_repeat(self.log, self.kind.world, self.now)
         before = [run for run in self.log.runs() if run.world.startswith(f"{name}/")]
+        if self.kind.series:
+            self._in_order({run.world for run in before if run.status == "completed"})
+            before = [run for run in before if run.world == self.kind.world]
         if before and self.options.again is None:
             last = before[-1]
             raise LiveRunRefused(
@@ -209,6 +213,15 @@ class Checks:
                 " as much again: give its reason with --again"
             )
         return f"{len(before)} {name} run{'' if len(before) == 1 else 's'} before this one"
+
+    def _in_order(self, done: set[str]) -> None:
+        """A series' world runs after every world before it is complete, and never after its own is."""
+        world, series = self.kind.world, self.kind.series
+        if world in done:
+            raise LiveRunRefused(f"{world} has a complete run, and is not run again")
+        waiting = [key for key in series[: series.index(world)] if key not in done]
+        if waiting:
+            raise LiveRunRefused(f"{waiting[0]} comes first: it has no complete run yet")
 
     def slots(self) -> str:
         """The new datapacks fit, and so do the pairs of the replication and its repeats after them."""

@@ -39,9 +39,10 @@ of each in [their six runs](tuning-results.md)). So the run takes about 40% and 
 fits once. A second run in December would probably be refused. `--without-gaps` needs 98 fewer context
 searches.
 
-**What fits beside it, in any order:** [the pattern library](pattern-library.md), 60 patterns in one datapack
+**What fits beside it in December:** [the pattern library](pattern-library.md), 60 patterns in one datapack
 and 53 context searches, about 3 minutes. It asks what this run cannot: whether a search over more patterns
-than it returns still finds one that code accepts.
+than it returns still finds one that code accepts. And, after this run and before the library, one world
+[whose returning attackers reuse no identifier](no-reuse.md): 183 searches of each kind, about an hour.
 
 **About 80 minutes**, by calculation: some 230 settle waits of 14 seconds and some 1,300 calls of about 1.2
 seconds. Plan two hours.

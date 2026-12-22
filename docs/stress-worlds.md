@@ -528,6 +528,8 @@ stress-v1's, both (30) → both 19, behaviour 6, corroboration 1, neither 4, and
    2 of 120. Arm C catches 58 (37 of the ring's 60, 21 of the crews' 60), d_s > 0 in all 20 worlds,
    at the same benign false-positive cost as everywhere with every call shown (102 against 93 of
    2,680). So about half of wave 2 is still caught early when memory can recall only behaviour.
+   [`docs/no-reuse.md`](no-reuse.md) looks closer at this variant: 54 of the 56 extra catches are one
+   playbook, the help-desk reset, and code that goes through its own records without any search catches 61.
 6. **What lets memory catch campaigns without reused infrastructure is the repetition of
    playbooks.** A behaviour match needs a confirmed wave-1 campaign with the same steps, and a
    corroboration another account's recent case with the same steps: every wave-2 campaign runs a

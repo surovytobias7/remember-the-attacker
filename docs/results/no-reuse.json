@@ -1,0 +1,2995 @@
+{
+  "variant": {
+    "name": "reuse-0-shown-ring-0",
+    "reuse_prob": 0.0,
+    "attack_withheld_share": 0.0,
+    "attack_victim_number_share": 0.0,
+    "benign_withheld_share": 0.0,
+    "ring_link_prob": 0.0
+  },
+  "cutoff": 72,
+  "total": {
+    "worlds": 20,
+    "waves": {
+      "1": {
+        "campaigns": 100,
+        "off": {
+          "caught": 49,
+          "only_here": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 0,
+            "none": 0
+          },
+          "only_without_memory": 0
+        },
+        "fakemeko": {
+          "caught": 53,
+          "only_here": {
+            "indicator": 2,
+            "behaviour": 0,
+            "corroboration": 2,
+            "none": 0
+          },
+          "only_without_memory": 0
+        },
+        "no_answers": {
+          "caught": 51,
+          "only_here": {
+            "indicator": 2,
+            "behaviour": 0,
+            "corroboration": 0,
+            "none": 0
+          },
+          "only_without_memory": 0
+        },
+        "no_search": {
+          "caught": 53,
+          "only_here": {
+            "indicator": 2,
+            "behaviour": 0,
+            "corroboration": 2,
+            "none": 0
+          },
+          "only_without_memory": 0
+        }
+      },
+      "2": {
+        "campaigns": 120,
+        "off": {
+          "caught": 2,
+          "only_here": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 0,
+            "none": 0
+          },
+          "only_without_memory": 0
+        },
+        "fakemeko": {
+          "caught": 58,
+          "only_here": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 7,
+            "none": 0
+          },
+          "only_without_memory": 0
+        },
+        "no_answers": {
+          "caught": 2,
+          "only_here": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 0,
+            "none": 0
+          },
+          "only_without_memory": 0
+        },
+        "no_search": {
+          "caught": 61,
+          "only_here": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 10,
+            "none": 0
+          },
+          "only_without_memory": 0
+        }
+      }
+    },
+    "wave_2_by_playbook": {
+      "A1": {
+        "campaigns": 20,
+        "off": 0,
+        "fakemeko": 0,
+        "no_answers": 0,
+        "no_search": 0
+      },
+      "A2": {
+        "campaigns": 20,
+        "off": 1,
+        "fakemeko": 3,
+        "no_answers": 1,
+        "no_search": 3
+      },
+      "A4": {
+        "campaigns": 20,
+        "off": 0,
+        "fakemeko": 0,
+        "no_answers": 0,
+        "no_search": 0
+      },
+      "A5": {
+        "campaigns": 60,
+        "off": 1,
+        "fakemeko": 55,
+        "no_answers": 1,
+        "no_search": 58
+      }
+    },
+    "genuine_customers": 2680,
+    "genuine_flagged": {
+      "off": 76,
+      "fakemeko": 83,
+      "no_answers": 76,
+      "no_search": 83
+    },
+    "updates_of_wave_2_cases": {
+      "fakemeko": {
+        "updates": 515,
+        "with_an_exact_identifier": 0
+      },
+      "no_answers": {
+        "updates": 515,
+        "with_an_exact_identifier": 0
+      },
+      "no_search": {
+        "updates": 515,
+        "with_an_exact_identifier": 0
+      }
+    }
+  },
+  "worlds": [
+    {
+      "seed": 100,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 4,
+        "fakemeko": 5,
+        "no_answers": 4,
+        "no_search": 5
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 182,
+        "fakemeko": 182,
+        "no_answers": 182,
+        "no_search": 182
+      }
+    },
+    {
+      "seed": 101,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 5,
+        "fakemeko": 5,
+        "no_answers": 5,
+        "no_search": 5
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 24,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 24,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 24,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 173,
+        "fakemeko": 173,
+        "no_answers": 173,
+        "no_search": 173
+      }
+    },
+    {
+      "seed": 102,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 5,
+        "fakemeko": 5,
+        "no_answers": 5,
+        "no_search": 5
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 177,
+        "fakemeko": 177,
+        "no_answers": 177,
+        "no_search": 177
+      }
+    },
+    {
+      "seed": 103,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 4,
+        "fakemeko": 5,
+        "no_answers": 4,
+        "no_search": 5
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 150,
+        "fakemeko": 150,
+        "no_answers": 150,
+        "no_search": 150
+      }
+    },
+    {
+      "seed": 104,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 4,
+        "fakemeko": 4,
+        "no_answers": 4,
+        "no_search": 4
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 156,
+        "fakemeko": 156,
+        "no_answers": 156,
+        "no_search": 156
+      }
+    },
+    {
+      "seed": 105,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "corroboration",
+          "no_answers": null,
+          "no_search": "corroboration"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 3,
+        "fakemeko": 4,
+        "no_answers": 3,
+        "no_search": 4
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 173,
+        "fakemeko": 173,
+        "no_answers": 173,
+        "no_search": 173
+      }
+    },
+    {
+      "seed": 106,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 3,
+        "fakemeko": 5,
+        "no_answers": 3,
+        "no_search": 5
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 166,
+        "fakemeko": 166,
+        "no_answers": 166,
+        "no_search": 166
+      }
+    },
+    {
+      "seed": 107,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 2,
+        "fakemeko": 3,
+        "no_answers": 2,
+        "no_search": 3
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 167,
+        "fakemeko": 167,
+        "no_answers": 167,
+        "no_search": 167
+      }
+    },
+    {
+      "seed": 108,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "corroboration",
+          "no_answers": null,
+          "no_search": "corroboration"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 3,
+        "fakemeko": 3,
+        "no_answers": 3,
+        "no_search": 3
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 163,
+        "fakemeko": 163,
+        "no_answers": 163,
+        "no_search": 163
+      }
+    },
+    {
+      "seed": 109,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "corroboration",
+          "no_answers": null,
+          "no_search": "corroboration"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "corroboration",
+          "no_answers": null,
+          "no_search": "corroboration"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 2,
+        "fakemeko": 2,
+        "no_answers": 2,
+        "no_search": 2
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 164,
+        "fakemeko": 164,
+        "no_answers": 164,
+        "no_search": 164
+      }
+    },
+    {
+      "seed": 110,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 6,
+        "fakemeko": 6,
+        "no_answers": 6,
+        "no_search": 6
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 24,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 24,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 24,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 212,
+        "fakemeko": 212,
+        "no_answers": 212,
+        "no_search": 212
+      }
+    },
+    {
+      "seed": 111,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 3,
+        "fakemeko": 3,
+        "no_answers": 3,
+        "no_search": 3
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 195,
+        "fakemeko": 195,
+        "no_answers": 195,
+        "no_search": 195
+      }
+    },
+    {
+      "seed": 112,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 5,
+        "fakemeko": 5,
+        "no_answers": 5,
+        "no_search": 5
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 167,
+        "fakemeko": 167,
+        "no_answers": 167,
+        "no_search": 167
+      }
+    },
+    {
+      "seed": 113,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": "corroboration"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 4,
+        "fakemeko": 4,
+        "no_answers": 4,
+        "no_search": 4
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 164,
+        "fakemeko": 164,
+        "no_answers": 164,
+        "no_search": 164
+      }
+    },
+    {
+      "seed": 114,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "corroboration",
+          "no_answers": null,
+          "no_search": "corroboration"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 4,
+        "fakemeko": 4,
+        "no_answers": 4,
+        "no_search": 4
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 152,
+        "fakemeko": 152,
+        "no_answers": 152,
+        "no_search": 152
+      }
+    },
+    {
+      "seed": 115,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "corroboration",
+          "no_answers": null,
+          "no_search": "corroboration"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": "corroboration"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 4,
+        "fakemeko": 4,
+        "no_answers": 4,
+        "no_search": 4
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 26,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 26,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 26,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 155,
+        "fakemeko": 155,
+        "no_answers": 155,
+        "no_search": 155
+      }
+    },
+    {
+      "seed": 116,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 5,
+        "fakemeko": 5,
+        "no_answers": 5,
+        "no_search": 5
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 192,
+        "fakemeko": 192,
+        "no_answers": 192,
+        "no_search": 192
+      }
+    },
+    {
+      "seed": 117,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": "corroboration"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "corroboration",
+          "no_answers": null,
+          "no_search": "corroboration"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 1,
+        "fakemeko": 2,
+        "no_answers": 1,
+        "no_search": 2
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 25,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 147,
+        "fakemeko": 147,
+        "no_answers": 147,
+        "no_search": 147
+      }
+    },
+    {
+      "seed": 118,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "indicator",
+          "no_answers": "indicator",
+          "no_search": "indicator"
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "behaviour",
+          "no_answers": null,
+          "no_search": "behaviour"
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 6,
+        "fakemeko": 6,
+        "no_answers": 6,
+        "no_search": 6
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 27,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 203,
+        "fakemeko": 203,
+        "no_answers": 203,
+        "no_search": 203
+      }
+    },
+    {
+      "seed": 119,
+      "campaigns": [
+        {
+          "campaign_id": "W1-01",
+          "wave": 1,
+          "playbook": "A1",
+          "crew": "static",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-02",
+          "wave": 1,
+          "playbook": "A2",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-03",
+          "wave": 1,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W1-04",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W1-05",
+          "wave": 1,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W2-01",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "corroboration",
+          "no_answers": null,
+          "no_search": "corroboration"
+        },
+        {
+          "campaign_id": "W2-02",
+          "wave": 2,
+          "playbook": "A1",
+          "crew": "static",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-03",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": "corroboration",
+          "no_answers": null,
+          "no_search": "corroboration"
+        },
+        {
+          "campaign_id": "W2-04",
+          "wave": 2,
+          "playbook": "A4",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        },
+        {
+          "campaign_id": "W2-05",
+          "wave": 2,
+          "playbook": "A2",
+          "crew": "static",
+          "off": "none",
+          "fakemeko": "none",
+          "no_answers": "none",
+          "no_search": "none"
+        },
+        {
+          "campaign_id": "W2-06",
+          "wave": 2,
+          "playbook": "A5",
+          "crew": "harbor",
+          "off": null,
+          "fakemeko": null,
+          "no_answers": null,
+          "no_search": null
+        }
+      ],
+      "genuine_customers": 134,
+      "genuine_flagged": {
+        "off": 3,
+        "fakemeko": 3,
+        "no_answers": 3,
+        "no_search": 3
+      },
+      "updates_of_wave_2_cases": {
+        "fakemeko": {
+          "updates": 29,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 29,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 29,
+          "with_an_exact_identifier": 0
+        }
+      },
+      "case_updates": {
+        "off": 186,
+        "fakemeko": 186,
+        "no_answers": 186,
+        "no_search": 186
+      }
+    }
+  ]
+}
