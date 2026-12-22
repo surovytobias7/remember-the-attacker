@@ -43,16 +43,19 @@ def test_the_report_counts_both_kinds_of_search(report):
 
 
 def test_the_stored_counts_are_the_stores_own(monkeypatch):
-    """The rule reads the traces and the analyst feed only. Here the store itself is asked before every
-    search what it holds, and every pattern and signal that a search returned is counted there too."""
+    """The rule reads the traces and the analyst feed only. Here FakeMeko's two datapacks are read before
+    every search, and what the search returned is counted as the detector got it."""
     asked, recall = [], SharedMemory.recall
 
     async def spy(self, case_id, *args):
         decider = self.gateways["decider"]
-        stored = decider.transport.memories.get(decider.datapacks.id("signals"), {}).values()
-        others = [m.metadata["event_id"] for m in stored if m.metadata["case_id"] != case_id]
+        patterns, signals = (
+            [m.metadata for m in decider.transport.memories.get(decider.datapacks.id(pack), {}).values()]
+            for pack in searches.PACKS
+        )
+        others = [m["event_id"] for m in signals if m["case_id"] != case_id]
         result = await recall(self, case_id, *args)
-        asked.append((len(self.patterns), others, result[0]))
+        asked.append((len(patterns), others, result[0]))
         return result
 
     monkeypatch.setattr(SharedMemory, "recall", spy)

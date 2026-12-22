@@ -172,9 +172,10 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
   the 11,761 patterns returned. So this study says nothing about how well Meko, or its stand-in, ranks
   patterns in a large library.
 - **The search for shared signals did have to choose.** It asks for three signals, or ten once the case
-  has enough steps to be compared with another one, and other cases had stored a median of 123 by then.
-  It returned all of them on 51 of 4,803 updates. The code accepted 615 of the 16,977 signals returned.
-  How good the choice was is not measured: the runs do not show whether a better signal was left out.
+  has enough steps over enough channels to be compared with another one. On 4,803 updates it returned
+  signals of other cases, which had stored a median of 123 by then; it returned all of them on 51. The
+  code accepted 615 of the 16,977 signals returned. How good the choice was is not measured: the runs do
+  not show whether a better signal was left out.
 - **What "had an exact identifier" does and does not show.** The code had a match that needs no Meko. It
   is not proof that recall added nothing: in 7 of the 30 a recalled memory had been verified by then as
   well, in 5 of them a pattern. It is not proof either that the identifier caused the catch.
@@ -436,7 +437,7 @@ The protocol asks for these too, and the evaluator's report does not have them:
   **live replication of arm C on Meko, on worlds 3-5, is planned for January 2027**; it is
   descriptive and has not run yet.
 - **No test of ranking.** No world held more than three confirmed patterns, and the search asks for
-  three, so it never had to rank them. The results do not show how well Meko, or FakeMeko, finds the right
+  three, so it never had to choose between them. The results do not show how well Meko, or FakeMeko, finds the right
   pattern in a large library. For shared signals the search did choose, but nothing here measures how well
   ([counts](#what-memory-evidence-the-catches-had-description-no-test)).
 - **Synthetic worlds.** One generator (world-v1.1), one fictional bank of 150 customers per world,

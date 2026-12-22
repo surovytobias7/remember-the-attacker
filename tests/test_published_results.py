@@ -478,9 +478,9 @@ def statements(report: dict[str, Any]) -> list[str]:
         f"on all {patterns['updates']} case updates whose search returned patterns, it returned every"
         f" pattern confirmed by then. What decided was the code's verification: it accepted"
         f" {patterns['accepted']} of the {patterns['returned']} patterns returned",
-        f"other cases had stored a median of {signals['median_stored']} by then. It returned all of them on"
-        f" {signals['complete']} of {signals['updates']} updates. The code accepted {signals['accepted']} of"
-        f" the {signals['returned']} signals returned",
+        f"On {signals['updates']} updates it returned signals of other cases, which had stored a median of"
+        f" {signals['median_stored']} by then; it returned all of them on {signals['complete']}. The code"
+        f" accepted {signals['accepted']} of the {signals['returned']} signals returned",
         "where A does not, but in these runs that happened on"
         f" {d['memory_evidence']['asked_only_by_treatment']} events",
         f"The {had['none']} that only C caught are different answers of the model",

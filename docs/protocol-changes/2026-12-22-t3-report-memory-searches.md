@@ -4,15 +4,17 @@ After the tuning freeze, and after the reported results were known. The protocol
 count. It is an added description: no rule, arm, search limit, cutoff, prompt, test, verdict or published
 number changes, and no arm is run.
 
-- **The question.** A memory search returns a fixed number of memories at most, best first. If no more are
-  stored, it returns them all, and the ranking decides nothing. The pattern search asks for three
-  (`RECALL_LIMIT`, `rta/detect/memory.py`), and the analyst confirms three campaigns in a world. No page
-  said so. How often did a search of the reported runs leave anything out?
+- **The question.** A memory search returns a fixed number of memories at most, best first; the search for
+  shared signals also drops those below a lowest score. The pattern search asks for three (`RECALL_LIMIT`,
+  `rta/detect/memory.py`), and the analyst confirms three campaigns in a world, so it returns every
+  pattern there is, and its ranking decides nothing. No page said so. How often did a search of the
+  reported runs leave anything out?
 - **The rule** (`rta/eval/searches.py`). For arm C's saved runs of the 20 reported worlds, from their
   traces and each world's analyst feed:
   - **confirmed patterns:** the case updates whose search returned at least one pattern, and on how many of
     them it returned every pattern confirmed by then, that is, every campaign the feed had delivered before
-    the update;
+    the update. An update whose search returned no pattern is not counted. FakeMeko's pattern search has no
+    lowest score, so with a pattern stored it always returns one, and no omission is hidden there;
   - **signals of other cases:** the same for the shared signals, against every signal that other cases had
     stored by then. The detector drops a case's own signals from what a search returned, so they are left
     out on both sides. An update whose search returned only those, or nothing, cannot be told apart from

@@ -2,13 +2,14 @@
 
 Every case update of arm C with a signal in its window searches its memory twice (``SharedMemory.recall``):
 the patterns datapack for confirmed patterns, and the signals datapack for the signals of other cases. A
-search returns a fixed number of memories at most, best first. Only when more are stored than come back
-does the ranking decide what the code gets to verify. This module counts how often that was so, from a
-run's traces:
+search returns a fixed number of memories at most, best first; the one for signals also drops those below
+a lowest score. When it returns everything that is stored, its ranking decides nothing about what the code
+gets to verify. This module counts how often that was so, from a run's traces:
 
 - **patterns**: the updates whose search returned at least one confirmed pattern. A search is
   ``complete`` when it returned every pattern confirmed by then: the analyst feed's campaigns that were
-  delivered before the update (``Pipeline._deliver_feed``).
+  delivered before the update (``Pipeline._deliver_feed``). FakeMeko's pattern search has no lowest score,
+  so with a pattern stored it always returns one; a search that returned none is not counted.
 - **signals**: the updates whose search returned at least one signal of another case. A search is
   ``complete`` when it returned every signal that other cases had stored by then (the
   ``memories_written`` of the earlier updates). A case's own signals are left out on both sides: the
@@ -138,7 +139,7 @@ def render(report: Mapping[str, Any], stamp: str) -> list[str]:
         f"## What arm {ARM}'s memory searches had to choose from (no test)",
         "",
         "Case updates whose search returned at least one memory, and on how many of them it returned every"
-        " memory that was stored by then. Only the others needed the search's ranking." + withheld,
+        " memory that was stored by then. On the others it left something out." + withheld,
         "",
         "| Memories | Updates | Returned all | Returned | Accepted by code | Stored by then (median)"
         " | Most returned at once | Most in one world |",
