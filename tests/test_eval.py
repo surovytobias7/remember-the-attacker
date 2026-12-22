@@ -495,8 +495,9 @@ def test_header_prints_not_frozen_until_the_freeze_record_gives_values(small_eva
     # The header goes with every result table.
     stamp = f"_Generator {GENERATOR_VERSION}; freeze commit not frozen;"
     # Arms, primary, family, H6, the actions on its targeted events, the four descriptive tables, arm C
-    # at arm A's cutoff, the two tables of D and D-naive, and cost and latency per world.
-    assert text.count(stamp) == 13
+    # at arm A's cutoff, the two tables of D and D-naive, cost and latency per world, and the memory
+    # evidence of arm C's catches.
+    assert text.count(stamp) == 14
     for table in ("| Claim | Targeted events |", "| Arm | FP per campaign caught", "| Arm | Step-ups per 100",
                   "| Arm | Model calls | Input tokens (of", "Per-world spread", "| Arm | tau | Wave 1 |",
                   "| Arm | Time early, wave 1", "per world (mean +/- sd"):  # fmt: skip

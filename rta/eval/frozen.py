@@ -51,6 +51,10 @@ id or none, an integer score from 0 to 100 and the policy's action at τ
 script, with a count of logged contact turns and counts of citing decisions and of citations per
 scripted claim that are exactly those of its recorded list of citing decisions. A record that is
 missing or not valid refuses the evaluation before any run is read.
+
+Arm C's ``trace.jsonl`` is read for one description only, the memory evidence of its catches
+(``rta.eval.evidence``): traces that do not belong to the run's decisions refuse the evaluation, and
+a run without traces leaves that description out.
 """
 
 from __future__ import annotations
@@ -69,6 +73,7 @@ from rta.detect.reported import FAILURE, STARTED, is_run_id_of, summary_failure
 from rta.detect.run import run_id_for
 from rta.detect.score import shown_waves
 from rta.eval import added_rows, targeted
+from rta.eval import evidence as memory_evidence
 from rta.eval import runs as records
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.harness import WorldRun, _plain, evaluate, shown_run
@@ -492,6 +497,14 @@ def _failed_run_id(directory: Path, loaded: _Loaded | None) -> str | None:
     return run_id if isinstance(run_id, str) else None
 
 
+def _evidence(directory: Path, run: _Loaded, seed: int) -> dict[str, memory_evidence.Evidence] | None:
+    """The memory evidence of arm C's run, from its traces (``rta.eval.evidence``)."""
+    try:
+        return memory_evidence.read(directory, run.decisions, run.summary["run_id"])
+    except memory_evidence.TraceError as exc:
+        raise FrozenEvalError(f"arm C, world {seed}: run {run.name}: {exc}") from None
+
+
 def _record(run: _Loaded, arm: Arm, world: WorldData) -> dict[str, Any]:
     s = run.summary
     return records.run_record(
@@ -574,7 +587,8 @@ def run_frozen_eval(
                                 "repeat_of": record_["repeat_of"],
                                 "degradations": chosen.summary["degradations"]})  # fmt: skip
             if arm.available:
-                run["worlds"].append(WorldRun(seed, world, chosen.decisions, waves))
+                found = _evidence(runs_dir / chosen.name, chosen, seed) if arm.name == "C" else None
+                run["worlds"].append(WorldRun(seed, world, chosen.decisions, waves, found))
             else:
                 poisoned = chosen.summary["stats"]["poisoning"]
                 actions = targeted.of_run(world, chosen.decisions, waves)
