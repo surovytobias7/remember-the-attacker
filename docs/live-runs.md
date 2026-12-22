@@ -5,7 +5,8 @@
 `rta/detect/live.py` (the run), `rta/detect/live_log.py` (the live-run log), `rta/commands/_live.py`
 (the options of `rta run`), `rta/commands/live.py` (`rta live`), `rta/detect/preflight.py` (the
 checks right before a run) and `rta/detect/replication.py` (the live replication on the reported
-worlds). It implements items L1, L2, W5, F4, F8, F9, B3, B6,
+worlds). `rta showcase`, a demonstration outside the study, takes the same path with refusals of its own
+([`docs/live-showcase.md`](live-showcase.md)). The live path implements items L1, L2, W5, F4, F8, F9, B3, B6,
 B7, B11, G11 and L12 of [`docs/tuning-freeze.md`](tuning-freeze.md), under the
 [evaluation protocol](evaluation-protocol.md): "What each arm sees" (State), "Live runs call the
 model one call at a time", "Runs and reruns" and "How many worlds run live" (steps 2, 3, 6 and 7).

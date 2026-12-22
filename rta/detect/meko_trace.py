@@ -1,7 +1,8 @@
 """Opt-in Meko trace extras: a case-file artifact per decision turn, and the model's token usage.
 
-Off in every arm, the harness, the pilot, the stress and the poisoning runs; only the demo turns it
-on (``replay_world(..., meko_trace=True)``; docs/detection.md, "Case files and token usage"). It
+Off in every arm, the harness, the pilot, the stress and the poisoning runs; only the demo and the
+live showcase turn it on (``replay_world(..., meko_trace=True)``; docs/detection.md, "Case files and
+token usage"). It
 runs after the score, the action and the guard are set, and nothing reads it back, so it changes no
 decision, memory read or write, or turn count.
 
@@ -42,6 +43,7 @@ from typing import Any
 
 from rta.detect.agents import Observation, PatternMatch
 from rta.detect.behaviour import Corroboration
+from rta.memory.errors import MekoError
 from rta.memory.gateway import MemoryGateway, case_file_content
 
 CASE_FILE_VERSION = 1
@@ -131,6 +133,7 @@ class MekoTrace:
         self.client = client
         self.files: list[dict[str, Any]] = []  # the case files, in replay order
         self.stored = 0
+        self.failed = 0  # case files Meko did not take (an explanation never fails a run)
         self.tokens: list[dict[str, Any]] = []
         self._reported = 0  # token records already named on a trace line
         # The client's calls of this run logged before the trace started are not this replay's.
@@ -138,13 +141,17 @@ class MekoTrace:
 
     async def case_file(self, case: dict[str, Any]) -> dict[str, Any]:
         """Store one case file; returns what the decision turn's metadata and trace line carry:
-        its filename, sha256 and artifact id (None with memory off or a degraded gateway)."""
+        its filename, sha256 and artifact id (None with memory off, a degraded gateway or a failed
+        call)."""
         filename = f"{case['case_id']}.{case['event_id']}.json"
         sha256 = case_file_sha256(case)
         artifact_id = None
         decider = self.gateways.get("decider")
         if decider is not None:
-            stored = await decider.put_case_file(filename, case)
+            try:
+                stored = await decider.put_case_file(filename, case)
+            except MekoError:  # not sent again when its outcome is unknown; nothing reads it back
+                stored, self.failed = None, self.failed + 1
             if stored is not None:
                 if stored.sha256 != sha256:  # pragma: no cover - one encoding, so never
                     raise RuntimeError("the gateway stored other bytes than the case file's")
@@ -185,6 +192,7 @@ class MekoTrace:
         return {
             "case_files": len(self.files),
             "artifacts_stored": self.stored,
+            **({"artifacts_failed": self.failed} if self.failed else {}),
             "token_records": len(self.tokens),
             "token_records_sent": sum(1 for t in self.tokens if t["sent"]),
             "input_tokens": sum(t["input_tokens"] for t in self.tokens),

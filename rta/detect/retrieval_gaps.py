@@ -1,7 +1,8 @@
 """Opt-in retrieval gaps: the flagged cases no confirmed pattern explains, and what became of them.
 
-Off in every arm, the harness, the pilot, the stress and the poisoning runs; only the demo turns it on
-(``replay_world(..., retrieval_gaps=True)``; docs/retrieval-gaps.md). A **gap** is a case update that
+Off in every arm, the harness, the pilot, the stress and the poisoning runs; only the demo and
+the live showcase turn it on (``replay_world(..., retrieval_gaps=True)``; docs/retrieval-gaps.md). A
+**gap** is a case update that
 was stepped up, held or blocked while the case counted no confirmed pattern. Its trace line then says
 what was searched, which patterns came back, why code rejected each of them, and what would close the
 gap. It does not say that the case is an attack: the arm cannot know that, and the analyst decides.
@@ -230,7 +231,7 @@ class RetrievalGaps:
 
 def check_gaps(memory: str, own_gateways: bool) -> None:
     """Refuse retrieval gaps without confirmed-pattern memory, or where a run brings its own gateways:
-    the live path, which they have never been used on."""
+    the live path. Only the live showcase lifts that (``rta.detect.showcase``)."""
     if memory != "patterns":
         raise ValueError("retrieval gaps need confirmed-pattern memory (memory='patterns')")
     if own_gateways:

@@ -104,10 +104,11 @@ the configuration frozen at the freeze" (protocol, "How many worlds run live").
 
 `replay_world(..., playbooks=True)` and `run_world(..., playbooks=True)` turn the explanation on.
 The default is off, and no arm, harness, pilot, stress or poisoning run turns it on. Only the demo
-does ([`docs/ui.md`](ui.md)). With it on:
+does ([`docs/ui.md`](ui.md)), and the [live showcase](live-showcase.md). With it on:
 
 - With memory `patterns`, the playbooks are first uploaded to the run's FakeMeko through the
-  decider's gateway (six uploads and six status polls per run). Each case update then reads the
+  decider's gateway (six uploads and six status polls per run). The live showcase uploads them to live
+  Meko, with up to 12 polls per document. Each case update then reads the
   knowledge-base passages from the `knowledge_base` bucket of the `context_search` it already
   makes. No search is added. These passages are kept apart for the explanation
   (`SharedMemory.knowledge`) instead of being listed among the memories used as rejected pattern
@@ -151,7 +152,8 @@ analyst feed confirms an attack and code has built the confirmed pattern, code a
 Markdown card and uploads it to the same knowledge base ([`rta/detect/pattern_cards.py`](../rta/detect/pattern_cards.py)).
 A later case update that counts the pattern names its card in the trace line and in the decision
 turn. It is opt-in (`replay_world(..., pattern_cards=True)`), off in every arm, and only the demo
-turns it on. It has run on FakeMeko only; no card has been uploaded to live Meko.
+turns it on, and the [live showcase](live-showcase.md), which is prepared but has not run live. So far no
+card has been uploaded to live Meko.
 
 **What is on a card.** Its title names the pattern, and its first line names the analyst's feed item
 that confirmed it. Then four sections: **Ordered steps** (channel, time after the first step, signal
@@ -201,6 +203,7 @@ What the system still does not know is shown too: a flagged case that no confirm
 - No live upload has been made from this code. The upload path follows the research spike, and
   the spike's live run indexed a 1.1 KB markdown file in about 5 s.
 - Pattern cards have run on FakeMeko only. On live Meko a card is searchable only once it is
-  indexed, and its passages could change what `context_search` returns.
+  indexed, and its passages could change what `context_search` returns. The
+  [live showcase](live-showcase.md) is prepared to try both, on the owner's go.
 - Model agents see neither the playbook nor the cards. They reach only the trace, the decision turn
   and the demo.

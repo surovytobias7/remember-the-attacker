@@ -150,7 +150,7 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
    indicator or behaviour), and how many search candidates code verified or rejected; the case
    updates that counted a pattern over time; and how many signals each channel agent wrote, how
    often other cases recalled them and how often code accepted one as a corroboration. A line under the
-   charts gives both rates: on world 105 code accepted 38 of 623 recalled signals and 12 of 408 pattern
+   charts gives both rates: on world 105 code accepted 38 of 623 signal recalls and 12 of 408 pattern
    candidates, on world 100 21 of 685 and 30 of 488. Most of what a search returns changes nothing.
 6. **Meko context.** What a judge scores under "Use of Meko", per run and per case. A notice
    heads the tab: these are FakeMeko replays (an in-process stand-in that answers the same tools
