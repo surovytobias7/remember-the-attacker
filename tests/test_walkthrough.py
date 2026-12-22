@@ -7,6 +7,7 @@ import dataclasses
 import hashlib
 import json
 import re
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -108,10 +109,10 @@ def test_structure_of_each_walkthrough(document: str) -> None:
         for part in (
             "**Channel agents' observations**",
             "**Exact entity links**",
-            "**Meko reads**",
+            "**Meko reads (FakeMeko)**",
             "**Memories written**",
             "**Decision**",
-            "**Meko decision trace**",
+            "**Meko decision trace (FakeMeko)**",
             "- Conversation turn: `",
             "| Time (UTC) | Event |",
         ):
@@ -512,9 +513,12 @@ def test_the_glance_names_what_memory_gave(loaded: dict[str, W.Run]) -> None:
     assert f"of a confirmed attack ({match['pattern_id']}, " in exact
     steps = gave([{**match, "how": "behaviour"}], [candidate])
     assert steps.startswith("The steps of a confirmed attack (")
-    assert steps.endswith("recalled from Meko and checked by code")
+    assert steps.endswith("recalled from FakeMeko (Meko's stand-in) and checked by code")
     assert gave([], [candidate] * 3) == (
-        "Nothing that counted: Meko returned 3 candidate patterns, code accepted none"
+        "Nothing that counted: FakeMeko (Meko's stand-in) returned 3 candidate patterns, code accepted none"
+    )
+    assert gave([], [candidate] * 3, live=True) == (
+        "Nothing that counted: live Meko returned 3 candidate patterns, code accepted none"
     )
     assert gave([], []) == "Nothing that counted: no confirmed pattern came back"
     assert gave([], [], memory="signals") == "Nothing that counted: this arm keeps no confirmed patterns"
@@ -727,6 +731,39 @@ def test_reported_runs_print_the_result_header(
     assert "live Meko" not in document
 
 
+# What a text may not say of a run on FakeMeko: that Meko itself returned, or was searched for, anything.
+SAYS_MEKO = re.compile(
+    r"(?<!Fake)Meko returned|recalled from (?:live )?Meko|searched (?:live )?Meko"
+    r"|\*\*Meko (?:reads|decision trace)\*\*|\(live Meko\)"
+)
+
+
+def test_a_run_on_fakemeko_never_says_that_meko_answered(loaded: dict[str, W.Run], document: str) -> None:
+    assert SAYS_MEKO.findall(document) == []
+    assert "**Meko reads (FakeMeko)**" in document
+    for page in ("walkthroughs.md", "walkthroughs-reported.md"):  # their generated text, from its heading on
+        text = (DOCS / page).read_text("utf-8")
+        assert SAYS_MEKO.findall(text[re.search(r"^##+ Walkthrough 1: ", text, re.MULTILINE).start() :]) == []
+    # A run without memory asked no service, so its headings name none.
+    off = loaded["off"]
+    text = W.render([off], W.pick_cases([off], [off.traces[0]["case_id"]]))
+    assert "**Meko reads**" in text
+    assert "(FakeMeko)" not in text
+
+
+def test_only_a_live_run_names_live_meko(runs: dict[str, Path], tmp_path: Path) -> None:
+    """The live path writes the backend into ``live.json``; its dry run answers from FakeMeko."""
+    copy = tmp_path / "run"
+    shutil.copytree(runs["on"], copy)
+    for backend, live in (("live", True), ("record", True), ("fake-dry-run", False), (None, False)):
+        (copy / "live.json").write_text(json.dumps({"backend": backend}), "utf-8")
+        run = W.load_run(copy)
+        assert run.live is live
+        text = W.render([run], W.pick_cases([run], [run.traces[0]["case_id"]]))
+        assert ("**Meko reads (live Meko)**" in text) is live
+        assert ("**Meko reads (FakeMeko)**" in text) is not live
+
+
 def test_reported_header_refuses_other_runs(
     reported: dict[str, Path], frozen_record: None, loaded: dict[str, W.Run], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -854,7 +891,7 @@ def test_missed_wave_3_is_added_and_changes_nothing_else(
     assert "\n".join(W.render_glance(miss, off)) in glance
     assert f"| New attack {c.campaign_id} (" in glance
     detector, evaluator = after[4].split(W.EVALUATOR_HEADING)
-    assert "**Meko reads**" in detector
+    assert "**Meko reads (FakeMeko)**" in detector
     for part in (
         "This arm: missed.",
         "- Up to its harm the campaign's highest score was ",
@@ -934,7 +971,8 @@ def test_why_missed_counts_what_the_trace_holds(reported: dict[str, Path], wave_
     corroborated = sum(bool(t["corroboration"]) for t in traces)
     assert hits
     assert (
-        f"over the case's {len(updates)} updates: Meko returned {len(hits)} pattern candidates, and "
+        f"over the case's {len(updates)} updates: FakeMeko (Meko's stand-in) returned {len(hits)} pattern "
+        "candidates, and "
         f"verification accepted {accepted or 'none'}"
     ) in lines(on)
     assert f"a confirmed pattern counted: {counted}; at which" in lines(on)

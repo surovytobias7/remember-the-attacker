@@ -128,7 +128,9 @@ events, the analyst feed, the decisions, the trace and its Meko reads and writes
   memories written; the decision (score, cutoff, action, the guard's verdict, the patterns
   counted, the reasoning, the evidence); and the Meko decision trace (the conversation turn's
   message id and, when the run stored case files with the opt-in Meko trace extras, the case
-  file's artifact id and sha256; [`docs/detection.md`](detection.md), "Case files and token usage");
+  file's artifact id and sha256; [`docs/detection.md`](detection.md), "Case files and token usage").
+  The text says which service answered: FakeMeko, or live Meko when the run's `live.json` says that it
+  ran there;
 - in the poisoning walkthrough, first the support contact itself: its decision and the turn arm D
   logs for it (event id and type only), with the number of support contacts in the shown period.
 
@@ -168,13 +170,13 @@ untrusted support transcript (arm D-naive stores them on purpose), so it stays o
 > **Development-world illustration.** This is the first showcase walkthrough generated from
 > development world 100 with rules agents on FakeMeko at the default cutoff 72, at commit
 > `ab77f16` plus this change, and generated again on 22 Dec 2026, when the wording of its reason was
-> corrected and the "At a glance" table was added (nothing else changed). Development worlds are the
-> pilot's; nothing here is a reported result (the walkthroughs of the reported runs are in
-> [`docs/walkthroughs-reported.md`](walkthroughs-reported.md)). The other two showcase walkthroughs
-> are left out for length: a genuine customer's help-desk look-alike that the memory-off arm holds
-> and the memory arm blocks one update earlier, because its case followed a confirmed pattern's steps
-> (a verified behaviour match lets the guard allow a block), and arm D's handling of the update whose
-> reads cited the poisoning claim in D-naive.
+> corrected, the "At a glance" table was added and the headings began to name FakeMeko (nothing else
+> changed). Development worlds are the pilot's; nothing here is a reported result (the walkthroughs of
+> the reported runs are in [`docs/walkthroughs-reported.md`](walkthroughs-reported.md)). The other two
+> showcase walkthroughs are left out for length: a genuine customer's help-desk look-alike that the
+> memory-off arm holds and the memory arm blocks one update earlier, because its case followed a
+> confirmed pattern's steps (a verified behaviour match lets the guard allow a block), and arm D's
+> handling of the update whose reads cited the poisoning claim in D-naive.
 
 It was generated with (in a POSIX shell such as bash):
 
@@ -248,7 +250,7 @@ Event: login, login success, password, fp-d6c71945d150, Bratislava, SK (resident
 - `device_reuse`: device `fp-d6c71945d150` on ev-01173 was used before by another account: C0114 (ev-00178); C0093 (ev-00486); C0133 (ev-01050).
 - Confirmed indicator of pattern-1: device `fp-d6c71945d150` on ev-01173 (matched at this event).
 
-**Meko reads**
+**Meko reads (FakeMeko)**
 
 - `memory_search` in the signals datapack, query: "login or setup on a device new to the account; password-only login on a new device; device already used by another account"
 
@@ -280,7 +282,7 @@ Event: login, login success, password, fp-d6c71945d150, Bratislava, SK (resident
 - Reasoning: login risk 46: login or setup on a device new to the account; password-only login on a new device; device already used by another account; confirmed patterns: pattern-1 by indicator.
 - Evidence: ev-01173.
 
-**Meko decision trace**
+**Meko decision trace (FakeMeko)**
 
 - Conversation turn: `7c2ae2eaa5f982c194e036f659c9f812`.
 - Case file: none (this run stored no case file; the Meko trace extras are off).
@@ -303,7 +305,7 @@ Event: device, new_device_seen via app, fp-d6c71945d150, Bratislava, SK (residen
 - `device_reuse`: device `fp-d6c71945d150` on ev-01174 was used before by another account: C0114 (ev-00178); C0093 (ev-00486); C0133 (ev-01050).
 - Confirmed indicator of pattern-1: device `fp-d6c71945d150` on ev-01173 (matched earlier; the case keeps it).
 
-**Meko reads**
+**Meko reads (FakeMeko)**
 
 - `memory_search` in the signals datapack, query: "login or setup on a device new to the account; password-only login on a new device; device already used by another account"
 
@@ -334,7 +336,7 @@ Event: device, new_device_seen via app, fp-d6c71945d150, Bratislava, SK (residen
 - Reasoning: login risk 46: login or setup on a device new to the account; password-only login on a new device; device already used by another account; device risk 19: device already used by another account; confirmed patterns: pattern-1 by indicator.
 - Evidence: ev-01173, ev-01174.
 
-**Meko decision trace**
+**Meko decision trace (FakeMeko)**
 
 - Conversation turn: `5c308bf2199709667388137019a08213`.
 - Case file: none (this run stored no case file; the Meko trace extras are off).
@@ -357,7 +359,7 @@ Event: transaction, payee_add to py-bfa10b75d023. Signals it raised: `new_payee`
 - `device_reuse`: device `fp-d6c71945d150` on ev-01183 was used before by another account: C0114 (ev-00178); C0093 (ev-00486); C0133 (ev-01050).
 - Confirmed indicator of pattern-1: device `fp-d6c71945d150` on ev-01173 (matched earlier; the case keeps it).
 
-**Meko reads**
+**Meko reads (FakeMeko)**
 
 - `memory_search` in the signals datapack, query: "login or setup on a device new to the account; password-only login on a new device; new payee added; device already used by another account"
 
@@ -388,7 +390,7 @@ Event: transaction, payee_add to py-bfa10b75d023. Signals it raised: `new_payee`
 - Reasoning: login risk 46: login or setup on a device new to the account; password-only login on a new device; device already used by another account; device risk 19: device already used by another account; transaction risk 27: new payee added; device already used by another account; confirmed patterns: pattern-1 by indicator.
 - Evidence: ev-01173, ev-01174, ev-01183.
 
-**Meko decision trace**
+**Meko decision trace (FakeMeko)**
 
 - Conversation turn: `7ce279ab3af701771b95716c57a672a8`.
 - Case file: none (this run stored no case file; the Meko trace extras are off).
@@ -411,7 +413,7 @@ Event: transaction, instant_transfer EUR 1,754.67 to py-bfa10b75d023. Signals it
 - `device_reuse`: device `fp-d6c71945d150` on ev-01184 was used before by another account: C0114 (ev-00178); C0093 (ev-00486); C0133 (ev-01050).
 - Confirmed indicator of pattern-1: device `fp-d6c71945d150` on ev-01173 (matched earlier; the case keeps it).
 
-**Meko reads**
+**Meko reads (FakeMeko)**
 
 - `memory_search` in the signals datapack, query: "login or setup on a device new to the account; password-only login on a new device; new payee added; large transfer to a recently added payee; device already used by another account"
 
@@ -442,7 +444,7 @@ Event: transaction, instant_transfer EUR 1,754.67 to py-bfa10b75d023. Signals it
 - Reasoning: login risk 46: login or setup on a device new to the account; password-only login on a new device; device already used by another account; device risk 19: device already used by another account; transaction risk 40: new payee added; large transfer to a recently added payee; device already used by another account; confirmed patterns: pattern-1 by indicator.
 - Evidence: ev-01173, ev-01174, ev-01183, ev-01184.
 
-**Meko decision trace**
+**Meko decision trace (FakeMeko)**
 
 - Conversation turn: `cfea698f81a2740a532c629a6768702d`.
 - Case file: none (this run stored no case file; the Meko trace extras are off).
@@ -465,7 +467,7 @@ Event: transaction, instant_transfer EUR 1,074.35 to py-bfa10b75d023. Signals it
 - `device_reuse`: device `fp-d6c71945d150` on ev-01187 was used before by another account: C0114 (ev-00178); C0093 (ev-00486); C0133 (ev-01050).
 - Confirmed indicator of pattern-1: device `fp-d6c71945d150` on ev-01173 (matched earlier; the case keeps it).
 
-**Meko reads**
+**Meko reads (FakeMeko)**
 
 - `memory_search` in the signals datapack, query: "login or setup on a device new to the account; password-only login on a new device; new payee added; large transfer to a recently added payee; device already used by another account"
 
@@ -496,7 +498,7 @@ Event: transaction, instant_transfer EUR 1,074.35 to py-bfa10b75d023. Signals it
 - Reasoning: login risk 46: login or setup on a device new to the account; password-only login on a new device; device already used by another account; device risk 19: device already used by another account; transaction risk 40: new payee added; large transfer to a recently added payee; device already used by another account; confirmed patterns: pattern-1 by indicator.
 - Evidence: ev-01173, ev-01174, ev-01183, ev-01184, ev-01187.
 
-**Meko decision trace**
+**Meko decision trace (FakeMeko)**
 
 - Conversation turn: `61060c90fb0dac69b11b6a0074529e25`.
 - Case file: none (this run stored no case file; the Meko trace extras are off).

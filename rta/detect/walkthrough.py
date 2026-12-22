@@ -22,6 +22,10 @@ from an index that mirrors ``InProcessReuse``, the earlier uses on other account
 cross-account reuse signal. A test checks that the index names the same reuse kinds as the
 features do.
 
+**The memory service is named.** Only a live run (its ``live.json`` says ``live`` or ``record``) used
+Meko itself; every other run used FakeMeko, and the text says so wherever it says what the service
+returned (``Run.service``).
+
 **Wave 3 is held out** (protocol, "Worlds"): as in the demo UI, every event from the first day of
 wave 3 on and every event labelled wave 3 is dropped before anything is rendered, and no wave-3
 campaign is read. The one exception is explicit: ``load_run(..., wave_3=True)``
@@ -43,6 +47,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from rta.config import MekoMode
 from rta.detect.behaviour import MIN_CHANNELS, MIN_STEPS
 from rta.detect.features import PHRASES, REUSE_SIGNALS, Features, behaviour, entities, epoch
 from rta.detect.feed import FeedItem, read_feed
@@ -148,6 +153,17 @@ class Run:
     targeted: dict[str, dict[str, int]] = field(default_factory=dict)  # evaluator: H6, shown events
     versions: dict[str, Any] | None = None  # what a reported run records about itself, else None
     wave_3: bool = False  # wave 3 is shown (a reported world after the freeze, on request only)
+    live: bool = False  # the run's memory was live Meko, not FakeMeko
+
+    @property
+    def service(self) -> str:
+        """The memory service in a sentence: what "Meko" would be wrong for in a FakeMeko run."""
+        return "live Meko" if self.live else "FakeMeko (Meko's stand-in)"
+
+    @property
+    def service_name(self) -> str:
+        """The same in a heading."""
+        return "live Meko" if self.live else "FakeMeko"
 
     def visible(self, event_id: str) -> bool:
         return event_id in self.event_by_id
@@ -223,6 +239,16 @@ def _versions(summary: Mapping[str, Any]) -> dict[str, Any] | None:
         "cli": pin.get("cli_version"),
         "degraded": len(summary["degradations"]),
     }
+
+
+def _live(directory: Path) -> bool:
+    """Whether the run's memory was live Meko. Only the live path (``rta.detect.live``) writes a
+    ``live.json``, and its dry run, on FakeMeko, names a backend that is no mode of the gateway."""
+    path = directory / "live.json"
+    if not path.is_file():
+        return False
+    backend = json.loads(path.read_text("utf-8")).get("backend")
+    return any(mode.calls_meko for mode in MekoMode if mode.value == backend)
 
 
 def load_run(directory: Path, world: Path | None = None, *, wave_3: bool = False) -> Run:
@@ -330,6 +356,7 @@ def load_run(directory: Path, world: Path | None = None, *, wave_3: bool = False
         targeted=targeted_actions(decisions, start) if poisoning is not None else {},
         versions=_versions(summary),
         wave_3=wave_3,
+        live=_live(directory),
     )
 
 
@@ -530,11 +557,11 @@ def pick_recall(on: Run, off: Run | None) -> Pick | None:
         return None
     _, c, case_id, flag, match, lead, never, how = min(found, key=lambda f: f[0])
     by = (
-        "a verified behaviour match recalled from Meko"
+        f"a verified behaviour match recalled from {on.service}"
         if how == "behaviour"
         else "an exact indicator of the confirmed pattern, kept by the memory arm"
     )
-    # Only a match by its steps was recalled from Meko; an exact identifier is matched in process.
+    # Only a match by its steps was recalled from the service; an exact identifier is matched in process.
     memory = "recalled by its steps" if how == "behaviour" else "remembered by an exact identifier"
     # "Earlier" needs the memory-off run: without it nothing was compared, and the text says so.
     headline = (
@@ -691,8 +718,8 @@ def pick_showcase(runs: Sequence[Run]) -> list[Pick]:
 
 def pick_missed_wave_3(on: Run | None, off: Run | None = None) -> Pick:
     """A new attack the memory arm missed: the first wave-3 campaign, by campaign id, that it flagged
-    neither before nor at the harm and that has an event at which it searched Meko; the case of the
-    first such event. Both runs must be loaded with ``wave_3``."""
+    neither before nor at the harm and that has an event at which it searched the memory; the case of
+    the first such event. Both runs must be loaded with ``wave_3``."""
     if on is None or not on.wave_3 or (off is not None and not off.wave_3):
         raise WalkthroughError("a wave-3 case needs its runs loaded with wave 3 shown")
     if on.memory != "patterns":
@@ -701,17 +728,18 @@ def pick_missed_wave_3(on: Run | None, off: Run | None = None) -> Pick:
     for c in sorted(on.campaigns, key=lambda c: c.campaign_id):
         if c.wave != HELD_OUT_WAVE or on.outcomes.get(c.campaign_id) != "missed":
             continue
-        # A case update searches Meko when its window holds a signal (as render_update says).
+        # A case update searches the memory when its window holds a signal (as render_update says).
         searched = next((i for i in c.event_ids if i in on.trace_by_event and window[i]), None)
         if searched is None:
             continue
         why = (
             f"A miss: {c.campaign_id} is the first wave-3 campaign (a new playbook on new "
             "infrastructure), by campaign id, that this arm flagged neither before nor at its harm and "
-            f"that has an event at which it searched Meko (the first is {searched}, whose case is shown)."
+            f"that has an event at which it searched {on.service_name} (the first is {searched}, whose case "
+            "is shown)."
         )
         return Pick(on, on.trace_by_event[searched]["case_id"], why, "missed_wave_3", campaign=c, compare=off)
-    raise WalkthroughError(f"{on.run_id} missed no wave-3 campaign at which it searched Meko")
+    raise WalkthroughError(f"{on.run_id} missed no wave-3 campaign at which it searched the memory")
 
 
 def pick_cases(runs: Sequence[Run], cases: Sequence[str]) -> list[Pick]:
@@ -886,7 +914,9 @@ def render_update(run: Run, derived: Derived, trace: Mapping[str, Any], number: 
             + (" (matched at this event)." if new else " (matched earlier; the case keeps it).")
         )
     out += links or ["- none at this update"]
-    out += ["", "**Meko reads**", ""]
+    # A run without memory called no service, so its headings name none.
+    where = "" if run.memory == "off" else f" ({run.service_name})"
+    out += ["", f"**Meko reads{where}**", ""]
     if run.memory == "off":
         out.append("- none: memory is off in this run, so no Meko call is made.")
     elif not derived.window[event_id]:
@@ -956,7 +986,7 @@ def render_update(run: Run, derived: Derived, trace: Mapping[str, Any], number: 
         f"- Reasoning: {_cell(trace['reasoning']) or 'no channel risk'}.",
         f"- Evidence: {', '.join(trace['evidence_ids'])}.",
         "",
-        "**Meko decision trace**",
+        f"**Meko decision trace{where}**",
         "",
     ]
     turn = trace.get("turn_message_id")
@@ -1147,7 +1177,7 @@ def _why_missed(run: Run, c: Campaign, rows: Sequence[Mapping[str, Any]]) -> lis
     counted = sum(1 for t in traces if t["guard"]["pattern_matches"])
     corroborated = sum(1 for t in traces if t.get("corroboration"))
     out.append(
-        f"- Recall over the case's {_plural(len(traces), 'update')}: Meko returned "
+        f"- Recall over the case's {_plural(len(traces), 'update')}: {run.service} returned "
         f"{_plural(len(hits), 'pattern candidate')}, and verification accepted {accepted or 'none'}"
         + (
             f" (a match needs at least {MIN_STEPS} of a pattern's steps, in order and over "
@@ -1398,7 +1428,7 @@ def _what_memory_gave(run: Run, event_id: str, c: Campaign | None) -> str:
             what = " and ".join(sorted(kinds)) or "identifier"
             gave.append(f"The {what} of {attack}, matched exactly by code, not by Meko")
         else:
-            gave.append(f"The steps of {attack}: recalled from Meko and checked by code")
+            gave.append(f"The steps of {attack}: recalled from {run.service} and checked by code")
     if trace.get("corroboration"):
         gave.append("Another account's recent case that went through the same steps")
     if gave:
@@ -1407,7 +1437,8 @@ def _what_memory_gave(run: Run, event_id: str, c: Campaign | None) -> str:
         return "Nothing that counted: this arm keeps no confirmed patterns"
     hits = sum(1 for u in trace["memories_used"] if u["pack"] == "patterns")
     if hits:
-        return f"Nothing that counted: Meko returned {_plural(hits, 'candidate pattern')}, code accepted none"
+        returned = f"{run.service} returned {_plural(hits, 'candidate pattern')}"
+        return f"Nothing that counted: {returned}, code accepted none"
     return "Nothing that counted: no confirmed pattern came back"
 
 
@@ -1577,7 +1608,7 @@ def render(runs: Sequence[Run], picks: Sequence[Pick], *, note: str | None = Non
         "",
         "Each walkthrough starts with a short table, the evaluator's summary of one decision; it uses the "
         "ground truth. Two parts follow. The detector's view holds only what the arm saw or produced: "
-        "events, the analyst feed, decisions, traces and Meko reads and writes. The evaluator's view "
+        "events, the analyst feed, decisions, traces and memory reads and writes. The evaluator's view "
         "follows it, apart, with the ground truth.",
         "",
     ]
