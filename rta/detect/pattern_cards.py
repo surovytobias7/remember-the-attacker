@@ -1,7 +1,8 @@
 """Opt-in pattern cards: each confirmed pattern written down in the knowledge base.
 
-Off in every arm, the harness, the pilot, the stress and the poisoning runs; only the demo turns it
-on (``replay_world(..., pattern_cards=True)``; docs/playbooks.md, "Pattern cards"). When the analyst
+Off in every arm, the harness, the pilot, the stress and the poisoning runs; only the demo and the
+live showcase turn it on (``replay_world(..., pattern_cards=True)``; docs/playbooks.md, "Pattern
+cards"). When the analyst
 feed confirms an attack and code has built the confirmed pattern (``SharedMemory.learn``), code also
 writes a short Markdown card for it and uploads the card to the knowledge base of the patterns
 datapack. A later case update that counts the pattern names its card in the trace line and in the
@@ -241,7 +242,7 @@ class PatternCards:
 
 def check_cards(memory: str, own_gateways: bool) -> None:
     """Refuse pattern cards where there is nothing to write down, or where a run brings its own
-    gateways: the live path, which the cards have never been used on."""
+    gateways: the live path. Only the live showcase lifts that (``rta.detect.showcase``)."""
     if memory != "patterns":
         raise ValueError("pattern cards need confirmed-pattern memory (memory='patterns')")
     if own_gateways:
