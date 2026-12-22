@@ -82,6 +82,19 @@ they were, and no test compares these arms with arm C. Three things limit such a
 These rows and the cost and latency per world were added after the reported results were known
 ([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-report-poisoning-arms.md)).
 
+**Memory evidence of arm C's catches.** The report says what memory evidence arm C's case had when it
+first flagged a wave-2 campaign early (`rta/eval/evidence.py`; `descriptive.memory_evidence` in
+`eval.json`, a section of its own in `eval.md`): an exact identifier, a recalled pattern, a shared signal
+or none. It is the split of `rta recall` ([`docs/detection.md`](detection.md), "Pilot on the development
+worlds"), by that command's own functions, for the campaigns that only arm C caught early and for all
+that it caught early. Three counts go with it: the catches that needed memory's own weight in the score,
+the exact-identifier catches in which a recalled memory, or a recalled pattern, had been verified too,
+and the events on which arm C asked its agents and arm A did not (on development worlds without wave 3's,
+as for the targeted actions above). It needs arms A and C and arm C's traces; `rta eval --frozen` reads
+them from `trace.jsonl`, and refuses traces of another run or that do not belong to the run's decisions.
+It is a description without a test, added after the reported results were known
+([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-report-evidence-split.md)).
+
 **Rules shape (the default).** Model agents run through the developer's Claude Code subscription
 and take hours over twenty worlds, so by default every arm uses the rules agents instead
 (`--agents rules`). Such a run keeps each arm's memory but not its agents. A then replays exactly

@@ -21,8 +21,9 @@ commit, model, CLI version, N_live and every arm's τ).
 **Added on 22 Dec 2026, after every other result here was known:** the actions on the events that
 H6's claims target, and descriptive figures that the report already held but this page left out
 (benign customers per world, the cutoff sweep, the per-world spread, analyst load, cost and
-latency, pauses). Added last: the rows of D and D-naive in the detection and descriptive tables, and
-cost and latency per world. All come from the same saved runs. No number published before changed.
+latency, pauses). Added last: the rows of D and D-naive in the detection and descriptive tables, cost
+and latency per world, and what memory evidence arm C's catches had. All come from the same saved
+runs. No number published before changed.
 
 ## In short
 
@@ -33,6 +34,11 @@ cost and latency per world. All come from the same saved runs. No number publish
   sign-flip **p = 0.000015** over the 20 worlds, with about the same share of genuine customers
   flagged (A 126, C 125 of 2,680: **4.7%** for both after rounding). This is the primary endpoint;
   it is tested on its own, not Holm-adjusted.
+- **Most of the extra catches had an exact identifier, which needs no Meko.** Of the 35 campaigns that
+  only C caught early, 30 had an exact identifier of a confirmed attack in the case, which the code
+  matches itself (in 7 of them a recalled memory had been verified too), 3 had only a recalled pattern
+  and 2 had no memory evidence. This is [a description without a
+  test](#what-memory-evidence-the-catches-had-description-no-test).
 - **Memory did not help against new attacks.** On wave 3 (new playbooks on new infrastructure), C
   caught **2 of 100** against A's **10 of 100**. This is H2, a secondary test: raw p = 0.0215,
   **Holm-adjusted p = 0.0645**, so the study does not establish a difference in either direction,
@@ -135,6 +141,45 @@ What this does and does not claim: the sign-flip test rejects the null that the 
 differences are symmetric about zero. It says that in these 20 worlds C caught more wave-2
 campaigns early than A, each at its own frozen cutoff. It is not a claim about the expected lift on
 other worlds (protocol, "What may be called a result").
+
+### What memory evidence the catches had (description, no test)
+
+Arm C's memory has two parts. The code keeps the exact identifiers of confirmed attacks (devices,
+payees, caller numbers, hosting IPs) in process and matches them itself; they are never sent to Meko.
+Behaviour patterns and shared signals are recalled by a Meko search, here FakeMeko's, and count only
+after the code has verified them. The table takes each campaign that C caught early at C's first flag
+and names the strongest evidence in the case, as the
+[development pilot](detection.md#pilot-on-the-development-worlds-rules-agents-fakemeko) did.
+
+| Strongest memory evidence at C's first flag | Only C caught early (35) | All that C caught early (108) |
+|---|---|---|
+| Exact identifier of a confirmed attack | 30 | 99 |
+| Recalled pattern, verified by its steps | 3 | 5 |
+| Shared signal of another account's case, recalled and verified | 0 | 0 |
+| None | 2 | 4 |
+| _Of the exact identifiers: a recalled pattern or shared signal had been verified too_ | 7 | 9 |
+| _Of the exact identifiers: a recalled pattern had been verified too_ | 5 | 7 |
+| _Of all: needed the weight that the code adds to the score for memory_ | 0 | 0 |
+
+_Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
+
+- **What this means for the use of Meko:** in these runs 30 of the 35 extra catches had an exact
+  identifier, which a list kept next to the detector gives without Meko, and in 3 only Meko's recall
+  (here its stand-in's) had found something.
+- **What "had an exact identifier" does and does not show.** The code had a match that needs no Meko. It
+  is not proof that recall added nothing: in 7 of the 30 a recalled memory had been verified by then as
+  well, in 5 of them a pattern. It is not proof either that the identifier caused the catch.
+- **The table says what the case had, not what the model relied on.** No catch needed the weight that the
+  code adds for memory: the model's own channel risks reached the cutoff without it. An exact identifier
+  can also make C ask its agents where A does not, but in these runs that happened on 0 events. So
+  memory's effect lies in the model's answers. The channel agents are told which confirmed patterns the
+  code found in the case, by identifier or by steps.
+- **None** means that the case had no memory evidence. The 2 that only C caught are different answers of
+  the model, which every run asks afresh. In the last column, A caught 73 of the 108 too, without any
+  memory.
+- This split was counted after the results were known, by a rule that was
+  [committed before the count](protocol-changes/2026-12-22-t3-report-evidence-split.md); only the row
+  for the recalled pattern and the number of events on which only C asked its agents were added after it.
 
 ## Secondary tests H2-H6
 

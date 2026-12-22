@@ -156,7 +156,7 @@ def test_the_demo_never_replaces_a_directory_it_did_not_make(tmp_path: Path) -> 
         asyncio.run(prepare(tmp_path, SEED))
     assert (foreign / "notes.txt").read_text("utf-8") == "keep me\n"
     assert (other / "decisions.jsonl").read_text("utf-8") == "mine\n"
-    assert main(["demo", "--prepare-only", "--runs", str(tmp_path)]) == 2
+    assert main(["demo", "--prepare-only", "--seed", str(SEED), "--runs", str(tmp_path)]) == 2
 
 
 def test_demo_settings_are_fake_whatever_the_environment_says(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -415,6 +415,7 @@ def _views(demo: D.Demo) -> list:
         D.campaign_rows(demo),
         D.showcase_candidates(demo),
         D.first_confirmation(demo),
+        D.extra_false_alarms(demo),
         *(D.activity_feed(demo, arm) for arm in D.ARMS),
         *(D.learning(demo, arm) for arm in D.ARMS),
     ]
@@ -474,7 +475,7 @@ def test_showcase_is_a_deterministic_memory_win(demo: D.Demo, runs: Path) -> Non
 def test_showcase_ranking_prefers_decisive_then_lead_then_id(demo: D.Demo) -> None:
     candidates = D.showcase_candidates(demo)
     assert candidates
-    keys = [(not s.decisive, -s.lead.minutes, s.campaign.campaign_id) for s in candidates]
+    keys = [(not s.carried, not s.decisive, -s.lead.minutes, s.campaign.campaign_id) for s in candidates]
     assert keys == sorted(keys)
     for s in candidates:
         assert s.decisive == (s.on.outcome == "before" and s.off.outcome != "before")
@@ -658,6 +659,19 @@ def test_why_lists_memories_with_their_verdicts_and_writers(demo: D.Demo) -> Non
     assert any(u.verified is False and u.verdict.startswith("rejected") for u in uses)
     off = [D.why(demo, D.OFF, t["event_id"]) for t in demo.runs[D.OFF].traces]
     assert all(not v.memories_used and not v.memories_written and not v.pattern_matches for v in off)
+
+
+def test_memories_are_shown_accepted_first_then_rejected_then_listed_only(demo: D.Demo) -> None:
+    views = [D.why(demo, D.ON, t["event_id"]) for t in demo.runs[D.ON].traces]
+    kinds = set()
+    for view in views:
+        accepted, rejected, listed = D.split_memories(view.memories_used)
+        assert sorted((*accepted, *rejected, *listed), key=repr) == sorted(view.memories_used, key=repr)
+        assert all(u.verified for u in accepted)
+        assert all(u.verdict.startswith("rejected") for u in rejected)
+        assert all(u.verdict.startswith("listed only") for u in listed)
+        kinds |= {u.pack for u in accepted}
+    assert kinds == {"signals", "patterns"}  # an accepted memory of either kind comes first
 
 
 def test_pattern_matches_say_where_they_were_counted_and_whether_they_score(demo: D.Demo) -> None:
@@ -850,6 +864,12 @@ def test_learning_counts_patterns_writes_and_verification(demo: D.Demo) -> None:
     uses = [u for t in run.traces for u in t["memories_used"] if u["pack"] == "patterns"]
     assert learned.candidates_verified + learned.candidates_rejected == len(uses)
     assert sum(learned.writes_by_channel.values()) == len(run.memory_writes)
+    # Of the signals recalled by other cases, the ones code accepted, by the agent that wrote them.
+    signals = [u for t in run.traces for u in t["memories_used"] if u["pack"] == "signals"]
+    accepted = [u for u in signals if u["verified"]]
+    assert sum(learned.recalls_by_writer.values()) == len(signals)
+    assert sum(learned.accepted_by_writer.values()) == len(accepted) > 0
+    assert all(learned.accepted_by_writer[c] <= n for c, n in learned.recalls_by_writer.items())
     counts = [(p.signals_written, p.patterns_learned, p.patterns_counted) for p in learned.timeline]
     for before, after in itertools.pairwise(counts):
         assert all(a >= b for a, b in zip(after, before, strict=True))
@@ -935,7 +955,7 @@ def test_the_data_layer_imports_no_ui_library() -> None:
 def test_demo_prepare_only_needs_no_streamlit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     runs = tmp_path / "runs"
     assert main(["demo", "--prepare-only", "--runs", str(runs)]) == 0
-    assert "replayed off, patterns" in capsys.readouterr().out
+    assert f"world {D.DEFAULT_SEED}: replayed off, patterns" in capsys.readouterr().out
     assert main(["demo", "--prepare-only", "--runs", str(runs)]) == 0
     assert "both replays are current" in capsys.readouterr().out
 
@@ -972,6 +992,7 @@ def test_demo_launches_streamlit_without_usage_statistics(
     flags = dict(zip(command[5:end:2], command[6:end:2], strict=True))
     assert flags["--browser.gatherUsageStats"] == "false"
     assert flags["--server.headless"] == "true"
+    assert flags["--client.toolbarMode"] == "minimal"  # no "Deploy" button
     # A first-ever start must not wait in the terminal for an email address (seen on a clean HOME).
     assert flags["--server.showEmailPrompt"] == "false"
     assert flags["--server.port"] == "9001"
@@ -993,6 +1014,7 @@ def test_the_streamlit_config_reads_no_secrets_and_stays_on_loopback() -> None:
     assert config["secrets"]["files"] == []
     assert config["server"]["address"] == config["browser"]["serverAddress"] == "127.0.0.1"
     assert config["browser"]["gatherUsageStats"] is False
+    assert config["client"]["toolbarMode"] == "minimal"  # no "Deploy" button here either
 
 
 def test_demo_explains_how_to_get_the_ui_extra(
@@ -1022,9 +1044,10 @@ def _app(runs: Path, monkeypatch: pytest.MonkeyPatch):
 
 
 def _rendered(at) -> dict[str, list[str]]:
-    """Everything the app showed: text, tables and the Plotly figures' specs."""
+    """Everything the app showed: text, fold titles, tables and the Plotly figures' specs."""
     return {
         "text": [str(e.value) for e in (*at.markdown, *at.caption, *at.info, *at.subheader)],
+        "folds": [e.label for e in at.expander],
         "metrics": [f"{m.label}|{m.value}|{m.delta}" for m in at.metric],
         "tables": [t.value.to_csv() for t in (*at.dataframe, *at.table)],
         "charts": [chart.proto.spec for chart in at.get("plotly_chart")],
@@ -1046,11 +1069,20 @@ def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytes
     # Interact: the evaluator's verdict and flagged cases in the queue, another campaign.
     at.toggle(key="queue-truth").set_value(True).run()
     at.toggle(key="queue-flagged").set_value(True).run()
+    # The queue's table shortens a long list of signals; the opened case names them all.
+    opened = next(
+        i for i in D.analyst_queue(D.load_demo(runs, SEED).runs[D.ON]) if len(i.signals) > 2 and i.flagged
+    )
+    at.selectbox(key="queue-case").set_value(opened).run()
+    assert "; ".join(D.signal_phrase(s) for s in opened.signals) in "".join(m.value for m in at.markdown)
     at.selectbox(key="campaign").select_index(0).run()
     assert not at.exception, [e.value for e in at.exception]
     shown = _rendered(at)
     assert "W3-" not in repr(shown)
     assert "Wave 3 is held out" in at.info[0].value
+    # The first screen: what the page is stays in sight, and the longer explanation is folded.
+    assert any("A development world, not a result" in c.value for c in at.caption)
+    assert not next(e for e in at.expander if e.label == "What am I looking at?").proto.expanded
 
 
 def test_held_out_inputs_change_nothing_the_app_shows(

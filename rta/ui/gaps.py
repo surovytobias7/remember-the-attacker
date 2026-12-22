@@ -303,16 +303,30 @@ def resolution_story(view: GapView) -> list[str]:
     return lines
 
 
+IN_SIGHT = 5  # gaps not closed that the section shows; the others are folded
+
+
 def table(gaps: Sequence[GapView]) -> list[dict[str, Any]]:
+    """Each gap with what came back and what would close it."""
     return [
         {
-            "Case": f"{g.case_id} · {g.account_id}",
-            "When (UTC)": D.fmt_ts(g.ts),
-            "Action": f"{D.ACTION_NAMES[g.action]} ({g.score})",
+            "Case (when, action, score)": (
+                f"{g.case_id} · {g.account_id}, {D.fmt_ts(g.ts)}, {D.ACTION_NAMES[g.action]} ({g.score})"
+            ),
             "What came back": came_back(g.gap),
             "Why code accepted none": why_rejected(g.gap),
             "What would close it": what_closes(g.gap, g.resolution),
             "Status": status_text(g),
+        }
+        for g in gaps
+    ]
+
+
+def search_table(gaps: Sequence[GapView]) -> list[dict[str, Any]]:
+    """What each gap's case searched for, and how Meko's search log rated that search."""
+    return [
+        {
+            "Case": f"{g.case_id} · {g.account_id}",
             "What was searched": searched(g.gap),
             "Rating in the search log": log_text(g.gap),
         }

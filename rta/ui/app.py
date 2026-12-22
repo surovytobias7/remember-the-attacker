@@ -2,7 +2,8 @@
 ``uv run --extra ui streamlit run rta/ui/app.py --server.showEmailPrompt false``.
 
 A thin layout over ``rta.ui.data``: every number and sentence shown comes from a view model there.
-Arguments after ``--``: ``--runs <dir>`` (default data/generated/demo) and ``--seed <100-119>``.
+Arguments after ``--``: ``--runs <dir>`` (default data/generated/demo) and ``--seed <100-119>``
+(default ``rta.ui.data.DEFAULT_SEED``). ``?world=<100-119>`` in the page's address opens that world.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from rta.detect.run import DEVELOPMENT_SEEDS
@@ -28,7 +30,9 @@ except ModuleNotFoundError:  # the ui extra is missing: the module imports, but 
 # Lines also differ by dash and every action by marker shape, so colour never carries meaning alone.
 ARM_COLORS = {D.OFF: "#257de0", D.ON: "#f47230"}
 ARM_DASH = {D.OFF: "dot", D.ON: "solid"}
-WRITTEN, RECALLED = "#00b894", "#6a4ce2"  # slots 3 and 7: memory written and memory recalled
+# Slots 3, 7 and 4 (validated together): memory written, recalled and accepted by code. The last is light
+# on white, so every bar carries its number.
+WRITTEN, RECALLED, ACCEPTED = "#00b894", "#6a4ce2", "#f2a600"
 INK, INK_2, GRID, AXIS, HARM = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#dc3c3d"
 SYMBOLS = {"allow": "circle-open", "step_up": "diamond", "hold": "square", "block": "x"}
 ICONS = {"allow": "○", "step_up": "◆", "hold": "■", "block": "✕"}
@@ -36,7 +40,9 @@ FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 
 CSS = """
 <style>
-.block-container {padding-top: 2.2rem; max-width: 1380px;}
+/* Room for Streamlit's top bar (3.75rem), which covers the page when the sidebar is closed. */
+.block-container {padding-top: 3.2rem; max-width: 1380px;}
+.block-container h1 {padding: 0.5rem 0 0.2rem; font-size: 2.2rem;}
 /* The long details in the table of Meko's features: two fifths of it, without the 400 px limit. */
 .st-key-meko-usage th:last-child, .st-key-meko-usage td:last-child {width: 40%;}
 .st-key-meko-usage td:last-child [data-testid="stMarkdownContainer"] {max-width: none;}
@@ -56,6 +62,13 @@ def parse_args() -> argparse.Namespace:
     if args.seed not in DEVELOPMENT_SEEDS:
         args.seed = D.DEFAULT_SEED
     return args
+
+
+def world_in_address(default: int) -> int:
+    """The world that ``?world=<100-119>`` in the page's address names, so a link opens it whatever the
+    default is; without one, or with any other value, ``default``."""
+    raw = st.query_params.get("world", "")
+    return next((s for s in DEVELOPMENT_SEEDS if str(s) == raw), default)
 
 
 def get_demo(runs: str, seed: int) -> D.Demo:
@@ -212,24 +225,25 @@ def agents_figure(learned: D.Learning) -> go.Figure:
     series = (
         ("signals written", learned.writes_by_channel, WRITTEN),
         ("recalled by other cases", learned.recalls_by_writer, RECALLED),
+        ("accepted by code", learned.accepted_by_writer, ACCEPTED),
     )
     for name, counts, color in series:
         fig.add_trace(
             go.Bar(
-                x=[f"{c} agent" for c in channels],
+                x=channels,
                 y=[counts[c] for c in channels],
                 name=name,
                 marker={"color": color, "cornerradius": 4},
                 text=[counts[c] for c in channels],
                 textposition="outside",
                 textfont={"color": INK},
-                hovertemplate=f"%{{x}}<br>%{{y}} {name}<extra></extra>",
+                hovertemplate=f"%{{x}} agent<br>%{{y}} {name}<extra></extra>",
             )
         )
     top = max([*learned.writes_by_channel.values(), *learned.recalls_by_writer.values(), 1])
     fig.update_layout(barmode="group", bargap=0.3, bargroupgap=0.08)
     fig.update_yaxes(range=[0, top * 1.15])
-    return base_layout(fig, height=320, y_title="memories")
+    return base_layout(fig, height=340, y_title="memories", x_title="agent that wrote the signal")
 
 
 # ----- sections ------------------------------------------------------------------------------------
@@ -237,25 +251,8 @@ def agents_figure(learned: D.Learning) -> go.Figure:
 
 def header(demo: D.Demo, show: D.Showcase | None) -> None:
     st.title("Remember the Attacker")
-    st.markdown(
-        "Four channel agents (login, device, transaction, support) watch a bank's events and share "
-        "what they learn through **Meko** shared memory. When an analyst confirms an attack, the "
-        "memory arm keeps it as a pattern, and recognises a later campaign that reuses its device, "
-        "payee, caller number or hosting IP, or shows its behaviour."
-    )
-    with st.expander(G.INTRO_TITLE, expanded=True):
-        st.markdown("\n".join(f"- {line}" for line in G.intro(demo)))
-    st.caption(
-        f"Replay of development world {demo.seed} ({demo.world.generator_version}, "
-        f"{len(demo.world.events):,} events shown) with rules agents on FakeMeko: no API keys, no Meko "
-        f"quota. Both arms use the cutoff {demo.cutoff} fitted on the tuning worlds."
-    )
-    st.info(
-        f'**Wave 3 is held out of the demo** (evaluation protocol, "Worlds"): its '
-        f"campaigns are hidden from every view, and every view ends at {D.fmt_ts(demo.world.holdout_start)}, "
-        "when wave 3 begins. The wave-3 results of the frozen study are in docs/results.md.",
-        icon="🔒",
-    )
+    st.markdown(G.OPENING)
+    st.caption(G.status_line(demo))
     result = D.comparison(demo)
     off, on = result[D.OFF], result[D.ON]
     cols = st.columns(4)
@@ -274,13 +271,15 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
         border=True,
     )
     if show is not None:
+        never = show.lead.off_never_flagged
         cols[1].metric(
-            f"{show.campaign.campaign_id} flagged earlier",
+            f"{show.campaign.campaign_id} flagged " + ("before harm" if never else "earlier"),
             D.fmt_minutes(show.lead.minutes),
-            D.lead_text(show.lead),
+            "memory off never flags it" if never else D.lead_text(show.lead),
             delta_color="off",
             delta_arrow="off",
-            help="The memory arm's first hold or block, against the arm without memory, on the showcase.",
+            help="The memory arm's first hold or block on the showcase, against the arm without memory, or "
+            "against the harm when the arm without memory never flags it.",
             border=True,
         )
     else:
@@ -306,9 +305,12 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
         border=True,
     )
     st.caption(
-        "The first three figures are the evaluator's view: campaigns, outcomes and genuine customers "
-        "come from the labels, read after the run. The patterns are what memory on itself kept."
+        "The first three figures are the evaluator's view: they come from the labels, read after the run. "
+        "The patterns are what memory on itself kept."
     )
+    st.info(G.holdout_line(demo), icon="🔒")
+    with st.expander(G.INTRO_TITLE, expanded=False):
+        st.markdown("\n".join(f"- {line}" for line in G.intro(demo)))
 
 
 def versus(diff: int, base: int, *, better: str) -> tuple[str, str, str]:
@@ -328,6 +330,7 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
             "after the run. The arms saw only events and the analyst's confirmations: memory on knew "
             "only that the case matched a confirmed pattern."
         )
+        st.info(f"{G.choice(demo, show)}\n\n{G.price(demo)}")
         beats = D.story(demo, show)
         for col, beat in zip(st.columns(len(beats)), beats, strict=True):
             with col.container(border=True):
@@ -375,16 +378,7 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
         }
         for r in rows
     ]
-    st.dataframe(
-        table,
-        hide_index=True,
-        width="stretch",
-        column_config={
-            "Step": st.column_config.NumberColumn(width=40),
-            "Channel": st.column_config.TextColumn(width=80),
-            "What happened (seen by both arms)": st.column_config.TextColumn(width="large"),
-        },
-    )
+    st.table(table, hide_header=False)
 
     st.subheader("Why? The decision trace")
     on = D.arm_on_campaign(demo.runs[D.ON], campaign)
@@ -414,6 +408,22 @@ def render_playbook(playbook: D.PlaybookView, arm: str) -> None:
     st.caption(
         f"{G.playbook_origin(playbook.source, arm, playbook.score)} Explanation only: the playbook changes "
         "no score, action or guard verdict."
+    )
+
+
+def render_memories(uses: Sequence[D.MemoryUse]) -> None:
+    st.table(
+        [
+            {
+                "Datapack": u.pack,
+                "Pattern": u.pattern_id or "",
+                "Search score": f"{u.search_score:.3f}",
+                "Verdict": f"{'✓' if u.verified else '✗'} {u.verdict}",
+                "Written by": u.written_by or ("analyst feed" if u.pack == "patterns" else ""),
+            }
+            for u in uses
+        ],
+        hide_header=False,
     )
 
 
@@ -449,19 +459,13 @@ def render_why(demo: D.Demo, view: D.WhyView) -> None:
     )
     st.markdown("**Memories used**")
     if view.memories_used:
-        st.table(
-            [
-                {
-                    "Datapack": u.pack,
-                    "Pattern": u.pattern_id or "",
-                    "Search score": f"{u.search_score:.3f}",
-                    "Verdict": u.verdict,
-                    "Written by": u.written_by or ("analyst feed" if u.pack == "patterns" else ""),
-                }
-                for u in view.memories_used
-            ],
-            hide_header=False,
-        )
+        accepted, rejected, listed = D.split_memories(view.memories_used)
+        st.markdown(G.accepted_text(len(accepted), len(view.memories_used)))
+        if accepted or rejected:
+            render_memories((*accepted, *rejected))
+        if listed:
+            with st.expander(G.listed_text(len(listed), max(u.search_score for u in listed))):
+                render_memories(listed)
         st.caption(
             "A recalled pattern counts only when code finds the pattern's ordered steps in the case (its "
             "opening step, then its steps in order and at its tempo, at least 4 steps over 3 channels); the "
@@ -522,6 +526,7 @@ def comparison_tab(demo: D.Demo) -> None:
                 f"({r.genuine_rate * 100:.1f}%), {r.genuine_stepped_up} asked to step up",
                 unsafe_allow_html=True,
             )
+        st.markdown(G.price(demo))
         first = D.first_confirmation(demo)
         learned = (
             f"The first confirmation arrived {D.fmt_ts(first[0])}, "
@@ -533,8 +538,11 @@ def comparison_tab(demo: D.Demo) -> None:
         st.caption(
             f"Both arms flag at the cutoff {demo.cutoff}, fitted on the tuning worlds so that at most 5% "
             "of genuine customers are flagged over the whole month; this count covers the shown days "
-            f"only. {learned}One world is an example; the pilot over the 20 development worlds is in "
-            "docs/detection.md."
+            f"only. {learned}"
+        )
+        st.caption(
+            f"One world is an example. {G.gain_text(demo)}, and {G.PILOT_SPLIT}; {G.PILOT_LINK} "
+            "(docs/detection.md)."
         )
     st.markdown("**Every campaign of waves 1 and 2** (evaluator's view: outcomes from the labels)")
     table = []
@@ -549,8 +557,9 @@ def comparison_tab(demo: D.Demo) -> None:
         for arm in D.ARMS:
             entry[D.ARM_NAMES[arm]] = D.outcome_text(row, arm)
         entry["Memory on's lead"] = D.lead_summary(row.lead) if row.lead and row.lead.minutes > 0 else ""
+        entry["What carried the lead"] = D.EVIDENCE_NAMES[row.evidence] if row.evidence else ""
         table.append(entry)
-    st.dataframe(table, hide_index=True, width="stretch")
+    st.table(table, hide_header=False)  # it wraps the last columns instead of cutting them off
 
 
 def queue_tab(demo: D.Demo) -> None:
@@ -588,27 +597,17 @@ def queue_tab(demo: D.Demo) -> None:
             "Highest action": action_label(item.status),
             "Peak score": item.peak_score,
             "First flagged": D.fmt_ts(item.first_flag) if item.first_flag else "",
-            "Updates": item.updates,
             "Memory recognised": G.recognised_label(recognised.get(item.case_id, ())),
-            "Signals": "; ".join(D.signal_phrase(s) for s in item.signals),
         }
-        if truth:
+        if truth:  # beside the case, not past the table's edge
             row["Evaluator's verdict"] = D.queue_truth(demo, run, item.case_id)
             pairs = recognised.get(item.case_id, ())
             row["Pattern learned from (evaluator)"] = G.pattern_sources(demo, pairs)
+        row["Signals"] = G.short_signals(item.signals)
+        row["Updates"] = item.updates
         rows.append(row)
-    st.dataframe(
-        rows,
-        hide_index=True,
-        width="stretch",
-        height=420,
-        column_config={
-            "Peak score": st.column_config.ProgressColumn(
-                "Peak score", min_value=0, max_value=100, format="%d", width="small"
-            ),
-            "First flagged": st.column_config.TextColumn("First flagged", width="medium"),
-        },
-    )
+    with st.container(height=520):  # it scrolls; a table wraps a long text instead of cutting it off
+        st.table(rows, hide_header=False)
     if items:
         chosen = st.selectbox(
             "Open a case",
@@ -616,6 +615,7 @@ def queue_tab(demo: D.Demo) -> None:
             format_func=lambda i: f"{i.case_id} · {i.account_id} · {D.ACTION_NAMES[i.status]}",
             key="queue-case",
         )
+        st.markdown(G.all_signals(chosen))
         render_why(demo, D.why(demo, arm, chosen.focus_event))
 
 
@@ -682,11 +682,7 @@ def learning_tab(demo: D.Demo) -> None:
     with b:
         st.markdown("**Agents building on each other's signals**")
         st.plotly_chart(agents_figure(learned), width="stretch", config={"displaylogo": False})
-    st.caption(
-        f"Code verification kept {learned.candidates_verified} of "
-        f"{learned.candidates_verified + learned.candidates_rejected} pattern candidates that search "
-        "returned: memory is checked before it is trusted."
-    )
+    st.caption(G.verification_text(learned))
     with st.expander("Evaluator's view: which campaign each pattern came from (labels, after the run)"):
         for p in learned.patterns:
             source = D.source_campaign(demo, p.pattern_id)
@@ -706,9 +702,13 @@ def main() -> None:
         seed = st.selectbox(
             "Development world",
             DEVELOPMENT_SEEDS,
-            index=DEVELOPMENT_SEEDS.index(args.seed),
-            help="Seeds 100-119. The reported worlds are not shown; their results are in docs/results.md.",
+            index=DEVELOPMENT_SEEDS.index(world_in_address(args.seed)),
+            key="world",
+            help="Seeds 100-119; ?world=100 at the end of the page's address opens world 100. The "
+            "reported worlds are not shown; their results are in docs/results.md.",
         )
+        if str(seed) != st.query_params.get("world", str(args.seed)):
+            st.query_params["world"] = str(seed)  # the address follows the picker, so it can be shared
         st.markdown(
             f"**{D.ARM_NAMES[D.OFF]}**: {D.ARM_SHAPES[D.OFF]}.  \n"
             f"**{D.ARM_NAMES[D.ON]}**: {D.ARM_SHAPES[D.ON]}."

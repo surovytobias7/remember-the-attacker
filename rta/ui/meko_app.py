@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from rta.ui import data as D
@@ -54,7 +55,7 @@ def calls_figure(calls: dict[str, int]) -> go.Figure:
         paper_bgcolor="#ffffff",
         showlegend=False,
         yaxis={"autorange": "reversed"},
-        xaxis={"range": [0, top * 1.15], "gridcolor": GRID, "title": "calls (waves 1 and 2)"},
+        xaxis={"range": [0, top * 1.15], "gridcolor": GRID, "title": "calls"},
     )
     return fig
 
@@ -81,14 +82,13 @@ def usage_section(runs: dict[str, M.MekoRun]) -> None:
     a, b = st.columns([3, 2], gap="large")
     with a:
         st.markdown("**Who reads and writes which datapack (memory on)**")
-        st.dataframe(
+        st.table(  # like the table beside it: it wraps, and shows every row
             [
                 {"Agent": x.agent, "Datapack": x.datapack, "Reads or writes": x.operation,
                  "Tool": x.tool, "Calls": x.count}
                 for x in used[D.ON].access
             ],
-            hide_index=True,
-            width="stretch",
+            hide_header=False,
         )  # fmt: skip
         st.caption(
             "Every channel agent writes the signals it raised; the decider reads both datapacks, "
@@ -97,28 +97,20 @@ def usage_section(runs: dict[str, M.MekoRun]) -> None:
             "makes no Meko call at all."
         )
     with b:
-        st.markdown("**Meko calls per tool (memory on)**")
+        st.markdown("**Meko calls per tool (memory on, waves 1 and 2)**")
         if calls:
             st.plotly_chart(calls_figure(calls), width="stretch", config={"displaylogo": False})
-        st.dataframe(
+        st.table(
             [
                 {"Tool": t, D.ARM_NAMES[D.OFF]: off_calls.get(t, 0), D.ARM_NAMES[D.ON]: calls.get(t, 0)}
                 for t in M.TOOLS
             ],
-            hide_index=True,
-            width="stretch",
-        )  # fmt: skip
+            hide_header=False,
+        )
 
 
-def _hits_table(read: M.Read) -> None:
-    label = "Written by" if read.datapack == M.SIGNALS else "Pattern"
-    st.markdown(
-        f"`{read.tool}` in the **{read.datapack}** datapack, by `{read.agent}`. Query: “{read.query}”"
-    )
-    if not read.hits:
-        st.caption(read.empty.capitalize() + ".")
-        return
-    st.dataframe(
+def _hits_table(hits: Sequence[M.Hit], label: str) -> None:
+    st.table(
         [
             {
                 "Memory id": h.memory_id,
@@ -127,11 +119,27 @@ def _hits_table(read: M.Read) -> None:
                 "Verification by code": ACCEPTED[h.accepted],
                 "Why": h.verdict,
             }
-            for h in read.hits
+            for h in hits
         ],
-        hide_index=True,
-        width="stretch",
+        hide_header=False,
     )
+
+
+def _read(read: M.Read) -> None:
+    label = "Written by" if read.datapack == M.SIGNALS else "Pattern"
+    st.markdown(
+        f"`{read.tool}` in the **{read.datapack}** datapack, by `{read.agent}`. Query: “{read.query}”"
+    )
+    if not read.hits:
+        st.caption(read.empty.capitalize() + ".")
+        return
+    checked, listed = M.split_hits(read)
+    if checked:
+        _hits_table(checked, label)
+    if listed:
+        best = max((h.score for h in listed if h.score is not None), default=None)
+        with st.expander(G.listed_text(len(listed), best)):
+            _hits_table(listed, label)
 
 
 def _update(n: int, update: M.UpdateContext, flagged: bool, arm: str) -> None:
@@ -145,8 +153,8 @@ def _update(n: int, update: M.UpdateContext, flagged: bool, arm: str) -> None:
         st.markdown("**Memory reads**")
         if update.no_read:
             st.caption(update.no_read.capitalize() + ".")
-        for read in update.reads:
-            _hits_table(read)
+        for read in M.accepted_first(update.reads):
+            _read(read)
         if update.reads:
             st.caption("Search scores are recorded only: verification by code decides, never a score.")
         if update.playbook is not None:
@@ -203,9 +211,8 @@ def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | No
     context = M.case_context(meko, case_id)
     st.caption(
         f"{context.case_id} on {context.account_id}, run `{context.run_id}`: "
-        f"{D.plural(len(context.updates), 'case update')}, "
-        f"{D.plural(len(context.accepted), 'recalled memory', 'recalled memories')} accepted by code "
-        "verification."
+        f"{D.plural(len(context.updates), 'case update')}, {M.accepted_text(context)}"
+        f"{'' if context.accepted else G.in_process_text(recognised.get(case_id, ()))}."
     )
     st.markdown("**Decision trace: one conversation turn per case update**")
     st.dataframe(
@@ -240,7 +247,8 @@ def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
     st.caption(
         "`rta walkthrough --pick showcase` over these two replays: a case caught earlier thanks to a "
         "recalled confirmed pattern, a genuine customer blocked, held or stepped up, and a "
-        "cross-channel case. Each walkthrough ends with its evaluator's view under its own heading."
+        "cross-channel case. The command has a rule of its own, so on some worlds its first case is not the "
+        "demo's. Each walkthrough ends with its evaluator's view under its own heading."
     )
     st.download_button(
         "Download the showcase walkthroughs (Markdown)",
@@ -256,6 +264,9 @@ def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
 def meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
     st.subheader("Meko context")
     st.info(M.FAKE_MEKO_NOTE)
+    note = G.choice_note(demo, show)
+    if note:
+        st.caption(note)
     try:
         loaded = st.cache_resource(show_spinner=False)(_load)(str(runs), demo.seed)
     except D.DemoDataError as exc:

@@ -62,10 +62,17 @@ def built(tmp_path_factory):
             if not (runs / run_id_for(seed, arm.memory, arm.agents, arm.poisoning)).exists():
                 asyncio.run(run_world(seed, runs, memory=arm.memory, agents="rules", cutoff=taus[name],
                                       poisoning=arm.poisoning))  # fmt: skip
-    for directory in runs.iterdir():  # the frozen evaluation reads the summary and decisions only
+    arm_c = arm_by_name("C").with_agents("rules")
+    traced = {run_id_for(seed, arm_c.memory, arm_c.agents, arm_c.poisoning) for seed in SEEDS}
+    for directory in runs.iterdir():  # the frozen evaluation reads the summary and decisions, and C's traces
         shutil.rmtree(directory / "world")
-        (directory / "trace.jsonl").unlink()
         # A run id of its own and its degradations, as rta reported writes them (W5, B12).
+        path = directory / "trace.jsonl"
+        if directory.name in traced:
+            rows = [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+            replace(path, "".join(json.dumps(r | {"run_id": fresh(directory.name)}) + "\n" for r in rows))
+        else:
+            path.unlink()
         edit(
             directory / "summary.json",
             lambda s, slot=directory.name: s.update(run_id=fresh(slot), degradations=[], in_doubt=[]),
@@ -161,6 +168,26 @@ def test_run_outputs_record_how_they_were_run(built):
     assert summary["cutoff"] == taus["D"]
     assert summary["generator_version"] == GENERATOR_VERSION
     assert isinstance(summary["seconds"], float)
+
+
+def test_arm_cs_traces_serve_one_description_only(setup):
+    """Without them the memory evidence is left out and nothing else changes; traces of another run
+    refuse the evaluation (``rta.eval.evidence``)."""
+    direct, _, runs, _ = setup
+    path = summary_path(runs, 101, "C").parent / "trace.jsonl"
+    report = run_frozen_eval(runs, arms=ARMS, agents="rules")
+    assert report["descriptive"]["memory_evidence"] == direct["descriptive"]["memory_evidence"]
+    assert report["descriptive"]["memory_evidence"]["all_caught"]["campaigns"] > 0
+    replace(path, (summary_path(runs, 100, "C").parent / "trace.jsonl").read_text("utf-8"))
+    with pytest.raises(
+        FrozenEvalError, match="arm C, world 101: run seed-101-memory-patterns-rules: its traces"
+    ):
+        run_frozen_eval(runs, arms=ARMS, agents="rules")
+    path.unlink()
+    without = run_frozen_eval(runs, arms=ARMS, agents="rules")
+    assert without["descriptive"].pop("memory_evidence") is None
+    report["descriptive"].pop("memory_evidence")
+    assert without == report
 
 
 def test_frozen_eval_matches_a_direct_run_eval(setup):
