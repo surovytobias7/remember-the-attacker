@@ -681,6 +681,7 @@ MEKO = {
     "confirmed": place("1 · An analyst confirmed it", "card"),
     "written down": place("2 · The system wrote it down", "card"),
     "matched": place("3 · A later case matched it", "card"),
+    "not known": place("4 · What it still does not know", "card"),
     "cards": place("Pattern cards in the knowledge base (memory on)", "table"),
     "note": place("Explanation only: a card changes no score"),
     "only explains": place("a card changes no score, action or guard verdict", "text"),
@@ -1071,7 +1072,7 @@ def film(
     c.move(s5.when("scores never"), journey, *last, over=1)
     c.highlight(s5.when("scores never"), s5.end, journey.at["no scores"])
 
-    boxes = [meko[n] for n in ("learned", "confirmed", "written down", "matched")]
+    boxes = [meko[n] for n in ("learned", "confirmed", "written down", "matched", "not known")]
     c.cut(s6.start, meko, *boxes, meko["cards"], meko["note"])
     c.mark(s6.when("when the analyst"), s6.when("code writes"), meko.at["confirmed"])
     c.mark(s6.when("code writes"), s6.when("and a later case"), meko.at["written down"])

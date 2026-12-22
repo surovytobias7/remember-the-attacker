@@ -129,13 +129,15 @@ count." (30 words)
 
 ### 6. Meko context (1:42-2:13)
 
-**Screen:** tab "Meko context". Start on "What the system learned, and who confirmed it": its boxes
-(the analyst's confirmation, the pattern card that code wrote to the knowledge base, the later case
-that matched the pattern), the table of the three cards and the line "Explanation only". Then the
-open card pattern-1.md under that line, with its ordered steps. End on the table "How Meko is used".
-The cards are written in the demo only, on FakeMeko; every arm of the study ran without them.
-The case section below ("A case's Meko context": what each update read, what code accepted, what it
-wrote) has no time in this shot.
+**Screen:** tab "Meko context". Start on "What the system learned, and who confirmed it": its four
+boxes (the analyst's confirmation, the pattern card that code wrote to the knowledge base, the later
+case that matched the pattern, the cases with no confirmed pattern behind them), the table of the
+three cards and the line "Explanation only". Then the open card pattern-1.md under that line, with
+its ordered steps. End on the table "How Meko is used". Only the demo writes the cards and records
+the retrieval gaps, on FakeMeko; every arm of the study ran without them. The shot has no time for
+two more sections of the tab: "What our agents could not find" (a gap is not a missed attack: the arm
+cannot know that) and "A case's Meko context" (what each update read, what code accepted, what it
+wrote).
 
 **Narration:** "In this demo, when the analyst confirms an attack, code writes a pattern card to the
 knowledge base, and a later case that matches names it. The card only explains: it changes no score
