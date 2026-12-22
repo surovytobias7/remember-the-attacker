@@ -33,8 +33,9 @@ start needs `--again`.
 ## What it costs
 
 World 105, counted by the dry run with both `RTA_MEKO_METER_*` settings `false`, as in the earlier live
-runs. A run may use at most its allocation, a quarter more than its count.
-Knowledge-base searches are status polls: at most 12 for each of the nine documents.
+runs. A run may use at most its allocation: a quarter more than its count, except `kb_search`, which gets a
+quarter more than its maximum of 108. Its calls are status polls, at most 12 for each of the nine documents;
+the dry run needs one for each.
 
 | Bucket | Calls | Allocation | Our monthly cap |
 |---|---|---|---|
