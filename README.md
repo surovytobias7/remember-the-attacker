@@ -64,9 +64,9 @@ same agents caught 75.** All these runs used FakeMeko, an in-process stand-in, n
 ### What ran on live Meko
 
 On 15-16 December 2026 the detector with memory and the same model agents ran on live Meko, on the two
-tuning worlds. The two runs that count made about 500 each of decision turns, memory searches, context searches and writes,
-and caught and flagged as many as on FakeMeko. The cutoffs were fitted on these worlds, so this is
-**not a study result** ([details](docs/tuning-results.md)). Planned, not run yet: a
+tuning worlds. The two runs that count made about 500 each of decision turns, memory searches, context
+searches and writes, and caught and flagged as many as on FakeMeko. The cutoffs were fitted on these
+worlds, so this is **not a study result** ([details](docs/tuning-results.md)). Planned, not run yet: a
 [live replication](docs/live-january.md) on three study worlds (January 2027) and a
 [live showcase](docs/live-showcase.md) of the Meko features used only on FakeMeko so far.
 
