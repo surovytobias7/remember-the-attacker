@@ -38,8 +38,9 @@ come from the same saved runs. No number published before changed.
 - **It also flagged them earlier.** On average over the 120 campaigns, C's first flag came **3.48 steps**
   and 49.3 minutes before the harm, A's **1.68 steps** and 13.5 minutes (a miss counts as 0). Half of that
   lead in steps, and about three quarters of it in minutes, goes away without the points that the code adds
-  to the score for a memory match. The points for an exact identifier, which needs no Meko, are enough for
-  every flag that they made earlier. This is [a description without a
+  to the score for a memory match. With the model's recorded risks, which recall can have raised, the points
+  for an exact identifier, which needs no Meko, are enough for every flag that the points made earlier.
+  This is [a description without a
   test](#how-much-earlier-the-points-for-memory-make-the-flags-description-no-test).
 - **Most of the extra catches had an exact identifier, which needs no Meko.** Of the 35 campaigns that
   only C caught early, 30 had an exact identifier of a confirmed attack in the case, which the code
@@ -425,16 +426,17 @@ share flagged in brackets.
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
 - **The gap widens as the cutoff gets stricter:** C catches 108 against A's 75 at most 5% flagged, 104
-  against 50 at most 2%, and 96 against 27 at most 1%. The cutoffs for 5% are the frozen ones.
+  against 50 at most 2%, and 96 against 27 at most 1%. The cutoffs for 5% coincide with the frozen
+  ones, which were fitted on the tuning worlds.
 - **First caveat: this is exploratory.** The cutoffs are read off the same worlds on which they are scored,
   after the results were known. No cutoff of the study was chosen from this table, and it changes no test.
 - **Second caveat: this world makes it easier for memory.** Genuine customers never touch a remembered
-  attacker's account, device or phone number ([`docs/world.md`](world.md#oracle-check)) or server address, so
+  attacker's account, device, phone number or server address ([`docs/world.md`](world.md#oracle-check)), so
   an exact match with a confirmed attack raises no false alarm. In a real bank it can, so the gap there may
   be smaller.
-- **The points for memory decide more here.** At C's cutoff for 1% (97), 62 of its 96 catches would be left
-  without them. C without the points, at its own cutoff for 1%, catches 73: more than A, B and B0, but its
-  model had been told the confirmed patterns that the code found.
+- **The points for memory decide more here.** At C's cutoff for 1% (97), only 62 of its 96 catches would
+  remain without them. C without the points, at its own cutoff for 1%, catches 73: more than A, B and B0,
+  but its model had been told the confirmed patterns that the code found.
 - **Without memory the rules do better than the model agents** at all three shares (B0 against A).
 
 ### Per-world spread

@@ -124,8 +124,9 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
      it did so only at or after the harm, or that it never flagged it. Under it, one sentence says what
      memory on had (a confirmed attack with the same steps or the same identifier, a signal from another
      customer's case, or nothing that mattered), names a confirmed attack both as the analyst's
-     confirmation and as memory's pattern (confirmed-2 and pattern-2), and compares the two scores at memory on's first flag (or
-     their peaks, when memory on never flags it).
+     confirmation and as memory's pattern (confirmed-2 and pattern-2), and compares the two scores at
+     memory on's first flag. For an attack that memory on never flags, it gives the two peak scores
+     and the score that a hold or block needs, and says nothing about what memory had.
    - **The timeline** of the attack's events with each run's score (line) and action (marker shape:
      ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the step-up level, the harm (marked as the
      evaluator's), both scores and actions at memory on's first flag and, for the chosen example, the update
@@ -282,7 +283,8 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    - **Showcase trace walkthroughs.** One button downloads `rta walkthrough --pick showcase` over
      the two replays (memory on as the primary run, memory off as its comparison) as Markdown,
      with a note that it is a FakeMeko development illustration; an expander shows the same text
-     in the app. Each walkthrough keeps its evaluator's view under its own heading, as in
+     in the app. Each walkthrough starts with the evaluator's short table and ends with the
+     evaluator's view, both under headings of their own, as in
      [`docs/walkthroughs.md`](walkthroughs.md).
 
    The tab is built by [`rta/ui/meko.py`](../rta/ui/meko.py), which reads the replays with

@@ -16,7 +16,8 @@
 - **By the detector:** arm C with the model agents, on the two tuning worlds, 15-16 December 2026. The
   page gives the counts; the run records are not in Git.
 - **By hand:** a script in [`spikes/meko/`](../spikes/meko/README.md), 8-11 December 2026. All recorded
-  replies above come from these scripts: Meko's own answers, with the account's personal details replaced.
+  replies above come from these scripts: Meko's own answers, with the account's personal details replaced,
+  and realistic-looking sample identifiers replaced with [reserved example values](../spikes/meko/README.md).
   The detector uses knowledge, artifacts and self-learning only in the demo, on FakeMeko.
 - **The study used FakeMeko:** all 120 reported runs, so no row above is a study result.
 

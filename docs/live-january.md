@@ -149,8 +149,8 @@ Never stop the service by hand: a stopped run is a failed run.
    [`docs/tuning-freeze.md`](tuning-freeze.md) ("Current state" and row L1),
    [`docs/meko-usage.md`](meko-usage.md) and the results page of the demo (`rta/ui/results_app.py`).
    `git grep -n "lanned for January\|January 2027"` finds them. Judging is 18-24 January, so merge this
-   before it. Once the [live showcase](live-showcase.md) has run, these change too: `README.md` ("Not run
-   yet"), its own page, [`docs/meko-usage.md`](meko-usage.md), [`docs/detection.md`](detection.md),
+   before it. Once the [live showcase](live-showcase.md) has run, these change too: `README.md`,
+   the showcase's own page, [`docs/meko-usage.md`](meko-usage.md), [`docs/detection.md`](detection.md),
    [`docs/playbooks.md`](playbooks.md) and [`docs/retrieval-gaps.md`](retrieval-gaps.md)
    (`git grep -n "live-showcase.md"`).
 

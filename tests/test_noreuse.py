@@ -158,7 +158,9 @@ def test_another_customer_s_case_is_named_by_its_signal():
     result = asyncio.run(noreuse.replay_offline(there, FAKE))
     row = noreuse.compare(there, {OFF: result, FAKE: result})
     found = [c[FAKE] for c in row["campaigns"] if c["wave"] == 2 and c[FAKE]]
-    for outcome in (o for o in found if o["evidence"] == "corroboration"):
+    signals = [o for o in found if o["evidence"] == "corroboration"]
+    assert signals  # else the checks below would pass on an empty list
+    for outcome in signals:
         assert outcome["brought_by"]
         for memory in outcome["brought_by"]:
             line = result.traces[memory["turn"] - 1]
