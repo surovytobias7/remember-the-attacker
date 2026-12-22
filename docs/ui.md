@@ -249,7 +249,8 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
      conversation turns; 5 signals written, 18 memories found by its searches (a memory found twice counts
      once), of which code accepted pattern-2; the match with pattern-2, learned from confirmed-2; the
      playbook and the pattern card that explain it; 5 case files; and the score of its first block. Where a
-     case matched by an exact identifier, the memory box says that this needed no search. Where no confirmed
+     case matched a pattern by an exact identifier and code accepted that pattern from none of the case's
+     searches, the memory box says that the match needed no search. Where no confirmed
      attack explained a case that was stepped up, held or blocked, the learning box says so, and what a later
      confirmation changed: it closed the gap, it confirmed the case although code cannot match its steps, or
      it came from another case whose pattern these steps match, a reason to look again. With memory off
