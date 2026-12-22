@@ -70,6 +70,8 @@ def streamlit_command(runs: Path, seed: int, *, port: int, headless: bool, secre
         "--browser.serverAddress", ADDRESS,
         # Streamlit sends usage statistics unless told not to; the demo sends nothing anywhere.
         "--browser.gatherUsageStats", "false",
+        # No "Deploy" button and no developer menu: they are Streamlit's, not the demo's.
+        "--client.toolbarMode", "minimal",
         "--secrets.files", str(secrets),
         "--theme.base", "light",
         "--", "--runs", str(runs), "--seed", str(seed),

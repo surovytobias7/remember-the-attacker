@@ -28,19 +28,43 @@ PILOT_LINK = "the generator links the ring's later campaigns to wave 1 by constr
 PILOT_PRICE = "In the pilot memory on flagged 102 of 2,680 genuine customers, memory off 93."
 
 
+OPENING = (
+    "Four channel agents (login, device, transaction, support) share what they see through **Meko** shared "
+    "memory. When an analyst confirms an attack, the memory arm keeps it as a pattern, and recognises a "
+    "later campaign that reuses its identifiers or follows its steps."
+)
+
+
+def status_line(demo: D.Demo) -> str:
+    """What the page is, always in sight under the title: the world, the two arms, and that it is no
+    result."""
+    return (
+        f"Replay of development world {demo.seed} with rules agents on FakeMeko: no API keys, no Meko quota. "
+        "The same detector runs twice on the same events, with memory off and on. A development world, not a "
+        "result: the frozen study's results are in docs/results.md."
+    )
+
+
+def holdout_line(demo: D.Demo) -> str:
+    return (
+        "**Wave 3 is held out of the demo**: every view ends when it begins, "
+        f"{D.fmt_ts(demo.world.holdout_start)}. Its results are in docs/results.md."
+    )
+
+
 def intro(demo: D.Demo) -> list[str]:
-    """Five short lines for a judge who opens the demo cold."""
+    """Five short lines for a judge who opens the demo cold, in a folded box."""
     return [
-        f"**A replay of a synthetic bank**: development world {demo.seed}, "
-        f"{len(demo.world.accounts)} customers, waves 1 and 2 of three attack waves. A development "
-        "world, not a result: the frozen study ran on other worlds, and its results are in docs/results.md.",
-        f"**The same detector runs twice on the same events**: {D.ARM_NAMES[D.OFF].lower()} "
-        f"({D.ARM_SHAPES[D.OFF]}) and {D.ARM_NAMES[D.ON].lower()} ({D.ARM_SHAPES[D.ON]}). Every "
-        "event gets a risk score and an action: ○ allow, ◆ step-up, ■ hold or ✕ block. When an "
-        "event brings new signals to an open case, four channel agents (login, device, transaction, "
-        "support) are called and the decider scores the case; other events in a case keep its score, "
-        "and events outside a case get a low score with no agent call. Rules agents on FakeMeko: no "
-        "API key, no Meko quota.",
+        f"**A replay of a synthetic bank**: development world {demo.seed} ({demo.world.generator_version}), "
+        f"{len(demo.world.accounts)} customers and {len(demo.world.events):,} events, waves 1 and 2 of three "
+        "attack waves. A development world, not a result: the frozen study ran on other worlds, and its "
+        "results are in docs/results.md.",
+        f"**Two arms**: {D.ARM_NAMES[D.OFF].lower()} ({D.ARM_SHAPES[D.OFF]}) and "
+        f"{D.ARM_NAMES[D.ON].lower()} ({D.ARM_SHAPES[D.ON]}), both at the cutoff {demo.cutoff} fitted on the "
+        "tuning worlds. Every event gets a risk score and an action: ○ allow, ◆ step-up, ■ hold or ✕ block. "
+        "An event with new signals in an open case calls the four channel agents, and the decider scores the "
+        "case; other events in a case keep its score, and events outside a case get a low score with no "
+        "agent call. Rules agents on FakeMeko: no API key, no Meko quota.",
         "**What memory adds**: in wave 1 the analyst confirms some attacks. Memory on keeps each one "
         "as a confirmed pattern, and in wave 2 it can recognise a case that reuses a confirmed "
         f"identifier or follows the confirmed steps. {RECOGNISED} marks a recognition in the "
@@ -146,6 +170,17 @@ ADDED = {
 }
 
 
+def added(alarm: D.FalseAlarm) -> str:
+    """Everything that memory added to the score at a false alarm, or nothing."""
+    if alarm.evidence not in ADDED:
+        return ""
+    too = " and a shared signal from another case"
+    if alarm.evidence == "indicator":
+        too = ", and code accepted a shared signal from another case"
+    also = alarm.corroborated and alarm.evidence != "corroboration"
+    return f", because {ADDED[alarm.evidence]}{too if also else ''}"
+
+
 def price(demo: D.Demo) -> str:
     """Evaluator's view: the genuine customers memory on flagged and memory off did not, and why."""
     alarms = D.extra_false_alarms(demo)
@@ -155,8 +190,7 @@ def price(demo: D.Demo) -> str:
         )
     each = "; ".join(
         f"{a.account_id} got a {D.ACTION_NAMES[a.flag.action]} at score {a.flag.score}, where memory off "
-        f"gave a {D.ACTION_NAMES[a.off_action]} at {a.off_score}"
-        + (f", because {ADDED[a.evidence]}" if a.evidence in ADDED else "")
+        f"gave a {D.ACTION_NAMES[a.off_action]} at {a.off_score}" + added(a)
         for a in alarms
     )
     more = D.plural(len(alarms), "more genuine customer")
@@ -272,6 +306,54 @@ def case_label(case_id: str, item: D.QueueItem | None, pairs: Sequence[tuple[str
     label = f"{case_id} · {item.account_id} · {D.ACTION_NAMES[item.status]}"
     patterns = ", ".join(dict.fromkeys(p for p, _ in pairs))
     return f"{label} · {RECOGNISED} {patterns}" if patterns else label
+
+
+def short_signals(signals: Sequence[str], keep: int = 2) -> str:
+    """A case's signals for a table cell: the first ``keep`` in words, and how many more there are."""
+    words = "; ".join(D.signal_phrase(s) for s in signals[:keep])
+    return f"{words}; and {len(signals) - keep} more" if len(signals) > keep else words
+
+
+def all_signals(item: D.QueueItem) -> str:
+    """Every signal of the case opened from the queue, whose table names only the first few."""
+    if not item.signals:
+        return f"{item.case_id} has no signals."
+    words = "; ".join(D.signal_phrase(s) for s in item.signals)
+    return f"**{D.plural(len(item.signals), 'signal')} in {item.case_id}:** {words}."
+
+
+def accepted_text(accepted: int, recalled: int) -> str:
+    """The first line under "Memories used": how much of what came back counted."""
+    if not accepted and recalled == 1:
+        return "Code did not accept the one recalled memory."
+    if not accepted:
+        return f"Code accepted none of the {D.plural(recalled, 'recalled memory', 'recalled memories')}."
+    return f"Code accepted {accepted} of {D.plural(recalled, 'recalled memory', 'recalled memories')}."
+
+
+def in_process_text(pairs: Sequence[tuple[str, str]]) -> str:
+    """Why a case can count a pattern although no recalled memory was accepted in it."""
+    exact = ", ".join(dict.fromkeys(p for p, how in pairs if how == "indicator"))
+    return (
+        f" ({exact} matched by an exact identifier, looked up in process, not by a recall)" if exact else ""
+    )
+
+
+def listed_text(count: int, best: float | None) -> str:
+    """The title of the fold with the recalled signals that code did not verify."""
+    score = "" if best is None else f" (best search score {best:.3f})"
+    return f"{D.plural(count, 'recalled signal')} listed only{score}: not verified, no effect on the score"
+
+
+def verification_text(learned: D.Learning) -> str:
+    """How much of what the searches returned counted, for both kinds of memory."""
+    signals, accepted = sum(learned.recalls_by_writer.values()), sum(learned.accepted_by_writer.values())
+    patterns = learned.candidates_verified + learned.candidates_rejected
+    return (
+        f"Code accepted {accepted} of {signals} recalled signals as a corroboration and "
+        f"{learned.candidates_verified} of {patterns} pattern candidates. Memory is checked before it is "
+        "trusted: most of what a search returns changes nothing."
+    )
 
 
 def update_counts(reads: int, accepted: int, written: int) -> str:

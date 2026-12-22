@@ -45,6 +45,7 @@ from rta.ui.data import (
     PlaybookView,
     parse_ts,
     playbook_view,
+    plural,
     run_directory,
     stale_reason,
 )
@@ -196,6 +197,28 @@ class CaseContext:
     @property
     def accepted(self) -> tuple[Hit, ...]:
         return tuple(h for u in self.updates for r in u.reads for h in r.hits if h.accepted)
+
+
+def split_hits(read: Read) -> tuple[tuple[Hit, ...], tuple[Hit, ...]]:
+    """What the case section shows of a read: the hits code accepted and then the pattern candidates it
+    rejected, and apart from them the recalled signals it only listed."""
+    accepted = tuple(h for h in read.hits if h.accepted)
+    others = tuple(h for h in read.hits if not h.accepted)
+    return (accepted, others) if read.datapack == SIGNALS else ((*accepted, *others), ())
+
+
+def accepted_first(reads: Sequence[Read]) -> list[Read]:
+    """An update's reads with the ones that brought an accepted hit first."""
+    return sorted(reads, key=lambda r: not any(h.accepted for h in r.hits))
+
+
+def accepted_text(context: CaseContext) -> str:
+    """How many recalled memories code accepted in the case. A pattern accepted again at a later update is
+    one memory, not two."""
+    memories = len({h.memory_id for h in context.accepted})
+    at = sum(any(h.accepted for r in u.reads for h in r.hits) for u in context.updates)
+    text = f"{plural(memories, 'recalled memory', 'recalled memories')} accepted by code verification"
+    return f"{text}, at {plural(at, 'update')}" if memories else text
 
 
 def _pattern_source(run: W.Run, pattern_id: str | None) -> str:

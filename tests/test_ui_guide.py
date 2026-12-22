@@ -45,6 +45,15 @@ def _recognised_views(demo: D.Demo) -> list[D.WhyView]:
 
 
 def test_the_intro_says_development_world_and_not_a_result(demo: D.Demo) -> None:
+    for line in (G.status_line(demo), " ".join(G.intro(demo))):  # in sight, and in the folded box
+        assert f"development world {SEED}" in line
+        assert "A development world, not a result" in line
+        assert "docs/results.md" in line
+        assert "FakeMeko" in line
+        assert "no Meko quota" in line
+        assert not EVALUATOR_ONLY.search(line)
+    assert "The same detector runs twice on the same events" in G.status_line(demo)
+    assert D.fmt_ts(demo.world.holdout_start) in G.holdout_line(demo)
     text = " ".join(G.intro(demo))
     assert f"development world {SEED}" in text
     assert "not a result" in text
@@ -168,6 +177,28 @@ def test_case_labels_and_update_counts() -> None:
     assert G.update_counts(1, 0, 4) == "1 memory read, 0 accepted by code, 4 memories written"
 
 
+def test_the_short_texts_for_memories_and_signals() -> None:
+    assert G.accepted_text(1, 11) == "Code accepted 1 of 11 recalled memories."
+    assert G.accepted_text(0, 1) == "Code did not accept the one recalled memory."
+    assert G.accepted_text(0, 6) == "Code accepted none of the 6 recalled memories."
+    assert G.listed_text(8, 0.8804) == (
+        "8 recalled signals listed only (best search score 0.880): not verified, no effect on the score"
+    )
+    assert G.listed_text(1, None).startswith("1 recalled signal listed only: not verified")
+    assert G.in_process_text(()) == G.in_process_text((("pattern-1", "behaviour"),)) == ""
+    three = ("new_payee", "limit_change", "new_device")
+    words = [D.signal_phrase(s) for s in three]
+    assert G.short_signals(three) == f"{words[0]}; {words[1]}; and 1 more"
+    assert G.short_signals(three[:2]) == f"{words[0]}; {words[1]}"
+
+
+def test_the_learning_tab_says_how_much_recall_counted(demo: D.Demo) -> None:
+    learned = D.learning(demo, D.ON)
+    assert G.verification_text(learned).startswith(
+        "Code accepted 21 of 685 recalled signals as a corroboration and 30 of 488 pattern candidates."
+    )
+
+
 def _guide_views(demo: D.Demo) -> list:
     show = D.pick_showcase(demo)
     views: list = [G.intro(demo)]
@@ -240,7 +271,11 @@ def test_the_playbook_caption_says_where_the_section_came_from() -> None:
 def test_the_long_texts_are_in_tables_that_wrap(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """``st.dataframe`` cuts a long cell off at the column's edge; ``st.table`` wraps it."""
     columns = [set(t.value.columns) for t in _app(runs, monkeypatch).table]
-    for wanted in ("Signals", "Verdict", "Memory on, in detail", "Cases that matched its pattern"):
+    for wanted in (
+        "Signals", "Verdict", "Memory on, in detail", "Cases that matched its pattern", "Harm (evaluator)",
+        "What carried the lead", "Memory recognised", "What would close it", "What was searched",
+        "Verification by code", "Calls", "Tool",
+    ):  # fmt: skip
         assert any(wanted in c for c in columns), wanted
 
 
@@ -255,13 +290,13 @@ def test_the_app_shows_the_intro_highlights_and_case_labels(
     assert any("Memory recognised a confirmed attack pattern" in s for s in successes)
     for s in successes:
         assert not EVALUATOR_ONLY.search(s), s
-    queue = next(df.value for df in at.dataframe if "Memory recognised" in df.value.columns)
+    queue = next(t.value for t in at.table if "Memory recognised" in t.value.columns)
     assert queue["Memory recognised"].str.startswith(G.RECOGNISED).any()
     assert "Pattern learned from (evaluator)" not in queue.columns
     at.toggle(key="queue-recognised").set_value(True).run()
     at.toggle(key="queue-truth").set_value(True).run()
     assert not at.exception, [e.value for e in at.exception]
-    queue = next(df.value for df in at.dataframe if "Memory recognised" in df.value.columns)
+    queue = next(t.value for t in at.table if "Memory recognised" in t.value.columns)
     assert len(queue) > 0
     assert queue["Memory recognised"].str.startswith(G.RECOGNISED).all()
     assert queue["Pattern learned from (evaluator)"].str.contains("ring R1").any()

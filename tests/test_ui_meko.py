@@ -235,6 +235,38 @@ def test_accepted_hits_are_exactly_the_verified_ones(meko: dict[str, M.MekoRun])
             assert hit.verdict.startswith("accepted")
 
 
+def test_the_case_section_shows_accepted_memories_first(meko: dict[str, M.MekoRun]) -> None:
+    on = meko[D.ON]
+    updates = [u for c in M.case_ids(on) for u in M.case_context(on, c).updates]
+    turned = 0
+    for update in updates:
+        reads = M.accepted_first(update.reads)
+        assert sorted(r.tool for r in reads) == sorted(r.tool for r in update.reads)
+        brought = [any(h.accepted for h in r.hits) for r in reads]
+        assert brought == sorted(brought, reverse=True)
+        turned += [r.tool for r in reads] != [r.tool for r in update.reads]
+        for read in reads:
+            checked, listed = M.split_hits(read)
+            assert sorted((*checked, *listed), key=repr) == sorted(read.hits, key=repr)
+            order = [h.accepted for h in checked]
+            assert order == sorted(order, reverse=True)
+            assert not any(h.accepted for h in listed)
+            assert all(h.verdict.startswith("listed only") for h in listed)
+            assert not (listed and read.datapack == M.PATTERNS)  # a rejected pattern is never folded away
+    assert turned  # some update accepted a pattern and no signal, so its pattern search comes first
+
+
+def test_a_memory_accepted_again_is_counted_once(meko: dict[str, M.MekoRun]) -> None:
+    contexts = [M.case_context(meko[D.ON], c) for c in M.case_ids(meko[D.ON])]
+    again = next(c for c in contexts if len(c.accepted) > len({h.memory_id for h in c.accepted}))
+    count = len({h.memory_id for h in again.accepted})
+    assert M.accepted_text(again).startswith(
+        D.plural(count, "recalled memory", "recalled memories") + " accepted by code verification, at "
+    )
+    none = next(c for c in contexts if not c.accepted)
+    assert M.accepted_text(none) == "0 recalled memories accepted by code verification"
+
+
 def test_memory_off_cases_read_and_write_nothing(meko: dict[str, M.MekoRun]) -> None:
     off = meko[D.OFF]
     for case_id in M.case_ids(off):
@@ -291,7 +323,11 @@ def test_the_meko_tab_renders_and_says_it_is_fake_meko(runs: Path, monkeypatch: 
     shown = _rendered(at)
     text = repr(shown)
     assert "How Meko is used" in text
-    assert "0 recalled memories accepted by code verification" in text
+    # World 100's showcase counts its pattern by an exact identifier, and the line says so.
+    assert (
+        "0 recalled memories accepted by code verification (pattern-1 matched by an exact identifier, looked "
+        "up in process, not by a recall)" in text
+    )
     # The walkthrough pick prefers a blocked or held customer, and the caption says so.
     assert "a genuine customer blocked, held or stepped up" in text
     assert "rta-decider" in text

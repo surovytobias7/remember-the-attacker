@@ -26,7 +26,13 @@ def gaps_section(view: G.GapsView) -> None:
                 st.markdown(line)
     if view.unsettled:
         st.markdown(f"**Retrieval gaps not closed ({len(view.unsettled)}), the most severe first**")
-        st.dataframe(G.table(view.unsettled), hide_index=True, width="stretch")
+        st.table(G.table(view.unsettled[: G.IN_SIGHT]), hide_header=False)
+        rest = view.unsettled[G.IN_SIGHT :]
+        if rest:
+            with st.expander(f"The other {D.plural(len(rest), 'gap')} not closed"):
+                st.table(G.table(rest), hide_header=False)
+        with st.expander("What each of these cases searched for, and the search log's rating"):
+            st.table(G.search_table(view.unsettled), hide_header=False)
     if view.recognised_later:
         st.caption(
             f"Not listed: {D.plural(len(view.recognised_later), 'case')} that a confirmed pattern explained "

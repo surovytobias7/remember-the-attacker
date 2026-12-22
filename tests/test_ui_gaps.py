@@ -45,6 +45,7 @@ def _texts(meko: M.MekoRun) -> str:
             G.unknown_step(view, meko.last).text,
             [G.resolution_story(g) for g in view.gaps],
             G.table(view.gaps),
+            G.search_table(view.gaps),
             [G.update_text(t["retrieval_gap"]) for t in meko.run.traces if t.get("retrieval_gap")],
             G.GAP_NOTE,
         ],
@@ -252,6 +253,8 @@ def test_the_section_is_in_the_meko_tab(runs: Path, monkeypatch: pytest.MonkeyPa
         "before and after a confirmation (closed by confirmed-1)",
         "The same search after it",
         "Retrieval gaps not closed",
+        "The other 23 gaps not closed",  # in a fold under the first five
+        "What each of these cases searched for, and the search log's rating",
         "It does not mean that the case is an attack",
     ):
         assert expected in text, expected
