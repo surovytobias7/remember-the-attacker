@@ -5,17 +5,18 @@
 Account-takeover rings come back: the same phone, the same mule account, the same help-desk script,
 on a new victim a week or two later. This multi-agent detector remembers them.
 
-Four channel agents (login, device, transaction, support) write risk signals to a shared memory on
+Four channel agents (login, device, transaction, support) share one memory on
 [Meko](https://docs.mekodata.ai/). Once an analyst confirms an attack, code can recognise a later one that
-reuses an identifier, such as a phone number (an exact lookup, outside Meko), or follows the same steps
-(recalled from Meko, then checked). Every decision cites its evidence.
+reuses an identifier, such as a phone number, or follows the same steps. Every decision cites its evidence.
+
+![How it works: bank events go to four channel agents and a decider. The agents write signals to Meko, the decider searches Meko for signals and for patterns of confirmed attacks, code checks every hit, and every case update is logged there. PostgreSQL, or the process itself, matches exact identifiers. An analyst's confirmation feeds both](docs/images/architecture.svg)
 
 Built for [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon), Challenge 3. All data is
 synthetic.
 
-**For judges:** [the story on one page](docs/submission.md),
-[four traced decisions](docs/walkthroughs-reported.md) (one a miss),
-[how we use Meko](docs/meko-usage.md), [the full results](docs/results.md).
+**For judges:** [four traced decisions](docs/walkthroughs-reported.md) (one a miss),
+[how we use Meko](docs/meko-usage.md), [the longer story](docs/submission.md),
+[the full results](docs/results.md).
 
 ## Results
 
@@ -29,37 +30,32 @@ same agents caught 75.** All these runs used FakeMeko, an in-process stand-in, n
 | Genuine customers flagged | 125 of 2,680 (4.7%) | 126 of 2,680 (4.7%) |
 | **New attacks caught before the harm (wave 3)** | **2 of 100** | **10 of 100** |
 
-<sub>Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89. ([Why this line](docs/evaluation-protocol.md#runs-and-reruns))</sub>
+<details>
+<summary>Versions and cutoffs behind these numbers</summary>
 
-![Campaigns caught before the harm, per wave and arm](docs/images/results/early-catches.png)
+Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89. ([Why this line](docs/evaluation-protocol.md#runs-and-reruns))
+
+</details>
 
 - **The main test,** fixed before these runs, rejects "memory makes no difference" for returning campaigns here:
-  +27.5 percentage points, p = 0.000015, at each arm's frozen cutoff, false-alarm guard passed.
-- **Memory did not help against new attacks,** although we expected it to: 2 of 100, against 10 without it.
-  Its test does not confirm the difference. At no cutoff within the false-alarm budget
-  does any arm [catch more than 10](docs/results.md#cutoff-sweep-detection-against-false-positives).
-- **What made the difference:** confirmed attacks. Shared signals alone caught 77, no confirmed gain over 75.
-  35 campaigns were caught in time only with memory, 2 only without it. Of the 35, 30 had an exact identifier
-  of a confirmed attack, which code matches without Meko; 3 had a recalled pattern instead, and 2 neither
-  ([counted after the results, no test](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
-- **Memory also flags earlier.** Half of its lead in steps, about three quarters in minutes, goes away
-  without the points that code adds for a memory match. Wherever these points made a flag earlier, those for
-  an exact identifier, which needs no Meko, were enough
-  ([also counted afterwards, no test](docs/results.md#how-much-earlier-the-points-for-memory-make-the-flags-description-no-test)).
-- **Stricter cutoffs widen the gap (exploratory, no test).** With at most 1% of genuine customers flagged,
-  memory caught 96 of 120 returning campaigns in time, against 27 without it; at most 2%, 104 against 50
-  ([cutoffs read off these same worlds](docs/results.md#at-stricter-cutoffs-exploratory-no-test)).
-- **An exact match raises no false alarm here,** at any cutoff: genuine customers never use an attacker's
-  account, device, number or server. [In a real bank it can](docs/world.md#oracle-check).
-- **In a stress variant where returning attackers reuse no identifier,** memory caught 58 of 120 campaigns
-  before the harm, against 2 without it, with 102 against 93 of 2,680 genuine customers flagged
-  ([development worlds](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026), rules agents, FakeMeko;
-  **not a study result**). Nearly all of that lead is [one attack](docs/no-reuse.md), the help-desk reset.
-- **Model agents did not beat plain rules:** 75 against 80, both without memory.
-- **Planted memories:** under simulated word-for-word extraction, 42 decisions with ungoverned memory cited a
-  planted claim, none with governed memory, as designed.
-- **Limits:** one generator, with [far more attacks](docs/world.md) than a real bank (about 11% of events).
-  With or without memory, 8 or 9 of 20 worlds exceed the 5% false-alarm budget.
+  +27.5 percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm guard passed.
+- **New attacks:** memory did not help, although we expected it to: 2 of 100, against 10 without it.
+  Its own secondary test does not confirm that difference.
+- **What evidence the catches had:** 35 campaigns were caught in time only with memory, 2 only without it. Of
+  the 35, 30 had an exact identifier of a confirmed attack, which code matches without Meko; 3 had a recalled
+  pattern and no exact identifier, 2 had neither
+  ([counted after the results](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
+  Where attackers reuse no identifier, memory caught 58 of 120, against 2 without it, nearly all of them
+  [help-desk resets](docs/no-reuse.md)
+  ([development worlds](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026), rules agents,
+  FakeMeko; **not a study result**).
+- **Limits:** one generator, with [far more attacks](docs/world.md) than a real bank. Genuine customers never
+  share an identifier with an attacker here, so an exact match raises no false alarm;
+  [in a real bank it can](docs/world.md#oracle-check). With or without memory, 8 or 9 of 20 worlds exceed the
+  5% false-alarm budget. Claude agents did not beat plain rules (75 against 80, both without memory).
+
+More findings, such as stricter cutoffs and planted memories, are in
+[the longer story](docs/submission.md#results).
 
 ### What ran on live Meko
 
@@ -86,11 +82,14 @@ _One case from development world 105, chosen to show recall, with rules agents o
 Recall is the rarer kind: of the 35 campaigns that only memory caught early in the study, 30 had an exact
 identifier of a confirmed attack, 3 a recalled pattern instead and 2 neither._
 
+Without memory the bank still asked for more proof five times in this case (a step-up). The study counts only
+a hold or a block as a catch. It does not count whether a step-up would have stopped the attacker.
+
 The demo replays waves 1 and 2 of one development world (`--seed`, 100-119) with memory off and on, rules
 agents on FakeMeko: no API key or quota. More: [demo guide](docs/ui.md),
 [print a trace](docs/submission.md#try-it), [video script](docs/video-script.md).
 
-## How it works
+## Read more
 
 - **Detector:** [agents](docs/detection.md), [model mode](docs/model-mode.md),
   [Meko gateway](docs/meko-gateway.md), [event store](docs/event-store.md),
