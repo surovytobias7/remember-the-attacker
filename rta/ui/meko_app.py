@@ -75,7 +75,8 @@ def usage_section(runs: dict[str, M.MekoRun]) -> None:
                 "Memory on, in detail": on.detail,
             }
         )
-    st.dataframe(rows, hide_index=True, width="stretch")
+    with st.container(key="meko-usage"):  # the app's style gives its last column more room
+        st.table(rows, hide_header=False)  # it wraps the long details instead of cutting them off
     calls, off_calls = used[D.ON].calls(), used[D.OFF].calls()
     a, b = st.columns([3, 2], gap="large")
     with a:
@@ -150,11 +151,10 @@ def _update(n: int, update: M.UpdateContext, flagged: bool, arm: str) -> None:
             st.caption("Search scores are recorded only: verification by code decides, never a score.")
         if update.playbook is not None:
             p = update.playbook
-            where = G.playbook_where(p.source, arm)
-            score = "" if p.score is None else f", search score {p.score:.3f}"
             st.markdown(f"**Fraud playbook.** {p.title}, section {p.section}")
             st.markdown("\n".join(f"> {line}" if line else ">" for line in p.text.split("\n")))
-            st.caption(f"From {where}{score}. Explanation only: it changes no score or action.")
+            origin = G.playbook_origin(p.source, arm, p.score)
+            st.caption(f"{origin} Explanation only: it changes no score or action.")
         for ref in update.cards:
             st.markdown(f"**Pattern card.** {L.card_ref_text(ref)}")
         if update.gap is not None:

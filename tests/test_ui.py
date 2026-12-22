@@ -1026,7 +1026,7 @@ def _rendered(at) -> dict[str, list[str]]:
     return {
         "text": [str(e.value) for e in (*at.markdown, *at.caption, *at.info, *at.subheader)],
         "metrics": [f"{m.label}|{m.value}|{m.delta}" for m in at.metric],
-        "tables": [df.value.to_csv() for df in at.dataframe],
+        "tables": [t.value.to_csv() for t in (*at.dataframe, *at.table)],
         "charts": [chart.proto.spec for chart in at.get("plotly_chart")],
     }
 

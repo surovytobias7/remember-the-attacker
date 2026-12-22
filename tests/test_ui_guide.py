@@ -214,10 +214,33 @@ def _app(runs: Path, monkeypatch: pytest.MonkeyPatch):
 def _shown(at) -> dict[str, list[str]]:
     return {
         "text": [str(e.value) for e in (*at.markdown, *at.caption, *at.info, *at.success)],
-        "tables": [df.value.to_csv() for df in at.dataframe],
+        "tables": [t.value.to_csv() for t in (*at.dataframe, *at.table)],
         "options": [repr(s.options) for s in at.selectbox],
         "expanders": [e.label for e in at.expander],
     }
+
+
+def test_the_playbook_caption_says_where_the_section_came_from() -> None:
+    found = G.playbook_origin("meko", D.ON, 0.5581)
+    assert found == (
+        "A passage of Meko's knowledge base returned by this update's own pattern search, search score 0.558."
+    )
+    off = G.playbook_origin("local", D.OFF, 0.5581)
+    assert off == (
+        "The best-ranked section of the local playbook files (ranking score 0.558): this arm makes no "
+        "pattern search."
+    )
+    # Memory on did search; the search only returned no playbook passage.
+    on = G.playbook_origin("local", D.ON, None)
+    assert on.endswith("files: this update's own pattern search returned no playbook passage.")
+    assert all("search score" not in text for text in (off, on))
+
+
+def test_the_long_texts_are_in_tables_that_wrap(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``st.dataframe`` cuts a long cell off at the column's edge; ``st.table`` wraps it."""
+    columns = [set(t.value.columns) for t in _app(runs, monkeypatch).table]
+    for wanted in ("Signals", "Verdict", "Memory on, in detail", "Cases that matched its pattern"):
+        assert any(wanted in c for c in columns), wanted
 
 
 def test_the_app_shows_the_intro_highlights_and_case_labels(

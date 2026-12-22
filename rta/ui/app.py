@@ -37,6 +37,9 @@ FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 CSS = """
 <style>
 .block-container {padding-top: 2.2rem; max-width: 1380px;}
+/* The long details in the table of Meko's features: two fifths of it, without the 400 px limit. */
+.st-key-meko-usage th:last-child, .st-key-meko-usage td:last-child {width: 40%;}
+.st-key-meko-usage td:last-child [data-testid="stMarkdownContainer"] {max-width: none;}
 .rta-step-when {color: #666666; font-size: 0.82rem; margin-bottom: 0.1rem;}
 .rta-step-title {font-weight: 650; font-size: 1.02rem; margin-bottom: 0.25rem;}
 .rta-chip {display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8rem;
@@ -405,13 +408,12 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
 
 
 def render_playbook(playbook: D.PlaybookView, arm: str) -> None:
-    where = G.playbook_where(playbook.source, arm)
-    score = "" if playbook.score is None else f", search score {playbook.score:.3f}"
     st.markdown(f"**Fraud playbook.** {playbook.title}, section {playbook.section}")
     with st.expander("What the playbook says"):
         st.markdown(playbook.text)
     st.caption(
-        f"From {where}{score}. Explanation only: the playbook changes no score, action or guard verdict."
+        f"{G.playbook_origin(playbook.source, arm, playbook.score)} Explanation only: the playbook changes "
+        "no score, action or guard verdict."
     )
 
 
@@ -433,7 +435,7 @@ def render_why(demo: D.Demo, view: D.WhyView) -> None:
     elif view.arm == D.ON:
         st.markdown("No confirmed pattern applies yet.")
     st.markdown("**Channel agents' observations**")
-    st.dataframe(
+    st.table(  # half a page wide: a table that wraps its text instead of cutting it off
         [
             {
                 "Agent": o.channel,
@@ -443,37 +445,22 @@ def render_why(demo: D.Demo, view: D.WhyView) -> None:
             }
             for o in view.observations
         ],
-        hide_index=True,
-        width="stretch",
-        column_config={
-            "Agent": st.column_config.TextColumn(width=85),
-            "Risk": st.column_config.ProgressColumn(
-                "Risk", min_value=0, max_value=100, format="%d", width=90
-            ),
-            "Signals": st.column_config.TextColumn(width="large"),
-        },
+        hide_header=False,
     )
     st.markdown("**Memories used**")
     if view.memories_used:
-        st.dataframe(
+        st.table(
             [
                 {
                     "Datapack": u.pack,
                     "Pattern": u.pattern_id or "",
-                    "Search score": round(u.search_score, 3),
+                    "Search score": f"{u.search_score:.3f}",
                     "Verdict": u.verdict,
                     "Written by": u.written_by or ("analyst feed" if u.pack == "patterns" else ""),
                 }
                 for u in view.memories_used
             ],
-            hide_index=True,
-            width="stretch",
-            column_config={
-                "Datapack": st.column_config.TextColumn(width=75),
-                "Pattern": st.column_config.TextColumn(width=75),
-                "Search score": st.column_config.NumberColumn(width=90, format="%.3f"),
-                "Verdict": st.column_config.TextColumn(width="large"),
-            },
+            hide_header=False,
         )
         st.caption(
             "A recalled pattern counts only when code finds the pattern's ordered steps in the case (its "
