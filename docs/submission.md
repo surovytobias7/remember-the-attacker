@@ -28,6 +28,14 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   two-sided sign-flip **p = 0.000015** over the 20 worlds, no world negative, and the false-alarm guard
   passes. In the protocol's fixed words: memory (arm C at its own frozen cutoff) caught more wave-2
   campaigns early in the reported worlds; no-difference rejected.
+- **At stricter cutoffs the gap is wider (exploratory, no test).** With at most 1% of genuine customers
+  flagged, memory still catches **96 of 120** returning campaigns and the same agents without memory
+  **27**; with at most 2%, 104 and 50 ([details](results.md#at-stricter-cutoffs-exploratory-no-test)). Two
+  caveats. The cutoffs are read off these same worlds, after the results were known. And genuine customers
+  here never use an attacker's account, device, number or server, so an exact match with a confirmed attack
+  raises no false alarm. The equal 4.7% in the table rests partly on this too. In a real bank an exact match
+  can raise one: a mule account also gets genuine payments, and many people share one VPN exit
+  ([the synthetic world](world.md#oracle-check)).
 - **What memory did not do: help against new attacks (wave 3, H2).** Wave 3 brings new playbooks on new
   infrastructure, which no confirmed attack describes. The preregistered hypothesis that memory catches
   more of it was not confirmed, and the result points the other way: 2 against 10, Holm-adjusted
@@ -46,16 +54,15 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   the detector without memory **2**, with 102 against 93 of 2,680 genuine customers flagged. Of the 56
   extra catches, 49 had a recalled pattern verified by its steps, and 7 a verified signal from another
   account's case. The variant was fixed before any of its worlds was generated
-  ([design, results and limits](stress-worlds.md#breaking-the-rings-link)).
+  ([design, results and limits](stress-worlds.md#breaking-the-rings-link)). A closer look, counted later:
+  54 of the 56 are one attack, the help-desk reset, and code that goes through its own records, without any
+  search, catches 61 ([worlds without reused identifiers](no-reuse.md#is-it-really-the-search)).
 - **Planted memories (H6).** Under simulated word-for-word extraction, **0** decisions of the governed
   arm D cited a planted claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is
   expected by design, and H6 counts citations, not changed actions
   ([details](results.md#memory-poisoning-d-against-d-naive-h6)).
 - **Limits.** The worlds are synthetic, from one generator. The pooled false-alarm rates are under the
-  5% budget, but A, B and C each exceed it in 8 or 9 of the 20 worlds. Genuine customers here never
-  use an attacker's account, device, number or server, so an exact match with a confirmed attack cannot
-  raise a false alarm. In a real bank it can: a mule account also gets genuine payments, and many people
-  share one VPN exit ([the synthetic world](world.md#oracle-check)).
+  5% budget, but A, B and C each exceed it in 8 or 9 of the 20 worlds.
 
 ### What ran on live Meko
 
@@ -114,9 +121,14 @@ been verified too. Only 3 had a recalled pattern and no exact identifier, like t
 FakeMeko), and 2 had no memory evidence
 ([a description counted after the results, no test](results.md#what-memory-evidence-the-catches-had-description-no-test)).
 There is one more difference. The case above is caught only with the points that code adds to the score
-for memory. Each of arm C's 108 catches would still have come before the harm without those points,
-because the model agents' own risks reached the cutoff in time. But the points can make a catch earlier.
-Memory also reaches those agents through the confirmed patterns that code tells them about.
+for a memory match. At the study's cutoff those points decided when, not whether. Scored again without
+them, all 108 of arm C's catches still come before the harm, but at 61 of them the first flag comes later,
+by 1.77 steps and 51.9 minutes on average. Half of the lead over arm A in steps goes away, and about
+three quarters of it in minutes. At all 61, the points for an exact identifier alone are enough for the
+earlier flag, and code matches identifiers without Meko
+([a description, no test](results.md#how-much-earlier-the-points-for-memory-make-the-flags-description-no-test)).
+This takes the agents' recorded risks as they are. Memory reaches the agents too, through the confirmed
+patterns that code tells them about, so the count does not show what the detector would do without Meko.
 
 The first of the [four walkthroughs of the reported runs](walkthroughs-reported.md) shows the common
 evidence: a caller's number leads to the block at the first event, and a recalled pattern is first
@@ -186,8 +198,8 @@ flowchart LR
   of 5 campaigns. Wave 2 (days 12-20) has 6 campaigns by the same crews and ring, which reuse some
   wave-1 infrastructure. Wave 3 (days 22-28) uses new playbooks on new infrastructure. Genuine customers
   share phones, payees and numbers with each other, so a reused identifier alone is weak evidence. They
-  never share one with an attacker, which is easier than in a real bank ("Limits" above). The detector
-  never reads the labels. ([`docs/world.md`](world.md))
+  never share one with an attacker, which is easier than in a real bank ("At stricter cutoffs" above).
+  The detector never reads the labels. ([`docs/world.md`](world.md))
 - **Who writes and who reads.** Each channel agent writes the risk signals it raises to the shared
   signals datapack. At each case update with a signal, the decider searches the shared memory for all
   four, before they judge the case, and code gives each of them the confirmed patterns it has verified. A
