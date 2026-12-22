@@ -4,6 +4,7 @@ import importlib.util
 import re
 import sys
 from collections import defaultdict
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,18 +25,43 @@ NUMBER = re.compile(
 )
 
 
-def test_the_shots_fill_the_video_and_stay_under_three_minutes():
-    assert [s.number for s in SCRIPT.shots] == list(range(1, 9))
+def test_the_shots_fill_the_video_and_stay_under_three_and_a_quarter_minutes():
+    assert [s.number for s in SCRIPT.shots] == list(range(1, 11))
     assert SCRIPT.start_card.start == 0
-    assert SCRIPT.start_card.end < SCRIPT.shots[0].end
-    assert SCRIPT.shots[-1].end == SCRIPT.end_card.start < SCRIPT.end_card.end <= 180
-    assert SCRIPT.end_card.text == "github.com/surovytobias7/remember-the-attacker"
+    assert SCRIPT.start_card.end == SCRIPT.result_card.start < SCRIPT.result_card.end == SCRIPT.shots[0].end
+    assert SCRIPT.shots[-1].start == SCRIPT.end_card.start < SCRIPT.end_card.end == SCRIPT.shots[-1].end < 195
+    address = "github.com/surovytobias7/remember-the-attacker"
+    assert SCRIPT.end_card.text == f"{SCRIPT.shots[-1].narration} {address}"
 
 
 @pytest.mark.parametrize("shot", SCRIPT.shots, ids=lambda s: s.title)
 def test_the_noted_word_count_is_right_and_can_be_spoken_calmly(shot):
     assert len(shot.words) == shot.words_noted
-    assert len(shot.words) / (shot.end - shot.start) * 60 <= 132
+    assert sum(R.spoken(w) for w in shot.words) / (shot.end - shot.start) * 60 <= 125
+
+
+def test_a_number_counts_as_the_words_it_is_spoken_with():
+    said = {"harm.": 1, "2": 1, "13": 1, "20": 1, "34": 2, "71,": 2, "100": 2, "108": 4, "120": 4, "300.": 2}
+    assert {w: R.spoken(w) for w in said} == said
+    with pytest.raises(SystemExit, match="in words"):
+        R.spoken("1,300")
+    with pytest.raises(SystemExit, match="in words"):
+        R.spoken("2026")
+
+
+def test_the_result_is_spoken_and_shown_in_the_first_fifteen_seconds():
+    first = SCRIPT.shots[0]
+    assert first._times()[-1] <= 17
+    for said in ("108 of 120", "Without memory, 75"):
+        assert first.when(said) < 13
+    for card, shot in ((SCRIPT.result_card.text, first), (SCRIPT.new_attacks, SCRIPT.shots[7])):
+        _, bars, note = R.result_bars(card)
+        assert [arm for _, _, arm in bars] == ["with shared memory", "without shared memory"]
+        assert "synthetic worlds, with FakeMeko" in note
+        (on, every, _), (off, same, _) = bars
+        assert every == same
+        shot.when(f"{on} of {every}")
+        assert str(off) in [w.strip(".,") for w in shot.words]
 
 
 @pytest.mark.parametrize("shot", SCRIPT.shots, ids=lambda s: s.title)
@@ -55,13 +81,15 @@ def test_the_srt_has_every_cue_once():
     assert blocks[0].split("\n")[1].startswith("00:00:00,")
 
 
-def test_every_shot_with_figures_has_its_caption():
-    development = "Development world 100 · FakeMeko · not a result"
+def test_every_shot_has_its_caption():
+    development = "Development world 105 · FakeMeko · not a result"
     study = "Frozen v1 study · worlds 3-22 · FakeMeko, not live Meko"
-    assert [s.lower_third for s in SCRIPT.shots] == [None, *[development] * 6, study]
+    live = "Tuning worlds 0-1 · live Meko · a check, not a result"
+    assert [s.lower_third for s in SCRIPT.shots] == [study, *[development] * 6, study, live, study]
+    assert f"evelopment world {R.SEED} " in development
     rules = re.sub(r"\s+", " ", TEXT.split("## Rules for the recording")[1])
-    assert development in rules
-    assert study in rules
+    for caption in (development, study, live):
+        assert caption in rules
     # The caption is there from the first to the last picture of the shot.
     for shot in SCRIPT.shots:
         for t in (shot.start, shot.end - 1 / R.FPS):
@@ -85,15 +113,33 @@ def test_every_spoken_figure_is_checked_against_a_page(shot):
 
 def test_the_study_figures_are_in_the_results_page():
     page = re.sub(r"\s+", " ", R.RESULTS.read_text(encoding="utf-8").replace("*", ""))
+    page = re.sub(r" \|(?= )", "", page)  # a table's cells, as the browser gives them
     texts = [t for number, _, view, found in R.FIGURES if view == "results" for t in found]
-    assert [t for t in [*texts, "planned for January"] if t not in page] == []
+    for card in (SCRIPT.result_card.text, SCRIPT.new_attacks):
+        texts += [f"{caught} of {every}" for caught, every, _ in R.result_bars(card)[1]]
+    assert [t for t in texts if t not in page] == []
+
+
+def test_the_live_figures_are_in_the_section_of_the_readme():
+    page = R.section(R.README.read_text(encoding="utf-8"), R.LIVE_SECTION)
+    page = re.sub(r"\s+", " ", re.sub(r"\]\([^)]*\)", "", page).replace("*", "").replace("[", ""))
+    texts = [t for number, _, view, found in R.FIGURES if view == "live" for t in found]
+    assert len(texts) > 4
+    assert [t for t in texts if t not in page] == []
+    assert "## See it" not in page
 
 
 def test_a_change_of_the_narration_stops_the_recorder():
     with pytest.raises(SystemExit, match="0 times"):
-        SCRIPT.shots[3].when("blocks at step 4")
+        SCRIPT.shots[2].when("blocks at step 4")
     with pytest.raises(SystemExit, match="without gaps"):
-        R.parse_script(TEXT.replace(" (0:17-", " (0:18-"))
+        R.parse_script(TEXT.replace(" (0:38-", " (0:39-"))
+    with pytest.raises(SystemExit, match="end card must fill"):
+        R.parse_script(TEXT.replace("(3:08-3:14, all", "(3:09-3:14, all"))
+    with pytest.raises(SystemExit, match="no lower-third caption for shot 9"):
+        R.parse_script(TEXT.replace("- shot 9: ", "- the last shot: "))
+    with pytest.raises(SystemExit, match="new-attacks card"):
+        R.parse_script(TEXT.replace("**New-attacks card**", "**Another card**"))
 
 
 def test_every_camera_move_and_outline_fits_its_shot():
@@ -102,9 +148,13 @@ def test_every_camera_move_and_outline_fits_its_shot():
     def view(name, width, height):
         return R.View(name, SimpleNamespace(width=width, height=height), 1, "", defaultdict(lambda: place))
 
-    pages = {n: view(n, 1600, 4000) for n in ("intro", "title", "journey", "meko", "walkthroughs", "results")}
+    names = ("title", "note", "intro", "easy case", "hard case", "meko", "results", "live")
+    cards = ("start", "result, no bar", "result, one bar", "result", "new attacks", "end")
     camera = R.film(
-        SCRIPT, pages, {n: view(n, 1920, 930) for n in ("start", "end")}, {"earlier": None, "genuine": None}
+        SCRIPT,
+        {n: view(n, 1600, 4000) for n in names},
+        {n: view(n, 1920, 930) for n in cards},
+        defaultdict(lambda: None),
     )
     for shot in SCRIPT.shots:
         looks = [look for look in camera.looks if shot.start <= look.start < shot.end]
@@ -114,35 +164,76 @@ def test_every_camera_move_and_outline_fits_its_shot():
     assert all(any(s.start <= m.start < m.end <= s.end for s in SCRIPT.shots) for m in shown)
 
 
-def test_folding_the_walkthroughs_keeps_headings_and_drops_only_update_bodies():
-    parts = [
-        f"## Walkthrough {n}: case-000{n} (`run`)\n\n### Detector's view\n\nseen {n}\n\n"
-        f"#### Update 1: ev-{n}\n\nlong body\n\n### Evaluator's view\n\n"
-        f"Why this case: Showcase {n}, a reason {n}: more words.\n"
-        for n in (1, 2, 3)
-    ]
-    folded = R.fold_updates("# Trace walkthroughs: world 100\n\nintro\n\n" + "\n".join(parts))
-    assert "long body" not in folded
-    for n in (1, 2, 3):
-        assert f"#### Update 1: ev-{n}" in folded
-        assert f"seen {n}" in folded
-        assert f"- **Walkthrough {n}: case-000{n}**: a reason {n}" in folded
-    assert "Changed for this video only: this list was added" in folded
+def test_a_section_ends_at_the_next_heading_of_its_level():
+    page = "# A\n\n## B\n\n### C\n\nc\n\n#### D\n\nd\n\n### E\n\ne\n"
+    assert R.section(page, "C") == "### C\n\nc\n\n#### D\n\nd\n\n"
+    assert R.section(page, "E") == "### E\n\ne\n"
+    with pytest.raises(SystemExit, match="no section 'F'"):
+        R.section(page, "F")
+
+
+def test_the_labels_of_the_world_say_what_the_narration_says(tmp_path, monkeypatch):
+    day = datetime(2026, 11, 8, 6, 30, tzinfo=UTC)
+
+    def campaign(name, victim, playbook, phone, start, confirmed_at=None, crew="one"):
+        return SimpleNamespace(
+            campaign_id=name,
+            victim=victim,
+            playbook=playbook,
+            crew=crew,
+            confirmed=confirmed_at is not None,
+            confirmed_at=confirmed_at,
+            start=start,
+            end=start + timedelta(hours=3),
+            indicators={"device_fps": (phone,), "payee_ids": (f"payee of {name}",), "ips": ()},
+        )
+
+    def world(**changed):
+        every = {
+            "W1-01": campaign("W1-01", "a", "A1", "phone 1", day - timedelta(days=1), day),
+            "W1-02": campaign("W1-02", "b", "A2", "phone 2", day, day + timedelta(days=1)),
+            "W2-02": campaign("W2-02", "c", "A1", "phone 1", day + timedelta(days=11)),
+            "W2-05": campaign("W2-05", "d", "A2", "phone 3", day + timedelta(days=12)),
+        }
+        for name, fields in changed.items():
+            vars(every[name.replace("_", "-")]).update(fields)
+        return SimpleNamespace(world=SimpleNamespace(campaigns=tuple(every.values())))
+
+    def check(**changed):
+        monkeypatch.setattr("rta.ui.data.load_demo", lambda runs, seed: world(**changed))
+        R.check_world(tmp_path)
+
+    check()
+    for changed, message in (
+        ({"W2_02": {"indicators": {"device_fps": ("phone 9",)}}}, "the phone of W1-01"),
+        ({"W2_02": {"victim": "a"}}, "another customer"),
+        ({"W2_05": {"crew": "two"}}, "one crew"),
+        ({"W2_05": {"indicators": {"device_fps": ("phone 2",)}}}, "reuses no identifier"),
+        ({"W2_05": {"start": day + timedelta(days=14)}}, "the next day"),
+    ):
+        with pytest.raises(SystemExit, match=message):
+            check(**changed)
 
 
 def test_a_failed_recording_keeps_the_files_of_the_last_one(tmp_path, monkeypatch):
-    names = ("demo-captioned.mp4", "demo-clean.mp4", "demo.srt", "contact-sheet.jpg")
+    names = ("demo-captioned.mp4", "demo-clean.mp4", "demo.srt", "contact-sheet.jpg", "readme.gif")
     for name in names:
         (tmp_path / name).write_text("the last recording")
+
+    def prepares(script, work, fonts, gif):
+        gif.write_text("a new loop")
+        return None, None
 
     def fails(script, camera, bands, captioned, clean):
         captioned.write_text("half a video")
         raise SystemExit("ffmpeg failed")
 
-    monkeypatch.setattr(R, "prepare", lambda *_: (None, None))
+    monkeypatch.setattr(R, "prepare", prepares)
     monkeypatch.setattr(R, "write_videos", fails)
     monkeypatch.setattr(R.signal, "signal", lambda *_: None)
-    monkeypatch.setattr(sys, "argv", ["record_demo.py", "--out", str(tmp_path)])
+    monkeypatch.setattr(
+        sys, "argv", ["record_demo.py", "--out", str(tmp_path), "--gif", str(tmp_path / names[-1])]
+    )
     with pytest.raises(SystemExit, match="ffmpeg failed"):
         R.main()
     assert sorted(p.name for p in tmp_path.iterdir()) == sorted(names)
@@ -155,5 +246,13 @@ def test_the_readme_shows_the_small_loop_with_its_caption():
     readme = re.sub(r"\s+", " ", (ROOT / "README.md").read_text(encoding="utf-8"))
     shown = re.search(r"!\[([^\]]{40,})\]\(docs/images/demo\.gif\) _([^_]+)_", readme)
     assert shown is not None
-    for words in ("evelopment world 100", "FakeMeko", "not a result"):
+    for words in (
+        "evelopment world 105",
+        "chosen to show recall",
+        "exact identifier",
+        "FakeMeko",
+        "not a result",
+    ):
         assert words in shown[2]
+    for number in ("35", "30", "3"):  # the study's split, as on the results page
+        assert re.search(rf"\b{number}\b", shown[2])
