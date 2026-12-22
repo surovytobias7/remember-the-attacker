@@ -19,4 +19,5 @@ cutoff, search limit, test or published number changes, and no reported world is
 - **After the first review of the count.** The first count had kept five cases that hold only the failed
   sign-ins of a library campaign's stuffing run, against the rule. They are left out now: 170 attack cases
   instead of 175. None of their 14 updates is among the 224 asked. The ranks and the own crew's count are
-  given for both orders of writing too, because they depend on it.
+  given for both orders of writing too, because they depend on it. So does the main measure: 30 random orders
+  of writing were added, and in them the top 3 holds an accepted pattern for 211 to 219 of the 224 updates.

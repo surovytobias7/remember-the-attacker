@@ -95,7 +95,13 @@ def _print_study(counted: Mapping[str, Any], seconds: float) -> None:
             f"{_of(row['hit_at_3']['cases']):>12}{row['random_pick']['updates']:>10}"
             f"{row['accepted_patterns_mean']:>10}{_of(row['own_crew']['updates']):>12}"
         )
-    size = counted["patterns"]
+    size, orders = counted["patterns"], counted["shuffled_orders"]
+    span = {name: f"{least} to {most}" for name, (least, most) in
+            ((name, orders[name]) for name in ("hit_at_3", "rank_1", "own_crew"))}  # fmt: skip
+    print(
+        f"\n{size} patterns written in {orders['orders']} random orders: top 3 {span['hit_at_3']}, first"
+        f" {span['rank_1']}, own crew {span['own_crew']}"
+    )
     print(
         f"\nno search at all: one check takes {1e6 * seconds:.0f} microseconds here, all {size} patterns"
         f" {1000 * seconds * size:.1f} ms"

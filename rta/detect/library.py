@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import math
+import random
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -403,6 +404,35 @@ async def study(
             for w in worlds
         },
         "sizes": by_size,
+        "shuffled_orders": await shuffled(worlds),
+    }
+
+
+async def shuffled(worlds: Sequence[WorldLibrary], orders: int = 30) -> dict[str, Any]:
+    """The whole library written in random orders: the least and the most that each count gets. Not in the
+    rule. It was added after the count, because two orders of writing do not show how far a count moves."""
+    library = {p.pattern_id: p for w in worlds for p in w.patterns}
+    updates = [u for w in worlds for u in w.updates if u.accepted_in_replay]
+    accepted = [frozenset(i for i, p in library.items() if accepts(p, u.steps)) for u in updates]
+    rng, counts = random.Random(1), []  # noqa: S311 - an order, no secret
+    for _ in range(orders):
+        patterns = list(library.values())
+        rng.shuffle(patterns)
+        search = await FakeSearch.of(patterns)
+        rows = [Asked(u, await search.ask(u.query), ok) for u, ok in zip(updates, accepted, strict=True)]
+        counts.append(measure(rows, library, len(library)))
+
+    def span(values: Iterable[int]) -> list[int]:
+        ordered = sorted(values)
+        return [ordered[0], ordered[-1]]
+
+    return {
+        "orders": orders,
+        "patterns": len(library),
+        "hit_at_3": span(c["hit_at_3"]["updates"]["found"] for c in counts),
+        "hit_at_3_cases": span(c["hit_at_3"]["cases"]["found"] for c in counts),
+        "rank_1": span(c["rank"]["updates"]["1"] for c in counts),
+        "own_crew": span(c["own_crew"]["updates"]["found"] for c in counts),
     }
 
 

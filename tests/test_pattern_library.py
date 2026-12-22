@@ -251,19 +251,29 @@ def test_the_page_s_tables_are_the_committed_counts():
         for n, c in sizes.items()
     ]
     turned = {n: c["opposite_order"] for n, c in sizes.items()}
-    assert rows[2] == [
+    assert rows[3] == [
         [n, of(c["hit_at_3"]["updates"]), ", ".join(str(r) for r in c["rank"]["updates"].values()),
          of(c["own_crew"]["updates"]), of(c["own_crew"]["cases"])]
         for n, c in turned.items()
     ]  # fmt: skip
     assert all(c["hit_at_3"] == sizes[n]["hit_at_3"] for n, c in turned.items())
+    orders, two = COUNTED["shuffled_orders"], (sizes["60"], turned["60"])
+    assert (orders["orders"], orders["patterns"]) == (30, 60)
+    spans = [f"{least} to {most}" for least, most in
+             (orders[name] for name in ("hit_at_3", "hit_at_3_cases", "rank_1", "own_crew"))]  # fmt: skip
+    assert [row[1:] for row in rows[4]] == [
+        [*(str(c["hit_at_3"]["updates"]["found"]) for c in two), spans[0]],
+        [*(str(c["hit_at_3"]["cases"]["found"]) for c in two), spans[1]],
+        [*(str(c["rank"]["updates"]["1"]) for c in two), spans[2]],
+        [*(str(c["own_crew"]["updates"]["found"]) for c in two), spans[3]],
+    ]
     everyone = {n: c["everyone"] for n, c in sizes.items()}
-    assert rows[3] == [
+    assert rows[2] == [
         [n, *(str(c[who][how]) for who in ("attack", "genuine") for how in ("search", "check_all"))]
         for n, c in everyone.items()
     ]
     text, last = " ".join(TEXT.split()), sizes["60"]
-    picked, all_cases = last["random_pick"], last["everyone"]
+    picked, all_cases, between = last["random_pick"], last["everyone"], COUNTED["shuffled_orders"]
     for said in (
         f"{COUNTED['updates_asked']} updates of {last['hit_at_3']['cases']['of']} cases were asked,"
         f" {COUNTED['attack_updates_asked']} of them of attacks",
@@ -274,7 +284,7 @@ def test_the_page_s_tables_are_the_committed_counts():
         f"for {picked['updates']:.0f} updates (76%), and for {picked['cases']} of the",
         f"code accepts {last['accepted_patterns_mean']:.0f} of the 60",
         f"all {all_cases['attack']['cases']} attack cases and {all_cases['genuine']['cases']} genuine",
-        f"one first for {last['rank']['updates']['1']} or {turned['60']['rank']['updates']['1']} of the",
+        f"one first for {between['rank_1'][0]} to {between['rank_1'][1]} of the 224",
         f"they are {last['hit_at_3']['updates']['found']}, {last['hit_at_3']['cases']['found']} and"
         f" {picked['updates']:.0f}",
     ):
@@ -454,6 +464,7 @@ def test_the_dry_run_prints_the_count_and_spends_nothing(small, tmp_path, capsys
     assert main(["library", "--out", str(tmp_path / "out")]) == 0
     printed = capsys.readouterr().out
     assert re.search(r"^6 +24 of 25 ", printed, re.MULTILINE)
+    assert re.search(r"^6 patterns written in 30 random orders: top 3 \d+ to \d+, ", printed, re.MULTILINE)
     assert "completed on FakeMeko (a dry run)" in printed
     assert re.search(r"^top 3 holds an accepted pattern, updates +24 of 25 +24 of 25$", printed, re.MULTILINE)
     assert "not a result of the study" in printed

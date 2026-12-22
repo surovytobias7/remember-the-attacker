@@ -690,5 +690,25 @@
         }
       }
     }
+  },
+  "shuffled_orders": {
+    "orders": 30,
+    "patterns": 60,
+    "hit_at_3": [
+      211,
+      219
+    ],
+    "hit_at_3_cases": [
+      107,
+      110
+    ],
+    "rank_1": [
+      192,
+      217
+    ],
+    "own_crew": [
+      19,
+      35
+    ]
   }
 }

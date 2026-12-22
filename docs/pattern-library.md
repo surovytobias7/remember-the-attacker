@@ -107,7 +107,8 @@ repeats itself, and that makes the search's task easier than 60 different patter
 | 60 | 219 of 224 | 195, 14, 10 | 110 of 110 | 171.2 | 24.7 |
 
 - **The top 3 hardly suffers:** 219 of 224 updates (98%) at 60 patterns, and every case at every size. The
-  five missed updates have their first accepted pattern at rank 4 or 5.
+  five missed updates have their first accepted pattern at rank 4 or 5. Other orders of writing give a
+  little less, [below](#the-order-of-writing).
 - **Much of that is the library, not the search.** On average code accepts 25 of the 60 patterns, so
   three drawn at random would do for 171 updates (76%), and for 99.5 of the 110 cases (three new ones for
   each of a case's updates).
@@ -123,22 +124,9 @@ seldom. The playbook columns count only the updates that have an accepted patter
 | 30 | 47 of 206 | 24 of 96 | 204 of 205 | 95 of 96 |
 | 60 | 20 of 206 | 12 of 96 | 201 of 201 | 96 of 96 |
 
-**With the opposite order of writing** the top 3 holds an accepted pattern for exactly as many updates and
-cases. Which of several equal patterns comes first does change, and the ranks and the own crew's count with
-it:
-
-| Patterns | Top 3 holds an accepted one | At rank 1, 2, 3 | Own crew's accepted pattern in the top 3 | Cases |
-|---|---|---|---|---|
-| 3 | 224 of 224 | 206, 17, 1 | 206 of 206 | 96 of 96 |
-| 6 | 223 of 224 | 199, 17, 7 | 201 of 206 | 93 of 96 |
-| 15 | 222 of 224 | 199, 10, 13 | 132 of 206 | 62 of 96 |
-| 30 | 223 of 224 | 213, 8, 2 | 68 of 206 | 36 of 96 |
-| 60 | 219 of 224 | 214, 0, 5 | 30 of 206 | 17 of 96 |
-
-So with 60 patterns the own crew's is in the top 3 for 10% to 15% of the updates, depending on nothing but
-the order of writing. Other worlds' patterns with the same steps take its place, and a text without
-identifiers and times cannot tell them apart. What the search finds in a large library is **the kind of
-attack, not the attackers**. Who they are is known from exact identifiers only, which need no search.
+Other worlds' patterns with the same steps take its place, and a text without identifiers and times cannot
+tell them apart. What the search finds in a large library is **the kind of attack, not the attackers**. Who
+they are is known from exact identifiers only, which need no search.
 
 **Genuine customers.** The cases that get an accepted pattern, of all 170 attack cases and 917 genuine
 customers' cases before wave 3. Here the library is complete from the first day, which it is not in a replay:
@@ -154,10 +142,37 @@ customers' cases before wave 3. Here the library is complete from the first day,
 More patterns help more attack cases and touch more genuine ones, and the limit of three hardly changes
 either. An accepted pattern only adds to a case's score. How many customers would be stopped was not counted.
 
+### The order of writing
+
+FakeMeko puts the newest first among equal scores, so the counts depend on the order in which the patterns
+were written. The tables above have the order of the seeds. The opposite order gives:
+
+| Patterns | Top 3 holds an accepted one | At rank 1, 2, 3 | Own crew's accepted pattern in the top 3 | Cases |
+|---|---|---|---|---|
+| 3 | 224 of 224 | 206, 17, 1 | 206 of 206 | 96 of 96 |
+| 6 | 223 of 224 | 199, 17, 7 | 201 of 206 | 93 of 96 |
+| 15 | 222 of 224 | 199, 10, 13 | 132 of 206 | 62 of 96 |
+| 30 | 223 of 224 | 213, 8, 2 | 68 of 206 | 36 of 96 |
+| 60 | 219 of 224 | 214, 0, 5 | 30 of 206 | 17 of 96 |
+
+The first column of counts is the same in both, but that is chance. Two orders do not show how far a count can
+move, so the 60 patterns were also written in 30 random orders. This is not in the rule; it was added after
+the count:
+
+| Of the 60 patterns | Order of the seeds | Opposite order | 30 random orders |
+|---|---|---|---|
+| Top 3 holds an accepted one, of 224 updates | 219 | 219 | 211 to 219 |
+| The same, of 110 cases | 110 | 110 | 107 to 110 |
+| Accepted one at rank 1, of 224 updates | 195 | 214 | 192 to 217 |
+| Own crew's accepted pattern in the top 3, of 206 updates | 20 | 30 | 19 to 35 |
+
+So the two orders of the rule are at the upper end for the top 3: a fair reading is 94% to 98% of the
+updates. The own crew's pattern is there for 9% to 17%.
+
 ### What a search is then good for
 
 **No search at all is better here, in quality and in cost.** Code that checks all 60 patterns finds an
-accepted one for all 224 updates. One check took 16 to 19 microseconds on our server, so all 60 take about
+accepted one for all 224 updates. One check took 14 to 19 microseconds on our server, so all 60 take about
 a millisecond. A search on live Meko takes about 1.2 seconds and one metered call. By these two numbers a
 search saves time only from tens of thousands of patterns on. Arm C could do without it today: the steps of
 every pattern it learned are in the process already, and a search's answer is looked up there.
@@ -167,8 +182,9 @@ What is left for a search:
 - **A library too large to check** on every update, or one that a process does not hold and cannot read
   once at its start.
 - **A short list for someone who reads it.** Code accepts 25 of 60 patterns on average, too many for an
-  analyst or a model. The search put an accepted one first for 195 or 214 of the 224 updates, by the
-  order of writing. Code could shorten the list too, by the strength of the match. We have not compared the two.
+  analyst or a model. The search put an accepted one first for 192 to 217 of the 224 updates, in the orders
+  of writing we counted. Code could shorten the list too, by the strength of the match. We have not compared
+  the two.
 - **Text without steps**, such as an analyst's note or a playbook, where code has nothing to check. This
   page does not measure that.
 
@@ -221,7 +237,9 @@ says about its messages holds here too.
 ### What may be said afterwards
 
 Only for a completed run, every number from its own log, FakeMeko's and the random pick's too: they are
-counted for the updates that Meko answered. With all 224 answered they are 219, 110 and 171.
+counted for the updates that Meko answered. With all 224 answered they are 219, 110 and 171. FakeMeko's own
+count moves between 211 and 219 with the order of writing alone, so a difference of a few updates says
+nothing.
 
 > On `<date>` the 60 confirmed patterns of 20 development worlds were stored in one datapack on live Meko.
 > For `<n>` of `<updates answered>` case updates (`<n>` of `<cases>` cases) one of the three patterns it
