@@ -278,12 +278,14 @@ The sweep is exploratory: no cutoff was chosen from it, and it changes no test.
   a benign rate less than 1 percentage point higher.
 - **Wave 3:** between 88 and 89, A falls from 10 to 1 and C from 8 to 2. H2 compares A at 88 with C
   at 89, each at its own frozen cutoff, so its counts (10 and 2) also contain that one-point step.
-  No arm catches more than 10 of 100 at any cutoff where its pooled benign rate is at most 5%.
+  No arm catches more than 10 of 100 at any cutoff where its pooled benign rate is at most 5% (checked
+  over all 101 cutoffs of the report, not only those in the table).
 
 ### Per-world spread
 
-Mean ± standard deviation over the 20 worlds. A mean of per-world rates can differ slightly from the
-pooled rate above.
+Mean ± standard deviation over the 20 worlds, for every metric the report computes per world. A mean of
+per-world rates can differ slightly from the pooled rate above. The report also holds each world's own
+values (`per_world`).
 
 | Per world | B0 | A | B | C |
 |---|---|---|---|---|
@@ -291,8 +293,16 @@ pooled rate above.
 | Wave 2 caught early (of 6) | 4.00 ± 1.17 | 3.75 ± 1.16 | 3.85 ± 0.99 | 5.40 ± 0.68 |
 | Wave 3 caught early (of 5) | 0.05 ± 0.22 | 0.50 ± 0.51 | 0.40 ± 0.50 | 0.10 ± 0.31 |
 | Benign customers flagged (%) | 3.66 ± 1.05 | 4.70 ± 1.14 | 4.85 ± 1.38 | 4.66 ± 1.45 |
+| False positives per campaign caught | 0.78 ± 0.23 | 1.06 ± 0.40 | 1.09 ± 0.43 | 0.80 ± 0.26 |
+| Minutes early, wave 1 | 11.32 ± 2.58 | 9.09 ± 3.65 | 9.02 ± 3.42 | 30.59 ± 13.98 |
 | Minutes early, wave 2 | 15.53 ± 6.40 | 13.49 ± 6.48 | 13.41 ± 6.54 | 49.27 ± 16.84 |
+| Minutes early, wave 3 | 0.18 ± 0.83 | 0.97 ± 1.10 | 0.79 ± 1.12 | 0.25 ± 0.78 |
+| Steps early, wave 1 | 1.56 ± 0.19 | 1.20 ± 0.45 | 1.18 ± 0.46 | 2.03 ± 0.68 |
+| Steps early, wave 2 | 1.89 ± 0.47 | 1.68 ± 0.51 | 1.69 ± 0.58 | 3.47 ± 0.68 |
+| Steps early, wave 3 | 0.01 ± 0.04 | 0.12 ± 0.15 | 0.08 ± 0.10 | 0.02 ± 0.06 |
 | Potentially avoidable transfer value (%) | 52.45 ± 7.21 | 48.87 ± 7.66 | 49.81 ± 6.70 | 58.74 ± 4.59 |
+| Cases opened per day | 2.68 ± 0.18 | 2.68 ± 0.18 | 2.68 ± 0.18 | 2.68 ± 0.18 |
+| Share of a day's cases that touch a campaign (%) | 19.35 ± 3.00 | 19.35 ± 3.00 | 19.35 ± 3.00 | 19.35 ± 3.00 |
 | Step-ups per 100 benign sessions | 23.02 ± 2.12 | 34.31 ± 3.21 | 34.50 ± 3.51 | 34.71 ± 3.76 |
 | Ring accounts flagged after the first confirmation (%), 17 worlds with such accounts | 61.28 ± 26.67 | 54.90 ± 22.45 | 58.34 ± 11.79 | 100.00 ± 0.00 |
 
@@ -323,15 +333,16 @@ How to read it:
   tokens are reads from and writes to the model's prompt cache. Every answer was a fresh one: none
   was read from the answer cache.
 - **Pauses** (left out of the seconds): 5 of the 120 runs paused once each at a usage limit: A in
-  worlds 8 and 15, B in world 18, D in worlds 11 and 21.
+  world 8 (2,222 s) and world 15 (11,667 s), B in world 18 (10,504 s), D in world 11
+  (11,333 s) and world 21 (10,422 s).
 
 ### Still not reported
 
 The protocol asks for these too, and the evaluator's report does not have them:
 
 - **D and D-naive in the detection and descriptive tables.** The protocol's descriptive results are
-  for every arm unless a row names one. For D and D-naive the report has only H6, the actions above,
-  and cost and latency.
+  for every arm unless a row names one. Of these results, the report has only cost and latency for D
+  and D-naive, next to H6, the actions above and their run records.
 - **Step-ups an attacker would have passed** (protocol, "Decisions and flags"): not counted.
 - **Cost and latency as a per-world mean and standard deviation.** The report has them pooled per arm
   and as single run records.
