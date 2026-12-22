@@ -39,6 +39,10 @@ of each in [their six runs](tuning-results.md)). So the run takes about 40% and 
 fits once. A second run in December would probably be refused. `--without-gaps` needs 98 fewer context
 searches.
 
+**What fits beside it, in any order:** [the pattern library](pattern-library.md), 60 patterns in one datapack
+and 53 context searches, about 3 minutes. It asks what this run cannot: whether a search over more patterns
+than it returns still finds one that code accepts.
+
 **About 80 minutes**, by calculation: some 230 settle waits of 14 seconds and some 1,300 calls of about 1.2
 seconds. Plan two hours.
 
@@ -68,7 +72,8 @@ systemd-run --user --collect --unit=rta-showcase --working-directory="$PWD" \
   login session.
 - While it runs, nothing else uses the Meko account: no other run, no playground in the portal.
 - At the end the log prints the counts, what is stored on Meko, anything `INCOMPLETE`, what the run did
-  with it (the retrieval gaps too, which stay in the run's own trace), and the cases to look at.
+  with it in the whole month (the retrieval gaps too, which stay in the run's own trace), and the cases to
+  look at.
 
 **It cannot disturb January.** It takes the live runs' lock, so two never run at once, and refuses while a
 reported world waits for its repeat. It meters into its own pool, refuses when the month's balance beyond

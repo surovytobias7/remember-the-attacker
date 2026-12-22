@@ -79,6 +79,11 @@ def usage_section(runs: dict[str, M.MekoRun]) -> None:
     with st.container(key="meko-usage"):  # the app's style gives its last column more room
         st.table(rows, hide_header=False)  # it wraps the long details instead of cutting them off
     calls, off_calls = used[D.ON].calls(), used[D.OFF].calls()
+    with st.expander("Every Meko call, by agent, datapack and tool"):
+        _calls_section(used, calls, off_calls)
+
+
+def _calls_section(used: dict[str, M.MekoUsage], calls: dict[str, int], off_calls: dict[str, int]) -> None:
     a, b = st.columns([3, 2], gap="large")
     with a:
         st.markdown("**Who reads and writes which datapack (memory on)**")
@@ -245,10 +250,12 @@ def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
     st.markdown("#### Showcase trace walkthroughs")
     markdown = M.showcase_walkthroughs(runs)
     st.caption(
-        "`rta walkthrough --pick showcase` over these two replays: a case caught earlier thanks to a "
-        "recalled confirmed pattern, a genuine customer blocked, held or stepped up, and a "
-        "cross-channel case. The command has a rule of its own, so on some worlds its first case is not the "
-        "demo's. Each walkthrough ends with its evaluator's view under its own heading."
+        "`rta walkthrough --pick showcase` over these two replays: a wave-2 campaign, if there is one, that "
+        "memory on flagged earlier than memory off once its case had matched a confirmed attack, by its "
+        "steps (recalled by a search) or by an exact identifier (looked up in process; the walkthrough says "
+        "which); a genuine customer blocked, held or stepped up; and a cross-channel case. The command has a "
+        "rule of its own, so on some worlds its first case is not the demo's. Each walkthrough ends with its "
+        "evaluator's view under its own heading."
     )
     st.download_button(
         "Download the showcase walkthroughs (Markdown)",

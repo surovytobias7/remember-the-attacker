@@ -58,6 +58,51 @@ Streamlit never ran, the terminal would wait for an answer, with no app served u
 
 ![The first screen of the demo on development world 105: what the page is, the four header figures, the wave-3 notice, the six tabs and the box that says why this case is shown](images/ui-journey.png)
 
+## What you can try in one minute
+
+Everything else in the demo is a replay to watch. This part lets you cause something: take one analyst
+confirmation away and see which catches depended on it.
+
+1. Open the demo (world 105). The case shown is W2-05: memory on blocks it 13 minutes before the harm,
+   and memory off never flags it.
+2. In the sidebar, under **Analyst confirmations**, switch **confirmed-2** off (or press **Replay without
+   confirmed-2** at the end of the first tab). After a few seconds the block is gone: at step 5 the score
+   is 64 instead of 76, a step-up, and it peaks at 71, one point under the cutoff. Memory on now scores
+   every event of W2-05 as memory off does. The other five catches stay.
+3. Press **Put it back**, then switch off another one, or open world 100 in the sidebar:
+
+| World | Withheld | Wave 2 caught before the harm | What changes |
+|---|---|---|---|
+| 105 | confirmed-1 | 6 of 6 (was 6) | Nothing is lost. W2-02 and W2-03 matched an exact identifier of confirmed-1's attack; confirmed-3's attack used one that they match too |
+| 105 | confirmed-2 | 5 of 6 (was 6) | W2-05 is lost: only the recalled pattern-2 carried it |
+| 105 | confirmed-3 | 5 of 6 (was 6) | W2-06 is lost: it is flagged only at the harm. W2-01 is caught two steps later |
+| 105 | all three | 3 of 6 (was 6) | What the channels alone catch, as many as with memory off |
+| 100 | confirmed-1 | 3 of 6 (was 4) | W2-02, the case shown there, is lost: it is flagged only at the harm. W2-01 and W1-03 are caught two steps later, W1-01 three |
+| 100 | confirmed-2 | 4 of 6 (was 4) | Nothing: no decision has another score. confirmed-3's attack takes over for W2-06 |
+| 100 | confirmed-3 | 4 of 6 (was 4) | Nothing is lost; one decision has another score |
+
+In each of these cases the genuine customers flagged are the same as with all confirmations: 4 of 139 on
+world 105 and 5 of 139 on world 100. These are two development worlds with rules agents on FakeMeko, an
+illustration and not a result.
+
+**It is a real replay with a shorter feed, not a filter on the results.** The app builds the same
+pipeline as for the saved memory-on replay (same events, accounts, rules agents, cutoff and extras, a
+new FakeMeko) and gives it the analyst feed without the withheld item, so the arm never learns that
+pattern. It gets nothing from the labels and is not told that anything was withheld. With nothing
+withheld it writes the saved replay's decisions and trace lines, field by field, and with a confirmation
+withheld every decision and trace line before that confirmation is the saved one too; tests check both.
+What-if replays stay in the app's memory: they are never written to disk and never replace the saved
+replays, which stay the default. Wave 3 stays held out.
+
+While a confirmation is withheld, a yellow line under the title says what is missing, the four figures
+compare with all confirmations instead of with memory off, and the first tab shows before and after: the
+case that was selected, every wave-2 campaign with why its catch is lost or stays (another pattern, an
+exact identifier of another confirmed attack, a shared signal, or the channels alone), any wave-1
+campaign that changed, the genuine customers, and both replays' reasons at one step. Tabs 2 to 5 show
+the what-if replay too, and each says so. The Meko context tab stays on the replay with all
+confirmations and says so. A pattern keeps the number it has with all confirmations, so one number means
+one attack on both sides.
+
 ## What it shows
 
 The header says first what the page is: a replay of one development world with rules agents on
@@ -194,7 +239,8 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
      conversation per agent and datapack on FakeMeko, which never loses one), and a bar chart of memory on's Meko calls per tool has
      a table of both arms' calls beside it. Memory off makes no Meko call, and the rows say so. A
      test checks that these calls, with nothing held out, equal tool by tool what FakeMeko
-     received in the replays.
+     received in the replays. The two tables and the chart of the calls are in a fold, **Every Meko
+     call, by agent, datapack and tool**.
    - **A case's Meko context.** Pick an arm and a case (it opens on the showcase campaign's case);
      each case is labelled with its account, its most severe action and, after 🧠, the confirmed
      patterns memory recognised in it, a legend above the picker says what a case update does in
@@ -334,15 +380,18 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   which never names a campaign, crew or ring) and their evaluator's-view captions, and the Meko
   context's case labels. Tested in
   [`tests/test_ui_guide.py`](../tests/test_ui_guide.py), with held-out inputs scrambled.
+- [`rta/ui/whatif.py`](../rta/ui/whatif.py): the what-if replay without some analyst confirmations and
+  the texts that compare it with the full one, pure Python like `data.py`. Tested in
+  [`tests/test_ui_whatif.py`](../tests/test_ui_whatif.py) on worlds 105 and 100.
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
   each in a temporary directory that is stamped and then moved into place. The replays carry the
   opt-in playbook explanation, the case files and, with memory on, the pattern cards and the
   retrieval gaps, which change no decision; the stamp records all four, and the code digest covers
   the playbooks' files.
 - [`rta/ui/app.py`](../rta/ui/app.py): the Streamlit app, a layout over the view models.
-  Colours follow the arms (memory off blue, memory on orange); lines also differ by dash and
-  actions by marker shape, so colour never carries meaning alone, and every chart has a table or
-  direct labels beside it.
+  Colours follow the arms (memory off blue, memory on orange, and violet for memory on without a
+  withheld confirmation); lines also differ by dash and actions by marker shape, so colour never carries
+  meaning alone, and every chart has a table or direct labels beside it.
 - [`rta/commands/demo.py`](../rta/commands/demo.py): `rta demo`.
 - [`tests/test_ui_meko.py`](../tests/test_ui_meko.py): the Meko context tab's data layer on real
   replays of world 100 (counts, case context, labels kept out, held-out inputs scrambled, the

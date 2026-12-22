@@ -7,7 +7,7 @@ import argparse
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from rta.commands._live import _reading
+from rta.commands._outside import add_options, print_calls, print_check
 
 if TYPE_CHECKING:
     from rta.config import Settings
@@ -26,38 +26,12 @@ def register(commands: argparse._SubParsersAction) -> None:
         "--seed", type=int, default=105, choices=SEEDS, metavar="SEED",
         help="the development world, 100-119 (default %(default)s, the demo's)",
     )  # fmt: skip
-    showcase.add_argument(
-        "--check", action="store_true",
-        help="only say what would refuse the live run now: no Meko call, and no record written",
-    )  # fmt: skip
-    showcase.add_argument(
-        "--live-confirm", action="store_true",
-        help="run on live Meko (RTA_MEKO_MODE=live): spends quota. Without it nothing leaves the machine",
-    )  # fmt: skip
-    showcase.add_argument(
-        "--datapacks", type=_count, default=None, metavar="N",
-        help="how many datapacks the Meko portal lists now (needed for the live run)",
-    )  # fmt: skip
-    showcase.add_argument(
-        "--portal", action="append", default=[], type=_reading, metavar="BUCKET=N",
-        help="the portal's count this month for a bucket, if it shows one: the ledger takes the larger",
-    )  # fmt: skip
-    showcase.add_argument(
-        "--again", default=None, metavar="REASON", help="why the showcase runs once more after an earlier one"
-    )
+    add_options(showcase, "showcase")
     showcase.add_argument(
         "--without-gaps", action="store_true",
         help="leave the retrieval gaps out: some 100 context searches less",
     )  # fmt: skip
-    showcase.add_argument(
-        "--out", type=Path, default=Path("data/generated/showcase"),
-        help="the folder of the run's own folder (default %(default)s, ignored by git)",
-    )  # fmt: skip
     showcase.set_defaults(handler=_showcase)
-
-
-def _count(text: str) -> int:
-    return _reading(f"N={text}")[1]
 
 
 def _showcase(args: argparse.Namespace) -> int:
@@ -98,7 +72,7 @@ def _check(seed: int, settings: Settings, options: ShowcaseOptions) -> int:
     import tempfile
 
     from rta.detect.live_log import LiveRunRefused
-    from rta.detect.showcase import rehearse, report
+    from rta.detect.showcase import kind_of, rehearse, report
 
     try:
         with tempfile.TemporaryDirectory(prefix="rta-showcase-") as folder:  # the calls, counted offline
@@ -106,26 +80,12 @@ def _check(seed: int, settings: Settings, options: ShowcaseOptions) -> int:
     except LiveRunRefused as exc:
         print(f"NO    {exc}")
         return 1
-    lines = report(seed, settings, options, offline["allocation"])
-    for line in lines:
-        print(f"{line.state:<6}{line.name}: {line.detail}")
-    refused = any(line.state == "NO" for line in lines)
-    if refused:
-        print("The live showcase would be refused; nothing would be spent.")
-        return 1
-    print(f"The live showcase may start now. It takes about {offline['live_minutes']} minutes.")
-    return 0
+    lines = report(kind_of(seed), settings, options, offline["allocation"])
+    return print_check(lines, "showcase", offline["live_minutes"])
 
 
 def _print(record: dict[str, Any], *, live: bool) -> None:
-    from rta.memory.ledger import MONTHLY_CAPS, TOOL_BUCKETS
-
-    print(f"{record['run_id']}: {record['status']} on {'live Meko' if live else 'FakeMeko (a dry run)'}")
-    print(f"\n{'quota bucket':<16}{'calls':>7}{'allocation':>12}{'monthly cap':>13}")
-    for bucket, cap in MONTHLY_CAPS.items():
-        print(f"{bucket:<16}{record['used'][bucket]:>7}{record['allocation'][bucket]:>12}{cap:>13}")
-    free = {tool: n for tool, n in record["calls"].items() if tool not in TOOL_BUCKETS}
-    print("not metered:    " + ", ".join(f"{tool} {n}" for tool, n in free.items()))
+    print_calls(record, live=live)
     print("\nstored on Meko" if live else "\nstored on FakeMeko")
     for name, value in record["stored"].items():
         print(f"  {name.replace('_', ' ')}: {value}")
@@ -133,7 +93,7 @@ def _print(record: dict[str, Any], *, live: bool) -> None:
     print(f"  memories the datapacks hold after the run: {counts}")
     for line in record["incomplete"]:
         print(f"  INCOMPLETE: {line}")
-    print("\nwhat the run did with it (from its own records)")
+    print("\nwhat the run did with it in the whole month (from its own records)")
     for name, value in record["seen"].items():
         print(f"  {name.replace('_', ' ')}: {value}")
     if live:

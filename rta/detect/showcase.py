@@ -26,6 +26,10 @@ wait before each memory read, and the failure's log line. What differs:
 
 Without ``confirmed`` everything runs on FakeMeko, with a virtual clock, a ledger and a log in a
 temporary folder. No model is ever called.
+
+The refusals, the dry run and the frame of the run (:class:`Kind`, :func:`rehearse_kind`,
+:func:`guarded`) know nothing of the showcase itself: ``rta.detect.library_live`` runs its own work in
+them.
 """
 
 from __future__ import annotations
@@ -36,7 +40,7 @@ import secrets
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -60,13 +64,21 @@ from rta.playbooks import STATUS_POLLS
 from rta.world.generator import dumps_json
 
 SEED = 105  # the demo's world: its case W2-05 shows a recalled pattern that counted
-POOL = "showcase"  # its traffic pool in the quota ledger: never the study's
-WORLD = "showcase/seed-{}/rules/live"  # its world key in the live-run log: never read as a study world's
-PACKS = ("signals", "patterns")
 DATAPACK_SLOTS = 50  # Standard's datapacks, never reset (research report, the quota table)
 START_BEFORE = timedelta(hours=6)  # no start this close to the replication's month
 STOP_BEFORE = timedelta(minutes=30)  # and a run still going stops itself this long before it
 SECONDS_PER_CALL = 1.2  # for the estimate: Meko's median answers took 0.8 to 1.5 s (research report)
+
+
+@dataclass(frozen=True)
+class Kind:
+    """A live run outside the study: what its checks, its log lines and its records call it."""
+
+    name: str  # its pool in the quota ledger, and the start of its world keys and run ids
+    label: str  # its run ids start with it: "showcase-105"
+    world: str  # its world key in the live-run log: never read as a study world's
+    packs: tuple[str, ...]  # the new datapacks it makes
+    about: Mapping[str, Any]  # what its start line and its record say of it
 
 
 @dataclass(frozen=True)
@@ -77,6 +89,14 @@ class ShowcaseOptions:
     again: str | None = None  # why the showcase runs once more
     gaps: bool = True  # the retrieval gaps too (about 100 context searches more)
     clock: Any = None  # the dry run's VirtualClock (the tests')
+
+
+def kind_of(seed: int) -> Kind:
+    """The showcase of one development world."""
+    return Kind(
+        "showcase", f"showcase-{seed}", f"showcase/seed-{seed}/rules/live", ("signals", "patterns"),
+        {"seed": seed, "memory": "patterns", "agents": "rules", "showcase": True},
+    )  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -103,17 +123,20 @@ def check_options(seed: int, settings: Settings, options: ShowcaseOptions) -> No
     """Every refusal that reads no file (``LiveRunRefused``, fixed text)."""
     if seed not in DEVELOPMENT_SEEDS:
         raise LiveRunRefused("the showcase runs a development world only: a seed from 100 to 119")
+    check_live("showcase", settings, options)
+
+
+def check_live(name: str, settings: Settings, options: ShowcaseOptions) -> None:
+    """Refuse ``--live-confirm`` without live settings, in the tests or with a virtual clock."""
     if not options.confirmed:
         return
     if settings.meko_mode is not MekoMode.LIVE:  # an upload cannot be recorded
-        raise LiveRunRefused(
-            "--live-confirm needs RTA_MEKO_MODE=live (without it, the showcase is a dry run)"
-        )
+        raise LiveRunRefused(f"--live-confirm needs RTA_MEKO_MODE=live (without it, the {name} is a dry run)")
     if os.environ.get("PYTEST_CURRENT_TEST"):
         raise LiveRunRefused("live Meko is never called from the tests")
     missing = settings.missing_for_mode()
     if missing:
-        raise LiveRunRefused(f"the live showcase needs: {', '.join(missing)}")
+        raise LiveRunRefused(f"the live {name} needs: {', '.join(missing)}")
     if options.clock is not None:
         raise LiveRunRefused("a live run keeps real time: a clock is for the dry run only")
 
@@ -132,11 +155,11 @@ def _record() -> FreezeRecord:
 
 @dataclass
 class Checks:
-    """What refuses a live showcase before anything is made or spent, on top of a live run's own refusals.
-    ``rta showcase --check`` asks each of them (:func:`report`), and a live run passes all of them under
-    the live-run log's lock."""
+    """What refuses a live run of ``kind`` before anything is made or spent, on top of a live run's own
+    refusals. ``--check`` asks each of them (:func:`report`), and a live run passes all of them under the
+    live-run log's lock."""
 
-    seed: int
+    kind: Kind
     backend: Any  # rta.detect.live._Backend
     options: ShowcaseOptions
     allocation: Mapping[str, int]
@@ -176,33 +199,34 @@ class Checks:
         )
 
     def runs(self) -> str:
-        replication.refuse_before_a_waiting_repeat(self.log, WORLD.format(self.seed), self.now)
-        before = [run for run in self.log.runs() if run.world.startswith("showcase/")]
+        name = self.kind.name
+        replication.refuse_before_a_waiting_repeat(self.log, self.kind.world, self.now)
+        before = [run for run in self.log.runs() if run.world.startswith(f"{name}/")]
         if before and self.options.again is None:
             last = before[-1]
             raise LiveRunRefused(
-                f"the showcase ran before ({last.run_id}: {last.status or 'never ended'}); another one costs"
+                f"the {name} ran before ({last.run_id}: {last.status or 'never ended'}); another one costs"
                 " as much again: give its reason with --again"
             )
-        return f"{len(before)} showcase{'' if len(before) == 1 else 's'} before this one"
+        return f"{len(before)} {name} run{'' if len(before) == 1 else 's'} before this one"
 
     def slots(self) -> str:
-        """The new pair fits, and so do the pairs of the replication and its repeats after it."""
+        """The new datapacks fit, and so do the pairs of the replication and its repeats after them."""
         worlds = self._open_worlds(_record())
-        kept = len(PACKS) * (len(worlds) + REPEAT_ALLOCATIONS) if worlds else 0
+        new, kept = len(self.kind.packs), 2 * (len(worlds) + REPEAT_ALLOCATIONS) if worlds else 0
         there = self.options.datapacks
         if there is None:
             raise LiveRunRefused("count the datapacks the Meko portal lists now and give --datapacks N")
-        if there + len(PACKS) + kept > DATAPACK_SLOTS:
+        if there + new + kept > DATAPACK_SLOTS:
             raise LiveRunRefused(
-                f"{there} datapacks, {len(PACKS)} new ones and {kept} kept for the live replication are more"
-                f" than the plan's {DATAPACK_SLOTS}"
+                f"{there} datapacks, {new} new and {kept} kept for the live replication are more than the"
+                f" plan's {DATAPACK_SLOTS}"
             )
-        return f"{there} of {DATAPACK_SLOTS} used, {len(PACKS)} needed, {kept} kept for the live replication"
+        return f"{there} of {DATAPACK_SLOTS} used, {new} needed, {kept} kept for the live replication"
 
     def balance(self) -> str:
         """The month's calls that neither the study nor anything else holds cover the allocation."""
-        left = live._check_balance(self.backend, self.allocation, POOL)
+        left = live._check_balance(self.backend, self.allocation, self.kind.name)
         ledger = self.backend.ledger()
         for bucket, reading in (self.options.portal or {}).items():
             if bucket not in MONTHLY_CAPS:
@@ -220,12 +244,12 @@ class Checks:
 
 
 def report(
-    seed: int, settings: Settings, options: ShowcaseOptions, allocation: Mapping[str, int]
+    kind: Kind, settings: Settings, options: ShowcaseOptions, allocation: Mapping[str, int]
 ) -> list[preflight.Line]:
-    """``rta showcase --check``: what would refuse the live showcase now, all at once. Reads the settings
-    and the local records; it calls nothing, and records nothing."""
+    """``--check``: what would refuse the live run now, all at once. Reads the settings and the local
+    records; it calls nothing, and records nothing."""
     backend = live._Backend(settings, None)
-    checks = Checks(seed, backend, options, allocation, tuning.clock_for(False, None)[0]())
+    checks = Checks(kind, backend, options, allocation, tuning.clock_for(False, None)[0]())
     lines: list[preflight.Line] = []
 
     def going() -> str:
@@ -261,17 +285,82 @@ def report(
 # ----- the run ------------------------------------------------------------------------------------
 
 
-async def rehearse(seed: int, out: Path, options: ShowcaseOptions, settings: Settings) -> dict[str, Any]:
-    """The dry run: the showcase twice on FakeMeko, each time with a ledger and a log of its own. The
-    first run counts the calls, the second has the allocation that a live run would have. Returns the
-    second one's record, with the counts (``costs``) and the time a live run would take."""
+@dataclass
+class Run:
+    """One run under way: what its body works with, and the record it fills."""
+
+    kind: Kind
+    run_id: str
+    directory: Path
+    backend: Any  # rta.detect.live._Backend
+    allocation: Mapping[str, int]
+    window: Window
+    record: dict[str, Any]
+    datapacks: Any = None
+    gateways: dict[str, MemoryGateway] = field(default_factory=dict)
+    handed: bool = False  # set when the body hands the gateways to a replay, which closes them
+
+    async def open(self, agents: Iterable[str], prober: str) -> None:
+        """The new datapacks, one gateway on them per agent, and the probes of a live run."""
+        log, prefix, packs = self.backend.log(), pack_prefix(self.run_id), self.kind.packs
+        self.datapacks = await live._new_datapacks(self.backend, self.run_id, prefix, log, packs, self.record)
+        for agent in agents:
+            self.gateways[agent] = self.backend.open(
+                f"rta-{agent}", self.run_id, self.datapacks, run_caps=self.allocation, pool=self.kind.name
+            )
+        await live.probe(
+            self.gateways[prober], packs, self.record["probes"],
+            keep=lambda found: log.probes(self.run_id, found),
+        )  # fmt: skip
+
+    async def counted(self) -> Counter[str]:
+        """After the body's calls: no write may be in doubt, and the record gets what the datapacks hold,
+        what degraded and what was spent. How many calls of each tool Meko answered."""
+        fail_if_in_doubt(self.gateways.values())
+        self.record["memories"] = await self._memory_counts()
+        self.record["degradations"] = live._degradations(self.gateways)
+        ledger, calls = self.backend.ledger(run_id=self.run_id), self.backend.attempts.records()
+        self.record["used"] = {bucket: ledger.used_in_run(bucket) for bucket in MONTHLY_CAPS}
+        self.record["calls"] = dict(sorted(Counter(a["tool"] for a in calls).items()))
+        self.record["status"], self.record["reason"] = live.UNCONFIRMED, None
+        return Counter(a["tool"] for a in calls if a["outcome"] == "answered")
+
+    async def _memory_counts(self) -> dict[str, int | None]:
+        """How many memories Meko says each datapack holds after the run (None if it does not say): the
+        run's own writes and what Meko extracted from the logged turns by then."""
+        counts: dict[str, int | None] = dict.fromkeys(self.kind.packs)
+        with contextlib.suppress(MekoError):
+            async with self.backend.open(
+                "rta-setup", self.run_id, self.datapacks, run_caps=self.allocation, pool=self.kind.name
+            ) as gateway:
+                for pack in self.kind.packs:
+                    counts[pack] = await gateway.count_memories(pack)
+        return counts
+
+
+# What a kind of run does between its probes and its end. It writes its own files and returns what its
+# caller gets on top of the record.
+Body = Callable[[Run], Awaitable[dict[str, Any]]]
+
+
+async def rehearse_kind(
+    kind: Kind,
+    body: Callable[[Mapping[str, Any] | None], Body],
+    out: Path,
+    options: ShowcaseOptions,
+    settings: Settings,
+) -> dict[str, Any]:
+    """The dry run: the run twice on FakeMeko, each time with a ledger and a log of its own. The first
+    run counts the calls, the second has the allocation that a live run would have (``body`` gets the
+    first one's result, or None). Returns the second one's, with the counts (``costs``) and the time a
+    live run would take."""
     counted: dict[str, Any] | None = None
     allocation: Mapping[str, int] = MONTHLY_CAPS
-    with tempfile.TemporaryDirectory(prefix="rta-showcase-") as folder:
+    with tempfile.TemporaryDirectory(prefix=f"rta-{kind.name}-") as folder:
         for part in ("count", "dry-run"):
             backend = live._Backend(settings, Path(folder) / part)
             to = Path(folder) / part / "out" if counted is None else out
-            again = await _guarded(seed, to, backend, allocation, options, counted, refuse=False)
+            again = await guarded(kind, body(counted), to, backend, allocation, options, refuse=False)
             if counted is None:
                 counted = again
                 costs = dict(again["used"])
@@ -281,6 +370,13 @@ async def rehearse(seed: int, out: Path, options: ShowcaseOptions, settings: Set
     assert counted is not None  # noqa: S101 - the loop ran
     seconds = counted["waits"]["waited_seconds"] + SECONDS_PER_CALL * sum(counted["calls"].values())
     return {**again, "costs": costs, "allocation": dict(allocation), "live_minutes": round(seconds / 60)}
+
+
+async def rehearse(seed: int, out: Path, options: ShowcaseOptions, settings: Settings) -> dict[str, Any]:
+    """The showcase's dry run (:func:`rehearse_kind`)."""
+    return await rehearse_kind(
+        kind_of(seed), lambda offline: _body(seed, options, offline), out, options, settings
+    )
 
 
 async def run_showcase(seed: int, out: Path, options: ShowcaseOptions, settings: Settings) -> dict[str, Any]:
@@ -293,16 +389,17 @@ async def run_showcase(seed: int, out: Path, options: ShowcaseOptions, settings:
     with tempfile.TemporaryDirectory(prefix="rta-showcase-") as folder:
         offline = await rehearse(seed, Path(folder), options, settings)
     backend = live._Backend(settings, None)
-    return await _guarded(seed, out, backend, offline["allocation"], options, offline, refuse=True)
+    body = _body(seed, options, offline)
+    return await guarded(kind_of(seed), body, out, backend, offline["allocation"], options, refuse=True)
 
 
-async def _guarded(
-    seed: int,
+async def guarded(
+    kind: Kind,
+    body: Body,
     out: Path,
     backend: Any,
     allocation: Mapping[str, int],
     options: ShowcaseOptions,
-    offline: Mapping[str, Any] | None,
     *,
     refuse: bool,
 ) -> dict[str, Any]:
@@ -311,18 +408,18 @@ async def _guarded(
     clock, sleep = tuning.clock_for(backend.dry_dir is not None, options.clock)
     log = backend.log()
     with log.running():
-        checks = Checks(seed, backend, options, allocation, clock())
+        checks = Checks(kind, backend, options, allocation, clock())
         if refuse:
             for check in (checks.time, checks.runs, checks.slots):
                 check()
-        slot = log.slot(WORLD.format(seed), rerun=options.again)
+        slot = log.slot(kind.world, rerun=options.again)
         try:
             reconciliation = live.reconcile(backend, options.portal if refuse else None)
         except LedgerCorrupt as exc:  # fixed text
             raise LiveRunRefused(f"the quota ledger cannot be reconciled: {exc}") from None
         if refuse:
             checks.balance()
-        run_id = f"showcase-{seed}-{clock().astimezone(UTC):%Y%m%dT%H%M%SZ}-{secrets.token_hex(3)}"
+        run_id = f"{kind.label}-{clock().astimezone(UTC):%Y%m%dT%H%M%SZ}-{secrets.token_hex(3)}"
         setup = backend.setup_datapacks()
         scope = f"{run_id}-preflight"
         await preflight.check(
@@ -330,78 +427,46 @@ async def _guarded(
             setup_packs=setup, open_setup=lambda: backend.open("rta-setup", scope, setup), runner=None,
         )  # fmt: skip
         window = Window(replication.settle_of(_record())[0], checks.stop, clock, sleep)
-        return await _run(
-            seed, run_id, out / run_id, backend, allocation, slot, window, options, reconciliation, offline
+        return await _logged(
+            kind, body, run_id, out / run_id, backend, allocation, slot, window, reconciliation
         )
 
 
-async def _run(
-    seed: int,
+async def _logged(
+    kind: Kind,
+    body: Body,
     run_id: str,
     directory: Path,
     backend: Any,
     allocation: Mapping[str, int],
     slot: Slot,
     window: Window,
-    options: ShowcaseOptions,
     reconciliation: Mapping[str, Any],
-    offline: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
+    """The run between its start line and its end line in the live-run log, however it ends."""
     log, prefix = backend.log(), pack_prefix(run_id)
-    log.start(run_id, WORLD.format(seed), slot, extra={
-        "seed": seed, "datapack_prefix": prefix, "dry_run": backend.dry_dir is not None, "pool": POOL,
+    seed = {"seed": kind.about["seed"]} if "seed" in kind.about else {}
+    log.start(run_id, kind.world, slot, extra={
+        **seed, "datapack_prefix": prefix, "dry_run": backend.dry_dir is not None, "pool": kind.name,
         "allocation": dict(allocation), "reconciliation": dict(reconciliation),
     })  # fmt: skip
     record: dict[str, Any] = {
-        "run_id": run_id, "seed": seed, "memory": "patterns", "agents": "rules", "showcase": True,
+        "run_id": run_id, **kind.about,
         "backend": "fake-dry-run" if backend.dry_dir is not None else backend.settings.meko_mode.value,
-        "again": slot.rerun, "pool": POOL, "allocation": dict(allocation),
+        "again": slot.rerun, "pool": kind.name, "allocation": dict(allocation),
         "reconciliation": dict(reconciliation), "directory": str(directory),
-        "datapack_names": {pack: f"{prefix}-{pack}" for pack in PACKS},
+        "datapack_names": {pack: f"{prefix}-{pack}" for pack in kind.packs},
         "started": window.clock().astimezone(UTC).isoformat(timespec="seconds"), "probes": {},
         "waits": {"settle_seconds": window.settle_seconds},
     }  # fmt: skip
-    gateways: dict[str, MemoryGateway] = {}
-    handed = False
+    run = Run(kind, run_id, directory, backend, allocation, window, record)
 
     def failed(reason: str, pending: list[dict[str, str]] | None = None) -> LiveRunFailed:
-        ended = live._failed(record, log, gateways, backend, reason, False, pending or [])
+        ended = live._failed(record, log, run.gateways, backend, reason, False, pending or [], once=True)
         return LiveRunFailed(ended["reason"], repeatable=False, runs=[ended])
 
     try:
-        datapacks = await live._new_datapacks(backend, run_id, prefix, log, PACKS, record)
-        for name in (*AGENT_NAMES, CURATOR):
-            gateways[name] = backend.open(f"rta-{name}", run_id, datapacks, run_caps=allocation, pool=POOL)
-        await live.probe(
-            gateways["decider"], PACKS, record["probes"], keep=lambda found: log.probes(run_id, found)
-        )
-        tokens = await _token_records(gateways)
-        hold = replication.SettleWaits(window, record["waits"])  # type: ignore[arg-type]
-        handed, start = True, time.perf_counter()  # replay_world closes the gateways from here
-        world, result = await replay_world(
-            seed, settings=backend.settings, run_id=run_id,
-            gateways=tuning.held(gateways, hold),  # type: ignore[arg-type]
-            on_agents=tuning.hold_agents(hold),  # type: ignore[arg-type]
-            playbooks=True, meko_trace=True, pattern_cards=True, retrieval_gaps=options.gaps,
-            extras_on_own_gateways=True,
-        )  # fmt: skip
-        seconds = time.perf_counter() - start
-        fail_if_in_doubt(gateways.values())
-        record["memories"] = await _memory_counts(backend, run_id, datapacks, allocation)
-        record["degradations"] = live._degradations(gateways)
-        ledger = backend.ledger(run_id=run_id)
-        record["used"] = {bucket: ledger.used_in_run(bucket) for bucket in MONTHLY_CAPS}
-        record["calls"] = dict(sorted(Counter(a["tool"] for a in backend.attempts.records()).items()))
-        record["status"], record["reason"] = live.UNCONFIRMED, None
-        answered = Counter(a["tool"] for a in backend.attempts.records() if a["outcome"] == "answered")
-        record.update(_shown(world, result, tokens, answered, record["degradations"]))
-        decisions = [(d["event_id"], d["score"], d["action"]) for d in result.decisions]
-        if offline is not None:  # the same run on FakeMeko: how many events this one decided otherwise
-            pairs = zip(decisions, offline["decisions"], strict=True)
-            record["decided_otherwise"] = sum(ours != theirs for ours, theirs in pairs)
-        record["minutes"] = round(seconds / 60)
-        live._write_outputs(directory, record, world, result, None, backend, seconds)
-        write_jsonl(directory / "case_files.jsonl", result.case_files)
+        extra = await body(run)
     except WritesInDoubt as exc:
         raise failed("a memory write in doubt", [asdict(doubt) for doubt in exc.pending]) from None
     except LiveRunFailed as exc:
@@ -416,14 +481,46 @@ async def _run(
         failed(f"interrupted: {type(exc).__name__}")
         raise
     finally:
-        if not handed:
-            for gateway in gateways.values():
+        if not run.handed:
+            for gateway in run.gateways.values():
                 await gateway.aclose()
     log.end(run_id, "completed")
     record["status"] = "completed"
     with contextlib.suppress(OSError):  # it stays unconfirmed there; the live-run log decides
         (directory / "live.json").write_bytes(dumps_json(record))
-    return {**record, "decisions": decisions}
+    return {**record, **extra}
+
+
+def _body(seed: int, options: ShowcaseOptions, offline: Mapping[str, Any] | None) -> Body:
+    """The showcase's own work: the world's replay with every extra on. ``offline``: the same run on
+    FakeMeko, to compare the decisions with."""
+
+    async def body(run: Run) -> dict[str, Any]:
+        record, backend = run.record, run.backend
+        await run.open((*AGENT_NAMES, CURATOR), prober="decider")
+        tokens = await _token_records(run.gateways)
+        hold = replication.SettleWaits(run.window, record["waits"])  # type: ignore[arg-type]
+        run.handed, start = True, time.perf_counter()  # replay_world closes the gateways from here
+        world, result = await replay_world(
+            seed, settings=backend.settings, run_id=run.run_id,
+            gateways=tuning.held(run.gateways, hold),  # type: ignore[arg-type]
+            on_agents=tuning.hold_agents(hold),  # type: ignore[arg-type]
+            playbooks=True, meko_trace=True, pattern_cards=True, retrieval_gaps=options.gaps,
+            extras_on_own_gateways=True,
+        )  # fmt: skip
+        seconds = time.perf_counter() - start
+        answered = await run.counted()
+        record.update(_shown(world, result, tokens, answered, record["degradations"]))
+        decisions = [(d["event_id"], d["score"], d["action"]) for d in result.decisions]
+        if offline is not None:  # how many events this run decided otherwise
+            pairs = zip(decisions, offline["decisions"], strict=True)
+            record["decided_otherwise"] = sum(ours != theirs for ours, theirs in pairs)
+        record["minutes"] = round(seconds / 60)
+        live._write_outputs(run.directory, record, world, result, None, backend, seconds)
+        write_jsonl(run.directory / "case_files.jsonl", result.case_files)
+        return {"decisions": decisions}
+
+    return body
 
 
 async def _token_records(gateways: Mapping[str, MemoryGateway]) -> dict[str, int]:
@@ -438,21 +535,6 @@ async def _token_records(gateways: Mapping[str, MemoryGateway]) -> dict[str, int
             except MekoError:
                 sent["failed"] += 1
     return dict(sent)
-
-
-async def _memory_counts(
-    backend: Any, run_id: str, datapacks: Any, allocation: Mapping[str, int]
-) -> dict[str, int | None]:
-    """How many memories Meko says each datapack holds after the run (None if it does not say): the
-    run's own writes and what Meko extracted from the logged turns by then."""
-    counts: dict[str, int | None] = dict.fromkeys(PACKS)
-    try:
-        async with backend.open("rta-setup", run_id, datapacks, run_caps=allocation, pool=POOL) as gateway:
-            for pack in PACKS:
-                counts[pack] = await gateway.count_memories(pack)
-    except MekoError:
-        pass
-    return counts
 
 
 def _shown(
