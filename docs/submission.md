@@ -33,8 +33,9 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   **27**; with at most 2%, 104 and 50 ([details](results.md#at-stricter-cutoffs-exploratory-no-test)). Two
   caveats. The cutoffs are read off these same worlds, after the results were known. And genuine customers
   here never use an attacker's account, device, number or server, so an exact match with a confirmed attack
-  raises no false alarm. In a real bank it can: a mule account also gets genuine payments, and many people
-  share one VPN exit ([the synthetic world](world.md#oracle-check)).
+  raises no false alarm. The equal 4.7% in the table rests partly on this too. In a real bank an exact match
+  can raise one: a mule account also gets genuine payments, and many people share one VPN exit
+  ([the synthetic world](world.md#oracle-check)).
 - **What memory did not do: help against new attacks (wave 3, H2).** Wave 3 brings new playbooks on new
   infrastructure, which no confirmed attack describes. The preregistered hypothesis that memory catches
   more of it was not confirmed, and the result points the other way: 2 against 10, Holm-adjusted
@@ -53,7 +54,9 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   the detector without memory **2**, with 102 against 93 of 2,680 genuine customers flagged. Of the 56
   extra catches, 49 had a recalled pattern verified by its steps, and 7 a verified signal from another
   account's case. The variant was fixed before any of its worlds was generated
-  ([design, results and limits](stress-worlds.md#breaking-the-rings-link)).
+  ([design, results and limits](stress-worlds.md#breaking-the-rings-link)). A closer look, counted later:
+  54 of the 56 are one attack, the help-desk reset, and code that goes through its own records, without any
+  search, catches 61 ([worlds without reused identifiers](no-reuse.md#is-it-really-the-search)).
 - **Planted memories (H6).** Under simulated word-for-word extraction, **0** decisions of the governed
   arm D cited a planted claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is
   expected by design, and H6 counts citations, not changed actions
@@ -120,9 +123,9 @@ FakeMeko), and 2 had no memory evidence
 There is one more difference. The case above is caught only with the points that code adds to the score
 for a memory match. At the study's cutoff those points decided when, not whether. Scored again without
 them, all 108 of arm C's catches still come before the harm, but at 61 of them the first flag comes later,
-by 1.77 steps and 51.9 minutes on average, and half of the lead over arm A in steps goes away. At all 61,
-the points for an exact identifier alone are enough for the earlier flag, and code matches identifiers
-without Meko
+by 1.77 steps and 51.9 minutes on average. Half of the lead over arm A in steps goes away, and about
+three quarters of it in minutes. At all 61, the points for an exact identifier alone are enough for the
+earlier flag, and code matches identifiers without Meko
 ([a description, no test](results.md#how-much-earlier-the-points-for-memory-make-the-flags-description-no-test)).
 This takes the agents' recorded risks as they are. Memory reaches the agents too, through the confirmed
 patterns that code tells them about, so the count does not show what the detector would do without Meko.
