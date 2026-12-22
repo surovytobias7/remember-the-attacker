@@ -170,9 +170,10 @@ def test_run_outputs_record_how_they_were_run(built):
     assert isinstance(summary["seconds"], float)
 
 
-def test_arm_cs_traces_serve_two_descriptions_only(setup):
-    """Without them the memory evidence and the memory searches are left out and nothing else changes;
-    traces of another run refuse the evaluation (``rta.eval.evidence``)."""
+def test_arm_cs_traces_serve_three_descriptions_only(setup):
+    """Without them the memory evidence, the flags without the points for memory and the memory searches
+    are left out and nothing else changes; traces of another run refuse the evaluation
+    (``rta.eval.evidence``)."""
     direct, _, runs, _ = setup
     path = summary_path(runs, 101, "C").parent / "trace.jsonl"
     report = run_frozen_eval(runs, arms=ARMS, agents="rules")
@@ -180,6 +181,8 @@ def test_arm_cs_traces_serve_two_descriptions_only(setup):
     assert report["descriptive"]["memory_evidence"]["all_caught"]["campaigns"] > 0
     assert report["descriptive"]["memory_searches"] == direct["descriptive"]["memory_searches"]
     assert report["descriptive"]["memory_searches"]["patterns"]["updates"] > 0
+    assert report["descriptive"]["memory_weight"] == direct["descriptive"]["memory_weight"]
+    assert report["descriptive"]["memory_weight"]["first_flag"]["later"] > 0
     replace(path, (summary_path(runs, 100, "C").parent / "trace.jsonl").read_text("utf-8"))
     with pytest.raises(
         FrozenEvalError, match="arm C, world 101: run seed-101-memory-patterns-rules: its traces"
@@ -187,7 +190,7 @@ def test_arm_cs_traces_serve_two_descriptions_only(setup):
         run_frozen_eval(runs, arms=ARMS, agents="rules")
     path.unlink()
     without = run_frozen_eval(runs, arms=ARMS, agents="rules")
-    for key in ("memory_evidence", "memory_searches"):
+    for key in ("memory_evidence", "memory_searches", "memory_weight"):
         assert without["descriptive"].pop(key) is None
         report["descriptive"].pop(key)
     assert without == report

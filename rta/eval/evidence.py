@@ -24,14 +24,16 @@ alike apart from the memory evidence, so an extra catch with evidence is a catch
 model run asks the model afresh, so arm C can also flag a campaign because its answer differed. The
 definition is kept, and two counts are added:
 
-- ``missed_without_memory``: of each class, the catches that needed memory's own weight in the score:
-  with the same recorded channel risks and without that weight (``score_case``), no event before
-  completion reaches arm C's cutoff. This compares arm C with itself, so no second model answer is in
-  it. The channel risks are the model's, and it saw the confirmed patterns of the case, so memory may
-  have raised them too. An exact identifier can also open a case or update one, so that the agents are
-  asked where arm A does not ask them, and the count keeps their risks. It can therefore understate
-  memory's part. ``asked_only_by_treatment`` says on how many events arm C asked its agents and arm A
-  did not; the events of a withheld wave are left out (``rta.detect.score.shown_world``).
+- ``missed_without_memory``: of each class, the catches that would be lost without the points that the
+  code adds to the score for memory (memory's weight): with the same recorded channel risks and without
+  them (``score_case``), no event before completion reaches arm C's cutoff. A catch that would only come
+  later is not counted here; ``rta.eval.weight`` counts those. This compares arm C with itself, so no
+  second model answer is in it. The channel risks are the model's, and it saw the confirmed patterns of
+  the case, so memory may have raised them too. An exact identifier can also open a case or update one,
+  so that the agents are asked where arm A does not ask them, and the count keeps their risks. It can
+  therefore understate memory's part. ``asked_only_by_treatment`` says on how many events arm C asked
+  its agents and arm A did not; the events of a withheld wave are left out
+  (``rta.detect.score.shown_world``).
 - ``indicator_and_recall``: of the ``indicator`` class, the cases in which a recalled memory had also
   been verified by then (a pattern by its steps, or a corroboration), and ``indicator_and_pattern``,
   those of them with a pattern. The pilot's classes name only the strongest evidence.
@@ -47,7 +49,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from rta.detect.score import shown_world
 
@@ -72,7 +74,8 @@ class Evidence:
     kind: str  # one of ``CLASSES``
     recalled: bool  # a recalled memory was verified in this case, here or at an earlier update
     pattern: bool  # a recalled pattern was (``recalled`` also holds for a corroboration)
-    without_memory: int  # the score of the same channel risks without memory's weight
+    without_memory: int  # the score of the same channel risks without the points for memory
+    identifier_only: int  # and with the points for an exact identifier alone, not a recalled memory's
 
 
 @dataclass(frozen=True)
@@ -103,8 +106,13 @@ def of_run(
         if trace.get("corroboration"):
             others.add(case)
         pattern = case in patterns
-        without = _score(trace, memory=False)[0]
-        found[trace["event_id"]] = Evidence(classify(trace), pattern or case in others, pattern, without)
+        found[trace["event_id"]] = Evidence(
+            classify(trace),
+            pattern or case in others,
+            pattern,
+            without_memory=_score(trace, points="none")[0],
+            identifier_only=_score(trace, points="identifier")[0],
+        )
     at = evidence_at(traces, decisions)
     return {event: found[trace["event_id"]] for event, trace in at.items() if trace is not None}
 
@@ -145,20 +153,22 @@ def read[T](
         raise TraceError(f"its traces cannot be read ({exc.__class__.__name__}: {exc})") from None
 
 
-def _score(trace: Mapping[str, Any], *, memory: bool = True) -> tuple[int, bool]:
-    """The pipeline's score and guard for a trace's observations, with or without its memory evidence."""
+def _score(
+    trace: Mapping[str, Any], *, points: Literal["all", "identifier", "none"] = "all"
+) -> tuple[int, bool]:
+    """The pipeline's score and guard for a trace's observations, with all of its memory evidence, with
+    its exact identifiers alone or with none."""
     from rta.detect.agents import Observation, PatternMatch
     from rta.detect.behaviour import Corroboration
     from rta.detect.pipeline import score_case
 
     observations = [Observation.model_validate(o) for o in trace["observations"]]
-    if not memory:
-        return score_case(observations, [])
     matches = [
         PatternMatch(p["pattern_id"], p["how"], tuple(p["evidence_ids"]))
         for p in trace["guard"]["pattern_matches"]
+        if points == "all" or (points == "identifier" and p["how"] == "indicator")
     ]
-    other = trace.get("corroboration")
+    other = trace.get("corroboration") if points == "all" else None
     case = Corroboration(tuple(other["evidence_ids"]), other["matched_steps"]) if other else None
     return score_case(observations, matches, case)
 
@@ -204,7 +214,8 @@ def _catch(run: Any, campaign: Mapping[str, Any], cutoff: int) -> _Catch:
     before = ids[: ids.index(campaign["completion"]["event_id"])]
 
     def at(event: str) -> Evidence:  # outside a case update's score there is no memory evidence
-        return run.evidence.get(event) or Evidence("none", False, False, run.scores[run._index[event]])
+        score = run.scores[run._index[event]]
+        return run.evidence.get(event) or Evidence("none", False, False, score, score)
 
     first = at(ids[run.first_flag(campaign, cutoff)])
     missed = max(at(event).without_memory for event in before) < cutoff
@@ -245,9 +256,9 @@ def render(report: Mapping[str, Any], stamp: str) -> list[str]:
         f"## Memory evidence at arm {TREATMENT}'s first flag, wave {WAVE} (no test)",
         "",
         "The strongest memory evidence in the case at the first flagged event before completion (the split of"
-        " `rta recall`). In brackets: catches that needed memory's own weight, because with the same channel"
-        " risks and without it no event before completion reaches the cutoff; in the last row, those with a"
-        " pattern.",
+        " `rta recall`). In brackets: catches that would be lost without the points that the code adds for"
+        " memory, because with the same channel risks and without them no event before completion reaches the"
+        " cutoff (one that would only come later is not counted); in the last row, those with a pattern.",
         "",
         f"| Evidence | Only {TREATMENT} caught early ({only['campaigns']})"
         f" | All that {TREATMENT} caught early ({every['campaigns']}) |",
