@@ -289,7 +289,7 @@ def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
 
 
 def meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
-    with st.container(gap="xsmall"):  # the notice, the case, its six parts and the folds fill one screen
+    with st.container(gap="xsmall"):  # close together: on world 105 all of it opens as one screen
         _meko_tab(demo, runs, show)
 
 

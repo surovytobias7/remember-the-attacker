@@ -55,7 +55,8 @@ CSS = """
 .st-key-meko-usage td:last-child [data-testid="stMarkdownContainer"] {max-width: none;}
 .rta-step-when {color: #666666; font-size: 0.82rem; margin-bottom: 0.1rem;}
 .rta-step-title {font-weight: 650; font-size: 1.02rem; margin-bottom: 0.25rem;}
-/* The six parts of Meko: small enough that they and the folds under them fill one screen. */
+/* The six parts of Meko: small enough that on world 105 they and the folds fill one screen
+   (1440 x 900); longer texts take more. */
 .rta-part {font-size: 0.95rem; line-height: 1.4; margin-bottom: 0.3rem;}
 .rta-part-more {color: #666666; font-size: 0.82rem; margin-bottom: 0.8rem;}
 [class*="st-key-meko-part-"] {padding: 0.45rem 1rem;}

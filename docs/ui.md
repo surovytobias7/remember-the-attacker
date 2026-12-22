@@ -233,8 +233,10 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    often other cases recalled them and how often code accepted one as a corroboration. A line under the
    charts gives both rates: on world 105 code accepted 38 of 623 signal recalls and 12 of 408 pattern
    candidates, on world 100 21 of 685 and 30 of 488. Most of what a search returns changes nothing.
-6. **Meko context.** What one case stored in Meko and read from it. In a window of 1440 x 900 pixels the
-   tab is one screen: a notice, the case, six boxes and four folds with the details. The notice says that
+6. **Meko context.** What one case stored in Meko and read from it: a notice, the case, six boxes and four
+   folds with the details. On the default world 105 the tab opens as one screen in a window of 1440 x 900
+   pixels; on most other worlds, and for some other cases, longer texts in the boxes push the last fold's
+   edge or title below the window. The notice says that
    this is a FakeMeko replay and no live result, and where the live runs are listed. FakeMeko is an
    in-process stand-in that answers the same tools as Meko. The figures cover waves 1 and 2 of the
    development world.
@@ -444,7 +446,7 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
 - [`rta/ui/whatif.py`](../rta/ui/whatif.py): the what-if replay without some analyst confirmations and
   the texts that compare it with the full one, pure Python like `data.py`. Tested in
   [`tests/test_ui_whatif.py`](../tests/test_ui_whatif.py) on worlds 105 and 100.
-- [`rta/ui/lesson.py`](../rta/ui/lesson.py): the button beside the title: the words of its three states and
+- [`rta/ui/lesson.py`](../rta/ui/lesson.py): the lesson's one button and its lines: the words of the three states and
   the events that the viewer confirms, pure Python like `data.py`. Tested in
   [`tests/test_ui_lesson.py`](../tests/test_ui_lesson.py), with the whole way through the app.
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
