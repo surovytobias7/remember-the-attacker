@@ -143,8 +143,8 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
      back then, what the confirmation added, what the same search finds now, whether code accepts it,
      and Meko's own verdict with its caveat), then every gap not closed, the most severe first, with
      what came back, why code accepted none of it and what would close the gap. Cases that a pattern
-     explained at a later update are counted, not listed. A note says that a gap is not a missed
-     attack: the arm cannot know that.
+     explained at a later update are counted, not listed, unless a confirmation had already been checked
+     against their gap. A note says that a gap is not a missed attack: the arm cannot know that.
    - **How Meko is used.** One row per Meko feature, with its tools, its datapack and each arm's
      count: shared memory (signals written to the signals datapack, behaviour searches, hits from
      other cases and how many code accepted as a corroboration), confirmed-pattern memory
