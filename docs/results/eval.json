@@ -2940,6 +2940,27 @@
       "treatment": "C",
       "wave": 2
     },
+    "memory_searches": {
+      "arm": "C",
+      "patterns": {
+        "accepted": 382,
+        "complete": 4329,
+        "median_stored": 3,
+        "most_held": 3,
+        "most_returned": 3,
+        "returned": 11761,
+        "updates": 4329
+      },
+      "signals": {
+        "accepted": 615,
+        "complete": 51,
+        "median_stored": 123,
+        "most_held": 282,
+        "most_returned": 10,
+        "returned": 16977,
+        "updates": 4803
+      }
+    },
     "per_world": {
       "A": {
         "spread": {
