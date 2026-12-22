@@ -1641,15 +1641,29 @@ def _whole(view: View) -> View:
     return replace(view, at={**view.at, "all": (Rect(22, 22, frame.width - 44, frame.demo - 44),)})
 
 
-def portal_pictures(folder: Path) -> list[View]:
-    """The pictures of Meko's portal in ``folder``, in the order of their names, each fitted into a
-    picture of the video. Only what they show is taken, not what else the files say."""
-    from PIL import Image, UnidentifiedImageError
-
+def portal_files(folder: Path) -> list[Path]:
+    """The one to three pictures of Meko's portal in ``folder``, in the order of their names."""
     kinds = (".png", ".jpg", ".jpeg")
     files = sorted(f for f in folder.iterdir() if f.suffix.lower() in kinds) if folder.is_dir() else []
     if not 1 <= len(files) <= 3:
         raise SystemExit(f"{folder} must have one to three PNG or JPEG pictures, it has {len(files)}")
+    return files
+
+
+def fitted(width: int, height: int) -> tuple[int, int, int, int]:
+    """Where a picture of this size goes in a picture of the video: x, y, width and height. It is as large
+    as the margin allows, keeps its shape and is in the middle."""
+    frame, margin = Frame(), 30
+    zoom = min((frame.width - 2 * margin) / width, (frame.demo - 2 * margin) / height)
+    w, h = max(round(width * zoom), 1), max(round(height * zoom), 1)
+    return (frame.width - w) // 2, (frame.demo - h) // 2, w, h
+
+
+def portal_pictures(files: Sequence[Path]) -> list[View]:
+    """The pictures, each fitted into a picture of the video. Only what they show is taken, not what else
+    the files say."""
+    from PIL import Image, UnidentifiedImageError
+
     views, frame = [], Frame()
     for file in files:
         try:
@@ -1657,13 +1671,9 @@ def portal_pictures(folder: Path) -> list[View]:
                 shown = opened.convert("RGB")
         except (UnidentifiedImageError, OSError):
             raise SystemExit(f"{file.name} is not a picture that can be read") from None
-        room = frame.width - 2 * 30, frame.demo - 2 * 30
-        zoom = min(room[0] / shown.width, room[1] / shown.height)
-        shown = shown.resize(
-            (max(round(shown.width * zoom), 1), max(round(shown.height * zoom), 1)), Image.Resampling.LANCZOS
-        )
+        x, y, *size = fitted(*shown.size)
         picture = Image.new("RGB", (frame.width, frame.demo), DARK)
-        picture.paste(shown, ((frame.width - shown.width) // 2, (frame.demo - shown.height) // 2))
+        picture.paste(shown.resize(tuple(size), Image.Resampling.LANCZOS), (x, y))
         views.append(_whole(View(file.name, picture, 1, "")))
     return views
 
@@ -1708,7 +1718,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # stop the demo and the browser too
 
     script = parse_script(SCRIPT.read_text(encoding="utf-8"), portal=args.portal is not None)
-    portal = [] if args.portal is None else portal_pictures(args.portal)
+    portal = [] if args.portal is None else portal_pictures(portal_files(args.portal))
     args.out.mkdir(parents=True, exist_ok=True)
     # The files of the last recording, and the README's loop, are replaced only when all the new ones are
     # complete.

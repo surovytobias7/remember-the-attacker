@@ -295,26 +295,27 @@ def test_every_camera_move_and_outline_fits_its_shot(pictures):
             assert across == [], f"at {look.start:.1f} s"
 
 
-def test_pictures_of_the_portal_are_fitted_and_nothing_else_is_taken(tmp_path):
-    image = pytest.importorskip("PIL.Image")
-    with pytest.raises(SystemExit, match="it has 0"):
-        R.portal_pictures(tmp_path)
-    with pytest.raises(SystemExit, match="it has 0"):
-        R.portal_pictures(tmp_path / "missing")
-    image.new("RGBA", (3000, 400), (255, 0, 0, 255)).save(tmp_path / "2.png")
-    image.new("RGB", (300, 900), (0, 255, 0)).save(tmp_path / "1.JPG", "JPEG")
-    (tmp_path / "notes.txt").write_text("not a picture, left out")
-    views = R.portal_pictures(tmp_path)
-    assert [v.name for v in views] == ["1.JPG", "2.png"]
-    assert all(v.image.size == (1920, 930) and v.image.mode == "RGB" for v in views)
-    assert views[1].image.getpixel((960, 465)) == (255, 0, 0)
-    assert views[1].image.getpixel((960, 40)) == (0x14, 0x18, 0x1F)
-    (tmp_path / "3.png").write_text("no picture")
-    with pytest.raises(SystemExit, match=r"3\.png is not a picture"):
-        R.portal_pictures(tmp_path)
-    (tmp_path / "4.png").write_text("one too many")
+def test_the_slot_takes_one_to_three_pictures_in_the_order_of_their_names(tmp_path):
+    for folder in (tmp_path, tmp_path / "missing"):
+        with pytest.raises(SystemExit, match="it has 0"):
+            R.portal_files(folder)
+    for name in ("2.png", "1.JPG", "notes.txt"):
+        (tmp_path / name).write_text("")
+    assert [f.name for f in R.portal_files(tmp_path)] == ["1.JPG", "2.png"]
+    for name in ("3.jpeg", "4.png"):
+        (tmp_path / name).write_text("")
     with pytest.raises(SystemExit, match="it has 4"):
-        R.portal_pictures(tmp_path)
+        R.portal_files(tmp_path)
+
+
+@pytest.mark.parametrize("size", [(3000, 400), (300, 900), (1920, 930), (5, 4000)])
+def test_a_picture_of_the_portal_is_whole_and_in_the_middle(size):
+    x, y, w, h = R.fitted(*size)
+    assert min(x, y) >= 30
+    assert abs(x - (1920 - x - w)) <= 1
+    assert abs(y - (930 - y - h)) <= 1
+    assert (x == 30 and w == 1860) or (y == 30 and h == 870)  # as large as the margin allows
+    assert w / h == pytest.approx(size[0] / size[1], rel=0.1)
 
 
 def test_the_labels_of_the_world_say_what_the_narration_says(tmp_path, monkeypatch):
