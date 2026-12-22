@@ -24,6 +24,8 @@ PILOT_SPLIT = (
     "identifiers, 7 from recalled patterns and 1 from a shared signal"
 )
 PILOT_GAIN = 1.5  # extra wave-2 catches per development world: 30 over 20 worlds, in the same place
+PILOT_LINK = "the generator links the ring's later campaigns to wave 1 by construction"
+PILOT_PRICE = "In the pilot memory on flagged 102 of 2,680 genuine customers, memory off 93."
 
 
 def intro(demo: D.Demo) -> list[str]:
@@ -99,31 +101,40 @@ def choice(demo: D.Demo, show: D.Showcase) -> str:
             else f"{c} was chosen because"
         )
         why = f"{chosen} a recalled pattern carried the catch, with no exact identifier of a confirmed attack"
-        often = f"That is the rarer kind: {PILOT_SPLIT}. {gain_text(demo)}"
+        if show.corroborated:
+            why += "; a shared signal from another case added to the score too"
+        often = f"That is the rarer kind: {PILOT_SPLIT}; {PILOT_LINK}. {gain_text(demo)}"
     else:
         by = (
             "an exact identifier, looked up in process, carried it"
             if show.evidence == "indicator"
-            else "a recalled pattern moved the flag forward, but did not decide the outcome"
+            else "a recalled pattern moved the flag forward"
+        )
+        reason = (
+            "because memory on caught it before the harm and memory off did not"
+            if show.decisive
+            else "for its lead, although the outcome is the same without memory"
         )
         why = (
-            f"{c} was chosen for its lead: {by}. On this world a recalled pattern carried none of memory's "
+            f"{c} was chosen {reason}: {by}. On this world a recalled pattern carried none of memory's "
             f"extra wave-2 catches (world {D.DEFAULT_SEED} has such a case)"
         )
-        often = f"{PILOT_SPLIT[0].upper()}{PILOT_SPLIT[1:]}. {gain_text(demo)}"
+        often = f"{PILOT_SPLIT[0].upper()}{PILOT_SPLIT[1:]}; {PILOT_LINK}. {gain_text(demo)}"
     return (
         f"**Why this case?** {why}. {often}. Rules agents on FakeMeko, a development world: an "
         "illustration, not a result."
     )
 
 
-def choice_note(show: D.Showcase | None) -> str | None:
-    """The same, in one line for the Meko context, whose case picker opens on the showcase's case."""
+def choice_note(demo: D.Demo, show: D.Showcase | None) -> str | None:
+    """The same, in one line for the Meko context, whose case picker opens on the showcase's case. It
+    names the case, because the picker and the arm can change."""
     if show is None or not show.carried:
         return None
+    case_id = demo.runs[D.ON].decision_by_event[show.flag.event_id]["case_id"]
     return (
-        f"The case below ({show.campaign.campaign_id} in the evaluator's view) was chosen because a "
-        f"recalled pattern counted in it; {PILOT_SPLIT}."
+        f"This tab opens on {case_id} ({show.campaign.campaign_id} in the evaluator's view), chosen because "
+        f"a recalled pattern counted in it with memory on; {PILOT_SPLIT}."
     )
 
 
@@ -139,7 +150,9 @@ def price(demo: D.Demo) -> str:
     """Evaluator's view: the genuine customers memory on flagged and memory off did not, and why."""
     alarms = D.extra_false_alarms(demo)
     if not alarms:
-        return "**What memory cost here:** no genuine customer was flagged with memory on only."
+        return (
+            f"**What memory cost here:** no genuine customer was flagged with memory on only. {PILOT_PRICE}"
+        )
     each = "; ".join(
         f"{a.account_id} got a {D.ACTION_NAMES[a.flag.action]} at score {a.flag.score}, where memory off "
         f"gave a {D.ACTION_NAMES[a.off_action]} at {a.off_score}"
@@ -147,7 +160,7 @@ def price(demo: D.Demo) -> str:
         for a in alarms
     )
     more = D.plural(len(alarms), "more genuine customer")
-    return f"**What memory cost here:** {more} flagged. {each}."
+    return f"**What memory cost here:** {more} flagged. {each}. {PILOT_PRICE}"
 
 
 def recall_text(show: D.Showcase) -> str:
@@ -166,6 +179,8 @@ def recall_text(show: D.Showcase) -> str:
     none = (
         "" if show.evidence == "indicator" else " No exact identifier of a confirmed attack matched by then."
     )
+    if show.corroborated:
+        none += " Code had also accepted a shared signal from another case, which added to the score."
     return (
         f" The patterns datapack returned {D.plural(r.returned, 'pattern')} for this case's behaviour, with "
         f"{show.pattern_id} {ranked} (search score {r.score:.3f}). {verdict}.{none}"

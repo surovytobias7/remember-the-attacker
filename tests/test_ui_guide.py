@@ -173,7 +173,7 @@ def _guide_views(demo: D.Demo) -> list:
     views: list = [G.intro(demo)]
     if show is not None:
         views += [G.showcase_highlight(demo, show), G.showcase_link(show)]
-        views += [G.choice(demo, show), G.choice_note(show), G.price(demo)]
+        views += [G.choice(demo, show), G.choice_note(demo, show), G.price(demo)]
     for run in demo.runs.values():
         recognised = G.recognised_cases(run)
         views += [recognised, [G.pattern_sources(demo, p) for p in recognised.values()]]

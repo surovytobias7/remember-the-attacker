@@ -721,6 +721,7 @@ class Showcase:
     matched: tuple[tuple[str, str], ...] = ()  # the arm's view: identifiers its indicator match used
     evidence: str = "indicator"  # the strongest memory evidence in force at the flag (EVIDENCE_NAMES)
     recalled: Recalled | None = None  # the search hit behind a behaviour match
+    corroborated: bool = False  # a verified shared signal also added to the score at the flag
 
     @property
     def carried(self) -> bool:
@@ -774,6 +775,7 @@ def showcase_candidates(demo: Demo) -> list[Showcase]:
                 ),
                 evidence=classify(in_force[on.first_flag.event_id]),
                 recalled=recalled_pattern(demo.runs[ON], on.first_flag.event_id, on.match_pattern),
+                corroborated=bool(in_force[on.first_flag.event_id].get("corroboration")),
             )
         )
     return sorted(

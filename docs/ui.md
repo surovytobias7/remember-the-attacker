@@ -69,11 +69,13 @@ what memory adds, the two views kept apart, and where to start. 🧠 marks memor
 a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts come from [`rta/ui/guide.py`](../rta/ui/guide.py). Then six tabs:
 
 1. **From wave 1 to wave 2.** First a blue **Why this case?** box: why this case is shown (a
-   recalled pattern carried the catch, or none did on this world and it was chosen for its lead), what
+   recalled pattern carried the catch; or none did on this world, and memory on caught it before the harm
+   and memory off did not; or neither, and it has the longest lead), what
    carried memory's 30 extra catches in the pilot (22 exact identifiers, 7 recalled patterns, 1 shared
-   signal), memory's gain on this world against the pilot's average, that it is a development world and
+   signal; the generator links the ring's later campaigns to wave 1 by construction), memory's gain on this world against the pilot's average, that it is a development world and
    not a result, and what memory cost here: each genuine customer flagged with memory on only, with
-   both arms' scores and what memory added. Then four beats (the confirmed wave-1 campaign, the analyst's
+   both arms' scores and what memory added, with the pilot's figures (102 of 2,680 genuine customers
+   flagged with memory on, 93 with memory off). Then four beats (the confirmed wave-1 campaign, the analyst's
    confirmation, the wave-2 campaign memory on recognised, the earlier flag; where memory off never
    flags the campaign, how close its score came to the cutoff). The beats say what
    memory on itself knew (the identifier or the behaviour that matched the confirmed pattern) and,
@@ -268,7 +270,7 @@ memory's 30 extra wave-2 catches in the [pilot](detection.md), 22 came from exac
 from recalled patterns and 1 from a shared signal. The demo says so beside the case. World 105 is
 also better than most for memory: 3 extra catches, where the pilot's average is 1.5 per world.
 `rta walkthrough --pick showcase` keeps a rule of its own ([walkthroughs](walkthroughs.md)), which
-picks the same case on worlds 105 and 100.
+picks the same case on worlds 105 and 100, but not on every world (on 112 and 114 it picks another).
 
 On world 105 the showcase is W2-05, a phishing-proxy takeover. Both arms missed W1-02, the first
 such attack; the analyst confirmed it, and memory on kept it as pattern-2. Eleven days after the
