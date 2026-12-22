@@ -37,22 +37,23 @@ the same model agents ([full results](docs/results.md)).
 
 ![Campaigns caught before the harm, per wave and arm: C catches 108 of 120 wave-2 campaigns against A's 75; on wave 3 C catches 2 of 100 against A's 10](docs/images/results/early-catches.png)
 
-- **The main test,** fixed before any of these runs, rejects "memory makes no difference" on wave 2: +27.5
-  percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm guard passed.
+- **The main test,** fixed before any of these runs, rejects "memory makes no difference" on wave 2 in
+  these worlds: +27.5 percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm
+  guard passed.
 - **Memory did not help against new attacks,** although the study expected it to: 2 caught, against 10
   without it, a difference that its own test does not confirm. At no cutoff within the false-alarm budget
   does any arm [catch more than 10 of 100](docs/results.md#cutoff-sweep-detection-against-false-positives).
 - **What made the difference:** remembering confirmed attacks: 108, against 77 with shared signals alone.
-  Compared with no memory, that is 35 more and 2 lost. In 30 of the 35, the case had an exact identifier
-  of a confirmed attack, such as a caller's phone number, which code matches without Meko; in 3, a
-  recalled pattern and no exact identifier; in 2, no memory evidence
+  Compared with no memory, the 108 include 35 new catches, and 2 were lost. In 30 of the 35, the case had
+  an exact identifier of a confirmed attack, such as a caller's phone number, which code matches without
+  Meko; in 3, a recalled pattern and no exact identifier; in 2, no memory evidence
   ([counted after the results, no test](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
 - **In a stress variant where returning attackers reuse no exact identifier,** memory catches 58 of 120
   before the harm and the detector without memory 2, with 102 against 93 of 2,680 genuine customers
   flagged ([development worlds](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026), rules
   agents, FakeMeko; **not a study result**).
-- **Not confirmed as gains:** shared signals alone (77 against 75 without memory), and model agents over
-  plain rules (75 against 80, both without memory).
+- **No confirmed difference:** shared signals alone against no memory (77 against 75), and model agents
+  against plain rules, both without memory (75 against 80, so the rules were ahead).
 - **Planted memories:** under simulated word-for-word extraction, no decision with governed memory cited a
   planted claim, as designed; 42 with ungoverned memory did.
 - **Limits:** one generator of synthetic worlds, with [far more attacks](docs/world.md) than a real bank
