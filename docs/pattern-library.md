@@ -211,6 +211,7 @@ Only for a completed run, with the numbers of its own log and whatever it calls 
 > accepts. On FakeMeko it was 219 (110 cases); three patterns drawn at random would do it for 171. The 60
 > patterns have 16 different texts. Exploratory, on development worlds: not a result of the study.
 
-A worse number than FakeMeko's is said the same way. Do not say that Meko finds the right crew, that a search
+The numbers go on this page, beside the offline ones, and a worse number than FakeMeko's is said the same
+way. Do not say that Meko finds the right crew, that a search
 is better than checking every pattern, or anything about a library of 60 *different* patterns. Before the
 live run, say only that the search was counted on FakeMeko, whose ranking is not Meko's.
