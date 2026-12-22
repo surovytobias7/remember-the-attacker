@@ -312,14 +312,31 @@ def _backend_problems(fake: Run, live: Run, stand_in: bool) -> list[str]:
     return out
 
 
-def _model_record_problems(run: Run, arm: Arm, pinned: Mapping[str, Any]) -> list[str]:
+def is_stored_replay(model: Any) -> bool:
+    """Whether a run's model record says that every answer was one of the run's own stored answers: a
+    replay on the same world with no fresh answer and no CLI call."""
+    answers = model.get("answers") if isinstance(model, dict) else None
+    return (
+        isinstance(answers, dict)
+        and model.get("cache") == "run"
+        and answers.get("fresh") == 0
+        and model.get("cli_calls") == 0
+    )
+
+
+def _model_record_problems(
+    run: Run, arm: Arm, pinned: Mapping[str, Any], stored_answers: bool = False
+) -> list[str]:
     """A model run must have run under the code's pin (``rta/detect/model_pin.json``), strict, with
     no rules-only fallback and no cached answer, as ``rta eval --frozen`` requires (another pin or a
-    fallback is an infrastructure failure, "Runs and reruns"); a rules run has no model record."""
+    fallback is an infrastructure failure, "Runs and reruns"); a rules run has no model record.
+    ``stored_answers`` accepts a replay from the run's own stored answers (``is_stored_replay``)."""
     from rta.eval.frozen import _model_problems
 
     stats = run.summary.get("stats")
     model = stats.get("model") if isinstance(stats, dict) else None
+    if stored_answers and is_stored_replay(model):
+        model = {**model, "answers": {**model["answers"], "from_cache": 0}}
     out = _model_problems(model, arm)
     if arm.agents == "model" and isinstance(model, dict) and isinstance(model.get("pin"), dict):
         out += [
@@ -334,14 +351,23 @@ def _model_record_problems(run: Run, arm: Arm, pinned: Mapping[str, Any]) -> lis
 
 
 def check_pair(
-    fake: Run, live: Run, *, arm: Arm, seed: int, tau_fake: int, tau_live: int, stand_in: bool = False
+    fake: Run,
+    live: Run,
+    *,
+    arm: Arm,
+    seed: int,
+    tau_fake: int,
+    tau_live: int,
+    stand_in: bool = False,
+    fake_from_stored_answers: bool = False,
 ) -> None:
     """Refuse two runs that are not ``arm``'s runs of ``seed`` at the backends' cutoffs (see the
     module docstring); raises ``AgreementError`` naming the problems found. An arm it does not
     compare, the same directory twice and a seed no run may use refuse at once; otherwise every
     identity problem of each run is named, and the first problem of each further check (some
     checks stop at the first malformed line, and a check that needs valid input runs only when it
-    has it)."""
+    has it). ``fake_from_stored_answers`` accepts a FakeMeko run that was replayed from its own stored
+    answers, for the tuning runs (``rta.eval.live_evidence``); ``rta agreement`` never does."""
     from rta.detect.run import check_runnable
     from rta.eval.frozen import _decision_problems
     from rta.world import generate
@@ -372,9 +398,10 @@ def check_pair(
     from rta.detect.model_pin import PIN_FILE
 
     pinned = json.loads(PIN_FILE.read_text("utf-8"))
-    for run in (fake, live):
+    for run, stored in ((fake, fake_from_stored_answers), (live, False)):
         problems += [
-            f"{run.label} run {run.directory.name}: {p}" for p in _model_record_problems(run, arm, pinned)
+            f"{run.label} run {run.directory.name}: {p}"
+            for p in _model_record_problems(run, arm, pinned, stored)
         ]
     if problems:
         raise AgreementError("; ".join(problems))
