@@ -11,7 +11,9 @@ demo, not an ablation of the study, and it reports no result.
 - **Where it runs.** On development worlds (100-119) only, in the app's memory. It writes no run
   directory, and the demo's saved replays and their stamp stay as they are.
 - **What was looked at.** Waves 1 and 2 of worlds 105 and 100, with each confirmation withheld in turn
-  and with several withheld at once. No wave-3 event or outcome was looked at, and no other world was replayed.
+  and with several withheld at once. No wave-3 event or outcome was looked at. Before the merge, the
+  reviewer replayed all twenty development worlds with every set of confirmations withheld, to check that
+  the replays equal the saved ones and that the texts hold. Nothing was changed because of it.
 
 **What informed it.** The reported results were known when this was written, and nothing was set from the
 what-if replays. The demo only displays runs: no arm, detector, prompt, cutoff, search limit, harness,

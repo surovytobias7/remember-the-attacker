@@ -439,9 +439,11 @@ The protocol asks for these too, and the evaluator's report does not have them:
   **live replication of arm C on Meko, on worlds 3-5, is planned for January 2027**; it is
   descriptive and has not run yet.
 - **No test of ranking.** No world held more than three confirmed patterns, and the search asks for
-  three, so it never had to choose between them. The results do not show how well Meko, or FakeMeko, finds the right
-  pattern in a large library. For shared signals the search did choose, but nothing here measures how well
-  ([counts](#what-memory-evidence-the-catches-had-description-no-test)).
+  three, so it never had to choose between them. The results do not show how well Meko, or FakeMeko,
+  finds the right pattern in a large library. For shared signals the search did choose, but nothing here
+  measures how well ([counts](#what-memory-evidence-the-catches-had-description-no-test)). An
+  exploratory test outside the study asks the first question of a
+  [library larger than the search limit](pattern-library.md), on development worlds and FakeMeko only.
 - **Synthetic worlds.** One generator (world-v1.1), one fictional bank of 150 customers per world,
   30 days, three attack waves. The effect size is the one observed in these worlds.
 - **Wave 3 weakness.** C caught 2/100 wave-3 campaigns against A's 10/100; memory of confirmed
