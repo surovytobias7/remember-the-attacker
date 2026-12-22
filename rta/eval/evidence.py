@@ -28,7 +28,10 @@ definition is kept, and two counts are added:
   with the same recorded channel risks and without that weight (``score_case``), no event before
   completion reaches arm C's cutoff. This compares arm C with itself, so no second model answer is in
   it. The channel risks are the model's, and it saw the confirmed patterns of the case, so memory may
-  have raised them too. The count can therefore understate memory's part.
+  have raised them too. An exact identifier can also open a case or update one, so that the agents are
+  asked where arm A does not ask them, and the count keeps their risks. It can therefore understate
+  memory's part. ``asked_only_by_treatment`` says on how many events arm C asked its agents and arm A
+  did not.
 - ``indicator_and_recall``: of the ``indicator`` class, the cases in which a recalled memory had also
   been verified by then (a pattern by its steps, or a corroboration), and ``indicator_and_pattern``,
   those of them with a pattern. The pilot's classes name only the strongest evidence.
@@ -104,14 +107,17 @@ def of_run(
     return {event: found[trace["event_id"]] for event, trace in at.items() if trace is not None}
 
 
-def read(directory: Path, decisions: Sequence[Mapping[str, Any]]) -> dict[str, Evidence] | None:
-    """The evidence of a saved run from its ``trace.jsonl``, or None when it has none. Raises
-    ``TraceError`` when the traces are not those of ``decisions``: one per decision with an agent call,
-    with its case, action and score, and a score that its own risks and evidence give."""
+def read(directory: Path, decisions: Sequence[Mapping[str, Any]], run_id: str) -> dict[str, Evidence] | None:
+    """The evidence of the saved run ``run_id`` from its ``trace.jsonl``, or None when it has none.
+    Raises ``TraceError`` when the file cannot be read or its traces are not those of ``decisions``: one
+    per decision with an agent call, with the run's id, its case, action and score, and a score that its
+    own risks and evidence give."""
     try:
         text = (directory / "trace.jsonl").read_text("utf-8")
     except FileNotFoundError:
         return None
+    except (OSError, UnicodeDecodeError) as exc:
+        raise TraceError(f"its traces cannot be read ({exc.__class__.__name__})") from None
     try:
         traces = [json.loads(line) for line in text.splitlines() if line.strip()]
         called = [d for d in decisions if d["agent_called"]]
@@ -119,6 +125,8 @@ def read(directory: Path, decisions: Sequence[Mapping[str, Any]]) -> dict[str, E
         if not same:
             raise TraceError("its traces are not one per decision with an agent call, in order")
         for trace, decision in zip(traces, called, strict=True):
+            if trace["run_id"] != run_id:
+                raise TraceError(f"the trace of {trace['event_id']} is of run {trace['run_id']!r}")
             if any(trace[key] != decision[key] for key in ("case_id", "action", "score")):
                 raise TraceError(f"the trace of {trace['event_id']} is not its decision's")
             if _score(trace) != (trace["score"], trace["guard"]["allows_block"]):
@@ -156,7 +164,9 @@ def describe(by_arm: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
     if any(run.evidence is None for run in c["worlds"]):
         return None
     groups: dict[str, list[_Catch]] = {"only_treatment": [], "all_caught": []}
+    asked = 0
     for wc, wa in zip(c["worlds"], a["worlds"], strict=True):
+        asked += len(_asked(wc) - _asked(wa))
         for campaign in wc.world.campaigns:
             cid = campaign["campaign_id"]
             if wc.campaign_wave.get(cid) != WAVE or wc.campaign_before_max[cid] < c["cutoff"]:
@@ -170,8 +180,14 @@ def describe(by_arm: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
         "treatment": TREATMENT,
         "baseline": BASELINE,
         "cutoff": c["cutoff"],
+        "asked_only_by_treatment": asked,
         **{name: _group(rows, c) for name, rows in groups.items()},
     }
+
+
+def _asked(run: Any) -> set[str]:
+    """The events on which a run asked its agents."""
+    return {d["event_id"] for d in run.decisions if d["agent_called"]}
 
 
 def _catch(run: Any, campaign: Mapping[str, Any], cutoff: int) -> _Catch:
@@ -240,4 +256,7 @@ def render(report: Mapping[str, Any], stamp: str) -> list[str]:
         ),
         "",
         stamp,
+        "",
+        f"Events on which arm {TREATMENT} asked its agents and arm {BASELINE} did not:"
+        f" {d['asked_only_by_treatment']}.",
     ]

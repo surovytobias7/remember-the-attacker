@@ -500,7 +500,7 @@ def _failed_run_id(directory: Path, loaded: _Loaded | None) -> str | None:
 def _evidence(directory: Path, run: _Loaded, seed: int) -> dict[str, memory_evidence.Evidence] | None:
     """The memory evidence of arm C's run, from its traces (``rta.eval.evidence``)."""
     try:
-        return memory_evidence.read(directory, run.decisions)
+        return memory_evidence.read(directory, run.decisions, run.summary["run_id"])
     except memory_evidence.TraceError as exc:
         raise FrozenEvalError(f"arm C, world {seed}: run {run.name}: {exc}") from None
 

@@ -22,18 +22,20 @@ changes, and no arm is run.
   are added:
   - per class, the catches that **needed memory's own weight** in the score: with the same recorded
     channel risks and without that weight, no event before completion reaches arm C's cutoff. This
-    compares arm C with itself. The model saw the confirmed patterns when it gave its risks, so the
-    count can understate memory's part. With rules agents on the 20 development worlds it is exactly
+    compares arm C with itself. The model saw the confirmed patterns when it gave its risks, and an
+    exact identifier can also make arm C ask its agents where arm A does not, so the count can
+    understate memory's part. With rules agents on the 20 development worlds it is exactly
     the 30 extra catches, among all 110 of arm C's;
   - of the catches by an exact identifier, those in which **a recalled memory had been verified too** by
     then, because the classes name only the strongest evidence.
-- **One refinement after the count.** That last count takes a recalled pattern and a shared signal
-  together. After it was known, the number with a recalled pattern was added next to it. No other count
-  or definition changed.
+- **Two additions after the count.** The last count above takes a recalled pattern and a shared signal
+  together; after it was known, the number with a recalled pattern was added next to it. And the report
+  says on how many events arm C asked its agents and arm A did not (none in the reported runs). No other
+  count or definition changed.
 - **Where it goes.** A new key of `eval.json`, `descriptive.memory_evidence`, a section of `eval.md`, and
   a short table next to the primary result in [`docs/results.md`](../results.md). The frozen evaluator now
-  also reads arm C's `trace.jsonl`, and refuses traces that do not belong to the run's decisions or do
-  not give their recorded scores.
+  also reads arm C's `trace.jsonl`, and refuses traces that carry another run's id, do not belong
+  to the run's decisions or do not give their recorded scores.
 
 **What informed it.** Known before: the reported results, the pilot's split, the published
 [walkthroughs](../walkthroughs-reported.md), and the exploratory table in

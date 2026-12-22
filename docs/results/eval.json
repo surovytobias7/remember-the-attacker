@@ -2735,6 +2735,7 @@
           }
         ]
       },
+      "asked_only_by_treatment": 0,
       "baseline": "A",
       "cutoff": 89,
       "only_treatment": {

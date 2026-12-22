@@ -39,6 +39,7 @@ def test_the_split_is_the_pilots_on_the_pilots_worlds(report):
     assert report["arms"]["A"]["cutoff"] == found["cutoff"]
     assert only["missed_without_memory"] == only["by_evidence"]
     assert found["all_caught"]["missed_without_memory"] == only["by_evidence"]
+    assert found["asked_only_by_treatment"] == 0
 
 
 def test_every_group_adds_up(report):
@@ -71,6 +72,7 @@ def test_the_markdown_report_has_the_split_with_the_version_line(report):
     assert section.count("_Generator world-v1.1;") == 1
     only = report["descriptive"]["memory_evidence"]["only_treatment"]["by_evidence"]
     assert f"| {evidence.LABELS['behaviour']} | {only['behaviour']} ({only['behaviour']}) |" in section
+    assert "asked its agents and arm A did not: 0." in section
 
 
 # ----- made-up traces ------------------------------------------------------------------------------
@@ -123,8 +125,9 @@ def test_the_strongest_evidence_in_the_case_names_the_class():
     assert 60 == weights[0] < weights[1] < weights[2] < weights[3]  # stronger evidence weighs more
 
 
-def world_run(seed, campaigns, evidence_of):
-    """Wave-2 campaigns, each given as the scores of its events before completion."""
+def world_run(seed, campaigns, evidence_of, asked=()):
+    """Wave-2 campaigns, each given as the scores of its events before completion; the agents were
+    called on the events ``asked``."""
     made, scores = [], {}
     for name, before in campaigns.items():
         ids = [f"{name}-{i}" for i in range(len(before))]
@@ -136,6 +139,7 @@ def world_run(seed, campaigns, evidence_of):
         evidence=evidence_of, campaign_wave=dict.fromkeys(campaigns, 2),
         campaign_before_max={name: max(before) for name, before in campaigns.items()},
         _index={event: i for i, event in enumerate(scores)},
+        decisions=[decision(event_id=event, agent_called=event in asked) for event in scores],
     )  # fmt: skip
     run.first_flag = lambda campaign, cutoff: next(
         i for i, event in enumerate(campaign["event_ids"]) if scores[event] >= cutoff
@@ -157,9 +161,9 @@ def test_a_catch_is_classed_at_its_first_flag_and_needs_memory_only_if_every_eve
         "c6-0": E("indicator", True, False, 95),  # a shared signal, no pattern
     }
     caught = {"c0": [97], "c1": [60, 96, 97], "c2": [91, 95], "c3": [90], "c4": [92], "c5": [88], "c6": [96]}
-    c = {"cutoff": 89, "worlds": [world_run(100, caught, found)]}
+    c = {"cutoff": 89, "worlds": [world_run(100, caught, found, asked=("c0-0", "c1-1", "c1-2"))]}
     without = {"c0": [10], "c1": [87], "c2": [50], "c3": [10], "c4": [88], "c5": [99], "c6": [0]}
-    a = {"cutoff": 88, "worlds": [world_run(100, without, None)]}
+    a = {"cutoff": 88, "worlds": [world_run(100, without, None, asked=("c0-0", "c2-0"))]}
     split = evidence.describe({"A": a, "C": c})
     only, every = split["only_treatment"], split["all_caught"]
     assert (only["campaigns"], every["campaigns"]) == (5, 6)
@@ -170,6 +174,7 @@ def test_a_catch_is_classed_at_its_first_flag_and_needs_memory_only_if_every_eve
     assert only["indicator_and_pattern"] == 1
     assert every["by_evidence"]["behaviour"] == 2
     assert only["worlds"] == [{"seed": 100, "by_evidence": only["by_evidence"]}]
+    assert split["asked_only_by_treatment"] == 2  # c1's two; c2's was asked by arm A only
 
 
 def test_without_an_arm_or_without_traces_there_is_no_split():
@@ -184,22 +189,36 @@ def test_without_an_arm_or_without_traces_there_is_no_split():
 
 @pytest.fixture(scope="module")
 def saved(tmp_path_factory):
-    """Arm C's run of world 102 in the rules shape, written as a saved run."""
+    """Arm C's run of world 102 in the rules shape, written as a saved run: its directory, decisions
+    and run id."""
     runs = tmp_path_factory.mktemp("runs")
     asyncio.run(run_world(102, runs, memory="patterns", agents="rules", cutoff=72))
     (directory,) = runs.iterdir()
     lines = (directory / "decisions.jsonl").read_text("utf-8").splitlines()
-    return directory, [json.loads(line) for line in lines]
+    run_id = json.loads((directory / "summary.json").read_text("utf-8"))["run_id"]
+    return directory, [json.loads(line) for line in lines], run_id
 
 
 def test_a_saved_run_gives_the_replays_evidence(saved):
-    directory, decisions = saved
+    directory, decisions, run_id = saved
     _, result = asyncio.run(replay_world(102, memory="patterns", agents="rules", cutoff=72))
-    assert evidence.read(directory, decisions) == evidence.of_run(result.traces, result.decisions)
+    assert evidence.read(directory, decisions, run_id) == evidence.of_run(result.traces, result.decisions)
 
 
 def test_a_run_without_traces_has_no_evidence(tmp_path):
-    assert evidence.read(tmp_path, []) is None
+    assert evidence.read(tmp_path, [], "a-run") is None
+
+
+def test_a_trace_file_that_cannot_be_read_is_refused(saved, tmp_path):
+    directory, decisions, run_id = saved
+    path = tmp_path / "trace.jsonl"
+    path.write_bytes(b"\xff" + (directory / "trace.jsonl").read_bytes())
+    with pytest.raises(evidence.TraceError, match="cannot be read"):
+        evidence.read(tmp_path, decisions, run_id)
+    path.unlink()
+    path.mkdir()  # an OSError: its class differs by platform
+    with pytest.raises(evidence.TraceError, match="cannot be read"):
+        evidence.read(tmp_path, decisions, run_id)
 
 
 @pytest.mark.parametrize(
@@ -209,14 +228,16 @@ def test_a_run_without_traces_has_no_evidence(tmp_path):
         (lambda rows: rows.reverse(), "one per decision"),
         (lambda rows: rows[0].update(score=rows[0]["score"] + 1), "is not its decision's"),
         (lambda rows: rows[0].update(case_id="case-9999"), "is not its decision's"),
+        (lambda rows: rows[0].update(run_id="another-run"), "is of run 'another-run'"),
+        (lambda rows: rows[0].pop("run_id"), "cannot be read"),
         (lambda rows: rows[-1]["observations"].clear(), "does not give its score"),
         (lambda rows: rows[0].pop("memories_used"), "cannot be read"),
     ],
 )
 def test_traces_that_are_not_the_runs_are_refused(saved, tmp_path, change, message):
-    directory, decisions = saved
+    directory, decisions, run_id = saved
     rows = [json.loads(line) for line in (directory / "trace.jsonl").read_text("utf-8").splitlines()]
     change(rows)
     (tmp_path / "trace.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), "utf-8")
     with pytest.raises(evidence.TraceError, match=message):
-        evidence.read(tmp_path, decisions)
+        evidence.read(tmp_path, decisions, run_id)

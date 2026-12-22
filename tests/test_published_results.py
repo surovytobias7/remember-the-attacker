@@ -439,8 +439,9 @@ def statements(report: dict[str, Any]) -> list[str]:
         f"(A {a['benign_fp_customers']}, C {c['benign_fp_customers']} of {total}: {pct['A']} for both after"
         " rounding)",
         f"Of the {only['campaigns']} campaigns that only C caught early, {had['indicator']} had an exact"
-        " identifier of a confirmed attack in the case, which the code matches without Meko, and"
-        f" {had['behaviour']} had only a recalled pattern",
+        " identifier of a confirmed attack in the case, which the code matches itself (in"
+        f" {only['indicator_and_recall']} of them a recalled memory had been verified too),"
+        f" {had['behaviour']} had only a recalled pattern and {had['none']} had no memory evidence",
         f"C caught {k['C', '3']} of {of['3']} against A's {k['A', '3']} of {of['3']}. This is H2, a secondary"
         f" test: raw p = {raw2}, Holm-adjusted p = {holm2}",
         f"{sum(citing['D'])} of arm D's decisions cited a planted claim, against {sum(citing['D-naive'])} of"
@@ -466,6 +467,9 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" {had['behaviour'] + had['corroboration']} only Meko's recall (here its stand-in's) had found",
         f"in {only['indicator_and_recall']} of the {had['indicator']} a recalled memory had been verified by"
         f" then as well, in {only['indicator_and_pattern']} of them a pattern",
+        "where A does not, but in these runs that happened on"
+        f" {d['memory_evidence']['asked_only_by_treatment']} events",
+        f"The {had['none']} that only C caught are different answers of the model",
         f"A caught {primary['cells']['both']} of the {k['C', '2']} too",
         f"the observed direction favours the rules ({k['B0', '2']} against {k['A', '2']})",
         f"C caught {k['C', '3']} of {of['3']} wave-3 campaigns early, A {k['A', '3']} of {of['3']}"

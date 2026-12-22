@@ -66,9 +66,13 @@ def built(tmp_path_factory):
     traced = {run_id_for(seed, arm_c.memory, arm_c.agents, arm_c.poisoning) for seed in SEEDS}
     for directory in runs.iterdir():  # the frozen evaluation reads the summary and decisions, and C's traces
         shutil.rmtree(directory / "world")
-        if directory.name not in traced:
-            (directory / "trace.jsonl").unlink()
         # A run id of its own and its degradations, as rta reported writes them (W5, B12).
+        path = directory / "trace.jsonl"
+        if directory.name in traced:
+            rows = [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+            replace(path, "".join(json.dumps(r | {"run_id": fresh(directory.name)}) + "\n" for r in rows))
+        else:
+            path.unlink()
         edit(
             directory / "summary.json",
             lambda s, slot=directory.name: s.update(run_id=fresh(slot), degradations=[], in_doubt=[]),

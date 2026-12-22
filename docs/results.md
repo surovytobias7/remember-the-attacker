@@ -34,10 +34,11 @@ runs. No number published before changed.
   sign-flip **p = 0.000015** over the 20 worlds, with about the same share of genuine customers
   flagged (A 126, C 125 of 2,680: **4.7%** for both after rounding). This is the primary endpoint;
   it is tested on its own, not Holm-adjusted.
-- **Most of the extra catches had an exact identifier, not only recall.** Of the 35 campaigns that only
-  C caught early, 30 had an exact identifier of a confirmed attack in the case, which the code matches
-  without Meko, and 3 had only a recalled pattern ([a description without a
-  test](#what-memory-evidence-the-catches-had-description-no-test)).
+- **Most of the extra catches had an exact identifier, which needs no Meko.** Of the 35 campaigns that
+  only C caught early, 30 had an exact identifier of a confirmed attack in the case, which the code
+  matches itself (in 7 of them a recalled memory had been verified too), 3 had only a recalled pattern
+  and 2 had no memory evidence. This is [a description without a
+  test](#what-memory-evidence-the-catches-had-description-no-test).
 - **Memory did not help against new attacks.** On wave 3 (new playbooks on new infrastructure), C
   caught **2 of 100** against A's **10 of 100**. This is H2, a secondary test: raw p = 0.0215,
   **Holm-adjusted p = 0.0645**, so the study does not establish a difference in either direction,
@@ -169,14 +170,16 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
   is not proof that recall added nothing: in 7 of the 30 a recalled memory had been verified by then as
   well, in 5 of them a pattern. It is not proof either that the identifier caused the catch.
 - **The table says what the case had, not what the model relied on.** No catch needed the weight that the
-  code adds for memory: the model's own channel risks reached the cutoff without it. Arms A and C differ
-  only in memory and in their own cutoffs, so memory's effect lies in the model's answers. The channel
-  agents are told which confirmed patterns the code found in the case, by identifier or by steps.
-- **None** means that the model answered differently: every run asks it afresh. In the last column, A
-  caught 73 of the 108 too, without any memory.
+  code adds for memory: the model's own channel risks reached the cutoff without it. An exact identifier
+  can also make C ask its agents where A does not, but in these runs that happened on 0 events. So
+  memory's effect lies in the model's answers. The channel agents are told which confirmed patterns the
+  code found in the case, by identifier or by steps.
+- **None** means that the case had no memory evidence. The 2 that only C caught are different answers of
+  the model, which every run asks afresh. In the last column, A caught 73 of the 108 too, without any
+  memory.
 - This split was counted after the results were known, by a rule that was
   [committed before the count](protocol-changes/2026-12-22-t3-report-evidence-split.md); only the row
-  for the recalled pattern was added after it.
+  for the recalled pattern and the number of events on which only C asked its agents were added after it.
 
 ## Secondary tests H2-H6
 
