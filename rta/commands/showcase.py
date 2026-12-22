@@ -127,11 +127,12 @@ def _print_store(database: dict[str, Any], stats: dict[str, Any]) -> None:
     from rta.detect.showcase_store import NAMES
 
     where = NAMES[database["database"]]
-    print(f"\nstored in PostgreSQL {database['server_version']} ({where}), run {stats['run_id']}")
+    print(f"\nin PostgreSQL {database['server_version']} ({where}), run {stats['run_id']}")
     print(f"  events of the world {stats['world_id']}: {stats['events']}"
           f" ({'loaded by this run' if stats['world_loaded_now'] else 'there before'})")  # fmt: skip
     print(f"  events whose exact joins SQL answered: {stats['events_answered']},"
           f" otherwise than in process: {stats['answered_otherwise']}")  # fmt: skip
     for name in ("patterns_recorded", "cases_written", "case_events_written", "decisions_written"):
-        print(f"  {name.rpartition('_')[0].replace('_', ' ')}: {stats[name]}")
+        rows = "unknown" if stats[name] is None else stats[name]
+        print(f"  {name.rpartition('_')[0].replace('_', ' ')}: {rows}")
     print(f"  the run waited {stats['seconds']} s for the database")

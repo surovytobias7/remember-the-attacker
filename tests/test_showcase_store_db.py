@@ -21,8 +21,11 @@ from typing import Any
 import psycopg
 import pytest
 from psycopg import sql
+from psycopg.conninfo import make_conninfo
+from pydantic import SecretStr
 
 from rta.cli import main
+from rta.commands.showcase import _print
 from rta.config import Settings
 from rta.detect import live, replication, showcase, showcase_store, store_backend
 from rta.detect.live import LiveRunFailed
@@ -198,6 +201,12 @@ def refused(tmp_path: Path, settings: Settings, offline: dict[str, Any], why: st
 def test_a_live_run_is_refused_without_a_ready_database(frozen, settings, offline, tmp_path) -> None:
     other = settings_for(f"rta_test_{secrets.token_hex(4)}", tmp_path)
     refused(tmp_path, other, offline, "schema is at version 0 and this code needs 1: run rta store migrate")
+    read_only = settings.model_copy(
+        update={
+            "database_url": SecretStr(make_conninfo(LOCAL_DB, options="-c default_transaction_read_only=on"))
+        }
+    )
+    refused(tmp_path, read_only, offline, "the event store is read-only")
     # An unfinished run counts too: a run whose connection was lost leaves one behind.
     kept = showcase_store.KeptStore.open(settings, SEED, "showcase-100-lost", meko_mode="live")
     world_id = kept.backend.world_id
@@ -270,12 +279,12 @@ def cut(settings: Settings, frozen: pytest.MonkeyPatch, name: str, at: int) -> N
 
 
 @pytest.mark.parametrize(
-    ("name", "at", "answered"),
-    [("reuse_as_of", 3, 1024), ("confirm_pattern", 1, None), ("indicator_hits", 2, None),
-     ("finish_run", 1, "all")],
+    ("name", "at", "answered", "patterns"),
+    [("reuse_as_of", 3, 1024, 3), ("confirm_pattern", 1, None, 0), ("indicator_hits", 2, None, 2),
+     ("finish_run", 1, "all", 3)],
 )  # fmt: skip
 def test_a_database_that_dies_costs_the_run_nothing_of_meko(
-    frozen, settings, offline, tmp_path, name, at, answered
+    frozen, settings, offline, tmp_path, capsys, name, at, answered, patterns
 ) -> None:
     cut(settings, frozen, name, at)
     record = go(tmp_path, settings, offline)
@@ -290,7 +299,13 @@ def test_a_database_that_dies_costs_the_run_nothing_of_meko(
         assert stats["events_answered"] == (events if answered == "all" else answered)
     (line,) = record["incomplete"]  # and nothing of Meko's is in it
     assert line.startswith(f"the event store stopped answering after {stats['events_answered']} of {events}")
-    assert line.endswith("): this run's cases, decisions and patterns are not in it")
+    assert line.endswith("): what it holds of this run is unfinished or unknown")
+    counts = ("patterns_recorded", "cases_written", "case_events_written", "decisions_written")
+    assert [stats[name] for name in counts] == [None] * 4
+    _print(record, live=True)
+    printed = capsys.readouterr().out
+    assert "  patterns: unknown\n  cases: unknown\n  case events: unknown\n  decisions: unknown\n" in printed
+    assert f"  INCOMPLETE: {line}\n" in printed
     assert not re.search("127.0.0.1|terminating", line)
     # What the Meko side did is all there, in the run's files too.
     assert (
@@ -303,9 +318,8 @@ def test_a_database_that_dies_costs_the_run_nothing_of_meko(
         assert len((directory / file).read_text("utf-8").splitlines()) == count
     assert (directory / "meko-attempts.jsonl").stat().st_size > 0
     assert json.loads((directory / "live.json").read_text("utf-8"))["incomplete"] == [line]
-    # No finished run and no result is left. The unfinished one stays: its connection is gone.
-    left = rows(settings)
-    assert {left[table] for table in ("cases", "case_events", "decisions")} == {0}
+    # The connection is gone, so the unfinished run stays with the patterns it had confirmed.
+    assert rows(settings) == {**NOTHING, "runs": 1, "pattern_registry": patterns}
     with session(settings) as conn:
         assert conn.execute("SELECT count(*) FROM runs WHERE finished_at IS NOT NULL").fetchone() == (0,)
 
@@ -336,7 +350,8 @@ def test_an_answer_that_differs_is_counted_and_listed(frozen, settings, offline,
     frozen.setattr(store_backend.StoreReuse, "reused", wrong)
     record = go(tmp_path, settings, offline)
     assert first
-    assert "exact joins that SQL answered otherwise than in process: 1" in record["incomplete"]
+    line = "events whose exact joins SQL answered otherwise than the code in process: 1"
+    assert line in record["incomplete"]
     assert record["stats"]["store"]["stopped"] is None
 
 
@@ -356,9 +371,7 @@ def test_the_command_prints_what_the_database_holds(frozen, settings, tmp_path, 
     assert main(command) == 0
     printed = capsys.readouterr().out
     counts = rows(settings)
-    assert re.search(
-        r"stored in PostgreSQL \d+\.\d+ \(the server of RTA_DATABASE_URL\), run showcase-105-", printed
-    )
+    assert re.search(r"in PostgreSQL \d+\.\d+ \(the server of RTA_DATABASE_URL\), run showcase-105-", printed)
     assert "events whose exact joins SQL answered: 2087, otherwise than in process: 0" in printed
     assert f"  patterns: 3\n  cases: {counts['cases']}\n  case events: {counts['case_events']}\n" in printed
     assert f"  decisions: {counts['decisions']}\n" in printed

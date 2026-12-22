@@ -177,6 +177,12 @@ def test_every_connection_sends_keepalives(monkeypatch: pytest.MonkeyPatch) -> N
     assert given["keepalives_idle"] == 60
     known = {option.keyword.decode() for option in psycopg.pq.Conninfo.get_defaults()}
     assert names <= known  # libpq has every one of them
+    # What the URL says is not overridden.
+    given.clear()
+    monkeypatch.setenv("RTA_DATABASE_URL", "postgresql://rta@db.example.test/rta?keepalives_idle=20")
+    with pytest.raises(StoreError, match="could not connect"):
+        connect(load_settings())
+    assert names - set(given) == {"keepalives_idle"}
 
 
 def test_amp_refuses_inherited_routing(monkeypatch: pytest.MonkeyPatch) -> None:

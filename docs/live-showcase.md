@@ -76,7 +76,17 @@ took 108 ms from a home connection; from the server nobody has measured it, and 
 
 ## First choice: one run with both
 
-### 1. A database that the server may reach
+### 1. The code
+
+On the server, whose ledger and live-run log the command reads:
+
+```sh
+git clone https://github.com/surovytobias7/remember-the-attacker.git ~/live-showcase
+cd ~/live-showcase && git checkout --detach <commit> && uv sync --frozen
+RUNS="$PWD/data/generated/showcase"; mkdir -p "$RUNS"
+```
+
+### 2. A database that the server may reach
 
 **First look whether Meko offers AMP at all:** the tool list of an MCP client connected to Meko (`tools/list`,
 no quota) must hold the `amp_*` tools. On 22 December 2026 they were missing
@@ -118,28 +128,26 @@ RTA_DATABASE_URL='<the URL>'
 
 The log then says `(the server of RTA_DATABASE_URL)` in place of `(Meko AMP)`.
 
-A local server started by hand can end with the login session that started it. In the folder of the
-commands below, this starts it as a service of its own (its data goes to `~/.rta/pgdata`), and the second
-command prints the URL:
+A local server started by hand can end with the login session that started it. This starts it as a service
+of its own (its data goes to `~/.rta/pgdata`) and waits until it is up. The second command then prints the
+URL:
 
 ```sh
-systemd-run --user --collect --unit=rta-postgres --property=RemainAfterExit=yes \
+systemd-run --user --collect --unit=rta-postgres \
+  --property=Type=oneshot --property=RemainAfterExit=yes \
   --working-directory="$PWD" --setenv=PATH="$PATH" "$(command -v uv)" run --no-project --python 3.12 \
-  --with pgserver python scripts/dev_postgres.py start
+  --with pgserver python scripts/dev_postgres.py start &&
 uv run --no-project --python 3.12 --with pgserver python scripts/dev_postgres.py start
 ```
 
 `systemctl --user stop rta-postgres` ends it after the run.
 
-### 2. The commands
+### 3. The commands
 
-On the server, whose ledger and live-run log the command reads. Meko's key is read from the secrets file
-of the earlier live runs. No key and no password goes on a command line.
+In the shell of step 1. Meko's key is read from the secrets file of the earlier live runs. No key and no
+password goes on a command line.
 
 ```sh
-git clone https://github.com/surovytobias7/remember-the-attacker.git ~/live-showcase
-cd ~/live-showcase && git checkout --detach <commit> && uv sync --frozen
-RUNS="$PWD/data/generated/showcase"; mkdir -p "$RUNS"
 AMP="$HOME/.secrets/amp-showcase.env"; set -a; . "$AMP"; set +a   # for every command in this shell
 
 uv run rta store migrate                       # makes the tables; a new address can need 2-5 minutes
@@ -156,8 +164,8 @@ systemd-run --user --collect --unit=rta-showcase --working-directory="$PWD" \
   "$PWD/.venv/bin/rta" showcase --live-confirm --store postgres --datapacks <n> --out "$RUNS"
 ```
 
-`--check` calls no Meko tool and writes nothing. Its line `event store` says that the database answers, that
-its tables are there, that it holds no run of this world, and how long a round trip takes.
+`--check` calls no Meko tool and writes nothing. Its line `event store` says that the database answers and
+takes writes, that its tables are there, that it holds no run of this world, and how long a round trip takes.
 
 **A database that fails cannot cost the Meko side**, which is paid for and does not fit into December twice:
 
@@ -167,15 +175,17 @@ its tables are there, that it holds no run of this world, and how long a round t
   that fails, the run is logged as failed with nothing made on Meko.
 - **In the middle** the first failure ends the database's part, not the run. The same joins in process, kept
   up to date all along, answer the rest, so the decisions stay the same. The run completes, and the log
-  says `INCOMPLETE: the event store stopped answering after ...`. The database then holds none of its cases
-  and decisions, and nothing may be said of it. A statement that takes over 60 seconds counts as a failure.
+  says `INCOMPLETE: the event store stopped answering after ...`. What the database then holds of the run is
+  unfinished (confirmed patterns without cases or decisions) or, after a failure at the very end, unknown. So
+  the log gives no counts of it, and nothing may be said of it. A statement that takes over 60 seconds counts
+  as a failure.
 
 The run keeps one connection for all of its 80 minutes, and by calculation up to 14 of them pass between two
 statements. It sends a probe every minute, so that nothing on the way drops the connection as idle.
 
 ## Fallback: two runs
 
-**Live Meko without the database.** The first three lines above, then:
+**Live Meko without the database.** After step 1:
 
 ```sh
 uv run rta showcase                            # the dry run on FakeMeko: a few seconds, no quota
@@ -188,20 +198,21 @@ systemd-run --user --collect --unit=rta-showcase --working-directory="$PWD" \
 ```
 
 **The database without live Meko**, on any day and from any computer that the database allows. It spends no
-quota. With the settings of step 1, for AMP or another PostgreSQL:
+quota. After steps 1 and 2, for AMP or another PostgreSQL:
 
 ```sh
+set -a; . "$HOME/.secrets/amp-showcase.env"; set +a
 uv run rta store migrate
 uv run rta showcase --store postgres           # must say: events decided otherwise than in process: 0
 uv run rta store status                        # the world's id and its 2,087 events
 ```
 
 On the computer where the AMP spike ran (it has `spikes/meko/out/.state.local.json`), the AMP database of step
-1 can be this instead, once the `amp_*` tools are back, in `spikes/meko` with its environment: `RTA_SPIKES_LIVE=1 python test_10_amp.py
+2 can be this instead, once the `amp_*` tools are back, in `spikes/meko` with its environment: `RTA_SPIKES_LIVE=1 python test_10_amp.py
 --recreate-endpoint` (in PowerShell: `$env:RTA_SPIKES_LIVE=1; python test_10_amp.py --recreate-endpoint`).
 It retires the old writer of `rta-events-spike`, makes one of 0.5 vCPU for this computer's public address,
-writes its address to the secrets file and connects. The password stays the old one. Set `RTA_DATABASE=amp`
-for the three commands.
+writes its address to the usual secrets file and connects. The password stays the old one. Then leave the
+first line out and set `RTA_DATABASE=amp` for the three commands instead.
 
 ## While it runs, and after
 
@@ -223,6 +234,7 @@ run still going on 31 December at 23:30 stops itself. No reported world is ever 
 | `showcase refused (nothing was spent)` | Mend what the line names and start again. If it is the database and it cannot be mended, take the fallback. |
 | `showcase failed` | It is not repeated on its own, and its calls are spent. If the balance allows, start it again with `--again "<why>"`. |
 | `INCOMPLETE: the event store ...` in a completed run | This line takes nothing from the Meko side. Say nothing of the database from this run. Once it answers again, `rta store drop` as above, then the fallback's run on it, which spends no quota. |
+| `INCOMPLETE: events whose exact joins SQL answered otherwise ...` | The two should never differ, and the run's decisions follow SQL's answer. Nothing of Meko's is missing. Say the number with every sentence about the database, and look for the cause before anything else runs on it. |
 | Any other `INCOMPLETE: ...` in a completed run | That part was not stored on Meko, or Meko did not answer it. Do not claim it. |
 | `never ended` in `rta live runs` | The process died. It counts as failed: as above. |
 
@@ -243,7 +255,7 @@ such a run yet.
    Screenshot: one search of a case that the log names. Not the list: its newest searches are from wave 3's
    days.
 5. **The database** has no page here that we know of. The log counts what this run committed there, from the
-   line `stored in PostgreSQL ...` on. Screenshot: these lines.
+   line `in PostgreSQL ...` on. Screenshot: these lines.
 
 If the log does not name `case-0046`, look for `INCOMPLETE` lines first: a gateway that stopped, for
 example at a used-up quota, searches no more. Without one, live Meko did not bring its pattern back for
@@ -264,7 +276,7 @@ Only for a completed run, with the numbers of its own log, and without the parts
 **If the same run used the database**, and the log says `(Meko AMP)` and no `INCOMPLETE: the event store`, add:
 
 > The same run kept its events, `<n>` confirmed patterns, `<n>` cases and 2,087 decisions in Meko's PostgreSQL
-> (AMP). SQL there answered the exact joins of all 2,087 events, `<n>` of them otherwise than the code in
+> (AMP). SQL there answered the exact joins of all 2,087 events, for `<n>` of them otherwise than the code in
 > process does.
 
 **If they were two runs**, say so, and never "together" or "end to end":
@@ -299,8 +311,8 @@ The event store has run on AMP only as a load benchmark, on 11 December
 ([`docs/event-store.md`](event-store.md)); a whole detection run has not. So nobody knows yet whether
 `amp_cluster_create` works from another client (the spike also passed a `conversation_id`, which the tool's
 schema does not require), whether AMP keeps one connection open for 80 minutes, how long it takes, and
-whether it treats every statement as PostgreSQL 16 does (it was 18.2). The run counts the last one itself:
-`events whose exact joins SQL answered: 2087, otherwise than in process: 0`. TLS is encrypted, but `require`
+whether it treats every statement as PostgreSQL 16 does (it was 18.2). For the joins the run counts the last
+one itself: `events whose exact joins SQL answered: 2087, otherwise than in process: 0`. TLS is encrypted, but `require`
 does not check who the server is: its certificate did not verify against public authorities.
 
 **What the code does not have:** a command that makes or removes an AMP endpoint, one that drops the empty

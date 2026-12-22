@@ -112,7 +112,7 @@ failure in the middle on the in-process joins answer. `rta run` still fails when
 
 **One connection** serves a run from its start to its end. It sends TCP keepalives after a minute of silence,
 because a live run can go many minutes between two statements, and a dead connection is noticed within about
-two minutes.
+two minutes. Keepalive settings in `RTA_DATABASE_URL` win over these.
 
 ## Commands
 

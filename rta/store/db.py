@@ -22,6 +22,7 @@ from typing import Any
 
 import psycopg
 from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict
 
 from rta.config import AMP_SSL_MODES, SCHEMA_NAME, DatabaseTarget, Settings, amp_host_port
 
@@ -137,9 +138,10 @@ def connect(settings: Settings, *, schema: str | None = None) -> psycopg.Connect
     params = conninfo(settings)
     quiet_driver_logs()
     try:
+        given = conninfo_to_dict(params.get("conninfo", ""))
         conn = psycopg.connect(
             **params,
-            **KEEPALIVE,
+            **{name: value for name, value in KEEPALIVE.items() if name not in given},  # the URL's own win
             connect_timeout=CONNECT_TIMEOUT_S,
             application_name="rta-store",
             autocommit=True,

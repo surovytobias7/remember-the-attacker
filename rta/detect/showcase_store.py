@@ -7,15 +7,17 @@ traces are byte for byte those of the run in process (a test compares them).
 
 The Meko side is paid for and cannot be repeated in the same month, so the database may not cost it:
 
-- **Before anything is spent** the database is looked at (:func:`ready`): it answers, its schema is this
-  code's, and it holds no run of this world. Otherwise the live run is refused.
+- **Before anything is spent** the database is looked at (:func:`ready`): it answers, it takes writes, its
+  schema is this code's, and it holds no run of this world. Otherwise the live run is refused.
 - **Before the run makes anything on Meko** the store is opened, the world loaded and the run begun
   (:meth:`KeptStore.open`). If that fails, the run fails with no datapack made.
 - **After that** the first failure ends the store and not the run: the in-process joins, which are kept
-  up to date all along, answer the rest. The run then says that its event store is incomplete, nothing
-  of it is stored there, and nothing of it may be claimed (:func:`incomplete`).
+  up to date all along, answer the rest. The run then says that its event store is incomplete, and nothing
+  of it may be claimed (:func:`incomplete`). What the database holds of the run is then unfinished (its
+  confirmed patterns stay, under an unfinished run, if the connection is gone) or, if it failed at the
+  very end, unknown: so the run gives no counts.
 
-Both answers are known for every event, so the run also counts how many SQL gave otherwise.
+Both answers are known for every event, so the run also counts the events for which SQL's was another one.
 """
 
 from __future__ import annotations
@@ -81,6 +83,8 @@ def ready(settings: Settings, seed: int, *, fresh: bool = True) -> str:
                     f"the event store holds {runs} earlier run{'' if runs == 1 else 's'} of this world:"
                     f" remove the world and its runs with rta store drop {world_id}"
                 )
+            if conn.execute("SHOW transaction_read_only").fetchone() != ("off",):
+                raise LiveRunRefused("the event store is read-only: the run could not write to it")
             trip = _round_trip(conn)
             return (
                 f"{NAMES[settings.database]} answers (PostgreSQL {_server(conn)}), its schema is up to date,"
@@ -110,7 +114,7 @@ class KeptStore:
         self.lost: str | None = None  # why the store stopped answering
         self.events = 0  # how many events asked for their joins
         self.answered = 0  # and how many of them SQL answered
-        self.different = 0  # the answers SQL gave otherwise than the in-process joins
+        self.different: set[str] = set()  # the events for which SQL gave another answer than in process
         self.seconds = 0.0  # spent waiting for the database
         self._in_process = InProcessReuse(accounts)
 
@@ -166,25 +170,31 @@ class KeptStore:
         answer = self.ask(lambda: self.backend.reuse.reused(event), known)
         self.events += 1
         self.answered += self.lost is None
-        self.different += answer != known
+        self.compare(event, answer, known)
         return answer
+
+    def compare(self, event: Mapping[str, Any], answer: Any, known: Any) -> None:
+        if answer != known:
+            self.different.add(event["event_id"])
 
     def memory(self, mode: MemoryMode, gateways: Mapping[str, Any], poisoning: Poisoning) -> SharedMemory:
         return KeptMemory(mode, gateways, poisoning=poisoning, kept=self)
 
     def finish(self, result: RunResult) -> dict[str, Any]:
-        """Write the cases and the decisions; what was written, or zeros once the store has stopped."""
+        """Write the cases and the decisions; what was written, or None for each count of rows once the
+        store has stopped."""
         backend = self.backend
-        nothing = {
+        unknown = {
             "backend": "postgres", "world_id": backend.world_id, "run_id": backend.run_id,
             "world_loaded_now": backend.loaded, "reuse_queries": backend.reuse.queries,
-            "indicator_queries": backend.registry.queries, "patterns_recorded": 0, "cases_written": 0,
-            "case_events_written": 0, "decisions_written": 0,
+            "indicator_queries": backend.registry.queries, "patterns_recorded": None, "cases_written": None,
+            "case_events_written": None, "decisions_written": None,
         }  # fmt: skip
-        written = self.ask(lambda: backend.finish(result), nothing)
+        written = self.ask(lambda: backend.finish(result), unknown)
         return {
             **written, "events": self.events, "events_answered": self.answered,
-            "answered_otherwise": self.different, "seconds": round(self.seconds, 1), "stopped": self.lost,
+            "answered_otherwise": len(self.different), "seconds": round(self.seconds, 1),
+            "stopped": self.lost,
         }  # fmt: skip
 
     def close(self) -> None:
@@ -211,7 +221,7 @@ class KeptMemory(SharedMemory):
         if self.kept is None:
             return known
         answer = self.kept.ask(lambda: self.kept.backend.registry.matches(event), known)
-        self.kept.different += answer != known
+        self.kept.compare(event, answer, known)
         return answer
 
 
@@ -221,10 +231,11 @@ def incomplete(stats: Mapping[str, Any]) -> list[str]:
     if stats["stopped"] is not None:
         lines.append(
             f"the event store stopped answering after {stats['events_answered']} of {stats['events']}"
-            f" events ({stats['stopped']}): this run's cases, decisions and patterns are not in it"
+            f" events ({stats['stopped']}): what it holds of this run is unfinished or unknown"
         )
     if stats["answered_otherwise"]:
         lines.append(
-            f"exact joins that SQL answered otherwise than in process: {stats['answered_otherwise']}"
+            "events whose exact joins SQL answered otherwise than the code in process:"
+            f" {stats['answered_otherwise']}"
         )
     return lines
