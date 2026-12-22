@@ -13,6 +13,8 @@ from typing import Any
 
 import pytest
 
+from rta.detect.behaviour import CORROBORATION_LIMIT
+from rta.detect.memory import RECALL_LIMIT
 from rta.eval import charts as C
 from rta.eval import published
 from rta.eval.report import _p, _pct
@@ -431,6 +433,11 @@ def statements(report: dict[str, Any]) -> list[str]:
     assert had["indicator"] > only["campaigns"] / 2  # "Most of the extra catches"
     for group in ("only_treatment", "all_caught"):  # "No catch needed the weight"
         assert not any(d["memory_evidence"][group]["missed_without_memory"].values())
+    patterns, signals = d["memory_searches"]["patterns"], d["memory_searches"]["signals"]
+    # "The search for patterns never had to choose": three of three, on every update.
+    assert patterns["most_held"] == patterns["most_returned"] == RECALL_LIMIT == 3
+    assert patterns["complete"] == patterns["updates"]
+    assert signals["most_returned"] == CORROBORATION_LIMIT == 10  # "or ten"
     found = [
         # In short
         f"caught {k['C', '2']} of {of['2']} campaigns before the harm, against {k['A', '2']} of {of['2']} for"
@@ -441,7 +448,8 @@ def statements(report: dict[str, Any]) -> list[str]:
         f"Of the {only['campaigns']} campaigns that only C caught early, {had['indicator']} had an exact"
         " identifier of a confirmed attack in the case, which the code matches itself (in"
         f" {only['indicator_and_recall']} of them a recalled memory had been verified too),"
-        f" {had['behaviour']} had only a recalled pattern and {had['none']} had no memory evidence",
+        f" {had['behaviour']} had a recalled pattern and no exact identifier, and {had['none']} had no memory"
+        " evidence",
         f"C caught {k['C', '3']} of {of['3']} against A's {k['A', '3']} of {of['3']}. This is H2, a secondary"
         f" test: raw p = {raw2}, Holm-adjusted p = {holm2}",
         f"{sum(citing['D'])} of arm D's decisions cited a planted claim, against {sum(citing['D-naive'])} of"
@@ -467,6 +475,12 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" {had['behaviour'] + had['corroboration']} only Meko's recall (here its stand-in's) had found",
         f"in {only['indicator_and_recall']} of the {had['indicator']} a recalled memory had been verified by"
         f" then as well, in {only['indicator_and_pattern']} of them a pattern",
+        f"on all {patterns['updates']} case updates whose search returned patterns, it returned every"
+        f" pattern confirmed by then. What decided was the code's verification: it accepted"
+        f" {patterns['accepted']} of the {patterns['returned']} patterns returned",
+        f"other cases had stored a median of {signals['median_stored']} by then. It returned all of them on"
+        f" {signals['complete']} of {signals['updates']} updates. The code accepted {signals['accepted']} of"
+        f" the {signals['returned']} signals returned",
         "where A does not, but in these runs that happened on"
         f" {d['memory_evidence']['asked_only_by_treatment']} events",
         f"The {had['none']} that only C caught are different answers of the model",

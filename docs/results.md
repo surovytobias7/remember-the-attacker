@@ -22,8 +22,8 @@ commit, model, CLI version, N_live and every arm's τ).
 H6's claims target, and descriptive figures that the report already held but this page left out
 (benign customers per world, the cutoff sweep, the per-world spread, analyst load, cost and
 latency, pauses). Added last: the rows of D and D-naive in the detection and descriptive tables, cost
-and latency per world, and what memory evidence arm C's catches had. All come from the same saved
-runs. No number published before changed.
+and latency per world, what memory evidence arm C's catches had, and what its memory searches had to
+choose from. All come from the same saved runs. No number published before changed.
 
 ## In short
 
@@ -36,8 +36,8 @@ runs. No number published before changed.
   it is tested on its own, not Holm-adjusted.
 - **Most of the extra catches had an exact identifier, which needs no Meko.** Of the 35 campaigns that
   only C caught early, 30 had an exact identifier of a confirmed attack in the case, which the code
-  matches itself (in 7 of them a recalled memory had been verified too), 3 had only a recalled pattern
-  and 2 had no memory evidence. This is [a description without a
+  matches itself (in 7 of them a recalled memory had been verified too), 3 had a recalled pattern and no
+  exact identifier, and 2 had no memory evidence. This is [a description without a
   test](#what-memory-evidence-the-catches-had-description-no-test).
 - **Memory did not help against new attacks.** On wave 3 (new playbooks on new infrastructure), C
   caught **2 of 100** against A's **10 of 100**. This is H2, a secondary test: raw p = 0.0215,
@@ -166,6 +166,15 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
 - **What this means for the use of Meko:** in these runs 30 of the 35 extra catches had an exact
   identifier, which a list kept next to the detector gives without Meko, and in 3 only Meko's recall
   (here its stand-in's) had found something.
+- **The search for patterns never had to choose.** The analyst confirms three campaigns in each world,
+  and the search asks for three patterns. So on all 4,329 case updates whose search returned patterns, it
+  returned every pattern confirmed by then. What decided was the code's verification: it accepted 382 of
+  the 11,761 patterns returned. So this study says nothing about how well Meko, or its stand-in, ranks
+  patterns in a large library.
+- **The search for shared signals did have to choose.** It asks for three signals, or ten once the case
+  has enough steps to be compared with another one, and other cases had stored a median of 123 by then.
+  It returned all of them on 51 of 4,803 updates. The code accepted 615 of the 16,977 signals returned.
+  How good the choice was is not measured: the runs do not show whether a better signal was left out.
 - **What "had an exact identifier" does and does not show.** The code had a match that needs no Meko. It
   is not proof that recall added nothing: in 7 of the 30 a recalled memory had been verified by then as
   well, in 5 of them a pattern. It is not proof either that the identifier caused the catch.
@@ -180,6 +189,8 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
 - This split was counted after the results were known, by a rule that was
   [committed before the count](protocol-changes/2026-12-22-t3-report-evidence-split.md); only the row
   for the recalled pattern and the number of events on which only C asked its agents were added after it.
+  What the searches had to choose from was counted later, by
+  [a rule of its own](protocol-changes/2026-12-22-t3-report-memory-searches.md), also committed first.
 
 ## Secondary tests H2-H6
 
@@ -424,6 +435,10 @@ The protocol asks for these too, and the evaluator's report does not have them:
   the detector does with this memory design, not that live Meko retrieves the same memories. A
   **live replication of arm C on Meko, on worlds 3-5, is planned for January 2027**; it is
   descriptive and has not run yet.
+- **No test of ranking.** No world held more than three confirmed patterns, and the search asks for
+  three, so it never had to rank them. The results do not show how well Meko, or FakeMeko, finds the right
+  pattern in a large library. For shared signals the search did choose, but nothing here measures how well
+  ([counts](#what-memory-evidence-the-catches-had-description-no-test)).
 - **Synthetic worlds.** One generator (world-v1.1), one fictional bank of 150 customers per world,
   30 days, three attack waves. The effect size is the one observed in these worlds.
 - **Wave 3 weakness.** C caught 2/100 wave-3 campaigns against A's 10/100; memory of confirmed
