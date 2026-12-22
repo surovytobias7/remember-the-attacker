@@ -23,8 +23,11 @@ from tests.test_ui_guide import EVALUATOR_ONLY, FORBIDDEN
 from tests.test_ui_whatif import _app
 
 SEEDS = (105, 100)
-# The project's own names, which a stranger cannot know.
-INTERNAL = re.compile(r"\barms?\b|\bshapes?\b|showcase|\bcase-\d|\bpattern-\d|\bev-\d|\bW[123]-\d", re.I)
+# The project's own names, which a stranger cannot know. The reason alone names the pattern, once and beside
+# the confirmation it came from, because the other tabs and the documents call the same attack by it.
+INTERNAL = re.compile(
+    r"\barms?\b|\bshapes?\b|showcase|\bcase-\d|(?<!kept it as )\bpattern-\d|\bev-\d|\bW[123]-\d", re.I
+)
 
 
 @pytest.fixture(scope="module")
@@ -55,8 +58,8 @@ def _told(demo: D.Demo, campaign_id: str) -> tuple[str, str, str]:
             "Never flagged",
             "Blocked 13 min before the cash-out",
             "11 days earlier an analyst had confirmed an attack that went through the same steps "
-            "(confirmed-2), and memory kept it. At step 5 of 6 the score is 76 with memory and 64 without; a "
-            "hold or block needs 72.",
+            "(confirmed-2), and memory kept it as pattern-2. At step 5 of 6 the score is 76 with memory and "
+            "64 without; a hold or block needs 72.",
         ),
         (
             100,
@@ -64,8 +67,8 @@ def _told(demo: D.Demo, campaign_id: str) -> tuple[str, str, str]:
             "Blocked only at the cash-out",
             "Blocked 59 min before the cash-out",
             "11 days earlier an analyst had confirmed an attack that used the same device (confirmed-1), and "
-            "memory kept it. At step 3 of 8 the score is 76 with memory and 46 without; a hold or block "
-            "needs 72.",
+            "memory kept it as pattern-1. At step 3 of 8 the score is 76 with memory and 46 without; a hold "
+            "or block needs 72.",
         ),
         (
             105,
@@ -136,13 +139,16 @@ def test_the_chart_comes_before_every_control_and_fold(
     at = _app(runs, monkeypatch, seed)
     saved = _kinds(at.tabs[0])
     chart = saved.index("plotly_chart")
-    assert "Blocked" in "".join(m.value for m in at.tabs[0].markdown[:3])
+    results = [m.value for m in at.tabs[0].markdown[:2]]
+    assert "Blocked" in results[1]
+    assert all("evaluator's view" in r for r in results)  # marked where it stands, not only under the chart
     for kind in ("selectbox", "button", "metric", "expander", "subheader", "table", "select_slider"):
         assert chart < saved.index(kind), kind
     assert not any(e.proto.expanded for e in at.tabs[0].expander[:2])  # why this case, and the introduction
     # Without a confirmation the same things stand in the same places down to the picker.
     at.button(key="confirmations-withhold").click().run()
     assert not at.exception, [e.value for e in at.exception]
+    assert all("evaluator's view" in m.value for m in at.tabs[0].markdown[:2])
     whatif = _kinds(at.tabs[0])
     assert whatif[: whatif.index("selectbox")] == saved[: saved.index("selectbox")]
 

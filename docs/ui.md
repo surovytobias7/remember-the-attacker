@@ -96,7 +96,9 @@ withheld every decision and trace line before that confirmation is the saved one
 What-if replays stay in the app's memory: they are never written to disk and never replace the saved
 replays, which stay the default. Wave 3 stays held out.
 
-While a confirmation is withheld, a yellow line under the title says what is missing, the three figures
+While a confirmation is withheld, a yellow line under the title takes the place of the line that says what
+the page is: it says what is missing and repeats that this is no result, a synthetic world, FakeMeko and
+no wave 3. The three figures
 compare with all confirmations instead of with memory off, and the first tab shows before and after: the
 attack that was selected, in the chart and step by step, every wave-2 campaign with why its catch is lost or stays (another pattern, an
 exact identifier of another confirmed attack, a shared signal, or the channels alone), any wave-1
@@ -121,7 +123,8 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    - **The result**, one line for each run: how long before the harm it held or blocked the attack, that
      it did so only at or after the harm, or that it never flagged it. Under it, one sentence says what
      memory on had (a confirmed attack with the same steps or the same identifier, a signal from another
-     customer's case, or nothing that mattered) and compares the two scores at memory on's first flag (or
+     customer's case, or nothing that mattered), names a confirmed attack both as the analyst's
+     confirmation and as memory's pattern (confirmed-2 and pattern-2), and compares the two scores at memory on's first flag (or
      their peaks, when memory on never flags it).
    - **The timeline** of the attack's events with each run's score (line) and action (marker shape:
      ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the step-up level, the harm (marked as the
@@ -299,8 +302,8 @@ What the arms saw and did comes from the events, the analyst feed, `decisions.js
 `trace.jsonl` and the run statistics in `summary.json`. What really happened (which events form
 a campaign, playbooks, crews, victims, outcomes, a case's verdict) comes from the labels and
 `campaigns.json`, which the protocol keeps with the evaluator; the UI reads them after the run
-and marks every such element as the evaluator's view: the attack's result and its timeline (the caption
-under the chart covers both), the harm marker on it, the picker under it, the figures, the story's
+and marks every such element as the evaluator's view: the attack's result (marked beside each run's name), its timeline (the caption
+under the chart), the harm marker on it, the picker under it, the figures, the story's
 caption, the "Harm (evaluator)" column, the outcomes and the comparison, the queue's verdict toggle and the expanders.
 
 ## Wave 3 is held out

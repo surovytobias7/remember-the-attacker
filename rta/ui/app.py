@@ -56,6 +56,8 @@ CSS = """
 .rta-step-title {font-weight: 650; font-size: 1.02rem; margin-bottom: 0.25rem;}
 /* One attack's result on each side, the largest words after the title. */
 .rta-verdict {font-weight: 650; font-size: 1.45rem; line-height: 1.3; margin: 0.15rem 0 0.3rem;}
+/* Beside each result: whose view it is, in sight even where the caption under the chart is not. */
+.rta-mark {color: #666666; font-size: 0.82rem; margin-left: 0.5rem;}
 /* A figure's label wraps instead of being cut off on a narrow screen. */
 [data-testid="stMetricLabel"] p {white-space: normal; overflow: visible;}
 .rta-chip {display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8rem;
@@ -324,7 +326,7 @@ def header(demo: D.Demo, wi: W.WhatIf | None = None) -> None:
     if wi is None:
         st.caption(G.status_line(demo))
         return
-    text, button = st.columns([5, 1], vertical_alignment="center")
+    text, button = st.columns([6, 1], vertical_alignment="center")
     text.warning(W.banner(wi), icon="🧪")
     button.button("Put it back", key="confirmations-back", on_click=confirm, args=(demo.seed, wi.feed_ids))
 
@@ -399,7 +401,8 @@ def attack_chart(sides: Sequence[tuple[str, str, str]], why: str, figure: go.Fig
     changes the picture in place."""
     for col, (name, color, result) in zip(st.columns(2), sides, strict=True):
         col.markdown(
-            f'<div>{pill(name, color)}<div class="rta-verdict">{result}</div></div>',
+            f'<div>{pill(name, color)}<span class="rta-mark">evaluator\'s view</span>'
+            f'<div class="rta-verdict">{result}</div></div>',
             unsafe_allow_html=True,
         )
     st.markdown(why)
@@ -414,7 +417,9 @@ def attack_chart(sides: Sequence[tuple[str, str, str]], why: str, figure: go.Fig
 
 def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
     if show is None:
-        st.warning("On this world memory flagged no wave-2 campaign earlier; pick a campaign below.")
+        st.warning(
+            "On this world memory flagged no later attack (wave 2) earlier; pick any attack under the chart."
+        )
     top = st.container()
     picker, button = st.columns([3, 2], vertical_alignment="bottom")
     with picker:

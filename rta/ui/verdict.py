@@ -67,7 +67,10 @@ def _memory(demo: D.Demo, campaign: D.Campaign, flag: D.Step) -> str:
             D.ENTITY_NAMES[k] for k, _ in D.matched_identifiers(demo, feed_id, tuple(match["evidence_ids"]))
         )
         what = f"that used the same {' and '.join(kinds) or 'identifier'}"
-    return f"{earlier} earlier an analyst had confirmed an attack {what} ({feed_id}), and memory kept it."
+    return (
+        f"{earlier} earlier an analyst had confirmed an attack {what} ({feed_id}), and memory kept it as "
+        f"{match['pattern_id']}."
+    )
 
 
 def ago(earlier: datetime, later: datetime) -> str:

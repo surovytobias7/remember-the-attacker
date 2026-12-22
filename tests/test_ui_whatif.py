@@ -226,8 +226,8 @@ def test_the_showcase_block_disappears_with_its_confirmation(one: dict[tuple[int
         "Every score is the one memory off gives."
     )
     assert W.banner(wi) == (
-        "**What-if on development world 105, not a result:** memory on was replayed without confirmed-2, as "
-        "if the analyst had never confirmed that attack (rules agents on FakeMeko)."
+        "**What-if, not a result** (synthetic world 105): memory on was replayed without confirmed-2, as if "
+        "the analyst had never confirmed it. Rules agents on FakeMeko; wave 3 not shown."
     )
     assert W.reason(wi, change.campaign) == (
         "At step 5 of 6 the score is 64 without confirmed-2 and 76 with all confirmations; a hold or block "
@@ -356,7 +356,7 @@ def test_every_set_of_confirmations_can_be_withheld(seed: int, demos: dict[int, 
                 assert not any(t["guard"]["pattern_matches"] for t in run.traces)
                 assert (
                     "without confirmed-1, confirmed-2 and confirmed-3, as if the analyst had never "
-                    "confirmed those attacks (rules agents on FakeMeko)."
+                    "confirmed them. Rules agents on FakeMeko; wave 3 not shown."
                 ) in texts[0]
 
 

@@ -322,11 +322,12 @@ def genuine_text(wi: WhatIf) -> str:
 
 
 def banner(wi: WhatIf) -> str:
-    """The one sentence above the figures: that this is a what-if and no result, and what was withheld."""
-    attacks = "that attack" if len(wi.feed_ids) == 1 else "those attacks"
+    """What stands under the title in place of the status line: a what-if and no result, what was withheld,
+    and the same caveats."""
+    it = "it" if len(wi.feed_ids) == 1 else "them"
     return (
-        f"**What-if on development world {wi.demo.seed}, not a result:** memory on was replayed "
-        f"{without(wi)}, as if the analyst had never confirmed {attacks} (rules agents on FakeMeko)."
+        f"**What-if, not a result** (synthetic world {wi.demo.seed}): memory on was replayed {without(wi)}, "
+        f"as if the analyst had never confirmed {it}. Rules agents on FakeMeko; wave 3 not shown."
     )
 
 
