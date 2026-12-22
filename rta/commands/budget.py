@@ -16,10 +16,11 @@ from pathlib import Path
 from typing import Any
 
 from rta.detect.live import BUCKET_TOOLS
+from rta.detect.replication import opens
 from rta.eval.budget import RUN_BUCKETS, BudgetRefused, parse_readings, plan, reconcile
-from rta.freeze import BUCKETS, REPEAT_ALLOCATIONS
+from rta.freeze import BUCKETS, NAMED_MONTH, REPEAT_ALLOCATIONS, FreezeRecordError, load_record
 from rta.memory.errors import BudgetExceeded, LedgerCorrupt
-from rta.memory.ledger import QuotaLedger
+from rta.memory.ledger import MONTH_END_MARGIN, QuotaLedger
 from rta.seeds import REPORTED_RANGE, REPORTED_SEEDS
 
 
@@ -37,7 +38,9 @@ def register(commands: argparse._SubParsersAction) -> None:
     p.set_defaults(handler=_plan)
 
     r = steps.add_parser("reconcile", help="before a live world: compare the ledger with the portal (B11)")
-    r.add_argument("--budget", type=Path, required=True, help="the result of `rta budget plan`")
+    r.add_argument(
+        "--budget", type=Path, help="the result of `rta budget plan` (default: the tuning freeze record)"
+    )
     r.add_argument("--portal", action="append", default=[], metavar="BUCKET=N", help="the portal's count")
     source = r.add_mutually_exclusive_group(required=True)
     source.add_argument(
@@ -153,10 +156,20 @@ def _meko_exhausted(ledger: QuotaLedger, bucket: str) -> bool:
     return False
 
 
+def _frozen_plan() -> dict[str, Any]:
+    """The plan's fields as the tuning freeze record holds them (checked by ``rta.freeze``)."""
+    try:
+        record = load_record()
+    except FreezeRecordError as exc:
+        raise BudgetRefused(str(exc)) from None
+    if record is None:
+        raise BudgetRefused("there is no tuning freeze record: give the plan with --budget")
+    return record.model_dump(mode="json")
+
+
 def _reconcile(args: argparse.Namespace) -> int:
     try:
-        saved = _load(args.budget)
-        record = saved["freeze_record"]
+        record = _frozen_plan() if args.budget is None else _load(args.budget)["freeze_record"]
         alloc = {b: record["allocation"][b] for b in RUN_BUCKETS}
         caps = {b: record["budget"][b]["cap"] for b in RUN_BUCKETS}
         end_date = datetime.fromisoformat(record["end_date"])
@@ -198,6 +211,10 @@ def _reconcile(args: argparse.Namespace) -> int:
             still_needed=needed,
             exhausted=exhausted,
         )
+        first = opens(NAMED_MONTH)
+        if first - MONTH_END_MARGIN <= at < first:  # as rta run refuses it (rta.detect.replication)
+            result["refusals"].append(f"a live world of the study starts from {first:%Y-%m-%dT%H:%M:%SZ} on")
+            result["start"] = False
     except LedgerCorrupt:
         print("rta budget: the ledger cannot be read; repair it before any live world", file=sys.stderr)
         return 2
