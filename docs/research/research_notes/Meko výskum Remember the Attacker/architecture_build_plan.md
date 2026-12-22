@@ -67,8 +67,8 @@ Use the **plain Anthropic Python SDK + the official Python `mcp` client, wrapped
   2. The gateway exposes typed methods: `write_signal()`, `recall_entity()`, `recall_patterns()`, `promote()`, `log_turn()`, `track_tokens()`. (**Superseded by phase 2:** `recall_entity()` becomes a SQL lookup outside the gateway; see the report's sub-problem 1.)
   3. The gateway adds rate limiting, an on-disk cache, and record/replay modes.
   4. Agents are plain functions: build prompt → call `client.messages.create(model="claude-haiku-5-5", output_config={"format": …})` → return a Pydantic model.
-- The "multi-agent" story comes from separate role prompts, separate Meko `agent_id`s (for trace attribution), and a shared datapack. It does not need a heavy framework. Judges score "use of Meko" (30%) on what Meko does, not on which agent framework is used.
-- Demo flourish (optional): an "Ask the investigator" box in the UI uses the MCP connector with an allowlist of `context_search`, `memory_search` and `memory_get_all` only (`default_config: {"enabled": false}` plus `configs`). An analyst can ask "Have we seen this device before?" and Claude queries Meko live. This shows MCP-native use without affecting the evaluation. Never let the connector call `memory_delete_*`, `datapack_delete` or `memory_promote`.
+- The multi-agent setup comes from separate role prompts, separate Meko `agent_id`s (for trace attribution), and a shared datapack. It does not need a heavy framework.
+- Optional: an "Ask the investigator" box in the UI uses the MCP connector with an allowlist of `context_search`, `memory_search` and `memory_get_all` only (`default_config: {"enabled": false}` plus `configs`). An analyst can ask "Have we seen this device before?" and Claude queries Meko live. This shows MCP-native use without affecting the evaluation. Never let the connector call `memory_delete_*`, `datapack_delete` or `memory_promote`.
 - Haiku 5.5 settings: for per-event classification, use effort `low` (or disable thinking at ≤`high` effort) and keep outputs short. This keeps cost predictable.
 
 ### Gaps
@@ -126,7 +126,7 @@ Use a **deterministic pipeline**: replay → SQL/Python feature extraction and r
   - Put `run_id` and `seed` in every write so a run's memories can be wiped with `memory_delete_all(run_id=…)`.
   - Use a fresh datapack per experiment arm only sparingly: there are 10 datapacks max, and slots are not restored on delete.
 - Asynchronous fact extraction from `conversation_add_message` means do not rely on extracted facts being searchable immediately. Write explicit `memory_add` facts for anything the next case must recall.
-- Event bus: an `asyncio.Queue` is enough for one process and about 2,000 events. Redis adds a container for no judging benefit. Postgres LISTEN/NOTIFY is a nice "Postgres in the loop" touch only if the DB supports it (see Gaps).
+- Event bus: an `asyncio.Queue` is enough for one process and about 2,000 events. Redis would only add a container. Postgres LISTEN/NOTIFY is an option only if the DB supports it (see Gaps).
 - LLM budget estimate (Haiku 5.5):
   - About 150 cases × 5 LLM calls ≈ 750 calls per run.
   - About 2.5K input tokens each ≈ 1.9M input tokens ≈ $0.19. About 400 output tokens each ≈ 0.3M ≈ $0.15. **Roughly $0.35–$0.60 per full run.**
@@ -145,7 +145,7 @@ Use a **deterministic pipeline**: replay → SQL/Python feature extraction and r
 > **Historical recommendation, superseded:** the AMP spike (2026-12-09) passed, so the event store is **AMP**, with the same vanilla SQL runnable on local Postgres as the fallback (report, decision 2). The text below is the phase 1 reasoning.
 
 ### Takeaway
-Store raw events and features in **YugabyteDB via `yugabyted` in Docker** (the sponsor's database, Postgres wire protocol on port 5433). Keep all SQL vanilla Postgres-compatible so `DATABASE_URL` can point to plain Postgres or SQLite-free local Postgres as a fallback. Treat Meko **AMP** (a Postgres database inside a datapack) as a stretch goal. The brief's `datapack_ysql_connection_string` is documented as **empty**.
+Store raw events and features in **YugabyteDB via `yugabyted` in Docker** (Postgres wire protocol on port 5433). Keep all SQL vanilla Postgres-compatible so `DATABASE_URL` can point to plain Postgres or SQLite-free local Postgres as a fallback. Treat Meko **AMP** (a Postgres database inside a datapack) as a stretch goal. The brief's `datapack_ysql_connection_string` is documented as **empty**.
 
 ### Cited Findings
 **YugabyteDB in Docker on Windows**
@@ -168,9 +168,9 @@ Store raw events and features in **YugabyteDB via `yugabyted` in Docker** (the s
 - **Recommended**: `docker compose up` with a single-node `yugabyted` service, plus the Python app reading/writing via `psycopg` (v3) to `postgresql://yugabyte@127.0.0.1:5433/yugabyte`.
   - Use `127.0.0.1`, not `localhost`, to avoid the IPv6 issue.
   - The load is about 2,000 events, far below the "heavy writes" problem reported.
-  - Fallback: `postgres:16` on 5432 with the same schema. Ship both in `docker-compose.yml` profiles (`--profile yb` default, `--profile pg` fallback), so judges without a working Yugabyte container can still run it.
+  - Fallback: `postgres:16` on 5432 with the same schema. Ship both in `docker-compose.yml` profiles (`--profile yb` default, `--profile pg` fallback), so anyone without a working Yugabyte container can still run it.
 - Docker Desktop on Windows 11 needs WSL2. Allocate ≥4 GB RAM in WSL settings. Yugabyte is heavier than Postgres. (General Docker knowledge, not re-verified this session.)
-- **"Blend Postgres into context"** pattern judges will recognize (a sponsor theme), in four steps:
+- **"Blend Postgres into context"** pattern, in four steps:
   1. Raw facts live in SQL: `events`, `accounts`, `devices`, and `cases`, `decisions`, `feedback`.
   2. Per case, a SQL query builds a compact "account dossier" (last 24h logins, devices, payees, support contacts) that goes into the agent prompt.
   3. The distilled cross-channel *learning* is written to Meko memory with SQL row ids in `metadata`, so every Meko memory links back to the exact rows.
@@ -250,7 +250,7 @@ Report detection *before completion*, false-positive rate, time-to-detect and co
   - `rta eval --arms A,B,C --seeds 0-4 --meko fake|live` writes `runs/<arm>/<seed>/decisions.jsonl` plus `metrics.json`.
   - `rta report` produces matplotlib PNGs and a Markdown table injected into the README between `<!-- results:start -->` markers.
   - Keep cost accounting in a single `usage.jsonl` (one row per LLM call: model, tokens in/out/cache, $) and also push it to Meko via `track_token_usage` for live runs.
-- Honesty matters for "Impact" and "Technical execution". Report variance, and show at least one failure case where memory caused a false positive (e.g. shared device in a family). Then show how confirmed-pattern gating (arm C vs B) fixes it.
+- Report variance, and show at least one failure case where memory caused a false positive (e.g. shared device in a family). Then show how confirmed-pattern gating (arm C vs B) fixes it.
 
 ### Gaps
 - No public benchmark for synthetic ATO detection was consulted. The metrics are a proposed design, not an industry standard pulled from a source.
@@ -276,7 +276,7 @@ Most code (generator, features, rules, guardrails, metrics) is deterministic and
      - Prefer recording at **your interface** (tool name + args → JSON result) rather than HTTP-level VCR. Streamable-HTTP/SSE and session IDs make HTTP cassettes brittle.
      - For the Anthropic SDK, HTTP-level recording (e.g. vcrpy/respx on httpx) is possible but the interface-level cache is simpler.
   4. **Small eval set** (`tests/eval/`): about 12 hand-crafted cases (5 ATO, 5 hard negatives, 2 repeat-attacker), each with an expected action and replayed LLM outputs. Plus a nightly/manual `make eval-live` that spends real quota.
-- **GitHub Actions**: `ubuntu-latest`, Python 3.11, `uv sync`, `ruff`, `pytest -m "not live"`, no secrets needed. Optionally add a job that builds the Docker compose (Postgres profile) and runs a 200-event smoke replay with fakes. A green CI badge in the README helps the "code quality" impression.
+- **GitHub Actions**: `ubuntu-latest`, Python 3.11, `uv sync`, `ruff`, `pytest -m "not live"`, no secrets needed. Optionally add a job that builds the Docker compose (Postgres profile) and runs a 200-event smoke replay with fakes.
 - Windows dev loop: use `uv` for environments and add a `Makefile` equivalent as `tasks.py`/`justfile` or plain `python -m rta …` commands, because `make` is not native on Windows.
 
 ### Gaps
@@ -284,29 +284,22 @@ Most code (generator, features, rules, guardrails, metrics) is deterministic and
 
 ---
 
-## 7. Repo & presentation practices that win hackathons
+## 7. README outline and reproducibility
 
 ### Takeaway
-Judges reward real-world impact, careful architecture with guardrails, and deep use of the sponsor technology "in ways that would require multiple [systems] otherwise". Make the README a judge's scoring sheet: problem → demo GIF → architecture → **Meko feature-by-feature table** → results → 5-minute quickstart → limitations.
+README order: problem → demo GIF → architecture → **Meko feature-by-feature table** → results → 5-minute quickstart → limitations.
 
 ### Cited Findings
-- TiDB AgentX Hackathon 2025 had 219 submissions and about 2,100 participants. Winners:
-  - 1st PetFit AI: multi-agent pet health with Kafka ingestion + TiDB TTL
-  - 3rd AutoIR: noisy AWS logs → explainable incident reports, with guardrails
-  - 4th Heydesk: a solo developer
-  - Source: [TiDB AgentX 2025 recap](https://www.pingcap.com/blog/tidb-agentx-hackathon-2025-recap/)
-- Judges' signals in that recap: top picks "didn't just build something cool, they actually solved real problems"; "Projects didn't just call an LLM, they coordinated specialized agents, implemented safety guardrails"; "Winning teams thought about operational concerns from day one"; "Winners leveraged TiDB in ways that would require multiple databases otherwise." — [TiDB AgentX 2025 recap](https://www.pingcap.com/blog/tidb-agentx-hackathon-2025-recap/)
-- Winners "combined vector search with full-text search rather than relying on semantic matching alone." — [TiDB AgentX 2025 recap](https://www.pingcap.com/blog/tidb-agentx-hackathon-2025-recap/)
-- Meko's `knowledgebase_search` is hybrid (semantic + keyword), and `context_search` merges memory, knowledge base and conversations in one call. — [Meko MCP server reference](https://docs.mekodata.ai/reference/mcp-server/)
+- For the Meko feature table: Meko's `knowledgebase_search` is hybrid (semantic + keyword), and `context_search` merges memory, knowledge base and conversations in one call. — [Meko MCP server reference](https://docs.mekodata.ai/reference/mcp-server/)
 
 ### Inferences
 - **README structure**:
-  1. One-line pitch plus a badge row (CI, license, Python version).
+  1. One-line summary plus a badge row (CI, license, Python version).
   2. **The problem** in three sentences, with a stat on ATO losses. A source is needed from another researcher.
   3. **Demo GIF** (≤15 s: attack timeline → block → "why") plus a link to the video.
   4. **Results table** (memory OFF vs ON vs ON+patterns) plus one chart.
   5. **Architecture diagram** (Mermaid in README, renders on GitHub): event store (AMP Postgres; decision 2 in the report) → features/rules → channel agents → Meko (raw-signals datapack, confirmed-patterns datapack, conversations/traces) → decision → UI. Mark the HITL promotion arrow.
-  6. **"How we use Meko" table**, one row per tool group: `memory_add`/`memory_search` (shared raw signals), `context_search` (patterns + KB; its conversation bucket, meant for past cases, came back empty and "restricted" in every test, so past cases come from the case store instead), `memory_promote` (HITL-confirmed patterns), `conversation_*` + `track_token_usage` (traces and cost), `knowledgebase_*` (fraud playbook), `artifact_put` (case reports), datapacks (raw vs confirmed separation), AMP Postgres as the event store (decision 2; earlier drafts called it optional). Each row says *why* and links to a code line. This directly targets the 30% "Use of Meko" criterion.
+  6. **"How we use Meko" table**, one row per tool group: `memory_add`/`memory_search` (shared raw signals), `context_search` (patterns + KB; its conversation bucket, meant for past cases, came back empty and "restricted" in every test, so past cases come from the case store instead), `memory_promote` (HITL-confirmed patterns), `conversation_*` + `track_token_usage` (traces and cost), `knowledgebase_*` (fraud playbook), `artifact_put` (case reports), datapacks (raw vs confirmed separation), AMP Postgres as the event store (decision 2; earlier drafts called it optional). Each row says *why* and links to a code line.
   7. **Quickstart in under 5 minutes**:
      ```
      git clone
@@ -319,19 +312,10 @@ Judges reward real-world impact, careful architecture with guardrails, and deep 
   8. **Reproducing results** (`rta eval …`) and cost.
   9. **Limitations and ethics**: synthetic data, FakeMeko for sweeps, false-positive handling, privacy.
   10. Roadmap and license.
-- **Video (<5 min)**:
-  - 0:00–0:30, the problem and the attacker hook ("the same attacker hit 4 customers through 4 different channels; siloed agents missed it").
-  - 0:30–1:00, architecture in one diagram.
-  - 1:00–3:00, live replay: campaign 1 is caught late, an analyst confirms the pattern and promotes it, campaign 2 is put on a temporary hold at the login/device stage before the transfer, and the analyst approves the recommended block (the phase 2 approval policy); open the "Why?" panel and the Meko portal trace.
-  - 3:00–3:45, results chart, memory OFF vs ON.
-  - 3:45–4:30, how Meko is used (the feature table) and cost ($ per 1k events).
-  - 4:30–4:50, limitations and next steps.
-  - Record at 1080p from pre-computed runs, script every line, and keep a backup of every clip.
-- Reproducibility: seeded data generator, pinned dependencies (`uv.lock`), `.env.example`, `docker-compose.yml`, recorded runs committed under `demo_runs/` so judges can see everything without any API key.
+- Reproducibility: seeded data generator, pinned dependencies (`uv.lock`), `.env.example`, `docker-compose.yml`, recorded runs committed under `demo_runs/` so anyone can see everything without any API key.
 
 ### Gaps
-- No Elastic Agent Builder or Devpost winner write-ups were fetched (tool budget). Demo-video and repo tips above are practitioner judgment, not sourced.
-- No ContextCon-specific judging rubric text was fetched here; the weights are taken from the task brief.
+- The README outline above is practitioner judgment, not sourced.
 
 ---
 
@@ -393,4 +377,4 @@ Total ≈ 25 dev-days; trim #8 KB upload, AMP and the investigator chat if behin
 ### Gaps
 - Effort estimates are judgment-based, for a solo developer using Claude/ChatGPT coding assistants. No source.
 - Whether HackerEarth/Yugabyte offer raised Meko quotas for participants was not researched; ask in the hackathon Discord ([Meko Discord linked from docs](https://docs.mekodata.ai/)).
-- Meko "Learnings", "Self-learning" and "Trace and resume" pages exist in the docs navigation but were not fetched. They may offer extra Meko-feature hooks (e.g. a self-learning shortfalls report as a "memory quality" slide). — [Meko docs navigation](https://docs.mekodata.ai/)
+- Meko "Learnings", "Self-learning" and "Trace and resume" pages exist in the docs navigation but were not fetched. They may offer extra Meko-feature hooks (e.g. a self-learning shortfalls report as a "memory quality" measure). — [Meko docs navigation](https://docs.mekodata.ai/)

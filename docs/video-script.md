@@ -1,16 +1,16 @@
-# Video script (about 3 minutes)
+# Video script (about 3 and a half minutes)
 
 A shot-by-shot script for the submission video. It uses only offline material: the demo
 (`rta demo`) on **development world 105**, the published [results](results.md) of the frozen v1 study
 and the [results of the tuning runs](tuning-results.md), which include the runs on live Meko. The demo
 runs rules agents on FakeMeko, so recording needs no API key and spends no Meko quota.
 
-- **Shots 1, 8 and 10** show study results, read off [`docs/results.md`](results.md): all 120 reported
+- **Shots 1, 9 and 11** show study results, read off [`docs/results.md`](results.md): all 120 reported
   runs, on FakeMeko, not on live Meko.
-- **Shots 2 to 7** show one development world. It is an example, not a result. World 105 and its case
+- **Shots 2 to 8** show one development world. It is an example, not a result. World 105 and its case
   W2-05 were chosen because a recalled pattern carried the catch. That is the rarer kind of catch, and
-  shots 6 and 8 say so.
-- **Shot 9** shows what ran on live Meko before the study. It is a check of the stand-in, not a
+  shots 7 and 9 say so. Shot 6 is a what-if on the same world: a replay without one confirmation.
+- **Shot 10** shows what ran on live Meko before the study. It is a check of the stand-in, not a
   result.
 
 ## The recorder
@@ -53,17 +53,19 @@ uv run --extra ui rta demo --seed 105        # opens http://127.0.0.1:8501 (loca
 - Use a browser window of about 1600 × 900, zoom 100%, light theme.
 - The figures below are what world 105 showed when they were last checked, on 22 Dec 2026: W2-02
   blocked at step 2, 34 minutes before memory off; W2-05 blocked at step 5, 13 minutes before the harm,
-  never flagged with memory off, whose score peaks at 71; genuine customers flagged: four with memory
-  on, three with memory off. If the demo shows other figures, read them off the screen instead; do not
-  edit the narration to sound stronger.
+  never flagged with memory off, whose score peaks at 71; W2-05 without the analyst's confirmation
+  "confirmed-2": a step-up at 64 instead of a block at 76 at step 5, never flagged; genuine customers
+  flagged: four with memory on, three with memory off. If the demo shows other figures, read them off the
+  screen instead; do not edit the narration to sound stronger.
 - Every shot has a lower-third caption that stays on the screen from its first to its last picture:
-  - shots 2-7: **"Development world 105 · FakeMeko · not a result"**
-  - shots 1, 8 and 10: **"Frozen v1 study · worlds 3-22 · FakeMeko, not live Meko"**
-  - shot 9: **"Tuning worlds 0-1 · live Meko · a check, not a result"**
+  - shots 2-5, 7 and 8: **"Development world 105 · FakeMeko · not a result"**
+  - shot 6: **"What-if on development world 105 · FakeMeko · not a result"**
+  - shots 1, 9 and 11: **"Frozen v1 study · worlds 3-22 · FakeMeko, not live Meko"**
+  - shot 10: **"Tuning worlds 0-1 · live Meko · a check, not a result"**
 
 ## Shots
 
-Times are cumulative. The narration is about 380 words, and more when the numbers are spoken: "108 of
+Times are cumulative. The narration is about 400 words, and more when the numbers are spoken: "108 of
 120" is nine words. With the numbers counted that way, no shot is faster than 125 words a minute,
 which leaves time to breathe between the sentences.
 
@@ -74,10 +76,10 @@ result card's bars under its sentence:
 - **Result card** (0:03-0:17, inside shot 1): "Returning attack campaigns caught before the harm: 108 of
   120 with shared memory, 75 of 120 without shared memory. On 20 synthetic worlds, with FakeMeko, a
   stand-in for Meko."
-- **New-attacks card** (inside shot 8, with the words "Against new attacks"): "New attack campaigns caught
+- **New-attacks card** (inside shot 9, with the words "Against new attacks"): "New attack campaigns caught
   before the harm: 2 of 100 with shared memory, 10 of 100 without shared memory. The same 20 synthetic
   worlds, with FakeMeko."
-- **End card** (3:05-3:11, all of shot 10): "Attackers come back. Now the detector remembers them.
+- **End card** (3:18-3:24, all of shot 11): "Attackers come back. Now the detector remembers them.
   github.com/surovytobias7/remember-the-attacker"
 
 ### 1. The result (0:00-0:17)
@@ -137,7 +139,18 @@ on "the search score plays no part".
 checked each one against the steps of this case. It accepted one and rejected two. The search score
 plays no part. Every decision keeps such a trace." (41 words)
 
-### 6. The honest note (1:44-1:59)
+### 6. What if the analyst had not confirmed it? (1:44-1:56)
+
+**Screen:** the first tab with the switch **confirmed-2** off (sidebar, "Analyst confirmations"; see
+[`docs/ui.md`](ui.md#what-you-can-try-in-one-minute)): its heading with the evaluator's-view line, the
+summary, and the two boxes side by side at step 5: 76 and a block with all confirmations, 64 and a
+step-up without confirmed-2. The demo replays the world with the shorter analyst feed; it does not
+filter the results.
+
+**Narration:** "What if the analyst never confirmed the earlier attack? In that replay, the block is gone: the
+score is 64, not 76." (22 words)
+
+### 7. The honest note (1:56-2:11)
 
 **Screen:** the box "Why this case?" as large as the picture allows: why the case was chosen, the
 split of the pilot's 30 extra catches (22 exact identifiers, 7 recalled patterns, 1 shared signal)
@@ -146,7 +159,7 @@ and what memory cost here, one more genuine customer flagged.
 **Narration:** "We chose this case to show recall. It is the rarer kind: most extra catches have an
 exact identifier. And memory has a price: here, one more genuine customer flagged." (30 words)
 
-### 7. How the demo uses Meko (1:59-2:21)
+### 8. How the demo uses Meko (2:11-2:33)
 
 **Screen:** tab "Meko context". Start on "What the system learned, and who confirmed it": its four
 boxes (the analyst's confirmation, the pattern card that code wrote to the knowledge base, the later
@@ -160,7 +173,7 @@ attack: the arm cannot know that).
 and a card that explains it. A later case that matches names the card. The card changes no score. Meko
 also keeps signals, playbooks, conversation turns and case files." (45 words)
 
-### 8. What the study found (2:21-2:53)
+### 9. What the study found (2:33-3:05)
 
 **Screen:** [`docs/results.md`](results.md): the table "What memory evidence the catches had" and the
 point "What this means for the use of Meko" under it: a list kept next to the detector gives an exact
@@ -174,17 +187,17 @@ identifier, 3 a recalled pattern instead, 2 neither. For a bank: a plain list of
 most of them. In a few, only recall found something. False alarms stayed about the same. Against new
 attacks, memory did not help: 2 of 100 caught, against 10 without it." (64 words)
 
-### 9. What ran on live Meko (2:53-3:05)
+### 10. What ran on live Meko (3:05-3:18)
 
 **Screen:** [`docs/tuning-results.md`](tuning-results.md) from its title to the table of the cutoffs, in
 a narrow column so that the table is large. Point at arm C's row on live Meko, then at the two tuning
 worlds, then at the counts of arm C on FakeMeko and on live Meko, which are equal. End on "not a result
 of the study".
 
-**Narration:** "The memory arm also ran on live Meko, on two tuning worlds, with the same counts. That
-is a check, not a result." (23 words)
+**Narration:** "The memory arm also ran on live Meko, on two tuning worlds, with the same counts as on
+FakeMeko. That is a check, not a result." (26 words)
 
-### 10. What to remember (3:05-3:11)
+### 11. What to remember (3:18-3:24)
 
 **Screen:** the end card: the sentence, the result card's two bars with their note about the synthetic
 worlds and FakeMeko, and the address of the repository.
@@ -195,30 +208,34 @@ worlds and FakeMeko, and the address of the repository.
 
 A replication on live Meko, study worlds 3-5, is planned for January 2027 ([runbook](live-january.md)).
 The video does not mention it, because that sentence would be out of date when the video is watched. When
-[`docs/results.md`](results.md) has the outcome, one sentence can follow at the very end of shot 9, after
+[`docs/results.md`](results.md) has the outcome, one sentence can follow at the very end of shot 10, after
 "That is a check, not a result.":
 
-- **At most 10 words**, counted as they are spoken, which take 4 more seconds. Shot 9 then runs 2:53-3:09
-  and the end card 3:09-3:14, so the video stays under 3:15.
+- **At most 10 words**, counted as they are spoken, which take 5 more seconds. Shot 10 then runs
+  3:05-3:23 and the end card 3:23-3:28, so the video stays under 3:30.
 - For example: "In January, three study worlds also ran on live Meko." Say only what the page says, name
   only the worlds that finished, and say so when the live counts were worse.
-- Change in this page the narration, the times of shots 9 and 10 and of the end card, and shot 9's
-  caption, which names only the tuning worlds (the rules below and `tests/test_video_script.py` repeat
-  it). In the recorder, `FIGURES` needs a row that ties the sentence to its page, and `film` can show
-  that page.
+- Change in this page shot 10's narration, word count and "Screen" paragraph, the times of shots 10 and 11
+  and of the end card, and shot 10's caption, which names only the tuning worlds (the rules below and
+  `tests/test_video_script.py` repeat it). The introduction and two of the rules below also say that shot
+  10 shows only the tuning worlds and the runs of December. In the recorder, `FIGURES` needs a row that
+  ties the sentence to its page, and `film` can show that page.
 
 ## Rules for the recording
 
 - Run only development worlds 100-119. Other worlds appear only in published text and figures: the
-  reported worlds in shots 1, 8 and 10, read off [`docs/results.md`](results.md), and the tuning worlds
-  in shot 9, read off [`docs/tuning-results.md`](tuning-results.md). Never enter a seed from 2 to 22 into
+  reported worlds in shots 1, 9 and 11, read off [`docs/results.md`](results.md), and the tuning worlds
+  in shot 10, read off [`docs/tuning-results.md`](tuning-results.md). Never enter a seed from 2 to 22 into
   a command or the demo, and never generate or replay a reported world for the recording.
 - Do not show any panel that runs live Meko, a model, or reads a settings file. The demo needs none.
-  Shot 9 shows a page with the counts of runs that ended on 16 December 2026.
-- Keep every "evaluator's view" label visible when showing campaigns, crews, rings or outcomes.
+  Shot 10 shows a page with the counts of runs that ended on 16 December 2026.
+- Where a picture of the demo shows a campaign, crew, ring or outcome, keep an evaluator mark in it:
+  "evaluator's view", "(evaluator)" or "evaluator's choice". The cards and the results pages (shots 1, 9, 10
+  and 11) show published totals; their captions say where these come from.
 - Every shot keeps its lower-third caption: "Development world 105 · FakeMeko · not a result" in shots
-  2-7, "Frozen v1 study · worlds 3-22 · FakeMeko, not live Meko" in shots 1, 8 and 10, "Tuning worlds 0-1 ·
-  live Meko · a check, not a result" in shot 9.
+  2-5, 7 and 8, "What-if on development world 105 · FakeMeko · not a result" in shot 6, "Frozen v1 study ·
+  worlds 3-22 · FakeMeko, not live Meko" in shots 1, 9 and 11, "Tuning worlds 0-1 · live Meko · a check, not
+  a result" in shot 10.
 - Do not say or imply that the study's results come from live Meko, and keep the wave-3 result (fewer
   caught than without memory) in the narration.
 - Keep the honest note: this case was chosen to show recall, and exact identifiers carry most of

@@ -152,7 +152,7 @@ From [out/haiku_structured.json](../../../../spikes/llm/out/haiku_structured.jso
 - **Memory poisoning in shared multi-agent memory is an active research topic in 2026:**
   - *MAPLE-Guard* (arXiv 2608.00426) defends against memory-link poisoning.
   - *Insider Memory Poisoning in Multi-Agent Systems* (Ahn and Chang, arXiv 2611.31307) shows that misinformation in shared memory can later pass as proven team experience. Hierarchical memory management does not stop it, and auditing only partly mitigates it.
-- **Implication for the project:** cite both papers and make the measured poisoning resistance the differentiator ([MAPLE-Guard](https://arxiv.org/pdf/2608.00426), [Insider memory poisoning](https://arxiv.org/pdf/2611.31307)).
+- **Implication for the project:** cite both papers and measure poisoning resistance ([MAPLE-Guard](https://arxiv.org/pdf/2608.00426), [Insider memory poisoning](https://arxiv.org/pdf/2611.31307)).
 
 ## 5. What remains open, and why that is acceptable
 

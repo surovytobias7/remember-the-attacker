@@ -58,6 +58,7 @@ TUNING = ROOT / "docs" / "tuning-results.md"
 SEED = 105  # the only world the video shows
 FPS = 30
 ON, OFF = "#f47230", "#257de0"  # the demo's own colours of memory on and memory off
+WITHOUT = "#6a4ce2"  # and of memory on without a withheld confirmation
 DARK, MARKER = "#14181f", "#ffd2ae"
 
 
@@ -114,7 +115,7 @@ class Script:
     start_card: Card
     result_card: Card
     end_card: Card
-    new_attacks: str  # the text of the card that shot 8 ends on
+    new_attacks: str  # the text of the card that shot 9 ends on
 
 
 @dataclass(frozen=True)
@@ -159,7 +160,7 @@ def parse_script(text: str) -> Script:
         if found is None:
             raise SystemExit(f"the script does not describe the {name.lower()}")
         cards[name] = Card(_seconds(found[1]), _seconds(found[2]), found[3])
-    loss = re.search(r'\*\*New-attacks card\*\* \(inside shot 8[^)]*\): "([^"]+)"', flat)
+    loss = re.search(r'\*\*New-attacks card\*\* \(inside shot 9[^)]*\): "([^"]+)"', flat)
     if loss is None:
         raise SystemExit("the script does not describe the new-attacks card")
     shots = []
@@ -184,8 +185,8 @@ def parse_script(text: str) -> Script:
                 captions[number],
             )
         )
-    if [s.number for s in shots] != list(range(1, 11)):
-        raise SystemExit("the script must have shots 1 to 10 in order")
+    if [s.number for s in shots] != list(range(1, 12)):
+        raise SystemExit("the script must have shots 1 to 11 in order")
     if [s.start for s in shots] != [0.0, *(s.end for s in shots[:-1])]:
         raise SystemExit("the shots must follow each other without gaps")
     if (cards["End card"].start, cards["End card"].end) != (shots[-1].start, shots[-1].end):
@@ -287,55 +288,59 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (5, "three patterns came back", "hard case", ("The patterns datapack returned 3 patterns",)),
     (5, "accepted one and rejected two", "hard case", ("Code accepted pattern-2 and rejected the other 2",)),
     (5, "The search score plays no part", "hard case", ("the search score plays no part",)),
+    (6, "What if the analyst never confirmed", "what-if", ("What if the analyst had not confirmed it?",)),
+    (6, "In that replay", "what-if", ("memory on was replayed without confirmed-2",)),
+    (6, "the block is gone", "what-if", ("Never flagged: the score peaks at 71", "code accepted none")),
+    (6, "64, not 76", "what-if", ("Step 5: score 76, block.", "Step 5: score 64, step-up.")),
     (
-        6,
+        7,
         "chose this case to show recall",
         "hard case",
         ("chosen because a recalled pattern carried the catch",),
     ),
-    (6, "the rarer kind", "hard case", ("That is the rarer kind",)),
+    (7, "the rarer kind", "hard case", ("That is the rarer kind",)),
     (
-        6,
+        7,
         "most extra catches have an exact identifier",
         "hard case",
         ("22 of memory's 30 extra wave-2 catches came from exact identifiers",),
     ),
-    (6, "one more genuine customer flagged", "hard case", ("1 more genuine customer flagged", "4 of 139")),
-    (7, "The analyst confirms an attack", "meko", ("1 · An analyst confirmed it", "as a confirmed attack")),
-    (7, "Code writes a pattern", "meko", ("Code turned them into pattern-2",)),
-    (7, "a card that explains it", "meko", ("wrote the card pattern-2.md to Meko's knowledge base",)),
-    (7, "A later case that matches", "meko", ("matched pattern-2", "Its decision trace names the card")),
-    (7, "The card changes no score", "meko", ("a card changes no score, action or guard verdict",)),
-    (8, "35 campaigns", "results", ("Only C caught early (35)",)),
-    (8, "30 had an exact identifier", "results", ("Exact identifier of a confirmed attack 30 ",)),
-    (8, "3 a recalled pattern instead", "results", ("Recalled pattern, verified by its steps 3 ",)),
-    (8, "2 neither", "results", (" None 2 ",)),
+    (7, "one more genuine customer flagged", "hard case", ("1 more genuine customer flagged", "4 of 139")),
+    (8, "The analyst confirms an attack", "meko", ("1 · An analyst confirmed it", "as a confirmed attack")),
+    (8, "Code writes a pattern", "meko", ("Code turned them into pattern-2",)),
+    (8, "a card that explains it", "meko", ("wrote the card pattern-2.md to Meko's knowledge base",)),
+    (8, "A later case that matches", "meko", ("matched pattern-2", "Its decision trace names the card")),
+    (8, "The card changes no score", "meko", ("a card changes no score, action or guard verdict",)),
+    (9, "35 campaigns", "results", ("Only C caught early (35)",)),
+    (9, "30 had an exact identifier", "results", ("Exact identifier of a confirmed attack 30 ",)),
+    (9, "3 a recalled pattern instead", "results", ("Recalled pattern, verified by its steps 3 ",)),
+    (9, "2 neither", "results", (" None 2 ",)),
     (
-        8,
+        9,
         "a plain list of confirmed attacks matches most of them",
         "results",
         ("30 of the 35 extra catches had an exact identifier, which a list kept next to the detector gives",),
     ),
     (
-        8,
+        9,
         "In a few, only recall found something",
         "results",
         ("in 3 only Meko's recall (here its stand-in's) had found something",),
     ),
-    (8, "stayed about the same", "results", ("about the same share of genuine customers flagged (A 126",)),
-    (8, "2 of 100", "results", ("2 of 100",)),
-    (8, "against 10 without it", "results", ("10 of 100",)),
-    (9, "two tuning worlds", "live", ("the tuning worlds (seeds 0 and 1)",)),
+    (9, "stayed about the same", "results", ("about the same share of genuine customers flagged (A 126",)),
+    (9, "2 of 100", "results", ("2 of 100",)),
+    (9, "against 10 without it", "results", ("10 of 100",)),
+    (10, "two tuning worlds", "live", ("the tuning worlds (seeds 0 and 1)",)),
     (
-        9,
-        "with the same counts",
+        10,
+        "with the same counts as on FakeMeko",
         "live",
         tuple(
             f"C, signals and patterns {backend} 89 6 of 10 12 of 12 12"
             for backend in ("FakeMeko", "live Meko")
         ),
     ),
-    (9, "a check, not a result", "live", ("it fits the cutoffs and is not a result of the study",)),
+    (10, "a check, not a result", "live", ("it fits the cutoffs and is not a result of the study",)),
 )
 
 
@@ -834,6 +839,14 @@ NOTE = {n: HARD[n] for n in ("story", "evaluator", "note", "chosen", "rarer", "s
 ARMS = {
     "lead": place("Every campaign of waves 1 and 2", "table", row="W2-02", cells=[6, 7]),
 }
+CONFIRMATION = "confirmed-2"  # what the analyst confirmed, and pattern-2 came from
+WHAT_IF = {
+    "title": place("What if the analyst had not confirmed it?", "block", "Meko context"),
+    "with": place("Step 5: score 76, block", "card"),
+    "without": place("Step 5: score 64, step-up", "card"),
+    "76": place("score 76, block", "text"),
+    "64": place("score 64, step-up", "text"),
+}
 CARD = "pattern-2.md"  # the card of the pattern in shots 4 and 5
 MEKO = {
     "learned": place("What the system learned, and who confirmed it"),
@@ -910,8 +923,8 @@ def _document(
 
 
 # Narrow windows, in which a few paragraphs fill the picture in large letters: the title, and the note
-# on why this case was chosen.
-TITLE_WIDTH, NOTE_WIDTH = 560, 760
+# on why this case was chosen. The replay without a confirmation is a little wider: two boxes side by side.
+TITLE_WIDTH, NOTE_WIDTH, WHAT_IF_WIDTH = 560, 760, 1100
 
 
 def photograph_all(browser: Browser, url: str) -> dict[str, View]:
@@ -943,6 +956,15 @@ def photograph_all(browser: Browser, url: str) -> dict[str, View]:
     page.mouse.move(0, 0)  # the chart shows its tools under the mouse
     _lay_out(page, 1600)
     views["easy case"] = _photograph(page, "easy case", 2, EASY)
+    page.close()
+
+    # Another visit, so that the other views keep every confirmation.
+    page = _open_demo(browser, url, WHAT_IF_WIDTH)
+    page.get_by_role("button", name=f"Replay without {CONFIRMATION}").click()
+    page.get_by_text(f"memory on was replayed without {CONFIRMATION}").wait_for()
+    _hide_sidebar(page)
+    _lay_out(page, WHAT_IF_WIDTH)
+    views["what-if"] = _alone(_photograph(page, "what-if", 2, WHAT_IF), "title", "with", "without")
     page.close()
 
     study = RESULTS.read_text(encoding="utf-8").split("\n## Secondary tests")[0]
@@ -1159,7 +1181,7 @@ def film(
 ) -> Camera:
     """The shots of the script, each move and outline on the words it belongs to."""
     c = Camera(Frame())
-    s1, s2, s3, s4, s5, s6, s7, s8, s9, s10 = script.shots
+    s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11 = script.shots
     intro, easy, hard, meko = views["intro"], views["easy case"], views["hard case"], views["meko"]
     title, note, study, live = views["title"], views["note"], views["results"], views["live"]
 
@@ -1223,50 +1245,57 @@ def film(
     c.move(s5.when("The search score") + 0.4, hard, *lower, over=0.8, zoom=2.4)
     c.highlight(s5.when("The search score") + 0.2, s5.end, hard.at["no scores"])
 
-    c.cut(s6.start, note, note["all"], zoom=4)
-    c.highlight(s6.start + 0.5, s6.when("It is the rarer"), note.at["chosen"])
-    c.highlight(s6.when("It is the rarer"), s6.when("most extra"), note.at["rarer"])
-    c.highlight(s6.when("most extra"), s6.when("And memory"), note.at["split"])
-    c.highlight(s6.when("And memory"), s6.end, note.at["cost"])
+    what_if = views["what-if"]
+    c.cut(s6.start, what_if, what_if["all"], zoom=4)
+    c.mark(s6.start + 0.5, s6.when("In that replay"), what_if.at["with"])
+    c.mark(s6.when("In that replay"), s6.end, what_if.at["without"], WITHOUT)
+    c.highlight(s6.when("the score is"), s6.end, what_if.at["64"])
+    c.highlight(s6.when("not 76"), s6.end, what_if.at["76"])
+
+    c.cut(s7.start, note, note["all"], zoom=4)
+    c.highlight(s7.start + 0.5, s7.when("It is the rarer"), note.at["chosen"])
+    c.highlight(s7.when("It is the rarer"), s7.when("most extra"), note.at["rarer"])
+    c.highlight(s7.when("most extra"), s7.when("And memory"), note.at["split"])
+    c.highlight(s7.when("And memory"), s7.end, note.at["cost"])
 
     boxes = [meko[n] for n in ("learned", "confirmed", "written down", "matched", "not known")]
-    c.cut(s7.start, meko, *boxes, meko["cards"], meko["note"])
-    c.mark(s7.when("The analyst confirms"), s7.when("Code writes"), meko.at["confirmed"])
-    c.mark(s7.when("Code writes"), s7.when("A later case"), meko.at["written down"])
-    c.mark(s7.when("and a card"), s7.when("A later case"), meko.at["card"])
-    c.mark(s7.when("A later case"), s7.when("The card changes"), meko.at["matched"])
-    c.highlight(s7.when("The card changes"), s7.when("Meko also keeps"), meko.at["only explains"])
+    c.cut(s8.start, meko, *boxes, meko["cards"], meko["note"])
+    c.mark(s8.when("The analyst confirms"), s8.when("Code writes"), meko.at["confirmed"])
+    c.mark(s8.when("Code writes"), s8.when("A later case"), meko.at["written down"])
+    c.mark(s8.when("and a card"), s8.when("A later case"), meko.at["card"])
+    c.mark(s8.when("A later case"), s8.when("The card changes"), meko.at["matched"])
+    c.highlight(s8.when("The card changes"), s8.when("Meko also keeps"), meko.at["only explains"])
     # A fade: scrolling would run through "What our agents could not find", which the shot leaves out.
-    c.move(s7.when("signals, playbooks"), meko, meko["used"], meko["features"], over=0.8, fade=True)
+    c.move(s8.when("signals, playbooks"), meko, meko["used"], meko["features"], over=0.8, fade=True)
     rows = [("signals", "signals, playbooks"), ("playbooks", "playbooks, conversation"),
             ("turns", "conversation turns"), ("case files", "and case files")]  # fmt: skip
-    ends = [*(s7.when(said) for _, said in rows[1:]), s7.end]
+    ends = [*(s8.when(said) for _, said in rows[1:]), s8.end]
     for (row, said), end in zip(rows, ends, strict=True):
-        c.mark(s7.when(said), end, meko.at[row])
+        c.mark(s8.when(said), end, meko.at[row])
 
-    c.cut(s8.start, study, study["evidence"], study["what it is"], study["splits"], top=True)
-    c.highlight(s8.when("35 campaigns"), s8.when("For a bank"), study.at["35"])
-    c.mark(s8.when("30 had an"), s8.when("3 a recalled"), study.at["exact"])
-    c.mark(s8.when("3 a recalled"), s8.when("2 neither"), study.at["recalled"])
-    c.mark(s8.when("2 neither"), s8.when("For a bank"), study.at["none"])
-    c.move(s8.when("For a bank") + 0.8, study, study["splits"], study["meaning"], over=1.2)
-    c.highlight(s8.when("a plain list"), s8.when("In a few"), study.at["a list"])
-    c.highlight(s8.when("In a few"), s8.when("False alarms"), study.at["only recall"])
-    c.move(s8.when("False alarms") + 0.5, study, study["in short"], study["returning"],
+    c.cut(s9.start, study, study["evidence"], study["what it is"], study["splits"], top=True)
+    c.highlight(s9.when("35 campaigns"), s9.when("For a bank"), study.at["35"])
+    c.mark(s9.when("30 had an"), s9.when("3 a recalled"), study.at["exact"])
+    c.mark(s9.when("3 a recalled"), s9.when("2 neither"), study.at["recalled"])
+    c.mark(s9.when("2 neither"), s9.when("For a bank"), study.at["none"])
+    c.move(s9.when("For a bank") + 0.8, study, study["splits"], study["meaning"], over=1.2)
+    c.highlight(s9.when("a plain list"), s9.when("In a few"), study.at["a list"])
+    c.highlight(s9.when("In a few"), s9.when("False alarms"), study.at["only recall"])
+    c.move(s9.when("False alarms") + 0.5, study, study["in short"], study["returning"],
            over=0.8, fade=True)  # fmt: skip
     c.highlight(
-        s8.when("alarms stayed"), s8.when("Against new"), [*study.at["same share"], *study.at["rates"]]
+        s9.when("alarms stayed"), s9.when("Against new"), [*study.at["same share"], *study.at["rates"]]
     )
     loss = cards["new attacks"]
-    c.move(s8.when("Against new") + 0.6, loss, loss["all"], over=0.8, zoom=1)
+    c.move(s9.when("Against new") + 0.6, loss, loss["all"], over=0.8, zoom=1)
 
-    c.cut(s9.start, live, live["all"], zoom=4)
-    c.mark(s9.start + 0.5, s9.when("on two tuning"), live.at["live"])
-    c.highlight(s9.when("on two tuning"), s9.when("with the same"), live.at["worlds"])
+    c.cut(s10.start, live, live["all"], zoom=4)
+    c.mark(s10.start + 0.5, s10.when("on two tuning"), live.at["live"])
+    c.highlight(s10.when("on two tuning"), s10.when("with the same"), live.at["worlds"])
     counts = around(live["FakeMeko's counts"], live["live counts"])
-    c.mark(s9.when("with the same"), s9.when("That is a check"), [counts])
-    c.highlight(s9.when("That is a check"), s9.end, live.at["check"])
-    c.cut(s10.start, cards["end"], cards["end"]["all"], zoom=1)
+    c.mark(s10.when("with the same"), s10.when("That is a check"), [counts])
+    c.highlight(s10.when("That is a check"), s10.end, live.at["check"])
+    c.cut(s11.start, cards["end"], cards["end"]["all"], zoom=1)
     return c
 
 
@@ -1286,6 +1315,8 @@ def _alone(view: View, *names: str) -> View:
     """The places ``names`` of a view alone in the middle of a white page of a picture's shape."""
     from PIL import Image
 
+    if "all" in view.at:
+        raise SystemExit(f"{view.name}: 'all' is the name of the whole picture, not of a place")
     s, margin = view.scale, 8
     r, frame = around(*(view[n] for n in names)), Frame()
     crop = [round(v * s) for v in (r.x - margin, r.y - margin, r.x + r.w + margin, r.y + r.h + margin)]

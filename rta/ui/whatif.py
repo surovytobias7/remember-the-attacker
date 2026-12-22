@@ -98,7 +98,9 @@ async def replay_without(seed: int, withheld: Collection[str]) -> tuple[WorldDat
 
 
 def _renamed(value: Any, names: Mapping[str, str]) -> Any:
-    """``value`` with every pattern id in it renamed at once (see "Pattern numbers" above)."""
+    """``value`` with every pattern id in it renamed at once (see "Pattern numbers" above). The hashes of
+    pattern cards and case files in a trace were made before that, from the replay's own numbers; no tab
+    shows them for a what-if."""
     text = re.sub(r"\bpattern-\d+\b", lambda m: names.get(m[0], m[0]), json.dumps(value))
     return json.loads(text)
 

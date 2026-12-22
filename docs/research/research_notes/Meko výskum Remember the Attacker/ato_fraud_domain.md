@@ -62,8 +62,8 @@ Industry practice is risk-based authentication: device fingerprinting, behaviora
 - Fed guidance organizes ATO detection by channel (online, mobile, call center, etc.), which implies channel-specific controls. — [Fed: ATO detection by channel](https://fedpaymentsimprovement.org/wp-content/uploads/account-takeover-fraud-detection-prevention-channel.pdf)
 
 ### Inferences
-- **Positioning for judges**: vendors use agents (1) *after* the alert, for analyst productivity, or (2) to classify *the session actor* (human vs AI agent). The project's pitch, "detector agents per channel that write risk signals and confirmed attacker patterns into a shared memory and reuse them on later campaigns, with a trace for every decision," sits between those and can be framed as an "explainable cross-channel memory layer."
-- Weaknesses to name (frame as commonly cited problems, not proven facts about any specific vendor): siloed channels, especially the support/call-center channel, which is rarely joined with login and transaction telemetry. Opaque single scores without reasons a human can read. Rules that need manual tuning. No institutional memory of past campaigns beyond static blocklists. LLM agents that summarize but don't act in-line.
+- **Where the project fits**: vendors use agents (1) *after* the alert, for analyst productivity, or (2) to classify *the session actor* (human vs AI agent). The project sits between those: detector agents per channel that write risk signals and confirmed attacker patterns into a shared memory and reuse them on later campaigns, with a trace for every decision.
+- Weaknesses (commonly cited problems, not proven facts about any specific vendor): siloed channels, especially the support/call-center channel, which is rarely joined with login and transaction telemetry. Opaque single scores without reasons a human can read. Rules that need manual tuning. No institutional memory of past campaigns beyond static blocklists. LLM agents that summarize but don't act in-line.
 - The decision space should mirror industry practice: **allow / step-up (OTP, passkey, biometric, callback) / hold (delay payment or lock profile changes pending review) / block**. "Hold" is important for ATO because it stops cash-out without blocking the user.
 
 ### Gaps
@@ -90,8 +90,8 @@ LLM multi-agent fraud work exists, but most of it uses tabular or document data,
 - Travel-planning multi-agent reliability under fraud (arXiv 2505.16557). — [arXiv 2505.16557](https://arxiv.org/pdf/2505.16557)
 
 ### Inferences
-- **Weaknesses to avoid (and to point out in the pitch)**: single-event tabular framing (no sequence), no "before completion" metric, no shared-memory ablation, no friction cost, unclear dataset provenance, and LLM-only pipelines that are slow and costly (the 2605.01143 result supports a hybrid: cheap features/rules first, LLM only on escalations).
-- The memory-governance papers give a ready design vocabulary for the project's memory layer: every memory item should carry **scope** (account / ring / global), **provenance** (which agent, which event IDs), **time/TTL/decay**, and **confirmation status** (suspected vs confirmed). Write-access rules guard against attacker-induced **memory poisoning** (e.g., attacker behavior trying to get "trusted device" written into memory). Mentioning this as a threat-model item is a credible differentiator.
+- **Weaknesses to avoid**: single-event tabular framing (no sequence), no "before completion" metric, no shared-memory ablation, no friction cost, unclear dataset provenance, and LLM-only pipelines that are slow and costly (the 2605.01143 result supports a hybrid: cheap features/rules first, LLM only on escalations).
+- The memory-governance papers give a ready design vocabulary for the project's memory layer: every memory item should carry **scope** (account / ring / global), **provenance** (which agent, which event IDs), **time/TTL/decay**, and **confirmation status** (suspected vs confirmed). Write-access rules guard against attacker-induced **memory poisoning** (e.g., attacker behavior trying to get "trusted device" written into memory). This belongs in the threat model.
 - Explainability pattern: each decision trace = (event) → (signals each agent computed) → (memory items read, with provenance) → (rule/LLM rationale) → (decision + counterfactual: "would have been allow without memory item M").
 
 ### Gaps
@@ -136,7 +136,7 @@ Evaluate at the **campaign level** ("caught before completion?", "how many steps
 - **Primary metrics**
   - *Pre-completion detection rate (campaign recall)*: share of ATO campaigns that get ≥1 step-up/hold/block on an attack event **before** the completion event, where the attacker fails the step-up (simulated: attackers fail step-ups unless the playbook includes OTP interception, such as SIM swap or AiTM). Report separately: "caught before completion", "caught at completion", "missed".
   - *Steps early*: attack events between first effective intervention and completion (median, IQR). *Time early*: minutes from first intervention to scheduled completion.
-  - *False-positive rate*: share of benign events with step-up/hold/block, and **share of benign users** with ≥1 false block/hold (user-level is what judges understand).
+  - *False-positive rate*: share of benign events with step-up/hold/block, and **share of benign users** with ≥1 false block/hold.
   - *Friction cost*: step-ups per 100 benign sessions. Use a simple cost model (e.g., false step-up = 1 unit, false hold = 5, false block = 20, missed ATO = synthetic stolen amount). Report net "loss prevented minus friction cost". Weights are assumptions; state them.
   - *Precision/recall/F1 at event level* for block+hold vs attack events (secondary).
   - *Ring detection*: share of ring accounts flagged after the first ring member is confirmed (directly tests "remember the attacker").

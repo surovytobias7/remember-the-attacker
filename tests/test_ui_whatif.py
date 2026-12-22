@@ -271,6 +271,12 @@ def test_the_docs_table_is_what_the_replays_give(demos: dict[int, D.Demo]) -> No
             for i in ("W2-02", "W2-03"):
                 assert change[i].was == "an exact identifier of pattern-1 (confirmed-1)"
                 assert change[i].now == "an exact identifier of pattern-3 (confirmed-3)"
+        if "only the recalled pattern-2 carried it" in words:
+            assert [change[i].was for i in lost] == ["recalled pattern-2 (confirmed-2)"]
+        if "the case shown there" in words:
+            show = D.pick_showcase(demos[int(seed)])
+            assert show is not None
+            assert [show.campaign.campaign_id] == lost
         if "takes over" in words:
             assert change["W2-06"].now == "an exact identifier of pattern-3 (confirmed-3)"
             assert [i for i, c in change.items() if c.moved] == ["W2-06"]
