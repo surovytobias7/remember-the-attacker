@@ -52,9 +52,10 @@ script, with a count of logged contact turns and counts of citing decisions and 
 scripted claim that are exactly those of its recorded list of citing decisions. A record that is
 missing or not valid refuses the evaluation before any run is read.
 
-Arm C's ``trace.jsonl`` is read for one description only, the memory evidence of its catches
-(``rta.eval.evidence``): traces that do not belong to the run's decisions refuse the evaluation, and
-a run without traces leaves that description out.
+Arm C's ``trace.jsonl`` is read for two descriptions only, the memory evidence of its catches
+(``rta.eval.evidence``) and what its memory searches had to choose from (``rta.eval.searches``): traces
+that do not belong to the run's decisions refuse the evaluation, and a run without traces leaves both
+descriptions out.
 """
 
 from __future__ import annotations
@@ -72,7 +73,7 @@ from rta import freeze
 from rta.detect.reported import FAILURE, STARTED, is_run_id_of, summary_failure
 from rta.detect.run import run_id_for
 from rta.detect.score import shown_waves
-from rta.eval import added_rows, targeted
+from rta.eval import added_rows, searches, targeted
 from rta.eval import evidence as memory_evidence
 from rta.eval import runs as records
 from rta.eval.arms import Agents, Arm, arm_by_name
@@ -497,12 +498,19 @@ def _failed_run_id(directory: Path, loaded: _Loaded | None) -> str | None:
     return run_id if isinstance(run_id, str) else None
 
 
-def _evidence(directory: Path, run: _Loaded, seed: int) -> dict[str, memory_evidence.Evidence] | None:
-    """The memory evidence of arm C's run, from its traces (``rta.eval.evidence``)."""
+def _from_traces(
+    directory: Path, run: _Loaded, world: WorldData, waves: frozenset[int]
+) -> tuple[dict[str, memory_evidence.Evidence], dict[str, searches.Searches]] | None:
+    """The memory evidence and the memory searches of arm C's run, from its traces; None without them."""
     try:
-        return memory_evidence.read(directory, run.decisions, run.summary["run_id"])
+        return memory_evidence.read(
+            directory, run.decisions, run.summary["run_id"],
+            lambda traces: (
+                memory_evidence.of_run(traces, run.decisions), searches.of_run(world, traces, waves)
+            ),
+        )  # fmt: skip
     except memory_evidence.TraceError as exc:
-        raise FrozenEvalError(f"arm C, world {seed}: run {run.name}: {exc}") from None
+        raise FrozenEvalError(f"arm C, world {world.seed}: run {run.name}: {exc}") from None
 
 
 def _record(run: _Loaded, arm: Arm, world: WorldData) -> dict[str, Any]:
@@ -587,8 +595,10 @@ def run_frozen_eval(
                                 "repeat_of": record_["repeat_of"],
                                 "degradations": chosen.summary["degradations"]})  # fmt: skip
             if arm.available:
-                found = _evidence(runs_dir / chosen.name, chosen, seed) if arm.name == "C" else None
-                run["worlds"].append(WorldRun(seed, world, chosen.decisions, waves, found))
+                found = (
+                    _from_traces(runs_dir / chosen.name, chosen, world, waves) if arm.name == "C" else None
+                )
+                run["worlds"].append(WorldRun(seed, world, chosen.decisions, waves, *(found or ())))
             else:
                 poisoned = chosen.summary["stats"]["poisoning"]
                 actions = targeted.of_run(world, chosen.decisions, waves)

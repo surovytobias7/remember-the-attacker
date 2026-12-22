@@ -95,6 +95,17 @@ them from `trace.jsonl`, and refuses traces of another run or that do not belong
 It is a description without a test, added after the reported results were known
 ([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-report-evidence-split.md)).
 
+**What arm C's memory searches had to choose from.** A search returns a fixed number of memories at most,
+so its ranking matters only when more are stored. The report counts how often that was so
+(`rta/eval/searches.py`; `descriptive.memory_searches` in `eval.json`, a section of its own in `eval.md`):
+the case updates whose search returned at least one memory, on how many of them it returned every memory
+stored by then, and how many of the returned ones the code accepted. It does so for the confirmed patterns
+and for the signals of other cases. It reads the same traces of arm C and the analyst feed of the world,
+under the same conditions, and refuses a trace that names a memory which its run did not have by then. On
+development worlds the events of wave 3 and the signals stored on them are left out. It is a description
+without a test, added after the reported results were known
+([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-report-memory-searches.md)).
+
 **Rules shape (the default).** Model agents run through the developer's Claude Code subscription
 and take hours over twenty worlds, so by default every arm uses the rules agents instead
 (`--agents rules`). Such a run keeps each arm's memory but not its agents. A then replays exactly

@@ -13,7 +13,8 @@
    false positives per campaign caught, time early, potentially avoidable transfer value, analyst
    load, step-ups per 100 benign sessions and ring accounts flagged after the first confirmation;
    cost and latency per 1,000 events from the run records (``rta.eval.runs``); what memory evidence
-   arm C's early wave-2 catches had (``rta.eval.evidence``).
+   arm C's early wave-2 catches had (``rta.eval.evidence``), and what its memory searches had to
+   choose from (``rta.eval.searches``).
 5. **H6.** The poisoning arms D and D-naive are fitted on the tuning worlds like every arm
    (protocol, decision 4) and replay every evaluation world once at their τ, for their counts of
    decisions citing an injected claim. No count depends on τ, but an arm infeasible at the
@@ -56,6 +57,7 @@ from rta.detect.score import PRE_FREEZE_WAVES, score_run, shown_waves, shown_wor
 from rta.eval import added_rows, targeted
 from rta.eval import evidence as memory_evidence
 from rta.eval import runs as records
+from rta.eval import searches as memory_searches
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.stats import holm, primary_verdict, secondary_verdict, sign_flip_p
 from rta.world import BURNED_SEEDS, REPORTED_SEEDS, TUNING_SEEDS, WorldData, check_seed
@@ -88,6 +90,7 @@ class WorldRun:
     decisions: list[dict[str, Any]]
     waves: frozenset[int]
     evidence: Mapping[str, memory_evidence.Evidence] | None = None  # arm C's, for one description
+    searches: Mapping[str, memory_searches.Searches] | None = None  # arm C's, for another one
 
     def __post_init__(self) -> None:
         by_event = {d["event_id"]: d for d in self.decisions}
@@ -188,7 +191,8 @@ async def _replay(
         stats=result.stats, fallbacks=_fallbacks(result.traces), seconds=seconds,
     )  # fmt: skip
     evidence = memory_evidence.of_run(result.traces, decisions) if arm.name == "C" else None
-    return WorldRun(seed, world, decisions, waves, evidence), record, result.stats
+    searches = memory_searches.of_run(world, result.traces, waves) if arm.name == "C" else None
+    return WorldRun(seed, world, decisions, waves, evidence, searches), record, result.stats
 
 
 async def _run_arm(
@@ -452,6 +456,7 @@ def evaluate(
             "targeted_actions": targeted.summarize(poisoning),
             "poisoning_arms": added_rows.describe(poisoning, budget, waves),
             "memory_evidence": memory_evidence.describe(by_arm),
+            "memory_searches": memory_searches.describe(by_arm),
         },
     }
     return _plain(report)
