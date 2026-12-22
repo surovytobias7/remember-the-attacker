@@ -81,7 +81,7 @@ The gateway records one outcome for every logical invocation, numbered when the 
 
 An answer is recorded as the gateway read it: only the fields it reads (rule 1), scrubbed. A replay checks each recorded answer and cuts it down the same way, so cassettes recorded before, which kept whole answers, replay unchanged as long as every answer in them is in its documented form. A recorded answer outside that form (a `memory_add` answer without an id, say, which older recordings accepted) now replays as `TransportFailed`, as it would be refused live: record such a run again. One answer replays differently from how it was recorded: a knowledge-base passage now carries its `chunk_text` as its text, where the recording run saw empty text. No cassette is committed to the repository.
 
-`FakeMeko` mirrors the shapes and behaviours the spikes measured, not Meko's retrieval: it ranks with a bag-of-words cosine and breaks ties by write order, newest first (many signal memories share one text; [`docs/detection.md`](detection.md), "Tied hits"). How live Meko orders tied hits has not been measured. Results measured on FakeMeko must be calibrated against live Meko before they are reported.
+`FakeMeko` mirrors the shapes and behaviours the spikes measured, not Meko's retrieval: it ranks with a bag-of-words cosine and breaks ties by write order, newest first (many signal memories share one text; [`docs/detection.md`](detection.md), "Tied hits"). How live Meko orders tied hits has not been measured. FakeMeko was never fitted to live Meko, and the study's reported runs use it as it is. How their searches differ on the detector's own questions is known from the two counted live tuning runs only ([the live runs, next to FakeMeko](live-evidence.md)).
 
 ## Quota ledger
 
