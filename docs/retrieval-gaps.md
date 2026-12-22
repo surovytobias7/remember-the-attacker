@@ -92,7 +92,7 @@ never stops the decider's searches. A failed or refused call is recorded with it
 
 | Call | When | Counted by the quota ledger as |
 |---|---|---|
-| `selflearning_query_log` | once per update that becomes its case's gap | a context search, to be safe: whether Meko meters it is not known |
+| `selflearning_query_log` | once per update that searched and becomes its case's gap | a context search, to be safe: whether Meko meters it is not known |
 | `context_search` | once per gap a confirmation changed | a context search |
 | `selflearning_verify` | the same, if the search was found in the log | a context search: Meko says that a replay counts as one |
 
