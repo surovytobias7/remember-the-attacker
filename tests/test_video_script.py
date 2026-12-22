@@ -51,7 +51,7 @@ def test_a_number_counts_as_the_words_it_is_spoken_with():
 
 def test_the_result_is_spoken_and_shown_in_the_first_fifteen_seconds():
     first = SCRIPT.shots[0]
-    assert first._times()[-1] <= 17
+    assert SCRIPT.result_card.start <= 3
     for said in ("108 of 120", "Without memory, 75"):
         assert first.when(said) < 13
     for card, shot in ((SCRIPT.result_card.text, first), (SCRIPT.new_attacks, SCRIPT.shots[7])):
@@ -138,6 +138,8 @@ def test_a_change_of_the_narration_stops_the_recorder():
         R.parse_script(TEXT.replace("(3:08-3:14, all", "(3:09-3:14, all"))
     with pytest.raises(SystemExit, match="no lower-third caption for shot 9"):
         R.parse_script(TEXT.replace("- shot 9: ", "- the last shot: "))
+    with pytest.raises(SystemExit, match="shot without times"):
+        R.parse_script(TEXT.replace("(0:17-0:38)\n\n", "(0:17-0:38) "))
     with pytest.raises(SystemExit, match="new-attacks card"):
         R.parse_script(TEXT.replace("**New-attacks card**", "**Another card**"))
 
@@ -207,6 +209,10 @@ def test_the_labels_of_the_world_say_what_the_narration_says(tmp_path, monkeypat
     for changed, message in (
         ({"W2_02": {"indicators": {"device_fps": ("phone 9",)}}}, "the phone of W1-01"),
         ({"W2_02": {"victim": "a"}}, "another customer"),
+        ({"W1_01": {"confirmed": False}}, "eleven days"),
+        ({"W1_01": {"confirmed_at": day - timedelta(days=1)}}, "eleven days"),
+        ({"W1_02": {"confirmed": False}}, "follows a confirmed attack"),
+        ({"W2_05": {"playbook": "A1"}}, "follows a confirmed attack"),
         ({"W2_05": {"crew": "two"}}, "one crew"),
         ({"W2_05": {"indicators": {"device_fps": ("phone 2",)}}}, "reuses no identifier"),
         ({"W2_05": {"start": day + timedelta(days=14)}}, "the next day"),

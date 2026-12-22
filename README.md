@@ -85,7 +85,7 @@ uv run --extra ui rta demo      # opens http://127.0.0.1:8501; stop it with Ctrl
 
 _One case from development world 105, chosen to show recall, with rules agents on FakeMeko: not a result.
 Recall is the rarer kind: of the 35 campaigns that only memory caught early in the study, 30 had an exact
-identifier of a confirmed attack and 3 only a recalled pattern._
+identifier of a confirmed attack, 3 only a recalled pattern and 2 neither._
 
 The demo replays one development world (`--seed`, 100-119) with memory off and on, using rules agents on
 FakeMeko: no API key, no Meko quota. It shows waves 1 and 2 only. More: [the demo](docs/ui.md),

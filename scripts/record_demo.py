@@ -165,7 +165,7 @@ def parse_script(text: str) -> Script:
     shots = []
     for part in re.split(r"^### (?=\d+\. )", text, flags=re.M)[1:]:
         part = re.split(r"^#{2,3} ", part, flags=re.M)[0]
-        head = re.match(r"(\d+)\. (.+) \((\d+:\d\d)-(\d+:\d\d)\)", part)
+        head = re.match(r"(\d+)\. (.+) \((\d+:\d\d)-(\d+:\d\d)\)\n", part)
         said = re.search(r'\*\*Narration:\*\* "(.+?)"\s+\((\d+) words\)', part, flags=re.S)
         if head is None or said is None:
             raise SystemExit(f"shot without times or narration: {part.splitlines()[0]}")
@@ -312,13 +312,13 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (8, "2 neither", "results", (" None 2 ",)),
     (
         8,
-        "covers most of them",
+        "a plain list of confirmed attacks matches most of them",
         "results",
         ("30 of the 35 extra catches had an exact identifier, which a list kept next to the detector gives",),
     ),
     (
         8,
-        "Recall finds the few",
+        "In a few, only recall found something",
         "results",
         ("in 3 only Meko's recall (here its stand-in's) had found something",),
     ),
@@ -330,7 +330,7 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (9, "a check, not a result", "live", ("this checks the stand-in and is not a study result",)),
     (
         9,
-        "A live repeat is planned for January",
+        "Live runs on three study worlds are planned for January",
         "live",
         ("worlds 3-5 of the study is planned for January 2027", "it has not run yet"),
     ),
@@ -1258,19 +1258,21 @@ def film(
     c.mark(s8.when("3 only"), s8.when("2 neither"), study.at["recalled"])
     c.mark(s8.when("2 neither"), s8.when("For a bank"), study.at["none"])
     c.move(s8.when("For a bank") + 0.8, study, study["splits"], study["meaning"], over=1.2)
-    c.highlight(s8.when("an exact list"), s8.when("Recall finds"), study.at["a list"])
-    c.highlight(s8.when("Recall finds"), s8.when("The false-alarm"), study.at["only recall"])
-    c.move(s8.when("The false-alarm") + 0.5, study, study["in short"], study["returning"],
+    c.highlight(s8.when("a plain list"), s8.when("In a few"), study.at["a list"])
+    c.highlight(s8.when("In a few"), s8.when("False alarms"), study.at["only recall"])
+    c.move(s8.when("False alarms") + 0.5, study, study["in short"], study["returning"],
            over=0.8, fade=True)  # fmt: skip
-    c.highlight(s8.when("rate stayed"), s8.when("Against new"), [*study.at["same share"], *study.at["rates"]])
+    c.highlight(
+        s8.when("alarms stayed"), s8.when("Against new"), [*study.at["same share"], *study.at["rates"]]
+    )
     loss = cards["new attacks"]
     c.move(s8.when("Against new") + 0.6, loss, loss["all"], over=0.8, zoom=1)
 
     c.cut(s9.start, live, live["all"], zoom=4)
     c.highlight(s9.start + 0.5, s9.when("with the same"), live.at["ran"])
     c.highlight(s9.when("with the same"), s9.when("a check, not"), live.at["same"])
-    c.highlight(s9.when("a check, not"), s9.when("A live repeat"), live.at["check"])
-    c.highlight(s9.when("A live repeat"), s9.end, live.at["planned"])
+    c.highlight(s9.when("a check, not"), s9.when("Live runs"), live.at["check"])
+    c.highlight(s9.when("Live runs"), s9.end, live.at["planned"])
     c.cut(s10.start, cards["end"], cards["end"]["all"], zoom=1)
     return c
 
