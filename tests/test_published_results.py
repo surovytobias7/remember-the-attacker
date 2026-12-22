@@ -25,6 +25,7 @@ PAGE = DOCS / "results.md"
 MEMORY = ("B0", "A", "B", "C")
 ALL = (*MEMORY, "D", "D-naive")
 SWEEP = (60, 70, 72, 80, 85, 88, 89, 90, 95, 100)
+SHARES = (0.01, 0.02, 0.05)  # of genuine customers flagged, for the table at stricter cutoffs
 MINUS, TIMES = "\u2212", "\u00d7"  # the page's minus and multiplication signs
 WHAT = {
     "B0": "Rules only, no model",
@@ -168,6 +169,26 @@ def every_arm(report: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     return {**report["arms"], **added["arms"]}, {**d, **tables}
 
 
+def strict_cutoffs(report: dict[str, Any]) -> dict[str, dict[float, dict[str, Any]]]:
+    """For every arm, and for arm C scored without the points for memory, the row of its sweep at the
+    lowest cutoff with at most each of SHARES of the genuine customers flagged."""
+    d = every_arm(report)[1]
+    rows = {
+        name: [{**row, "wave2": row["caught_before_by_wave"]["2"]} for row in d["sweep"][name]]
+        for name in ALL
+    }
+    rows["C without points"] = [
+        {**row, "wave2": row["wave2_caught_before"]} for row in d["memory_weight"]["sweep_without_points"]
+    ]
+    return {
+        name: {
+            share: min((r for r in sweep if r["benign_fp_rate"] <= share), key=lambda r: r["cutoff"])
+            for share in SHARES
+        }
+        for name, sweep in rows.items()
+    }
+
+
 def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
     """Every table of the page, header and labels included, rebuilt from the report."""
     arms, d = every_arm(report)
@@ -243,6 +264,24 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
         numbers = [str(t["sum_d"]), _p(t["p"]), _p(t["p_holm"])]
         return [name, *HYPOTHESES[name], *numbers, t["verdict"]]
 
+    weight, strict = d["memory_weight"], strict_cutoffs(report)
+    bare = weight["sweep_without_points"][weight["cutoff"] - 1]
+    assert (weight["arm"], weight["wave"], weight["cutoff"]) == ("C", 2, h["tau"]["C"])
+    assert bare["cutoff"] == weight["cutoff"]
+    early_2 = {name: d["time_early"][name]["2"] for name in ("A", "C")}
+    assert weight["time_early"]["recorded"] == early_2["C"]
+    points = [
+        {"wave2": arms["A"]["caught_before_by_wave"]["2"], **early_2["A"],
+         "benign_fp_rate": arms["A"]["benign_fp_rate"]},
+        {"wave2": bare["wave2_caught_before"], **weight["time_early"]["without_points"],
+         "benign_fp_rate": bare["benign_fp_rate"]},
+        {"wave2": arms["C"]["caught_before_by_wave"]["2"], **early_2["C"],
+         "benign_fp_rate": arms["C"]["benign_fp_rate"]},
+    ]  # fmt: skip
+
+    def cell(row: dict[str, Any]) -> str:
+        return f"{row['wave2']} (τ {row['cutoff']}, {_pct(row['benign_fp_rate'])})"
+
     (ring_worlds,) = {d["per_world"][n]["spread"]["ring_accounts_flagged_share"]["worlds"] for n in ALL}
     (repeat,) = report["runs"]["repeats"]
     return {
@@ -286,8 +325,17 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
                       lambda g: g["indicator_and_recall"]),
                 split("_Of the exact identifiers: a recalled pattern had been verified too_",
                       lambda g: g["indicator_and_pattern"]),
-                split("_Of all: needed the weight that the code adds to the score for memory_",
+                split("_Of all: would be lost without the points that the code adds to the score for memory_",
                       lambda g: sum(g["missed_without_memory"].values())),
+            ]
+        ],
+        "How much earlier the points for memory make the flags (description, no test)": [
+            [
+                ["Wave 2, each arm at its frozen cutoff", "A", "C without the points", "C"],
+                [f"Caught early (of {of['2']})", *(str(row["wave2"]) for row in points)],
+                [f"Time early, mean over all {of['2']} campaigns (a miss counts as 0)",
+                 *(f"{row['mean_minutes']} min, {row['mean_steps']} steps" for row in points)],
+                ["Genuine customers flagged", *(_pct(row["benign_fp_rate"]) for row in points)],
             ]
         ],
         "Secondary tests H2-H6": [
@@ -337,6 +385,14 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
         ],
         "Cutoff sweep: detection against false positives": [
             [["τ", *ALL], *(per_arm(str(tau), lambda n, tau=tau: sweep(n, tau)) for tau in SWEEP)]
+        ],
+        "At stricter cutoffs (exploratory, no test)": [
+            [
+                ["Arm", *(f"At most {share:.0%} flagged" for share in SHARES)],
+                *([name, *(cell(strict[name][share]) for share in SHARES)] for name in ALL),
+                ["_C, scored without the points for memory_",
+                 *(cell(strict["C without points"][share]) for share in SHARES)],
+            ]
         ],
         "Per-world spread": [
             [
@@ -428,18 +484,45 @@ def statements(report: dict[str, Any]) -> list[str]:
     in_budget = [caught(n, "3", t) for n in ALL for t in range(1, cutoffs + 1)
                  if benign(n, t) <= report["budget"]]  # fmt: skip
     counts = ", ".join(map(str, citing["D-naive"]))
-    only = d["memory_evidence"]["only_treatment"]
+    only, every = d["memory_evidence"]["only_treatment"], d["memory_evidence"]["all_caught"]
     had = only["by_evidence"]
     assert had["indicator"] > only["campaigns"] / 2  # "Most of the extra catches"
-    for group in ("only_treatment", "all_caught"):  # "No catch needed the weight"
+    for group in ("only_treatment", "all_caught"):  # "no catch would be lost"
         assert not any(d["memory_evidence"][group]["missed_without_memory"].values())
     patterns, signals = d["memory_searches"]["patterns"], d["memory_searches"]["signals"]
     # "The search for patterns never had to choose": three of three, on every update.
     assert patterns["most_held"] == patterns["most_returned"] == RECALL_LIMIT == 3
     assert patterns["complete"] == patterns["updates"]
     assert signals["most_returned"] == CORROBORATION_LIMIT == 10  # "or ten"
+    weight, strict = d["memory_weight"], strict_cutoffs(report)
+    flags, delay = weight["first_flag"], weight["delay"]
+    assert flags["none"] == 0  # "all 108 catches would still have come before the harm"
+    # "All 61 cases had an exact identifier ... and its points alone put the flag where C had it"
+    assert weight["later_by_evidence"]["indicator"] == weight["later_identifier_enough"] == flags["later"]
+    ours, theirs = weight["time_early"]["recorded"], d["time_early"]["A"]["2"]
+    bare = weight["time_early"]["without_points"]
+    lead = {key: (ours[key] - bare[key], ours[key] - theirs[key]) for key in ("mean_steps", "mean_minutes")}
+    assert round(lead["mean_steps"][0] / lead["mean_steps"][1], 2) == 0.5  # "Half of that lead in steps"
+    assert 0.7 < lead["mean_minutes"][0] / lead["mean_minutes"][1] < 0.8  # "about three quarters of it"
+    assert weight["genuine_customers_with_exact_match"] == 0  # so other points "did cost false alarms"
+    flagged = round(weight["sweep_without_points"][tau["C"] - 1]["benign_fp_rate"] * total)
+    low, mid, high = SHARES
+    for name in ALL:  # "The cutoffs for 5% are the frozen ones."
+        assert strict[name][high]["cutoff"] == tau[name]
+    for share in SHARES:  # "Without memory the rules do better than the model agents"
+        assert strict["B0"][share]["wave2"] > strict["A"][share]["wave2"]
+    strictest = strict["C"][low]["cutoff"]
+    left = weight["sweep_without_points"][strictest - 1]["wave2_caught_before"]
+    own = strict["C without points"][low]["wave2"]
+    assert own > max(strict[name][low]["wave2"] for name in ("A", "B", "B0"))  # "more than A, B and B0"
+    assert c["benign_fp_customers"] <= a["benign_fp_customers"]  # "C flags no more ... than A"
     found = [
         # In short
+        f"On average over the {ours['campaigns']} campaigns, C's first flag came {ours['mean_steps']} steps"
+        f" and {ours['mean_minutes']} minutes before the harm, A's {theirs['mean_steps']} steps and"
+        f" {theirs['mean_minutes']} minutes (a miss counts as 0)",
+        f"Where each arm flags at most {low:.0%} of genuine customers, C still catches"
+        f" {strict['C'][low]['wave2']} of {of['2']} campaigns and A {strict['A'][low]['wave2']}",
         f"caught {k['C', '2']} of {of['2']} campaigns before the harm, against {k['A', '2']} of {of['2']} for"
         f" arm A, the same model agents without memory: a pooled lift of {primary['lift_pp']:+.1f} percentage"
         f" points, exact two-sided sign-flip p = {p} over the {worlds} worlds",
@@ -484,6 +567,20 @@ def statements(report: dict[str, Any]) -> list[str]:
         "where A does not, but in these runs that happened on"
         f" {d['memory_evidence']['asked_only_by_treatment']} events",
         f"The {had['none']} that only C caught are different answers of the model",
+        # the points for memory
+        f"Without them all {sum(flags.values())} catches would still have come before the harm. At"
+        f" {flags['later']} of the {sum(flags.values())} the first flag would have come later, by"
+        f" {delay['mean_steps']} steps and {delay['mean_minutes']} minutes on average (median"
+        f" {delay['median_steps']:g} steps and {delay['median_minutes']:g} minutes); at {flags['same']} it is"
+        " the same event",
+        f"in {every['indicator_and_pattern']} of C's {every['by_evidence']['indicator']} catches with an"
+        " exact identifier a recalled pattern had been verified too",
+        f"they did cost false alarms: {c['benign_fp_customers']} genuine customers flagged instead of"
+        f" {flagged}",
+        f"{lead['mean_steps'][0]:.2f} of the {lead['mean_steps'][1]:.2f} steps, and"
+        f" {lead['mean_minutes'][0]:.1f} of the {lead['mean_minutes'][1]:.1f} minutes",
+        f"All {flags['later']} cases had an exact identifier of a confirmed attack at C's first flag",
+        f"Added after it were only the evidence in the {flags['later']} cases",
         f"A caught {primary['cells']['both']} of the {k['C', '2']} too",
         f"the observed direction favours the rules ({k['B0', '2']} against {k['A', '2']})",
         f"C caught {k['C', '3']} of {of['3']} wave-3 campaigns early, A {k['A', '3']} of {of['3']}"
@@ -512,6 +609,17 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" own frozen cutoff, so its counts ({k['A', '3']} and {k['C', '3']}) also contain that one-point"
         f" step. No arm catches more than {max(in_budget)} of {of['3']} at any cutoff where its pooled benign"
         f" rate is at most {budget} (checked over all {cutoffs} cutoffs of the report",
+        # stricter cutoffs
+        f"at which at most {low:.0%}, {mid:.0%} or {high:.0%} of genuine customers are flagged, pooled over"
+        f" the {worlds} worlds. Each cell gives wave 2 caught early (of {of['2']})",
+        f"C catches {strict['C'][high]['wave2']} against A's {strict['A'][high]['wave2']} at most"
+        f" {high:.0%} flagged, {strict['C'][mid]['wave2']} against {strict['A'][mid]['wave2']} at most"
+        f" {mid:.0%}, and {strict['C'][low]['wave2']} against {strict['A'][low]['wave2']} at most {low:.0%}."
+        f" The cutoffs for {high:.0%} are the frozen ones",
+        f"At C's cutoff for {low:.0%} ({strictest}), {left} of its {strict['C'][low]['wave2']} catches would"
+        f" be left without them. C without the points, at its own cutoff for {low:.0%}, catches {own}",
+        f"in arm C's {worlds} reported runs, {weight['genuine_customers_with_exact_match']} genuine customers"
+        " had one",
         f"{len(paused)} of the {used} runs paused once each at a usage limit:"
         f" A in world 8 ({seconds['A', 8]} s) and world 15 ({seconds['A', 15]} s),"
         f" B in world 18 ({seconds['B', 18]} s),"
