@@ -95,7 +95,7 @@ def test_a_card_nobody_used_or_that_was_not_stored_says_so(meko: dict[str, M.Mek
     card = dataclasses.replace(meko[D.ON].cards[0], uses=(), state="degraded")
     steps = L.story(card)
     assert "was not stored (degraded)" in steps[1].text
-    assert steps[2].title == "3 · No later case used it yet"
+    assert steps[2].title == "3 · No later case matched it yet"
     assert L.featured(()) is None
     assert L.featured([card, meko[D.ON].cards[1]]) == meko[D.ON].cards[1]  # one with a use first
 
@@ -145,7 +145,7 @@ def test_the_section_opens_the_meko_tab(runs: Path, monkeypatch: pytest.MonkeyPa
         "What the system learned, and who confirmed it",
         "1 · An analyst confirmed it",
         "2 · The system wrote it down",
-        "3 · A later case used it",
+        "3 · A later case matched it",
         "pattern-1.md",
         "What a reviewer should check",
         "Explanation only: a card changes no score",

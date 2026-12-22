@@ -176,13 +176,14 @@ injected claims.
 - The cards are uploaded by an agent of their own, `rta-curator`. A gateway that Meko refuses for its
   quota stops calling Meko, so a refused card must not stop the decider's searches. A card that was
   not indexed is recorded with its state (`degraded`, `failed: ...`) and never cited.
-- Each card costs one upload (`kb_upload`) and one status poll (`kb_search`) on FakeMeko, which
-  indexes at once; both are metered like the playbooks'. No search, memory write or turn is added.
-  The curator opens one conversation.
-- With playbooks and cards on, a card can take a playbook passage's place among the results of a
-  search. The playbook section is then ranked in process, as with memory off, and its `source` is
-  `local`. On world 100 this happens on 10 of the 190 case updates in waves 1 and 2, and the section
-  named is the same.
+- Each card makes one upload call and one status poll on FakeMeko, which indexes at once. No search,
+  memory write or turn is added, and the curator opens one conversation. FakeMeko spends no quota; on
+  live Meko the quota ledger would count the upload (`kb_upload`) and each poll (`kb_search`) before it
+  is sent, as it does for the playbooks.
+- With playbooks and cards on, cards can take playbook passages' places among the results of a search.
+  Only when they leave no playbook passage at all is the section ranked in process, as with memory off,
+  and its `source` is then `local`. On world 100 this happens on 10 of the 190 case updates in waves 1
+  and 2, and the section named is the same.
 
 The run statistics (`pattern_cards`) hold each card's text, SHA-256, upload state, feed id and
 confirmation time. **Tests** ([`tests/test_pattern_cards.py`](../tests/test_pattern_cards.py)) compare

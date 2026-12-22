@@ -134,8 +134,8 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
      it and the card it wrote to the knowledge base, a later case that matched the pattern and
      names the card in its trace, and how many flagged or stepped-up cases still have no confirmed
      pattern behind them. The story follows the showcase's pattern and case. A table then lists every
-     pattern card: its feed item, steps, upload state, the cases that used it (by indicator or
-     behaviour) and in how many of them the case's own search also returned the card. Each card
+     pattern card: its feed item, steps, upload state, the cases that matched its pattern (by
+     indicator or behaviour) and in how many of them the case's own search also returned the card. Each card
      opens as the text that was uploaded. The cards are explanation only
      ([`docs/playbooks.md`](playbooks.md#pattern-cards-what-the-system-learned-written-down)).
    - **What our agents could not find.** The [retrieval gaps](retrieval-gaps.md), in the arm's view:
