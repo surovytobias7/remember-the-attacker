@@ -1,4 +1,4 @@
-"""The live replication of January 2027 rehearsed offline, as docs/live-day.md, section 7, has it.
+"""The live replication of January 2027 rehearsed offline, in the order of docs/live-january.md.
 
 Development worlds 100, 101 and 102 stand in for the reported worlds 3, 4 and 5 (``enter_january``):
 the committed freeze record with its frozen costs, allocation, settle time and τ, but with the stand-ins
@@ -636,4 +636,6 @@ def test_rta_live_check_can_ask_the_model_and_meko(january, live_settings, capsy
     with log(january).running():  # a live run goes on: its model client is left alone
         restores = cli.restores
         assert rta_command(capsys, *command)[0] == 1
+        with pytest.raises(LiveRunRefused, match="another live run is going"):  # its own lock, too
+            asyncio.run(live.connect(100, tmp_path / "live", Settings(), client(cli, strict=True)[0]))
         assert cli.restores == restores

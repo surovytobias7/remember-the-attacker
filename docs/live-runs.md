@@ -24,6 +24,8 @@ poisoning arms and the event store run on FakeMeko.
 
 ## The live replication on the reported worlds (step 6)
 
+The commands of the January days, in order, are in [the runbook](live-january.md).
+
 After the tuning freeze, arm C runs live on the reported worlds that the freeze record's
 `live_replication` names (from seed 3 on, in seed order; `rta budget plan` chooses them), as a
 descriptive replication. `rta run --seed <3-22> --live-confirm` takes such a seed only when **all** of these
@@ -205,7 +207,8 @@ again before its repeat, the command checks what the run is about to need
   pin, and the pinned model answers one small made-up case, of no world. The call takes the same
   path as a run's calls, so it is retried on the same schedule, and it waits for a usage limit to
   reset or for a login about to run out to be renewed. It is no part of the run: it is not in the
-  run's counts or its cache, and it has a model-call log of its own (`<run id>-preflight.jsonl`);
+  run's counts or its cache, and it has a model-call log of its own, named after an id made for the
+  check alone (`…-preflight.jsonl`);
 - Meko answers and takes the key: a set-up gateway opens a conversation in the signals development
   datapack. That is not metered and writes nothing into a datapack.
 
@@ -229,8 +232,9 @@ With **`--connect`** it then makes the checks of this section for real, with no 
 small model call, one Meko conversation, and the output folder (`--out`, default
 `data/generated/live-runs`). It spends no Meko quota. So the login, the CLI and the key can be tried
 days before the first world. It is refused while a live run goes on, because restoring the model
-client's configuration would disturb that run. Like every live command, it logs the end of a run
-whose process died.
+client's configuration would disturb that run. The other way round, a live run is refused while
+`--connect` still waits for a login or a usage limit: stop it with Ctrl-C first, which costs nothing.
+Like every live command, it logs the end of a run whose process died.
 
 ## The live-run log and retired datapacks
 
