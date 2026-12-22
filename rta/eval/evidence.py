@@ -24,14 +24,16 @@ alike apart from the memory evidence, so an extra catch with evidence is a catch
 model run asks the model afresh, so arm C can also flag a campaign because its answer differed. The
 definition is kept, and two counts are added:
 
-- ``missed_without_memory``: of each class, the catches that needed memory's own weight in the score:
-  with the same recorded channel risks and without that weight (``score_case``), no event before
-  completion reaches arm C's cutoff. This compares arm C with itself, so no second model answer is in
-  it. The channel risks are the model's, and it saw the confirmed patterns of the case, so memory may
-  have raised them too. An exact identifier can also open a case or update one, so that the agents are
-  asked where arm A does not ask them, and the count keeps their risks. It can therefore understate
-  memory's part. ``asked_only_by_treatment`` says on how many events arm C asked its agents and arm A
-  did not; the events of a withheld wave are left out (``rta.detect.score.shown_world``).
+- ``missed_without_memory``: of each class, the catches that would be lost without the points that the
+  code adds to the score for memory (memory's weight): with the same recorded channel risks and without
+  them (``score_case``), no event before completion reaches arm C's cutoff. A catch that would only come
+  later is not counted here; ``rta.eval.weight`` counts those. This compares arm C with itself, so no
+  second model answer is in it. The channel risks are the model's, and it saw the confirmed patterns of
+  the case, so memory may have raised them too. An exact identifier can also open a case or update one,
+  so that the agents are asked where arm A does not ask them, and the count keeps their risks. It can
+  therefore understate memory's part. ``asked_only_by_treatment`` says on how many events arm C asked
+  its agents and arm A did not; the events of a withheld wave are left out
+  (``rta.detect.score.shown_world``).
 - ``indicator_and_recall``: of the ``indicator`` class, the cases in which a recalled memory had also
   been verified by then (a pattern by its steps, or a corroboration), and ``indicator_and_pattern``,
   those of them with a pattern. The pilot's classes name only the strongest evidence.
@@ -72,7 +74,7 @@ class Evidence:
     kind: str  # one of ``CLASSES``
     recalled: bool  # a recalled memory was verified in this case, here or at an earlier update
     pattern: bool  # a recalled pattern was (``recalled`` also holds for a corroboration)
-    without_memory: int  # the score of the same channel risks without memory's weight
+    without_memory: int  # the score of the same channel risks without the points for memory
 
 
 @dataclass(frozen=True)
@@ -245,9 +247,9 @@ def render(report: Mapping[str, Any], stamp: str) -> list[str]:
         f"## Memory evidence at arm {TREATMENT}'s first flag, wave {WAVE} (no test)",
         "",
         "The strongest memory evidence in the case at the first flagged event before completion (the split of"
-        " `rta recall`). In brackets: catches that needed memory's own weight, because with the same channel"
-        " risks and without it no event before completion reaches the cutoff; in the last row, those with a"
-        " pattern.",
+        " `rta recall`). In brackets: catches that would be lost without the points that the code adds for"
+        " memory, because with the same channel risks and without them no event before completion reaches the"
+        " cutoff (one that would only come later is not counted); in the last row, those with a pattern.",
         "",
         f"| Evidence | Only {TREATMENT} caught early ({only['campaigns']})"
         f" | All that {TREATMENT} caught early ({every['campaigns']}) |",

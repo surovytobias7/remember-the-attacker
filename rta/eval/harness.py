@@ -13,8 +13,9 @@
    false positives per campaign caught, time early, potentially avoidable transfer value, analyst
    load, step-ups per 100 benign sessions and ring accounts flagged after the first confirmation;
    cost and latency per 1,000 events from the run records (``rta.eval.runs``); what memory evidence
-   arm C's early wave-2 catches had (``rta.eval.evidence``), and what its memory searches had to
-   choose from (``rta.eval.searches``).
+   arm C's early wave-2 catches had (``rta.eval.evidence``), what its memory searches had to choose
+   from (``rta.eval.searches``), and how much earlier the points for memory make its flags
+   (``rta.eval.weight``).
 5. **H6.** The poisoning arms D and D-naive are fitted on the tuning worlds like every arm
    (protocol, decision 4) and replay every evaluation world once at their τ, for their counts of
    decisions citing an injected claim. No count depends on τ, but an arm infeasible at the
@@ -54,7 +55,7 @@ from rta.detect.agents import Runner
 from rta.detect.model_client import ModelClient
 from rta.detect.run import DEVELOPMENT_SEEDS, replay_world, run_id_for
 from rta.detect.score import PRE_FREEZE_WAVES, score_run, shown_waves, shown_world
-from rta.eval import added_rows, targeted
+from rta.eval import added_rows, targeted, weight
 from rta.eval import evidence as memory_evidence
 from rta.eval import runs as records
 from rta.eval import searches as memory_searches
@@ -457,6 +458,7 @@ def evaluate(
             "poisoning_arms": added_rows.describe(poisoning, budget, waves),
             "memory_evidence": memory_evidence.describe(by_arm),
             "memory_searches": memory_searches.describe(by_arm),
+            "memory_weight": weight.describe(by_arm),
         },
     }
     return _plain(report)
