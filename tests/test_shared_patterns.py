@@ -78,8 +78,12 @@ def first(
 
 def second(world: World, fake: FakeMeko, key: bytes | None = KEY) -> RunResult:
     """Detector 2: starts empty after it, on the same datapacks."""
+    return second_on(world, detector(fake, "two", key), "two")
+
+
+def second_on(world: World, memory: SharedMemory, run_id: str) -> RunResult:
     events = [e for e in world.events if epoch(e["ts"]) > handover(world)]
-    return replay(world, detector(fake, "two", key), "two", events, [])
+    return replay(world, memory, run_id, events, [])
 
 
 def pattern_rows(fake: FakeMeko, datapack: str = PATTERNS) -> dict[str, Any]:
@@ -202,20 +206,25 @@ def test_a_restarted_detector_does_not_mistake_an_old_pattern_for_its_new_one() 
 # ----- planted, changed and replayed patterns -----------------------------------------------------
 
 
-def genuine_behaviour(world: World, taken: SharedMemory) -> list[list[Any]]:
-    """The steps of a genuine customer's own case after the handover: what an attacker who wants a false
-    alarm would plant."""
-    fake = FakeMeko()
-    memory = detector(fake, "look", None)
-    events = [e for e in world.events if epoch(e["ts"]) > handover(world)]
-    replay(world, memory, "look", events, [])
+def genuine_behaviour(world: World) -> tuple[str, list[list[Any]]]:
+    """The genuine customer after the handover who comes closest to being flagged, and their steps: what an
+    attacker who wants a false alarm would plant."""
+    memory = detector(FakeMeko(), "look", None)
+    result = second_on(world, memory, "look")
     victims = {c["victim_account_id"] for c in world.truth.campaigns}
     genuine = {a["account_id"] for a in world.truth.accounts} - victims
-    for case_id, account_id in memory.ledger._account.items():
-        steps = memory.ledger.steps_of(case_id)
-        if account_id in genuine and verified(steps):
-            return [[s.channel, sorted(s.signals), s.t - steps[0].t] for s in steps]
-    raise AssertionError("no genuine customer to plant a pattern for")
+    top: dict[str, int] = {}
+    for d in result.decisions:
+        top[d["account_id"]] = max(top.get(d["account_id"], 0), d["score"])
+    cases = {d["case_id"]: d["account_id"] for d in result.decisions if d["case_id"]}
+    able = [
+        (top[account], case_id)
+        for case_id, account in cases.items()
+        if account in genuine and top[account] < CUTOFF and verified(memory.ledger.steps_of(case_id))
+    ]
+    _, case_id = max(able)
+    steps = memory.ledger.steps_of(case_id)
+    return cases[case_id], [[s.channel, sorted(s.signals), s.t - steps[0].t] for s in steps]
 
 
 async def plant(fake: FakeMeko, text: str, metadata: Mapping[str, Any], datapacks: Datapacks) -> None:
@@ -227,9 +236,9 @@ async def plant(fake: FakeMeko, text: str, metadata: Mapping[str, Any], datapack
 @pytest.mark.parametrize("key", [None, OTHER_KEY, KEY], ids=["unsigned", "another-key", "our-key"])
 def test_a_planted_pattern_counts_only_with_our_key(world: World, key: bytes | None) -> None:
     """The same planted pattern, a genuine customer's behaviour, three times. The last case is the control:
-    it would have flagged the customer, so what stops the first two is the signature."""
+    it gets the customer flagged, so what stops the first two is the signature."""
     fake = FakeMeko()
-    steps = genuine_behaviour(world, first(world, FakeMeko()))
+    customer, steps = genuine_behaviour(world)
     content = {
         "pattern_id": "pattern-9",
         "signals": sorted({n for _, s, _ in steps for n in s}),
@@ -242,6 +251,8 @@ def test_a_planted_pattern_counts_only_with_our_key(world: World, key: bytes | N
     result = second(world, fake)
     seen = recalled(result)
     assert seen
+    flagged = {d["account_id"] for d in result.decisions if d["score"] >= CUTOFF}
+    assert (customer in flagged) == (key == KEY)
     if key == KEY:
         assert counted(result) == {"planted/pattern-9"}
         return
@@ -459,10 +470,16 @@ def test_a_signature_on_something_else_is_not_one_on_a_pattern() -> None:
     assert why({**genuine(), "signature": plain}) == "bad_signature"
 
 
-def test_a_pattern_no_detector_would_read_is_never_signed() -> None:
+def test_a_pattern_no_detector_would_read_is_never_signed(monkeypatch: pytest.MonkeyPatch) -> None:
     writer = SharedPatterns(PATTERNS, "a run with spaces", "rta-decider", KEY)
     with pytest.raises(ValueError, match="cannot be signed: run"):
         writer.sign("confirmed-1", TEXT, CONTENT)
+    size = len(genuine()["signed"])
+    monkeypatch.setattr(shared_patterns, "MAX_CHARS", size)
+    assert why(genuine()) is None
+    monkeypatch.setattr(shared_patterns, "MAX_CHARS", size - 1)
+    with pytest.raises(ValueError, match="cannot be signed: content"):
+        genuine()
 
 
 # ----- the key and the switch ---------------------------------------------------------------------

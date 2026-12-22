@@ -7,20 +7,21 @@ Off everywhere unless :func:`attach_shared` is called: in no arm, no run of ``rt
 **What changes.** The detector that turns an analyst's confirmation into a pattern signs it
 (:meth:`SharedPatterns.sign`), and a detector rebuilds a recalled pattern from the memory itself
 (:meth:`SharedPatterns.rebuild`). The case is then checked against the rebuilt steps by the same code as ever
-(``rta.detect.behaviour``: the order, the tempo, at least four steps over three channels). No score, rule or
-weight is new.
+(``rta.detect.behaviour``: the first step, the order, the tempo, at least four steps over three channels). No
+score, rule or weight is new.
 
 **Why a signature.** Any agent of a Meko account can write a memory and can overwrite the text of any other,
 and Meko records no editor. So what a memory says about itself proves nothing. The signature is an HMAC with a
 key that only our detectors hold (``RTA_PATTERN_KEY``); the key is never written to Meko, a trace or a log. It
-covers the pattern, the memory's text, who confirmed it and the datapack it was written to. A changed pattern,
-one that somebody planted, and a genuine one copied into another datapack are all rejected, and the trace says
-why.
+covers the pattern, the memory's text, the confirmation it came from and the datapack it was written to. A
+changed pattern, one that somebody planted, and a genuine one copied into another datapack are all rejected,
+and the trace says why.
 
-**What it does not prove.** The key is shared: a valid signature says that a holder of the key signed this,
-not which one, and whoever has the key can sign anything. It does not stop somebody from deleting memories, or
-from filling the few places of a search with others. A signed pattern stays valid until its memory is gone or
-the key is changed: nothing here withdraws one confirmation.
+**What it does not prove.** The key is shared. A valid signature says that a holder of the key signed this,
+not which one, and the names in the content are the signer's own. Whoever has the key can sign anything. It
+does not stop somebody from deleting memories, or from filling the few places of a search with others. A
+signed pattern stays valid until its memory is gone or the key is changed: nothing here withdraws one
+confirmation.
 
 **One string.** The signed content is one JSON string in the memory's metadata, and the signature covers its
 exact characters. It is checked before anything is parsed, and nothing outside it is used.
@@ -129,6 +130,7 @@ class SharedPatterns:
             }
         )
         try:
+            _bounded(content)
             _parse(content)
         except _Malformed as exc:  # never write what no detector would read
             raise ValueError(f"this pattern cannot be signed: {exc}") from None
@@ -140,33 +142,32 @@ class SharedPatterns:
     # ----- reading -------------------------------------------------------------------------------
 
     def rebuild(self, hit: MemoryHit, own: Mapping[str, Pattern]) -> tuple[Pattern | None, dict[str, Any]]:
-        """The pattern a recalled memory holds, or None, and what the trace says about it: who confirmed it,
-        or why it is rejected. A genuine pattern that no case can match is returned with its reason.
+        """The pattern a recalled memory holds, or None, and what the trace says about it: the confirmation
+        that its signer names, or why it is rejected. A genuine pattern that no case can match (it has fewer
+        steps or channels than a match needs) is returned with its reason, so the trace can name it.
 
         ``own`` are the patterns this process learned. A rebuilt pattern keeps its bare id only if it is one
         of them; any other is named with the run that confirmed it, because every detector counts its own
-        patterns from ``pattern-1``."""
+        patterns from ``pattern-1``. Two runs with the same run id would still share names, so a restarted
+        detector takes a new one."""
         content, signature = hit.metadata.get("signed"), hit.metadata.get("signature")
         if hit.source != "memory" or (content is None and hit.metadata.get("pattern_id") is None):
             return None, {"rejected": NOT_A_PATTERN}
         if content is None or signature is None:
             return None, {"rejected": UNSIGNED}
-        if not isinstance(content, str) or not content.isascii() or len(content) > MAX_CHARS:
-            return None, {"rejected": f"{MALFORMED}: content"}
-        if not isinstance(signature, str) or not _HEX.fullmatch(signature):
-            return None, {"rejected": f"{MALFORMED}: signature"}
-        if not hmac.compare_digest(signature, self._mac(content)):
-            return None, {"rejected": BAD_SIGNATURE}
         try:
+            _bounded(content)
+            _check("signature", isinstance(signature, str) and _HEX.fullmatch(signature))
+            if not hmac.compare_digest(signature, self._mac(content)):
+                return None, {"rejected": BAD_SIGNATURE}
             signed = _parse(content)
+            _check("pattern_id", signed["pattern_id"] == hit.metadata.get("pattern_id"))
         except _Malformed as exc:
             return None, {"rejected": f"{MALFORMED}: {exc}"}
         if signed["datapack"] != self.datapack:
             return None, {"rejected": OTHER_DATAPACK}
         if signed["text_sha256"] != _sha256(hit.text):
             return None, {"rejected": TEXT_CHANGED}
-        if signed["pattern_id"] != hit.metadata.get("pattern_id"):
-            return None, {"rejected": f"{MALFORMED}: pattern_id"}
         steps = tuple(
             Step(channel, frozenset(names), offset, "") for channel, names, offset in signed["steps"]
         )
@@ -214,8 +215,13 @@ def _shape(pattern: Pattern | None) -> tuple[Any, ...] | None:
 # ----- the strict check of a signed content -------------------------------------------------------
 
 
+def _bounded(content: object) -> None:
+    _check("content", isinstance(content, str) and content.isascii() and len(content) <= MAX_CHARS)
+
+
 def _parse(content: str) -> dict[str, Any]:
-    """The content, if it is exactly what :meth:`SharedPatterns.sign` writes; else raises ``_Malformed``."""
+    """The content, if it is exactly what :meth:`SharedPatterns.sign` writes; else raises ``_Malformed``.
+    Whether a signal can happen on its step's channel is not asked: no case would show such a step."""
     try:
         signed = json.loads(content)
         exact = isinstance(signed, dict) and canonical(signed) == content  # no repeated name, no NaN

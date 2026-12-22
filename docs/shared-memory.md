@@ -8,9 +8,9 @@ now a pattern that came back from Meko counted only if the *same process* had le
 detector, or a second one, got the patterns back and threw them all away.
 
 With this mode a detector takes the pattern from the memory itself. It then checks the case against it as
-before: the same steps in the same order, at a similar pace, at least four of them over three channels. No score
-and no rule is new. For one detector on its own nothing changes: a test replays two development worlds and gets
-the same decisions.
+before: the case must open like the pattern and follow at least four of its steps, over three channels, in their
+order and at a similar pace. It may skip some. No score and no rule is new. For one detector on its own nothing
+changes: a test replays two development worlds and gets the same decisions.
 
 ## Why it needs a signature
 
@@ -25,7 +25,7 @@ never sent to Meko and never written to a trace or a log.
 The signature covers one string in the memory's metadata. The string holds:
 
 - the pattern: its id, its signal names, and its steps with their channels and times;
-- who confirmed it: the agent, the run and the number of the analyst's confirmation;
+- where it comes from: the agent and the run that signed it, and the number of the analyst's confirmation;
 - the datapack it was written to, and a hash of the memory's text.
 
 There is no device, payee, phone number, customer or event in it. Exact identifiers of confirmed attacks still
@@ -33,8 +33,9 @@ never go to Meko, so **a second detector does not get them this way**.
 
 ## What is rejected
 
-The signature is checked before the string is read. After that the content is checked strictly. The trace names
-the reason for each memory that is not used (`rejected`), and who confirmed the ones that are (`confirmed_by`).
+The signature is checked before the string is read. After that the content is checked strictly. The trace gives
+the reason for each memory that is not accepted as a pattern (`rejected`), and the origin of each that is
+(`confirmed_by`). An accepted pattern is still only a candidate: `verified` says whether the case follows it.
 
 | `rejected` | What it means |
 |---|---|
@@ -48,16 +49,16 @@ the reason for each memory that is not used (`rejected`), and who confirmed the 
 
 Tests plant such memories beside the genuine ones ([`tests/test_shared_patterns.py`](../tests/test_shared_patterns.py)).
 One plants the steps of a genuine customer as a "confirmed attack". Unsigned, or signed with another key, it
-changes no decision. Signed with our key it is accepted, so the signature is what stops it.
+changes no decision. Signed with our key it gets that customer flagged, so the signature is what stops it.
 
 ## What a signature does not do
 
-- **It does not say which detector signed.** All of them hold the same key. The name in the pattern is what the
-  signer wrote there. Whoever steals the key can plant patterns.
+- **It does not say which detector signed.** All of them hold the same key, and the names in the pattern are what
+  the signer wrote there. Whoever steals the key can plant patterns.
 - **It does not keep a pattern in Meko.** Somebody who can write to the account can also delete patterns, or add
   so many memories that the genuine ones are not among the three that a search returns.
-- **It does not take a confirmation back.** A signed pattern counts until its memory is deleted. A new key
-  invalidates all patterns at once.
+- **It does not take a confirmation back.** A signed pattern counts until its memory is deleted, and somebody who
+  kept a copy can put it back into the same datapack. A new key invalidates all patterns at once.
 - **It does not judge the analyst.** A wrong confirmation is signed like a right one.
 
 ## Turning it on
@@ -70,6 +71,6 @@ shares the memory. This makes one:
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-Every detector needs a run id of its own. A pattern of another run is named after it, for example
+Every detector needs a run id of its own, a restarted one too. A pattern of another run is named after it, for example
 `detector-1/pattern-2`, because each detector counts its own patterns from `pattern-1`. The mode works with the
 in-process store, not yet with `--store postgres`.
