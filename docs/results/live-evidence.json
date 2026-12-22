@@ -354,6 +354,7 @@
         "searches": 226,
         "different": 83,
         "repeated": 143,
+        "repeated_with_another_limit": 8,
         "new_pattern": {
           "repeated": 25,
           "returned": 25
@@ -385,6 +386,7 @@
         "searches": 272,
         "different": 91,
         "repeated": 181,
+        "repeated_with_another_limit": 2,
         "new_pattern": {
           "repeated": 22,
           "returned": 22
@@ -421,6 +423,7 @@
         "searches": 226,
         "different": 83,
         "repeated": 143,
+        "repeated_with_another_limit": 8,
         "new_pattern": {
           "repeated": 25,
           "returned": 25
@@ -549,6 +552,7 @@
         "searches": 272,
         "different": 91,
         "repeated": 181,
+        "repeated_with_another_limit": 2,
         "new_pattern": {
           "repeated": 22,
           "returned": 22
@@ -730,7 +734,8 @@
         "highest": 0.883
       },
       "lengths": 10,
-      "lengths_where_every_word_is_lower": 10
+      "lengths_where_every_word_is_lower": 10,
+      "lengths_where_every_word_is_higher": 0
     },
     "fake": {
       "every_word": {
@@ -746,7 +751,8 @@
         "highest": 0.936
       },
       "lengths": 10,
-      "lengths_where_every_word_is_lower": 0
+      "lengths_where_every_word_is_lower": 0,
+      "lengths_where_every_word_is_higher": 10
     }
   },
   "seconds_to_next_search": [
@@ -884,7 +890,8 @@
             "block"
           ]
         }
-      ]
+      ],
+      "either": []
     },
     {
       "seed": 1,
@@ -939,7 +946,8 @@
             "block"
           ]
         }
-      ]
+      ],
+      "either": []
     }
   ],
   "trace": {

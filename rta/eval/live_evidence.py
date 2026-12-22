@@ -38,10 +38,11 @@ earlier case update of the run searched with the same text.
   (``score_spread`` is the largest difference). So the score that a stored signal would get is known when
   *another* search with the same question returned a signal with the same text. A signal **belongs in the
   answer** when that score is above the lowest score in the answer (by more than ``MARGIN``, so a tie decides
-  nothing), and every place of the answer is taken by another case's signal. ``every_search`` counts all such
-  (question, signal) pairs and those returned, ``new_signal`` those in which the signal was stored since the
-  question was last asked. The minutes are the real time between the two askings, from the run's log of its
-  calls.
+  nothing), and every place of the answer is taken by another case's signal. ``every_search`` counts every
+  such case (one search, one stored signal) and those in which the signal was returned, ``new_signal`` the
+  cases in which it was stored since the question was last asked. A new signal whose text no other search
+  with that question returned cannot be judged, and is not counted. The minutes are the real time between
+  the two askings, from the run's log of its calls.
 - ``questions``, ``every_word``: the questions for which a signal of another case was stored that holds every
   word of the question, and those whose search returned at least one of these; apart for questions asked for
   the first time in the run. ``newer_in_answer`` counts those whose answer left out such a signal and held one
@@ -54,9 +55,11 @@ earlier case update of the run searched with the same text.
 
 A word is a run of letters and digits (with inner hyphens, dots and underscores), as in FakeMeko's ranking.
 
-**What the points did** (``points``): the live runs' case updates whose action at τ changes when the points
-for the recalled memories are taken away, or those for the exact identifiers, with the model's answers held.
-The attacks of wave 3 are left out, as everywhere on a tuning world.
+**What the points did** (``points``): the live runs' case updates that would have had another action at τ
+without some of the points for memory, with the model's answers held. ``recalled`` takes away the points for
+recalled memories only, ``identifier`` those for exact identifiers only, each from the full score. ``either``
+lists the updates that change only without both, so where one kind alone is enough. The attacks of wave 3 are
+left out, as everywhere on a tuning world.
 
 **One trace** (``shown_case``): two updates of one case, with the memories that live Meko returned. Meko's
 memory ids are replaced by labels; the ids of the account, the datapacks, the conversation and the turn are
@@ -412,7 +415,7 @@ def agreement(pair: Pair, tau: int) -> dict[str, Any]:
 def questions(run: Retraced) -> dict[str, Any]:
     """One run's counts on its questions (module docstring)."""
     out: dict[str, Any] = {
-        "searches": 0, "different": 0, "repeated": 0,
+        "searches": 0, "different": 0, "repeated": 0, "repeated_with_another_limit": 0,
         "new_pattern": Counter(repeated=0, returned=0),
         "new_signal": Counter(repeated=0, returned=0),
         "every_word": Counter(
@@ -434,6 +437,7 @@ def questions(run: Retraced) -> dict[str, Any]:
         out["searches"] += 1
         if before is not None:
             out["repeated"] += 1
+            out["repeated_with_another_limit"] += before.limit != asked.limit
             stored = {p for p, _ in run.patterns[before.patterns : asked.patterns]}
             newer = {s.memory_id for s in run.signals[before.signals : asked.signals] if s.case_id != case_id}
             out["new_pattern"].update(repeated=bool(stored), returned=bool(stored) and stored <= patterns)
@@ -544,6 +548,7 @@ def pattern_scores(runs: Sequence[tuple[int, Retraced]]) -> dict[str, Any]:
         # Questions of the same number of signals: the median of the first group against the second's.
         "lengths": len(both),
         "lengths_where_every_word_is_lower": sum(median(g[True]) < median(g[False]) for g in both),
+        "lengths_where_every_word_is_higher": sum(median(g[True]) > median(g[False]) for g in both),
     }
 
 
@@ -569,27 +574,45 @@ def seconds_to_next_search(live_dir: Path) -> list[float]:
 
 
 def points(pair: Pair, tau: int) -> dict[str, Any]:
-    """The live run's case updates whose action the points for memory changed (module docstring)."""
+    """The live run's case updates whose action needed the points for memory (module docstring)."""
     from rta.detect.score import shown_waves, shown_world
 
     shown = shown_world(pair.world, shown_waves([pair.seed]))
     attack = {
         e["event_id"]: bool(label["is_attack"]) for e, label in zip(shown.events, shown.labels, strict=True)
     }
-    out: dict[str, Any] = {"updates": 0, "recalled": [], "identifier": []}
+    out: dict[str, Any] = {"updates": 0, "recalled": [], "identifier": [], "either": []}
+    recalled: dict[str, set[str]] = defaultdict(set)  # case id -> its accepted recalled patterns so far
     for trace in pair.live.traces:
+        recalled[trace["case_id"]] |= _accepted(trace)
         if trace["event_id"] not in attack:
             continue
         out["updates"] += 1
-        scores = [_score(trace, points=p) for p in ("none", "identifier", "all")]
-        none, identifier, every = (action_for(s, tau, guard_ok=g, in_case=True) for s, g in scores)
-        event = {"event_id": trace["event_id"], "attack": attack[trace["event_id"]]}
-        if identifier != none:
-            change = {"scores": [scores[0][0], scores[1][0]], "actions": [none, identifier]}
-            out["identifier"].append({**event, **change})
-        if every != identifier:
-            change = {"scores": [scores[1][0], scores[2][0]], "actions": [identifier, every]}
-            out["recalled"].append({**event, **change})
+        # An exact match replaces the recalled match of the same pattern (keep_stronger), so without the
+        # identifiers the recalled ones come back.
+        behaviour = [
+            {"pattern_id": p, "how": "behaviour", "evidence_ids": []}
+            for p in sorted(recalled[trace["case_id"]])
+        ]
+        scored = {
+            "all": _score(trace),
+            "recalled": _score(trace, points="identifier"),
+            "identifier": _score({**trace, "guard": {**trace["guard"], "pattern_matches": behaviour}}),
+            "either": _score(trace, points="none"),
+        }
+        action = {k: action_for(s, tau, guard_ok=g, in_case=True) for k, (s, g) in scored.items()}
+        needed = [k for k in ("recalled", "identifier") if action[k] != action["all"]]
+        if not needed and action["either"] != action["all"]:
+            needed = ["either"]
+        for kind in needed:
+            out[kind].append(
+                {
+                    "event_id": trace["event_id"],
+                    "attack": attack[trace["event_id"]],
+                    "scores": [scored[kind][0], scored["all"][0]],  # without them, and as it was
+                    "actions": [action[kind], action["all"]],
+                }
+            )
     return out
 
 

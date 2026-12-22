@@ -13,12 +13,13 @@ the runs, on 22 December.
 - **On live Meko, 99.5% of events got the same action as on FakeMeko** (4,266 of 4,287; 483 of 498 case
   updates). None of the 21 differences comes from Meko: with the model's answers held, live Meko's evidence
   gives the same action on every event.
-- **A repeated question brought every new memory that we can tell belonged in the answer**: 47 of 47
-  patterns and 53 of 53 signals. So we saw no old answer of the kind that
-  [yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588) reports, but few questions were repeated
-  within minutes.
-- **Live Meko left out the signals that hold every word of the question**: it returned one for 1 of 89
-  questions, FakeMeko for 98 of 98. This may be what the issue describes.
+- **We saw no old answers to repeated questions.** On all 47 repeated questions with a newly stored pattern,
+  the answer held it. In all 53 cases in which a new signal belonged in the answer by Meko's own score, it
+  was there. But few were repeated within minutes.
+- **Live Meko left out the signals that hold every word of the question.** It returned one for 1 of 89 such
+  questions, FakeMeko for 98 of 98. [yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588) says
+  that a new memory with the exact question in it did not come back either. We saw it on first askings too,
+  so here an old answer does not explain it.
 - [One live decision, step by step](#one-live-decision-step-by-step).
 
 The numbers are in [`results/live-evidence.json`](results/live-evidence.json). A test checks that this page
@@ -69,20 +70,22 @@ question it has already answered, even after a memory that answers it is added
 again: 324 of 498 case updates searched with a text that the run had used before. So we can count what came
 back.
 
-| What was new since the question was last asked | Came back | Asked again after (median) | Within 5 minutes |
+| What was new since the question was last asked | In the answer | Asked again after (median) | Within 5 minutes |
 | --- | --- | --- | --- |
-| A confirmed **pattern** | 47 of 47 | 27 minutes | 1 |
-| A **signal** that belongs in the answer by Meko's own score | 53 of 53 | 38 minutes | 2 |
+| A confirmed **pattern** (counted: repeated questions) | 47 of 47 | 27 minutes | 1 |
+| A **signal** that belongs in the answer by Meko's own score (counted: one search and one signal) | 53 of 53 | 38 minutes | 2 |
 
 **We saw no old answer.** Every new memory of which we can tell that it belonged in the answer was in it.
-For a pattern this is simple: the search has a place for each of the three. For a signal we use Meko's own
-score. The same question and the same text always got the same score (within 0.0006), so another search
-tells us what a stored signal scores. In all searches, new and old signals together, 290 of 290 that
-belonged in the answer were in it.
+For a pattern this is simple: a world has three, and the search has a place for each. For a signal we use
+Meko's own score. The same question and the same text always got the same score (within 0.0006), so another
+search tells us what a stored signal scores. New and old signals together, 290 of 290 cases in which a
+signal belonged in the answer had it there.
 
-*The limit:* most questions were asked again only after a longer time. 3 of these 100 came within 5 minutes.
-So we cannot rule out answers that are kept for a few minutes. (The first search after a pattern was stored,
-with any question, came 14 to 16 seconds later.) The issue's own steps wait 10 seconds or more.
+*Two limits.* Most questions were asked again only after a longer time: 1 of the 47 questions and 2 of the
+53 cases came within 5 minutes. So we cannot rule out answers that are kept for a few minutes. The issue's
+own steps wait 10 seconds or more. And we cannot judge a new signal whose text no other search with that
+question returned. (The first search after a pattern was stored, with any question, came 14 to 16 seconds
+later.)
 
 **But one kind of memory was missing.** A stored signal that holds *every word* of the question should fit
 it best. FakeMeko always returned one. Live Meko almost never did:
@@ -93,12 +96,13 @@ it best. FakeMeko always returned one. Live Meko almost never did:
 | Only questions asked for the first time | 0 of 15 | 17 of 17 |
 
 An old answer does not explain this. It also happened to questions asked for the first time, and on 80 of 89
-questions the answer held a signal that was stored *after* the one it left out. On 85 of the 89 other cases'
-signals took every place, so the case's own signals did not push it out.
+questions the answer held a signal that was stored *after* the one it left out. On 85 of the 89, other
+cases' signals took every place, so the case's own signals did not push it out.
 
-It is the score. Counted by single pairs of a question and a signal, live Meko returned 65 of 284 signals
-that hold at least 90% of the words but not all, and 2 of 674 that hold every word, with a score of 0.35.
-The patterns show it best. There are at most three, so all of them come back, also those that score low:
+The scores suggest why. Counted by single pairs of a question and a signal, live Meko returned 65 of 284
+signals that hold at least 90% of the words but not all, and 2 of 674 that hold every word, with a score of
+0.35. The patterns show it best. There are at most three, so all of them come back, also those that score
+low:
 
 | Search score of a pattern | Different pairs | Lowest | Median | Highest | FakeMeko's median |
 | --- | --- | --- | --- | --- | --- |
@@ -109,20 +113,20 @@ At each of the 10 question lengths that have both kinds, live Meko's median is l
 hold every word. On FakeMeko it is higher at each.
 
 **What we think, and what we do not know.** Live Meko seems to score a memory much lower when it holds every
-word of the question. This would fit the issue: its new memory contained the exact question, and a question
-in other words found it at once. We do not know what Meko does inside, and we did not test this on purpose:
-it is a count over runs that were made for something else. A direct test would ask the same question with
-one more word that no memory holds. We have not run it.
+word of the question. This would fit the issue: its new memory contained the exact question, and for a
+question in other words it ranked first. We do not know what Meko does inside, and we did not test this on
+purpose: it is a count over runs that were made for something else. A direct test would ask the same
+question with one more word that no memory holds. We have not run it.
 
 The issue also says that `selflearning_verify` always reports `no_change`. Our detector does not use that
 tool. The one verdict that we recorded, on 8 December, was `improved`, for a score that went from 0.3999 to
 0.4 ([recorded reply](../spikes/meko/out/09_promoted_and_verify.json)).
 
-**What it means for our system.** The signals most like the current case are the ones that live Meko left
-out. Signals that are nearly alike came back instead. Our code uses a recalled signal only as a pointer to
-another case, and checks that case's steps itself. In these two worlds this was enough: with FakeMeko's
-evidence instead, no action changes. We found this after the freeze, so the frozen system still asks its
-questions in the same way.
+**What it means for our system.** Live Meko left out the signals that name everything the current case
+shows. Signals that name nearly the same came back instead. Our code uses a recalled signal only as a
+pointer to another case, and checks that case's steps itself. In these two worlds this was enough: with
+FakeMeko's evidence instead, no action changes. We found this after the freeze, so the frozen system still
+asks its questions in the same way.
 
 ## One live decision, step by step
 
@@ -162,7 +166,7 @@ added nothing.
 
 | Memory | Score | What Meko returned | Our code's verdict |
 | --- | --- | --- | --- |
-| M1-M3, M7-M10, M12-M13 | 0.80-0.82 | signal: *device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; device already used by another account* (3 other wordings are near to it) | rejected |
+| M1-M3, M7-M10, M12-M13 | 0.80-0.82 | signal: *device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; device already used by another account* (the row also covers 3 slightly different texts) | rejected |
 | M11 | 0.81 | signal: *device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; device already used by another account* | **accepted**: that case went through the same steps |
 | M4 | 0.65 | **pattern-3**, a confirmed attack | rejected: no step matches |
 | M5 | 0.42 | **pattern-2**, a confirmed attack | **accepted**: 4 steps in 3 channels match |
@@ -208,12 +212,14 @@ cash-out follows at 11:01, after the block.
 
 ### How often the memories decided
 
-Over the 446 case updates of the two live runs (attacks of wave 3 left out), with the model's answers held:
+Over the 446 case updates of the two live runs (attacks of wave 3 left out), with the model's answers held,
+we took away one kind of points at a time:
 
-- The points for **recalled memories** changed the action **once, and it was a mistake**: a genuine
-  customer's transfer went from 88 to 90 and was blocked.
-- The points for an **exact identifier** of a confirmed attack changed it 13 times, from step-up to block,
-  each time on an attack. Our code matches these itself; they are never stored in Meko.
+- Without the points for **recalled memories**, one action changes, and **that one was a mistake**: a
+  genuine customer's transfer was blocked at 90, and would have been stepped up at 88.
+- Without the points for an **exact identifier** of a confirmed attack, 13 actions change, each from a block
+  to a step-up, and each on an attack. Our code matches identifiers itself; they are never stored in Meko.
+- There was no update on which either kind alone was enough, so this count hides none.
 
 So the points for exact identifiers decided far more here than those for recalled memories. What a recalled
 pattern adds through the model's own answer is not counted.
@@ -245,16 +251,17 @@ uv run rta liveruns --data data/generated
   `seed-1-memory-patterns-model`
 
 - **Question:** the text of a search. It is **repeated** when an earlier case update of the run searched
-  with the same text. A trace does not hold the text, so the detector's own code builds it again from the
-  world's events. The run is refused unless that code then gives the trace's verdict on every recalled
-  memory.
+  with the same text. 10 of the 324 asked for another number of signals (3 or 10) than the time before. A
+  trace does not hold the text, so the detector's own code builds it again from the world's events. The run
+  is refused unless that code then gives the trace's verdict on every recalled memory.
 - **Stored since:** stored after the previous search with that text and before this one.
-- **Belongs in the answer:** another search with the same question returned a signal with the same text, and
-  its score is above the lowest score in this answer. Only answers whose places are all taken by other
-  cases' signals are counted.
+- **Belongs in the answer:** other searches with the same question returned a signal with the same text, and
+  its score there (the median) is above the lowest score in this answer by more than 0.005. A smaller
+  difference is a tie and decides nothing. Only answers whose places are all taken by other cases' signals
+  are counted.
 - **Another case:** a trace leaves out the hits that belong to the case itself, so these are not counted.
 - **Any new signal:** of the 196 repeated questions with a new signal of another case, 85 brought at least
   one on live Meko and 138 on FakeMeko. This cannot show an old answer, because most new signals fit the
   question less well than older ones.
 - **Every word:** each word of the question is somewhere in the memory's text. A word is a run of letters
-  and digits, with inner hyphens.
+  and digits, with inner hyphens, dots or underscores.

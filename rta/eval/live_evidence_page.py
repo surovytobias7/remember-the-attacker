@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Any
 
 from rta.detect.pipeline import STEP_UP_AT
-from rta.eval.live_evidence import SOON, LiveEvidenceError, pairs_of_actions, total
+from rta.eval.live_evidence import MARGIN, SOON, LiveEvidenceError, pairs_of_actions, total
 
 ACTION = {"allow": "allow", "step_up": "step-up", "hold": "hold", "block": "block"}
 EVENTS = {"mfa_enroll": "a second factor is set up", "payee_add": "a new payee is added"}
@@ -76,7 +76,8 @@ def conclusions(r: Mapping[str, Any]) -> dict[str, bool]:
         and total(fake, "every_word", "returned") == total(fake, "every_word", "questions"),
         "patterns with every word score lower": every["highest"] < other["median"]
         and scores["live"]["lengths_where_every_word_is_lower"] == scores["live"]["lengths"]
-        and scores["fake"]["lengths_where_every_word_is_lower"] == 0,
+        and scores["fake"]["lengths_where_every_word_is_higher"] == scores["fake"]["lengths"]
+        and scores["fake"]["lengths"] == scores["live"]["lengths"],
         "FakeMeko puts an accepted pattern first, live Meko does not": all(
             b["rank"]["fake_first_is_accepted"] == b["rank"]["searches"] for b in back
         )
@@ -86,6 +87,7 @@ def conclusions(r: Mapping[str, Any]) -> dict[str, bool]:
             (e["attack"], e["actions"]) for p in points for e in p["recalled"]
         ]
         == [(False, ["step_up", "block"])],
+        "no action had both kinds of points where one was enough": not any(p["either"] for p in points),
         "exact identifiers changed actions on attacks only": all(
             e["attack"] and e["actions"] == ["step_up", "block"] for p in points for e in p["identifier"]
         ),
@@ -112,19 +114,24 @@ def conclusions(r: Mapping[str, Any]) -> dict[str, bool]:
 def summary(r: Mapping[str, Any]) -> list[str]:
     """The sentences that docs/tuning-results.md repeats."""
     agreed, live, fake = r["agreement"], r["questions"]["live"], r["questions"]["fake"]
+
+    def returned(rows: Sequence[Mapping[str, Any]]) -> str:
+        return _of(total(rows, "every_word", "returned"), total(rows, "every_word", "questions"))
+
     events, updates, new = total(agreed, "events"), total(agreed, "updates"), r["fresh"]["new_signal"]
     return [
         f"**On live Meko, {_share(total(agreed, 'same'), events)} of events got the same action as on "
         f"FakeMeko** ({_of(total(agreed, 'same'), events)}; {_of(total(agreed, 'updates_same'), updates)} "
         f"case updates). None of the {events - total(agreed, 'same')} differences comes from Meko: with the "
         "model's answers held, live Meko's evidence gives the same action on every event.",
-        "**A repeated question brought every new memory that we can tell belonged in the answer**: "
-        f"{_of(total(live, 'new_pattern', 'returned'), total(live, 'new_pattern', 'repeated'))} patterns and "
-        f"{_of(new['returned'], new['signals'])} signals. So we saw no old answer of the kind that {ISSUE} "
-        "reports, but few questions were repeated within minutes.",
-        "**Live Meko left out the signals that hold every word of the question**: it returned one for "
-        f"{_of(total(live, 'every_word', 'returned'), total(live, 'every_word', 'questions'))} questions, "
-        f"FakeMeko for {_of(total(fake, 'every_word', 'returned'), total(fake, 'every_word', 'questions'))}.",
+        "**We saw no old answers to repeated questions.** On all "
+        f"{total(live, 'new_pattern', 'repeated')} repeated questions with a newly stored pattern, the "
+        f"answer held it. In all {new['signals']} cases in which a new signal belonged in the answer by "
+        "Meko's own score, it was there. But few were repeated within minutes.",
+        "**Live Meko left out the signals that hold every word of the question.** It returned one for "
+        f"{returned(live)} such questions, FakeMeko for {returned(fake)}. {ISSUE} says that a new memory "
+        "with the exact question in it did not come back either. We saw it on first askings too, so here an "
+        "old answer does not explain it.",
     ]
 
 
@@ -172,7 +179,7 @@ after the runs, on 22 December.
 
 - {same}
 - {repeated}
-- {left_out} This may be what the issue describes.
+- {left_out}
 - [One live decision, step by step](#one-live-decision-step-by-step).
 
 The numbers are in [`results/live-evidence.json`](results/live-evidence.json). A test checks that this page
@@ -257,12 +264,14 @@ def _questions(r: Mapping[str, Any]) -> str:
         return _of(total(rows, key, n), total(rows, key, whole))
 
     new = _table(
-        ["What was new since the question was last asked", "Came back", "Asked again after (median)",
+        ["What was new since the question was last asked", "In the answer", "Asked again after (median)",
          f"Within {SOON} minutes"],
         [
-            ["A confirmed **pattern**", of(live, "new_pattern", "returned", "repeated"),
+            ["A confirmed **pattern** (counted: repeated questions)",
+             of(live, "new_pattern", "returned", "repeated"),
              f"{pattern['median']} minutes", str(pattern["within_5"])],
-            ["A **signal** that belongs in the answer by Meko's own score",
+            ["A **signal** that belongs in the answer by Meko's own score (counted: one"
+             " search and one signal)",
              _of(fresh["new_signal"]["returned"], fresh["new_signal"]["signals"]),
              f"{signal['median']} minutes", str(signal["within_5"])],
         ],
@@ -294,7 +303,6 @@ def _questions(r: Mapping[str, Any]) -> str:
     )
     asked = total(live, "every_word", "questions")
     in_place = _of(fresh["every_search"]["returned"], fresh["every_search"]["signals"])
-    soon = pattern["within_5"] + signal["within_5"]
     return f"""## Does live Meko return old answers?
 
 Another ContextCon team reported on 19 December that Meko's search keeps returning the same memories for a
@@ -305,16 +313,17 @@ with a text that the run had used before. So we can count what came back.
 {new}
 
 **We saw no old answer.** Every new memory of which we can tell that it belonged in the answer was in it. For
-a pattern this is simple: the search has a place for each of the three.
-For a signal we use Meko's own score. The same question and the
-same text always got the same score (within {fresh["score_spread"]}), so another search tells us what a stored
-signal scores. In all searches, new and old signals together, {in_place}
-that belonged in the answer were in it.
+a pattern this is simple: a world has three, and the search has a place for each. For a signal we use Meko's
+own score. The same question and the same text always got the same score (within {fresh["score_spread"]}), so
+another search tells us what a stored signal scores. New and old signals together, {in_place} cases in which
+a signal belonged in the answer had it there.
 
-*The limit:* most questions were asked again only after a longer time. {soon} of these
-{pattern["count"] + signal["count"]} came within {SOON} minutes. So we cannot rule out answers that are kept
-for a few minutes. (The first search after a pattern was stored, with any question, came
-{min(seconds):.0f} to {max(seconds):.0f} seconds later.) The issue's own steps wait 10 seconds or more.
+*Two limits.* Most questions were asked again only after a longer time: {pattern["within_5"]} of the
+{pattern["count"]} questions and {signal["within_5"]} of the {signal["count"]} cases came within
+{SOON} minutes. So we cannot rule out answers that are kept for a few minutes. The issue's own steps wait
+10 seconds or more. And we cannot judge a new signal whose text no other search with that
+question returned. (The first search after a pattern was stored, with any question, came {min(seconds):.0f} to
+{max(seconds):.0f} seconds later.)
 
 **But one kind of memory was missing.** A stored signal that holds *every word* of the question should fit it
 best. FakeMeko always returned one. Live Meko almost never did:
@@ -323,10 +332,10 @@ best. FakeMeko always returned one. Live Meko almost never did:
 
 An old answer does not explain this. It also happened to questions asked for the first time, and on
 {_of(total(live, "every_word", "newer_in_answer"), asked)} questions the answer held a signal that was stored
-*after* the one it left out. On {total(live, "every_word", "full_answers")} of the {asked} other cases'
+*after* the one it left out. On {total(live, "every_word", "full_answers")} of the {asked}, other cases'
 signals took every place, so the case's own signals did not push it out.
 
-It is the score. Counted by single pairs of a question and a signal, live Meko returned
+The scores suggest why. Counted by single pairs of a question and a signal, live Meko returned
 {of(live, "nearly_pairs", "returned", "pairs")} signals that hold at least 90% of the words but not all, and
 {of(live, "pairs", "returned", "pairs")} that hold every word, with a score of {" or ".join(back)}. The
 patterns show it best. There are at most three, so all of them come back, also those that score low:
@@ -337,20 +346,20 @@ At each of the {scores["live"]["lengths"]} question lengths that have both kinds
 lower for the patterns that hold every word. On FakeMeko it is higher at each.
 
 **What we think, and what we do not know.** Live Meko seems to score a memory much lower when it holds every
-word of the question. This would fit the issue: its new memory contained the exact question, and a question in
-other words found it at once. We do not know what Meko does inside, and we did not test this on purpose: it is
-a count over runs that were made for something else. A direct test would ask the same question with one more
-word that no memory holds. We have not run it.
+word of the question. This would fit the issue: its new memory contained the exact question, and for a
+question in other words it ranked first. We do not know what Meko does inside, and we did not test this on
+purpose: it is a count over runs that were made for something else. A direct test would ask the same
+question with one more word that no memory holds. We have not run it.
 
 The issue also says that `selflearning_verify` always reports `no_change`. Our detector does not use that
 tool. The one verdict that we recorded, on 8 December, was `improved`, for a score that went from 0.3999 to
 0.4 ([recorded reply](../spikes/meko/out/09_promoted_and_verify.json)).
 
-**What it means for our system.** The signals most like the current case are the ones that live Meko left out.
-Signals that are nearly alike came back instead. Our code uses a recalled signal only as a pointer to another
-case, and checks that case's steps itself. In these two worlds this was enough: with FakeMeko's evidence
-instead, no action changes. We found this after the freeze, so the frozen system still asks its questions in
-the same way."""
+**What it means for our system.** Live Meko left out the signals that name everything the current case shows.
+Signals that name nearly the same came back instead. Our code uses a recalled signal only as a
+pointer to another case, and checks that case's steps itself. In these two worlds this was
+enough: with FakeMeko's evidence instead, no action changes. We found this after the freeze, so the
+frozen system still asks its questions in the same way."""
 
 
 def _clock(ts: str) -> str:
@@ -442,13 +451,16 @@ accepted, the score was {last["fake"]["score"]} and the action the same.
 
 ### How often the memories decided
 
-Over the {total(r["points"], "updates")} case updates of the two live runs (attacks of wave 3 left out),
-with the model's answers held:
+Over the {total(r["points"], "updates")} case updates of the two live runs (attacks of wave 3 left out), with
+the model's answers held, we took away one kind of points at a time:
 
-- The points for **recalled memories** changed the action **once, and it was a mistake**: a genuine customer's
-  transfer went from {changed[0]["scores"][0]} to {changed[0]["scores"][1]} and was blocked.
-- The points for an **exact identifier** of a confirmed attack changed it {identifier} times, from
-  step-up to block, each time on an attack. Our code matches these itself; they are never stored in Meko.
+- Without the points for **recalled memories**, one action changes, and **that one was a mistake**: a genuine
+  customer's transfer was blocked at {changed[0]["scores"][1]}, and would have been stepped up at
+  {changed[0]["scores"][0]}.
+- Without the points for an **exact identifier** of a confirmed attack, {identifier} actions change, each
+  from a block to a step-up, and each on an attack. Our code matches identifiers itself; they are
+  never stored in Meko.
+- There was no update on which either kind alone was enough, so this count hides none.
 
 So the points for exact identifiers decided far more here than those for recalled memories. What a recalled
 pattern adds through the model's own answer is not counted."""
@@ -469,7 +481,7 @@ def _returned(update: Mapping[str, Any], needed: Mapping[str, int]) -> str:
             texts = list(dict.fromkeys(m["text"] for m in alike))
             what = f"signal: *{texts[0]}*"
             if len(texts) > 1:
-                what += f" ({len(texts) - 1} other wordings are near to it)"
+                what += f" (the row also covers {len(texts) - 1} slightly different texts)"
             verdict = "**accepted**: that case went through the same steps" if accepted else "rejected"
             rows.append([_labels(alike), _range([m["score"] for m in alike]), what, verdict])
     for m in update["memories"]:
@@ -544,16 +556,19 @@ uv run rta liveruns --data data/generated
 {runs}
 
 - **Question:** the text of a search. It is **repeated** when an earlier case update of the run searched with
-  the same text. A trace does not hold the text, so the detector's own code builds it again from the world's
-  events. The run is refused unless that code then gives the trace's verdict on every recalled memory.
+  the same text. {total(live, "repeated_with_another_limit")} of the {total(live, "repeated")} asked for
+  another number of signals (3 or 10) than the time before. A trace does not hold the text, so the detector's
+  own code builds it again from the world's events. The run is refused unless that
+  code then gives the trace's verdict on every recalled memory.
 - **Stored since:** stored after the previous search with that text and before this one.
-- **Belongs in the answer:** another search with the same question returned a signal with the same text, and
-  its score is above the lowest score in this answer. Only answers whose places are all taken by other cases'
-  signals are counted.
+- **Belongs in the answer:** other searches with the same question returned a signal with the same text, and
+  its score there (the median) is above the lowest score in this answer by more than {MARGIN}. A smaller
+  difference is a tie and decides nothing. Only answers whose places are all taken by other cases' signals
+  are counted.
 - **Another case:** a trace leaves out the hits that belong to the case itself, so these are not counted.
 - **Any new signal:** of the {total(live, "new_signal", "repeated")} repeated questions with a new signal of
   another case, {total(live, "new_signal", "returned")} brought at least one on live Meko and
   {total(fake, "new_signal", "returned")} on FakeMeko. This cannot show an old answer, because most new
   signals fit the question less well than older ones.
 - **Every word:** each word of the question is somewhere in the memory's text. A word is a run of letters and
-  digits, with inner hyphens."""
+  digits, with inner hyphens, dots or underscores."""

@@ -58,6 +58,7 @@ from tests.test_live_january import RECORD
 from tests.test_readme_links import HEADING, LINK, _slug
 
 DOCS = Path(__file__).parents[1] / "docs"
+PINNED = {"recalled": 0, "identifier": 21, "either": 8}  # world 100, rules agents, at 89
 COUNTED = json.loads((DOCS / "results" / "live-evidence.json").read_text("utf-8"))
 PAGE = (DOCS / "live-evidence.md").read_text("utf-8")
 
@@ -120,6 +121,8 @@ def test_the_counts_add_up():
         ("with every word", lambda r: _set(r["questions"]["live"][0]["every_word"], "returned", 2)),
         ("score lower", lambda r: _set(r["pattern_scores"]["live"], "lengths_where_every_word_is_lower", 9)),
         ("a wrong block", lambda r: _set(r["points"][0]["recalled"][0], "attack", True)),
+        ("where one was enough", lambda r: _set(r["points"][0], "either", r["points"][0]["recalled"])),
+        ("score lower", lambda r: _set(r["pattern_scores"]["fake"], "lengths_where_every_word_is_higher", 9)),
         ("on attacks only", lambda r: _set(r["points"][1]["identifier"][0], "attack", False)),
         ("score lowest", lambda r: _set(r["trace"]["updates"][1]["memories"][-1], "score", 0.7)),
         ("before the attack completed", lambda r: _set(r["trace"]["updates"][1], "action", "step_up")),
@@ -391,6 +394,47 @@ def test_a_different_answer_is_the_model_s_and_other_evidence_is_meko_s(pair):
     found = agreement(replace(pair, live=meko), tau)
     assert found["updates_same_risks"] == found["updates"] > found["updates_same_input"]
     assert found["fake_same_with_live_recall"] == found["same"] < found["events"]
+
+
+def test_each_kind_of_points_is_taken_away_alone(pair):
+    """Counted a second way: from the matches that stand at each update, with one kind of them removed."""
+    tau, found = 89, points(pair, 89)
+    third = {i for c in pair.world.campaigns if c["wave"] == 3 for i in c["event_ids"]}
+    recalled: dict[str, set[str]] = {}
+    expected: dict[str, list[str]] = {kind: [] for kind in PINNED}
+    for trace in pair.live.traces:
+        seen = recalled.setdefault(trace["case_id"], set())
+        seen |= {m["pattern_id"] for m in trace["memories_used"] if m["pack"] == "patterns" and m["verified"]}
+        if trace["event_id"] in third:
+            continue
+        exact = [m for m in trace["guard"]["pattern_matches"] if m["how"] == "indicator"]
+
+        def action(*, identifiers: bool, memories: bool, trace=trace, exact=exact, seen=seen) -> str:
+            matches = list(exact) if identifiers else []
+            if memories:
+                rest = sorted(seen - {m["pattern_id"] for m in matches})
+                matches += [{"pattern_id": p, "how": "behaviour", "evidence_ids": []} for p in rest]
+            guard = {**trace["guard"], "pattern_matches": matches}
+            corroboration = trace["corroboration"] if memories else None
+            score, allows = live_evidence._score({**trace, "guard": guard, "corroboration": corroboration})
+            return live_evidence.action_for(score, tau, guard_ok=allows, in_case=True)
+
+        was = action(identifiers=True, memories=True)
+        assert was == live_evidence.action_for(
+            trace["score"], tau, guard_ok=trace["guard"]["allows_block"], in_case=True
+        )
+        needs_recalled = action(identifiers=True, memories=False) != was
+        needs_identifier = action(identifiers=False, memories=True) != was
+        needs_one = action(identifiers=False, memories=False) != was
+        for kind, needed in (
+            ("recalled", needs_recalled),
+            ("identifier", needs_identifier),
+            ("either", needs_one and not needs_recalled and not needs_identifier),
+        ):
+            if needed:
+                expected[kind].append(trace["event_id"])
+    assert {kind: [e["event_id"] for e in found[kind]] for kind in PINNED} == expected
+    assert {kind: len(ids) for kind, ids in expected.items()} == PINNED
 
 
 def test_the_points_leave_out_the_attacks_of_wave_3(pair):
