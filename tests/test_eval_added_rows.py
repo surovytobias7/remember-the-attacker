@@ -5,6 +5,7 @@ guard of tests/reported_guard.py is on for every test)."""
 from __future__ import annotations
 
 import asyncio
+import copy
 import statistics
 
 import pytest
@@ -84,6 +85,20 @@ def test_each_arm_is_scored_from_its_own_run_at_its_own_cutoff():
     assert added_rows.describe({}, 0.05, SHOWN) is None
 
 
+def test_only_the_naive_arms_turns_take_recall_slots_on_fakemeko():
+    """What the report says about the two arms next to C: a raw transcript can be recalled, and D's
+    id-only turns are not (docs/poisoning.md, "Limits")."""
+    recalled = {}
+    for poisoning in ("governed", "naive"):
+        _, result = asyncio.run(replay_world(100, memory="patterns", poisoning=poisoning))
+        texts = [m["text"] for trace in result.traces for m in trace.get("memories_used", ())]
+        assert texts
+        recalled[poisoning] = [text for text in texts if text.startswith("{")]  # a logged turn is JSON
+    assert recalled["governed"] == []
+    assert recalled["naive"]
+    assert all('"transcript"' in text for text in recalled["naive"])
+
+
 def record(
     seed, calls, *, events=1000, arms=("C",), role="evaluation", seconds=100.0, paused=0, agents="model"
 ):
@@ -144,3 +159,16 @@ def test_the_markdown_report_shows_the_rows_with_the_version_line(report):
     assert list(costs) == list(ARMS)
     assert [w["seed"] for w in costs["D"]["worlds"]] == list(SEEDS)
     assert added_rows.cost_cell(costs["D"]["spread"]["memory_calls"], "memory_calls") in section
+    assert "asks the model" not in section  # these are rules agents
+    assert "fallbacks)" not in section
+
+
+def test_the_markdown_report_marks_model_agents_and_fallbacks(report):
+    changed = copy.deepcopy(report)
+    changed["agents"]["D"] = "model"
+    changed["descriptive"]["poisoning_arms"]["arms"]["D"]["model_fallbacks"] = 2
+    text = "\n".join(added_rows.render(changed, "stamp"))
+    assert "Each run asks the model afresh." in text
+    assert "**Model fallbacks in arms D:**" in text
+    assert text.count("| D (fallbacks) |") == 2  # detection and descriptive rows
+    assert "| D-naive (fallbacks) |" not in text

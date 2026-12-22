@@ -40,9 +40,10 @@ cost and latency per world. All come from the same saved runs. No number publish
 - **Governed memory: no decision cited a planted claim.** Under simulated verbatim extraction,
   **0** of arm D's decisions cited a planted claim, against **42** of D-naive's (H6, Holm-adjusted
   p = 0.000244). D's zero is expected by design (it stores only ids), and the test counts
-  citations, not whether an uncited claim still reached the model or changed an action. As a
-  description without a test, D caught 105 and D-naive 106 of 120 wave-2 campaigns early, next to C's
-  108: in these runs governance shows in what is cited, not in what is caught.
+  citations, not whether an uncited claim still reached the model or changed an action. D
+  and D-naive, which also received the planted contacts, caught 105 and 106 of 120 wave-2 campaigns
+  early, next to C's 108: a description without a test, which shows no benefit of governance for
+  detection.
 
 The two p-values that are easy to mix up: **p = 0.000015** is the primary test (wave 2, C − A);
 **p = 0.0645** is H2 (wave 3, C − A) after Holm adjustment over H2-H6 (its raw p is 0.0215).
@@ -81,11 +82,11 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
 **D and D-naive next to C: a description, no test.** Their rows, here and in the tables below, were
 computed after all other results were known. They do not establish that D catches as much as C, or
 less. All three arms ran at cutoff 89, each fitted on its own tuning runs. The six planted contacts per
-world are not world events, so no row counts them. But D and D-naive also log every support contact,
-and their FakeMeko stores every logged turn as a memory, which can take a recall slot from genuine
-evidence; and every run asks the model afresh. Either can move a row. D-naive has no governance and
-its row is close to D's, so these rows show no benefit of governance for detection. What governance
-changes here is [what is cited](#memory-poisoning-d-against-d-naive-h6).
+world are not world events, so no row counts them. Two things can still move a row. Every run asks the
+model afresh. And in D-naive a raw support transcript, stored as a memory, can take a recall slot from
+genuine evidence; D's id-only turns [do not on FakeMeko](poisoning.md#limits). D-naive has no
+governance and its row is close to D's, so these rows show no benefit of governance for detection. What
+governance changes here is [what is cited](#memory-poisoning-d-against-d-naive-h6).
 
 ![Campaigns caught before the harm, per wave and arm: C catches 108 of 120 wave-2 campaigns against A's 75; on wave 3 C catches 2 of 100 against A's 10](images/results/early-catches.png)
 
@@ -323,6 +324,7 @@ also holds each world's own values (`per_world`, `cost_and_latency_per_world`).
 | Ring accounts flagged after the first confirmation (%), 17 worlds with such accounts | 61.28 ± 26.67 | 54.90 ± 22.45 | 58.34 ± 11.79 | 100.00 ± 0.00 | 100.00 ± 0.00 | 100.00 ± 0.00 |
 | Model calls per 1,000 events | 0.00 ± 0.00 | 143.42 ± 7.95 | 143.38 ± 7.94 | 149.53 ± 7.90 | 149.60 ± 7.89 | 149.56 ± 7.87 |
 | Input tokens per 1,000 events | 0 ± 0 | 321,971 ± 23,388 | 321,991 ± 22,674 | 348,061 ± 27,996 | 347,210 ± 25,748 | 347,798 ± 27,750 |
+| Cached input tokens per 1,000 events | 0 ± 0 | 321,619 ± 23,366 | 321,640 ± 22,654 | 347,685 ± 27,971 | 346,836 ± 25,724 | 347,423 ± 27,725 |
 | Output tokens per 1,000 events | 0 ± 0 | 63,899 ± 4,728 | 63,774 ± 4,235 | 69,881 ± 5,263 | 69,757 ± 4,786 | 69,880 ± 5,248 |
 | Memory calls per 1,000 events | 0.00 ± 0.00 | 0.00 ± 0.00 | 352.77 ± 18.24 | 471.82 ± 24.42 | 535.06 ± 25.77 | 535.03 ± 25.70 |
 | Seconds per 1,000 events | 0.12 ± 0.04 | 178.22 ± 22.82 | 179.17 ± 22.45 | 194.19 ± 24.71 | 195.28 ± 24.72 | 197.00 ± 25.53 |
@@ -364,10 +366,11 @@ The protocol asks for these too, and the evaluator's report does not have them:
 
 - **Step-ups an attacker would have passed** (protocol, "Decisions and flags"). The protocol counts one
   "only if the playbook gives them the factor", but does not say which factor a step-up asks for, and
-  no decision records one. The generator lists the factors each attacker holds, and that does not
-  settle it: for a stolen session the answer depends on whether a step-up accepts a session, and a
-  help-desk attacker holds the push factor only after enrolling a phone. A count would need a rule
-  made now, after the results, so there is none.
+  no decision records one. The generator lists the factors each attacker holds, and an early research
+  note sketched outcomes per playbook, but both leave the step-up's method open. For a stolen session
+  the answer also depends on whether a step-up accepts a session, and a help-desk attacker holds the
+  push factor only after enrolling a phone. A count would need a rule made now, after the results, so
+  there is none.
 - **Arm C on live Meko, worlds 3-5, and FakeMeko's agreement with it.** Planned for January 2027.
 
 ## Limitations

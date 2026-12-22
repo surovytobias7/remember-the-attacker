@@ -146,6 +146,9 @@ def test_the_poisoning_arms_rows_are_read_when_the_report_has_them() -> None:
         ("D-naive", 84, (44, 90, 3)),
     ]
     assert [a.name for a in r.arms] == ["B0", "A", "B", "C"]  # the charts keep the compared arms
+    assert C.poisoning_note(r).endswith("their detection rows are in docs/results.md.")
+    older = C.poisoning_note(C.parse_results(synthetic_report()))
+    assert older.endswith("this report has no detection rows for them.")
     with pytest.raises(C.ResultsError, match=r"poisoning_arms\.arms\.D: benign rate"):
         C.parse_results(with_poisoning_rows(benign_fp_customers=1))
     with pytest.raises(C.ResultsError, match="same number of wave-2 campaigns"):

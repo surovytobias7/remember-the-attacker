@@ -17,14 +17,16 @@ unchanged: this adds descriptions that the protocol already asked for and the ev
   and nothing is concluded from D's or D-naive's rows next to arm C's.
 - **May they be scored like the other arms?** Yes: each run holds one decision per world event, checked
   as for every arm, and the injected contacts' decisions are kept apart. They are not a clean
-  comparison with arm C: these arms also log every support contact and store every turn as a memory,
-  and each run asks the model afresh. The results page says so.
+  comparison with arm C: each run asks the model afresh, and D-naive's raw transcripts, stored as
+  memories, can take a recall slot from genuine evidence (D's id-only turns do not on FakeMeko). The
+  results page says so.
 - **Still not reported: step-ups an attacker would have passed** ("Decisions and flags"). The protocol
   says "only if the playbook gives them the factor", but not which factor a step-up asks for, and no
   decision records one. The generator's `attacker_factors` does not settle it: for a stolen session
   the answer depends on whether a step-up accepts a session, and for the help-desk playbooks the
-  attacker holds the push factor only after enrolling a phone. Any count would need a rule made now,
-  after the results, so none was made.
+  attacker holds the push factor only after enrolling a phone. The research notes' sketch of step-up
+  outcomes (`ato_fraud_domain.md`) also makes them depend on the step-up's method. Any count would
+  need a rule made now, after the results, so none was made.
 - **The results page and one chart.** `rta/ui/results_app.py` shows the two rows when the report has
   them. The early-catches chart no longer says that the report has no detection row for D and D-naive;
   its bars are the same.

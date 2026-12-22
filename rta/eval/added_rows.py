@@ -15,9 +15,10 @@ reader must know to compare them with arm C:
 - The six injected contacts are not world events. The replay decides them, but keeps those
   decisions apart (``injected_decisions``), so no row counts them. They raise no signal and open no
   case (docs/poisoning.md), so they also date no case.
-- They can still act on later decisions, through memory: both arms log a turn for every support
-  contact, and their FakeMeko stores every logged turn as a memory, which can take a recall slot
-  from genuine evidence. So the arms differ from C in more than the injected contacts.
+- Both arms log a turn for every support contact, and their FakeMeko stores every logged turn as a
+  memory. D-naive's raw transcripts can take a recall slot from genuine evidence, and so act on
+  later decisions. D's id-only turns share no words with the queries and take none on FakeMeko
+  (docs/poisoning.md, "Limits").
 - Each arm is scored at its own cutoff, fitted on its own tuning runs.
 - Every run of a model arm asks the model afresh, so two runs of one arm would differ too.
 
@@ -94,13 +95,28 @@ def render(report: Mapping[str, Any], stamp: str) -> list[str]:
     d = report["descriptive"]
     lines: list[str] = []
     if (found := d.get("poisoning_arms")) is not None:
+        fell_back = [name for name, arm in found["arms"].items() if arm["model_fallbacks"]]
         lines += [
             "",
             "## Arms D and D-naive: detection and descriptive rows (no test)",
             "",
             "Scored like the other arms, at their own tau. The injected contacts are not world events and are"
-            " not counted. No test compares these arms with arm C, and each run asks the model afresh.",
+            " not counted. No test compares these arms with arm C. They also log every support contact, and"
+            " D-naive's raw transcripts can take a recall slot from genuine evidence.",
+            *(
+                ["Each run asks the model afresh."]
+                if any(report["agents"][name] == "model" for name in found["arms"])
+                else []
+            ),
             *([] if 3 in report["waves_shown"] else ["Wave 3 is withheld on development worlds."]),
+            *(
+                [
+                    f"**Model fallbacks in arms {', '.join(fell_back)}:** some of their model calls failed"
+                    " and fell back to the rules, so their rows are marked (fallbacks)."
+                ]
+                if fell_back
+                else []
+            ),
             "",
             *_arm_tables(found, report["waves_shown"], stamp),
         ]
@@ -132,6 +148,9 @@ def cost_cell(spread: Mapping[str, float] | None, metric: str) -> str:
 def _arm_tables(found: Mapping[str, Any], shown: Sequence[int], stamp: str) -> list[str]:
     from rta.eval.report import _num, _pct  # the report imports this module
 
+    def label(name: str) -> str:
+        return f"{name} (fallbacks)" if found["arms"][name]["model_fallbacks"] else name
+
     waves = [str(w) for w in shown]
     lines = [
         "| Arm | tau | " + " | ".join(f"Wave {w}" for w in waves) + " | Benign FP | Worlds over budget"
@@ -142,7 +161,7 @@ def _arm_tables(found: Mapping[str, Any], shown: Sequence[int], stamp: str) -> l
         caught = [f"{arm['caught_before_by_wave'][w]}/{arm['campaigns_by_wave'][w]}" for w in waves]
         flagged = f"{arm['benign_fp_customers']}/{arm['benign_cohort']} ({_pct(arm['benign_fp_rate'])})"
         ratio = found["fp_per_campaign_caught"][name]
-        cells = [name, arm["cutoff"], *caught, flagged, arm["worlds_over_budget"],
+        cells = [label(name), arm["cutoff"], *caught, flagged, arm["worlds_over_budget"],
                  "undefined" if ratio is None else f"{ratio:.2f}", arm["model_fallbacks"]]  # fmt: skip
         lines.append("| " + " | ".join(map(str, cells)) + " |")
     lines += ["", stamp, "",
@@ -154,7 +173,7 @@ def _arm_tables(found: Mapping[str, Any], shown: Sequence[int], stamp: str) -> l
         early, load = found["time_early"][name], found["analyst_load"][name]
         ring = found["ring_after_confirmation"][name]
         cells = [
-            name,
+            label(name),
             *(f"{early[w]['mean_minutes']} min, {early[w]['mean_steps']} steps" for w in waves),
             _pct(found["avoidable_transfer_value"][name]["share"]),
             f"{load['cases_per_day']} ({_pct(load['share_with_campaign_events'])})",

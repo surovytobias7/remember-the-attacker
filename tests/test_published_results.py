@@ -329,6 +329,7 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
                        " such accounts", "ring_accounts_flagged_share", 100),
                 cost_spread("Model calls", "model_calls"),
                 cost_spread("Input tokens", "input_tokens"),
+                cost_spread("Cached input tokens", "cached_input_tokens"),
                 cost_spread("Output tokens", "output_tokens"),
                 cost_spread("Memory calls", "memory_calls"),
                 cost_spread("Seconds", "seconds"),
@@ -411,8 +412,8 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" test: raw p = {raw2}, Holm-adjusted p = {holm2}",
         f"{sum(citing['D'])} of arm D's decisions cited a planted claim, against {sum(citing['D-naive'])} of"
         f" D-naive's (H6, Holm-adjusted p = {_p(h6['p_holm'])})",
-        f"D caught {k['D', '2']} and D-naive {k['D-naive', '2']} of {of['2']} wave-2 campaigns early, next to"
-        f" C's {k['C', '2']}: in these runs governance",
+        f"D and D-naive, which also received the planted contacts, caught {k['D', '2']} and"
+        f" {k['D-naive', '2']} of {of['2']} wave-2 campaigns early, next to C's {k['C', '2']}",
         f"p = {p} is the primary test (wave 2, C - A); p = {holm2} is H2 (wave 3, C - A) after Holm"
         f" adjustment over H2-H6 (its raw p is {raw2})",
         # the tables' own text and the charts' descriptions
@@ -522,6 +523,15 @@ def differences(text: str, rebuilt: Rebuilt) -> list[str]:
 
 def test_the_tables_and_the_stated_results_of_the_page_are_the_published_reports(page, rebuilt):
     assert differences(page, rebuilt) == []
+
+
+def test_the_per_world_table_has_every_metric_of_the_report(page, report):
+    """As the page says: one row, with its own label, per metric that the report has per world."""
+    d = every_arm(report)[1]
+    for name in ALL:
+        metrics = [*d["per_world"][name]["spread"], *d["cost_and_latency_per_world"][name]["spread"]]
+        (table,) = tables(page)["Per-world spread"]
+        assert len({row[0] for row in table[1:]}) == len(table) - 1 == len(metrics), name
 
 
 def test_any_changed_number_of_the_page_is_found(page, rebuilt):

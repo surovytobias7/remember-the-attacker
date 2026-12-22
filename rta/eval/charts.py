@@ -406,6 +406,16 @@ def version_stamp(results: FrozenResults) -> str:
     )
 
 
+def poisoning_note(results: FrozenResults) -> str:
+    """Why the early-catches chart has no bars for D and D-naive, and where their rows are."""
+    where = (
+        "their detection rows are in docs/results.md"
+        if results.poisoning_arms
+        else "this report has no detection rows for them"
+    )
+    return f"D and D-naive run for the poisoning test (H6); {where}."
+
+
 def source_lines(results: FrozenResults) -> list[str]:
     return [
         f"Source: rta eval --frozen on the saved reported runs · worlds {_worlds_label(results.seeds)}"
@@ -542,7 +552,7 @@ def early_catches_png(results: FrozenResults) -> bytes:
     )
     c.footer(
         [
-            "D and D-naive run for the poisoning test (H6); their detection rows are in docs/results.md.",
+            poisoning_note(results),
             *source_lines(results),
         ]
     )

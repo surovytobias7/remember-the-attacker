@@ -73,8 +73,9 @@ they were, and no test compares these arms with arm C. Three things limit such a
 - The six injected contacts are not world events. The replay decides them, but keeps those decisions
   apart, so no row counts them, and they open no case.
 - They, and every other support contact, are logged as turns that these arms' FakeMeko stores as
-  memories. Such a memory can take a recall slot from genuine evidence, so it can act on later
-  decisions ([`docs/poisoning.md`](poisoning.md)). Arm C logs no contact and extracts nothing.
+  memories. D-naive's raw transcripts can take a recall slot from genuine evidence, and so act on
+  later decisions. D's id-only turns share no words with the queries and take none on FakeMeko
+  ([`docs/poisoning.md`](poisoning.md#limits)). Arm C logs no contact and extracts nothing.
 - A model arm asks the model afresh in every run, so two runs of one arm would differ too. With rules
   agents D and D-naive decide every world event as arm C does, on the tuning and the development worlds.
 
