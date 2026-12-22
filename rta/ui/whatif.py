@@ -160,14 +160,14 @@ def switch_label(item: FeedItem) -> str:
 
 def switch_text(show: D.Showcase | None) -> str:
     """Two short sentences above the switches."""
-    text = "Switch one off to replay memory on without it (a few seconds)."
+    text = "**Try it:** switch one off to replay the world as if the analyst had not confirmed that attack."
     if show is not None and show.feed_id is not None:
-        text += f" {show.campaign.campaign_id}, the case shown, matched {show.feed_id}."
+        text += f" The chosen example matched {show.feed_id}."
     return text
 
 
 def invitation(show: D.Showcase) -> str:
-    """The end of the default story: what the button beside it does."""
+    """The help of the button under the chart: what it does."""
     return (
         f"Memory on matched {show.campaign.campaign_id} to {show.pattern_id}, which it learned from "
         f"{show.feed_id}. Take that confirmation away and see what is left: the world is replayed without "
@@ -323,11 +323,10 @@ def genuine_text(wi: WhatIf) -> str:
 
 def banner(wi: WhatIf) -> str:
     """The one sentence above the figures: that this is a what-if and no result, and what was withheld."""
-    patterns = {feed: p for p, feed in wi.base.runs[D.ON].pattern_feed.items()}
-    never = _and([patterns[f] for f in wi.feed_ids], "or")
+    attacks = "that attack" if len(wi.feed_ids) == 1 else "those attacks"
     return (
         f"**What-if on development world {wi.demo.seed}, not a result:** memory on was replayed "
-        f"{without(wi)}, so it never learned {never} (rules agents on FakeMeko)."
+        f"{without(wi)}, as if the analyst had never confirmed {attacks} (rules agents on FakeMeko)."
     )
 
 
@@ -358,11 +357,17 @@ def summary(wi: WhatIf) -> str:
     )
 
 
-def lead_change(wi: WhatIf, show: D.Showcase) -> tuple[str, str]:
-    """The showcase's lead without the withheld confirmations, and with every one, for the header."""
-    now = D.lead(wi.demo, show.campaign)
-    value = "never" if now is None else D.fmt_minutes(now.minutes) if now.minutes > 0 else "no lead"
-    return value, f"{D.fmt_minutes(show.lead.minutes)} {EVERY}"
+def reason(wi: WhatIf, campaign: D.Campaign) -> str:
+    """The sentence above the chart: where the two sides' scores of one attack part, if they do."""
+    old, new = (d.runs[D.ON].decision_by_event for d in (wi.base, wi.demo))
+    event_id = compared_at(wi, campaign)
+    if all(old[e]["score"] == new[e]["score"] for e in campaign.event_ids):
+        return f"{_capital(without(wi))}, every score of this attack stays the same."
+    step = campaign.event_ids.index(event_id) + 1
+    return (
+        f"At step {step} of {len(campaign.event_ids)} the score is {new[event_id]['score']} {without(wi)} "
+        f"and {old[event_id]['score']} {EVERY}; a hold or block needs {wi.demo.cutoff}."
+    )
 
 
 def side(demo: D.Demo, campaign: D.Campaign, event_id: str) -> str:

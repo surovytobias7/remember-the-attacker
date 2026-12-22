@@ -198,7 +198,7 @@ def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | No
     meko = runs[arm]
     cases = M.case_ids(meko)
     if not cases:
-        st.caption("This arm opened no case with an update.")
+        st.caption("This run opened no case with an update.")
         return
     default = M.first_flag_case(meko, [show.flag.event_id]) if show is not None else None
     index = cases.index(default) if default in cases else 0

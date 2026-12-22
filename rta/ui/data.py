@@ -49,7 +49,8 @@ OFF = "off"  # arm A's shape: no memory
 ON = "patterns"  # arm C's shape: shared signals plus confirmed patterns
 ARMS = (OFF, ON)
 ARM_NAMES = {OFF: "Memory off", ON: "Memory on"}
-ARM_SHAPES = {OFF: "arm A's shape: no memory", ON: "arm C's shape: signals + confirmed patterns"}
+# What each run remembers, in the viewer's words: arm A's and arm C's memory settings of the study.
+ARM_SHAPES = {OFF: "no memory", ON: "shared signals and confirmed attacks"}
 AGENTS = "rules"
 # World 105, chosen after looking at waves 1 and 2 of all twenty development worlds: a recalled pattern
 # carries its showcase, W2-05. The demo says so (rta.ui.guide.choice).
@@ -846,16 +847,16 @@ def story(demo: Demo, show: Showcase) -> list[StoryStep]:
         src = show.source
         outcome = {arm: OUTCOME_NAMES[arm_on_campaign(run, src).outcome] for arm, run in demo.runs.items()}
         result = (
-            f"both arms: {outcome[OFF]}"
+            f"with and without memory: {outcome[OFF]}"
             if outcome[OFF] == outcome[ON]
             else f"memory off: {outcome[OFF]}; memory on: {outcome[ON]}"
         )
         steps.append(
             StoryStep(
                 src.start,
-                f"Wave 1 · {src.playbook_name}",
-                f"{src.campaign_id} by crew {src.crew} hits {src.victim}. Neither arm has a pattern for it "
-                f"yet ({result}).",
+                f"First attack (wave 1) · {src.playbook_name}",
+                f"{src.campaign_id} by crew {src.crew} hits {src.victim}. Nobody has confirmed it yet, "
+                f"so memory has no pattern of it ({result}).",
             )
         )
     if show.learned_at is not None:
@@ -863,7 +864,7 @@ def story(demo: Demo, show: Showcase) -> list[StoryStep]:
             StoryStep(
                 show.learned_at,
                 "Analyst confirms the attack",
-                f"Both arms receive the confirmed event ids ({show.feed_id}). Memory on keeps them as "
+                f"Both runs receive the confirmed event ids ({show.feed_id}). Memory on keeps them as "
                 f"{show.pattern_id}; memory off has nowhere to keep them.",
             )
         )
@@ -878,15 +879,15 @@ def story(demo: Demo, show: Showcase) -> list[StoryStep]:
         seen = f"an identifier at {at} belongs to confirmed {show.pattern_id} (an exact indicator match)"
     text = f"{c.campaign_id} hits {c.victim}. What memory on knows: {seen}."
     if show.source is None:
-        title = "Wave 2 · a campaign memory on recognises"
+        title = "Later attack (wave 2) · one that memory on recognises"
     else:
         src = show.source
         if c.crew == src.crew:
-            title = "Wave 2 · the same crew again"
+            title = "Later attack (wave 2) · the same crew again"
         elif c.ring_id is not None and c.ring_id == src.ring_id:
-            title = "Wave 2 · another crew of the same ring"
+            title = "Later attack (wave 2) · another crew of the same ring"
         else:
-            title = "Wave 2 · another crew"
+            title = "Later attack (wave 2) · another crew"
         reuse = f", and both used {shared_text(show.shared)}" if show.shared else ""
         text += f" Evaluator's view: {crew_relation(c, src)}{reuse}."
     steps.append(StoryStep(show.recall.ts, f"{title} ({c.playbook_name})", text))
