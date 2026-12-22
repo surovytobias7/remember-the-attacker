@@ -2544,6 +2544,7 @@
           "none": 4
         },
         "campaigns": 108,
+        "indicator_and_pattern": 7,
         "indicator_and_recall": 9,
         "missed_without_memory": {
           "behaviour": 0,
@@ -2744,6 +2745,7 @@
           "none": 2
         },
         "campaigns": 35,
+        "indicator_and_pattern": 5,
         "indicator_and_recall": 7,
         "missed_without_memory": {
           "behaviour": 0,

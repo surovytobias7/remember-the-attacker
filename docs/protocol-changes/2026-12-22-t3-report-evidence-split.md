@@ -27,6 +27,9 @@ changes, and no arm is run.
     the 30 extra catches, among all 110 of arm C's;
   - of the catches by an exact identifier, those in which **a recalled memory had been verified too** by
     then, because the classes name only the strongest evidence.
+- **One refinement after the count.** That last count takes a recalled pattern and a shared signal
+  together. After it was known, the number with a recalled pattern was added next to it. No other count
+  or definition changed.
 - **Where it goes.** A new key of `eval.json`, `descriptive.memory_evidence`, a section of `eval.md`, and
   a short table next to the primary result in [`docs/results.md`](../results.md). The frozen evaluator now
   also reads arm C's `trace.jsonl`, and refuses traces that do not belong to the run's decisions or do

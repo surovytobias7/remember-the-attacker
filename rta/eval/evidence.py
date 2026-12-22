@@ -30,8 +30,8 @@ definition is kept, and two counts are added:
   it. The channel risks are the model's, and it saw the confirmed patterns of the case, so memory may
   have raised them too. The count can therefore understate memory's part.
 - ``indicator_and_recall``: of the ``indicator`` class, the cases in which a recalled memory had also
-  been verified by then (a pattern by its steps, or a corroboration). The pilot's classes name only
-  the strongest evidence.
+  been verified by then (a pattern by its steps, or a corroboration), and ``indicator_and_pattern``,
+  those of them with a pattern. The pilot's classes name only the strongest evidence.
 
 It is a description: no test, no p-value. A run's traces are checked against its decisions before
 they are read (``read``).
@@ -66,6 +66,7 @@ class Evidence:
 
     kind: str  # one of ``CLASSES``
     recalled: bool  # a recalled memory was verified in this case, here or at an earlier update
+    pattern: bool  # a recalled pattern was (``recalled`` also holds for a corroboration)
     without_memory: int  # the score of the same channel risks without memory's weight
 
 
@@ -76,6 +77,7 @@ class _Catch:
     seed: int
     kind: str  # the evidence at its first flag
     recalled: bool
+    pattern: bool
     missed_without_memory: bool
 
 
@@ -87,14 +89,17 @@ def of_run(
     from rta.detect.recall_report import classify, evidence_at  # it imports the harness
 
     found: dict[str, Evidence] = {}
-    recalled: dict[str, bool] = {}
+    patterns: set[str] = set()  # the cases with a verified recalled pattern so far
+    others: set[str] = set()  # and with a corroboration
     for trace in traces:
         case = trace["case_id"]
-        recalled[case] = recalled.get(case, False) or bool(
-            trace.get("corroboration")
-            or any(m["pack"] == "patterns" and m["verified"] for m in trace["memories_used"])
-        )
-        found[trace["event_id"]] = Evidence(classify(trace), recalled[case], _score(trace, memory=False)[0])
+        if any(m["pack"] == "patterns" and m["verified"] for m in trace["memories_used"]):
+            patterns.add(case)
+        if trace.get("corroboration"):
+            others.add(case)
+        pattern = case in patterns
+        without = _score(trace, memory=False)[0]
+        found[trace["event_id"]] = Evidence(classify(trace), pattern or case in others, pattern, without)
     at = evidence_at(traces, decisions)
     return {event: found[trace["event_id"]] for event, trace in at.items() if trace is not None}
 
@@ -175,10 +180,11 @@ def _catch(run: Any, campaign: Mapping[str, Any], cutoff: int) -> _Catch:
     before = ids[: ids.index(campaign["completion"]["event_id"])]
 
     def at(event: str) -> Evidence:  # outside a case update's score there is no memory evidence
-        return run.evidence.get(event) or Evidence("none", False, run.scores[run._index[event]])
+        return run.evidence.get(event) or Evidence("none", False, False, run.scores[run._index[event]])
 
     first = at(ids[run.first_flag(campaign, cutoff)])
-    return _Catch(run.seed, first.kind, first.recalled, max(at(i).without_memory for i in before) < cutoff)
+    missed = max(at(event).without_memory for event in before) < cutoff
+    return _Catch(run.seed, first.kind, first.recalled, first.pattern, missed)
 
 
 def _group(catches: Sequence[_Catch], run: Mapping[str, Any]) -> dict[str, Any]:
@@ -186,10 +192,12 @@ def _group(catches: Sequence[_Catch], run: Mapping[str, Any]) -> dict[str, Any]:
         counts = Counter(c.kind for c in found)
         return {kind: counts[kind] for kind in CLASSES}
 
+    exact = [c for c in catches if c.kind == "indicator"]
     return {
         "campaigns": len(catches),
         "by_evidence": count(catches),
-        "indicator_and_recall": sum(1 for c in catches if c.kind == "indicator" and c.recalled),
+        "indicator_and_recall": sum(c.recalled for c in exact),
+        "indicator_and_pattern": sum(c.pattern for c in exact),
         "missed_without_memory": count([c for c in catches if c.missed_without_memory]),
         "worlds": [
             {"seed": w.seed, "by_evidence": count([c for c in catches if c.seed == w.seed])}
@@ -227,8 +235,8 @@ def render(report: Mapping[str, Any], stamp: str) -> list[str]:
             for kind in CLASSES
         ),
         row(
-            "Of the exact identifiers: a recalled memory was verified too",
-            lambda g: g["indicator_and_recall"],
+            "Of the exact identifiers: a recalled memory was verified too (a pattern)",
+            lambda g: f"{g['indicator_and_recall']} ({g['indicator_and_pattern']})",
         ),
         "",
         stamp,

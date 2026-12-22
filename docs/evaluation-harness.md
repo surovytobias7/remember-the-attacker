@@ -88,7 +88,8 @@ first flagged a wave-2 campaign early (`rta/eval/evidence.py`; `descriptive.memo
 or none. It is the split of `rta recall` ([`docs/detection.md`](detection.md), "Pilot on the development
 worlds"), by that command's own functions, for the campaigns that only arm C caught early and for all
 that it caught early. Two counts go with it: the catches that needed memory's own weight in the score,
-and the exact-identifier catches in which a recalled memory had been verified too. It needs arms A and C
+and the exact-identifier catches in which a recalled memory, or a recalled pattern, had been verified
+too. It needs arms A and C
 and arm C's traces; `rta eval --frozen` reads them from `trace.jsonl`, and refuses traces that do not
 belong to the run's decisions. It is a description without a test, added after the reported results were
 known ([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-report-evidence-split.md)).

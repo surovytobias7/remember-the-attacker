@@ -280,8 +280,10 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
                 ["Strongest memory evidence at C's first flag", f"Only C caught early ({only['campaigns']})",
                  f"All that C caught early ({every['campaigns']})"],
                 *(split(label, lambda g, kind=kind: g["by_evidence"][kind]) for kind, label in EVIDENCE),
-                split("_Of the exact identifiers: a recalled memory had been verified too_",
+                split("_Of the exact identifiers: a recalled pattern or shared signal had been verified too_",
                       lambda g: g["indicator_and_recall"]),
+                split("_Of the exact identifiers: a recalled pattern had been verified too_",
+                      lambda g: g["indicator_and_pattern"]),
                 split("_Of all: needed the weight that the code adds to the score for memory_",
                       lambda g: sum(g["missed_without_memory"].values())),
             ]
@@ -462,6 +464,8 @@ def statements(report: dict[str, Any]) -> list[str]:
         f"{had['indicator']} of the {only['campaigns']} extra catches had an exact identifier, which a list"
         " kept next to the detector gives without Meko, and in"
         f" {had['behaviour'] + had['corroboration']} only Meko's recall (here its stand-in's) had found",
+        f"in {only['indicator_and_recall']} of the {had['indicator']} a recalled memory had been verified by"
+        f" then as well, in {only['indicator_and_pattern']} of them a pattern",
         f"A caught {primary['cells']['both']} of the {k['C', '2']} too",
         f"the observed direction favours the rules ({k['B0', '2']} against {k['A', '2']})",
         f"C caught {k['C', '3']} of {of['3']} wave-3 campaigns early, A {k['A', '3']} of {of['3']}"

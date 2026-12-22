@@ -156,7 +156,8 @@ and names the strongest evidence in the case, as the
 | Recalled pattern, verified by its steps | 3 | 5 |
 | Shared signal of another account's case, recalled and verified | 0 | 0 |
 | None | 2 | 4 |
-| _Of the exact identifiers: a recalled memory had been verified too_ | 7 | 9 |
+| _Of the exact identifiers: a recalled pattern or shared signal had been verified too_ | 7 | 9 |
+| _Of the exact identifiers: a recalled pattern had been verified too_ | 5 | 7 |
 | _Of all: needed the weight that the code adds to the score for memory_ | 0 | 0 |
 
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
@@ -164,6 +165,9 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
 - **What this means for the use of Meko:** in these runs 30 of the 35 extra catches had an exact
   identifier, which a list kept next to the detector gives without Meko, and in 3 only Meko's recall
   (here its stand-in's) had found something.
+- **What "had an exact identifier" does and does not show.** The code had a match that needs no Meko. It
+  is not proof that recall added nothing: in 7 of the 30 a recalled memory had been verified by then as
+  well, in 5 of them a pattern. It is not proof either that the identifier caused the catch.
 - **The table says what the case had, not what the model relied on.** No catch needed the weight that the
   code adds for memory: the model's own channel risks reached the cutoff without it. Arms A and C differ
   only in memory and in their own cutoffs, so memory's effect lies in the model's answers. The channel
@@ -171,7 +175,8 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
 - **None** means that the model answered differently: every run asks it afresh. In the last column, A
   caught 73 of the 108 too, without any memory.
 - This split was counted after the results were known, by a rule that was
-  [committed before the count](protocol-changes/2026-12-22-t3-report-evidence-split.md).
+  [committed before the count](protocol-changes/2026-12-22-t3-report-evidence-split.md); only the row
+  for the recalled pattern was added after it.
 
 ## Secondary tests H2-H6
 

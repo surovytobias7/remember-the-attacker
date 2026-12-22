@@ -50,6 +50,7 @@ def test_every_group_adds_up(report):
             assert sum(w["by_evidence"][kind] for w in group["worlds"]) == group["by_evidence"][kind]
             assert group["missed_without_memory"][kind] <= group["by_evidence"][kind]
         assert group["missed_without_memory"]["none"] == 0
+        assert group["indicator_and_pattern"] <= group["indicator_and_recall"]
         assert group["indicator_and_recall"] <= group["by_evidence"]["indicator"]
 
 
@@ -108,14 +109,14 @@ def test_the_strongest_evidence_in_the_case_names_the_class():
     rows.insert(4, decision(event_id="ev-4b", case_id="case-0001", score=made[3]["score"]))  # no update
     rows.append(decision(event_id="ev-6"))  # outside a case
     found = evidence.of_run(made, rows)
-    kinds = {event: (e.kind, e.recalled) for event, e in found.items()}
+    kinds = {event: (e.kind, e.recalled, e.pattern) for event, e in found.items()}
     assert kinds == {
-        "ev-1": ("none", False),
-        "ev-2": ("corroboration", True),
-        "ev-3": ("behaviour", True),
-        "ev-4": ("indicator", True),  # the case keeps what an earlier update verified
-        "ev-4b": ("indicator", True),  # the case's standing score has its last update's evidence
-        "ev-5": ("indicator", False),
+        "ev-1": ("none", False, False),
+        "ev-2": ("corroboration", True, False),
+        "ev-3": ("behaviour", True, True),
+        "ev-4": ("indicator", True, True),  # the case keeps what an earlier update verified
+        "ev-4b": ("indicator", True, True),  # the case's standing score has its last update's evidence
+        "ev-5": ("indicator", False, False),
     }
     assert {e.without_memory for e in found.values()} == {60}  # the risk alone
     weights = [t["score"] for t in made[:4]]
@@ -145,26 +146,28 @@ def world_run(seed, campaigns, evidence_of):
 def test_a_catch_is_classed_at_its_first_flag_and_needs_memory_only_if_every_event_does():
     E = evidence.Evidence
     found = {
-        "c0-0": E("indicator", True, 95),  # flagged by the model's risks alone
-        "c1-0": E("none", False, 60),
-        "c1-1": E("indicator", False, 70),
-        "c1-2": E("indicator", True, 88),
-        "c2-0": E("behaviour", True, 80),  # needed memory here, but not at the next event
-        "c2-1": E("behaviour", True, 89),
-        "c3-0": E("none", False, 90),
-        "c4-0": E("behaviour", True, 80),  # arm A caught this one too
+        "c0-0": E("indicator", True, True, 95),  # flagged by the model's risks alone
+        "c1-0": E("none", False, False, 60),
+        "c1-1": E("indicator", False, False, 70),
+        "c1-2": E("indicator", True, True, 88),
+        "c2-0": E("behaviour", True, True, 80),  # needed memory here, but not at the next event
+        "c2-1": E("behaviour", True, True, 89),
+        "c3-0": E("none", False, False, 90),
+        "c4-0": E("behaviour", True, True, 80),  # arm A caught this one too
+        "c6-0": E("indicator", True, False, 95),  # a shared signal, no pattern
     }
-    caught = {"c0": [97], "c1": [60, 96, 97], "c2": [91, 95], "c3": [90], "c4": [92], "c5": [88]}
+    caught = {"c0": [97], "c1": [60, 96, 97], "c2": [91, 95], "c3": [90], "c4": [92], "c5": [88], "c6": [96]}
     c = {"cutoff": 89, "worlds": [world_run(100, caught, found)]}
-    without = {"c0": [10], "c1": [87], "c2": [50], "c3": [10], "c4": [88], "c5": [99]}
+    without = {"c0": [10], "c1": [87], "c2": [50], "c3": [10], "c4": [88], "c5": [99], "c6": [0]}
     a = {"cutoff": 88, "worlds": [world_run(100, without, None)]}
     split = evidence.describe({"A": a, "C": c})
     only, every = split["only_treatment"], split["all_caught"]
-    assert (only["campaigns"], every["campaigns"]) == (4, 5)
-    assert only["by_evidence"] == {"indicator": 2, "behaviour": 1, "corroboration": 0, "none": 1}
+    assert (only["campaigns"], every["campaigns"]) == (5, 6)
+    assert only["by_evidence"] == {"indicator": 3, "behaviour": 1, "corroboration": 0, "none": 1}
     assert only["missed_without_memory"] == {"indicator": 1, "behaviour": 0, "corroboration": 0, "none": 0}
     assert every["missed_without_memory"]["behaviour"] == 1
-    assert only["indicator_and_recall"] == 1  # c1's recalled memory was verified after its first flag
+    assert only["indicator_and_recall"] == 2  # c1's recalled memory was verified after its first flag
+    assert only["indicator_and_pattern"] == 1
     assert every["by_evidence"]["behaviour"] == 2
     assert only["worlds"] == [{"seed": 100, "by_evidence": only["by_evidence"]}]
 
