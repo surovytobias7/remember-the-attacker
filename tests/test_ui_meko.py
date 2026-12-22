@@ -76,6 +76,7 @@ def test_usage_counts_come_from_the_shown_traces(meko: dict[str, M.MekoRun]) -> 
     assert by["Shared memory (signals datapack)"].count == sum(len(t["memories_written"]) for t in traces)
     assert by["Confirmed-pattern memory (patterns datapack)"].count == len(on.run.pattern_feed) == 3
     assert by["Knowledge base (fraud playbooks)"].count == 6
+    assert by["Knowledge base (pattern cards)"].count == 3  # one per confirmed pattern
     assert by["Conversations as decision traces"].count == sum(1 for t in traces if t["turn_message_id"])
     # One case file per case update, stored by the decider; rules agents leave no token record.
     assert by["Artifacts (case files)"].count == len(traces) > 0
@@ -84,8 +85,9 @@ def test_usage_counts_come_from_the_shown_traces(meko: dict[str, M.MekoRun]) -> 
     assert calls["memory_search"] == calls["context_search"] > 0
     assert calls["conversation_add_message"] == len(traces)
     assert calls["memory_add"] == by["Shared memory (signals datapack)"].count + 3
-    assert calls["conversation_create"] == 6  # four channel agents in signals, the decider in both
-    assert calls["knowledgebase_upload_document"] == calls["knowledgebase_document_status"] == 6
+    # Four channel agents in signals, the decider in both, the curator (pattern cards) in patterns.
+    assert calls["conversation_create"] == 7
+    assert calls["knowledgebase_upload_document"] == calls["knowledgebase_document_status"] == 6 + 3
     assert calls["artifact_put"] == len(traces)
     assert "track_token_usage" not in calls
     # Who reads and writes which datapack.
@@ -94,7 +96,10 @@ def test_usage_counts_come_from_the_shown_traces(meko: dict[str, M.MekoRun]) -> 
     assert ("rta-decider", "signals", "read") in writers
     assert ("rta-decider", "patterns", "read") in writers
     assert ("rta-decider", "patterns", "write") in writers
-    assert not any(a.agent != "rta-decider" and a.operation == "read" for a in used.access)
+    assert ("rta-curator", "patterns (knowledge base)", "write") in writers
+    # Only the decider reads memory; the curator checks its own uploads.
+    readers = {(a.agent, a.tool) for a in used.access if a.operation == "read" and a.agent != "rta-decider"}
+    assert readers == {("rta-curator", "knowledgebase_document_status")}
 
 
 def test_memory_off_makes_no_meko_call(meko: dict[str, M.MekoRun]) -> None:

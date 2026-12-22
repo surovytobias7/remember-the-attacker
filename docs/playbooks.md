@@ -144,10 +144,60 @@ uploads and six status polls. They also cover the playbooks' form, the breadcrum
 the ranking, FakeMeko's knowledge base, metering, the answer forms, the HTTPS-only upload form
 whose failure holds no credential, the multipart body and the command's refusals.
 
+## Pattern cards: what the system learned, written down
+
+The playbooks are written before any attack. A **pattern card** is written after one: when the
+analyst feed confirms an attack and code has built the confirmed pattern, code also writes a short
+Markdown card and uploads it to the same knowledge base ([`rta/detect/pattern_cards.py`](../rta/detect/pattern_cards.py)).
+A later case update that counts the pattern names its card in the trace line and in the decision
+turn. It is opt-in (`replay_world(..., pattern_cards=True)`), off in every arm, and only the demo
+turns it on. It has run on FakeMeko only; no card has been uploaded to live Meko.
+
+**What is on a card.** Its title names the pattern, and its first line names the analyst's feed item
+that confirmed it. Then four sections: **Ordered steps** (channel, time after the first step, signal
+names in words and in code), **Tempo**, **How code recognises it again** (the rule of
+[`docs/detection.md`](detection.md), "Behaviour-level recall", or that the pattern has too few steps
+or channels for it) and **What a reviewer should check** (fixed advice per channel, and that a match
+is a reason to look, not a verdict).
+
+**What is never on a card.** No customer, device, payee, phone or network identifier, no event id,
+no date and nothing a customer wrote. A card is rendered from the fixed signal vocabulary, the steps'
+time offsets, the pattern id and the feed id. Apart from fixed text, that is what the pattern's own
+memory already holds. In the poisoning arm D-naive the cards come out the same as without the
+injected claims.
+
+**Explanation only.**
+
+- Code cites a card because it matched the card's pattern, never because a search found the card.
+  The trace says separately whether the update's own `context_search` also returned a passage of
+  it: `"pattern_cards": [{"pattern_id", "filename", "sha256", "returned"}]`, empty when the update
+  counts no pattern.
+- A knowledge-base passage is never a pattern candidate, so a card cannot make a case match.
+- The cards are uploaded by an agent of their own, `rta-curator`. A gateway that Meko refuses for its
+  quota stops calling Meko, so a refused card must not stop the decider's searches. A card that was
+  not indexed is recorded with its state (`degraded`, `failed: ...`) and never cited.
+- Each card makes one upload call and one status poll on FakeMeko, which indexes at once. No search,
+  memory write or turn is added, and the curator opens one conversation. FakeMeko spends no quota; on
+  live Meko the quota ledger would count the upload (`kb_upload`) and each poll (`kb_search`) before it
+  is sent, as it does for the playbooks.
+- With playbooks and cards on, cards can take playbook passages' places among the results of a search.
+  Only when they leave no playbook passage at all is the section ranked in process, as with memory off,
+  and its `source` is then `local`. On world 100 this happens on 10 of the 190 case updates in waves 1
+  and 2, and the section named is the same.
+
+The run statistics (`pattern_cards`) hold each card's text, SHA-256, upload state, feed id and
+confirmation time. **Tests** ([`tests/test_pattern_cards.py`](../tests/test_pattern_cards.py)) compare
+the patterns arm and the poisoning arms D and D-naive with and without cards on both tuning worlds:
+decisions are byte-identical, traces differ only by `pattern_cards`, and every other Meko call is
+the same in the same order, apart from the turns' metadata. They also cover a refused and a failed
+upload, the ledger's counts, what a card may hold, and that no card mentions a held-out wave-3
+playbook.
+
 ## Not yet
 
 - No live upload has been made from this code. The upload path follows the research spike, and
   the spike's live run indexed a 1.1 KB markdown file in about 5 s.
-- Pattern cards (one markdown card per confirmed pattern in the knowledge base, research report
-  "Knowledge base") are not built.
-- Model agents do not see the playbook. It reaches only the trace, the decision turn and the demo.
+- Pattern cards have run on FakeMeko only. On live Meko a card is searchable only once it is
+  indexed, and its passages could change what `context_search` returns.
+- Model agents see neither the playbook nor the cards. They reach only the trace, the decision turn
+  and the demo.
