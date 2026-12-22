@@ -8,12 +8,12 @@ search log and `selflearning_verify` are read beside that check and decide nothi
 
 It is off in every arm, the harness, the pilot, the stress, poisoning and model runs, and is refused
 without confirmed-pattern memory and on the live path. Only the demo turns it on, on FakeMeko. It adds
-one `selflearning_query_log` per recorded search, one `context_search` and one `selflearning_verify` per
-gap a confirmation changed, one conversation (shared with the pattern cards) and one trace field. That
-would change the frozen arms' Meko calls and outputs, so the arms run without it. No score, action, guard
-verdict, memory write or turn depends on it: on tuning seeds 0-1 the patterns arm and the poisoning arms
-D and D-naive, with rules agents, decide every event byte for byte the same with and without it
-(`tests/test_retrieval_gaps.py`).
+one `selflearning_query_log` per update that searched and becomes its case's gap, one `context_search`
+and one `selflearning_verify` per gap a confirmation changed, one conversation (shared with the pattern cards)
+and one trace field. That would change the frozen arms' Meko calls and outputs, so the arms run without
+it. No score, action, guard verdict, memory write or turn depends on it: on tuning seeds 0-1 the
+patterns arm and the poisoning arms D and D-naive, with rules agents, decide every event byte for byte
+the same with and without it (`tests/test_retrieval_gaps.py`).
 
 The gateway now accepts `selflearning_query_log`, metered as a context search, and sends neither
 self-learning tool an `agent_id`, which their input schemas refuse. No arm calls either tool. FakeMeko
