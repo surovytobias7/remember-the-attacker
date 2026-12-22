@@ -351,8 +351,9 @@ question in other words it ranked first. We do not know what Meko does inside, a
 purpose: it is a count over runs that were made for something else. A direct test would ask the same
 question with one more word that no memory holds. We have not run it.
 
-The issue also says that `selflearning_verify` always reports `no_change`. Our detector does not use that
-tool. The one verdict that we recorded, on 8 December, was `improved`, for a score that went from 0.3999 to
+The issue also says that `selflearning_verify` always reports `no_change`. No arm of our study calls that
+tool, and no decision depends on it. Only our opt-in explanation of [retrieval gaps](retrieval-gaps.md) shows
+its verdict. The one verdict that we recorded, on 8 December, was `improved`, for a score that went from 0.3999 to
 0.4 ([recorded reply](../spikes/meko/out/09_promoted_and_verify.json)).
 
 **What it means for our system.** Live Meko left out the signals that name everything the current case shows.
