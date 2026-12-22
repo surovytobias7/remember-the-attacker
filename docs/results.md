@@ -246,7 +246,7 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
   is actually stopped in a replay.
 - Analyst cases never depend on τ. All four arms opened the same number, 1,606 over 20 worlds of 30
   days; the share is the mean over the days with cases.
-- The model arms ask genuine customers for a step-up about one and a half times as often as the rules
+- Arms A, B and C ask genuine customers for a step-up about one and a half times as often as the rules
   (34.27 to 34.66 against 23.03 per 100 benign sessions). Step-ups are not flags and are not in the
   benign rates above.
 
