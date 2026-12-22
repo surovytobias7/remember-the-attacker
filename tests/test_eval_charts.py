@@ -286,6 +286,17 @@ def test_the_charts_module_imports_no_drawing_or_ui_library() -> None:
     assert result.stdout.strip() == "[]"
 
 
+def test_memory_and_no_memory_have_the_demos_colours() -> None:
+    from rta.ui import app
+    from rta.ui import data as D
+
+    assert C.ARM_COLOURS["A"] == app.ARM_COLORS[D.OFF]
+    assert C.ARM_COLOURS["C"] == C.ARM_COLOURS["D"] == app.ARM_COLORS[D.ON]
+    # Arms drawn in one chart have colours of their own.
+    assert len({C.ARM_COLOURS[a] for a in C.DETECTION_ARMS}) == len(C.DETECTION_ARMS)
+    assert len({C.ARM_COLOURS[a] for a in C.POISONING_ARMS}) == len(C.POISONING_ARMS)
+
+
 # ----- drawing (Pillow, from the ui extra) ---------------------------------------------------------
 
 
