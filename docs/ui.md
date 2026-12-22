@@ -197,7 +197,7 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
    often other cases recalled them and how often code accepted one as a corroboration. A line under the
    charts gives both rates: on world 105 code accepted 38 of 623 signal recalls and 12 of 408 pattern
    candidates, on world 100 21 of 685 and 30 of 488. Most of what a search returns changes nothing.
-6. **Meko context.** What a judge scores under "Use of Meko", per run and per case. A notice
+6. **Meko context.** What the system read from Meko and wrote to it, per run and per case. A notice
    heads the tab: these are FakeMeko replays (an in-process stand-in that answers the same tools
    as Meko) of a development world, waves 1 and 2, so no figure is a live Meko result. Where a recalled
    pattern carried the showcase, a line under it says that the case was chosen for that, with the

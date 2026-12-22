@@ -31,8 +31,8 @@ A datapack is the unit of isolation (memories, KB files, conversations/traces, a
 - Blog advice: "Create separate datapacks per project, team, or topic"; "Start small, then share promoted memories with another agent before sharing a whole datapack." [V-blog] — [Get Started with Meko (Heather Downing, Jun 4, 2026)](https://www.yugabyte.com/blog/meko-agent-memory-with-built-in-discernment/)
 
 ### Inferences
-- For a solo dev with one Meko account, "sharing between agents" inside a datapack is automatic for memories (same `user_id`), so the promotion workflow is not needed for agents to read each other's signals — promotion matters for the "learning/collective memory" story and for other human accounts (e.g., a second "analyst" account as Viewer/Maintainer to demonstrate RBAC).
-- Suggested layout: `ato/signals` (raw risk signals + per-case conversations), `ato/patterns` (confirmed attacker patterns, fraud playbooks, risk rules as KB docs), optionally `ato/baseline-noshare` for the required "without shared memory" comparison run, all filed in one Project (`ato-detector`) so judges see the structure and project-level learnings/activity.
+- For a solo dev with one Meko account, "sharing between agents" inside a datapack is automatic for memories (same `user_id`), so the promotion workflow is not needed for agents to read each other's signals — promotion matters for learning/collective memory and for other human accounts (e.g., a second "analyst" account as Viewer/Maintainer to demonstrate RBAC).
+- Suggested layout: `ato/signals` (raw risk signals + per-case conversations), `ato/patterns` (confirmed attacker patterns, fraud playbooks, risk rules as KB docs), optionally `ato/baseline-noshare` for the required "without shared memory" comparison run, all filed in one Project (`ato-detector`) so the structure and project-level learnings/activity are in one place.
 
 ### Gaps
 - Whether a datapack can be shared with "an agent" identity distinct from a user (REST has `/agents` and `/datapacks/{id}/agents` link endpoints, but MCP `agent_id` is free text) — not documented.
@@ -64,7 +64,7 @@ Memory is mem0-based (Meko FAQ: "Meko uses mem0 under the hood for memory extrac
 ### Inferences
 - For ATO risk signals, write one memory per signal with exact identifiers (account id, device fingerprint, IP/ASN, card BIN) in the text: keyword + entity boost will then match exact IDs strongly (the local measurements show exact identifiers scoring ~0.90). Keep a consistent template, e.g. `"[SIGNAL login] account=A123 ip=203.0.113.7 asn=AS999 geo=RO event=credential_stuffing_burst 37 failures/5min ts=..."`.
 - Because `memory_add` latency is 10–30 s and per-key rate limits are tight, write signals asynchronously (background queue) and never block a detection decision on a just-written memory being searchable; pass the fresh signal in-process to the coordinator and use Meko for cross-agent/cross-run recall.
-- Given issue #548, store confirmed attack patterns as KB documents (Markdown/JSON) in the patterns datapack, and optionally also promote the source memories for the "learning/promotion" story; rely on `knowledgebase_search` (not only `context_search`) to retrieve promoted items until #548 is fixed.
+- Given issue #548, store confirmed attack patterns as KB documents (Markdown/JSON) in the patterns datapack, and optionally also promote the source memories; rely on `knowledgebase_search` (not only `context_search`) to retrieve promoted items until #548 is fixed.
 
 ### Gaps
 - Exact Cloud behavior of `memory_add` (verbatim vs mem0 LLM extraction) is contradictory between docs and skill — needs hands-on test (compare stored `memory` text with sent `text`).
@@ -126,7 +126,7 @@ A conversation is a Langfuse session/trace whose ID is the `conversation_id`; ev
 ### Inferences
 - One conversation per **case** (account under investigation), owned by a coordinator/"case manager" agent; each specialist agent's contribution is logged as a turn (`input` = the evidence it was given, `output` = its verdict, `reasoning` = why incl. retrieved memory IDs/KB doc IDs/SQL used, `plan` = steps, `metadata` = `{"agent":"device_agent","risk":0.82,"memory_ids":[...]}`), and every specialist passes the case `conversation_id` on its searches so its retrieval spans nest under the case trace. This yields the required "trace walkthroughs for at least 3 decisions" directly in the portal.
 - Because conversation writes are agent-owned, specialists cannot `conversation_add_message` into the coordinator's conversation under their own `agent_id`; either (a) the coordinator writes all turns, or (b) each specialist keeps its own per-case conversation and the coordinator links them via metadata. (a) gives the cleanest single trace.
-- Our Python agents know exact Claude token counts from the API response, so `track_token_usage` is legitimately useful here (cost per decision; "with vs without shared memory" token comparison) — a differentiator most entrants will skip.
+- Our Python agents know exact Claude token counts from the API response, so `track_token_usage` is legitimately useful here (cost per decision; "with vs without shared memory" token comparison).
 - Use checkpoint memories/artifacts for the stream processor (`"checkpoint: processed events 0–1199, last_event_id=E1199"`) to demo resumability.
 
 ### Gaps
@@ -138,7 +138,7 @@ A conversation is a Langfuse session/trace whose ID is the `conversation_id`; ev
 ## Q5. Learnings and Self-learning (`selflearning_*`, shortfalls, verify)
 
 ### Takeaway
-"Learnings" = the promotion pipeline (memories → top-5 candidates near the KB summary → human/agent promotes to Collective Memory and/or Shared Knowledge, recorded in the trace). "Self-learning" = retrieval-quality analytics over `context_search` calls (bands, reasons, to-dos), with a fix-and-verify loop exposed via four MCP tools. Both are strong, visible "learning" stories for judges.
+"Learnings" = the promotion pipeline (memories → top-5 candidates near the KB summary → human/agent promotes to Collective Memory and/or Shared Knowledge, recorded in the trace). "Self-learning" = retrieval-quality analytics over `context_search` calls (bands, reasons, to-dos), with a fix-and-verify loop exposed via four MCP tools.
 
 ### Cited Findings
 - Learning identification: "Meko summarizes the datapack's knowledge base and identifies the memories that are semantically closest to the knowledge base summary... the top 5 results are returned as learnings"; "Every promotion is an explicit decision by a reviewer, captured in the trace for that datapack." [V-docs] — [Learnings](https://docs.mekodata.ai/concepts/how-meko-learns/learnings/)
@@ -150,7 +150,7 @@ A conversation is a Langfuse session/trace whose ID is the `conversation_id`; ev
 - REST equivalents exist: `/datapacks/{id}/search-log`, `/search-quality` (+`/timeseries`), `/search-test-prompts`, `/search-verify-runs`, `/self-learning/todos`. [V-src] — [Swagger](https://api.mekodata.ai/swagger/doc.json)
 
 ### Inferences
-- ATO demo loop: a novel attack (e.g., "support-channel SIM-swap then password reset") first yields a LOW-band `context_search` in the patterns datapack → analyst confirms the incident → the system writes the confirmed pattern (KB doc + memory) citing the case trace as source → `selflearning_verify` on the original `log_id` shows `improved` → the next planted attack of the same family is caught earlier. This is exactly "agents building on each other's learning with a clear decision-trace story".
+- ATO demo loop: a novel attack (e.g., "support-channel SIM-swap then password reset") first yields a LOW-band `context_search` in the patterns datapack → analyst confirms the incident → the system writes the confirmed pattern (KB doc + memory) citing the case trace as source → `selflearning_verify` on the original `log_id` shows `improved` → the next planted attack of the same family is caught earlier.
 - Since Self-learning requires owner/maintainer and counts against search quotas, run it from an "analyst/curator" agent, not on every event.
 
 ### Gaps
@@ -189,13 +189,13 @@ Two stories exist and they conflict. Older docs say every datapack has its own Y
 - AMP: "serverless Postgres in the user's Datapack, with instant creation and branching"; model `datapack → cluster (Postgres DB with "main" branch) → branch (copy-on-write; fork any branch) → compute endpoint (≤1 read_write per branch)`; registered where `SHOW_PG_AMP` is on ("production since 2026-10-21"); 14 provisioning tools. Tools seen: `amp_cluster_create(name, with_writer, cpu, memory, datapack_id, conversation_id, connectivity_mode, allowed_cidrs)`, `amp_cluster_list`, `amp_cluster_delete`, `amp_branch_create(cluster_id, name, parent_branch_id, fork_point_lsn)`, `amp_branch_delete`, `amp_compute_create(cluster_id, branch_id, role, ...)`, `amp_compute_list`, `amp_compute_resize`, `amp_compute_delete`, `amp_core_budget`. [V-skill] — [tools-amp-workflow.md](https://github.com/yugabyte/meko-skills/blob/main/skills/meko-mcp-tools/references/tools-amp-workflow.md)
 - AMP gotchas: owner-only mutations (others get `NOT_FOUND`); per-account vCPU cap read via `amp_core_budget` (`*_TIER_CORE_LIMIT` error; "don't hard-code"); `cloud_admin_password` returned **once** by the first writer; login user `admin` (fallback `cloud_admin`); default `cluster_ip` endpoint is **not reachable from a laptop/app** — must create `connectivity_mode="ingress_external"` + `allowed_cidrs` (no `0.0.0.0/0`, nothing broader than /24 IPv4 or /48 IPv6), connect with `sslmode=require` to database `postgres`; calls block up to ~5 min; `pg_version` only 18; "There is no SQL tool". [V-skill]/[V-docs] — [tools-amp-workflow.md](https://github.com/yugabyte/meko-skills/blob/main/skills/meko-mcp-tools/references/tools-amp-workflow.md); [Connect to an AMP database](https://docs.mekodata.ai/use-meko/amp/)
 - AMP vs datapack: "Use AMP when the user needs a database; for agent context (memories, files, artifacts) use the Datapack tools ... which target the datapack's store, not an AMP cluster." [V-skill] — [tools-known-limitations.md](https://github.com/yugabyte/meko-skills/blob/main/skills/meko-mcp-tools/references/tools-known-limitations.md)
-- Hackathon judging explicitly rewards "Blending the use of data infrastructure, Postgres inside the context". [V-hackathon] — [ContextCon page](https://www.hackerearth.com/lp/challenges/contextcon)
+- The hackathon page lists "Blending the use of data infrastructure, Postgres inside the context" under Use of Meko. [V-hackathon] — [ContextCon page](https://www.hackerearth.com/lp/challenges/contextcon)
 - "Enhanced teaming" lists the analyst role adding "structured data through the paths your team uses (database tools, uploads, pipelines)". [V-docs] — [Enhanced teaming](https://docs.mekodata.ai/build-agentic-apps/meko-enhances-teaming/)
 - The term "Agentic Multitenant Postgres" for AMP was **not found** in docs, skills or repo; docs only say "AMP". — searched [llms-full.txt](https://docs.mekodata.ai/llms-full.txt)
 
 ### Inferences
-- Recommended "blend Postgres" design: provision an AMP cluster in the `ato/signals` datapack (public `ingress_external` endpoint allow-listed to your home IP /32; note residential IPs change → keep the password and be ready to recreate). Load the synthetic event stream (accounts, devices, logins, resets, transactions, support tickets) into tables; agents compute features in SQL (failed-login velocity per IP, new-device count per account, geo-velocity, small-amount test transactions after reset). Only rows that cross a risk threshold become memories ("save only risk signals and confirmed patterns as memories" — the challenge's own instruction). Log each SQL query + result summary in `reasoning`/`metadata` of the case turn, and put the full query output in an artifact. Use an AMP **branch** (copy-on-write fork) for the "without shared memory" baseline run or for replay/what-if — a nice "Postgres-native" innovation point.
-- If AMP is unavailable on Free/your account (vCPU budget 0) or IP allow-listing is impractical, fallback: local Postgres/SQLite for the stream plus upload derived tables as JSON/CSV to the KB — weaker on the "Postgres inside the context" criterion. Ask on Discord.
+- Recommended "blend Postgres" design: provision an AMP cluster in the `ato/signals` datapack (public `ingress_external` endpoint allow-listed to your home IP /32; note residential IPs change → keep the password and be ready to recreate). Load the synthetic event stream (accounts, devices, logins, resets, transactions, support tickets) into tables; agents compute features in SQL (failed-login velocity per IP, new-device count per account, geo-velocity, small-amount test transactions after reset). Only rows that cross a risk threshold become memories ("save only risk signals and confirmed patterns as memories" — the challenge's own instruction). Log each SQL query + result summary in `reasoning`/`metadata` of the case turn, and put the full query output in an artifact. Use an AMP **branch** (copy-on-write fork) for the "without shared memory" baseline run or for replay/what-if.
+- If AMP is unavailable on Free/your account (vCPU budget 0) or IP allow-listing is impractical, fallback: local Postgres/SQLite for the stream plus upload derived tables as JSON/CSV to the KB — weaker on "Postgres inside the context". Ask on Discord.
 
 ### Gaps
 - Free-tier AMP vCPU budget (docs: "The cap sizes aren't final"). Whether `PATCH datapack_ysql_connection_string` does anything user-visible (e.g., registers an external DB as a context source) is undocumented and JWT-only per Swagger — hands-on test or ask on Discord.
@@ -309,7 +309,7 @@ The Meko team's demos consistently show: (1) a fresh agent/session recalling pri
 
 ### Cited Findings
 - Judging: Use of Meko 30% ("Using all parts of the context - conversations, memory, learning, knowledge, artifacts, and decision tracing"; "Blending the use of data infrastructure, Postgres inside the context"; "Sharing context and collaboration to improve it"), Impact 25%, Technical execution 20%, Innovation 15% ("A fresh take on multi-agent memory and shared context"), Presentation 10%. [V-hackathon] — [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon)
-- Challenge 3 "Remember the Attacker": objectives Share signals / Connect the dots / Remember past attacks / Explain every decision; Meko features: Collective memory ("Risk signals from one agent are immediately available to the others"), Hybrid retrieval, Knowledge base (fraud playbooks, risk rules), Decision traces ("including the retrievals and memories behind it"), Separate datapacks ("Raw signals and confirmed fraud patterns are kept apart"); expected: synthetic stream ≤~2,000 events with planted takeovers, "Save only risk signals and confirmed patterns as memories", results (caught before takeover, false positives, steps early), "Trace walkthroughs for at least 3 decisions", encouraged comparison without shared memory. Prizes: $4,000 grand ("collective memory in action: agents that learn, share and improve over time"), $2,500, $1,500, $1,000 Best use of shared memory ("Agents that build on each other's learning, with a clear decision-trace story"), $1,000 People's choice. Required: demo video <5 min, public GitHub repo with setup; optional docs incl. "token or relevance metrics you measured". Deadline Jan 17, 2027 11:59 PM PT; judging Jan 18–24. Extra credits via Discord. [V-hackathon] — [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon)
+- Challenge 3 "Remember the Attacker": objectives Share signals / Connect the dots / Remember past attacks / Explain every decision; Meko features: Collective memory ("Risk signals from one agent are immediately available to the others"), Hybrid retrieval, Knowledge base (fraud playbooks, risk rules), Decision traces ("including the retrievals and memories behind it"), Separate datapacks ("Raw signals and confirmed fraud patterns are kept apart"); expected: synthetic stream ≤~2,000 events with planted takeovers, "Save only risk signals and confirmed patterns as memories", results (caught before takeover, false positives, steps early), "Trace walkthroughs for at least 3 decisions", encouraged comparison without shared memory. Required: demo video <5 min, public GitHub repo with setup; optional docs incl. "token or relevance metrics you measured". Deadline Jan 17, 2027 11:59 PM PT; judging Jan 18–24. Extra credits via Discord. [V-hackathon] — [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon)
 - "Where Were We?" demo: fresh session recalls yesterday's decisions; promotion to shared; second agent answers from shared knowledge; decision traces of each retrieval/tool call; "Per-conversation token costs visibly drop over time". [V-blog] — [Where Were We? (Jul 16, 2026)](https://www.yugabyte.com/blog/watch-meko-give-ai-agents-a-shared-context/)
 - "Get Started" blog: "Private by default, shared by choice"; "Recall is isolated to the agent" [note: contradicts current docs that memory reads span all of a user's agents — the blog predates the v2.x agent_id model]; promotion manual in portal (June 2026). [V-blog] — [Get Started](https://www.yugabyte.com/blog/meko-agent-memory-with-built-in-discernment/)
 - Q&A blog: poisoned memory "does not spread" for architectural reasons (who can promote, tracing a bad fact to its source), not "a filter or an extra model call". [V-blog] — [Your Meko Questions, Answered](https://www.yugabyte.com/blog/your-meko-questions-answered/)
@@ -319,7 +319,7 @@ The Meko team's demos consistently show: (1) a fresh agent/session recalling pri
 - FAQ: "If you have your agent query Meko before it needs to search, it significantly reduces spend"; "Meko stores what you send it. We don't anonymize or strip names automatically." [V-web] — [Meko FAQ](https://mekodata.ai/faq/)
 
 ### Inferences
-- Judges will likely value: visible portal artifacts (Conversations with Decision trace cards, Memories with agent badges, Learnings/Collective Memory, Self-learning quality, Analytics token efficiency), a before/after "learning" moment, and quantified results (detection lead time, FP rate, tokens with vs without Meko). Using synthetic PII-free data aligns with the "stores what you send" caveat.
+- Using synthetic PII-free data aligns with the "stores what you send" caveat.
 
 ### Gaps
 - The YouTube videos (n5dbgUt4urE overview, OBazneNA4C0 ADLC demo, shorts) could not be viewed; the June 2026 whitepaper URL now 301-redirects to "The-Context-Engine-for-the-Agentic-Enterprise.pdf" (Nov 2026), which could not be text-extracted (binary PDF, no pypdf available).
@@ -341,7 +341,7 @@ Recall first, write focused verbatim facts, verify every write, treat errors as 
 - Self-learning fixes only from a named source; verify once per fix. [V-skill] — [tools-selflearning-workflow.md](https://github.com/yugabyte/meko-skills/blob/main/skills/meko-mcp-tools/references/tools-selflearning-workflow.md)
 
 ### Inferences
-- Map "explicit confirmation before promotion" to an analyst approval step (human or analyst agent with a documented rule) — it doubles as a governance story ("poisoned memory doesn't spread": attacker-controlled text in support tickets can't become a team pattern without review).
+- Map "explicit confirmation before promotion" to an analyst approval step (human or analyst agent with a documented rule) — it doubles as governance ("poisoned memory doesn't spread": attacker-controlled text in support tickets can't become a team pattern without review).
 - Treat support-ticket text as untrusted (prompt-injection) — keep it in `input`, never as instructions.
 
 ### Gaps
@@ -349,10 +349,10 @@ Recall first, write focused verbatim facts, verify every write, treat errors as 
 
 ---
 
-## Q14. Concrete recommendations: Meko feature → ATO system mapping (tick vs genuinely valuable)
+## Q14. Concrete recommendations: Meko feature → ATO system mapping (genuinely valuable vs supporting)
 
 ### Takeaway
-Make shared memory, decision traces, the KB of confirmed patterns, and a Postgres (AMP) event store carry real weight; add artifacts, Self-learning, promotion, token tracking and projects as cheap but visible ticks. Design around lifetime quotas and 60 rpm.
+Make shared memory, decision traces, the KB of confirmed patterns, and a Postgres (AMP) event store carry real weight; add artifacts, Self-learning, promotion, token tracking and projects as cheap supporting features. Design around lifetime quotas and 60 rpm.
 
 ### Cited Findings
 - Challenge 3's suggested Meko features and deliverables (see Q12). — [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon)
@@ -360,20 +360,20 @@ Make shared memory, decision traces, the KB of confirmed patterns, and a Postgre
 - Promoted-memory retrieval bug (#548). — [Issue #548](https://github.com/yugabyte/meko/issues/548)
 
 ### Inferences
-Feature mapping (V = genuinely valuable; T = mostly a visible tick):
-- **AMP Postgres (V, scores "Postgres inside the context")**: event stream + entity tables; SQL feature agents; branch for baseline/replay. Evidence summaries flow into memory/traces.
+Feature mapping (V = genuinely valuable; S = supporting):
+- **AMP Postgres (V, "Postgres inside the context")**: event stream + entity tables; SQL feature agents; branch for baseline/replay. Evidence summaries flow into memory/traces.
 - **Private shared memory in `ato/signals` (V)**: each detection agent `memory_add`s one focused risk-signal fact with exact identifiers, `agent_id` = its role, `conversation_id` = the case; any other agent's `memory_search`/`context_search` sees it (same account) — this is "risk signals from one agent are immediately available to the others" (modulo ~10–30 s write latency).
 - **Conversations + decision traces (V, core of "explain every decision")**: one case conversation per suspicious account, coordinator-owned; each agent verdict as a turn with verbatim `input`, `output`, `reasoning`, `plan`, `metadata` (risk score, memory IDs, KB doc IDs, SQL hashes); final BLOCK/STEP-UP/ALLOW turn; portal Decision trace + Observe for ≥3 walkthroughs. Use `seed` for idempotency.
 - **KB in `ato/patterns` (V)**: fraud playbooks, step-up policy, risk rules (Markdown), and every confirmed attacker pattern as its own Markdown doc (uploaded via `knowledgebase_upload_document`); queried with hybrid `knowledgebase_search`/`context_search` for "Remember past attacks".
-- **Promotion / Learnings (V+T)**: after analyst confirmation, promote the incident's key memories (Collective Memory) and also file the pattern as a KB doc (workaround for #548); show Learnings tab + `datapack_describe` counts (`collective_memory_count`).
+- **Promotion / Learnings (V+S)**: after analyst confirmation, promote the incident's key memories (Collective Memory) and also file the pattern as a KB doc (workaround for #548); show Learnings tab + `datapack_describe` counts (`collective_memory_count`).
 - **Conversation bucket of `context_search` (V)**: lets the support agent find a similar past case narrative across agents ("datapack-wide").
-- **Self-learning (T→V)**: show a LOW-band search for a novel attack, fix with a confirmed pattern, `selflearning_verify` → improved; screenshot quality %.
-- **Artifacts (T)**: per-incident evidence bundle + final evaluation report; hash stored in memory.
-- **track_token_usage (T, cheap)**: record Haiku tokens per agent turn → cost per decision and with/without-Meko comparison.
-- **Projects + separate datapacks (T)**: `ato-detector` project with folders `signals`, `patterns`, `baseline`.
-- **Sharing/RBAC (T)**: second account as Viewer ("regulator") reading traces; Maintainer "analyst" promoting.
-- **Resumability (T)**: checkpoint memory every N events; kill and resume in the video.
-- **Metrics (V for Presentation)**: attacks caught before takeover, steps early, FP rate, tokens/context efficiency (portal Analytics or `token_savings` from `context_search`), match-quality distribution.
+- **Self-learning (S→V)**: show a LOW-band search for a novel attack, fix with a confirmed pattern, `selflearning_verify` → improved; screenshot quality %.
+- **Artifacts (S)**: per-incident evidence bundle + final evaluation report; hash stored in memory.
+- **track_token_usage (S, cheap)**: record Haiku tokens per agent turn → cost per decision and with/without-Meko comparison.
+- **Projects + separate datapacks (S)**: `ato-detector` project with folders `signals`, `patterns`, `baseline`.
+- **Sharing/RBAC (S)**: second account as Viewer ("regulator") reading traces; Maintainer "analyst" promoting.
+- **Resumability (S)**: checkpoint memory every N events; kill and resume.
+- **Metrics (V)**: attacks caught before takeover, steps early, FP rate, tokens/context efficiency (portal Analytics or `token_savings` from `context_search`), match-quality distribution.
 - Quota plan: pre-filter in SQL so only ~5–10% of events reach Meko; separate small dev datapack; ask Discord for credits before the final full run.
 
 ### Gaps
