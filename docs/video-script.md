@@ -7,7 +7,35 @@ the walkthroughs run rules agents on FakeMeko, so recording needs no API key and
 quota. Shots 2-7 show a development world, not a result; only shot 8 shows study results, read off
 [`docs/results.md`](results.md) (all 120 reported runs on FakeMeko, not live Meko).
 
-## Before recording
+## The recorder
+
+[`scripts/record_demo.py`](../scripts/record_demo.py) records the screen part by itself, from this
+page: shots, times, narration, captions and cards are read from here, so an edit here changes the
+video.
+
+```
+uv run --with playwright playwright install chromium-headless-shell
+uv run --extra ui --with playwright --with imageio-ffmpeg --with markdown-it-py python scripts/record_demo.py
+```
+
+The first command downloads a headless browser, once. The second replays world 100, starts the demo
+on 127.0.0.1 and writes four files to `data/generated/demo-video/` (ignored by git; `--out` changes
+the folder). It stops with a message when a place of a shot is missing from the demo or a spoken
+figure is not on its page, so run it again after every change to the demo. `--preview` makes only the
+contact sheet. A Linux server without emoji fonts needs `--fonts <folder>` with Noto Color Emoji and
+Noto Sans Symbols 2.
+
+| File | Use it for |
+|---|---|
+| `demo-clean.mp4` | **The final cut:** record your voice over this one. It has the lower-third captions but no subtitles |
+| `demo.srt` | The narration with its times: read it while you speak, then upload it as the subtitles of the finished video |
+| `demo-captioned.mp4` | The same pictures with the narration burned in: a complete silent video if there is no voice. Do not add the `.srt` to it, the words would show twice |
+| `contact-sheet.jpg` | The start, middle and end of every shot, to check at a glance |
+
+If you speak more slowly than the subtitles, change the times of the shot here and run the recorder
+again. The rest of this page is also enough to record by hand.
+
+## Before recording by hand
 
 ```
 uv sync --extra ui
@@ -30,12 +58,19 @@ uv run --extra ui rta demo --seed 100        # opens http://127.0.0.1:8501 (loca
 ## Shots
 
 Times are cumulative. The narration is about 330 words, about 2 minutes 25 seconds at a calm pace
-of about 135 words a minute; the shots last 2 minutes 45 seconds, at most about 130 words a minute in any shot, which leaves room for pauses.
+of about 135 words a minute; the shots last 2 minutes 52 seconds, at most about 130 words a minute
+in any shot. Shots 5 to 7 are slower, because there is more to read on the screen.
+
+Two cards frame the shots. Each shows the project's name and one line:
+
+- **Start card** (0:00-0:04, inside shot 1): "Fraud-detection agents that share a memory on Meko, to recognise attack rings when they come back."
+- **End card** (2:52-2:56, no narration): "github.com/surovytobias7/remember-the-attacker"
 
 ### 1. The problem (0:00-0:17)
 
-**Screen:** the demo's title and opening paragraph only (no figures yet). In a 1600 × 900 page the
-four header figures already show at the bottom edge: crop or zoom the recording to the title.
+**Screen:** the start card, then the demo's title and opening paragraph only (no figures yet). In a
+1600 × 900 page the introduction and the four header figures already show below: crop the recording
+to the title and that paragraph.
 
 **Narration:** "Account takeovers are run by crews and rings, and rings come back with the same
 phone or the same mule account. Each channel sees only part of an attack, and most detectors forget
@@ -43,9 +78,10 @@ what the analyst confirmed." (37 words)
 
 ### 2. What you are looking at (0:17-0:40)
 
-**Screen:** the sidebar (development world 100, memory off and memory on, the action legend), then
-the blue notice that wave 3 is held out of the demo (the demo shows waves 1 and 2 only; the
-notice points to the results for wave 3). The lower-third caption appears.
+**Screen:** the top of the page, the sidebar (development world 100, memory off and memory on, the
+action legend), then the introduction and the blue notice that wave 3 is held out of the demo (the
+demo shows waves 1 and 2 only; the notice points to the results for wave 3). The lower-third caption
+appears.
 
 **Narration:** "Remember the Attacker gives four channel agents a shared memory on Meko. This is a
 replay of a synthetic bank, development world 100, run twice: memory off and memory on. Rules
@@ -63,9 +99,11 @@ process." (34 words)
 
 ### 4. Wave 2: memory recognises the pattern (0:56-1:26)
 
-**Screen:** the third and fourth story cards, then the timeline chart. Point at the orange line
-(memory on) reaching a block at step 3 and the vertical line "memory on matches pattern-1". Then
-the blue dotted line (memory off): it rises into the step-up band but flags only at the cash-out.
+**Screen:** the third story card, then the timeline chart with the evaluator's note above it. Point
+at the orange line (memory on) reaching a block at step 3 and the vertical line "memory on matches
+pattern-1". Then the blue dotted line (memory off): it rises into the step-up band but flags only at
+the cash-out. The chart does not write out the 59 minutes, so the header's "59 min" is laid over it
+while they are spoken. End on the evaluator's note (another crew of the same ring).
 
 **Narration:** "Twelve days later, a credential-stuffing takeover on another customer uses the same
 phone. Memory on recognises confirmed pattern-1 and blocks at step 3. Memory off asks for step-ups
@@ -75,7 +113,7 @@ the same attacker." (63 words)
 
 ### 5. Why? The decision trace (1:26-1:46)
 
-**Screen:** scroll to "Why? The decision trace" at step 3. Show memory on's column: the guard
+**Screen:** scroll to "Why? The decision trace" at step 3. Follow memory on's column: the guard
 ("Block allowed: a verified confirmed-pattern match"), the pattern-match sentence, the four channel
 agents' observations and the "Memories used" table with its verification verdicts. Here the table
 lists six recalled memories and code accepted none ("listed only" or "rejected"): pattern-1 was
@@ -85,31 +123,36 @@ matched by the device's exact identifier, looked up in process, not by search.
 agent saw, which memories were recalled, and whether code verified each one. Search scores never
 count." (30 words)
 
-### 6. Meko context (1:46-2:06)
+### 6. Meko context (1:46-2:11)
 
 **Screen:** tab "Meko context". Show the "How Meko is used" table and the bar chart of Meko calls
-per tool, then the case section opened on the showcase case with one update expanded (memory reads,
-memories written, the conversation turn and the case file). Every hit of this case reads
-"✗ not accepted" (see shot 5). To show a "✓ accepted" as well, pick case-0035 and open its update 4.
+per tool, then the case section, which opens on the showcase case with its first update expanded
+(memory reads, memories written, the conversation turn and the case file). Every hit of this case
+reads "✗ not accepted" (see shot 5). There is no time for a second case; one with "✓ accepted" is
+case-0035, update 4.
 
 **Narration:** "Here is how the detector uses Meko: shared signals, confirmed-pattern search, one
 conversation turn per case update, and in this demo a playbook knowledge base and case files. For
 any case: what it read, what code accepted, what it wrote." (40 words)
 
-### 7. Trace walkthroughs (2:06-2:20)
+### 7. Trace walkthroughs (2:11-2:27)
 
-**Screen:** the walkthrough Markdown: scroll past the headings of the three walkthroughs (the case
-caught earlier, a genuine customer blocked, a cross-channel case) and stop on the heading
-"Evaluator's view (ground truth, never seen by the detector)" of the second. The narration's two
-figures are the header's "Genuine customers flagged" (5 of 139, +1 vs memory off).
+**Screen:** the walkthrough Markdown. The file is about a thousand lines, too long to scroll through
+in this shot, so the recorder's page folds each case update to its heading and lists the three
+walkthroughs on top (a campaign caught earlier, a genuine customer blocked, a cross-channel case).
+Hold on that list, then scroll to the second walkthrough and stop on its heading "Evaluator's view
+(ground truth, never seen by the detector)". The narration's two figures are not in the walkthrough:
+they are the demo header's "Genuine customers flagged" (5 of 139, +1 vs memory off), laid over the
+page while they are spoken.
 
 **Narration:** "The walkthroughs are generated from the run files, never written by hand. One shows
 a false alarm on a genuine customer: here memory on flags five, memory off four." (29 words)
 
-### 8. What the study found (2:20-2:45)
+### 8. What the study found (2:27-2:52)
 
-**Screen:** [`docs/results.md`](results.md): the "In short" list, then the chart of campaigns caught
-before the harm per wave and arm. The shot-8 lower-third caption replaces the development one.
+**Screen:** [`docs/results.md`](results.md): the title, the "In short" list, then the chart of campaigns
+caught before the harm per wave and arm, which stays to the end. The shot-8 lower-third caption
+replaces the development one.
 
 **Narration:** "The evaluation was preregistered and frozen. On twenty fresh FakeMeko worlds, shared
 memory caught 108 of 120 returning campaigns early, against 75 without it, at about the same
