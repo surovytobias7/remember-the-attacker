@@ -137,7 +137,9 @@ Never stop the service by hand: a stopped run is a failed run.
    If that run's folder has a `failure.json`, take `<reported runs>/repeat/seed-3-memory-patterns-model`.
 2. In one pull request, the numbers in [`docs/results.md`](results.md) first: retrieval hit@3 and
    decision agreement per world, degradations, repeats, and every world that has no complete run. They
-   are descriptive. No test and no claim of the study rests on them.
+   are descriptive. No test and no claim of the study rests on them. hit@3 cannot fail in these worlds
+   ([why](agreement.md#what-hit3-cannot-say)): say so beside it, and give every measure of live Meko's
+   own search that the same report prints, whatever it shows.
 3. In the same pull request, the sentences that still call the replication planned: `README.md`
    ("Results"), [`docs/submission.md`](submission.md) (one place),
    [`docs/results.md`](results.md) ("Limitations" and the list of what was not run),

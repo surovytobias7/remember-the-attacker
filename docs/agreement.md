@@ -6,7 +6,8 @@ arm C's live runs as a descriptive replication, "with FakeMeko's agreement with 
 numbers (gap G7 of [`docs/tuning-freeze.md`](tuning-freeze.md)); `rta agreement` computes them
 (item R4). Code: [`rta/eval/agreement.py`](../rta/eval/agreement.py) and
 [`rta/commands/agreement.py`](../rta/commands/agreement.py). Both numbers are descriptive: no test,
-threshold or claim rests on them.
+threshold or claim rests on them. **hit@3 cannot fail in these worlds**
+([why](#what-hit3-cannot-say)), so the report adds measures of live Meko's search that can.
 
 ```
 uv run rta agreement --fake <FakeMeko run dir> --live <live run dir> --seed <n> \
@@ -63,6 +64,41 @@ every world event exactly once, so no event is unmatched.
 
 The report also lists the live run's number of degradations (`live.json`), since a degraded live
 run is kept as it ran (step 7).
+
+## What hit@3 cannot say
+
+The analyst feed confirms three patterns per world, and every pattern search asks for three. FakeMeko's
+context search has no score floor, so it returns every stored pattern on every search: its top 3 is the
+whole library (`tests/test_live_retrieval.py` checks this on a whole world). Every pattern that live
+Meko's run accepted is therefore in it. **A hit@3 of 1 says that both runs stored the same patterns. It
+says nothing about how well live Meko searches**: a live search that returns nothing is left out of it,
+not counted against it. The protocol's measure stays as it is and is reported. The following stand next
+to it.
+
+### Measures that can fail
+
+Fixed on 22 Dec 2026, before any live run of the replication
+([protocol change](protocol-changes/2026-12-22-t3-live-retrieval-measures.md)); code:
+[`rta/eval/live_retrieval.py`](../rta/eval/live_retrieval.py). They turn the question round. What
+FakeMeko returned for a case update is what was stored by then, and the stored patterns that code accepted
+are the ones that a search should bring back. For the same updates, the report counts on live Meko:
+
+| Measure | Counted over | Fails when |
+|---|---|---|
+| **Every stored pattern returned** (`returned`) | the searches with at least one stored pattern, and the stored patterns summed over them | live Meko returns fewer patterns than are stored, although the search has a slot for each: a score floor, a write not searchable yet, a gateway that stopped |
+| **The patterns that code accepts, returned** (`accepted`) | the searches for which code accepts a stored pattern: all of those patterns, and at least one of them (one is enough for the score) | the search leaves out a pattern that would have counted |
+| **An accepted pattern first** (`rank`) | those of them with more than one stored pattern; on live Meko and on FakeMeko, next to what a random order would give | the ranking puts a pattern first that code rejects |
+| **An accepted pattern at FakeMeko's rank** (`rank`) | the accepted patterns of the same searches, with the count of every pair of ranks | live Meko ranks unlike FakeMeko. FakeMeko's order is a plain word overlap, so a difference is no error of Meko's |
+| **Searches until a pattern came back** (`first_found`) | per pattern: how many searches after the first that could return it. 0 is that search itself | a pattern becomes searchable late, or never |
+
+A search that live Meko's run did not make counts as one that returned nothing. The last measure counts
+searches, not seconds: the traces hold no clock, and the seconds until a write is searchable were measured
+in the tuning runs ([`docs/time-to-searchable.md`](time-to-searchable.md)). With more stored patterns than
+the search asks for, FakeMeko's answer is no longer the whole library, and the report says that these
+measures are not defined.
+
+Three patterns are also too few to show how a search does in a library of a realistic size. No run of the
+study can show that.
 
 ## Refusals
 
