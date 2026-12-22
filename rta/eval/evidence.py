@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -109,11 +109,16 @@ def of_run(
     return {event: found[trace["event_id"]] for event, trace in at.items() if trace is not None}
 
 
-def read(directory: Path, decisions: Sequence[Mapping[str, Any]], run_id: str) -> dict[str, Evidence] | None:
-    """The evidence of the saved run ``run_id`` from its ``trace.jsonl``, or None when it has none.
-    Raises ``TraceError`` when the file cannot be read or its traces are not those of ``decisions``: one
-    per decision with an agent call, with the run's id, its case, action and score, and a score that its
-    own risks and evidence give."""
+def read[T](
+    directory: Path,
+    decisions: Sequence[Mapping[str, Any]],
+    run_id: str,
+    describe: Callable[[list[dict[str, Any]]], T],
+) -> T | None:
+    """What ``describe`` makes of the traces of the saved run ``run_id`` (its ``trace.jsonl``), or None
+    when it has none. Raises ``TraceError`` when the file cannot be read or its traces are not those of
+    ``decisions``: one per decision with an agent call, with the run's id, its case, action and score, and
+    a score that its own risks and evidence give."""
     try:
         text = (directory / "trace.jsonl").read_text("utf-8")
     except FileNotFoundError:
@@ -133,7 +138,7 @@ def read(directory: Path, decisions: Sequence[Mapping[str, Any]], run_id: str) -
                 raise TraceError(f"the trace of {trace['event_id']} is not its decision's")
             if _score(trace) != (trace["score"], trace["guard"]["allows_block"]):
                 raise TraceError(f"the trace of {trace['event_id']} does not give its score")
-        return of_run(traces, decisions)
+        return describe(traces)
     except TraceError:
         raise
     except (KeyError, TypeError, ValueError) as exc:
