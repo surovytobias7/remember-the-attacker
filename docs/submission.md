@@ -43,7 +43,7 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
 - **What made the difference: confirmed attacks (H4).** C beat B, which has shared signals only, on wave 2
   (108 against 77, Holm-adjusted p = 0.000038). Shared signals alone against no memory (H3, 77 against 75) and
   model agents against plain rules (H5, 75 against 80) showed no confirmed difference.
-- **What carried the catches.** Memory caught 35 returning campaigns early that arm A did not; the reverse
+- **What evidence the catches had.** Memory caught 35 returning campaigns early that arm A did not; the reverse
   happened twice. Of the 35, 30 had an exact identifier of a confirmed attack in the case, such as a caller's
   phone number, which code matches without Meko; in 7 of these a recalled memory had been verified too. 3 had
   a recalled pattern and no exact identifier, and 2 no memory evidence
@@ -57,8 +57,9 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   show what the detector would do without Meko.
 - **Stricter cutoffs widen the gap (exploratory, no test).** With at most 1% of genuine customers flagged,
   memory still catches **96 of 120** returning campaigns and the same agents without memory **27**; with at
-  most 2%, 104 and 50. The cutoffs are read off these same worlds, after the results were known
-  ([details](results.md#at-stricter-cutoffs-exploratory-no-test)).
+  most 2%, 104 and 50 ([details](results.md#at-stricter-cutoffs-exploratory-no-test)). Two caveats: the
+  cutoffs are read off these same worlds, after the results were known, and this world makes exact matches
+  easy (see "Limits"), so the gap in a real bank may be smaller.
 - **Without any reused identifier: the steps alone (a stress test, not a study result).** In one variant
   of the development worlds, returning attackers repeat an earlier playbook but reuse no device, payee,
   caller number or server. With rules agents on FakeMeko, memory caught **58 of 120** before the harm and
@@ -119,7 +120,7 @@ What happened at 16:07:
    verdict.
 
 **Without memory the case is never flagged,** but the bank does ask for more proof (a step-up) at five of the
-six events, the payment included. The study counts only a hold or a block as a catch, and it
+six events, the payment included. The study counts only a hold or a block as a catch. It
 [does not count](results.md#still-not-reported) whether a step-up would have stopped the attacker.
 
 The evaluator's view, which the detector never sees: the same crew ran W1-02, the attack behind
@@ -199,8 +200,8 @@ flowchart LR
   knowledge base, a case file per update as an artifact, and retrieval gaps ("what our agents could not
   find") with Meko's self-learning tools. They explain a decision and never change it.
   ([`docs/meko-usage.md`](meko-usage.md))
-- **Traces.** Every case update writes one: each agent's observation, the memories recalled and why code
-  accepted or rejected each, the memories written, and the evidence ids behind the decision.
+- **Traces.** Every case update writes one: each agent's observation, the memories recalled and whether code
+  accepted each, the memories written, and the evidence ids behind the decision.
   ([`docs/walkthroughs.md`](walkthroughs.md))
 
 ### The arms: what is compared
@@ -242,8 +243,9 @@ customer locked out), arm C against arm A. A flag on the harm event itself does 
   tuning worlds' genuine customers are flagged; attack recall is never an input. The generator refused the
   reported seeds 3-22 until the freeze record existed. ([`docs/tuning-freeze.md`](tuning-freeze.md))
 - **Worlds, not campaigns, are the unit.** Campaigns in one world share infrastructure and memory, so
-  the test is an exact two-sided sign-flip test on the twenty per-world differences. The claim also needs a
-  false-positive rate of arm C at most 1 percentage point above arm A's.
+  the test is an exact two-sided sign-flip test on the twenty per-world differences. The primary
+  claim needs a positive lift, p < 0.05 and a false-positive rate of arm C at most 1 percentage point above
+  arm A's.
 - **Held-out wave 3.** Its playbooks (stolen-cookie replay, push bombing, a slow help-desk reset, a
   reordered phishing proxy) appear in no prompt, rule or hand-written memory. The holdout was not
   strict before the freeze: the [five disclosures](results.md#where-memory-struggled-wave-3) say where.

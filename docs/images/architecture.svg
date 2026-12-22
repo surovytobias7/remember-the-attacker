@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="770" height="416" viewBox="0 0 770 416" role="img" aria-labelledby="title desc">
 <title id="title">How the detector works</title>
-<desc id="desc">Bank events go to four channel agents, one each for login, device, transaction and support. The agents write risk signals to the shared memory on Meko and give their risks to the decider. The decider searches Meko for signals and for patterns of confirmed attacks, code checks every hit, and each case update is logged there as a trace. Exact identifiers are matched apart from Meko, in PostgreSQL or in process, for the agents and the decider. When the analyst confirms an attack, its steps go to Meko as a pattern and its identifiers to the exact matches.</desc>
+<desc id="desc">Bank events go to four channel agents, one each for login, device, transaction and support. The agents write risk signals to the shared memory on Meko, are told of the confirmed patterns that code verified, and give their risks to the decider. The decider searches Meko for signals and for patterns of confirmed attacks, code checks every hit, and each case update is logged there as a trace. Exact identifiers are matched apart from Meko, in PostgreSQL or in process, for the agents and the decider. When the analyst confirms an attack, its steps go to Meko as a pattern and its identifiers to the exact matches.</desc>
 <style>
   .page { fill: #ffffff; stroke: #d0d7de }
   .box { fill: #f6f8fa; stroke: #8c959f }
@@ -56,8 +56,8 @@
 <text class="small" x="280" y="200" text-anchor="middle">rules or Claude Opus</text>
 <rect class="box" x="410" y="134" width="165" height="84" rx="8"/>
 <text class="title" x="492.5" y="164" text-anchor="middle">Decider</text>
-<text class="small" x="492.5" y="183" text-anchor="middle">a score from 0 to 100</text>
-<text class="small" x="492.5" y="200" text-anchor="middle">against one cutoff</text>
+<text class="small" x="492.5" y="183" text-anchor="middle">scores each case</text>
+<text class="small" x="492.5" y="200" text-anchor="middle">from 0 to 100</text>
 <rect class="box" x="615" y="134" width="125" height="84" rx="8"/>
 <text class="title" x="677.5" y="164" text-anchor="middle">Decision</text>
 <text class="small" x="677.5" y="183" text-anchor="middle">allow · step-up</text>
@@ -73,13 +73,14 @@
 <path class="line" d="M740 338 L755 338 L755 55 L581 55" marker-end="url(#head)"/>
 <path class="line" d="M280 90 L280 128" marker-end="url(#head)"/>
 <path class="line" d="M492.5 90 L492.5 128" marker-end="url(#head)"/>
-<path class="line" d="M280 218 L280 266" marker-end="url(#head)"/>
+<path class="line" d="M280 224 L280 266" marker-end="url(#head)" marker-start="url(#head)"/>
 <path class="line" d="M440 224 L440 266" marker-end="url(#head)" marker-start="url(#head)"/>
 <path class="line" d="M615 338 L581 338" marker-end="url(#head)"/>
 <text class="small" x="137" y="47" text-anchor="middle">identifiers</text>
 <text class="small" x="668" y="47" text-anchor="middle">identifiers</text>
 <text class="small" x="594" y="330" text-anchor="middle">steps</text>
-<text class="small" x="290" y="247" text-anchor="start">write</text>
+<text class="small" x="290" y="241" text-anchor="start">write signals;</text>
+<text class="small" x="290" y="257" text-anchor="start">get verified patterns</text>
 <text class="small" x="450" y="241" text-anchor="start">search and log;</text>
 <text class="small" x="450" y="257" text-anchor="start">code checks hits</text>
 </svg>

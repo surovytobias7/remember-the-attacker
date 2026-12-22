@@ -38,12 +38,12 @@ Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef
 </details>
 
 - **The main test,** fixed before these runs, rejects "memory makes no difference" for returning campaigns here:
-  +27.5 percentage points, p = 0.000015.
+  +27.5 percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm guard passed.
 - **New attacks:** memory did not help, although we expected it to: 2 of 100, against 10 without it.
-  The test does not confirm that difference.
-- **What carried the catches:** 35 campaigns were caught in time only with memory, 2 only without it. In 30
-  of the 35, code matched an exact identifier of a confirmed attack, which needs no Meko; in 3 a recalled
-  pattern counted instead, in 2 neither
+  Its own secondary test does not confirm that difference.
+- **What evidence the catches had:** 35 campaigns were caught in time only with memory, 2 only without it. Of
+  the 35, 30 had an exact identifier of a confirmed attack, which code matches without Meko; 3 had a recalled
+  pattern and no exact identifier, 2 had neither
   ([counted after the results](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
   Where attackers reuse no identifier, memory caught 58 of 120, against 2 without it, nearly all of them
   [help-desk resets](docs/no-reuse.md)
@@ -83,7 +83,7 @@ Recall is the rarer kind: of the 35 campaigns that only memory caught early in t
 identifier of a confirmed attack, 3 a recalled pattern instead and 2 neither._
 
 Without memory the bank still asked for more proof five times in this case (a step-up). The study counts only
-a hold or a block as a catch, and not whether a step-up would have stopped the attacker.
+a hold or a block as a catch. It does not count whether a step-up would have stopped the attacker.
 
 The demo replays waves 1 and 2 of one development world (`--seed`, 100-119) with memory off and on, rules
 agents on FakeMeko: no API key or quota. More: [demo guide](docs/ui.md),

@@ -7,7 +7,8 @@ this script draws. The picture has its own background and follows the reader's l
 it, so text and background always change together, also where a page's theme and the system's differ.
 
 It is a simplification of the diagram in ``docs/submission.md`` ("Architecture"), which also shows the
-prefilter, the check of recalled memories, the opt-in parts and the evaluator.
+prefilter, the opt-in parts, the evaluator, and that the decider's one search serves the agents too: they
+never search Meko themselves, and code hands them only the patterns it has verified.
 """
 
 from __future__ import annotations
@@ -22,8 +23,9 @@ CHAR = 0.52  # a generous average width of a character, in font sizes, for the c
 
 DESCRIPTION = (
     "Bank events go to four channel agents, one each for login, device, transaction and support. The "
-    "agents write risk signals to the shared memory on Meko and give their risks to the decider. The "
-    "decider searches Meko for signals and for patterns of confirmed attacks, code checks every hit, and "
+    "agents write risk signals to the shared memory on Meko, are told of the confirmed patterns that code "
+    "verified, and give their risks to the decider. The decider searches Meko for signals and for patterns "
+    "of confirmed attacks, code checks every hit, and "
     "each case update is logged there as a trace. Exact identifiers are matched apart from Meko, in "
     "PostgreSQL or in process, for the agents and the decider. When the analyst confirms an attack, its "
     "steps go to Meko as a pattern and its identifiers to the exact matches."
@@ -102,7 +104,7 @@ def draw() -> str:
     # The way of an event, from left to right.
     out += _box(20, 134, 130, 84, "Bank events", "login · device", "transaction", "support")
     out += _box(190, 134, 180, 84, "Four channel agents", "one per channel,", "rules or Claude Opus")
-    out += _box(410, 134, 165, 84, "Decider", "a score from 0 to 100", "against one cutoff")
+    out += _box(410, 134, 165, 84, "Decider", "scores each case", "from 0 to 100")
     out += _box(615, 134, 125, 84, "Decision", "allow · step-up", "hold · block")
     out += _box(615, 296, 125, 84, "Analyst", "confirms an attack", "(simulated)")
     out += [
@@ -114,8 +116,9 @@ def draw() -> str:
         _arrow((740, 338), (755, 338), (755, 55), (581, 55)),
         _arrow((280, 90), (280, 128)),
         _arrow((492.5, 90), (492.5, 128)),
-        # Meko: the agents write, the decider searches and logs, a confirmed attack becomes a pattern.
-        _arrow((280, 218), (280, 266)),
+        # Meko: the agents write and are told of the patterns that code verified, the decider searches and
+        # logs, a confirmed attack becomes a pattern.
+        _arrow((280, 224), (280, 266), both=True),
         _arrow((440, 224), (440, 266), both=True),
         _arrow((615, 338), (581, 338)),
     ]
@@ -123,7 +126,8 @@ def draw() -> str:
         _text(137, 47, "identifiers", "small", 100),
         _text(668, 47, "identifiers", "small", 150),
         _text(594, 330, "steps", "small", 38),
-        _text(290, 247, "write", "small", 80, "start"),
+        _text(290, 241, "write signals;", "small", 138, "start"),
+        _text(290, 257, "get verified patterns", "small", 138, "start"),
         _text(450, 241, "search and log;", "small", 122, "start"),
         _text(450, 257, "code checks hits", "small", 122, "start"),
     ]
