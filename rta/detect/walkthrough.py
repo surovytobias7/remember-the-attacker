@@ -530,11 +530,13 @@ def pick_recall(on: Run, off: Run | None) -> Pick | None:
         if how == "behaviour"
         else "an exact indicator of the confirmed pattern, kept by the memory arm"
     )
+    # Only a match by its steps was recalled from Meko; an exact identifier is matched in process.
+    memory = "recalled by its steps" if how == "behaviour" else "remembered by an exact identifier"
     # "Earlier" needs the memory-off run: without it nothing was compared, and the text says so.
     headline = (
-        "a campaign caught earlier thanks to a recalled confirmed pattern"
+        f"a campaign caught earlier thanks to a confirmed attack {memory}"
         if off is not None
-        else "a campaign flagged after a recalled confirmed pattern (no memory-off run given, so "
+        else f"a campaign flagged after a confirmed attack {memory} (no memory-off run given, so "
         "whether memory flagged it earlier was not compared)"
     )
     why = (
