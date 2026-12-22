@@ -3,8 +3,7 @@
 Playwright, the browser and ffmpeg are not dependencies of the project, so ``uv`` adds them for the run::
 
     uv run --with playwright playwright install chromium-headless-shell    # once
-    uv run --extra ui --with playwright --with imageio-ffmpeg --with markdown-it-py \\
-        python scripts/record_demo.py
+    uv run --extra ui --with playwright --with imageio-ffmpeg python scripts/record_demo.py
 
 It writes to ``--out`` (default ``data/generated/demo-video``, ignored by git):
 
@@ -13,7 +12,8 @@ It writes to ``--out`` (default ``data/generated/demo-video``, ignored by git):
 - ``demo.srt``: the subtitles as a file;
 - ``contact-sheet.jpg``: the start, middle and end of every shot, taken from the captioned MP4.
 
-``--gif PATH`` also writes the README's short loop, ``--preview`` only the contact sheet.
+``--gif PATH`` also writes the README's short loop, ``--preview`` only the contact sheet, and
+``--portal FOLDER`` puts pictures of Meko's own portal into the shot that is kept for them.
 
 The shots' times, the narration, the lower-third captions and the cards are read from the script, so
 a change there changes the video. What the camera shows with which words is in ``film`` below, and the
@@ -44,7 +44,7 @@ import tempfile
 import time
 import urllib.request
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -53,8 +53,12 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "docs" / "video-script.md"
-RESULTS = ROOT / "docs" / "results.md"
-TUNING = ROOT / "docs" / "tuning-results.md"
+# The pages that the figures of the study, the test without identifiers and the Meko card come from.
+SOURCES = {
+    "results": ROOT / "docs" / "results.md",
+    "stress worlds": ROOT / "docs" / "stress-worlds.md",
+    "meko usage": ROOT / "docs" / "meko-usage.md",
+}
 SEED = 105  # the only world the video shows
 FPS = 30
 ON, OFF = "#f47230", "#257de0"  # the demo's own colours of memory on and memory off
@@ -103,19 +107,25 @@ class Shot:
 
 
 @dataclass(frozen=True)
-class Card:
-    start: float
-    end: float
-    text: str
+class MekoRow:
+    part: str
+    what: str
+    live: str  # "in the detector" or "by hand: ..."
 
 
 @dataclass(frozen=True)
 class Script:
     shots: tuple[Shot, ...]
-    start_card: Card
-    result_card: Card
-    end_card: Card
-    new_attacks: str  # the text of the card that shot 9 ends on
+    cards: dict[str, str]  # the texts of the cards, by the name that the script gives them
+    meko: tuple[MekoRow, ...]
+
+
+@dataclass(frozen=True)
+class Bar:
+    figure: str  # as it is written: "108" or "3.48"
+    unit: str  # "of 120" or "steps"
+    share: float  # how much of the track it fills
+    arm: str
 
 
 @dataclass(frozen=True)
@@ -126,10 +136,13 @@ class Cue:
 
 
 def spoken(word: str) -> int:
-    """How many words are spoken for ``word``: "108" is "one hundred and eight"."""
+    """How many words are spoken for ``word``: "108" is "one hundred and eight", "3.48" is "three point
+    four eight"."""
     digits = re.findall(r"\d+", word)
     if not digits:
         return 1
+    if decimal := re.search(r"(?<!\d)\d\.(\d+)", word):
+        return 2 + len(decimal[1])
     hundreds, rest = divmod(int(digits[0]), 100)
     if hundreds > 9 or len(digits) > 1:
         raise SystemExit(f"write {word!r} in words: the recorder does not know how it is spoken")
@@ -146,8 +159,22 @@ def _seconds(clock: str) -> float:
     return int(minutes) * 60 + int(seconds)
 
 
-def parse_script(text: str) -> Script:
-    """The shots, captions and cards of ``docs/video-script.md``; an error when it is not consistent."""
+# The shot that each card fills. Four show two figures as bars; the end card repeats the result card's.
+CARDS = {
+    "Result card": 2,
+    "No-identifier card": 8,
+    "Early card": 9,
+    "Meko card": 10,
+    "New-attacks card": 12,
+    "End card": 13,
+}
+BARS = ("Result card", "No-identifier card", "Early card", "New-attacks card")
+SLOT = 11  # the shot that pictures of Meko's portal can take
+
+
+def parse_script(text: str, portal: bool = False) -> Script:
+    """The shots, captions and cards of ``docs/video-script.md``; an error when it is not consistent.
+    With ``portal``, the slot has the narration and the caption for pictures of Meko's portal."""
     flat = re.sub(r"\s+", " ", text)
     captions = {}
     for numbers, caption in re.findall(r'- shots? ([\d, and-]+): \*\*"([^"]+)"\*\*', flat):
@@ -155,54 +182,76 @@ def parse_script(text: str) -> Script:
             first, _, last = part.partition("-")
             captions.update(dict.fromkeys(range(int(first), int(last or first) + 1), caption))
     cards = {}
-    for name in ("Start card", "Result card", "End card"):
-        found = re.search(rf'\*\*{name}\*\* \((\d+:\d\d)-(\d+:\d\d)[^)]*\): "([^"]+)"', flat)
+    for name, number in CARDS.items():
+        found = re.search(rf'\*\*{name}\*\* \(shot {number}\): "([^"]+)"', flat)
         if found is None:
-            raise SystemExit(f"the script does not describe the {name.lower()}")
-        cards[name] = Card(_seconds(found[1]), _seconds(found[2]), found[3])
-    loss = re.search(r'\*\*New-attacks card\*\* \(inside shot 9[^)]*\): "([^"]+)"', flat)
-    if loss is None:
-        raise SystemExit("the script does not describe the new-attacks card")
+            raise SystemExit(f"the script does not describe the {name} of shot {number}")
+        cards[name] = found[1]
+    note = re.search(r'\*\*Meko card\'s note:\*\* "([^"]+)"', flat)
+    rows = _table(text.partition("**Meko card**")[2])
+    if note is None or not rows:
+        raise SystemExit("the script does not give the Meko card's rows and its note")
+    cards["Meko card's note"] = note[1]
     shots = []
     for part in re.split(r"^### (?=\d+\. )", text, flags=re.M)[1:]:
         part = re.split(r"^#{2,3} ", part, flags=re.M)[0]
         head = re.match(r"(\d+)\. (.+) \((\d+:\d\d)-(\d+:\d\d)\)\n", part)
-        said = re.search(r'\*\*Narration:\*\* "(.+?)"\s+\((\d+) words\)', part, flags=re.S)
+        said = _said("Narration", part)
         if head is None or said is None:
             raise SystemExit(f"shot without times or narration: {part.splitlines()[0]}")
         number = int(head[1])
         if number not in captions:
             raise SystemExit(f"the script names no lower-third caption for shot {number}")
-        narration = re.sub(r"\s+", " ", said[1])
-        shots.append(
-            Shot(
-                number,
-                head[2],
-                _seconds(head[3]),
-                _seconds(head[4]),
-                narration,
-                int(said[2]),
-                captions[number],
-            )
-        )
-    if [s.number for s in shots] != list(range(1, 12)):
-        raise SystemExit("the script must have shots 1 to 11 in order")
+        times = _seconds(head[3]), _seconds(head[4])
+        shots.append(Shot(number, head[2], *times, *said, captions[number]))
+    if [s.number for s in shots] != list(range(1, 14)):
+        raise SystemExit("the script must have shots 1 to 13 in order")
     if [s.start for s in shots] != [0.0, *(s.end for s in shots[:-1])]:
         raise SystemExit("the shots must follow each other without gaps")
-    if (cards["End card"].start, cards["End card"].end) != (shots[-1].start, shots[-1].end):
-        raise SystemExit("the end card must fill the last shot")
-    if (cards["Result card"].start, cards["Result card"].end) != (cards["Start card"].end, shots[0].end):
-        raise SystemExit("the result card must fill shot 1 after the start card")
-    return Script(tuple(shots), cards["Start card"], cards["Result card"], cards["End card"], loss[1])
+    if portal:
+        said = _said("Narration with portal pictures", text)
+        caption = re.search(r'\*\*Caption with portal pictures:\*\* "([^"]+)"', flat)
+        if said is None or caption is None:
+            raise SystemExit("the script gives no narration and caption for the portal's pictures")
+        shots[SLOT - 1] = replace(
+            shots[SLOT - 1], narration=said[0], words_noted=said[1], lower_third=caption[1]
+        )
+    return Script(tuple(shots), cards, tuple(MekoRow(*row) for row in rows))
 
 
-def result_bars(text: str) -> tuple[str, list[tuple[int, int, str]], str]:
-    """A card's heading, its two bars as (caught, of all, arm) and its note."""
-    found = re.fullmatch(r"(.+?): (\d+) of (\d+) (with .+?), (\d+) of (\d+) (without .+?)\. (.+)", text)
+def _said(name: str, text: str) -> tuple[str, int] | None:
+    """The words after ``name`` and the number of words noted behind them."""
+    found = re.search(rf'\*\*{name}:\*\* "(.+?)"\s+\((\d+) words\)', text, flags=re.S)
+    return None if found is None else (re.sub(r"\s+", " ", found[1]), int(found[2]))
+
+
+def _table(text: str) -> list[list[str]]:
+    """The rows of the first table in some Markdown, without its header, each as its cells."""
+    lines = re.search(r"^\|.+\|\n\|[-|]+\|\n((?:\|.+\|\n)+)", text, flags=re.M)
+    if lines is None:
+        return []
+    return [[cell.strip(" *") for cell in line.strip("|").split("|")] for line in lines[1].splitlines()]
+
+
+def bars_of(text: str) -> tuple[str, list[Bar], str]:
+    """A card's heading, its two bars and its note."""
+    one = r"(\d+(?:\.\d+)?) (of \d+|steps)"
+    found = re.fullmatch(rf"(.+?): {one} (with .+?), {one} (without .+?)\. (.+)", text)
     if found is None:
-        raise SystemExit(f"not '...: N of M with ..., N of M without .... ...': {text}")
-    bars = [(int(found[2]), int(found[3]), found[4]), (int(found[5]), int(found[6]), found[7])]
+        raise SystemExit(f"not '...: N of M with ..., N of M without .... ...' (or N steps): {text}")
+    if found[3] != found[6]:
+        raise SystemExit(f"a card compares {found[3]!r} with {found[6]!r}")
+    # Steps have no whole to be a part of: the track is as long as the next whole number of them.
+    figures = float(found[2]), float(found[5])
+    whole = int(found[3][3:]) if found[3].startswith("of ") else -(-max(figures) // 1)
+    bars = [Bar(found[n], found[n + 1], float(found[n]) / whole, found[n + 2]) for n in (2, 5)]
     return found[1], bars, found[8]
+
+
+def page_text(path: Path) -> str:
+    """The text of one of our own Markdown pages, with one space between words and between cells."""
+    flat = re.sub(r"\s+", " ", path.read_text(encoding="utf-8").replace("*", ""))
+    return re.sub(r" \|(?= )", "", flat)
 
 
 CUE_CHARS = 92  # two subtitle lines of 46
@@ -254,117 +303,222 @@ def srt(script: Script) -> str:
 
 
 # Every figure the narration speaks, what it says happened in this world, and the words that must be on
-# the page it is shown on. The recorder stops when one is missing. The README's loop repeats the claims
-# of shot 4.
-# (shot, spoken words, view, texts on that view)
+# the page it is shown on, or on the page of ``SOURCES`` it comes from. The recorder stops when one is
+# missing. The README's loop repeats the claims of shots 1 and 4. The demo's text has no space between the
+# name of a run and the label "evaluator's view" beside it.
+# (shot, spoken words, view or source, texts on it)
 FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
-    (1, "On synthetic worlds", "results", ("All data is synthetic", "twenty reported worlds")),
-    (1, "with shared memory", "results", ("arm C (shared memory",)),
-    (1, "108 of 120", "results", ("108 of 120",)),
-    (1, "Without memory, 75", "results", ("75 of 120 for arm A, the same model agents without memory",)),
-    (1, "FakeMeko stood in", "results", ("All runs used FakeMeko, the in-process stand-in for Meko",)),
-    (2, "Four agents", "intro", ("Four channel agents (login, device, transaction, support)",)),
-    (2, "one development world", "intro", ("Replay of development world 105",)),
-    (2, "replayed twice", "intro", ("The same detector runs twice on the same events",)),
-    (2, "not a result", "intro", ("A development world, not a result",)),
-    (3, "First", "easy case", ("W2-02 · credential stuffing on C0042 · wave 2",)),
-    (3, "Eleven days after a confirmed attack", "meko", ("confirmed-1 Sun 8 Nov 06:30",)),
-    (3, "blocks at step 2", "easy case", ("Step 2 · Thu 19 Nov 14:41", "✕ block")),
-    (3, "34 minutes later", "arms", ("34 min, 4 steps before memory off",)),
-    (3, "at the cash-out", "arms", ("● at the harm (step 6)",)),
-    (3, "No search needed", "easy case", ("exact indicator match", "looked up in process, not by search")),
-    (3, "exact identifier", "arms", ("exact identifier",)),
-    (4, "the same crew returns", "hard case", ("the same crew again", "by crew static, the crew of W1-02")),
-    (4, "reuses nothing", "hard case", ("No exact identifier of a confirmed attack matched by then",)),
-    (4, "its steps follow", "hard case", ("follows the ordered steps of confirmed pattern-2",)),
-    (4, "blocks 13 minutes before the harm", "hard case", ("Flagged 13 min before the harm", "gave a block")),
-    (4, "never flags this case", "hard case", ("memory off never flags it",)),
+    (1, "The same crew", "first screen", ("the same crew again", "by crew static, the crew of W1-02")),
+    (1, "never flags it", "first screen", ("Memory offevaluator's view Never flagged",)),
+    (
+        1,
+        "blocks the attack 13 minutes before the cash-out",
+        "first screen",
+        ("Memory onevaluator's view Blocked 13 min before the cash-out",),
+    ),
+    (2, "twenty synthetic worlds", "results", ("All data is synthetic", "twenty reported worlds")),
+    (2, "memory caught 108 of 120", "results", ("arm C (shared memory", "caught 108 of 120 campaigns")),
+    (2, "Without memory, 75", "results", ("75 of 120 for arm A, the same model agents without memory",)),
+    (
+        2,
+        "False alarms stayed about the same",
+        "results",
+        ("about the same share of genuine customers flagged (A 126, C 125 of 2,680: 4.7% for both",),
+    ),
+    (2, "FakeMeko stood in", "results", ("All runs used FakeMeko, the in-process stand-in for Meko",)),
+    (3, "Four agents", "wide", ("Four fraud agents share one memory on Meko",)),
+    (3, "When an analyst confirms an attack", "wide", ("what an analyst confirmed once",)),
+    (3, "one chosen example", "wide", ("One chosen example, not a result",)),
+    (3, "replayed twice", "wide", ("The same detector runs twice on the same events",)),
+    (4, "reuses nothing", "first screen", ("No exact identifier of a confirmed attack matched by then",)),
+    (4, "its steps follow", "first screen", ("follows the ordered steps of confirmed pattern-2",)),
+    (
+        4,
+        "recognises them at step 5",
+        "first screen",
+        (
+            "What memory on knows: step 5 of 6 follows",
+            "At step 5 of 6 the score is 76 with memory and 64 without",
+        ),
+    ),
     (
         4,
         "peaks at 71, one point under the cutoff",
-        "hard case",
+        "first screen",
         ("its score peaks at 71, 1 point under the cutoff of 72",),
     ),
-    (5, "three patterns came back", "hard case", ("The patterns datapack returned 3 patterns",)),
-    (5, "accepted one and rejected two", "hard case", ("Code accepted pattern-2 and rejected the other 2",)),
-    (5, "The search score plays no part", "hard case", ("the search score plays no part",)),
-    (6, "What if the analyst never confirmed", "what-if", ("What if the analyst had not confirmed it?",)),
-    (6, "In that replay", "what-if", ("memory on was replayed without confirmed-2",)),
-    (6, "the block is gone", "what-if", ("Never flagged: the score peaks at 71", "code accepted none")),
-    (6, "64, not 76", "what-if", ("Step 5: score 76, block.", "Step 5: score 64, step-up.")),
+    (5, "three patterns came back", "trace", ("The patterns datapack returned 3 patterns",)),
+    (5, "accepted one and rejected two", "trace", ("Code accepted pattern-2 and rejected the other 2",)),
+    (5, "The search score plays no part", "trace", ("the search score plays no part",)),
+    (
+        6,
+        "What if the analyst never confirmed",
+        "what-if",
+        ("as if the analyst had never confirmed it", "memory on was replayed without confirmed-2"),
+    ),
+    (6, "the block is gone", "what-if", ("Memory on, without confirmed-2evaluator's view Never flagged",)),
+    (
+        6,
+        "64, not 76",
+        "what-if",
+        ("At step 5 of 6 the score is 64 without confirmed-2 and 76 with all confirmations",),
+    ),
     (
         7,
-        "chose this case to show recall",
-        "hard case",
-        ("chosen because a recalled pattern carried the catch",),
+        "Eleven days after a confirmed attack, the same device",
+        "easy case",
+        ("11 days earlier an analyst had confirmed an attack that used the same device (confirmed-1)",),
     ),
-    (7, "the rarer kind", "hard case", ("That is the rarer kind",)),
     (
         7,
-        "most extra catches have an exact identifier",
-        "hard case",
-        ("22 of memory's 30 extra wave-2 catches came from exact identifiers",),
+        "blocks 34 minutes before the cash-out",
+        "easy case",
+        ("Memory onevaluator's view Blocked 34 min before the cash-out", "Blocked only at the cash-out"),
     ),
-    (7, "one more genuine customer flagged", "hard case", ("1 more genuine customer flagged", "4 of 139")),
-    (8, "The analyst confirms an attack", "meko", ("1 · An analyst confirmed it", "as a confirmed attack")),
-    (8, "Code writes a pattern", "meko", ("Code turned them into pattern-2",)),
-    (8, "a card that explains it", "meko", ("wrote the card pattern-2.md to Meko's knowledge base",)),
-    (8, "A later case that matches", "meko", ("matched pattern-2", "Its decision trace names the card")),
-    (8, "The card changes no score", "meko", ("a card changes no score, action or guard verdict",)),
-    (9, "35 campaigns", "results", ("Only C caught early (35)",)),
-    (9, "30 had an exact identifier", "results", ("Exact identifier of a confirmed attack 30 ",)),
-    (9, "3 a recalled pattern instead", "results", ("Recalled pattern, verified by its steps 3 ",)),
-    (9, "2 neither", "results", (" None 2 ",)),
+    (7, "an exact identifier", "easy case", ("exact indicator match", "looked up in process, not by search")),
+    (
+        7,
+        "Most of memory's extra catches in the study had one",
+        "results",
+        ("Of the 35 campaigns that only C caught early, 30 had an exact identifier of a confirmed attack",),
+    ),
+    (8, "reuse no identifier at all", "stress worlds", ("No wave-2 campaign reuses any exact indicator",)),
+    (8, "on development worlds", "stress worlds", ("Rules agents on FakeMeko, development worlds 100-119",)),
+    (8, "58 of 120", "stress worlds", ("reuse-0-shown-ring-0 0 49 → 53 2 → 58 +46.7",)),
+    (8, "Without memory, 2", "stress worlds", ("arm A catches 2 of 120. Arm C catches 58",)),
+    (
+        8,
+        "Their steps gave them away",
+        "stress worlds",
+        ("comes from behaviour matches and corroboration, not from reused infrastructure",),
+    ),
     (
         9,
-        "a plain list of confirmed attacks matches most of them",
+        "3.48 steps before the harm, on average",
         "results",
-        ("30 of the 35 extra catches had an exact identifier, which a list kept next to the detector gives",),
+        ("On average over the 120 campaigns, C's first flag came 3.48 steps",),
     ),
-    (
-        9,
-        "In a few, only recall found something",
-        "results",
-        ("in 3 only Meko's recall (here its stand-in's) had found something",),
-    ),
-    (9, "stayed about the same", "results", ("about the same share of genuine customers flagged (A 126",)),
-    (9, "2 of 100", "results", ("2 of 100",)),
-    (9, "against 10 without it", "results", ("10 of 100",)),
-    (10, "two tuning worlds", "live", ("the tuning worlds (seeds 0 and 1)",)),
+    (9, "Without memory, 1.68", "results", ("before the harm, A's 1.68 steps",)),
+    (9, "Half of that lead", "results", ("0.90 of the 1.80 steps",)),
+    (9, "which need no Meko", "results", ("The points behind the earlier flags need no Meko.",)),
+    (10, "Meko has six jobs", "meko usage", ("What we do with it",)),
     (
         10,
-        "with the same counts as on FakeMeko",
-        "live",
-        tuple(
-            f"C, signals and patterns {backend} 89 6 of 10 12 of 12 12"
-            for backend in ("FakeMeko", "live Meko")
-        ),
+        "Three ran on live Meko inside the detector",
+        "meko usage",
+        ("By the detector: arm C with the model agents, on the two tuning worlds, 15-16 December 2026.",),
     ),
-    (10, "a check, not a result", "live", ("it fits the cutoffs and is not a result of the study",)),
+    (10, "Three ran live only by hand", "meko usage", ("By hand: a script in", "8-11 December 2026.")),
+    (11, "becomes a card", "meko", ("1 · An analyst confirmed it", "and wrote the card pattern-2.md to")),
+    (
+        11,
+        "The later case that matched it",
+        "meko",
+        ("matched pattern-2", "Its decision trace names the card"),
+    ),
+    (12, "memory did not help", "results", ("Memory did not help against new attacks.",)),
+    (12, "2 of 100. Without it, 10", "results", ("caught 2 of 100 against A's 10 of 100",)),
 )
+# And every figure that stands on a card.
+ON_CARDS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    ("Result card", "108 of 120", "results", ("caught 108 of 120 campaigns before the harm",)),
+    ("Result card", "75 of 120", "results", ("against 75 of 120 for arm A",)),
+    ("Result card", "4.7% in both", "results", ("4.7% for both after rounding",)),
+    ("No-identifier card", "58 of 120", "stress worlds", ("reuse-0-shown-ring-0 0 49 → 53 2 → 58 +46.7",)),
+    ("No-identifier card", "2 of 120", "stress worlds", ("arm A catches 2 of 120.",)),
+    (
+        "No-identifier card",
+        "54 of the 56 extra catches are one attack type, the help-desk reset",
+        "stress worlds",
+        ("54 of the 56 extra catches are one playbook, the help-desk reset",),
+    ),
+    (
+        "No-identifier card",
+        "102 of 2,680 with memory, 93 without",
+        "stress worlds",
+        ("at the same benign false-positive cost as everywhere", "(102 against 93 of 2,680)"),
+    ),
+    ("Early card", "120 returning campaigns: 3.48 steps", "results", ("C's first flag came 3.48 steps",)),
+    ("Early card", "1.68 steps", "results", ("before the harm, A's 1.68 steps",)),
+    ("Early card", "A miss counts as 0", "results", ("mean over all 120 campaigns (a miss counts as 0)",)),
+    (
+        "Early card",
+        "Half of the lead comes from the points for an exact identifier",
+        "results",
+        ("0.90 of the 1.80 steps", "its points alone put the flag where C had it"),
+    ),
+    ("New-attacks card", "2 of 100", "results", ("caught 2 of 100 against",)),
+    ("New-attacks card", "10 of 100", "results", ("against A's 10 of 100",)),
+    (
+        "New-attacks card",
+        "The study's own test does not confirm a difference",
+        "results",
+        ("the study does not establish a difference in either direction",),
+    ),
+)
+# The rows of the Meko card, the rows of the scorecard in docs/meko-usage.md that each stands for, and what
+# the scorecard says there under "Ran on live Meko?". When the scorecard changes, look at the card again.
+SCORECARD: dict[str, dict[str, str]] = {
+    "Shared memory": {
+        "Memory": "Yes, by the detector",
+        "Sharing context to improve it": "Yes, by the detector",
+    },
+    "Conversations": {
+        "Conversations": "Yes, by the detector",
+        "Decision traces": "Yes, by the detector",
+    },
+    "Learning": {
+        "Learning": "Patterns: yes, by the detector. Self-learning tools: yes, by hand",
+    },
+    "Knowledge": {"Knowledge": "Playbook: yes, by hand (one file). Cards: no"},
+    "Artifacts": {"Artifacts": "Yes, by hand (one file)"},
+    "Postgres": {
+        "Postgres inside the context": "Yes, by hand: a load test on Meko AMP. "
+        "The detector: no, only on local PostgreSQL",
+    },
+}
+
+
+def check_meko(rows: Sequence[MekoRow], usage: str) -> None:
+    """Stop unless the Meko card says of every part what the scorecard of ``docs/meko-usage.md`` says."""
+    found = {row[0]: row[2] for row in _table(usage)}
+    expected = {part: live for parts in SCORECARD.values() for part, live in parts.items()}
+    wrong = [
+        f"the scorecard says {found.get(part)!r} of {part!r}, not {expected.get(part)!r}"
+        for part in {**found, **expected}
+        if found.get(part) != expected.get(part)
+    ]
+    if [row.part for row in rows] != list(SCORECARD):
+        wrong.append(f"the Meko card's rows are not {', '.join(SCORECARD)}")
+    for row in rows:
+        live = SCORECARD.get(row.part, {}).values()
+        in_detector = all("yes, by the detector" in answer.lower() for answer in live)
+        if not row.live.startswith("in the detector" if in_detector else "by hand: "):
+            wrong.append(f"the Meko card says {row.live!r} of {row.part!r}")
+    if wrong:
+        raise SystemExit("look at the Meko card and shot 10 again: " + "; ".join(wrong))
 
 
 def check_world(runs: Path) -> None:
-    """Stop unless the evaluator's labels say what shots 3 and 4 say about the crew, its phone and the
-    days. No page of the demo names the phone that comes back."""
+    """Stop unless the evaluator's labels say what shots 1, 4 and 7 say about the crew, the device that
+    comes back and its customers."""
     from rta.ui.data import load_demo
 
     campaigns = {c.campaign_id: c for c in load_demo(runs, SEED).world.campaigns}
-    first, second = campaigns["W2-02"], campaigns["W2-05"]
+    easy, hard = campaigns["W2-02"], campaigns["W2-05"]
     source, recalled = campaigns["W1-01"], campaigns["W1-02"]
 
     def used(campaign: Any) -> set[tuple[str, str]]:
         return {(kind, one) for kind, every in campaign.indicators.items() for one in every}
 
-    others = set().union(*(used(c) for c in campaigns.values() if c is not second))
+    others = set().union(*(used(c) for c in campaigns.values() if c is not hard))
     claims = {
-        "the phone of W1-01 is back in W2-02": {k for k, _ in used(source) & used(first)} == {"device_fps"},
-        "W2-02 is at another customer": source.victim != first.victim,
-        "eleven days lie between": source.confirmed and (first.end - source.confirmed_at).days == 11,
-        "W2-05 is the next day": (second.start.date() - first.start.date()).days == 1,
-        "one crew ran all four": len({c.crew for c in (source, recalled, first, second)}) == 1,
-        "W2-05 follows a confirmed attack": recalled.confirmed and recalled.playbook == second.playbook,
-        "W2-05 reuses no identifier": not used(second) & others,
+        "the device of W1-01 is back in W2-02": {k for k, _ in used(source) & used(easy)} == {"device_fps"},
+        "W2-02 is at another customer": source.victim != easy.victim,
+        "eleven days lie between": source.confirmed and (easy.end - source.confirmed_at).days == 11,
+        "W2-05 is by the crew of W1-02": hard.crew == recalled.crew,
+        "W2-05 follows a confirmed attack": recalled.confirmed and recalled.playbook == hard.playbook,
+        "W2-05 reuses no identifier": not used(hard) & others,
     }
     if wrong := [claim for claim, holds in claims.items() if not holds]:
         raise SystemExit(f"world {SEED}'s labels do not say: {'; '.join(wrong)}")
@@ -541,9 +695,9 @@ class Browser:
         page.route_web_socket(lambda url: not local.match(url), lambda ws: ws.close())
         return page
 
-    def html(self, body: str, width: int, *, scale: float = 1.0, select: str = "body") -> bytes:
-        """A PNG of our own HTML, laid out ``width`` CSS pixels wide."""
-        page = self.page(width, 400, scale)
+    def html(self, body: str, width: int, select: str) -> bytes:
+        """A PNG of the element ``select`` of our own HTML, laid out ``width`` CSS pixels wide."""
+        page = self.page(width, 400, 1)
         try:
             page.set_content(f"<style>{self.look}</style>{body}")
             page.evaluate("() => document.fonts.ready.then(() => null)")
@@ -597,21 +751,6 @@ def _look() -> str:
         + f"""
 * {{box-sizing: border-box}}
 body {{margin: 0; font: 16px/1.6 Demo, sans-serif; color: #191919; background: #fff}}
-.doc {{width: 1040px; margin: 0 auto; padding: 48px 0 600px}}
-.doc h1 {{font-size: 40px; line-height: 1.2; margin: 0 0 16px}}
-.doc h2 {{font-size: 28px; line-height: 1.2; margin: 36px 0 12px}}
-.doc h3 {{font-size: 22px; margin: 28px 0 8px}}
-.doc h4 {{font-size: 17px; margin: 18px 0 8px}}
-.doc a {{color: #1a5fb4; text-decoration: none}}
-.doc li {{margin: 6px 0}}
-.doc code {{font: 13.5px "Liberation Mono", Consolas, monospace; background: #f4f5f4; border-radius: 4px;
-            padding: 1px 5px}}
-.doc pre code {{display: block; padding: 12px}}
-.doc blockquote {{margin: 0; padding-left: 16px; border-left: 3px solid #ddd}}
-.doc table {{border-collapse: collapse; width: 100%; font-size: 14.5px; margin: 14px 0}}
-.doc th, .doc td {{border: 1px solid #e7e7e7; padding: 6px 9px; text-align: left; vertical-align: top}}
-.doc th {{background: #f7f8f7; font-weight: 400; color: #666}}
-.doc img {{width: 100%; border: 1px solid #e7e7e7; border-radius: 8px}}
 .card {{height: 930px; background: {DARK}; color: #fff; display: flex; flex-direction: column;
         justify-content: center; align-items: center; text-align: center}}
 .card h1 {{font-size: 104px; line-height: 1.1; margin: 0}}
@@ -627,19 +766,29 @@ body {{margin: 0; font: 16px/1.6 Demo, sans-serif; color: #191919; background: #
 .card .track .off {{background: #8b95a3}}
 .card .count {{width: 250px; text-align: left; color: #d7dce3}}
 .card .count b {{font-size: 76px; line-height: 1; color: #fff}}
-.card .note {{font-size: 36px; margin-top: 28px}}
+.card .note {{font-size: 36px; margin-top: 28px; max-width: 1560px}}
+.card .early div {{margin-left: auto}}
+.card .axis {{height: 40px; margin: -20px 0 0; font-size: 32px; color: #d7dce3}}
+.card .axis .track {{height: 40px; background: none; border-radius: 0; overflow: visible; position: relative}}
+.card .axis span {{position: absolute; transform: translateX(-50%); white-space: nowrap}}
 .card .closing {{font-size: 68px; margin: 0 0 40px; max-width: 1800px}}
 .card .what {{margin: 0 0 32px}}
-.card .note + hr {{margin: 32px 0}}
+.card .row + hr {{margin: 16px 0 32px}}
+.card table {{border-collapse: collapse; width: 1800px; color: #fff; text-align: left;
+              font-size: 40px; line-height: 1.2}}
+.card td, .card th {{padding: 0 28px; height: 104px; border-top: 2px solid #38414e}}
+.card th {{height: 56px; border: 0; font-size: 30px; font-weight: 400; color: #9aa4b1}}
+.card td:first-child {{font-weight: 700; font-size: 46px; white-space: nowrap}}
+.card td:nth-child(2) {{color: #d7dce3}}
+.card td:last-child {{white-space: nowrap; color: #d7dce3}}
+.card td.live {{font-weight: 700; color: {ON}}}
+.card .meko-title {{font-size: 52px; margin: 0 0 14px}}
+.card .meko-note {{font-size: 32px; margin: 18px 0 0; max-width: 1800px}}
 .band {{background: {DARK}; color: #fff; overflow: hidden}}
 .band .lower {{white-space: nowrap; font-weight: 600; color: #ffb48c}}
 .band .lower span {{border-left: 0.3em solid {ON}; padding-left: 0.5em}}
 .band .said {{display: flex; align-items: center; justify-content: center; text-align: center;
               text-wrap: balance}}
-.inset {{display: inline-block; border: 3px solid {ON}; border-radius: 14px; padding: 10px 16px 14px;
-         background: #fff}}
-.inset p {{margin: 0 0 8px; font-weight: 600; font-size: 17px}}
-.inset img {{display: block}}
 """
     )
 
@@ -671,7 +820,7 @@ def _photograph(page: Any, name: str, scale: float, places: dict[str, dict[str, 
         at[wanted] = tuple(Rect(**r) for r in found)
     size = "() => [innerWidth, Math.max(innerHeight, document.documentElement.scrollHeight)]"
     width, height = page.evaluate(size)
-    height = min(height, max(r.y + r.h for rects in at.values() for r in rects) + 640)
+    height = min(height, max((r.y + r.h for rects in at.values() for r in rects), default=height) + 640)
     area = {"x": 0, "y": 0, "width": width, "height": height}
     image = Image.open(io.BytesIO(page.screenshot(full_page=True, clip=area))).convert("RGB")
     return View(name, image, scale, page.evaluate(VISIBLE_TEXT), at)
@@ -756,67 +905,68 @@ def place(text: str, kind: str = "block", *after: str, **more: Any) -> dict[str,
 
 FLAG = ["hold", "block"]
 EVERY = ["allow", "step-up", "hold", "block"]
-CHART = "Campaign on the timeline"
+CONFIRMATION = "confirmed-2"  # what the analyst confirmed, and pattern-2 came from
 WHY = "Memory recognised a confirmed attack pattern"  # only memory on's column has this sentence
-TITLE = {
+
+
+def first_screen(
+    off: str, on: str, reason: str, off_run: str = "Memory off", on_run: str = "Memory on"
+) -> dict[str, dict[str, Any]]:
+    """The results of two runs of an attack, each under the name of its run and "evaluator's view", the
+    reason below them and the chart, which follows the reason."""
+    tabs = "Meko context"  # the last of the tabs, which are above the results
+    return {
+        "off": place(off, "text", tabs),
+        "on": place(on, "text", tabs),
+        "off run": place(f"{off_run}evaluator's view", "text", tabs),
+        "on run": place(f"{on_run}evaluator's view", "text", tabs),
+        "reason": place(reason),
+        "timeline": place(reason, "plot"),
+    }
+
+
+RESULT = ("off run", "on run", "off", "on", "reason", "timeline")  # what a picture of it must have
+REASON = "11 days earlier an analyst had confirmed an attack"
+FIRST = {
+    **first_screen("Never flagged", "Blocked 13 min before the cash-out", REASON),
     "title": place("Remember the Attacker"),
-    "opening": place("Four channel agents (login"),
-    "status": place("Replay of development world"),
-    "agents": place("Four channel agents (login, device, transaction, support)", "text"),
-    "share": place("share what they see through Meko shared memory", "text"),
-    "confirms": place("When an analyst confirms an attack, the memory arm keeps it as a pattern", "text"),
+    "opening": place("Four fraud agents share one memory on Meko"),
+    "example": place("One chosen example, not a result"),
+    "agents": place("Four fraud agents share one memory on Meko", "text"),
+    "matches": place(f"memory on matches {CONFIRMATION}", "text"),
+    "on blocks": place(REASON, "plot", trace="Memory on", actions=FLAG),
+    "off points": place(REASON, "plot", trace="Memory off", actions=EVERY),
+    "story": place("How memory recognised W2-05"),
+    "evaluator": place("Evaluator's view: campaigns, crews, rings"),
+    "wave 1": place("First attack (wave 1) ·", "card"),
+    "confirmed": place("Analyst confirms the attack", "card"),
+    "wave 2": place("Later attack (wave 2) ·", "card"),
+    "flagged": place("Flagged", "card", "Analyst confirms the attack"),
+    "remembered": place("Attack pattern remembered.", "card"),
+    "its steps": place("the case follows its ordered steps", "text", "Attack pattern remembered."),
+    "no identifier": place("No exact identifier of a confirmed attack matched by then", "text"),
+    "ring": place("Evaluator's view (labels, after the run): pattern-2 came from"),
 }
-FIGURE_ROW = {
-    "early": place("Wave 2 caught early", "card"),
-    "lead": place("W2-05 flagged before harm", "card"),
-    "genuine": place("Genuine customers flagged", "card"),
-    "learned": place("Patterns learned", "card"),
-    "labels": place("The first three figures are the evaluator's view"),
-}
-INTRO = {
+WIDE = {
     "title": place("Remember the Attacker"),
     "replay": place("Replay"),
-    "arms": place("Memory off: arm A's shape"),
-    "status": place("Replay of development world"),
-    "this world": place("Replay of development world 105", "text"),
+    "arms": place("Memory off: no memory."),
+    "confirmations": place("Analyst confirmations"),
+    "switches": place("confirmed-1 ·"),
+    "last switch": place("confirmed-3 ·"),
+    "example": place("One chosen example, not a result", "text"),
     "twice": place("The same detector runs twice on the same events", "text"),
-    "not a result": place("A development world, not a result", "text"),
-    **FIGURE_ROW,
-}
-TIMELINE = {
-    "ring": place("Evaluator's view (labels, after the run): pattern-2 came from"),
-    "picker": place(CHART),
-    "timeline": place(CHART, "plot"),
-    "on blocks": place(CHART, "plot", trace="Memory on", actions=FLAG),
 }
 TRACE = {
     "why": place("Why? The decision trace"),
+    "run": place("Memory off", "text", "Event to explain"),
     "off action": place("The event raised signals", "block", "Event to explain"),
     "on action": place("The event raised signals", "block", "Event to explain", "The event raised signals"),
     "recognised": place(WHY, "card"),
     "guard": place("Guard.", "block", WHY),
 }
-HARD = {
-    **FIGURE_ROW,
-    **TIMELINE,
+WHY_BLOCKED = {
     **TRACE,
-    "tab": place("From wave 1 to wave 2", "text"),
-    "story": place("One confirmed attack, a later campaign, two arms"),
-    "evaluator": place("Evaluator's view: campaigns, crews, rings"),
-    "note": place("Why this case?", "card"),
-    "chosen": place("were chosen because a recalled pattern carried the catch", "text"),
-    "rarer": place("That is the rarer kind", "text"),
-    "split": place("22 of memory's 30 extra wave-2 catches came from exact identifiers", "text"),
-    "cost": place("1 more genuine customer flagged", "text", "What memory cost here"),
-    "wave 1": place("Wave 1 ·", "card", "two arms"),
-    "confirmed": place("Analyst confirms the attack", "card"),
-    "wave 2": place("Wave 2 ·", "card", "Analyst confirms the attack"),
-    "flagged": place("Flagged", "card", "Analyst confirms the attack"),
-    "remembered": place("Attack pattern remembered.", "card"),
-    "its steps": place("the case follows its ordered steps", "text", "Attack pattern remembered."),
-    "no identifier": place("No exact identifier of a confirmed attack matched by then", "text"),
-    "matches": place("memory on matches pattern-2", "text"),
-    "off points": place(CHART, "plot", trace="Memory off", actions=EVERY),
     "used": place("Memories used", "block", WHY),
     "one of 11": place("Code accepted 1 of 11 recalled memories", "text", WHY),
     "memories": place("Memories used", "table", WHY),
@@ -827,167 +977,97 @@ HARD = {
     "no scores": place("the search score plays no part", "text", WHY),
 }
 EASY = {
-    **TIMELINE,
+    **first_screen("Blocked only at the cash-out", "Blocked 34 min before the cash-out", REASON),
     **TRACE,
-    "off flags": place(CHART, "plot", trace="Memory off", actions=FLAG),
+    "same device": place("used the same device", "text"),
     "no search": place("looked up in process, not by search", "text", WHY, "Guard."),
-    "match": place("exact indicator match: an identifier", "block", WHY, "Guard."),
-    "chosen": place(CHART, "choice"),
-    "phone": place("Channel agents' observations", "table", WHY, row="login", cells=[2, 2]),
 }
-NOTE = {n: HARD[n] for n in ("story", "evaluator", "note", "chosen", "rarer", "split", "cost")}
-ARMS = {
-    "lead": place("Every campaign of waves 1 and 2", "table", row="W2-02", cells=[6, 7]),
-}
-CONFIRMATION = "confirmed-2"  # what the analyst confirmed, and pattern-2 came from
 WHAT_IF = {
-    "title": place("What if the analyst had not confirmed it?", "block", "Meko context"),
-    "with": place("Step 5: score 76, block", "card"),
-    "without": place("Step 5: score 64, step-up", "card"),
-    "76": place("score 76, block", "text"),
-    "64": place("score 64, step-up", "text"),
+    **first_screen(
+        "Never flagged",
+        "Blocked 13 min before the cash-out",
+        "At step 5 of 6 the score is 64",
+        off_run=f"Memory on, without {CONFIRMATION}",
+        on_run="Memory on, all confirmations",
+    ),
+    "line": place("What-if, not a result", "card"),
+    "64": place(f"64 without {CONFIRMATION}", "text"),
+    "76": place("76 with all confirmations", "text"),
 }
-CARD = "pattern-2.md"  # the card of the pattern in shots 4 and 5
 MEKO = {
     "learned": place("What the system learned, and who confirmed it"),
     "confirmed": place("1 · An analyst confirmed it", "card"),
     "written down": place("2 · The system wrote it down", "card"),
     "matched": place("3 · A later case matched it", "card"),
+    "names the card": place("Its decision trace names the card", "text"),
     "not known": place("4 · What it still does not know", "card"),
-    "cards": place("Pattern cards in the knowledge base (memory on)", "table"),
-    "card": place("Pattern cards in the knowledge base (memory on)", "table", row=CARD),
-    "note": place("Explanation only: a card changes no score"),
-    "only explains": place("a card changes no score, action or guard verdict", "text"),
-    "used": place("How Meko is used"),
-    "features": place("How Meko is used", "table"),
-    "signals": place("How Meko is used", "table", row="Shared memory"),
-    "turns": place("How Meko is used", "table", row="Conversations as decision traces"),
-    "playbooks": place("How Meko is used", "table", row="Knowledge base (fraud playbooks)"),
-    "case files": place("How Meko is used", "table", row="Artifacts"),
 }
-EVIDENCE = "What memory evidence the catches had (description, no test)"
-STUDY = {
-    "in short": place("In short"),
-    "returning": place("Memory caught returning attackers earlier."),
-    "same share": place("with about the same share of genuine customers flagged", "text", "In short"),
-    "rates": place("4.7% for both after rounding", "text", "In short"),
-    "evidence": place(EVIDENCE),
-    "what it is": place("Arm C's memory has two parts."),
-    "splits": place(EVIDENCE, "table"),
-    "35": place("Only C caught early (35)", "text"),
-    "exact": place(EVIDENCE, "table", row="Exact identifier"),
-    "recalled": place(EVIDENCE, "table", row="Recalled pattern"),
-    "none": place(EVIDENCE, "table", row="None"),
-    "meaning": place("What this means for the use of Meko"),
-    "a list": place("which a list kept next to the detector gives without Meko", "text"),
-    "only recall": place("in 3 only Meko's recall (here its stand-in's) had found something", "text"),
-}
-LIVE = {
-    "title": place("Results of the tuning runs"),
-    "worlds": place("the tuning worlds (seeds 0 and 1)", "text"),
-    "check": place("not a result of the study", "text"),
-    "table": place("Cutoffs", "table"),
-    "live": place("Cutoffs", "table", row="live Meko"),
-    # From the cutoff to the customers flagged: the first row of arm C is the one on FakeMeko.
-    "FakeMeko's counts": place("Cutoffs", "table", row="C, signals and patterns", cells=[2, 5]),
-    "live counts": place("Cutoffs", "table", row="live Meko", cells=[2, 5]),
-}
+PICKER = "Attack in the chart"
 
 
-def render_markdown(markdown: str, base: Path) -> str:
-    """Our own Markdown as a page in the demo's look; its images are embedded, its HTML is not run."""
-    from markdown_it import MarkdownIt
-
-    body = MarkdownIt("commonmark", {"html": False}).enable("table").render(markdown)
-
-    def embed(found: re.Match[str]) -> str:
-        image = (base / html.unescape(found[1])).resolve()
-        if not image.is_relative_to(ROOT / "docs"):
-            raise SystemExit(f"not an image of the documentation: {found[1]}")
-        return f'<img src="data:image/png;base64,{base64.b64encode(image.read_bytes()).decode()}"'
-
-    body = re.sub(r'<img src="([^"]+)"', embed, body)
-    policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
-    return f'<meta http-equiv="Content-Security-Policy" content="{policy}"><div class="doc">{body}</div>'
-
-
-def _document(
-    browser: Browser, name: str, body: str, places: dict[str, dict[str, Any]], width: int = 1040
-) -> View:
-    """A page of the documentation, with its text ``width`` CSS pixels wide."""
-    page = browser.page(1600, 900, 2)
-    page.set_content(f"<style>{browser.look}.doc {{width: {width}px}}</style>{body}")
-    view = _photograph(page, name, 2, places)
-    page.close()
-    return view
-
-
-# Narrow windows, in which a few paragraphs fill the picture in large letters: the title, and the note
-# on why this case was chosen. The replay without a confirmation is a little wider: two boxes side by side.
-TITLE_WIDTH, NOTE_WIDTH, WHAT_IF_WIDTH = 560, 760, 1100
+# The demo's first screen without its sidebar fills the picture in large letters. The story cards and the
+# decision trace need a wider window.
+NARROW, WIDTH = 1100, 1600
 
 
 def photograph_all(browser: Browser, url: str) -> dict[str, View]:
-    """Every view of the video."""
-    page = _open_demo(browser, url, TITLE_WIDTH, 3)
-    title = _alone(_photograph(page, "title", 3, TITLE), "title", "opening", "status")
-    _lay_out(page, NOTE_WIDTH)
-    note = _alone(_photograph(page, "note", 3, NOTE), "story", "evaluator", "note")
-    page.close()
-    page = _open_demo(browser, url, 1600)
-    _lay_out(page, 1600)
-    views = {"title": title, "note": note, "intro": _photograph(page, "intro", 2, INTRO)}
+    """Every view of the demo."""
+    page = _open_demo(browser, url, WIDTH)
+    _lay_out(page, WIDTH)
+    views = {"wide": _photograph(page, "wide", 2, WIDE)}
     _hide_sidebar(page)
-    _lay_out(page, 1600)
-    views["hard case"] = _photograph(page, "hard case", 2, HARD)
-    page.get_by_role("tab", name="Memory on vs off").click()
-    page.get_by_role("heading", name="Memory on vs memory off").wait_for()
-    _lay_out(page, 1600)
-    views["arms"] = _photograph(page, "arms", 2, ARMS)
-    page.get_by_role("tab", name="Meko context").click()
-    page.get_by_role("heading", name="A case's Meko context").wait_for()
-    _lay_out(page, 1600)
-    views["meko"] = _photograph(page, "meko", 2, MEKO)
-    page.get_by_role("tab", name="From wave 1 to wave 2").click()
-    page.get_by_role("combobox", name=CHART).click()
+    _lay_out(page, WIDTH)
+    views["trace"] = _photograph(page, "trace", 2, WHY_BLOCKED)
+    _lay_out(page, NARROW)
+    views["first screen"] = _photograph(page, "first screen", 2, FIRST)
+    views["result"] = _alone(views["first screen"], *RESULT)
+    page.get_by_role("combobox", name=PICKER).click()
     page.get_by_role("option", name="W2-02").click()
-    page.get_by_text("Step 2 · Thu 19 Nov 14:41").wait_for()
+    page.get_by_text("Blocked 34 min before the cash-out").wait_for()
     page.evaluate("() => document.activeElement.blur()")
     page.mouse.move(0, 0)  # the chart shows its tools under the mouse
-    _lay_out(page, 1600)
+    _lay_out(page, NARROW)
     views["easy case"] = _photograph(page, "easy case", 2, EASY)
+    views["easy result"] = _alone(views["easy case"], *RESULT)
+    page.get_by_role("tab", name="Meko context").click()
+    page.get_by_role("heading", name="A case's Meko context").wait_for()
+    _lay_out(page, NARROW)
+    boxes = ("learned", "confirmed", "written down", "matched", "not known")
+    views["meko"] = _alone(_photograph(page, "meko", 2, MEKO), *boxes)
     page.close()
 
     # Another visit, so that the other views keep every confirmation.
-    page = _open_demo(browser, url, WHAT_IF_WIDTH)
+    page = _open_demo(browser, url, NARROW)
     page.get_by_role("button", name=f"Replay without {CONFIRMATION}").click()
     page.get_by_text(f"memory on was replayed without {CONFIRMATION}").wait_for()
     _hide_sidebar(page)
-    _lay_out(page, WHAT_IF_WIDTH)
-    views["what-if"] = _alone(_photograph(page, "what-if", 2, WHAT_IF), "title", "with", "without")
+    _lay_out(page, NARROW)
+    views["what-if"] = _alone(_photograph(page, "what-if", 2, WHAT_IF), "line", *RESULT)
     page.close()
-
-    study = RESULTS.read_text(encoding="utf-8").split("\n## Secondary tests")[0]
-    views["results"] = _document(browser, "results", render_markdown(study, RESULTS.parent), STUDY)
-    tuning = TUNING.read_text(encoding="utf-8").split("\n## The live runs")[0]
-    page = _document(browser, "live", render_markdown(tuning, TUNING.parent), LIVE, width=960)
-    views["live"] = _alone(page, "title", "table")
     return views
 
 
-def check_figures(script: Script, views: dict[str, View]) -> None:
-    """Stop unless every spoken figure is on the page that the video shows with it."""
+def check_figures(script: Script, views: dict[str, View], portal: bool = False) -> None:
+    """Stop unless every figure, spoken or on a card, is on the page it is shown on or comes from."""
+    pages = {name: page_text(path) for name, path in SOURCES.items()}
+    pages |= {name: re.sub(r"\s+", " ", f" {view.text} ") for name, view in views.items()}
     wrong = []
-    for number, words, view, texts in FIGURES:
+    for number, words, page, texts in FIGURES:
+        if portal and number == SLOT:
+            continue  # what is on pictures of the portal, nobody can check here
         script.shots[number - 1].when(words)  # an error when it is no longer in the narration
-        page = re.sub(r"\s+", " ", f" {views[view].text} ")
-        wrong += [f"shot {number} says {words!r}, but {view} has no {t!r}" for t in texts if t not in page]
-    study = re.sub(r"\s+", " ", views["results"].text)
-    for text in (script.result_card.text, script.new_attacks):
-        said = [f"{caught} of {every}" for caught, every, _ in result_bars(text)[1]]
-        wrong += [f"a card says {f!r}, but results has not" for f in said if f not in study]
+        wrong += [
+            f"shot {number} says {words!r}, but {page} has no {t!r}" for t in texts if t not in pages[page]
+        ]
+    for card, words, page, texts in ON_CARDS:
+        if words not in script.cards[card]:
+            wrong.append(f"the {card} no longer says {words!r}")
+        wrong += [
+            f"the {card} says {words!r}, but {page} has no {t!r}" for t in texts if t not in pages[page]
+        ]
     if wrong:
         raise SystemExit("\n".join(wrong))
+    check_meko(script.meko, SOURCES["meko usage"].read_text(encoding="utf-8"))
 
 
 # ----- the camera ----------------------------------------------------------------------------------
@@ -1024,25 +1104,16 @@ class Mark:
     words: bool  # a marker pen over words, which hides no letter next to them; else an outline
 
 
-@dataclass(frozen=True)
-class Inset:
-    start: float
-    end: float
-    image: Image.Image
-    corner: Rect  # centred on this place of the page
-
-
 FADE = 0.3
 
 
 class Camera:
-    """What the picture shows at each second: moves over a view, outlines and insets."""
+    """What the picture shows at each second: moves over a view, and outlines."""
 
     def __init__(self, frame: Frame) -> None:
         self.frame = frame
         self.looks: list[Look] = []
         self.marks: list[Mark] = []
-        self.insets: list[Inset] = []
 
     def cut(self, at: float, view: View, *rects: Rect, zoom: float = 1.75, top: bool = False) -> None:
         """Show ``rects`` from ``at`` on, in the middle, or with only a margin above them if ``top``."""
@@ -1090,7 +1161,7 @@ class Camera:
         return Rect(x, y, w, h)
 
     def state(self, t: float) -> tuple[Any, ...]:
-        """(view, camera, next view, blend, marks with strength, insets with strength) at ``t``."""
+        """(view, camera, what it fades from, marks with their strength) at ``t``."""
         n = max(i for i, look in enumerate(self.looks) if look.start <= t + 1e-6)
         look = self.looks[n]
         share = 1.0 if look.arrive <= look.start else min((t - look.start) / (look.arrive - look.start), 1.0)
@@ -1105,13 +1176,12 @@ class Camera:
             else:
                 fade = (last.view, last.camera, share)
         marks = tuple((m, s) for m in self.marks if (s := _strength(t, m.start, m.end)) > 0)
-        insets = tuple((i, s) for i in self.insets if (s := _strength(t, i.start, i.end)) > 0)
-        return look.view, camera, fade, marks, insets
+        return look.view, camera, fade, marks
 
     def picture(self, state: tuple[Any, ...]) -> Image.Image:
         from PIL import Image
 
-        view, camera, fade, marks, insets = state
+        view, camera, fade, marks = state
         picture = self._shoot(view, camera)
         if fade is not None:
             picture = Image.blend(self._shoot(fade[0], fade[1]), picture, fade[2])
@@ -1120,12 +1190,6 @@ class Camera:
             for r in mark.rects:
                 draw = self._highlight if mark.words else self._outline
                 draw(picture, r, camera, zoom, mark.color, strength)
-        for inset, strength in insets:
-            x = (inset.corner.x + inset.corner.w / 2 - camera.x) * zoom - inset.image.width / 2
-            y = (inset.corner.y + inset.corner.h / 2 - camera.y) * zoom - inset.image.height / 2
-            picture.paste(
-                inset.image, (round(x), round(y)), Image.new("L", inset.image.size, round(255 * strength))
-            )
         return picture
 
     def _shoot(self, view: View, camera: Rect) -> Image.Image:
@@ -1176,127 +1240,113 @@ def _strength(t: float, start: float, end: float) -> float:
     return max(0.0, min(1.0, (t - start) / FADE, (end - t) / FADE))
 
 
-def film(
-    script: Script, views: dict[str, View], cards: dict[str, View], insets: dict[str, Image.Image]
-) -> Camera:
+def film(script: Script, views: dict[str, View], cards: dict[str, View], portal: Sequence[View]) -> Camera:
     """The shots of the script, each move and outline on the words it belongs to."""
     c = Camera(Frame())
-    s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11 = script.shots
-    intro, easy, hard, meko = views["intro"], views["easy case"], views["hard case"], views["meko"]
-    title, note, study, live = views["title"], views["note"], views["results"], views["live"]
+    s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13 = script.shots
+    first, result, wide, trace = views["first screen"], views["result"], views["wide"], views["trace"]
+    easy, what_if, meko = views["easy case"], views["what-if"], views["meko"]
 
-    c.cut(0, cards["start"], cards["start"]["all"], zoom=1)
-    for card, at in (
-        ("result, no bar", script.result_card.start),
-        ("result, one bar", s1.when("caught 108")),
-        ("result", s1.when("Without memory")),
-    ):
-        c.move(at + 0.3, cards[card], cards[card]["all"], over=0.6, zoom=1)
+    def card(shot: Shot, name: str, one: str, two: str) -> None:
+        """The card fills the shot, and each of its bars comes with its words."""
+        c.cut(shot.start, cards[f"{name}, 0"], cards[f"{name}, 0"]["all"], zoom=1)
+        for shown, words in ((1, one), (2, two)):
+            view = cards[f"{name}, {shown}"]
+            c.move(shot.when(words) + 0.3, view, view["all"], over=0.6, zoom=1)
 
-    c.cut(s2.start, title, title["all"], zoom=4)
-    c.highlight(s2.start + 0.3, s2.when("They share"), title.at["agents"])
-    c.highlight(s2.when("They share"), s2.when("When an analyst"), title.at["share"])
-    c.highlight(s2.when("When an analyst"), s2.when("Here is one"), title.at["confirms"])
-    figures = [intro[n] for n in FIGURE_ROW]
-    c.move(s2.when("Here is one"), intro, intro["replay"], intro["title"], *figures, over=0.8)
-    c.highlight(s2.when("one development world"), s2.when("replayed twice"), intro.at["this world"])
-    c.highlight(s2.when("replayed twice"), s2.when("An example"), intro.at["twice"])
-    c.mark(s2.when("memory off and"), s2.when("An example"), intro.at["arms"])
-    c.highlight(s2.when("An example"), s2.end, intro.at["not a result"])
+    c.cut(s1.start, result, result["all"], zoom=4)
+    c.mark(s1.when("Without memory"), s1.when("With memory"), [_outcome(result, "off")], OFF)
+    c.mark(s1.when("With memory"), s1.end, [_outcome(result, "on")])
 
-    chart = ("ring", "picker", "timeline")
-    c.cut(s3.start, easy, easy["picker"], easy["timeline"], top=True)
-    c.mark(s3.start + 0.5, s3.when("its phone"), easy.at["chosen"])
-    corner = _part(easy["timeline"], 0.56, 0.58, 0.98, 0.84)
-    c.insets.append(Inset(s3.when("its phone"), s3.when("Memory blocks"), insets["phone"], corner))
-    c.mark(s3.when("Memory blocks"), s3.when("No search"), easy.at["on blocks"][:1])
-    c.mark(s3.when("the block comes"), s3.when("No search"), easy.at["off flags"][:1], OFF)
-    c.insets.append(Inset(s3.when("34 minutes"), s3.when("No search"), insets["34 minutes"], corner))
-    # A fade: scrolling would run through the step table's outcomes after their label has left the picture.
-    trace = [easy[n] for n in ("why", "off action", "on action", "recognised", "guard", "match")]
-    c.move(s3.when("No search") + 0.4, easy, *trace, over=0.8, fade=True)
-    c.highlight(s3.when("No search") + 0.4, s3.end, easy.at["no search"])
+    card(s2, "Result card", "108 of 120", "Without memory, 75")
 
-    story = [hard[n] for n in ("wave 1", "confirmed", "wave 2", "flagged")]
-    c.cut(s4.start, hard, *(hard[n] for n in ("tab", "story", "evaluator", "note")), *story)
-    c.mark(s4.when("the same crew"), s4.when("no device"), hard.at["wave 2"])
-    recalled = [*story, hard["remembered"], hard["ring"]]
-    c.move(s4.when("no device"), hard, *recalled, over=1.0)
-    c.highlight(s4.when("no device"), s4.when("But its steps"), hard.at["no identifier"])
-    c.highlight(s4.when("But its steps"), s4.when("Memory recognises"), hard.at["its steps"])
-    c.move(s4.when("Memory recognises") + 0.6, hard, *(hard[n] for n in chart), over=1.4)
-    c.highlight(s4.when("Memory recognises") + 0.6, s4.when("Memory off never"), hard.at["matches"])
-    c.mark(s4.when("and blocks 13"), s4.when("Memory off never"), hard.at["on blocks"][:1])
-    corner = _part(hard["timeline"], 0.16, 0.42, 0.42, 0.8)
-    c.insets.append(Inset(s4.when("13 minutes"), s4.end, insets["13 minutes"], corner))
-    c.mark(s4.when("Its score peaks"), s4.end, hard.at["off points"][-1:], OFF)
+    c.cut(s3.start, first, *(first[n] for n in ("title", "opening", "example")), zoom=2.2)
+    c.highlight(s3.when("They share"), s3.when("When an analyst") - 0.4, first.at["agents"])
+    c.move(
+        s3.when("When an analyst") + 0.4, wide, wide["title"], wide["replay"], wide["last switch"], over=0.8
+    )
+    switches = around(wide["switches"], wide["last switch"])
+    c.mark(s3.when("When an analyst") + 0.4, s3.when("Here is one"), [switches])
+    c.highlight(s3.when("Here is one"), s3.when("replayed twice"), wide.at["example"])
+    c.highlight(s3.when("replayed twice"), s3.end, wide.at["twice"])
+    c.mark(s3.when("memory off and"), s3.end, wide.at["arms"])
+
+    beats = [first[n] for n in ("wave 1", "confirmed", "wave 2", "flagged")]
+    c.cut(s4.start, first, first["story"], first["evaluator"], *beats)
+    c.mark(s4.start + 0.5, s4.when("no device"), first.at["wave 2"])
+    ring = first["ring"]  # the last line before the table of every event, which stays out of the picture
+    lower = Rect(ring.x, ring.y + ring.h - 480, ring.w, 480)
+    c.move(s4.when("no device") + 0.5, first, lower, over=1.0)
+    c.highlight(s4.when("no device") + 0.5, s4.when("But its steps"), first.at["no identifier"])
+    c.highlight(s4.when("But its steps"), s4.when("Memory recognises") - 0.4, first.at["its steps"])
+    c.move(s4.when("Memory recognises") + 0.4, result, result["all"], over=0.8, zoom=4)
+    c.highlight(s4.when("Memory recognises") + 0.4, s4.when("Without memory"), result.at["matches"])
+    c.mark(s4.when("Memory recognises") + 0.4, s4.when("Without memory"), result.at["on blocks"][:1])
+    c.mark(s4.when("the score peaks"), s4.end, result.at["off points"][-1:], OFF)
 
     # Nothing above "Why?" may show: the end of the step table is there, without its "(evaluator)" header.
-    column = [hard[n] for n in ("why", "off action", "on action", "recognised", "guard")]
-    c.cut(s5.start, hard, *column, top=True)
-    c.mark(s5.start + 0.6, s5.when("The detector searched"), hard.at["recognised"])
-    memories = [_right(hard, hard[n]) for n in ("used", "one of 11", "memories", "only listed")]
-    c.move(s5.when("searched it") + 0.6, hard, *memories, over=1.4, zoom=2.4)
-    c.mark(s5.when("three patterns"), s5.when("It accepted"), hard.at["memories"])
-    c.mark(s5.when("It accepted"), s5.when("and rejected"), hard.at["accepted"])
-    rejected = [hard["rejected 1"], hard["rejected 3"]]
+    column = [trace[n] for n in ("why", "off action", "on action", "recognised", "guard")]
+    c.cut(s5.start, trace, *column, top=True)
+    c.mark(s5.start + 0.6, s5.when("The detector searched"), trace.at["recognised"])
+    memories = [_right(trace, trace[n]) for n in ("used", "one of 11", "memories", "only listed")]
+    c.move(s5.when("searched it") + 0.6, trace, *memories, over=1.4, zoom=2.4)
+    c.mark(s5.when("three patterns"), s5.when("It accepted"), trace.at["memories"])
+    c.mark(s5.when("It accepted"), s5.when("and rejected"), trace.at["accepted"])
+    rejected = [trace["rejected 1"], trace["rejected 3"]]
     c.mark(s5.when("and rejected"), s5.when("The search score"), rejected, OFF)
-    lower = [_right(hard, hard[n]) for n in ("memories", "only listed", "no scores")]
-    c.move(s5.when("The search score") + 0.4, hard, *lower, over=0.8, zoom=2.4)
-    c.highlight(s5.when("The search score") + 0.2, s5.end, hard.at["no scores"])
+    lower = [_right(trace, trace[n]) for n in ("memories", "only listed", "no scores")]
+    c.move(s5.when("The search score") + 0.4, trace, *lower, over=0.8, zoom=2.4)
+    c.highlight(s5.when("The search score") + 0.2, s5.end, trace.at["no scores"])
 
-    what_if = views["what-if"]
     c.cut(s6.start, what_if, what_if["all"], zoom=4)
-    c.mark(s6.start + 0.5, s6.when("In that replay"), what_if.at["with"])
-    c.mark(s6.when("In that replay"), s6.end, what_if.at["without"], WITHOUT)
+    c.mark(s6.start + 0.5, s6.when("In that replay"), [_outcome(what_if, "on")])
+    c.mark(s6.when("In that replay"), s6.end, [_outcome(what_if, "off")], WITHOUT)
     c.highlight(s6.when("the score is"), s6.end, what_if.at["64"])
     c.highlight(s6.when("not 76"), s6.end, what_if.at["76"])
 
-    c.cut(s7.start, note, note["all"], zoom=4)
-    c.highlight(s7.start + 0.5, s7.when("It is the rarer"), note.at["chosen"])
-    c.highlight(s7.when("It is the rarer"), s7.when("most extra"), note.at["rarer"])
-    c.highlight(s7.when("most extra"), s7.when("And memory"), note.at["split"])
-    c.highlight(s7.when("And memory"), s7.end, note.at["cost"])
+    simple, turn = views["easy result"], s7.when("The device is")
+    c.cut(s7.start, simple, simple["all"], zoom=4)
+    c.highlight(s7.when("the same device"), s7.when("Memory blocks"), simple.at["same device"])
+    c.mark(s7.when("Memory blocks"), turn - 0.4, [_outcome(simple, "on")])
+    c.mark(s7.when("before the cash-out"), turn - 0.4, [_outcome(simple, "off")], OFF)
+    # Between the two is the step table, whose outcomes may not show without their label: so it is a fade.
+    column = [easy[n] for n in ("run", "on action", "recognised", "guard", "no search")]
+    c.move(turn + 0.4, easy, *column, over=0.8, fade=True)
+    c.highlight(turn + 0.4, s7.end, easy.at["no search"])
 
-    boxes = [meko[n] for n in ("learned", "confirmed", "written down", "matched", "not known")]
-    c.cut(s8.start, meko, *boxes, meko["cards"], meko["note"])
-    c.mark(s8.when("The analyst confirms"), s8.when("Code writes"), meko.at["confirmed"])
-    c.mark(s8.when("Code writes"), s8.when("A later case"), meko.at["written down"])
-    c.mark(s8.when("and a card"), s8.when("A later case"), meko.at["card"])
-    c.mark(s8.when("A later case"), s8.when("The card changes"), meko.at["matched"])
-    c.highlight(s8.when("The card changes"), s8.when("Meko also keeps"), meko.at["only explains"])
-    # A fade: scrolling would run through "What our agents could not find", which the shot leaves out.
-    c.move(s8.when("signals, playbooks"), meko, meko["used"], meko["features"], over=0.8, fade=True)
-    rows = [("signals", "signals, playbooks"), ("playbooks", "playbooks, conversation"),
-            ("turns", "conversation turns"), ("case files", "and case files")]  # fmt: skip
-    ends = [*(s8.when(said) for _, said in rows[1:]), s8.end]
-    for (row, said), end in zip(rows, ends, strict=True):
-        c.mark(s8.when(said), end, meko.at[row])
+    card(s8, "No-identifier card", "58 of 120", "Without memory, 2")
+    card(s9, "Early card", "3.48 steps", "Without memory, 1.68")
 
-    c.cut(s9.start, study, study["evidence"], study["what it is"], study["splits"], top=True)
-    c.highlight(s9.when("35 campaigns"), s9.when("For a bank"), study.at["35"])
-    c.mark(s9.when("30 had an"), s9.when("3 a recalled"), study.at["exact"])
-    c.mark(s9.when("3 a recalled"), s9.when("2 neither"), study.at["recalled"])
-    c.mark(s9.when("2 neither"), s9.when("For a bank"), study.at["none"])
-    c.move(s9.when("For a bank") + 0.8, study, study["splits"], study["meaning"], over=1.2)
-    c.highlight(s9.when("a plain list"), s9.when("In a few"), study.at["a list"])
-    c.highlight(s9.when("In a few"), s9.when("False alarms"), study.at["only recall"])
-    c.move(s9.when("False alarms") + 0.5, study, study["in short"], study["returning"],
-           over=0.8, fade=True)  # fmt: skip
-    c.highlight(
-        s9.when("alarms stayed"), s9.when("Against new"), [*study.at["same share"], *study.at["rates"]]
-    )
-    loss = cards["new attacks"]
-    c.move(s9.when("Against new") + 0.6, loss, loss["all"], over=0.8, zoom=1)
+    table = cards["Meko card"]
+    c.cut(s10.start, table, table["all"], zoom=1)
+    named = [("shared memory", ON), ("decision traces", ON), ("and learning", ON), ("a playbook", "#ffffff"),
+             ("a case file", "#ffffff"), ("and a load test", "#ffffff")]  # fmt: skip
+    ends = [*(s10.when(words) for words, _ in named[1:3]), s10.when("Three ran live only"),
+            *(s10.when(words) for words, _ in named[4:]), s10.end]  # fmt: skip
+    for row, (words, color), end in zip(script.meko, named, ends, strict=True):
+        c.mark(s10.when(words), end, table.at[row.part], color)
 
-    c.cut(s10.start, live, live["all"], zoom=4)
-    c.mark(s10.start + 0.5, s10.when("on two tuning"), live.at["live"])
-    c.highlight(s10.when("on two tuning"), s10.when("with the same"), live.at["worlds"])
-    counts = around(live["FakeMeko's counts"], live["live counts"])
-    c.mark(s10.when("with the same"), s10.when("That is a check"), [counts])
-    c.highlight(s10.when("That is a check"), s10.end, live.at["check"])
-    c.cut(s11.start, cards["end"], cards["end"]["all"], zoom=1)
+    if portal:
+        each = (s11.end - s11.start) / len(portal)
+        c.cut(s11.start, portal[0], portal[0]["all"], zoom=1)
+        for n, view in enumerate(portal[1:], start=1):
+            c.move(s11.start + n * each + 0.3, view, view["all"], over=0.6, zoom=1)
+    else:
+        c.cut(s11.start, meko, meko["all"], zoom=4)
+        c.mark(s11.start + 0.5, s11.when("becomes a card"), meko.at["confirmed"])
+        c.mark(s11.when("becomes a card"), s11.when("The later case"), meko.at["written down"])
+        c.mark(s11.when("The later case"), s11.end, meko.at["matched"])
+        c.highlight(s11.when("names the card"), s11.end, meko.at["names the card"])
+
+    card(s12, "New-attacks card", "2 of 100", "Without it, 10")
+    c.cut(s13.start, cards["End card"], cards["End card"]["all"], zoom=1)
     return c
+
+
+def _outcome(view: View, run: str) -> Rect:
+    """The result of a run with the line above it, whose coloured name has a margin of its own."""
+    r = around(view[f"{run} run"], view[run])
+    return Rect(r.x - 6, r.y - 3, r.w + 12, r.h + 3)
 
 
 def _right(view: View, r: Rect) -> Rect:
@@ -1304,11 +1354,6 @@ def _right(view: View, r: Rect) -> Rect:
     shorter, does not show beside it."""
     left = view["recognised"].x - 40
     return Rect(left, r.y, view.size[0] - left - 22, r.h)
-
-
-def _part(r: Rect, left: float, top: float, right: float, bottom: float) -> Rect:
-    """A part of ``r``, in shares of its width and height."""
-    return Rect(r.x + left * r.w, r.y + top * r.h, (right - left) * r.w, (bottom - top) * r.h)
 
 
 def _alone(view: View, *names: str) -> View:
@@ -1351,11 +1396,11 @@ class Bands:
 
             body = (
                 f'<div class="band" style="height:{f.band}px;padding:{12 * unit}px {40 * unit}px">'
-                f'<div class="lower" style="{size(34, 25, 34)}"><span>{html.escape(lower)}</span></div>'
+                f'<div class="lower" style="{size(34, 29, 34)}"><span>{html.escape(lower)}</span></div>'
                 f'<div class="said" style="{size(92, 38, 45)}"><div>{html.escape(said or "")}</div></div>'
                 "</div>"
             )
-            png = self.browser.html(body, f.width, select=".band")
+            png = self.browser.html(body, f.width, ".band")
             self.made[lower, said] = Image.open(io.BytesIO(png)).convert("RGB").tobytes()
         return self.made[lower, said]
 
@@ -1404,7 +1449,7 @@ def write_videos(
     writer = _encoder(captioned, clean, camera.frame)
     last, rows = None, b""
     try:
-        for n in range(round(script.end_card.end * FPS)):
+        for n in range(round(script.shots[-1].end * FPS)):
             t = n / FPS
             state = camera.state(t)
             if state != last:
@@ -1413,7 +1458,7 @@ def write_videos(
             for piece in (rows, bands[lower, None], bands[lower, said]):
                 writer.stdin.write(piece)  # type: ignore[union-attr]
             if n % (FPS * 10) == 0:
-                print(f"  {t:3.0f} s of {script.end_card.end:.0f} s", flush=True)
+                print(f"  {t:3.0f} s of {script.shots[-1].end:.0f} s", flush=True)
         writer.stdin.close()  # type: ignore[union-attr]
         if writer.wait() != 0:
             raise SystemExit("ffmpeg failed")
@@ -1478,27 +1523,29 @@ def frames_of(video: Path, script: Script) -> list[tuple[str, float, Image.Image
 # The README's loop: the seconds each picture stays and what the band says under it.
 GIF_FRAME, GIF_FPS = Frame(width=960, demo=600, band=80), 10
 GIF_STORY = (
-    (4.0, "Wave 1: the analyst confirms an attack. Memory on keeps it as pattern-2."),
-    (4.0, "Wave 2: the same crew returns and reuses no identifier, only the steps."),
-    (4.0, "Memory on recalls pattern-2, code checks the steps: blocked 13 min before the harm."),
-    (4.0, "Memory off never flags it: its score peaks at 71, one point under the cutoff."),
+    (4.0, "One attack, twice. No memory: never flagged. Memory: blocked 13 min before the cash-out."),
+    (4.0, "Why? An analyst had confirmed an attack, and memory on kept it as pattern-2."),
+    (4.0, "The same crew came back and reused no identifier, only the steps."),
+    (4.0, "Code checked the steps: at step 5 of 6, 76 with memory and 64 without."),
 )
 
 
-def write_gif(view: View, bands: Bands, lower: str, path: Path, work: Path) -> None:
+def write_gif(first: View, bands: Bands, lower: str, path: Path, work: Path) -> None:
     from PIL import Image
 
     c, (one, two, three, four) = Camera(GIF_FRAME), (s for s, _ in GIF_STORY)
-    story = [view[n] for n in ("wave 1", "confirmed", "wave 2", "flagged", "remembered", "ring")]
-    chart = [view[n] for n in ("ring", "picker", "timeline")]
-    c.cut(0, view, *story)
-    c.mark(0, one, [*view.at["wave 1"], *view.at["confirmed"]])
-    c.mark(one, one + two - 0.2, view.at["wave 2"])
-    c.highlight(one, one + two - 0.2, view.at["no identifier"])
-    c.move(one + two + 0.8, view, *chart, over=0.8)
-    c.mark(one + two + 0.8, one + two + three, view.at["on blocks"][:1])
-    c.highlight(one + two + 0.8, one + two + three, view.at["matches"])
-    c.mark(one + two + three, one + two + three + four, view.at["off points"][-1:], OFF)
+    beats = [first[n] for n in ("wave 1", "confirmed", "wave 2", "flagged", "remembered", "ring")]
+    result = [first[n] for n in RESULT]
+    c.cut(0, first, *result)
+    c.mark(0, one - 0.4, [_outcome(first, "off")], OFF)
+    c.mark(0, one - 0.4, [_outcome(first, "on")])
+    c.move(one + 0.4, first, *beats, over=0.8)
+    c.mark(one + 0.4, one + two, [*first.at["wave 1"], *first.at["confirmed"]])
+    c.mark(one + two, one + two + three - 0.4, first.at["wave 2"])
+    c.highlight(one + two, one + two + three - 0.4, first.at["no identifier"])
+    c.move(one + two + three + 0.4, first, *result, over=0.8)
+    c.mark(one + two + three + 0.4, one + two + three + four, first.at["on blocks"][:1])
+    c.highlight(one + two + three + 0.4, one + two + three + four, first.at["matches"])
     total, said = one + two + three + four, []
     for seconds, text in GIF_STORY:
         said += [text] * round(seconds * GIF_FPS)
@@ -1521,66 +1568,108 @@ def write_gif(view: View, bands: Bands, lower: str, path: Path, work: Path) -> N
     print(f"the loop: {total:.1f} s, {path.stat().st_size / 1e6:.2f} MB")
 
 
-def _panel(browser: Browser, view: View, rect: Rect, title: str, scale: float) -> Image.Image:
-    """A piece of a view in a frame with a title, to lay over another view."""
-    from PIL import Image
-
-    s = view.scale
-    piece = view.image.crop([round(v * s) for v in (rect.x, rect.y, rect.x + rect.w, rect.y + rect.h)])
-    data = io.BytesIO()
-    piece.save(data, "PNG")
-    body = (
-        f'<div class="inset"><p>{html.escape(title)}</p><img width="{rect.w:.0f}" '
-        f'src="data:image/png;base64,{base64.b64encode(data.getvalue()).decode()}"></div>'
-    )
-    return Image.open(io.BytesIO(browser.html(body, 900, scale=scale, select=".inset"))).convert("RGB")
-
-
 def _cards(browser: Browser, script: Script) -> dict[str, View]:
-    """The start card, the result card with none, one and both of its bars, the card of the new attacks,
-    and the end card, which has the result card's bars under its closing sentence."""
-    from PIL import Image
+    """The cards: those with bars with none, one and both of them ("..., 0" to "..., 2"), the Meko card
+    with its rows as places, and the end card, which has the result card's bars under its sentence."""
 
-    def rows(bars: Sequence[tuple[int, int, str]], shown: int = 2) -> str:
+    def rows(bars: Sequence[Bar], shown: int = 2) -> str:
         out = ""
-        for n, (caught, every, arm) in enumerate(bars):
+        steps = bars[0].unit == "steps"
+        for n, bar in enumerate(bars):
             seen, colour = "visible" if n < shown else "hidden", ("on", "off")[n]
             out += (
-                f'<div class="row"><div class="arm">{html.escape(arm)}</div><div class="track">'
-                f'<div class="{colour}" style="width:{100 * caught / every:.2f}%;visibility:{seen}">'
-                f'</div></div><div class="count" style="visibility:{seen}"><b>{caught}</b> of {every}'
+                f'<div class="row"><div class="arm">{html.escape(bar.arm)}</div>'
+                f'<div class="track{" early" if steps else ""}">'
+                f'<div class="{colour}" style="width:{100 * bar.share:.2f}%;visibility:{seen}">'
+                f'</div></div><div class="count" style="visibility:{seen}"><b>{bar.figure}</b> {bar.unit}'
                 "</div></div>"
+            )
+        if steps:  # the bars end at the harm and reach back in time
+            whole = round(float(bars[0].figure) / bars[0].share)
+            marks = [f"{n} steps before" if n == whole else str(n) for n in range(whole, 0, -1)]
+            marks = "".join(
+                f'<span style="left:{100 * n / whole:.1f}%">{mark}</span>'
+                for n, mark in enumerate([*marks, "<b>the harm</b>"])
+            )
+            out += (
+                f'<div class="row axis"><div class="arm"></div><div class="track">{marks}</div>'
+                '<div class="count"></div></div>'
             )
         return out
 
-    start = html.escape(script.start_card.text)
-    bodies = {"start": f"<h1>Remember the Attacker</h1><hr><p>{start}</p>"}
-    for name, text, shown in (
-        ("result, no bar", script.result_card.text, 0),
-        ("result, one bar", script.result_card.text, 1),
-        ("result", script.result_card.text, 2),
-        ("new attacks", script.new_attacks, 2),
-    ):
-        heading, bars, note = result_bars(text)
-        bodies[name] = (
-            f'<h2>{html.escape(heading)}</h2>{rows(bars, shown)}<p class="note">{html.escape(note)}</p>'
-        )
-    heading, bars, note = result_bars(script.result_card.text)
-    closing, _, address = script.end_card.text.rpartition(" ")
-    bodies["end"] = (
+    bodies = {}
+    for name in BARS:
+        heading, bars, note = bars_of(script.cards[name])
+        for shown in range(3):
+            bodies[f"{name}, {shown}"] = (
+                f'<h2>{html.escape(heading)}</h2>{rows(bars, shown)}<p class="note">{html.escape(note)}</p>'
+            )
+    heading, bars, _ = bars_of(script.cards["Result card"])
+    closing, _, address = script.cards["End card"].rpartition(" ")
+    bodies["End card"] = (
         f'<h2 class="closing">{html.escape(closing)}</h2><p class="what">{html.escape(heading)}</p>'
-        f'{rows(bars)}<p class="note">{html.escape(note)}</p><hr><p>{html.escape(address)}</p>'
+        f"{rows(bars)}<hr><p>{html.escape(address)}</p>"
+    )
+    title = script.cards["Meko card"]
+    lines = "".join(
+        f"<tr><td>{html.escape(row.part)}</td><td>{html.escape(row.what)}</td>"
+        f"<td{' class=live' if row.live == 'in the detector' else ''}>{html.escape(row.live)}</td></tr>"
+        for row in script.meko
+    )
+    bodies["Meko card"] = (
+        f'<h2 class="meko-title">{html.escape(title)}</h2><table><tr><th>Part of Meko</th>'
+        f"<th>What it does here</th><th>Ran on live Meko</th></tr>{lines}</table>"
+        f'<p class="meko-note">{html.escape(script.cards["Meko card's note"])}</p>'
     )
     out = {}
     for name, body in bodies.items():
-        png = browser.html(f'<div class="card">{body}</div>', 1920, select=".card")
-        picture = Image.open(io.BytesIO(png)).convert("RGB")
-        out[name] = View(name, picture, 1, "", {"all": (Rect(22, 22, 1876, 886),)})
+        page = browser.page(1920, 930, 1)
+        page.set_content(f'<style>{browser.look}</style><div class="card">{body}</div>')
+        parts = [row.part for row in script.meko] if name == "Meko card" else []
+        out[name] = _whole(
+            _photograph(page, name, 1, {part: place(title, "table", row=part) for part in parts})
+        )
+        page.close()
     return out
 
 
+def _whole(view: View) -> View:
+    """A view of exactly one picture's size, with the place "all" for the camera."""
+    frame = Frame()
+    if view.image.size != (frame.width, frame.demo):
+        raise SystemExit(f"{view.name}: does not fit in one picture, it is {view.image.size}")
+    return replace(view, at={**view.at, "all": (Rect(22, 22, frame.width - 44, frame.demo - 44),)})
+
+
+def portal_pictures(folder: Path) -> list[View]:
+    """The pictures of Meko's portal in ``folder``, in the order of their names, each fitted into a
+    picture of the video. Only what they show is taken, not what else the files say."""
+    from PIL import Image, UnidentifiedImageError
+
+    kinds = (".png", ".jpg", ".jpeg")
+    files = sorted(f for f in folder.iterdir() if f.suffix.lower() in kinds) if folder.is_dir() else []
+    if not 1 <= len(files) <= 3:
+        raise SystemExit(f"{folder} must have one to three PNG or JPEG pictures, it has {len(files)}")
+    views, frame = [], Frame()
+    for file in files:
+        try:
+            with Image.open(file) as opened:
+                shown = opened.convert("RGB")
+        except (UnidentifiedImageError, OSError):
+            raise SystemExit(f"{file.name} is not a picture that can be read") from None
+        room = frame.width - 2 * 30, frame.demo - 2 * 30
+        zoom = min(room[0] / shown.width, room[1] / shown.height)
+        shown = shown.resize(
+            (max(round(shown.width * zoom), 1), max(round(shown.height * zoom), 1)), Image.Resampling.LANCZOS
+        )
+        picture = Image.new("RGB", (frame.width, frame.demo), DARK)
+        picture.paste(shown, ((frame.width - shown.width) // 2, (frame.demo - shown.height) // 2))
+        views.append(_whole(View(file.name, picture, 1, "")))
+    return views
+
+
 def prepare(
-    script: Script, work: Path, fonts: Path | None, gif: Path | None
+    script: Script, work: Path, fonts: Path | None, gif: Path | None, portal: Sequence[View] = ()
 ) -> tuple[Camera, dict[tuple[str, str | None], bytes]]:
     """Everything the video needs from the demo and the browser: the film and its caption bands. Both
     programs are closed again before the video is written, so that they do not hold memory with it."""
@@ -1593,24 +1682,11 @@ def prepare(
         browser = Browser(playwright, fonts, work)
         browser.check_fonts()
         views = photograph_all(browser, url)
-        check_figures(script, views)
+        check_figures(script, views, portal=bool(portal))
         if gif is not None:
-            page = _open_demo(browser, url, 1100)
-            _hide_sidebar(page)
-            _lay_out(page, 1100)
-            narrow = _photograph(page, "hard case, narrow", 2, HARD)
-            page.close()
-            write_gif(narrow, Bands(browser, GIF_FRAME), script.shots[3].lower_third, gif, work)
-        cards, hard, arms = _cards(browser, script), views["hard case"], views["arms"]
-        easy, seen = views["easy case"], "What the login agent saw at step 2 (memory on)"
-        insets = {
-            "phone": _panel(browser, easy, easy["phone"], seen, 1.6),
-            "13 minutes": _panel(browser, hard, hard["lead"], "In the demo's header (evaluator's view)", 1.1),
-            "34 minutes": _panel(
-                browser, arms, arms["lead"], "In the table of all campaigns (evaluator's view)", 1.6
-            ),
-        }
-        camera = film(script, views, cards, insets)
+            lower = script.shots[0].lower_third
+            write_gif(views["first screen"], Bands(browser, GIF_FRAME), lower, gif, work)
+        camera = film(script, views, _cards(browser, script), portal)
         bands = Bands(browser, camera.frame)
         for shot in script.shots:
             for said in (None, *(cue.text for cue in cues(shot))):
@@ -1624,11 +1700,15 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=ROOT / "data" / "generated" / "demo-video")
     parser.add_argument("--gif", type=Path, default=None, help="also write the README's loop to this file")
     parser.add_argument("--fonts", type=Path, default=None, help="folder with extra fonts (Linux servers)")
+    parser.add_argument(
+        "--portal", type=Path, default=None, help="folder with pictures of Meko's portal, for their shot"
+    )
     parser.add_argument("--preview", action="store_true", help="only the contact sheet, no video")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # stop the demo and the browser too
 
-    script = parse_script(SCRIPT.read_text(encoding="utf-8"))
+    script = parse_script(SCRIPT.read_text(encoding="utf-8"), portal=args.portal is not None)
+    portal = [] if args.portal is None else portal_pictures(args.portal)
     args.out.mkdir(parents=True, exist_ok=True)
     # The files of the last recording, and the README's loop, are replaced only when all the new ones are
     # complete.
@@ -1636,7 +1716,7 @@ def main() -> None:
         new = Path(unfinished)
         loop = None if args.gif is None else new / "loop.gif"
         with tempfile.TemporaryDirectory(prefix="rta-video-", ignore_cleanup_errors=True) as private:
-            camera, bands = prepare(script, Path(private), args.fonts, loop)
+            camera, bands = prepare(script, Path(private), args.fonts, loop, portal)
         if args.preview:
             pictures = previews(script, camera, bands)
         else:
