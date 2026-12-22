@@ -397,8 +397,9 @@ Three fields of each run's model record are left out, because they describe the 
 made on and not a result: the name of a local log file (`attempt_log`), the login kind (`login`) and the
 command-line tool's start-up message (`init_seen`). The report holds counts and rates per arm and world,
 timings and run ids; it holds no transcript, no event and no customer. The 120 saved runs behind it
-(decisions and traces) are not in the repository, so a reader can check this page against the report,
-but not the report against the runs.
+(decisions and traces) are not in the repository, except four cases printed as
+[walkthroughs](walkthroughs-reported.md). So a reader can check this page against the report, but not
+the report against the runs.
 
 **From the saved runs** (the runs directory is only read; no model and no Meko calls):
 
