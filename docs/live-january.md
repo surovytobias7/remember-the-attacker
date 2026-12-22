@@ -144,7 +144,8 @@ Never stop the service by hand: a stopped run is a failed run.
    ("What ran on live Meko"), [`docs/submission.md`](submission.md) (one place),
    [`docs/results.md`](results.md) ("Limitations" and the list of what was not run),
    [`docs/walkthroughs-reported.md`](walkthroughs-reported.md), [`docs/video-script.md`](video-script.md)
-   (the narration), [`docs/live-day.md`](live-day.md) (its introduction and section 7),
+   (the section "One more sentence after the January run"),
+   [`docs/live-day.md`](live-day.md) (its introduction and section 7),
    [`docs/tuning-freeze.md`](tuning-freeze.md) ("Current state" and row L1),
    [`docs/meko-usage.md`](meko-usage.md) and the results page of the demo (`rta/ui/results_app.py`).
    `git grep -n "lanned for January\|January 2027"` finds them. Judging is 18-24 January, so merge this

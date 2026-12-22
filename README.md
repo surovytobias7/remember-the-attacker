@@ -37,22 +37,23 @@ the same model agents ([full results](docs/results.md)).
 
 ![Campaigns caught before the harm, per wave and arm: C catches 108 of 120 wave-2 campaigns against A's 75; on wave 3 C catches 2 of 100 against A's 10](docs/images/results/early-catches.png)
 
-- **The main test,** fixed before any of these runs, rejects "memory makes no difference" on wave 2: +27.5
-  percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm guard passed.
+- **The main test,** fixed before any of these runs, rejects "memory makes no difference" on wave 2 in
+  these worlds: +27.5 percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm
+  guard passed.
 - **Memory did not help against new attacks,** although the study expected it to: 2 caught, against 10
   without it, a difference that its own test does not confirm. At no cutoff within the false-alarm budget
   does any arm [catch more than 10 of 100](docs/results.md#cutoff-sweep-detection-against-false-positives).
 - **What made the difference:** remembering confirmed attacks: 108, against 77 with shared signals alone.
-  Compared with no memory, that is 35 more and 2 lost. In 30 of the 35, the case had an exact identifier
-  of a confirmed attack, such as a caller's phone number, which code matches without Meko; in 3, a
-  recalled pattern and no exact identifier; in 2, no memory evidence
+  Compared with no memory, the 108 include 35 new catches, and 2 were lost. In 30 of the 35, the case had
+  an exact identifier of a confirmed attack, such as a caller's phone number, which code matches without
+  Meko; in 3, a recalled pattern and no exact identifier; in 2, no memory evidence
   ([counted after the results, no test](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
 - **In a stress variant where returning attackers reuse no exact identifier,** memory catches 58 of 120
   before the harm and the detector without memory 2, with 102 against 93 of 2,680 genuine customers
   flagged ([development worlds](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026), rules
   agents, FakeMeko; **not a study result**).
-- **Not confirmed as gains:** shared signals alone (77 against 75 without memory), and model agents over
-  plain rules (75 against 80, both without memory).
+- **No confirmed difference:** shared signals alone against no memory (77 against 75), and model agents
+  against plain rules, both without memory (75 against 80, so the rules were ahead).
 - **Planted memories:** under simulated word-for-word extraction, no decision with governed memory cited a
   planted claim, as designed; 42 with ungoverned memory did.
 - **Limits:** one generator of synthetic worlds, with [far more attacks](docs/world.md) than a real bank
@@ -79,9 +80,11 @@ cd remember-the-attacker
 uv run --extra ui rta demo      # opens http://127.0.0.1:8501; stop it with Ctrl+C
 ```
 
-![The demo in four steps. Wave 1: the analyst confirms an attack and memory on keeps it as pattern-1. Wave 2: another crew of the same ring uses the same phone. Memory on recognises pattern-1 and blocks at step 3. Memory off first flags the cash-out, 59 minutes later](docs/images/demo.gif)
+![The demo in four steps. Wave 1: the analyst confirms an attack and memory on keeps it as pattern-2. Wave 2: the same crew returns and reuses no identifier, only the steps. Memory on recalls pattern-2, code checks the steps and blocks 13 minutes before the harm. Memory off never flags it: its score peaks at 71, one point under the cutoff](docs/images/demo.gif)
 
-_One example from development world 100, with rules agents on FakeMeko: not a result._
+_One case from development world 105, chosen to show recall, with rules agents on FakeMeko: not a result.
+Recall is the rarer kind: of the 35 campaigns that only memory caught early in the study, 30 had an exact
+identifier of a confirmed attack, 3 a recalled pattern instead and 2 neither._
 
 The demo replays one development world (`--seed`, 100-119) with memory off and on, using rules agents on
 FakeMeko: no API key, no Meko quota. It shows waves 1 and 2 only. More: [the demo](docs/ui.md),

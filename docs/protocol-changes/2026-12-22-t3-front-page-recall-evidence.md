@@ -9,8 +9,9 @@ No protocol rule, arm, prompt, memory, search limit, cutoff, score or saved run 
   exact identifier", by the match (`how`) that the trace records. The rules that pick the cases are the
   same, and so are the cases.
 - **The published pages** were generated again with the commands they give, the example of development
-  world 100 and the walkthroughs of the reported world 3. One line changed in each; everything else is the
-  same, byte for byte. World 3 was rebuilt from its seed for rendering only, as on 21 Dec 2026
+  world 100 and the walkthroughs of the reported world 3. One generated line changed in each, and the text
+  written by hand around it; everything else is the same, byte for byte. World 3 was rebuilt from its
+  seed for rendering only, as on 21 Dec 2026
   ([that entry](2026-12-21-t3-reported-run-walkthroughs.md)), and gave the same `events.jsonl`. No arm was
   run on it, and no model or Meko was called.
 
