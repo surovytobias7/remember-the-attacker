@@ -166,7 +166,7 @@ what came back and why code rejected it ([`docs/retrieval-gaps.md`](retrieval-ga
 `replay_world(..., meko_trace=True)` and `run_world(..., meko_trace=True)` add two Meko features to
 the decision trace ([`rta/detect/meko_trace.py`](../rta/detect/meko_trace.py)). The default is off,
 and no arm, harness, pilot, stress, poisoning or model run turns it on. Only the demo does
-([`docs/ui.md`](ui.md)).
+([`docs/ui.md`](ui.md)), and the [live showcase](live-showcase.md), which has not run live yet.
 
 - **A case file per decision turn.** At each case update, after the score, the action and the guard
   are set, the pipeline builds a case file: deterministic JSON with the run id, the case and event
@@ -202,7 +202,8 @@ memory on, one `track_token_usage` per model call, turn metadata and two trace f
 arm protocol fixes each arm's Meko calls and outputs, and on live Meko the extra calls would also
 draw on the shared rate limit and lengthen the live runs. So the arms run without it, as with the
 playbook explanation. Neither tool is metered by the ledger (`ledger.TOOL_BUCKETS`), so no quota
-bucket gains a call, and neither is sent again when its outcome is unknown. FakeMeko's artifact ids
+bucket gains a call, and neither is sent again when its outcome is unknown. A case file that Meko does
+not take is counted (`artifacts_failed`) and fails nothing. FakeMeko's artifact ids
 are content-addressed (as Meko's are) and do not draw on its id counter, so storing case files
 leaves every memory id as it would be without them.
 

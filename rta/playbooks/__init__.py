@@ -31,6 +31,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from rta.memory.errors import BudgetExceeded, MekoError
+
 if TYPE_CHECKING:
     from rta.detect.memory import SharedMemory
     from rta.memory import MemoryGateway
@@ -203,7 +205,7 @@ class Upload:
     filename: str
     key: str | None  # None when the gateway was degraded
     already_uploaded: bool
-    state: str  # the last indexing state seen; "degraded" or "not polled" without one
+    state: str  # the last indexing state seen; "degraded", "not polled" or "failed: <error>" without one
 
     def as_stat(self) -> dict[str, str]:
         """As a run's statistics record it: no document key (live, it names the account)."""
@@ -256,8 +258,15 @@ async def attach_playbooks(shared: SharedMemory, decider: MemoryGateway | None) 
     """Turn the opt-in playbook explanation on for a run's memory: give it the playbooks and, with
     memory ``patterns`` (the only mode with a pattern search), upload them to the knowledge base
     of the decider's gateway first, so each update's own ``context_search`` returns their
-    passages. Other modes rank in process and make no Meko call."""
+    passages. Other modes rank in process and make no Meko call. A playbook Meko does not take, or
+    whose state it does not say, is recorded as ``failed: <error>``: an explanation never fails a run."""
     shared.playbooks = PlaybookLibrary()
     if shared.mode.value != "patterns" or decider is None:
         return []
-    return await upload_playbooks(decider, shared.playbooks.playbooks)
+    done: list[Upload] = []
+    for book in shared.playbooks.playbooks:
+        try:
+            done += await upload_playbooks(decider, [book])
+        except (MekoError, BudgetExceeded) as exc:
+            done.append(Upload(book.playbook_id, book.filename, None, False, f"failed: {type(exc).__name__}"))
+    return done
