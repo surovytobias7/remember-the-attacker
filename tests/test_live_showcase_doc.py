@@ -25,6 +25,7 @@ def test_every_command_of_the_page_is_one_rta_takes():
     assert [(args.check, args.live_confirm) for args in showcases] == [
         (False, False), (True, False), (False, True),
     ]  # fmt: skip
+    assert "\nRTA_MEKO_MODE=live uv run rta showcase --check" in TEXT  # else its first line says NO
     assert {args.seed for args in showcases} == {showcase.SEED}
     assert {args.seed for args in given if args.command == "run"} == {0}  # all the event store takes
 

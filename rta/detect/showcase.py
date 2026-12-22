@@ -20,8 +20,9 @@ wait before each memory read, and the failure's log line. What differs:
   ledger keeps the study's reservation from it, and it leaves the replication's datapack slots free.
 - **It is never repeated on its own.** A failed run is logged and stays failed. Another one needs a
   reason (``--again``).
-- **What an extra loses does not fail it.** A document that is not indexed, a case file Meko did not take
-  or a gateway that stopped is listed under ``incomplete``, and the run then claims less.
+- **What an extra loses does not fail it.** A document that is not indexed, a case file Meko did not take,
+  a gap's lookup without an answer or a gateway that stopped is listed under ``incomplete``, and the run
+  then claims less.
 
 Without ``confirmed`` everything runs on FakeMeko, with a virtual clock, a ledger and a log in a
 temporary folder. No model is ever called.
@@ -202,6 +203,19 @@ class Checks:
     def balance(self) -> str:
         """The month's calls that neither the study nor anything else holds cover the allocation."""
         left = live._check_balance(self.backend, self.allocation, POOL)
+        ledger = self.backend.ledger()
+        for bucket, reading in (self.options.portal or {}).items():
+            if bucket not in MONTHLY_CAPS:
+                raise LiveRunRefused(f"not a metered bucket: {bucket}")
+            if bucket not in left:
+                continue  # the run needs nothing of it
+            # A live run's ledger has taken a higher portal count before this; --check writes nothing.
+            left[bucket] -= max(0, reading - ledger.used(bucket))
+            if left[bucket] < self.allocation[bucket]:
+                raise LiveRunRefused(
+                    f"by the portal's count the month's balance in {bucket} ({max(0, left[bucket])}) is below"
+                    f" the run's allocation ({self.allocation[bucket]})"
+                )
         return ", ".join(f"{bucket} {n} left, {self.allocation[bucket]} needed" for bucket, n in left.items())
 
 
@@ -448,8 +462,8 @@ def _shown(
     answered: Mapping[str, int],
     degradations: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """What the run stored (only what Meko acknowledged: ``answered`` calls per tool), what of it is
-    missing, and where to look."""
+    """What the run stored on Meko (only what it acknowledged: ``answered`` calls per tool), what the run
+    did with it, what is missing, and where to look."""
     stats = result.stats
     books = Counter(book["state"] for book in stats["playbooks"]["uploaded"])
     cards = Counter(card["state"] for card in stats["pattern_cards"]["cards"])
@@ -461,6 +475,8 @@ def _shown(
         "pattern_cards_indexed": cards[STORED],
         "case_files": trace["artifacts_stored"],
         "token_records": tokens["sent"],
+    }
+    seen = {
         "updates_with_a_playbook_from_meko": stats["playbooks"]["explained_updates"].get("meko", 0),
         "updates_naming_a_card": stats["pattern_cards"]["updates_citing"],
         "updates_whose_search_returned_the_card": stats["pattern_cards"]["updates_returned"],
@@ -475,12 +491,23 @@ def _shown(
     }
     incomplete += [f"{what} not stored: {n}" for what, n in lost.items() if n]
     if "retrieval_gaps" in stats:
-        logged = [(line["retrieval_gap"] or {}).get("log") for line in result.traces]
-        stored["retrieval_gaps"] = stats["retrieval_gaps"]["cases"]
-        stored["gap_searches_found_in_the_search_log"] = sum(
-            row is not None and row["state"] == "found" for row in logged
-        )
-    return {"stored": stored, "incomplete": incomplete, "look_at": _look_at(world, result)}
+        changed = stats["retrieval_gaps"]["resolutions"]
+        logs = [gap["log"] for line in result.traces if (gap := line["retrieval_gap"]) and gap["log"]]
+        asked = {  # what each question to Meko about a gap ended with, and how it ends when answered
+            "gap searches not found in the search log": (Counter(row["state"] for row in logs), "found"),
+            "gap searches not asked again": (Counter(r["replay"]["state"] for r in changed), "searched"),
+            "gap searches not verified by Meko": (Counter(r["meko"]["state"] for r in changed), "replayed"),
+        }
+        seen["retrieval_gaps_in_the_local_trace"] = stats["retrieval_gaps"]["cases"]
+        seen["gap_searches_found_in_the_search_log"] = sum(row["state"] == "found" for row in logs)
+        seen["gaps_a_confirmation_changed"] = len(changed)
+        incomplete += [
+            f"{what}: {n} ({state})"
+            for what, (states, answer) in asked.items()
+            for state, n in states.items()
+            if state != answer
+        ]
+    return {"stored": stored, "seen": seen, "incomplete": incomplete, "look_at": _look_at(world, result)}
 
 
 def _look_at(world: Any, result: Any) -> list[dict[str, Any]]:

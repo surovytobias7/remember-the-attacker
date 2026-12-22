@@ -133,6 +133,9 @@ def _print(record: dict[str, Any], *, live: bool) -> None:
     print(f"  memories the datapacks hold after the run: {counts}")
     for line in record["incomplete"]:
         print(f"  INCOMPLETE: {line}")
+    print("\nwhat the run did with it (from its own records)")
+    for name, value in record["seen"].items():
+        print(f"  {name.replace('_', ' ')}: {value}")
     if live:
         print(f"events decided otherwise than offline on FakeMeko: {record['decided_otherwise']}")
         print(f"it took {record['minutes']} minutes")

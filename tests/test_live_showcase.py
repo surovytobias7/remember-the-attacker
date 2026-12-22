@@ -6,11 +6,13 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import Counter
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import SecretStr
 
 from rta.cli import main
 from rta.config import MekoMode, Settings
@@ -20,8 +22,8 @@ from rta.detect.live_log import LiveLog, LiveRunRefused, Slot
 from rta.detect.pattern_cards import CURATOR
 from rta.detect.run import AGENT_NAMES, replay_world
 from rta.detect.showcase import ShowcaseOptions, check_options, rehearse, report, run_showcase
-from rta.freeze import load_record
-from rta.memory import FakeMeko, QuotaLedger, TransportFailed
+from rta.freeze import FreezeRecordError, load_record
+from rta.memory import FakeMeko, MekoError, MemoryGateway, QuotaLedger, TransportFailed
 from rta.memory.ledger import MONTHLY_CAPS, allocation_for
 from tests.test_live_january import (
     RECORD,
@@ -38,6 +40,7 @@ from tests.test_live_january import (
 DECEMBER = datetime(2026, 12, 28, 9, 0, tzinfo=UTC)
 ALLOCATION = allocation_for({**dict.fromkeys(live.RUN_BUCKETS, 350), "kb_upload": 9, "kb_search": 108})
 OPTIONS = ShowcaseOptions(confirmed=True, datapacks=10)
+PACK_IDS = ("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222")
 
 
 @pytest.fixture(scope="module")
@@ -100,9 +103,14 @@ def test_the_dry_run_stores_everything_and_counts_its_calls(frozen, tmp_path, ca
     assert saved["backend"] == "fake-dry-run"
     assert saved["incomplete"] == []
     assert saved["decided_otherwise"] == 0
-    stored, updates = saved["stored"], saved["stats"]["case_updates"]
+    stored, seen, updates = saved["stored"], saved["seen"], saved["stats"]["case_updates"]
     assert stored["decision_turns"] == stored["case_files"] == updates
-    assert stored["updates_with_a_playbook_from_meko"] == updates
+    assert seen["updates_with_a_playbook_from_meko"] == updates
+    # The gaps stay in the run's own trace, so they are never called stored on Meko.
+    assert seen["retrieval_gaps_in_the_local_trace"] > 0
+    assert not [name for name in stored if "gap" in name]
+    assert printed.index("stored on FakeMeko") < printed.index("what the run did with it")
+    assert printed.index("what the run did with it") < printed.index("retrieval gaps in the local trace")
     assert (stored["playbooks_indexed"], stored["pattern_cards_indexed"]) == (6, 3)
     assert stored["token_records"] == 4  # one per channel agent
     assert saved["memories"] == {"signals": updates, "patterns": 3}
@@ -136,7 +144,7 @@ def test_the_extras_and_the_live_path_change_no_decision(frozen, tmp_path):
 def test_what_it_names_leaves_the_held_out_wave_out(frozen, tmp_path):
     record = asyncio.run(rehearse(105, tmp_path / "out", ShowcaseOptions(gaps=False), Settings()))
     assert {str(case["attack"])[:2] for case in record["look_at"]} <= {"W1", "W2", "No"}
-    assert "retrieval_gaps" not in record["stored"]
+    assert not [name for name in record["seen"] if "gap" in name]
     assert "selflearning_query_log" not in record["calls"]
     assert record["used"]["context_search"] < 250
 
@@ -276,6 +284,59 @@ def test_what_an_extra_loses_is_listed_and_fails_nothing(frozen, tmp_path):
     assert record["decisions"] == [(d["event_id"], d["score"], d["action"]) for d in plain.decisions]
 
 
+@pytest.mark.parametrize("tool", ["knowledgebase_upload_document", "knowledgebase_document_status"])
+def test_a_playbook_meko_does_not_take_is_listed_and_fails_nothing(frozen, tmp_path, tool):
+    fail_once(frozen, tool, TransportFailed(tool, "connection lost"))  # the first playbook's
+    record = go(tmp_path)
+    assert record["status"] == "completed"
+    assert record["stored"]["playbooks_indexed"] == 5
+    assert record["incomplete"] == ["playbooks not indexed: 1 (failed: TransportFailed)"]
+    states = [book["state"] for book in record["stats"]["playbooks"]["uploaded"]]
+    assert states == ["failed: TransportFailed", *["completed"] * 5]
+
+
+@pytest.mark.parametrize(
+    ("tool", "lost"),
+    [
+        ("selflearning_query_log", ["not found in the search log", "not verified by Meko"]),
+        ("selflearning_verify", ["not verified by Meko"]),
+    ],
+)
+def test_what_the_gaps_ask_in_vain_is_listed(frozen, tmp_path, tool, lost):
+    def refuse(self, args):
+        raise MekoError(tool, "server_error")
+
+    frozen.setattr(FakeMeko, f"_{tool}", refuse)
+    record = go(tmp_path)
+    assert record["status"] == "completed"
+    seen, listed = record["seen"], record["incomplete"]
+    assert seen["gaps_a_confirmation_changed"] > 0
+    assert len(listed) == len(lost)
+    for line, what in zip(listed, lost, strict=True):
+        assert line.startswith(f"gap searches {what}: ")
+    changed = seen["gaps_a_confirmation_changed"]
+    if tool == "selflearning_verify":
+        assert listed == [f"gap searches not verified by Meko: {changed} (failed: MekoError)"]
+    else:
+        assert listed[0].endswith("(failed: MekoError)")
+        assert listed[1] == f"gap searches not verified by Meko: {changed} (no logged search)"
+        assert seen["gap_searches_found_in_the_search_log"] == 0
+
+
+def test_a_gap_s_search_that_is_not_asked_again_is_listed(frozen, tmp_path):
+    asked = MemoryGateway.recall_pattern_candidates
+
+    async def refuse(self, *args, **kwargs):
+        if self.agent_id == f"rta-{CURATOR}":  # the decider's own searches go on
+            raise MekoError("context_search", "server_error")
+        return await asked(self, *args, **kwargs)
+
+    frozen.setattr(MemoryGateway, "recall_pattern_candidates", refuse)
+    record = go(tmp_path)
+    changed = record["seen"]["gaps_a_confirmation_changed"]
+    assert record["incomplete"] == [f"gap searches not asked again: {changed} (failed: MekoError)"]
+
+
 def test_a_gateway_that_stops_is_listed(frozen, tmp_path):
     record = go(tmp_path, allocation={**ALLOCATION, "turns": 40})
     assert record["status"] == "completed"
@@ -327,6 +388,37 @@ def test_live_meko_needs_its_confirmation_its_mode_and_a_development_world():
         asyncio.run(run_showcase(105, Path("out"), OPTIONS, live_settings))
 
 
+def test_a_live_run_needs_its_settings_and_real_time(monkeypatch):
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")  # its refusal comes first; check_options calls nothing
+    settings = Settings().model_copy(update={"meko_mode": MekoMode.LIVE})
+    with pytest.raises(LiveRunRefused, match=r"needs: MEKO_API_KEY.*RTA_DATAPACK_SIGNALS"):
+        check_options(105, settings, OPTIONS)
+    complete_settings = settings.model_copy(update={
+        "meko_api_key": SecretStr("mko_tkn_not_a_real_key"),
+        "datapack_signals": PACK_IDS[0], "datapack_patterns": PACK_IDS[1],
+    })  # fmt: skip
+    check_options(105, complete_settings, OPTIONS)
+    with pytest.raises(LiveRunRefused, match="keeps real time"):
+        check_options(105, complete_settings, replace(OPTIONS, clock=object()))
+
+
+def test_without_a_valid_freeze_record_there_is_no_showcase(frozen, tmp_path):
+    def broken():
+        raise FreezeRecordError("damaged")
+
+    for load in (broken, lambda: None):
+        frozen.setattr(showcase, "load_record", load)
+        refused(tmp_path, "no valid tuning freeze record")
+
+
+def test_development_datapacks_that_served_a_run_are_refused(frozen, tmp_path):
+    there = backend(tmp_path)
+    there.log().start("an-earlier-run", "seed-0/patterns/rules/live", Slot(None, None))
+    there.log().add_datapack("an-earlier-run", str(there.setup_datapacks().signals))
+    there.log().end("an-earlier-run", "completed")
+    refused(tmp_path, "development datapacks served a run")
+
+
 def test_the_live_command_from_its_options_to_its_report(frozen, tmp_path, capsys):
     """``--live-confirm`` with FakeMeko where live Meko would be, and the refusal of the tests lifted."""
     made = live._Backend
@@ -357,12 +449,11 @@ def test_the_check_looks_at_everything_and_writes_nothing(frozen, capsys):
     settings = Settings()
     assert main(["showcase", "--check"]) == 1
     printed = capsys.readouterr().out
-    assert "NO    settings: needs RTA_MEKO_MODE=live, MEKO_API_KEY" in printed or "NO    settings" in printed
+    assert "NO    settings: needs RTA_MEKO_MODE=live\n" in printed
     assert "NO    datapacks: count the datapacks" in printed
     for name, value in {
         "RTA_MEKO_MODE": "live", "MEKO_API_KEY": "mko_tkn_not_a_real_key",
-        "RTA_DATAPACK_SIGNALS": "11111111-1111-4111-8111-111111111111",
-        "RTA_DATAPACK_PATTERNS": "22222222-2222-4222-8222-222222222222",
+        "RTA_DATAPACK_SIGNALS": PACK_IDS[0], "RTA_DATAPACK_PATTERNS": PACK_IDS[1],
     }.items():  # fmt: skip
         frozen.setenv(name, value)
     assert main(["showcase", "--check", "--datapacks", "12"]) == 0
@@ -370,6 +461,18 @@ def test_the_check_looks_at_everything_and_writes_nothing(frozen, capsys):
     assert "NO" not in printed
     assert "ok    balance: turns 9000 left" in printed
     assert "The live showcase may start now. It takes about" in printed
+    # A higher count of the portal's is taken, and still nothing is written.
+    portal = ["showcase", "--check", "--datapacks", "12", "--portal"]
+    assert main([*portal, "context_search=600"]) == 0
+    assert "context_search 1900 left, 415 needed" in capsys.readouterr().out
+    assert main([*portal, "context_search=2100"]) == 1
+    assert "NO    balance: by the portal's count the month's balance in context_search (400) is below" in (
+        capsys.readouterr().out
+    )
+    assert main([*portal, "searches=1"]) == 1
+    assert "NO    balance: not a metered bucket: searches" in capsys.readouterr().out
+    assert main(["showcase", "--check", "--live-confirm", "--datapacks", "12"]) == 2
+    assert "--check only looks" in capsys.readouterr().out
     move_clock(frozen.setattr, datetime(2027, 1, 3, 9, 0, tzinfo=UTC))
     assert main(["showcase", "--check", "--datapacks", "12"]) == 1
     assert "NO    time: from 2026-12-31 18:00 to 2027-01-10 23:59 UTC" in capsys.readouterr().out

@@ -134,7 +134,7 @@ Never stop the service by hand: a stopped run is a failed run.
    decision agreement per world, degradations, repeats, and every world that has no complete run. They
    are descriptive. No test and no claim of the study rests on them.
 3. In the same pull request, the sentences that still call the replication planned: `README.md`
-   ("Results"), [`docs/submission.md`](submission.md) (three places),
+   ("Results"), [`docs/submission.md`](submission.md) (one place),
    [`docs/results.md`](results.md) ("Limitations" and the list of what was not run),
    [`docs/walkthroughs-reported.md`](walkthroughs-reported.md), [`docs/video-script.md`](video-script.md)
    (the narration), [`docs/live-day.md`](live-day.md) (its introduction and section 7),

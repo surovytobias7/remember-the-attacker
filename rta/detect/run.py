@@ -170,7 +170,8 @@ async def replay_world(
     ``pattern_cards`` (opt-in, off in every arm; ``rta.detect.pattern_cards``) writes each confirmed
     pattern down as a card in FakeMeko's knowledge base, through a gateway of its own, and names the
     cards of the patterns a case update counts in its trace line and decision turn. It needs memory
-    ``patterns`` and the replay's own FakeMeko. Decisions are the same either way.
+    ``patterns`` and, without ``extras_on_own_gateways``, the replay's own FakeMeko. Decisions are the
+    same either way.
 
     ``retrieval_gaps`` (opt-in, off in every arm; ``rta.detect.retrieval_gaps``) records, for each
     flagged or stepped-up case update without a confirmed pattern, what was searched, what came back
