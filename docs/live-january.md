@@ -34,7 +34,8 @@ unreachable Meko or a world started out of turn from costing a run.
 - **Any `rta` command that empties the same `RTA_CLAUDE_HOME`.** That is every start of a model run, and
   also `rta model check`, `rta model pin` and `rta model smoke`, although the first two call no model.
   It would take the folder away from the run and fail it. January has a folder of its own for this
-  reason; while a world runs, give no `rta model` command with it.
+  reason; while a world runs, give no `rta model` command with it. (`rta live check --connect` empties
+  the folder too, but it is refused while a live run goes on.)
 - **Any other live run between a failed run and its repeat.** `rta run` refuses it.
 - **Agents, test suites and recordings.** Everything started from a T3 session shares one memory
   limit. The service below is outside it, but it shares the processors, the disk and, with other
@@ -65,7 +66,8 @@ systemd-run --user --collect --unit=rta-live-3-1 --working-directory="$PWD" \
   once, so a refusal is seen only there. Before the run is listed, the log can name a pause for the
   usage limit.
 - **The next worlds:** change the seed, `--worlds-done` and the 3 in each file and unit name. Count
-  every repeat so far in `--repeats-used`.
+  every repeat so far in `--repeats-used`. For a repeat that you start yourself, name the file
+  `reconcile-3-2.json`, so the first run's stays.
 - **The ledger file** is `~/.rta/meko-ledger.jsonl` unless `RTA_LEDGER_FILE` names another. A service
   does not see the shell's variables. Give a path such as `RTA_LEDGER_FILE` with a `--setenv` of its
   own. The Meko key and the Claude token belong in the secrets file, never on a command line.
@@ -96,20 +98,23 @@ repeat can take twice that, and a usage-limit pause some hours more.
 
 Decide from `uv run rta live runs` and the end of the log, never from whether the service still
 exists: systemd drops it after every ending, a good one too. Every new start takes a new portal
-reading, a new `rta budget reconcile` and a new unit name (`rta-live-3-2`).
+reading, a new `rta budget reconcile` with a file name of its own (`reconcile-3-2.json`) and a new unit
+name (`rta-live-3-2`).
 
 | What you see | What it means | What to do |
 |---|---|---|
 | `Do not start the world.` from `rta budget reconcile` | The ledger is unchanged and nothing was spent. The `Refused:` line says why, and the `--out` file holds the refused result. | Do not start it. Check the reading and the time, and reconcile again. If a balance is short or a bucket is used up, tell the owner. |
 | `live run refused (nothing was spent)`: the model is not ready, Meko does not answer, a file or a setting, another live run is going | No run started. The world still has its run or its repeat. | Mend what the line names, then start the same world again. |
+| The same, before the world's **first** run, with `the month's balance in … is below the run's allocation` or `cannot be spent this month` | No run started. The world still has its run, but the month cannot pay for it. | Stop and tell the owner. |
 | The same, with `failed and its repeat comes first` | Another world's repeat is waiting. | Start the world that the line names, not this one. |
 | The same, with `already has a complete live run` | The world is done. | Go on with the next world. |
-| The same, with `has had its one repeat`, `not repeated`, `another live run started after it`, `had their 2 repeats` or `does not run past the end date`; or, when a repeat was due, that the month's balance is short | Final. The world has no complete run and gets none. | Do not start it again. Go on with the next world, if there is time, and report this one as incomplete. |
+| The same, with `has had its one repeat`, `not repeated`, `another live run started after it`, `had their 2 repeats` or `does not run past the end date`; or, when a **repeat** was due, `the month's balance in … is below the run's allocation` or `cannot be spent this month` | Final. The world has no complete run and gets none. | Do not start it again. Go on with the next world, if there is time, and report this one as incomplete. |
 | `differs from rta/detect/model_pin.json` | The installed CLI or the checkout is not the frozen one. | Put the pinned CLI ([`docs/model-mode.md`](model-mode.md), "Keeping the CLI fixed during the study") or the right commit back. Never `rta model pin`, whatever the message says: a new pin is not the frozen arm. |
 | A failed run, then its repeat `completed` | The world is complete. One of the two repeats is used. | Go on. Add 1 to `--repeats-used`. |
 | `its repeat has not started and is still to run` | The model or Meko stopped answering. | Mend it, then start the same world again before any other live run. That is the repeat. |
 | `never ended` in `rta live runs` | The process died: it was killed, or the server restarted. The run counts as failed. No lock is left behind. | If the line says `first`, start the same world again: that is its repeat. If it says `repeat of`, the world has no complete run. |
-| `live run failed` with `new datapacks could not be made` or `not repeated:`, or a run and its repeat both `failed` | Final. The world has no complete run. | As above: go on, and report it as incomplete. |
+| `rta live runs` shows the world's `first` run as `failed` and no repeat after it, and neither it nor the log has a message of the next row | The run has had no repeat yet: it was interrupted, its process died during it or after it, or the repeat was refused before it started. | Mend what the log names, if it names anything, then start the same world again before any other live run. That is its repeat. If `rta run` refuses it, nothing is spent, and the rows above say whether the refusal is final. |
+| In the log or in `rta live runs`, a failed run with `new datapacks could not be made`, `already served another run`, `the end date` or `not repeated:`; or a run and its repeat both `failed` | Final. The world has no complete run. | As above: go on, and report it as incomplete. |
 | A pause for the usage limit in the log | The run waits for the reset and goes on. | Nothing. |
 | A refusal by Meko's own quota | Meko closed that bucket. The ledger keeps it closed for every world until the month ends. | Stop and tell the owner. |
 | The portal shows **more** than the ledger | Something else used the account, or Meko counts something that the ledger does not. | Read the portal again, look for other traffic and tell the owner. If `rta budget reconcile` still says that the world may start, it may: the protocol takes the larger count. `rta run` writes that count into the ledger for the whole month and nothing takes it back, so never give it a number you have not checked. |
