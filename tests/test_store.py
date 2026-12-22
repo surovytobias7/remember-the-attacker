@@ -17,7 +17,7 @@ from psycopg.conninfo import conninfo_to_dict
 from rta.cli import main
 from rta.config import DatabaseTarget, amp_host_port, load_settings
 from rta.store import StoreError, StoreNotConfigured, read_world
-from rta.store.db import advisory_key, conninfo, describe, migrations
+from rta.store.db import advisory_key, connect, conninfo, describe, migrations
 from rta.store.loader import ENVELOPE, LABEL_FIELDS, MAX_ASN, _asn_ok, _snapshot
 from tests.dbguard import explicit_settings, is_local_url, local_conninfo
 from tests.worlds import account, dumps_jsonl, event, synthetic, write_world
@@ -157,6 +157,32 @@ def test_connection_failure_names_no_host_or_password(
         assert secret not in err
         assert secret not in caplog.text
         assert not [r for r in caplog.records if secret in r.getMessage()]
+
+
+def test_every_connection_sends_keepalives(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A live run can go many minutes between two statements (docs/live-showcase.md).
+    given: dict[str, object] = {}
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        given.update(kwargs)
+        raise psycopg.OperationalError("stop here")
+
+    monkeypatch.setattr(psycopg, "connect", refuse)
+    monkeypatch.setenv("RTA_DATABASE_URL", "postgresql://rta@db.example.test/rta")
+    with pytest.raises(StoreError, match="could not connect"):
+        connect(load_settings())
+    names = {"keepalives", "keepalives_idle", "keepalives_interval", "keepalives_count", "tcp_user_timeout"}
+    assert names <= set(given)
+    assert given["keepalives"] == 1
+    assert given["keepalives_idle"] == 60
+    known = {option.keyword.decode() for option in psycopg.pq.Conninfo.get_defaults()}
+    assert names <= known  # libpq has every one of them
+    # What the URL says is not overridden.
+    given.clear()
+    monkeypatch.setenv("RTA_DATABASE_URL", "postgresql://rta@db.example.test/rta?keepalives_idle=20")
+    with pytest.raises(StoreError, match="could not connect"):
+        connect(load_settings())
+    assert names - set(given) == {"keepalives_idle"}
 
 
 def test_amp_refuses_inherited_routing(monkeypatch: pytest.MonkeyPatch) -> None:

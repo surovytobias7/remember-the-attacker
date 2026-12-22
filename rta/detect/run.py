@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable, Mapping
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from rta.config import MekoMode, Settings
 from rta.detect.agents import Runner, make_agents, model_stats
@@ -43,6 +43,9 @@ from rta.world import (
     write_world,
 )
 from rta.world.generator import dumps_json
+
+if TYPE_CHECKING:
+    from rta.detect.showcase_store import KeptStore
 
 # The development worlds of the protocol's pilot ("Pilot on development worlds"). Seeds 3-22 are
 # the reported worlds and must not be generated before the tuning freeze, so no run accepts them
@@ -127,6 +130,7 @@ async def replay_world(
     retrieval_gaps: bool = False,
     on_agents: Callable[[Mapping[str, Any]], None] | None = None,
     extras_on_own_gateways: bool = False,
+    event_store: KeptStore | None = None,
 ) -> tuple[WorldData, RunResult]:
     """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
     at all; ``store="postgres"`` writes the run to the event store, see below). The detector gets
@@ -180,7 +184,10 @@ async def replay_world(
 
     ``extras_on_own_gateways`` lets a run that brings its own ``gateways`` use the two extras above;
     ``gateways`` then holds the curator's too. Only the live showcase asks for it
-    (``rta.detect.showcase``, docs/live-showcase.md): no arm, and not ``rta run``."""
+    (``rta.detect.showcase``, docs/live-showcase.md): no arm, and not ``rta run``.
+
+    ``event_store`` is the live showcase's too (``rta.detect.showcase_store``): an event store opened for
+    this run before its datapacks were made, used and closed as ``store="postgres"``'s own."""
     check_runnable(seed)
     mode = MemoryMode(memory)
     arm = Poisoning(poisoning)
@@ -221,9 +228,9 @@ async def replay_world(
         fake = FakeMeko(verbatim_extraction=arm is not Poisoning.NONE)
         for name in (*AGENT_NAMES, CURATOR) if pattern_cards or retrieval_gaps else AGENT_NAMES:
             gateways[name] = open_gateway(settings, agent_id=f"rta-{name}", run_id=run_id, fake=fake)
-    backend = None
-    if backend_kind is Store.POSTGRES:
-        from rta.detect.store_backend import StoreBackend, StoreMemory
+    backend: Any = event_store
+    if backend is None and backend_kind is Store.POSTGRES:
+        from rta.detect.store_backend import StoreBackend
 
         try:
             settings = settings or Settings()
@@ -236,9 +243,7 @@ async def replay_world(
             for gateway in gateways.values():
                 await gateway.aclose()
             raise
-        shared: SharedMemory = StoreMemory(mode, gateways, poisoning=arm, registry=backend.registry)
-    else:
-        shared = SharedMemory(mode, gateways, poisoning=arm)
+    shared = (backend.memory if backend else SharedMemory)(mode, gateways, poisoning=arm)
     try:
         uploads = await attach_playbooks(shared, gateways.get("decider")) if playbooks else []
         if pattern_cards:
