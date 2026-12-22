@@ -220,11 +220,12 @@ def saved(tmp_path_factory):
 def test_a_saved_run_gives_the_replays_evidence(saved):
     directory, decisions, run_id = saved
     _, result = asyncio.run(replay_world(102, memory="patterns", agents="rules", cutoff=72))
-    assert evidence.read(directory, decisions, run_id) == evidence.of_run(result.traces, result.decisions)
+    found = evidence.read(directory, decisions, run_id, lambda traces: evidence.of_run(traces, decisions))
+    assert found == evidence.of_run(result.traces, result.decisions)
 
 
 def test_a_run_without_traces_has_no_evidence(tmp_path):
-    assert evidence.read(tmp_path, [], "a-run") is None
+    assert evidence.read(tmp_path, [], "a-run", len) is None
 
 
 def test_a_trace_file_that_cannot_be_read_is_refused(saved, tmp_path):
@@ -232,11 +233,11 @@ def test_a_trace_file_that_cannot_be_read_is_refused(saved, tmp_path):
     path = tmp_path / "trace.jsonl"
     path.write_bytes(b"\xff" + (directory / "trace.jsonl").read_bytes())
     with pytest.raises(evidence.TraceError, match="cannot be read"):
-        evidence.read(tmp_path, decisions, run_id)
+        evidence.read(tmp_path, decisions, run_id, lambda traces: evidence.of_run(traces, decisions))
     path.unlink()
     path.mkdir()  # an OSError: its class differs by platform
     with pytest.raises(evidence.TraceError, match="cannot be read"):
-        evidence.read(tmp_path, decisions, run_id)
+        evidence.read(tmp_path, decisions, run_id, lambda traces: evidence.of_run(traces, decisions))
 
 
 @pytest.mark.parametrize(
@@ -258,4 +259,4 @@ def test_traces_that_are_not_the_runs_are_refused(saved, tmp_path, change, messa
     change(rows)
     (tmp_path / "trace.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), "utf-8")
     with pytest.raises(evidence.TraceError, match=message):
-        evidence.read(tmp_path, decisions, run_id)
+        evidence.read(tmp_path, decisions, run_id, lambda traces: evidence.of_run(traces, decisions))
