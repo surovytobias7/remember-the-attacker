@@ -109,11 +109,11 @@ repeats itself, and that makes the search's task easier than 60 different patter
 - **The top 3 hardly suffers:** 219 of 224 updates (98%) at 60 patterns, and every case at every size. The
   five missed updates have their first accepted pattern at rank 4 or 5.
 - **Much of that is the library, not the search.** On average code accepts 25 of the 60 patterns, so
-  three drawn at random would do for 171 updates (76%), and for 99.5 of the 110 cases.
-- With the opposite order of writing, as many updates have an accepted pattern in the top 3, at every size.
+  three drawn at random would do for 171 updates (76%), and for 99.5 of the 110 cases (three new ones for
+  each of a case's updates).
 
-**The stricter counts.** At a small library the search brings back the crew's own pattern, at a large one
-almost never:
+**The stricter counts.** In a small library the search brings back the crew's own pattern, in a large one
+seldom. The playbook columns count only the updates that have an accepted pattern in the top 3:
 
 | Patterns | Own crew's accepted pattern in the top 3 | Cases | First accepted one has the same playbook | Cases |
 |---|---|---|---|---|
@@ -123,11 +123,24 @@ almost never:
 | 30 | 47 of 206 | 24 of 96 | 204 of 205 | 95 of 96 |
 | 60 | 20 of 206 | 12 of 96 | 201 of 201 | 96 of 96 |
 
-Other worlds' patterns with the same steps take its place, and a text without identifiers and times cannot
-tell them apart. What the search finds in a large library is **the kind of attack, not the attackers**. Who
-they are is known from exact identifiers only, which need no search.
+**With the opposite order of writing** the top 3 holds an accepted pattern for exactly as many updates and
+cases. Which of several equal patterns comes first does change, and the ranks and the own crew's count with
+it:
 
-**Genuine customers.** The cases that get an accepted pattern, of all 175 attack cases and 917 genuine
+| Patterns | Top 3 holds an accepted one | At rank 1, 2, 3 | Own crew's accepted pattern in the top 3 | Cases |
+|---|---|---|---|---|
+| 3 | 224 of 224 | 206, 17, 1 | 206 of 206 | 96 of 96 |
+| 6 | 223 of 224 | 199, 17, 7 | 201 of 206 | 93 of 96 |
+| 15 | 222 of 224 | 199, 10, 13 | 132 of 206 | 62 of 96 |
+| 30 | 223 of 224 | 213, 8, 2 | 68 of 206 | 36 of 96 |
+| 60 | 219 of 224 | 214, 0, 5 | 30 of 206 | 17 of 96 |
+
+So with 60 patterns the own crew's is in the top 3 for 10% to 15% of the updates, depending on nothing but
+the order of writing. Other worlds' patterns with the same steps take its place, and a text without
+identifiers and times cannot tell them apart. What the search finds in a large library is **the kind of
+attack, not the attackers**. Who they are is known from exact identifiers only, which need no search.
+
+**Genuine customers.** The cases that get an accepted pattern, of all 170 attack cases and 917 genuine
 customers' cases before wave 3. Here the library is complete from the first day, which it is not in a replay:
 
 | Patterns | Attack: top 3 | Attack: all checked | Genuine: top 3 | Genuine: all checked |
@@ -154,8 +167,8 @@ What is left for a search:
 - **A library too large to check** on every update, or one that a process does not hold and cannot read
   once at its start.
 - **A short list for someone who reads it.** Code accepts 25 of 60 patterns on average, too many for an
-  analyst or a model. The search put an accepted one first for 195 of 224 updates. Code could shorten the
-  list too, by the strength of the match. We have not compared the two.
+  analyst or a model. The search put an accepted one first for 195 or 214 of the 224 updates, by the
+  order of writing. Code could shorten the list too, by the strength of the match. We have not compared the two.
 - **Text without steps**, such as an analyst's note or a playbook, where code has nothing to check. This
   page does not measure that.
 
@@ -183,10 +196,12 @@ left.
 
 On the server, in the folder of the showcase, with the same two conditions: nothing else uses the Meko
 account, and `<n>` is the number of datapacks that the portal lists now. If the portal's usage page shows a
-count above 0 this month, add it to the last two commands: `--portal context_search=<count>`.
+count above 0 this month, add it to the last two commands: `--portal context_search=<count>`. `<commit>` is
+a commit of `main` that has this page. Not while the showcase runs, because it runs from the same folder.
 
 ```sh
-cd ~/live-showcase     # or a new clone, as docs/live-showcase.md makes it, at a commit with this page
+cd ~/live-showcase     # without that folder: the first line of the showcase's commands makes it
+git fetch origin && git checkout --detach <commit> && uv sync --frozen
 RUNS="$PWD/data/generated/library"; mkdir -p "$RUNS"
 
 uv run rta library                             # the offline count and the dry run: a minute, no quota
@@ -198,20 +213,23 @@ systemd-run --user --collect --unit=rta-library --working-directory="$PWD" \
   "$PWD/.venv/bin/rta" library --live-confirm --datapacks <n> --out "$RUNS"
 ```
 
-The log ends with the counts on live Meko and on FakeMeko side by side. `INCOMPLETE` lines name what Meko did
-not store or answer. A failed run is not repeated on its own; `--again "<why>"` starts another. What the
-showcase's page says about its messages holds here too.
+The log ends with the counts on live Meko and on FakeMeko side by side. Each answer is also written to
+`answers.jsonl` in the run's folder as it arrives. `INCOMPLETE` lines name what Meko did not store or
+answer. A failed run is not repeated on its own; `--again "<why>"` starts another. What the showcase's page
+says about its messages holds here too.
 
 ### What may be said afterwards
 
-Only for a completed run, with the numbers of its own log and whatever it calls `INCOMPLETE`:
+Only for a completed run, every number from its own log, FakeMeko's and the random pick's too: they are
+counted for the updates that Meko answered. With all 224 answered they are 219, 110 and 171.
 
 > On `<date>` the 60 confirmed patterns of 20 development worlds were stored in one datapack on live Meko.
-> For `<n>` of 224 case updates (`<n>` of 110 cases) one of the three patterns it returned was one that code
-> accepts. On FakeMeko it was 219 (110 cases); three patterns drawn at random would do it for 171. The 60
-> patterns have 16 different texts. Exploratory, on development worlds: not a result of the study.
+> For `<n>` of `<updates answered>` case updates (`<n>` of `<cases>` cases) one of the three patterns it
+> returned was one that code accepts. On FakeMeko it was `<n>` (`<n>` cases); three patterns drawn at random
+> would do it for `<n>`. The 60 patterns have 16 different texts. Exploratory, on development worlds: not a
+> result of the study.
 
-The numbers go on this page, beside the offline ones, and a worse number than FakeMeko's is said the same
-way. Do not say that Meko finds the right crew, that a search
-is better than checking every pattern, or anything about a library of 60 *different* patterns. Before the
-live run, say only that the search was counted on FakeMeko, whose ranking is not Meko's.
+Name whatever the log calls `INCOMPLETE` with it. The numbers go on this page, beside the offline ones, and
+a worse number than FakeMeko's is said the same way. Do not say that Meko finds the right crew, that a
+search is better than checking every pattern, or anything about a library of 60 *different* patterns. Before
+the live run, say only that the search was counted on FakeMeko, whose ranking is not Meko's.

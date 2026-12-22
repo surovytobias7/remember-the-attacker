@@ -24,7 +24,7 @@
   "limit": 3,
   "patterns": 60,
   "different_texts": 16,
-  "updates_that_searched": 3277,
+  "updates_that_searched": 3263,
   "updates_asked": 224,
   "attack_updates_asked": 206,
   "different_queries_asked": 42,
@@ -66,7 +66,7 @@
       "left_out": 0
     },
     "107": {
-      "searched": 155,
+      "searched": 153,
       "asked": 9,
       "left_out": 2
     },
@@ -111,7 +111,7 @@
       "left_out": 2
     },
     "116": {
-      "searched": 190,
+      "searched": 181,
       "asked": 8,
       "left_out": 2
     },
@@ -121,12 +121,12 @@
       "left_out": 0
     },
     "118": {
-      "searched": 195,
+      "searched": 193,
       "asked": 17,
       "left_out": 0
     },
     "119": {
-      "searched": 178,
+      "searched": 177,
       "asked": 5,
       "left_out": 0
     }
@@ -184,10 +184,53 @@
           "of": 96
         }
       },
-      "opposite_order_hit_at_3": 224,
+      "opposite_order": {
+        "hit_at_3": {
+          "updates": {
+            "found": 224,
+            "of": 224
+          },
+          "cases": {
+            "found": 110,
+            "of": 110
+          }
+        },
+        "rank": {
+          "updates": {
+            "1": 206,
+            "2": 17,
+            "3": 1
+          },
+          "cases": {
+            "1": 106,
+            "2": 4,
+            "3": 0
+          }
+        },
+        "own_crew": {
+          "updates": {
+            "found": 206,
+            "of": 206
+          },
+          "cases": {
+            "found": 96,
+            "of": 96
+          }
+        },
+        "right_playbook": {
+          "updates": {
+            "found": 177,
+            "of": 206
+          },
+          "cases": {
+            "found": 79,
+            "of": 96
+          }
+        }
+      },
       "everyone": {
         "attack": {
-          "cases": 175,
+          "cases": 170,
           "search": 110,
           "check_all": 110
         },
@@ -252,10 +295,53 @@
           "of": 96
         }
       },
-      "opposite_order_hit_at_3": 223,
+      "opposite_order": {
+        "hit_at_3": {
+          "updates": {
+            "found": 223,
+            "of": 224
+          },
+          "cases": {
+            "found": 110,
+            "of": 110
+          }
+        },
+        "rank": {
+          "updates": {
+            "1": 199,
+            "2": 17,
+            "3": 7
+          },
+          "cases": {
+            "1": 107,
+            "2": 3,
+            "3": 0
+          }
+        },
+        "own_crew": {
+          "updates": {
+            "found": 201,
+            "of": 206
+          },
+          "cases": {
+            "found": 93,
+            "of": 96
+          }
+        },
+        "right_playbook": {
+          "updates": {
+            "found": 183,
+            "of": 206
+          },
+          "cases": {
+            "found": 85,
+            "of": 96
+          }
+        }
+      },
       "everyone": {
         "attack": {
-          "cases": 175,
+          "cases": 170,
           "search": 125,
           "check_all": 125
         },
@@ -321,10 +407,53 @@
           "of": 96
         }
       },
-      "opposite_order_hit_at_3": 222,
+      "opposite_order": {
+        "hit_at_3": {
+          "updates": {
+            "found": 222,
+            "of": 224
+          },
+          "cases": {
+            "found": 110,
+            "of": 110
+          }
+        },
+        "rank": {
+          "updates": {
+            "1": 199,
+            "2": 10,
+            "3": 13
+          },
+          "cases": {
+            "1": 106,
+            "2": 4,
+            "3": 0
+          }
+        },
+        "own_crew": {
+          "updates": {
+            "found": 132,
+            "of": 206
+          },
+          "cases": {
+            "found": 62,
+            "of": 96
+          }
+        },
+        "right_playbook": {
+          "updates": {
+            "found": 198,
+            "of": 205
+          },
+          "cases": {
+            "found": 93,
+            "of": 96
+          }
+        }
+      },
       "everyone": {
         "attack": {
-          "cases": 175,
+          "cases": 170,
           "search": 134,
           "check_all": 134
         },
@@ -389,10 +518,53 @@
           "of": 96
         }
       },
-      "opposite_order_hit_at_3": 223,
+      "opposite_order": {
+        "hit_at_3": {
+          "updates": {
+            "found": 223,
+            "of": 224
+          },
+          "cases": {
+            "found": 110,
+            "of": 110
+          }
+        },
+        "rank": {
+          "updates": {
+            "1": 213,
+            "2": 8,
+            "3": 2
+          },
+          "cases": {
+            "1": 107,
+            "2": 2,
+            "3": 1
+          }
+        },
+        "own_crew": {
+          "updates": {
+            "found": 68,
+            "of": 206
+          },
+          "cases": {
+            "found": 36,
+            "of": 96
+          }
+        },
+        "right_playbook": {
+          "updates": {
+            "found": 204,
+            "of": 205
+          },
+          "cases": {
+            "found": 95,
+            "of": 96
+          }
+        }
+      },
       "everyone": {
         "attack": {
-          "cases": 175,
+          "cases": 170,
           "search": 133,
           "check_all": 134
         },
@@ -461,10 +633,53 @@
           "of": 96
         }
       },
-      "opposite_order_hit_at_3": 219,
+      "opposite_order": {
+        "hit_at_3": {
+          "updates": {
+            "found": 219,
+            "of": 224
+          },
+          "cases": {
+            "found": 110,
+            "of": 110
+          }
+        },
+        "rank": {
+          "updates": {
+            "1": 214,
+            "2": 0,
+            "3": 5
+          },
+          "cases": {
+            "1": 108,
+            "2": 0,
+            "3": 2
+          }
+        },
+        "own_crew": {
+          "updates": {
+            "found": 30,
+            "of": 206
+          },
+          "cases": {
+            "found": 17,
+            "of": 96
+          }
+        },
+        "right_playbook": {
+          "updates": {
+            "found": 201,
+            "of": 201
+          },
+          "cases": {
+            "found": 96,
+            "of": 96
+          }
+        }
+      },
       "everyone": {
         "attack": {
-          "cases": 175,
+          "cases": 170,
           "search": 134,
           "check_all": 134
         },

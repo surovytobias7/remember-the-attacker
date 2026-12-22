@@ -16,3 +16,7 @@ cutoff, search limit, test or published number changes, and no reported world is
 - **After the count.** One descriptive count was added to the live run, which has not run: how many of a
   query's three answers have the same text as on FakeMeko. The 60 patterns turned out to have 16 different
   texts.
+- **After the first review of the count.** The first count had kept five cases that hold only the failed
+  sign-ins of a library campaign's stuffing run, against the rule. They are left out now: 170 attack cases
+  instead of 175. None of their 14 updates is among the 224 asked. The ranks and the own crew's count are
+  given for both orders of writing too, because they depend on it.

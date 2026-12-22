@@ -73,7 +73,7 @@ def steps(*delays: int, device: str = "new_device") -> tuple[Step, ...]:
 
 
 def pattern(name: str, seed: int, crew: str, playbook: str, how: tuple[Step, ...]) -> LibraryPattern:
-    return LibraryPattern(name, seed, name, {"pattern_id": name}, how, frozenset(), crew, playbook)
+    return LibraryPattern(name, seed, name, {"pattern_id": name}, how, f"W1-{name}", crew, playbook)
 
 
 FAST, SLOW = steps(0, 60, 120, 180), steps(0, 60, 120, 180, device="other")
@@ -109,6 +109,10 @@ def test_the_measures_count_what_the_rule_says():
     assert counted["hit_at_3"] == {"updates": {"found": 4, "of": 5}, "cases": {"found": 3, "of": 4}}
     assert counted["rank"] == {"updates": {"1": 3, "2": 1, "3": 0}, "cases": {"1": 3, "2": 0, "3": 0}}
     assert counted["missed"] == {"updates": 1, "ranks_in_the_whole_list": [4]}
+    # Without the whole list, as on live Meko, the miss still counts and its rank is unknown.
+    unranked = library.measure([replace(a, ranking=()) for a in asked], BY_HAND, 5)
+    assert unranked["missed"] == {"updates": 1, "ranks_in_the_whole_list": None}
+    assert unranked == {**counted, "missed": unranked["missed"]}
     assert counted["accepted_patterns_mean"] == 3.0
     # Three of five always hold one of three accepted ones.
     assert counted["random_pick"] == {"updates": 5.0, "cases": 4.0}
@@ -149,7 +153,7 @@ def test_a_world_gives_its_patterns_and_its_updates_before_wave_3(two):
     world, result = asyncio.run(replay_world(100))
     found = two[0]
     fed = [c for c in world.campaigns if c["analyst_confirmed"]]
-    assert {p.event_ids for p in found.patterns} == {frozenset(c["event_ids"]) for c in fed}
+    assert sorted(p.campaign for p in found.patterns) == sorted(c["campaign_id"] for c in fed)
     assert [p.pattern_id for p in found.patterns] == [f"seed-100:pattern-{n}" for n in (1, 2, 3)]
     assert all(p.metadata["pattern_id"] == p.pattern_id for p in found.patterns)
     when, end = {e["event_id"]: e["ts"] for e in world.events}, library.wave_3_starts(world)
@@ -174,6 +178,20 @@ def test_a_world_gives_its_patterns_and_its_updates_before_wave_3(two):
     }  # fmt: skip
     assert {u.event_id for u in found.updates if u.accepted_in_replay} == accepted & kept
     assert found.left_out == len(accepted - kept)
+
+
+def test_a_stuffing_run_of_a_library_campaign_is_left_out_too():
+    """Its failed sign-ins are on other customers' accounts, and not among the campaign's own events."""
+    world, result = asyncio.run(replay_world(116))
+    fed = {c["campaign_id"] for c in world.campaigns if c["analyst_confirmed"]}
+    stuffed = {
+        row["event_id"] for row in world.labels if row["campaign_id"] in {f"{c}-stuffing" for c in fed}
+    }
+    cases = {d["case_id"] for d in result.decisions if d["case_id"] and d["event_id"] in stuffed}
+    searched = {t["case_id"] for t in result.traces if any(o["signals"] for o in t["observations"])}
+    kept = {u.case_id for u in asyncio.run(library.read_world(116)).updates}
+    assert len(cases & searched) == 2
+    assert not cases & kept
 
 
 def test_what_is_computed_again_must_be_what_the_replay_did(monkeypatch):
@@ -232,12 +250,18 @@ def test_the_page_s_tables_are_the_committed_counts():
         [n, *(of(c[name][unit]) for name in ("own_crew", "right_playbook") for unit in ("updates", "cases"))]
         for n, c in sizes.items()
     ]
-    everyone = {n: c["everyone"] for n, c in sizes.items()}
+    turned = {n: c["opposite_order"] for n, c in sizes.items()}
     assert rows[2] == [
+        [n, of(c["hit_at_3"]["updates"]), ", ".join(str(r) for r in c["rank"]["updates"].values()),
+         of(c["own_crew"]["updates"]), of(c["own_crew"]["cases"])]
+        for n, c in turned.items()
+    ]  # fmt: skip
+    assert all(c["hit_at_3"] == sizes[n]["hit_at_3"] for n, c in turned.items())
+    everyone = {n: c["everyone"] for n, c in sizes.items()}
+    assert rows[3] == [
         [n, *(str(c[who][how]) for who in ("attack", "genuine") for how in ("search", "check_all"))]
         for n, c in everyone.items()
     ]
-    assert all(c["opposite_order_hit_at_3"] == c["hit_at_3"]["updates"]["found"] for c in sizes.values())
     text, last = " ".join(TEXT.split()), sizes["60"]
     picked, all_cases = last["random_pick"], last["everyone"]
     for said in (
@@ -250,7 +274,9 @@ def test_the_page_s_tables_are_the_committed_counts():
         f"for {picked['updates']:.0f} updates (76%), and for {picked['cases']} of the",
         f"code accepts {last['accepted_patterns_mean']:.0f} of the 60",
         f"all {all_cases['attack']['cases']} attack cases and {all_cases['genuine']['cases']} genuine",
-        f"an accepted one first for {last['rank']['updates']['1']} of",
+        f"one first for {last['rank']['updates']['1']} or {turned['60']['rank']['updates']['1']} of the",
+        f"they are {last['hit_at_3']['updates']['found']}, {last['hit_at_3']['cases']['found']} and"
+        f" {picked['updates']:.0f}",
     ):
         assert said in text, said
     assert last["missed"] == {"updates": 5, "ranks_in_the_whole_list": [4, 4, 4, 5, 5]}
@@ -319,7 +345,9 @@ def test_a_run_stores_the_library_and_counts_like_the_study(frozen, tmp_path, tw
     assert (record["answers"]["repeats_the_same"], record["incomplete"]) == (10, [])
     saved = Path(record["directory"])
     assert json.loads((saved / "live.json").read_text("utf-8"))["status"] == "completed"
-    assert len((saved / "answers.jsonl").read_text("utf-8").splitlines()) == len(plan.queries)
+    kept = [json.loads(line) for line in (saved / "answers.jsonl").read_text("utf-8").splitlines()]
+    assert [row["query"] for row in kept] == asked
+    assert all(len(row["answer"]) == RECALL_LIMIT for row in kept)
 
 
 def test_another_ranking_gives_other_counts(frozen, tmp_path, two):
@@ -348,6 +376,9 @@ def test_another_ranking_gives_other_counts(frozen, tmp_path, two):
     assert record["this_run"]["hit_at_3"]["updates"]["found"] < 24
     assert answers["fewer_than_three"] == answers["hits_outside_the_library"] == texts
     assert answers["same_patterns_as_fakemeko"]["3"] == 0
+    hits = record["this_run"]["hit_at_3"]["updates"]["found"]
+    assert record["this_run"]["missed"] == {"updates": 25 - hits, "ranks_in_the_whole_list": None}
+    assert record["fakemeko"]["missed"] == {"updates": 1, "ranks_in_the_whole_list": [4]}
     assert record["incomplete"] == []  # an answer that is worse is an answer
 
 
@@ -364,6 +395,16 @@ def test_a_text_without_an_answer_is_listed_and_left_out_on_both_sides(frozen, t
     ]
     for side in ("this_run", "fakemeko"):
         assert record[side]["hit_at_3"]["updates"]["of"] == 25 - left_out
+
+
+def test_an_interrupted_run_keeps_the_answers_it_paid_for(frozen, tmp_path, two):
+    fail_once(frozen, "context_search", KeyboardInterrupt(), at=6)  # the probe, then four answers
+    with pytest.raises(KeyboardInterrupt):
+        go(tmp_path, two)
+    (run,) = backend(tmp_path).log().runs()
+    assert (run.status, run.reason) == ("failed", "interrupted: KeyboardInterrupt")
+    kept = (tmp_path / "out" / run.run_id / "answers.jsonl").read_text("utf-8").splitlines()
+    assert [json.loads(row)["query"] for row in kept] == list(library_live.plan_of(two).queries[:4])
 
 
 def test_a_library_that_is_not_whole_fails_before_the_first_search(frozen, tmp_path, two):

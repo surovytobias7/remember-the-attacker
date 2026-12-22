@@ -14,6 +14,7 @@ run before the first search.
 
 from __future__ import annotations
 
+import json
 import time
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
@@ -35,7 +36,6 @@ from rta.detect.library import (
 )
 from rta.detect.live import LiveRunFailed
 from rta.detect.memory import RECALL_LIMIT
-from rta.detect.pipeline import write_jsonl
 from rta.detect.showcase import Body, Kind, Run, ShowcaseOptions, check_live, guarded, rehearse_kind
 from rta.memory import MekoError
 from rta.world.generator import dumps_json
@@ -87,15 +87,15 @@ def _body(plan: Plan) -> Body:
             raise LiveRunFailed(
                 f"only {stored} of the {len(plan.patterns)} patterns were stored", repeatable=False
             )
-        first = [await _ask(gateway, query) for query in plan.queries]
-        again = [await _ask(gateway, query) for query in plan.queries[:REPEATS]]
-        fake = await FakeSearch.of(plan.patterns)
-        offline = [await fake.ask(query) for query in plan.queries]
-        _write(run, plan, first, again, offline)  # before anything is computed from what was paid for
+        answers = [await _kept(run, gateway, query) for query in (*plan.queries, *plan.queries[:REPEATS])]
+        first, again = answers[: len(plan.queries)], answers[len(plan.queries) :]
         await run.counted()
+        fake = await FakeSearch.of(plan.patterns)
+        offline = [await fake.ask(query, len(plan.patterns)) for query in plan.queries]
         run.record.update(compare(plan, first, again, offline))
         run.record["incomplete"] = _incomplete(plan, run.record)
         run.record["minutes"] = round((time.perf_counter() - began) / 60)
+        run.backend.attempts.write_jsonl(run.directory / "meko-attempts.jsonl")
         (run.directory / "live.json").write_bytes(dumps_json(run.record))
         return {}
 
@@ -116,14 +116,24 @@ async def _ask(gateway: Any, query: str) -> Answer:
     return tuple(str(hit.metadata.get("pattern_id") or "") for hit in recall.hits)[:RECALL_LIMIT]
 
 
+async def _kept(run: Run, gateway: Any, query: str) -> Answer:
+    """One answer, written down as soon as it is there: it is paid for, however the run ends."""
+    answer = await _ask(gateway, query)
+    run.directory.mkdir(parents=True, exist_ok=True)
+    with (run.directory / "answers.jsonl").open("a", encoding="utf-8", newline="\n") as file:
+        file.write(json.dumps({"query": query, "answer": answer}) + "\n")
+    return answer
+
+
 def compare(
     plan: Plan, first: Sequence[Answer], again: Sequence[Answer], offline: Sequence[tuple[str, ...]]
 ) -> dict[str, Any]:
     """The page's counts for the updates whose text was answered, on this run and on FakeMeko side by
-    side, and how the two agree text by text."""
+    side, and how the two agree text by text. ``offline``: FakeMeko's order of the whole library."""
     library = {p.pattern_id: p for p in plan.patterns}
     here = {q: a for q, a in zip(plan.queries, first, strict=True) if a is not None}
-    fake = dict(zip(plan.queries, offline, strict=True))
+    whole = dict(zip(plan.queries, offline, strict=True))
+    fake = {q: ranking[:RECALL_LIMIT] for q, ranking in whole.items()}
     updates = [u for w in plan.worlds for u in w.updates if u.accepted_in_replay]
     covered = [
         (u, frozenset(p.pattern_id for p in plan.patterns if accepts(p, u.steps)))
@@ -133,8 +143,9 @@ def compare(
     if not covered:
         raise LiveRunFailed("no search was answered", repeatable=False)
 
-    def side(answers: Mapping[str, tuple[str, ...]]) -> dict[str, Any]:
-        return measure([Asked(u, answers[u.query], ok) for u, ok in covered], library, len(library))
+    def side(answers: Mapping[str, tuple[str, ...]], rankings: Mapping[str, tuple[str, ...]]) -> Any:
+        rows = [Asked(u, answers[u.query], ok, rankings.get(u.query, ())) for u, ok in covered]
+        return measure(rows, library, len(library))
 
     def texts(ids: Sequence[str]) -> Counter[str]:
         return Counter(library[i].text for i in ids if i in library)
@@ -145,8 +156,8 @@ def compare(
         "library": {"patterns": len(library), "different_texts": len({p.text for p in plan.patterns})},
         "asked": {"texts": len(plan.queries), "answered": len(here), "repeated": len(repeated)},
         "updates": {"covered": len(covered), "of": len(updates)},
-        "this_run": side(here),
-        "fakemeko": side(fake),
+        "this_run": side(here, {}),
+        "fakemeko": side(fake, whole),
         "answers": {
             "fewer_than_three": sum(len(a) < RECALL_LIMIT for a in here.values()),
             "hits_outside_the_library": unknown,
@@ -178,15 +189,3 @@ def _incomplete(plan: Plan, record: Mapping[str, Any]) -> list[str]:
     if asked["repeated"] < min(REPEATS, asked["texts"]):
         lines.append(f"texts asked again: {asked['repeated']} of {min(REPEATS, asked['texts'])}")
     return lines
-
-
-def _write(
-    run: Run, plan: Plan, first: Sequence[Answer], again: Sequence[Answer], offline: Sequence[Answer]
-) -> None:
-    run.directory.mkdir(parents=True, exist_ok=True)
-    rows = [
-        {"query": query, "answer": answer, "fakemeko": fake, "again": again[n] if n < len(again) else None}
-        for n, (query, answer, fake) in enumerate(zip(plan.queries, first, offline, strict=True))
-    ]
-    write_jsonl(run.directory / "answers.jsonl", rows)
-    run.backend.attempts.write_jsonl(run.directory / "meko-attempts.jsonl")

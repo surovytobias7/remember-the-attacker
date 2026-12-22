@@ -15,8 +15,10 @@ What it reads, and from where:
   computed again from the events (``rta.detect.features``), since a trace does not hold them, and both are
   checked against what the replay asked and accepted (:class:`LibraryError` if they differ);
 - **the ground truth** (campaign, crew, playbook) is only used after a search, for the counts that the page
-  calls stricter, and to split attack cases from genuine customers'. Nothing from the first day of wave 3
-  on is read: that wave is held out on development worlds.
+  calls stricter, to split attack cases from genuine customers', and to leave out the library's own cases.
+
+Nothing from the first day of wave 3 on is counted or shown: that wave is held out on development worlds.
+The replay itself goes through the whole month, and so does the check of its queries and verdicts.
 
 ``rta.detect.library_live`` asks the same questions on live Meko.
 """
@@ -48,6 +50,10 @@ AGENT = "rta-library"
 PER_WORLD = 3  # the patterns the analyst confirms in every world
 
 
+# The measures that can change with the order of writing, since equal scores come back newest first.
+ORDERED = ("hit_at_3", "rank", "own_crew", "right_playbook")
+
+
 class LibraryError(RuntimeError):
     """What was computed again from the events is not what the replay asked or accepted."""
 
@@ -59,9 +65,9 @@ class LibraryPattern:
     text: str  # as the pipeline wrote it
     metadata: Mapping[str, Any]  # as well, but for the pattern id
     steps: tuple[Step, ...]  # from the metadata: times are delays from the first step
-    event_ids: frozenset[str]  # of the confirmed campaign
-    crew: str  # ground truth, read after a search only
-    playbook: str  # ground truth, read after a search only
+    campaign: str  # the confirmed campaign's id: ground truth, as the next two, never seen by a search
+    crew: str
+    playbook: str
 
 
 @dataclass(frozen=True)
@@ -130,31 +136,31 @@ async def read_world(seed: int) -> WorldLibrary:
             found.append((trace["case_id"], event["event_id"], query, case_steps, accepted))
     if next(asked, None) is not None:
         raise LibraryError(f"seed {seed}: the replay asked more than the updates explain")
-    truth = _truth(world, held)
-    of_library = frozenset(event_id for p in patterns for event_id in p.event_ids)
+    campaigns = _campaigns(world, held)
     updates, left_out = [], 0
     for case_id, event_id, query, case_steps, accepted in found:
-        if held[case_id] & of_library:
+        campaign = campaigns[case_id]
+        if campaign is not None and campaign["campaign_id"] in {p.campaign for p in patterns}:
             left_out += bool(accepted)
             continue
-        updates.append(Update(seed, case_id, event_id, query, case_steps, accepted, *truth[case_id]))
+        truth = (True, campaign["crew"], campaign["playbook"]) if campaign else (False, None, None)
+        updates.append(Update(seed, case_id, event_id, query, case_steps, accepted, *truth))
     return WorldLibrary(seed, patterns, tuple(updates), left_out)
 
 
-def _truth(world: Any, held: Mapping[str, set[str]]) -> dict[str, tuple[bool, str | None, str | None]]:
-    """For each case: does it hold an event of an attack, and of which crew and playbook. The failed
+def _campaigns(world: Any, held: Mapping[str, set[str]]) -> dict[str, dict[str, Any] | None]:
+    """The campaign that each case holds an event of, or None for a genuine customer's case. The failed
     sign-ins of a stuffing run belong to its campaign too, on other customers' accounts."""
     campaign_of = {r["event_id"]: r["campaign_id"].removesuffix("-stuffing") for r in world.labels
                    if r["is_attack"]}  # fmt: skip
     campaigns = {c["campaign_id"]: c for c in world.campaigns}
-    truth: dict[str, tuple[bool, str | None, str | None]] = {}
+    found: dict[str, dict[str, Any] | None] = {}
     for case_id, events in held.items():
         ids = {campaign_of[i] for i in events if i in campaign_of}
         if len(ids) > 1:
             raise LibraryError(f"{case_id} holds events of {len(ids)} campaigns")
-        campaign = campaigns[ids.pop()] if ids else None
-        truth[case_id] = (True, campaign["crew"], campaign["playbook"]) if campaign else (False, None, None)
-    return truth
+        found[case_id] = campaigns[ids.pop()] if ids else None
+    return found
 
 
 def wave_3_starts(world: Any) -> str:
@@ -183,7 +189,7 @@ def _patterns(seed: int, fake: FakeMeko, world: Any) -> tuple[LibraryPattern, ..
         found.append(
             LibraryPattern(
                 library_id, seed, memory.text, metadata, stored_steps,
-                frozenset(item.event_ids), campaign["crew"], campaign["playbook"],
+                campaign["campaign_id"], campaign["crew"], campaign["playbook"],
             )
         )  # fmt: skip
     return tuple(found)
@@ -289,11 +295,8 @@ def measure(asked: Sequence[Asked], library: Mapping[str, LibraryPattern], size:
         chance = random_pick(len(a.accepted), size)
         picked += chance
         missed[a.update.case] = missed.get(a.update.case, 1.0) * (1 - chance)
-    beyond = [
-        next(n for n, p in enumerate(a.ranking, 1) if p in a.accepted)
-        for a in asked
-        if a.rank is None and a.ranking
-    ]
+    lost = [a for a in asked if a.rank is None]
+    beyond = [next(n for n, p in enumerate(a.ranking, 1) if p in a.accepted) for a in lost if a.ranking]
 
     def of_own_crew(a: Asked) -> set[str]:
         return {p for p in a.update.accepted_in_replay if library[p].crew == a.update.crew}
@@ -305,7 +308,11 @@ def measure(asked: Sequence[Asked], library: Mapping[str, LibraryPattern], size:
     return {
         "hit_at_3": _both(asked, lambda a: a.rank is not None),
         "rank": {"updates": _ranks(a.rank for a in asked), "cases": _ranks(best.values())},
-        "missed": {"updates": len(beyond), "ranks_in_the_whole_list": sorted(beyond)},
+        # The ranks are None where the whole list was not asked for, as on live Meko.
+        "missed": {
+            "updates": len(lost),
+            "ranks_in_the_whole_list": sorted(beyond) if len(beyond) == len(lost) else None,
+        },
         "random_pick": {"updates": round(picked, 1), "cases": round(sum(1 - m for m in missed.values()), 1)},
         "accepted_patterns_mean": round(sum(len(a.accepted) for a in asked) / len(asked), 1),
         "own_crew": _both([a for a in attacks if of_own_crew(a)], lambda a: bool(of_own_crew(a) & {*a.top})),
@@ -353,7 +360,7 @@ async def study(
     by_size: dict[str, Any] = {}
     for size in sizes:
         rows: list[Asked] = []
-        opposite = 0
+        turned_rows: list[Asked] = []
         searches: dict[tuple[int, ...], tuple[FakeSearch, FakeSearch]] = {}
         for world in worlds:
             inside = members(world.seed, size, seeds)
@@ -366,11 +373,12 @@ async def study(
                 top, ranking = await search.ask(update.query), await search.ask(update.query, size)
                 rows.append(Asked(update, top, accepted, ranking))
                 if update.accepted_in_replay:
-                    opposite += bool(accepted & {*await turned.ask(update.query)})
+                    turned_rows.append(Asked(update, await turned.ask(update.query), accepted))
         asked = [a for a in rows if a.update.accepted_in_replay]
+        opposite = measure(turned_rows, library, size)
         by_size[str(size)] = {
             **measure(asked, library, size),
-            "opposite_order_hit_at_3": opposite,
+            "opposite_order": {name: opposite[name] for name in ORDERED},
             "everyone": everyone(rows),
         }
         progress(f"{size} patterns: {by_size[str(size)]['hit_at_3']['updates']['found']} of {len(asked)}")
