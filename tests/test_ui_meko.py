@@ -328,6 +328,9 @@ def test_the_meko_tab_renders_and_says_it_is_fake_meko(runs: Path, monkeypatch: 
         "0 recalled memories accepted by code verification (pattern-1 matched by an exact identifier, looked "
         "up in process, not by a recall)" in text
     )
+    # The first walkthrough is not always a recall (here an exact identifier), and the caption says so.
+    assert "or by an exact identifier (looked up in process; the walkthrough says which)" in text
+    assert "thanks to a recalled confirmed pattern" not in text
     # The walkthrough pick prefers a blocked or held customer, and the caption says so.
     assert "a genuine customer blocked, held or stepped up" in text
     assert "rta-decider" in text

@@ -72,7 +72,9 @@ def intro(demo: D.Demo) -> list[str]:
         "**Two views, kept apart**: everything marked *evaluator's view* (campaigns, crews, rings, "
         "victims, outcomes) comes from the labels, read after the run. The agents never saw it.",
         "**Where to start**: the first tab tells one campaign's story; *Why?* explains any decision; "
-        "*Meko context* shows what each case read from memory, what code accepted and what it wrote.",
+        "*Meko context* shows what each case read from memory, what code accepted and what it wrote. "
+        "**Try it**: switch off an analyst confirmation in the sidebar, and the world is replayed "
+        "without it.",
     ]
 
 

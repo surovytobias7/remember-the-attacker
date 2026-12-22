@@ -402,8 +402,31 @@ def load_run(directory: Path, world: World, arm: str) -> Run:
     stats, score = summary["stats"], summary["score"]
     if stats["memory_mode"] != arm or summary["seed"] != world.seed:
         raise DemoDataError(f"{directory.name} is not the {arm} run of world {world.seed}")
-    decisions = tuple(d for d in _read_jsonl(directory / "decisions.jsonl") if world.visible(d["event_id"]))
-    traces = tuple(t for t in _read_jsonl(directory / "trace.jsonl") if world.visible(t["event_id"]))
+    return make_run(
+        world,
+        arm,
+        run_id=summary["run_id"],
+        stats=stats,
+        outcomes=score["outcomes"],
+        decisions=_read_jsonl(directory / "decisions.jsonl"),
+        traces=_read_jsonl(directory / "trace.jsonl"),
+    )
+
+
+def make_run(
+    world: World,
+    arm: str,
+    *,
+    run_id: str,
+    stats: Mapping[str, Any],
+    outcomes: Mapping[str, str],
+    decisions: Iterable[Mapping[str, Any]],
+    traces: Iterable[Mapping[str, Any]],
+) -> Run:
+    """One arm's replay of ``world``, cut down to the shown events and campaigns: wave 3 is dropped here
+    for a saved replay (``load_run``) and for a what-if one (``rta.ui.whatif``)."""
+    decisions = tuple(d for d in decisions if world.visible(d["event_id"]))
+    traces = tuple(t for t in traces if world.visible(t["event_id"]))
     writes = {}
     for t in traces:
         channel = world.event_by_id[t["event_id"]]["channel"]
@@ -412,7 +435,7 @@ def load_run(directory: Path, world: World, arm: str) -> Run:
     shown = {c.campaign_id for c in world.campaigns}
     return Run(
         arm=arm,
-        run_id=summary["run_id"],
+        run_id=run_id,
         cutoff=int(stats["cutoff"]),
         decisions=decisions,
         decision_by_event={d["event_id"]: d for d in decisions},
@@ -421,7 +444,7 @@ def load_run(directory: Path, world: World, arm: str) -> Run:
         trace_by_event={t["event_id"]: t for t in traces},
         pattern_feed={f["pattern_id"]: f["feed_id"] for f in stats["feed_items"] if f["pattern_id"]},
         memory_writes=writes,
-        outcomes={k: v for k, v in score["outcomes"].items() if k in shown},
+        outcomes={k: v for k, v in outcomes.items() if k in shown},
     )
 
 
@@ -1296,27 +1319,29 @@ class FalseAlarm:
     corroborated: bool = False  # a verified shared signal added to the score at that flag
 
 
+def genuine_flags(demo: Demo, run: Run) -> dict[str, Mapping[str, Any]]:
+    """Evaluator's view: each genuine customer (``genuine_customers``) that ``run`` flagged, with the
+    decision of the first hold or block on their own activity."""
+    victims = {c.victim for c in demo.world.campaigns}
+    found: dict[str, Mapping[str, Any]] = {}
+    for d in run.decisions:
+        if (
+            d["action"] in FLAGS
+            and d["account_id"] not in victims
+            and d["event_id"] not in demo.world.attack_events
+        ):
+            found.setdefault(d["account_id"], d)
+    return found
+
+
 def extra_false_alarms(demo: Demo) -> list[FalseAlarm]:
     """The price of memory: the genuine customers (``genuine_customers``) flagged with memory on only,
     each with memory off's decision on the same event and the memory evidence in force."""
-    world, on, off = demo.world, demo.runs[ON], demo.runs[OFF]
-    victims = {c.victim for c in world.campaigns}
-
-    def first_flags(run: Run) -> dict[str, Mapping[str, Any]]:
-        found: dict[str, Mapping[str, Any]] = {}
-        for d in run.decisions:
-            if (
-                d["action"] in FLAGS
-                and d["account_id"] not in victims
-                and d["event_id"] not in world.attack_events
-            ):
-                found.setdefault(d["account_id"], d)
-        return found
-
-    without = first_flags(off)
+    on, off = demo.runs[ON], demo.runs[OFF]
+    without = genuine_flags(demo, off)
     in_force = evidence_at(on.traces, on.decisions)
     alarms = []
-    for account_id, d in first_flags(on).items():
+    for account_id, d in genuine_flags(demo, on).items():
         if account_id in without:
             continue
         event_id, base = d["event_id"], off.decision_by_event[d["event_id"]]
@@ -1355,17 +1380,21 @@ class CampaignRow:
     evidence: str | None  # the memory evidence at memory on's first flag, where that flag came earlier
 
 
-def outcome_text(row: CampaignRow, arm: str) -> str:
-    """One arm's result on a campaign, for a table cell (evaluator's view)."""
-    result = row.arms[arm]
+def outcome_words(result: ArmOnCampaign, harm_ts: datetime) -> str:
+    """Evaluator's view: one run's outcome on one campaign, for a table cell."""
     flag = result.first_flag
     if result.outcome == "before" and flag is not None:
-        return f"✓ before harm: step {flag.index}, {fmt_minutes(minutes_between(flag.ts, row.harm_ts))} ahead"
+        return f"✓ before harm: step {flag.index}, {fmt_minutes(minutes_between(flag.ts, harm_ts))} ahead"
     if result.outcome == "at" and flag is not None:
         return f"● at the harm (step {flag.index})"
     if flag is not None:
         return f"✗ missed (first flag after the harm, step {flag.index})"
     return "✗ missed (never flagged)"
+
+
+def outcome_text(row: CampaignRow, arm: str) -> str:
+    """One arm's result on a campaign, for a table cell (evaluator's view)."""
+    return outcome_words(row.arms[arm], row.harm_ts)
 
 
 def first_confirmation(demo: Demo) -> tuple[datetime, Campaign] | None:
