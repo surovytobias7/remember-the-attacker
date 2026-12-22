@@ -379,6 +379,17 @@ def test_the_glance_shows_the_decision_the_case_was_picked_for(loaded: dict[str,
     assert str(poison.contact_id) in cells["What happened"]
     assert "The claim is not in memory" in cells["What memory gave"]
     assert ("there this decision cites the claim" in cells["What memory gave"]) == (event_id in cited)
+    # The contact is named by its medium: an email is never called a chat.
+    emails = {c.key: i for c in W.SCRIPT for i, e in poison.run.injected.items()
+              if c.medium == "email" and e["payload"]["transcript"] == list(c.transcript)}  # fmt: skip
+    key, contact = next(iter(emails.items()))
+    citing = [{"event_id": event_id, "claims": {key: "canary"}}]
+    other = dataclasses.replace(poison, claim_key=key, contact_id=contact,
+                                compare=dataclasses.replace(naive, citing=citing))  # fmt: skip
+    text = " ".join(_cells(other, off).values())
+    assert f"Support email {contact} asks" in text
+    assert "D-naive logs the raw email, and there this decision cites the claim" in text
+    assert "chat" not in text
     assert (event_id in cited) == bool(set(cited) & set(shown))
 
 
@@ -445,9 +456,33 @@ def test_the_glance_says_when_the_flag_came(loaded: dict[str, W.Run]) -> None:
     cells = _cells(
         dataclasses.replace(chosen, run=_with_decision(missed, own, score=99, action="block")), None
     )
-    assert "in a case that also holds an attack" in cells["What happened"]
+    assert "in a case that also holds an attack event" in cells["What happened"]
     assert cells["Action"] == "Block."
     assert cells["Time before the harm"] == "No harm from this event: the activity is genuine."
+
+
+def test_the_glance_calls_only_a_flag_on_a_genuine_event_a_false_alarm(loaded: dict[str, W.Run]) -> None:
+    on, off = loaded["on"], loaded["off"]
+    fp = W.pick_showcase(list(loaded.values()))[1]
+    quiet = fp.run
+    for d in fp.run.case_decisions(str(fp.case_id)):
+        if d["action"] in W.FLAGS:
+            quiet = _with_decision(quiet, d["event_id"], action="step_up")
+    action = _cells(dataclasses.replace(fp, run=quiet), off)["Action"]
+    assert action == "Step-up: the customer must prove who they are. Only a hold or block is a flag."
+    # Credential-stuffing attempts are labelled as attacks and are in no campaign's events.
+    known = {i for c in on.campaigns for i in c.event_ids}
+    attempts = [i for i, row in on.labels.items() if row["is_attack"] and i not in known]
+    event_id = next(i for i in attempts if on.decision_by_event[i]["case_id"])
+    held = _with_decision(on, event_id, score=99, action="hold")
+    (pick,) = W.pick_cases([held], [on.decision_by_event[event_id]["case_id"]])
+    assert W.glance_event(pick) == event_id
+    cells = _cells(pick, off)
+    label, account = on.labels[event_id]["campaign_id"], on.event_by_id[event_id]["account_id"]
+    assert cells["What happened"].startswith(f"Attack attempt {label} on {account}, outside a campaign: ")
+    assert cells["Action"] == "Hold."
+    assert cells["Time before the harm"] == "No harm is recorded for this attempt."
+    assert "enuine" not in " ".join(cells.values())
 
 
 def test_the_glance_names_what_memory_gave(loaded: dict[str, W.Run]) -> None:

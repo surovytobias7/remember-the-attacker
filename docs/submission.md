@@ -53,9 +53,9 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   ([details](results.md#memory-poisoning-d-against-d-naive-h6)).
 - **Limits.** The worlds are synthetic, from one generator. The pooled false-alarm rates are under the
   5% budget, but A, B and C each exceed it in 8 or 9 of the 20 worlds. Genuine customers here never
-  use an attacker's account, device or number, so an exact match with a confirmed attack cannot raise a
-  false alarm. In a real bank it can: a mule account also gets genuine payments, and many people share
-  one VPN exit ([the synthetic world](world.md#oracle-check)).
+  use an attacker's account, device, number or server, so an exact match with a confirmed attack cannot
+  raise a false alarm. In a real bank it can: a mule account also gets genuine payments, and many people
+  share one VPN exit ([the synthetic world](world.md#oracle-check)).
 
 ### What ran on live Meko
 

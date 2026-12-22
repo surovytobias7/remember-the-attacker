@@ -1468,11 +1468,15 @@ def render_glance(pick: Pick, off: Run | None) -> list[str]:
             )
             if not flagged:
                 minutes += f". {_first_flag(run, c)}"
+        elif (label := run.labels.get(event_id, {})).get("is_attack"):
+            # A credential-stuffing attempt: labelled as an attack, listed in no campaign's events.
+            what = f"Attack attempt {label['campaign_id']} on {e['account_id']}, outside a campaign: {seen}"
+            minutes = "No harm is recorded for this attempt"
         else:
             # A genuine event of a victim's case: neither harmless nor a false alarm.
             case = run.case_decisions(str(pick.case_id))
             mixed = any(run.labels.get(d["event_id"], {}).get("is_attack") for d in case)
-            also = ", in a case that also holds an attack" if mixed else ""
+            also = ", in a case that also holds an attack event" if mixed else ""
             what = f"Genuine activity of customer {e['account_id']}{also}: {seen}"
             minutes = f"No harm{' from this event' if mixed else ''}: the activity is genuine"
             if flagged and not mixed:
@@ -1485,7 +1489,7 @@ def render_glance(pick: Pick, off: Run | None) -> list[str]:
             what = f"{planted}. The decision shown here comes later. {what}"
             memory += ". The claim is not in memory: arm D logs only the contact's id and type"
             if cites:
-                memory += ". D-naive logs the raw chat, and there this decision cites the claim"
+                memory += f". D-naive logs the raw {claim.medium}, and there this decision cites the claim"
         cells = [what, memory, f"{d['score']} against a cutoff of {run.cutoff}", action, minutes,
                  _without_memory(pick, event_id, c, off)]  # fmt: skip
     questions = ("What happened", "What memory gave", "Score", "Action", "Time before the harm",
