@@ -128,10 +128,10 @@ def summary(r: Mapping[str, Any]) -> list[str]:
         f"{total(live, 'new_pattern', 'repeated')} repeated questions with a newly stored pattern, the "
         f"answer held it. In all {new['signals']} cases in which a new signal belonged in the answer by "
         "Meko's own score, it was there. But few were repeated within minutes.",
-        "**Live Meko left out the signals that hold every word of the question.** It returned one for "
-        f"{returned(live)} such questions, FakeMeko for {returned(fake)}. {ISSUE} says that a new memory "
-        "with the exact question in it did not come back either. We saw it on first askings too, so here an "
-        "old answer does not explain it.",
+        "**Live Meko almost always left out the signals that hold every word of the question.** It returned "
+        f"one for {returned(live)} such questions, FakeMeko for {returned(fake)}. {ISSUE} says that a new "
+        "memory with the exact question in it did not come back either. We saw it on first askings too, "
+        "so here an old answer does not explain it.",
     ]
 
 
@@ -174,7 +174,7 @@ Arm C, the full system, also ran on **live Meko**: on the two tuning worlds, on 
 shows what those two runs say, and one of their decisions step by step.
 
 **It is not a result of the study.** The cutoffs were fitted on these two worlds
-([tuning results](tuning-results.md)), and there is one pair of runs for each. All of it was counted
+([tuning results](tuning-results.md)), and one pair of runs counts for each. All of it was counted
 after the runs, on 22 December.
 
 - {same}
@@ -356,10 +356,10 @@ tool, and no decision depends on it. Only our opt-in explanation of [retrieval g
 its verdict. The one verdict that we recorded, on 8 December, was `improved`, for a score that went from
 0.3999 to 0.4 ([recorded reply](../spikes/meko/out/09_promoted_and_verify.json)).
 
-**What it means for our system.** Live Meko left out the signals that name everything the current case shows.
-Signals that name nearly the same came back instead. Our code uses a recalled signal only as a
-pointer to another case, and checks that case's steps itself. In these two worlds this was
-enough: with FakeMeko's evidence instead, no action changes. We found this after the freeze, so the
+**What it means for our system.** Live Meko almost always left out the signals that name
+everything the current case shows. Signals that name nearly the same came back instead. Our code uses a
+recalled signal only as a pointer to another case, and checks that case's steps itself. In these two worlds
+this was enough: with FakeMeko's evidence instead, no action changes. We found this after the freeze, so the
 frozen system still asks its questions in the same way."""
 
 
@@ -456,7 +456,7 @@ Over the {total(r["points"], "updates")} case updates of the two live runs (atta
 the model's answers held, we took away one kind of points at a time:
 
 - Without the points for **recalled memories**, one action changes, and **that one was a mistake**: a genuine
-  customer's transfer was blocked at {changed[0]["scores"][1]}, and would have been stepped up at
+  customer was blocked at {changed[0]["scores"][1]}, and would have been stepped up at
   {changed[0]["scores"][0]}.
 - Without the points for an **exact identifier** of a confirmed attack, {identifier} actions change, each
   from a block to a step-up, and each on an attack. Our code matches identifiers itself; they are
@@ -531,8 +531,9 @@ def _quotes(update: Mapping[str, Any]) -> str:
 def _limits(r: Mapping[str, Any]) -> str:
     return f"""## Limits
 
-- Two worlds, one live run each, and both were used to fit the cutoffs. The live replication on three
-  reported worlds is planned for January 2027 ([plan](live-january.md)).
+- Two worlds with one counted live run each, and both were used to fit the cutoffs. An earlier live run of
+  each world was replaced ([tuning results](tuning-results.md)) and is not counted here. The live
+  replication on three reported worlds is planned for January 2027 ([plan](live-january.md)).
 - The FakeMeko runs beside them are replays from their own stored model answers, not from the live runs'. No
   model was asked for this page.
 - The runs recorded the default cutoff, {r["runs"][0]["recorded_cutoff"]}. Their actions are read

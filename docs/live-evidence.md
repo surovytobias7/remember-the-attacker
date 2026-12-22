@@ -7,8 +7,8 @@ Arm C, the full system, also ran on **live Meko**: on the two tuning worlds, on 
 shows what those two runs say, and one of their decisions step by step.
 
 **It is not a result of the study.** The cutoffs were fitted on these two worlds
-([tuning results](tuning-results.md)), and there is one pair of runs for each. All of it was counted after
-the runs, on 22 December.
+([tuning results](tuning-results.md)), and one pair of runs counts for each. All of it was counted after the
+runs, on 22 December.
 
 - **On live Meko, 99.5% of events got the same action as on FakeMeko** (4,266 of 4,287; 483 of 498 case
   updates). None of the 21 differences comes from Meko: with the model's answers held, live Meko's evidence
@@ -16,10 +16,11 @@ the runs, on 22 December.
 - **We saw no old answers to repeated questions.** On all 47 repeated questions with a newly stored pattern,
   the answer held it. In all 53 cases in which a new signal belonged in the answer by Meko's own score, it
   was there. But few were repeated within minutes.
-- **Live Meko left out the signals that hold every word of the question.** It returned one for 1 of 89 such
-  questions, FakeMeko for 98 of 98. [yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588) says
-  that a new memory with the exact question in it did not come back either. We saw it on first askings too,
-  so here an old answer does not explain it.
+- **Live Meko almost always left out the signals that hold every word of the question.** It returned one for
+  1 of 89 such questions, FakeMeko for 98 of 98.
+  [yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588) says that a new memory with the exact
+  question in it did not come back either. We saw it on first askings too, so here an old answer does not
+  explain it.
 - [One live decision, step by step](#one-live-decision-step-by-step).
 
 The numbers are in [`results/live-evidence.json`](results/live-evidence.json). A test checks that this page
@@ -123,11 +124,11 @@ tool, and no decision depends on it. Only our opt-in explanation of [retrieval g
 shows its verdict. The one verdict that we recorded, on 8 December, was `improved`, for a score that went
 from 0.3999 to 0.4 ([recorded reply](../spikes/meko/out/09_promoted_and_verify.json)).
 
-**What it means for our system.** Live Meko left out the signals that name everything the current case
-shows. Signals that name nearly the same came back instead. Our code uses a recalled signal only as a
-pointer to another case, and checks that case's steps itself. In these two worlds this was enough: with
-FakeMeko's evidence instead, no action changes. We found this after the freeze, so the frozen system still
-asks its questions in the same way.
+**What it means for our system.** Live Meko almost always left out the signals that name everything the
+current case shows. Signals that name nearly the same came back instead. Our code uses a recalled signal
+only as a pointer to another case, and checks that case's steps itself. In these two worlds this was enough:
+with FakeMeko's evidence instead, no action changes. We found this after the freeze, so the frozen system
+still asks its questions in the same way.
 
 ## One live decision, step by step
 
@@ -217,7 +218,7 @@ Over the 446 case updates of the two live runs (attacks of wave 3 left out), wit
 we took away one kind of points at a time:
 
 - Without the points for **recalled memories**, one action changes, and **that one was a mistake**: a
-  genuine customer's transfer was blocked at 90, and would have been stepped up at 88.
+  genuine customer was blocked at 90, and would have been stepped up at 88.
 - Without the points for an **exact identifier** of a confirmed attack, 13 actions change, each from a block
   to a step-up, and each on an attack. Our code matches identifiers itself; they are never stored in Meko.
 - There was no update on which either kind alone was enough, so this count hides none.
@@ -227,8 +228,9 @@ pattern adds through the model's own answer is not counted.
 
 ## Limits
 
-- Two worlds, one live run each, and both were used to fit the cutoffs. The live replication on three
-  reported worlds is planned for January 2027 ([plan](live-january.md)).
+- Two worlds with one counted live run each, and both were used to fit the cutoffs. An earlier live run of
+  each world was replaced ([tuning results](tuning-results.md)) and is not counted here. The live
+  replication on three reported worlds is planned for January 2027 ([plan](live-january.md)).
 - The FakeMeko runs beside them are replays from their own stored model answers, not from the live runs'. No
   model was asked for this page.
 - The runs recorded the default cutoff, 72. Their actions are read again at the fitted one from the saved
