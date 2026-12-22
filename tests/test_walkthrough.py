@@ -14,6 +14,7 @@ from rta.cli import main
 from rta.config import MekoMode, Settings
 from rta.detect import walkthrough as W
 from rta.detect.run import run_world
+from tests.test_freeze import fake_record
 
 SEED = 100
 ARMS = {
@@ -296,3 +297,377 @@ def test_model_run_summary_without_outcomes(runs: dict[str, Path], tmp_path: Pat
     expected = W.load_run(runs["on"]).outcomes
     assert expected
     assert run.outcomes == expected
+
+
+# ----- reported runs (``rta reported``) and a wave-3 miss -------------------------------------------
+# No reported world is built or read here. Development world 100 stands in for one: its real wave 3 is
+# cut away first, and three of its wave-2 campaigns are relabelled as wave 3.
+
+COMMIT = "c0ffee" * 6 + "c0ff"
+PIN = {"model": "claude-opus-5-5", "cli_version": "2.1.346"}
+FROZEN_TAU = {"on": 72, "off": 70, "governed": 72, "naive": 72}  # tests/test_freeze.py's fake record
+
+
+def _lines(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+
+
+def _dump(path: Path, rows: list[dict]) -> None:
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), "utf-8")
+
+
+@pytest.fixture(scope="module")
+def reported(runs: dict[str, Path], tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    """Run directories as ``rta reported`` writes them (no world, the versions in the summary), and
+    their world under ``world``. No campaign relabelled as wave 3 is flagged by the memory arm."""
+    out = tmp_path_factory.mktemp("reported-stand-in")
+    source, world = runs["on"] / "world", out / "world"
+    world.mkdir()
+    manifest = json.loads((source / "manifest.json").read_text("utf-8"))
+    cut = W.holdout_start(W._ts(manifest["start"]))
+    labels = {row["event_id"]: row for row in _lines(source / "labels.jsonl")}
+    events = [
+        e for e in _lines(source / "events.jsonl")
+        if W._ts(e["ts"]) < cut and labels[e["event_id"]]["wave"] != 3
+    ]  # fmt: skip
+    renamed = {"W2-04": "W3-01", "W2-05": "W3-02", "W2-06": "W3-03"}
+    campaigns = [c for c in json.loads((source / "campaigns.json").read_text("utf-8")) if c["wave"] != 3]
+    # Real wave-3 victims have no shown event after their attack starts (the cut is by date), so the
+    # relabelled campaigns' victims keep none either.
+    starts = {c["victim_account_id"]: c["event_ids"][0] for c in campaigns if c["campaign_id"] in renamed}
+    events = [
+        e for e in events
+        if labels[e["event_id"]]["is_attack"] or e["event_id"] < starts.get(e["account_id"], "ev-99999")
+    ]  # fmt: skip
+    kept = {e["event_id"] for e in events}
+    for row in (*campaigns, *(labels[i] for i in kept)):
+        if row["campaign_id"] in renamed:
+            row.update(campaign_id=renamed[row["campaign_id"]], wave=3)
+    new_attack = {i for c in campaigns if c["wave"] == 3 for i in c["event_ids"]}
+    assert len([c for c in campaigns if c["wave"] == 3]) == 3
+    (world / "manifest.json").write_text(json.dumps(manifest), "utf-8")
+    (world / "campaigns.json").write_text(json.dumps(campaigns), "utf-8")
+    (world / "accounts.jsonl").write_bytes((source / "accounts.jsonl").read_bytes())
+    _dump(world / "events.jsonl", events)
+    _dump(world / "labels.jsonl", [labels[e["event_id"]] for e in events])
+    paths = {"world": world}
+    for name, run in runs.items():
+        directory = paths[name] = out / name
+        directory.mkdir()
+        summary = json.loads((run / "summary.json").read_text("utf-8"))
+        del summary["score"]
+        summary |= {
+            "run_id": f"stand-in-{name}", "agents": "model", "cutoff": FROZEN_TAU[name], "backend": "fake",
+            "tuning_freeze_commit": COMMIT, "degradations": [],
+        }  # fmt: skip
+        summary["stats"] |= {"cutoff": FROZEN_TAU[name], "events": len(events), "model": {"pin": PIN}}
+        (directory / "summary.json").write_text(json.dumps(summary), "utf-8")
+        decisions = [d for d in _lines(run / "decisions.jsonl") if d["event_id"] in kept]
+        if name == "on":
+            decisions = [{**d, "action": "allow"} if d["event_id"] in new_attack else d for d in decisions]
+        _dump(directory / "decisions.jsonl", decisions)
+        traces = [t for t in _lines(run / "trace.jsonl") if t["event_id"] in kept]
+        for o in (o for t in traces for o in t["observations"] if o["signals"]):
+            o |= {"source": "model", "model": PIN["model"]}  # an agent is asked when it has a signal
+        _dump(directory / "trace.jsonl", traces)
+        if (run / "injected_decisions.jsonl").is_file():
+            (directory / "injected_decisions.jsonl").write_bytes(
+                (run / "injected_decisions.jsonl").read_bytes()
+            )
+    return paths
+
+
+@pytest.fixture
+def frozen_record(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The synthetic record of ``tests/test_freeze.py`` (conftest hides the committed one)."""
+    path = tmp_path / "tuning-freeze.json"
+    path.write_text(json.dumps(fake_record()), "utf-8")
+    monkeypatch.setattr("rta.freeze.RECORD_PATH", path)
+
+
+@pytest.fixture
+def wave_3_unlocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The gate answers for the stand-in as it does for an unlocked reported world."""
+    import rta.detect.score as score
+
+    monkeypatch.setattr(score, "shown_waves", lambda seeds: score.ALL_WAVES)
+
+
+def _load(reported: dict[str, Path], *names: str, **kwargs: bool) -> list[W.Run]:
+    return [W.load_run(reported[name], reported["world"], **kwargs) for name in names]
+
+
+def test_reported_runs_print_the_result_header(
+    reported: dict[str, Path], frozen_record: None, document: str
+) -> None:
+    runs = _load(reported, "on", "off", "governed", "naive")
+    text = W.render(runs, W.pick_showcase(runs))
+    assert (
+        f"_Generator world-v1.1; tuning freeze commit {COMMIT}; model claude-opus-5-5; CLI 2.1.346; "
+        "N_live 0; τ B0 72, A 70, B 71, C 72, D 72, D-naive 72._"
+    ) in text
+    assert "none called live Meko" in text
+    assert "is one illustration, not a result" in text
+    for name, arm in (("on", "C"), ("off", "A"), ("governed", "D"), ("naive", "D-naive")):
+        assert f"| `stand-in-{name}` | {arm} | model |" in text
+    events = len(_lines(reported["world"] / "events.jsonl"))
+    assert text.count(f" | {events} | none |") == 2
+    assert text.count(f" | {events} and {len(runs[2].injected)} injected contacts | none |") == 2
+    # The model names itself on every observation it made.
+    assert "| model (claude-opus-5-5) |" in text
+    # A run that is not a reported one (rta run, rta demo) has no such header.
+    assert "tuning freeze commit" not in document
+    assert "live Meko" not in document
+
+
+def test_reported_header_refuses_other_runs(
+    reported: dict[str, Path], frozen_record: None, loaded: dict[str, W.Run], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    on, off = _load(reported, "on", "off")
+    other = {**(off.versions or {}), "commit": "0" * 40}
+    for runs, message in (
+        ([on, loaded["off"]], "only with each other"),
+        ([dataclasses.replace(on, cutoff=89), off], "frozen cutoff"),
+        ([on, dataclasses.replace(off, versions=other)], "different versions"),
+        ([dataclasses.replace(on, versions={**(on.versions or {}), "backend": "live"})], "FakeMeko run"),
+    ):
+        with pytest.raises(W.WalkthroughError, match=message):
+            W.render(runs, W.pick_cases([on], [on.traces[0]["case_id"]]))
+    monkeypatch.setattr("rta.freeze.RECORD_PATH", Path("no-freeze-record.json"))
+    with pytest.raises(W.WalkthroughError, match="with their freeze record"):
+        W.render([on, off], W.pick_showcase([on, off]))
+
+
+def test_a_world_the_run_did_not_replay_is_refused(reported: dict[str, Path], tmp_path: Path) -> None:
+    def world(name: str, **changes: object) -> Path:
+        directory = tmp_path / name
+        directory.mkdir()
+        for path in reported["world"].iterdir():
+            (directory / path.name).write_bytes(path.read_bytes())
+        events = _lines(directory / "events.jsonl")
+        if name == "shorter":
+            events.pop()
+        events[0] |= changes
+        _dump(directory / "events.jsonl", events)
+        return directory
+
+    assert W.load_run(reported["on"], world("same")).run_id == "stand-in-on"
+    for directory in (world("shorter"), world("id", event_id="ev-99999"), world("account", account_id="C9")):
+        with pytest.raises(W.WalkthroughError, match="did not decide the events"):
+            W.load_run(reported["on"], directory)
+    other = world("generator")
+    manifest = json.loads((other / "manifest.json").read_text("utf-8"))
+    (other / "manifest.json").write_text(json.dumps({**manifest, "generator_version": "world-v9"}), "utf-8")
+    with pytest.raises(W.WalkthroughError, match=r"ran on generator world-v1\.1, not world-v9"):
+        W.load_run(reported["on"], other)
+
+
+def test_a_world_with_other_signals_is_refused(reported: dict[str, Path], frozen_record: None) -> None:
+    """An update whose agents were not asked although the world raises a signal in their channel."""
+    (on,) = _load(reported, "on")
+    trace = on.traces[0]
+    silent = [{**o, "source": "rules", "model": None} for o in trace["observations"]]
+    other = dataclasses.replace(on, traces=[{**trace, "observations": silent}, *on.traces[1:]])
+    with pytest.raises(W.WalkthroughError, match=r"does not match the given world: the \w+ agent"):
+        W.render([other], W.pick_cases([on], [trace["case_id"]]))
+
+
+def test_wave_3_stays_held_out_unless_the_freeze_unlocks_it(
+    runs: dict[str, Path],
+    reported: dict[str, Path],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    request: pytest.FixtureRequest,
+) -> None:
+    with pytest.raises(W.WalkthroughError, match="wave 3 stays held out"):
+        W._check_wave_3(3)  # no freeze record
+    request.getfixturevalue("frozen_record")
+    W._check_wave_3(3)  # the record unlocks the reported worlds; nothing is built
+    with pytest.raises(W.WalkthroughError, match="world 100 is a tuning or development world"):
+        W.load_run(runs["on"], wave_3=True)
+    out = tmp_path / "w.md"
+    assert main(["walkthrough", str(runs["on"]), "--missed-wave-3", "--out", str(out)]) == 2
+    assert "wave 3 stays held out" in capsys.readouterr().out
+    assert not out.exists()
+    # Without the option a reported run holds wave 3 out as every other run does.
+    (run,) = _load(reported, "on")
+    assert {c.wave for c in run.campaigns} == {1, 2}
+    assert all(row["wave"] != 3 for row in run.labels.values())
+    with pytest.raises(W.WalkthroughError, match="loaded with wave 3 shown"):
+        W.pick_missed_wave_3(run)
+
+
+def test_missed_wave_3_pick_follows_its_rule(reported: dict[str, Path], wave_3_unlocked: None) -> None:
+    on, off = _load(reported, "on", "off", wave_3=True)
+    window = W.derive(on).window
+    searched = {
+        c.campaign_id: [i for i in c.event_ids if i in on.trace_by_event and window[i]]
+        for c in on.campaigns
+        if c.wave == 3
+    }
+    first = min(k for k, ids in searched.items() if ids)
+    pick = W.pick_missed_wave_3(on, off)
+    assert pick.campaign is not None
+    assert pick.campaign.campaign_id == first
+    assert pick.case_id == on.trace_by_event[searched[first][0]]["case_id"]
+    # A campaign caught before or at its harm is never the miss.
+    for outcome in ("before", "at"):
+        caught = dataclasses.replace(on, outcomes={**on.outcomes, first: outcome})
+        other = W.pick_missed_wave_3(caught, off).campaign
+        assert other is not None
+        assert other.campaign_id == min(k for k, ids in searched.items() if ids and k != first)
+    with pytest.raises(W.WalkthroughError, match="missed no wave-3 campaign"):
+        W.pick_missed_wave_3(dataclasses.replace(on, outcomes=dict.fromkeys(on.outcomes, "before")), off)
+
+
+def test_missed_wave_3_is_added_and_changes_nothing_else(
+    reported: dict[str, Path], frozen_record: None, wave_3_unlocked: None, tmp_path: Path
+) -> None:
+    given = [str(reported[name]) for name in ("on", "off", "governed", "naive")]
+    given += ["--world", str(reported["world"])]
+    plain, with_miss = tmp_path / "plain.md", tmp_path / "miss.md"
+    assert main(["walkthrough", *given, "--out", str(plain)]) == 0
+    assert main(["walkthrough", *given, "--missed-wave-3", "--out", str(with_miss)]) == 0
+    before = re.split(r"^## ", plain.read_text("utf-8"), flags=re.MULTILINE)
+    after = re.split(r"^## ", with_miss.read_text("utf-8"), flags=re.MULTILINE)
+    assert len(before) == 4
+    assert [s.rstrip() for s in after[1:4]] == [s.rstrip() for s in before[1:]]
+    assert "no event from its first day on is shown." in before[0]
+    assert "Walkthrough 4 also shows events from the first day of wave 3 on" in after[0]
+    detector, evaluator = after[4].split(W.EVALUATOR_HEADING)
+    assert "**Meko reads**" in detector
+    for part in (
+        "This arm: missed.",
+        "- Up to its harm the campaign's highest score was ",
+        "(cutoff 72)",
+        "- Confirmed patterns the run had learned before the case: pattern-1 (W1-",
+        "- Exact identifiers: the campaign shares ",  # the stand-in is a returning campaign
+        "- Recall over the case's ",
+        "Updates at which a confirmed pattern counted: ",
+    ):
+        assert part in evaluator, part
+    parts = W.detector_parts(with_miss.read_text("utf-8"))
+    assert len(parts) == 4
+    for token in _label_tokens(reported["world"]):
+        assert not re.search(rf"(?<![\w-]){re.escape(token)}(?![\w-])", parts[3]), token
+
+
+def test_the_wave_3_load_is_checked_against_the_world_too(
+    reported: dict[str, Path], frozen_record: None, wave_3_unlocked: None
+) -> None:
+    """The miss is shown from a second load, with updates that the first load does not hold."""
+    runs = _load(reported, "on", "off")
+    on, off = _load(reported, "on", "off", wave_3=True)
+    pick = W.pick_missed_wave_3(on, off)
+    held_out = {t["event_id"] for t in on.traces} - {t["event_id"] for t in runs[0].traces}
+    assert {d["event_id"] for d in on.case_decisions(str(pick.case_id))} & held_out
+
+    def silenced(run: W.Run) -> W.Run:
+        traces = [
+            {**t, "observations": [{**o, "source": "rules"} for o in t["observations"]]}
+            if t["event_id"] in held_out
+            else t
+            for t in run.traces
+        ]
+        return dataclasses.replace(run, traces=traces)
+
+    W.render(runs, [pick])
+    for bad in (
+        dataclasses.replace(pick, run=silenced(on)),
+        dataclasses.replace(pick, compare=silenced(off)),
+    ):
+        with pytest.raises(W.WalkthroughError, match="does not match the given world"):
+            W.render(runs, [bad])
+
+
+def test_why_missed_counts_what_the_trace_holds(reported: dict[str, Path], wave_3_unlocked: None) -> None:
+    (on,) = _load(reported, "on", wave_3=True)
+    pick = W.pick_missed_wave_3(on)
+    c = pick.campaign
+    assert c is not None
+    stop = c.event_ids.index(c.completion_event_id)
+    assert 0 < stop < len(c.event_ids) - 1
+    score = {i: on.decision_by_event[i]["score"] for i in c.event_ids}
+    rows = on.case_decisions(str(pick.case_id))
+    updates = [d["event_id"] for d in rows if d["event_id"] in on.trace_by_event]
+
+    def lines(run: W.Run) -> str:
+        return "\n".join(W._why_missed(run, c, rows))
+
+    def with_traces(**changes: object) -> W.Run:
+        traces = [{**t, **changes} if t["event_id"] in updates else t for t in on.traces]
+        return dataclasses.replace(on, traces=traces, trace_by_event={t["event_id"]: t for t in traces})
+
+    # The highest score up to the harm, never a later one; a flag after the harm is named.
+    later = c.event_ids[stop + 1]
+    top = max(score[i] for i in c.event_ids[: stop + 1])
+    raised = {**on.decision_by_event, later: {**on.decision_by_event[later], "score": 100, "action": "hold"}}
+    text = lines(dataclasses.replace(on, decision_by_event=raised))
+    assert f"highest score was {top} (cutoff 72)" in text
+    assert f"first flagged at its event {stop + 2} of {len(c.event_ids)}, after the harm." in text
+    assert "No event after the harm was flagged either." in lines(on)
+
+    # Candidates, accepted candidates and the updates at which memory counted, as in the trace.
+    traces = [on.trace_by_event[i] for i in updates]
+    hits = [u for t in traces for u in t["memories_used"] if u["pack"] == "patterns"]
+    accepted = sum(bool(u["verified"]) for u in hits)
+    counted = sum(bool(t["guard"]["pattern_matches"]) for t in traces)
+    corroborated = sum(bool(t["corroboration"]) for t in traces)
+    assert hits
+    assert (
+        f"over the case's {len(updates)} updates: Meko returned {len(hits)} pattern candidates, and "
+        f"verification accepted {accepted or 'none'}"
+    ) in lines(on)
+    assert f"a confirmed pattern counted: {counted}; at which" in lines(on)
+    assert f"corroborated this one: {corroborated}." in lines(on)
+
+    # Two rejected candidates at each update: none accepted, with the rule and the case's channels.
+    rejected = {
+        "pack": "patterns",
+        "memory_id": "m",
+        "score": 0.5,
+        "pattern_id": "pattern-1",
+        "verified": False,
+    }
+    text = lines(with_traces(memories_used=[rejected, rejected]))
+    channels = sorted(W.derive(on).channels[updates[-1]])
+    assert (
+        f"returned {2 * len(updates)} pattern candidates, and verification accepted none (a match needs at "
+        "least 4 of a pattern's steps, in order and over 3 channels; at the last update this case had "
+        f"signals in {len(channels)}: {', '.join(channels)})"
+    ) in text
+
+
+def test_evaluator_lines_for_empty_recall_and_unnamed_signals(loaded: dict[str, W.Run]) -> None:
+    governed, naive = loaded["governed"], loaded["naive"]
+    pick = W.pick_poisoning(governed, naive)
+    empty = {i: {**t, "memories_used": []} for i, t in governed.trace_by_event.items()}
+    text = "\n".join(W.render_evaluator(dataclasses.replace(governed, trace_by_event=empty), pick))
+    assert "recalled no memory, so none that holds the claim." in text
+    assert "recalled 0 memories" not in text
+    fp = W.pick_false_positive(loaded["on"], set())
+    assert fp is not None
+    unnamed = {
+        i: {**t, "observations": [{**o, "signals": []} for o in t["observations"]]}
+        for i, t in loaded["on"].trace_by_event.items()
+    }
+    text = "\n".join(W.render_evaluator(dataclasses.replace(loaded["on"], trace_by_event=unnamed), fp))
+    assert "(no signal named)" in text
+
+
+def test_no_transcript_and_no_path_is_rendered(
+    reported: dict[str, Path], frozen_record: None, wave_3_unlocked: None, document: str
+) -> None:
+    runs = _load(reported, "on", "off", "governed", "naive")
+    miss = W.pick_missed_wave_3(*_load(reported, "on", "off", wave_3=True))
+    text = W.render(runs, [*W.pick_showcase(runs), miss])
+    said = [
+        line
+        for e in (*_lines(reported["world"] / "events.jsonl"), *runs[2].injected.values())
+        for line in e["payload"].get("transcript") or ()
+    ]
+    assert len(said) > 50
+    for shown in (document, text):
+        assert not [line for line in said if line in shown]
+        assert str(reported["world"].parent) not in shown
+        assert not re.search(r"/(home|work|tmp)/|[A-Z]:\\", shown)

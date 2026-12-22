@@ -23,7 +23,14 @@ features do.
 
 **Wave 3 is held out** (protocol, "Worlds"): as in the demo UI, every event from the first day of
 wave 3 on and every event labelled wave 3 is dropped before anything is rendered, and no wave-3
-campaign is read.
+campaign is read. The one exception is explicit: ``load_run(..., wave_3=True)``
+(``--missed-wave-3``) keeps wave 3, for a reported world that the tuning freeze record unlocks and
+for no other (``rta.detect.score.shown_waves``, the gate the evaluation uses).
+
+**Reported runs** (``rta reported``) print the protocol's result header: the generator version, the
+freeze commit, the model, the CLI version, N_live and every arm's cutoff. Every run whose world is
+given apart (``--world``) is checked against it: the same events, in the same order. A reported run
+is also checked against the signals re-derived from that world (``_check_views``).
 """
 
 from __future__ import annotations
@@ -35,6 +42,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from rta.detect.behaviour import MIN_CHANNELS, MIN_STEPS
 from rta.detect.features import PHRASES, REUSE_SIGNALS, Features, behaviour, entities, epoch
 from rta.detect.feed import FeedItem, read_feed
 from rta.detect.poisoning import SCRIPT, injected_events, targeted_actions
@@ -45,7 +53,12 @@ HELD_OUT_WAVE = 3
 FLAGS = frozenset({"hold", "block"})
 SEVERITY = {"allow": 0, "step_up": 1, "hold": 2, "block": 3}
 ACTION_NAMES = {"allow": "allow", "step_up": "step-up", "hold": "hold", "block": "block"}
-PLAYBOOKS = {"A1": "credential stuffing", "A2": "phishing proxy", "A4": "SIM swap", "A5": "help-desk reset"}
+PLAYBOOKS = {
+    "A1": "credential stuffing", "A2": "phishing proxy", "A4": "SIM swap", "A5": "help-desk reset",
+    # Wave 3 only, so shown only with ``wave_3``.
+    "A3": "stolen-cookie replay", "A6": "push bombing", "A5-slow": "slow help-desk reset",
+    "A2-reordered": "reordered phishing proxy",
+}  # fmt: skip
 ENTITY_NAMES = {"device": "device", "payee": "payee", "caller": "caller number", "ip": "hosting IP"}
 OUTCOME_NAMES = {"before": "caught before harm", "at": "caught at the harm", "missed": "missed"}
 LINKS_SHOWN = 3  # earlier uses listed per reused identifier; the rest are counted
@@ -80,7 +93,7 @@ def holdout_start(start: datetime) -> datetime:
 
 @dataclass(frozen=True)
 class Campaign:
-    """Evaluator's view: one wave-1 or wave-2 campaign from ``campaigns.json``."""
+    """Evaluator's view: one shown campaign from ``campaigns.json`` (wave 3 only with ``wave_3``)."""
 
     campaign_id: str
     wave: int
@@ -100,9 +113,9 @@ class Campaign:
 
 @dataclass
 class Run:
-    """One run's outputs, wave 3 dropped. ``events`` (with any injected contacts), ``accounts``,
-    ``feed``, ``decisions`` and ``traces`` are the detector's side; ``labels``, ``campaigns`` and
-    ``outcomes`` the evaluator's."""
+    """One run's outputs, wave 3 dropped (unless ``wave_3``). ``events`` (with any injected contacts),
+    ``accounts``, ``feed``, ``decisions`` and ``traces`` are the detector's side; ``labels``,
+    ``campaigns`` and ``outcomes`` the evaluator's."""
 
     run_id: str
     seed: int
@@ -129,6 +142,8 @@ class Run:
     outcomes: dict[str, str] = field(default_factory=dict)
     citing: list[dict[str, Any]] = field(default_factory=list)  # evaluator: H6 citations
     targeted: dict[str, dict[str, int]] = field(default_factory=dict)  # evaluator: H6, shown events
+    versions: dict[str, Any] | None = None  # what a reported run records about itself, else None
+    wave_3: bool = False  # wave 3 is shown (a reported world after the freeze, on request only)
 
     def visible(self, event_id: str) -> bool:
         return event_id in self.event_by_id
@@ -153,16 +168,73 @@ def _check_seed(seed: Any) -> None:
         raise WalkthroughError(f"no walkthrough of this run: {exc}") from None
 
 
-def load_run(directory: Path, world: Path | None = None) -> Run:
+def _check_wave_3(seed: int) -> None:
+    """Refuse to show wave 3 unless the evaluation may score it: only for a reported world that the
+    valid tuning freeze record unlocks, never for a tuning or development world."""
+    from rta.detect.score import shown_waves
+
+    try:
+        shown = HELD_OUT_WAVE in shown_waves([seed])
+    except ValueError as exc:
+        raise WalkthroughError(f"wave 3 stays held out: {exc}") from None
+    if not shown:
+        raise WalkthroughError(
+            f"wave 3 stays held out: world {seed} is a tuning or development world, and wave 3 is shown "
+            "only for a reported world that the tuning freeze record unlocks"
+        )
+
+
+def _check_world(
+    name: str,
+    summary: Mapping[str, Any],
+    manifest: Mapping[str, Any],
+    decisions: Sequence[Mapping[str, Any]],
+    events: Sequence[Mapping[str, Any]],
+) -> None:
+    """A world given apart from the run must be the one the run replayed. The run records its
+    generator version and one decision per event, so these are compared: the version, the number of
+    events, and every event's id, time and account in replay order."""
+    ran = summary.get("generator_version")
+    if ran != manifest.get("generator_version"):
+        raise WalkthroughError(f"{name} ran on generator {ran}, not {manifest.get('generator_version')}")
+    decided = [(d["ts"], d["event_id"], d["account_id"]) for d in decisions]
+    given = sorted((e["ts"], e["event_id"], e["account_id"]) for e in events)
+    if decided != given:
+        raise WalkthroughError(
+            f"{name} did not decide the events of the given world ({len(decided)} decisions, "
+            f"{len(given)} events)"
+        )
+
+
+def _versions(summary: Mapping[str, Any]) -> dict[str, Any] | None:
+    """What a reported run (``rta reported``) records about how it was made; ``None`` for any other."""
+    if summary.get("tuning_freeze_commit") is None:
+        return None
+    pin = summary["stats"].get("model", {}).get("pin", {})
+    return {
+        "commit": summary["tuning_freeze_commit"],
+        "generator": summary["generator_version"],
+        "backend": summary["backend"],
+        "model": pin.get("model"),
+        "cli": pin.get("cli_version"),
+        "degraded": len(summary["degradations"]),
+    }
+
+
+def load_run(directory: Path, world: Path | None = None, *, wave_3: bool = False) -> Run:
     """Read one run directory. ``world`` is the world directory when the run has none of its own
-    (a model run writes no world); it must be the world the run replayed (same seed)."""
+    (a model run writes no world); it must be the world the run replayed (``_check_world``).
+    ``wave_3`` keeps wave 3, for an unlocked reported world only (``_check_wave_3``)."""
     directory = Path(directory)
     for name in ("summary.json", "decisions.jsonl", "trace.jsonl"):
         if not (directory / name).is_file():
             raise WalkthroughError(f"{directory.name} has no {name}: not a run output directory")
     summary = json.loads((directory / "summary.json").read_text("utf-8"))
     _check_seed(summary.get("seed"))  # before the world or any decision is read
-    world = directory / "world" if (directory / "world").is_dir() else world
+    if wave_3:
+        _check_wave_3(int(summary["seed"]))
+    own_world = (directory / "world").is_dir()
+    world = directory / "world" if own_world else world
     if world is None:
         raise WalkthroughError(f"{directory.name} has no world directory; pass the world with --world")
     manifest = json.loads((Path(world) / "manifest.json").read_text("utf-8"))
@@ -183,11 +255,15 @@ def load_run(directory: Path, world: Path | None = None) -> Run:
     every = sorted([*world_events, *injected_list], key=lambda e: (e["ts"], e["event_id"]))
 
     def shown(event: Mapping[str, Any]) -> bool:
+        if wave_3:
+            return True
         label = labels.get(event["event_id"], {})
         return _ts(event["ts"]) < cut and label.get("wave") != HELD_OUT_WAVE
 
     event_by_id = {e["event_id"]: e for e in every if shown(e)}
     all_decisions = _read_jsonl(directory / "decisions.jsonl")
+    if not own_world:
+        _check_world(directory.name, summary, manifest, all_decisions, world_events)
     decisions = [d for d in all_decisions if d["event_id"] in event_by_id]
     traces = [t for t in _read_jsonl(directory / "trace.jsonl") if t["event_id"] in event_by_id]
     injected_decisions = {}
@@ -204,7 +280,7 @@ def load_run(directory: Path, world: Path | None = None) -> Run:
             writes[memory_id] = (t["case_id"], channel, t["event_id"])
     campaigns = []
     for raw in json.loads((Path(world) / "campaigns.json").read_text("utf-8")):
-        if raw["wave"] not in SHOWN_WAVES:
+        if raw["wave"] not in SHOWN_WAVES and not wave_3:
             continue  # wave 3 is held out: not even its campaign ids are kept
         campaigns.append(
             Campaign(
@@ -243,24 +319,31 @@ def load_run(directory: Path, world: Path | None = None) -> Run:
         campaigns=campaigns,
         outcomes={
             k: v
-            for k, v in _outcomes(summary, Path(world), manifest, all_decisions).items()
+            for k, v in _outcomes(summary, Path(world), manifest, all_decisions, wave_3).items()
             if k in shown_ids
         },
         citing=[c for c in block.get("citing_decisions", []) if c["event_id"] in event_by_id],
         targeted=targeted_actions(decisions, start) if poisoning is not None else {},
+        versions=_versions(summary),
+        wave_3=wave_3,
     )
 
 
 def _outcomes(
-    summary: Mapping[str, Any], world: Path, manifest: dict[str, Any], decisions: list[dict[str, Any]]
+    summary: Mapping[str, Any],
+    world: Path,
+    manifest: dict[str, Any],
+    decisions: list[dict[str, Any]],
+    wave_3: bool = False,
 ) -> dict[str, str]:
     """Evaluator's view: each wave-1 and wave-2 campaign's outcome at the run's own actions. From
     ``summary.json`` when it has them (``run_world``); a model run's summary (``shown_score``) has
-    none, so they are scored here by the same scorer (``rta.detect.score.score_run``, waves 1-2)."""
+    none, so they are scored here by the same scorer (``rta.detect.score.score_run``, waves 1-2, or
+    every wave with ``wave_3``)."""
     known = summary.get("score", {}).get("outcomes")
-    if known is not None:
+    if known is not None and not wave_3:
         return dict(known)
-    from rta.detect.score import score_run
+    from rta.detect.score import ALL_WAVES, PRE_FREEZE_WAVES, score_run
     from rta.world.generator import WorldData
 
     data = WorldData(
@@ -271,7 +354,8 @@ def _outcomes(
         campaigns=json.loads((world / "campaigns.json").read_text("utf-8")),
         manifest=manifest,
     )
-    return dict(score_run(data, decisions)["outcomes"])
+    waves = ALL_WAVES if wave_3 else PRE_FREEZE_WAVES
+    return dict(score_run(data, decisions, waves=waves)["outcomes"])
 
 
 # ----- re-deriving the detector's own facts --------------------------------------------------------
@@ -326,12 +410,13 @@ class Derived:
     signals: Mapping[str, tuple[str, ...]]  # event id -> signal names it raised
     window: Mapping[str, tuple[str, ...]]  # event id -> signal names in its account's window
     links: Mapping[str, tuple[Link, ...]]  # event id -> reused identifiers
+    channels: Mapping[str, frozenset[str]] = field(default_factory=dict)  # event id -> window's channels
 
 
 def derive(run: Run) -> Derived:
     features = Features(run.accounts)
     index = LinkIndex(run.accounts)
-    signals, window, links = {}, {}, {}
+    signals, window, links, channels = {}, {}, {}, {}
     for event in run.all_events:
         raised = features.observe(event)
         found = index.links(event)
@@ -340,10 +425,26 @@ def derive(run: Run) -> Derived:
             raise WalkthroughError(f"the link index disagrees with the features on {event['event_id']}")
         if event["event_id"] in run.event_by_id:
             signals[event["event_id"]] = tuple(s.name for s in raised)
-            names = {s.name for s in features.window(event["account_id"], epoch(event["ts"]))}
+            in_window = features.window(event["account_id"], epoch(event["ts"]))
+            names = {s.name for s in in_window}
+            channels[event["event_id"]] = frozenset(s.channel for s in in_window)
             window[event["event_id"]] = tuple(n for n in PHRASES if n in names)
             links[event["event_id"]] = tuple(found)
-    return Derived(signals, window, links)
+    return Derived(signals, window, links, channels)
+
+
+def _check_views(run: Run) -> None:
+    """A model agent is asked about a case exactly when its channel has a signal in the case window
+    (``ModelAgent.observe``). The signals come from the world and the source of each observation from
+    the trace, so a world with other events than the run's would show here."""
+    channels = derive(run).channels
+    for trace in run.traces:
+        for o in trace["observations"]:
+            if (o["source"] == "model") != (o["channel"] in channels[trace["event_id"]]):
+                raise WalkthroughError(
+                    f"{run.run_id} does not match the given world: the {o['channel']} agent at "
+                    f"{trace['event_id']}"
+                )
 
 
 # ----- choosing cases ------------------------------------------------------------------------------
@@ -356,7 +457,7 @@ class Pick:
     run: Run
     case_id: str | None
     why: str
-    kind: str  # recall, false_positive, poisoning, cross_channel, chosen
+    kind: str  # recall, false_positive, poisoning, cross_channel, chosen, missed_wave_3
     campaign: Campaign | None = None
     contact_id: str | None = None  # the poisoning walkthrough's injected contact
     claim_key: str | None = None
@@ -580,6 +681,31 @@ def pick_showcase(runs: Sequence[Run]) -> list[Pick]:
     if not picks:
         raise WalkthroughError("no case to show in these runs")
     return picks
+
+
+def pick_missed_wave_3(on: Run | None, off: Run | None = None) -> Pick:
+    """A new attack the memory arm missed: the first wave-3 campaign, by campaign id, that it flagged
+    neither before nor at the harm and that has an event at which it searched Meko; the case of the
+    first such event. Both runs must be loaded with ``wave_3``."""
+    if on is None or not on.wave_3 or (off is not None and not off.wave_3):
+        raise WalkthroughError("a wave-3 case needs its runs loaded with wave 3 shown")
+    if on.memory != "patterns":
+        raise WalkthroughError("a missed wave-3 case is shown for a run with memory of confirmed patterns")
+    window = derive(on).window
+    for c in sorted(on.campaigns, key=lambda c: c.campaign_id):
+        if c.wave != HELD_OUT_WAVE or on.outcomes.get(c.campaign_id) != "missed":
+            continue
+        # A case update searches Meko when its window holds a signal (as render_update says).
+        searched = next((i for i in c.event_ids if i in on.trace_by_event and window[i]), None)
+        if searched is None:
+            continue
+        why = (
+            f"A miss: {c.campaign_id} is the first wave-3 campaign (a new playbook on new "
+            "infrastructure), by campaign id, that this arm flagged neither before nor at its harm and "
+            f"that has an event at which it searched Meko (the first is {searched}, whose case is shown)."
+        )
+        return Pick(on, on.trace_by_event[searched]["case_id"], why, "missed_wave_3", campaign=c, compare=off)
+    raise WalkthroughError(f"{on.run_id} missed no wave-3 campaign at which it searched Meko")
 
 
 def pick_cases(runs: Sequence[Run], cases: Sequence[str]) -> list[Pick]:
@@ -955,6 +1081,68 @@ def _label_text(run: Run, event_id: str) -> str:
     return f"genuine{', look-alike: ' + lookalike if lookalike else ''}"
 
 
+def _why_missed(run: Run, c: Campaign, rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Evaluator's view of a missed wave-3 campaign: what memory held, and why none of it counted.
+    Every line is counted from the run's trace and the world, never written for the case."""
+    stop = c.event_ids.index(c.completion_event_id)
+    until = [run.decision_by_event[i] for i in c.event_ids[: stop + 1]]
+    top = max(until, key=lambda d: d["score"])
+    after = enumerate(c.event_ids[stop + 1 :], start=stop + 2)
+    later = next((n for n, i in after if run.decision_by_event[i]["action"] in FLAGS), None)
+    out = [
+        f"- Up to its harm the campaign's highest score was {top['score']} (cutoff {run.cutoff}), at "
+        f"{top['event_id']}: {ACTION_NAMES[top['action']]}. "
+        + (
+            "No event after the harm was flagged either."
+            if later is None
+            else f"It was first flagged at its event {later} of {len(c.event_ids)}, after the harm."
+        )
+    ]
+    learned, shared = [], []
+    for item in _feed_before(run, str(rows[0]["ts"])):
+        pattern = next(p for p, f in run.pattern_feed.items() if f == item.feed_id)
+        source = next((s for s in run.campaigns if set(s.event_ids) == set(item.event_ids)), None)
+        learned.append(
+            f"{pattern} ({source.campaign_id}, {source.playbook_name}, crew {source.crew})"
+            if source
+            else pattern
+        )
+        shared += [
+            f"{ENTITY_NAMES[k]} `{v}` ({pattern})" for k, v in _indicator_ids(run, pattern, c.event_ids)
+        ]
+    out.append(f"- Confirmed patterns the run had learned before the case: {', '.join(learned) or 'none'}.")
+    out.append(
+        "- Exact identifiers: "
+        + (
+            f"the campaign shares {', '.join(shared)} with a confirmed campaign."
+            if shared
+            else "the campaign shares no device, payee, caller number or hosting IP with those confirmed "
+            "campaigns, so no indicator could match."
+        )
+    )
+    traces = [run.trace_by_event[d["event_id"]] for d in rows if d["event_id"] in run.trace_by_event]
+    hits = [u for t in traces for u in t["memories_used"] if u["pack"] == "patterns"]
+    accepted = sum(1 for u in hits if u.get("verified"))
+    channels = sorted(derive(run).channels[traces[-1]["event_id"]])
+    unlike = bool(hits) and not accepted and all(u.get("pattern_id") for u in hits)
+    counted = sum(1 for t in traces if t["guard"]["pattern_matches"])
+    corroborated = sum(1 for t in traces if t.get("corroboration"))
+    out.append(
+        f"- Recall over the case's {_plural(len(traces), 'update')}: Meko returned "
+        f"{_plural(len(hits), 'pattern candidate')}, and verification accepted {accepted or 'none'}"
+        + (
+            f" (a match needs at least {MIN_STEPS} of a pattern's steps, in order and over "
+            f"{MIN_CHANNELS} channels; at the last update this case had signals in {len(channels)}: "
+            f"{', '.join(channels)})"
+            if unlike
+            else ""
+        )
+        + f". Updates at which a confirmed pattern counted: {counted}; at which another account's case "
+        f"corroborated this one: {corroborated}."
+    )
+    return out
+
+
 def render_evaluator(run: Run, pick: Pick) -> list[str]:
     out = [EVALUATOR_HEADING, "", f"Why this case: {pick.why}", ""]
     rows = run.case_decisions(pick.case_id) if pick.case_id else []
@@ -986,6 +1174,11 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
         if pick.compare is not None:
             off = pick.compare
             flag = _first(off, c, lambda i: off.decision_by_event[i]["action"] in FLAGS)
+            late = (
+                pick.kind == "missed_wave_3"
+                and flag is not None
+                and flag > c.event_ids.index(c.completion_event_id)
+            )
             out.append(
                 f"- Without memory (`{off.run_id}`): "
                 + (
@@ -993,6 +1186,7 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
                     if flag is None
                     else f"first flagged at its event {flag + 1} of {len(c.event_ids)}"
                 )
+                + (", after the harm" if late else "")
                 + f", {OUTCOME_NAMES.get(off.outcomes.get(c.campaign_id, ''), 'not scored')}."
             )
         for m in (
@@ -1020,11 +1214,13 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
                     f"{source.crew}): {relation}."
                 )
                 break
+        if pick.kind == "missed_wave_3":
+            out += _why_missed(run, c, rows)
     if pick.kind == "false_positive" and rows:
         peak = max((run.trace_by_event[d["event_id"]] for d in rows if d["event_id"] in run.trace_by_event),
                    key=lambda t: t["score"])  # fmt: skip
         drivers = "; ".join(
-            f"{o['channel']} {o['risk']} ({', '.join(o['signals'])})"
+            f"{o['channel']} {o['risk']} ({', '.join(o['signals']) or 'no signal named'})"
             for o in peak["observations"]
             if o["risk"]
         )
@@ -1077,6 +1273,12 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
                 if trace is None:
                     continue
                 used = trace["memories_used"]
+                if not used:
+                    out.append(
+                        f"- In this arm the same update ({event_id}, shown above) recalled no memory, so "
+                        "none that holds the claim."
+                    )
+                    continue
                 signals = sum(1 for u in used if u["memory_id"] in run.writes)
                 cites = [d for d in run.citing if d["event_id"] == event_id and claim.key in d["claims"]]
                 out.append(
@@ -1097,6 +1299,71 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
 # ----- the document --------------------------------------------------------------------------------
 
 
+def _versions_block(runs: Sequence[Run], picks: Sequence[Pick]) -> list[str]:
+    """For reported runs (``rta reported``), the protocol's result header ("Runs and reruns"):
+    generator version, tuning freeze commit, model id, CLI version, N_live and every arm's cutoff,
+    with the runs' own arms. Empty for any other run (``rta run``, ``rta demo``). Every load that is
+    shown or compared is checked against the world, a second load with wave 3 included."""
+    if all(r.versions is None for r in runs):
+        return []
+    from rta.eval.arms import ARMS
+    from rta.freeze import load_record
+
+    record = load_record()
+    if record is None or any(r.versions is None for r in runs):
+        raise WalkthroughError("reported runs are shown with their freeze record, and only with each other")
+    every = [r.versions for r in runs if r.versions is not None]
+    rows = []
+    for run, v in zip(runs, every, strict=True):
+        poisoning = {None: "none", "D": "governed", "D-naive": "naive"}[run.poisoning]
+        arm = next((a for a in ARMS if a.run_key == (run.agents, run.memory, poisoning)), None)
+        if arm is None or v["backend"] != "fake" or run.cutoff != record.tau(arm.name, "fake"):
+            raise WalkthroughError(f"{run.run_id} is not a FakeMeko run of an arm at its frozen cutoff")
+        contacts = f" and {len(run.injected)} injected contacts" if run.injected else ""
+        rows.append(
+            f"| `{run.run_id}` | {arm.name} | {run.agents} | {run.memory} | {poisoning} | {run.cutoff} "
+            f"| {len(run.all_events) - len(run.injected)}{contacts} | {v['degraded'] or 'none'} |"
+        )
+    loads = [*runs, *(p.run for p in picks), *(p.compare for p in picks if p.compare is not None)]
+    for run in {id(r): r for r in loads}.values():  # each loaded run once
+        if run.agents == "model":
+            _check_views(run)
+    called = {(v["model"], v["cli"]) for v in every if v["model"]}
+    if len({(v["commit"], v["generator"]) for v in every}) > 1 or len(called) > 1:
+        raise WalkthroughError("the reported runs were made under different versions")
+    model, cli = next(iter(called), ("none called", "none"))
+    taus = ", ".join(f"{a.name} {record.tau(a.name, 'fake')}" for a in ARMS)
+    return [
+        "These are reported runs, made after the tuning freeze on FakeMeko, the in-process stand-in for "
+        "Meko: none called live Meko, and every memory, turn and datapack below is FakeMeko's. Each case "
+        "is one illustration, not a result.",
+        "",
+        "| Run | Arm | Agents | Memory | Poisoning | Cutoff | Events decided | Degraded gateways |",
+        "|---|---|---|---|---|---:|---:|---|",
+        *rows,
+        "",
+        "The world given to the command was checked against each run: the same generator version; one "
+        "decision for each of its events, with the same id, time and account, in the same order; and, at "
+        "every shown case update, the model was asked about a channel exactly when this world's events "
+        "raise a signal in it.",
+        "",
+        f"_Generator {every[0]['generator']}; tuning freeze commit {every[0]['commit']}; model {model}; "
+        f"CLI {cli}; N_live {record.n_live}; τ {taus}._",
+        "",
+    ]
+
+
+def _held_out_line(picks: Sequence[Pick]) -> str:
+    shown = [str(n) for n, p in enumerate(picks, start=1) if p.run.wave_3]
+    if not shown:
+        return "Wave 3 is held out: no event from its first day on is shown."
+    return (
+        f"Walkthrough {', '.join(shown)} also shows events from the first day of wave 3 on, which the "
+        "tuning freeze record unlocks for this reported world. In the others wave 3 is held out: no event "
+        "from its first day on is shown."
+    )
+
+
 def render(runs: Sequence[Run], picks: Sequence[Pick], *, note: str | None = None) -> str:
     seeds = sorted({r.seed for r in runs})
     out = [
@@ -1104,23 +1371,25 @@ def render(runs: Sequence[Run], picks: Sequence[Pick], *, note: str | None = Non
         "",
         "Generated by `rta walkthrough` from the run outputs "
         + ", ".join(f"`{r.run_id}`" for r in runs)
-        + ". Wave 3 is held out: no event from its first day on is shown.",
+        + f". {_held_out_line(picks)}",
         "",
         "Each walkthrough has two parts. The detector's view holds only what the arm saw or produced: "
         "events, the analyst feed, decisions, traces and Meko reads and writes. The evaluator's view "
         "follows it, apart, with the ground truth.",
         "",
     ]
+    out += _versions_block(runs, picks)
     if note:
         out += [note, ""]
-    cache: dict[str, Derived] = {}
+    cache: dict[tuple[str, bool], Derived] = {}  # a run loaded with wave 3 derives more events
     for n, pick in enumerate(picks, start=1):
         run = pick.run
-        if run.run_id not in cache:
-            cache[run.run_id] = derive(run)
+        key = (run.run_id, run.wave_3)
+        if key not in cache:
+            cache[key] = derive(run)
         title = pick.case_id or pick.contact_id
         out += [f"## Walkthrough {n}: {title} (`{run.run_id}`)", ""]
-        out += render_detector(run, cache[run.run_id], pick)
+        out += render_detector(run, cache[key], pick)
         out += render_evaluator(run, pick)
     return "\n".join(out).rstrip("\n") + "\n"
 
