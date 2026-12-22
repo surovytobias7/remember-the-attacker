@@ -259,7 +259,7 @@ same memories as FakeMeko, that the study used it, or what it costs.
 
 - The recorder stops until three things agree with the scorecard: its own `SCORECARD`, the last column of the
   card, and the two counts in shot 10's narration ("Three ran on live Meko inside the detector", "Three ran live
-  only by hand").
+  only by hand"). When no part is left that ran only by hand, the second sentence must go.
 - It does not check the rest. Read these against the scorecard yourself: the parts that the narration names
   after each count, the card's note, and the dates in shot 10's caption. In the recorder, `film` ties the
   outlines to the words of shot 10, and `FIGURES` has a row for each count.
@@ -297,8 +297,8 @@ The video does not mention it, because that sentence would be out of date when t
   13, "A test on 20 development worlds · rules agents · FakeMeko · not a study result" in shot 8, "What ran on
   live Meko, 8-16 December 2026 · not a study result" in shot 10.
 - Write each caveat once into the picture, beside its figure: in the caption or on the card. The voice, and so
-  its subtitle, repeats three of them for whoever only listens: FakeMeko (shot 2), a chosen example (shot 3)
-  and development worlds (shot 8).
+  its subtitle, may say it too, in a few words, for whoever only listens: "FakeMeko stood in for Meko" in
+  shot 2, for example.
 - Do not say or imply that the study's results come from live Meko, and keep the wave-3 result (fewer
   caught than without memory) in the narration.
 - Keep the honest note: the case was chosen (the caption), and most of memory's extra catches in the study had

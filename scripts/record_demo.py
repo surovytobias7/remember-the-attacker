@@ -491,7 +491,7 @@ SCORECARD: dict[str, tuple[str, dict[str, str]]] = {
         },
     ),
 }
-COUNTS = ("None", "One", "Two", "Three", "Four", "Five", "Six")
+COUNTS = ("One", "Two", "Three", "Four", "Five", "Six")
 
 
 def check_meko(script: Script, usage: str) -> None:
@@ -515,11 +515,10 @@ def check_meko(script: Script, usage: str) -> None:
         if row.live != live or not live.startswith("in the detector" if in_detector else "by hand: "):
             wrong.append(f"the Meko card says {row.live!r} of {row.part!r}")
     said = script.shots[CARDS["Meko card"] - 1].narration
-    wrong += [
-        f"shot 10 does not say '{COUNTS[n]} {how}'"
-        for how, n in counted.items()
-        if n and f"{COUNTS[n]} {how}" not in said
-    ]
+    for how, n in counted.items():
+        counts = [COUNTS[n - 1]] if n else []  # a part that is not there may not be counted either
+        if re.findall(rf"(\w+) {how}", said) != counts:
+            wrong.append(f"shot 10 must say '{counts[0]} {how}'" if n else f"shot 10 still says '{how}'")
     if wrong:
         raise SystemExit("look at the Meko card and shot 10 again: " + "; ".join(wrong))
 

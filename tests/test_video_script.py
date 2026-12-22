@@ -150,16 +150,42 @@ def test_the_recorder_stops_when_the_scorecard_and_the_card_disagree():
 
 
 def test_the_voice_must_count_the_parts_of_meko_as_the_card_does(monkeypatch):
-    """The scorecard, the recorder's copy of it and the card's row follow a live run, the voice does not."""
+    """The scorecard, the recorder's copy of it and the card's rows follow a live run, the voice does not."""
     usage = R.SOURCES["meko usage"].read_text(encoding="utf-8")
-    after = usage.replace("| Yes, by hand (one file) |", "| Yes, by the detector |")
-    assert after != usage
-    monkeypatch.setitem(R.SCORECARD, "Artifacts", ("in the detector", {"Artifacts": "Yes, by the detector"}))
-    rows = tuple(
-        replace(row, live="in the detector") if row.part == "Artifacts" else row for row in SCRIPT.meko
-    )
+
+    def after_a_live_run_of(*moved):
+        page, rows = usage, []
+        for row in SCRIPT.meko:
+            if row.part in moved:
+                ((name, live),) = R.SCORECARD[row.part][1].items()
+                page = page.replace(f"| {live} |", "| Yes, by the detector |")
+                monkeypatch.setitem(
+                    R.SCORECARD, row.part, ("in the detector", {name: "Yes, by the detector"})
+                )
+                row = replace(row, live="in the detector")
+            rows.append(row)
+        return replace(SCRIPT, meko=tuple(rows)), page
+
+    def saying(script, *changes):
+        shot = script.shots[9]
+        for old, new in changes:
+            assert old in shot.narration
+            shot = replace(shot, narration=shot.narration.replace(old, new))
+        return replace(script, shots=(*script.shots[:9], shot, *script.shots[10:]))
+
+    script, page = after_a_live_run_of("Artifacts")
     with pytest.raises(SystemExit, match=r"Four ran on live Meko inside the detector.+Two ran live only"):
-        R.check_meko(replace(SCRIPT, meko=rows), after)
+        R.check_meko(script, page)
+    first, second = ("Three ran on", "Four ran on"), ("Three ran live", "Two ran live")
+    R.check_meko(saying(script, first, second), page)
+
+    monkeypatch.undo()
+    script, page = after_a_live_run_of("Knowledge", "Artifacts", "Postgres")
+    script = saying(script, ("Three ran on", "Six ran on"))
+    with pytest.raises(SystemExit, match="shot 10 still says 'ran live only by hand'"):
+        R.check_meko(script, page)
+    by_hand = script.shots[9].narration.partition(" Three ran live only by hand")
+    R.check_meko(saying(script, ("".join(by_hand[1:]), "")), page)
 
 
 @SHOTS
