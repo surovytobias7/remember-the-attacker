@@ -14,6 +14,7 @@ from rta.detect import recall_report
 from rta.detect.run import replay_world, run_world
 from rta.eval import evidence, run_eval
 from rta.eval.report import render
+from rta.world import WorldData
 
 SEEDS = (102, 105)  # the pilot has catches by an exact identifier and by a recalled pattern here
 CLASSES = evidence.CLASSES
@@ -72,7 +73,7 @@ def test_the_markdown_report_has_the_split_with_the_version_line(report):
     assert section.count("_Generator world-v1.1;") == 1
     only = report["descriptive"]["memory_evidence"]["only_treatment"]["by_evidence"]
     assert f"| {evidence.LABELS['behaviour']} | {only['behaviour']} ({only['behaviour']}) |" in section
-    assert "asked its agents and arm A did not: 0." in section
+    assert "asked its agents and arm A did not: 0 (without the events of wave 3" in section
 
 
 # ----- made-up traces ------------------------------------------------------------------------------
@@ -125,19 +126,26 @@ def test_the_strongest_evidence_in_the_case_names_the_class():
     assert 60 == weights[0] < weights[1] < weights[2] < weights[3]  # stronger evidence weighs more
 
 
-def world_run(seed, campaigns, evidence_of, asked=()):
+def world_run(seed, campaigns, evidence_of, asked=(), withheld=()):
     """Wave-2 campaigns, each given as the scores of its events before completion; the agents were
-    called on the events ``asked``."""
+    called on the events ``asked``. The campaigns ``withheld`` are of wave 3, which is not shown."""
+    wave = {name: 3 if name in withheld else 2 for name in campaigns}
     made, scores = [], {}
     for name, before in campaigns.items():
         ids = [f"{name}-{i}" for i in range(len(before))]
         scores |= dict(zip(ids, before, strict=True))
-        made.append({"campaign_id": name, "event_ids": [*ids, f"{name}-end"],
+        made.append({"campaign_id": name, "wave": wave[name], "victim_account_id": name,
+                     "event_ids": [*ids, f"{name}-end"],
                      "completion": {"event_id": f"{name}-end"}})  # fmt: skip
+    world = WorldData(
+        seed=seed, accounts=[{"account_id": name} for name in campaigns], campaigns=made, manifest={},
+        events=[{"event_id": e, "account_id": e.split("-")[0]} for e in scores],
+        labels=[{"is_attack": True, "wave": wave[e.split("-")[0]]} for e in scores], config=None,
+    )  # fmt: skip
     run = SimpleNamespace(
-        seed=seed, world=SimpleNamespace(campaigns=made), scores=list(scores.values()),
-        evidence=evidence_of, campaign_wave=dict.fromkeys(campaigns, 2),
-        campaign_before_max={name: max(before) for name, before in campaigns.items()},
+        seed=seed, world=world, waves=frozenset({1, 2}), scores=list(scores.values()), evidence=evidence_of,
+        campaign_wave={name: 2 for name in campaigns if name not in withheld},
+        campaign_before_max={name: max(s) for name, s in campaigns.items() if name not in withheld},
         _index={event: i for i, event in enumerate(scores)},
         decisions=[decision(event_id=event, agent_called=event in asked) for event in scores],
     )  # fmt: skip
@@ -175,6 +183,16 @@ def test_a_catch_is_classed_at_its_first_flag_and_needs_memory_only_if_every_eve
     assert every["by_evidence"]["behaviour"] == 2
     assert only["worlds"] == [{"seed": 100, "by_evidence": only["by_evidence"]}]
     assert split["asked_only_by_treatment"] == 2  # c1's two; c2's was asked by arm A only
+
+
+def test_nothing_of_a_withheld_wave_is_counted():
+    found = {"c0-0": evidence.Evidence("indicator", False, False, 95)}
+    scores = {"c0": [95], "c1": [95, 96]}
+    c = world_run(100, scores, found, asked=("c0-0", "c1-0", "c1-1"), withheld=("c1",))
+    a = world_run(100, {"c0": [0], "c1": [0, 0]}, None, withheld=("c1",))
+    split = evidence.describe({"A": {"cutoff": 88, "worlds": [a]}, "C": {"cutoff": 89, "worlds": [c]}})
+    assert split["asked_only_by_treatment"] == 1
+    assert split["all_caught"]["campaigns"] == 1
 
 
 def test_without_an_arm_or_without_traces_there_is_no_split():

@@ -31,7 +31,7 @@ definition is kept, and two counts are added:
   have raised them too. An exact identifier can also open a case or update one, so that the agents are
   asked where arm A does not ask them, and the count keeps their risks. It can therefore understate
   memory's part. ``asked_only_by_treatment`` says on how many events arm C asked its agents and arm A
-  did not.
+  did not; the events of a withheld wave are left out (``rta.detect.score.shown_world``).
 - ``indicator_and_recall``: of the ``indicator`` class, the cases in which a recalled memory had also
   been verified by then (a pattern by its steps, or a corroboration), and ``indicator_and_pattern``,
   those of them with a pattern. The pilot's classes name only the strongest evidence.
@@ -48,6 +48,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from rta.detect.score import shown_world
 
 TREATMENT, BASELINE, WAVE = "C", "A", 2
 CLASSES = ("indicator", "behaviour", "corroboration", "none")
@@ -166,7 +168,8 @@ def describe(by_arm: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
     groups: dict[str, list[_Catch]] = {"only_treatment": [], "all_caught": []}
     asked = 0
     for wc, wa in zip(c["worlds"], a["worlds"], strict=True):
-        asked += len(_asked(wc) - _asked(wa))
+        shown = {e["event_id"] for e in shown_world(wc.world, wc.waves).events}
+        asked += len((_asked(wc) - _asked(wa)) & shown)
         for campaign in wc.world.campaigns:
             cid = campaign["campaign_id"]
             if wc.campaign_wave.get(cid) != WAVE or wc.campaign_before_max[cid] < c["cutoff"]:
@@ -258,5 +261,6 @@ def render(report: Mapping[str, Any], stamp: str) -> list[str]:
         stamp,
         "",
         f"Events on which arm {TREATMENT} asked its agents and arm {BASELINE} did not:"
-        f" {d['asked_only_by_treatment']}.",
+        f" {d['asked_only_by_treatment']}"
+        + ("." if 3 in report["waves_shown"] else " (without the events of wave 3, which is withheld)."),
     ]
