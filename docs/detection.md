@@ -155,7 +155,11 @@ has a line for every event. With the opt-in playbook explanation (`playbooks=Tru
 the demo), each `trace.jsonl` line also names the best-matching fraud-playbook section; it
 changes no decision ([`docs/playbooks.md`](playbooks.md)). With the opt-in Meko trace extras
 (`meko_trace=True`, also used only by the demo), each line also carries `case_file` and
-`token_records`, and `run_world` writes `case_files.jsonl` (next section).
+`token_records`, and `run_world` writes `case_files.jsonl` (next section). Two more opt-in extras of
+the demo each add one field and change no decision: `pattern_cards`, the cards of the confirmed
+patterns the update counted ([`docs/playbooks.md`](playbooks.md)), and `retrieval_gap`: for an update
+that was stepped up, held or blocked while its case counted no confirmed pattern, what was searched,
+what came back and why code rejected it ([`docs/retrieval-gaps.md`](retrieval-gaps.md)).
 
 ## Case files and token usage (opt-in)
 
