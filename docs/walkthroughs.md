@@ -84,7 +84,8 @@ id, that the primary run flagged neither before nor at the harm and that has an 
 run searched Meko; the case of the first such event is shown. The evaluator's view then says what the
 memory held and whether any of it counted: the highest score up to the harm, the confirmed patterns
 learned before the case, the identifiers shared with their campaigns, how many recalled candidates
-verification accepted, and, when it accepted none, the channels the case had signals in. All of it is counted from the trace and the world.
+verification accepted, and, when learned patterns came back and it accepted none, the channels the case
+had signals in. All of it is counted from the trace and the world.
 
 ## What each walkthrough shows
 
@@ -113,7 +114,7 @@ events, the analyst feed, the decisions, the trace and its Meko reads and writes
 **The evaluator's view** follows under its own heading and holds the ground truth: why the case
 was chosen, the label of every event in the timeline, the campaign (wave, playbook, crew, ring,
 victim, harm and this arm's outcome, the memory-off arm's first flag, and the confirmed campaign
-the pattern came from), the false positive's explanation, or the poisoning claim, its citations in
+the pattern came from), the genuine customer's explanation, or the poisoning claim, its citations in
 arm D and in D-naive, how many memories arm D recalled at the update D-naive cited it from, and the
 actions on the account it names (both counted over the shown period only). Labels never appear in the
 detector's view: a test renders the showcase from replays of world 100 and checks that no

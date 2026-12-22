@@ -52,7 +52,8 @@ later update is no gap any more and is not checked. A `look_again` gap still is:
 confirmation of the case itself fits its steps. One that does not fit leaves the status, because code
 already accepts the earlier pattern for the case.
 
-`closed` shows that the lesson was stored and is found: the pattern was built from this very case.
+`closed` rests on code's own match: the pattern was built from this very case, and its steps fit the
+gap. Whether Meko's search also finds it is the repeated search's answer, shown beside it.
 Whether it helps a later case is a separate question, which the pattern cards' later matches answer
 ([`docs/playbooks.md`](playbooks.md#pattern-cards-what-the-system-learned-written-down)). No past
 decision, score or trace line changes.
@@ -92,7 +93,7 @@ never stops the decider's searches. A failed or refused call is recorded with it
 
 | Call | When | Counted by the quota ledger as |
 |---|---|---|
-| `selflearning_query_log` | once per update that becomes its case's gap | a context search, to be safe: whether Meko meters it is not known |
+| `selflearning_query_log` | once per update that searched and becomes its case's gap | a context search, to be safe: whether Meko meters it is not known |
 | `context_search` | once per gap a confirmation changed | a context search |
 | `selflearning_verify` | the same, if the search was found in the log | a context search: Meko says that a replay counts as one |
 
