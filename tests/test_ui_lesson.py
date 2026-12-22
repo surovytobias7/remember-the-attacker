@@ -16,6 +16,7 @@ from rta.ui import data as D
 from rta.ui import lesson as L
 from rta.ui import whatif as W
 from rta.ui.runs import prepare
+from rta.world import generate, write_world
 from tests.test_ui import _rendered
 from tests.test_ui_guide import EVALUATOR_ONLY, FORBIDDEN
 from tests.test_ui_whatif import CONFIRMATIONS, SEEDS, _app
@@ -42,8 +43,8 @@ def test_the_words_of_the_lesson(demos: dict[int, D.Demo]) -> None:
     demo = demos[105]
     wi = asyncio.run(W.what_if(demo, ("confirmed-2",)))
     assert L.before(wi) == (
-        "**You are the analyst.** On Sun 8 Nov an attacker transferred €4,543 from customer C0010 in 7 "
-        "steps, and nobody has told the detector. Confirm it, and watch the result."
+        "**You are the analyst.** An attack on customer C0010 began on Sun 8 Nov (7 steps, €4,543 "
+        "transferred), and nobody told the detector. Confirm it and watch the result."
     )
     assert L.confirm_label(wi.withheld) == "Confirm this attack"
     assert L.after(wi, _campaign(demo, "W2-05")) == (
@@ -57,8 +58,8 @@ def test_the_words_of_the_lesson(demos: dict[int, D.Demo]) -> None:
     )
     two = dataclasses.replace(wi, withheld=demo.world.feed[:2])
     assert L.before(two) == (
-        "**You are the analyst.** Nobody has told the detector of 2 earlier attacks: confirmed-1 (customer "
-        "C0009) and confirmed-2 (customer C0010). Confirm them, and watch the result."
+        "**You are the analyst.** Nobody told the detector of 2 earlier attacks: confirmed-1 (customer "
+        "C0009) and confirmed-2 (customer C0010). Confirm them and watch the result."
     )
     assert L.confirm_label(two.withheld) == "Confirm these 2 attacks"
 
@@ -68,7 +69,21 @@ def test_an_attack_that_moved_no_money_has_words_too(demos: dict[int, D.Demo]) -
     item = dataclasses.replace(world.feed[1], event_ids=world.feed[1].event_ids[:3])
     assert (
         L.earlier_attack(world, item)
-        == "On Sun 8 Nov an attacker was in customer C0010's account for 3 steps"
+        == "An attack on customer C0010 began on Sun 8 Nov (3 steps, no transfer)"
+    )
+
+
+def test_an_attack_over_midnight_is_dated_by_its_beginning(tmp_path: Path) -> None:
+    """World 107's confirmed-3 logs in on Thursday evening and transfers the money on Friday."""
+    write_world(generate(107), tmp_path)
+    world = D.load_world(tmp_path)
+    item = next(f for f in world.feed if f.feed_id == "confirmed-3")
+    transfers = [r["Time (UTC)"] for r in L.evidence(world, item) if "ransfer" in r["What happened"]]
+    assert transfers
+    assert all(t.startswith("Fri 13 Nov") for t in transfers)
+    assert (
+        L.earlier_attack(world, item)
+        == "An attack on customer C0043 began on Thu 12 Nov (9 steps, €4,326 transferred)"
     )
 
 

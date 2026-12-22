@@ -5,11 +5,13 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import re
 from pathlib import Path
 
 import pytest
 
+from rta.detect import retrieval_gaps as R
 from rta.ui import data as D
 from rta.ui import guide as G
 from rta.ui import meko as M
@@ -53,7 +55,7 @@ def test_the_chosen_example(loaded) -> None:
         "Memory": "5 signals written. Its searches found 18 memories; code accepted pattern-2.",
         "Learning": "The case matched pattern-2, learned from confirmed-2.",
         "Knowledge": "Playbook “Account takeover through a phishing proxy”, and card pattern-2.md.",
-        "Artifacts": "5 case files, one for each update. The turn has the file's sha256.",
+        "Artifacts": "5 case files, one for each update. Each update's turn has its file's sha256.",
         "Decision traces": trace,
     }
     # On world 100 the case matched by an exact identifier, and no search is credited with it.
@@ -71,7 +73,7 @@ def test_every_case_says_what_its_trace_has(seed: int, loaded) -> None:
     demo, runs_ = loaded[seed]
     meko = runs_[D.ON]
     pairs = G.recognised_cases(demo.runs[D.ON])
-    seen = set()
+    seen, statuses = set(), set()
     for case_id in M.case_ids(meko):
         parts = _parts(loaded, seed, D.ON, case_id)
         traces = [t for t in meko.run.traces if t["case_id"] == case_id]
@@ -97,15 +99,72 @@ def test_every_case_says_what_its_trace_has(seed: int, loaded) -> None:
         assert learning.startswith("The case matched") == (case_id in pairs)
         gap = next((g for g in meko.gaps.gaps if g.case_id == case_id), None)
         assert learning.startswith("No confirmed attack") == (gap is not None and case_id not in pairs)
-        assert learning.endswith("closed the gap later.") == (
-            gap is not None and "closed by" in status_text(gap)
-        )
+        if gap is not None and case_id not in pairs:  # the box and the list in the fold say the same
+            assert _status_of(learning) == status_text(gap)
+            statuses.add(gap.status)
         seen.add(learning.split(" ")[0])
         assert not EVALUATOR_ONLY.search(text), text
         assert not any(f in text.lower() for f in FORBIDDEN)
         assert "W1-" not in text
         assert "W2-" not in text
     assert seen == {"The", "No", "Nothing:"}  # matched, unexplained, and nothing to learn
+    assert R.OPEN in statuses
+
+
+def _status_of(learning: str) -> str:
+    """The status in the list of gaps (``gaps.status_text``) that the Learning box's sentence stands for."""
+    if learning == "No confirmed attack explains this case, so it is on the analyst's list of gaps.":
+        return "open"
+    first = "No confirmed attack matched then. "
+    assert learning.startswith(first)
+    later = learning.removeprefix(first)
+    for sentence, status in (
+        (r"(confirmed-\d) closed the gap later\.", r"closed by \1"),
+        (
+            r"(confirmed-\d) confirmed the case later, but its steps then did not match (pattern-\d)\.",
+            r"confirmed by \1, but its steps then do not match \2",
+        ),
+        (
+            r"(confirmed-\d) confirmed the case later, but code cannot recognise it by behaviour\.",
+            r"confirmed by \1, but code cannot recognise it by behaviour",
+        ),
+        (
+            r"The case's steps match (pattern-\d), confirmed later on another case: look again\.",
+            r"look again: its steps match \1, confirmed later on another case",
+        ),
+    ):
+        if re.fullmatch(sentence, later):
+            return re.sub(sentence, status, later)
+    raise AssertionError(learning)
+
+
+@pytest.mark.parametrize("status", [R.CLOSED, R.CONFIRMED, R.LOOK_AGAIN])
+@pytest.mark.parametrize("recognisable", [True, False])
+def test_what_a_later_confirmation_did_is_said_as_in_the_list_of_gaps(
+    status: str, recognisable: bool, loaded
+) -> None:
+    check = {
+        "status": status,
+        "feed_id": "confirmed-3",
+        "pattern_id": "pattern-3",
+        "recognisable": recognisable,
+    }
+    meko = loaded[105][1][D.ON]
+    gap = dataclasses.replace(meko.gaps.unsettled[0], resolution=check)
+    changed = dataclasses.replace(meko, gaps=dataclasses.replace(meko.gaps, gaps=(gap,)))
+    parts = {p.name: p.case for p in P.parts(changed, M.case_context(meko, gap.case_id))}
+    assert _status_of(parts["Learning"]) == status_text(gap)
+
+
+def test_a_case_confirmed_later_is_not_called_unexplained(loaded) -> None:
+    learning = {c: _parts(loaded, 105, D.ON, c)["Learning"].case for c in ("case-0010", "case-0012")}
+    assert learning["case-0010"].startswith(
+        "No confirmed attack matched then. confirmed-1 confirmed the case later, but "
+    )
+    assert learning["case-0012"] == (
+        "No confirmed attack matched then. The case's steps match pattern-3, confirmed later on another "
+        "case: look again."
+    )
 
 
 def test_the_whole_replay_has_the_counts_of_the_table_of_features(loaded) -> None:
@@ -142,6 +201,12 @@ def test_the_tab_shows_the_parts_and_folds_the_rest(runs: Path, monkeypatch: pyt
     cards = [m.value for m in tab.markdown if 'class="rta-part"' in m.value]
     assert len(cards) == 6
     assert "code accepted pattern-2" in cards[1]
+    # In sight: why this case is shown, and that such a case is rare. Not for another case or memory off.
+    chosen = "Chosen because a recalled pattern counted in it, the rarer kind: "
+    assert sum(chosen in m.value for m in tab.markdown) == 1
+    at.selectbox(key="meko-case").set_value("case-0012").run()
+    assert not any(chosen in m.value for m in at.tabs[5].markdown)
+    at.selectbox(key="meko-case").set_value("case-0046").run()
     # Memory off opens on the same attack's case, whatever its number there.
     at.segmented_control(key="meko-arm").set_value(D.OFF).run()
     assert not at.exception, [e.value for e in at.exception]
@@ -152,3 +217,4 @@ def test_the_tab_shows_the_parts_and_folds_the_rest(runs: Path, monkeypatch: pyt
     assert at.selectbox(key="meko-case-off").value == case_id
     cards = [m.value for m in at.tabs[5].markdown if 'class="rta-part"' in m.value]
     assert all("Nothing" in c for c in cards)
+    assert not any(chosen in m.value for m in at.tabs[5].markdown)

@@ -70,7 +70,7 @@ what the detector does with it.
    confirmed-2, the confirmation that the example matched. In the same place, the block is gone: at step 5
    the score is 64 instead of 76, a step-up, and it peaks at 71, one point under the cutoff. Memory on now
    scores every event of W2-05 as memory off does. A yellow line under the title says which earlier attack
-   nobody has told the detector of, and a fold under the chart lists its seven events.
+   nobody told the detector of, with the day it began, and a fold under the chart lists its seven events.
 3. Press **Confirm this attack**. The block appears, and a green line says what your confirmation changed.
    **Start again** takes the confirmation away again.
 4. The switches under **Analyst confirmations** in the sidebar do the same for any confirmation, or for
@@ -240,17 +240,21 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    development world.
    - **The case.** Pick a run and a case. It opens on the chosen example's case with memory on. Each case is
      labelled with its account, its most severe action and, after 🧠, the confirmed patterns memory
-     recognised in it.
+     recognised in it. Where a recalled pattern carried the chosen example, a line under the picker says
+     that the case was chosen for that, and how rare such a catch was in the pilot. The line stands there
+     for this case with memory on only.
    - **The six parts of Meko**, one box each, in the order of [the scorecard](meko-usage.md#scorecard):
      conversations, memory, learning, knowledge, artifacts and decision traces. A box says what is stored for
      this case, how much there is in the whole replay, and the Meko tools behind it. For W2-05's case: 5
      conversation turns; 5 signals written, 18 memories found by its searches (a memory found twice counts
      once), of which code accepted pattern-2; the match with pattern-2, learned from confirmed-2; the
      playbook and the pattern card that explain it; 5 case files; and the score of its first block. Where a
-     case matched by an exact identifier, the memory box says that this needed no search. With memory off
+     case matched by an exact identifier, the memory box says that this needed no search. Where no confirmed
+     attack explained a case that was stepped up, held or blocked, the learning box says so, and what a later
+     confirmation changed: it closed the gap, it confirmed the case although code cannot match its steps, or
+     it came from another case whose pattern these steps match, a reason to look again. With memory off
      the boxes say that nothing is in Meko.
-   - **This case, update by update** (fold). Where a recalled pattern carried the chosen example, its first
-     line says that the case was chosen for that, with the pilot's split. A legend says what a case update
+   - **This case, update by update** (fold). A legend says what a case update
      does in the chosen run (with memory off: no Meko call at all), and each update's fold title counts its
      memory reads, the hits code accepted and the memories written. A line counts the
      recalled memories code accepted in the case; where it accepted none although the case matched a

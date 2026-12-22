@@ -230,8 +230,8 @@ def test_the_showcase_block_disappears_with_its_confirmation(one: dict[tuple[int
         "confirmed-2. Rules agents on FakeMeko; wave 3 not shown."
     )
     assert W.reason(wi, change.campaign) == (
-        "At step 5 of 6 the score is 64 without confirmed-2 and 76 with all confirmations; a hold or block "
-        "needs 72."
+        "At step 5 of 6 the score is 64 without confirmed-2 and 76 with all confirmations (not drawn); "
+        "a hold or block needs 72."
     )
     assert W.reason(wi, _by_id(wi)["W2-01"].campaign) == (
         "Without confirmed-2, every score of this attack stays the same."

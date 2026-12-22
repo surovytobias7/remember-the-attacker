@@ -119,7 +119,8 @@ def test_a_world_without_a_carried_catch_keeps_the_longest_lead(without: D.Demo)
     assert "an exact identifier, looked up in process, carried it" in text
     assert "a recalled pattern carried none of memory's extra wave-2 catches" in text
     assert f"world {D.DEFAULT_SEED} has such a case" in text
-    assert G.choice_note(without, show) is None
+    case_id = without.runs[D.ON].decision_by_event[show.flag.event_id]["case_id"]
+    assert G.choice_note(without, show, D.ON, case_id) is None
 
 
 def test_the_choice_says_why_and_how_rare(demo: D.Demo, without: D.Demo) -> None:
@@ -130,11 +131,13 @@ def test_the_choice_says_why_and_how_rare(demo: D.Demo, without: D.Demo) -> None
         assert G.PILOT_SPLIT[1:] in each
         assert "Rules agents on FakeMeko, a development world: an illustration, not a result." in each
     assert "gain on this world is 3 extra catches; the pilot's average is 1.5 per world" in text
-    note = G.choice_note(demo, _show(demo))
+    note = G.choice_note(demo, _show(demo), D.ON, "case-0046")
     assert note is not None
-    assert G.PILOT_SPLIT in note
-    assert "case-0046 (W2-05 in the evaluator's view)" in note
-    assert "with memory on" in note
+    assert "the rarer kind" in note
+    assert G.PILOT_RECALLED in note
+    assert not EVALUATOR_ONLY.search(note)
+    assert G.choice_note(demo, _show(demo), D.ON, "case-0012") is None  # no other case was chosen
+    assert G.choice_note(demo, _show(demo), D.OFF, "case-0046") is None
 
 
 def test_the_reason_is_the_rule_that_chose_the_case(without: D.Demo) -> None:
@@ -186,6 +189,7 @@ def test_the_pilots_figures_are_the_documents() -> None:
     total = exact + recalled + shared
     assert f"{exact} of memory's {total} extra wave-2 catches came from exact identifiers" in G.PILOT_SPLIT
     assert f"{recalled} from recalled patterns and {shared} from a shared signal" in G.PILOT_SPLIT
+    assert f"{recalled} of memory's {total} extra wave-2 catches" in G.PILOT_RECALLED
     assert f"the {total} extra catches come from" in section
     assert total / 20 == G.PILOT_GAIN
     off, on = (
@@ -314,7 +318,7 @@ def test_the_app_opens_on_the_default_world_and_says_why(runs: Path, monkeypatch
     told = fold.markdown[0].value
     assert G.PILOT_SPLIT in told
     assert "What memory cost here" in told
-    assert any(G.PILOT_SPLIT in c.value and "This tab opens on case-0046" in c.value for c in at.caption)
+    assert any(G.PILOT_RECALLED in m.value for m in at.tabs[5].markdown)
     campaigns = next(t.value for t in at.table if "What carried the lead" in t.value.columns)
     assert set(campaigns["What carried the lead"]) >= {"recalled pattern", "exact identifier"}
     assert "world" not in at.query_params  # a plain address stays plain

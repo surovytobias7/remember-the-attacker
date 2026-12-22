@@ -8,10 +8,11 @@ and 2, FakeMeko) apply here too.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
-from rta.detect.retrieval_gaps import CLOSED
+from rta.detect.retrieval_gaps import CLOSED, CONFIRMED
 from rta.ui import data as D
 from rta.ui import guide as G
 from rta.ui import meko as M
@@ -61,13 +62,24 @@ def _learning(meko: M.MekoRun, context: M.CaseContext, pairs: Sequence[tuple[str
         named = " and ".join(f"{p}, learned from {meko.run.pattern_feed[p]}" for p in patterns)
         return f"The case matched {named}."
     gap = next((g for g in meko.gaps.gaps if g.case_id == context.case_id), None)
-    if gap is not None and gap.resolution is not None and gap.status == CLOSED:
-        return (
-            f"No confirmed attack explained this case then. {gap.resolution['feed_id']} closed the gap later."
-        )
-    if gap is not None:
+    if gap is None:
+        return "Nothing: no confirmed attack matched it, and no step-up, hold or block needed one."
+    if gap.resolution is None:
         return "No confirmed attack explains this case, so it is on the analyst's list of gaps."
-    return "Nothing: no confirmed attack matched it, and no step-up, hold or block needed one."
+    return f"No confirmed attack matched then. {_later(gap.resolution)}"
+
+
+def _later(check: Mapping[str, Any]) -> str:
+    """What a later confirmation did with the case's gap: ``gaps.status_text`` in a sentence."""
+    feed_id, pattern_id = check["feed_id"], check["pattern_id"]
+    if check["status"] == CLOSED:
+        return f"{feed_id} closed the gap later."
+    if check["status"] == CONFIRMED:
+        why = f"its steps then did not match {pattern_id}"
+        return f"{feed_id} confirmed the case later, but " + (
+            f"{why}." if check["recognisable"] else "code cannot recognise it by behaviour."
+        )
+    return f"The case's steps match {pattern_id}, confirmed later on another case: look again."
 
 
 def _knowledge(context: M.CaseContext) -> str:
@@ -129,8 +141,8 @@ def parts(meko: M.MekoRun, context: M.CaseContext, pairs: Sequence[tuple[str, st
             "artifact_put",
             LOCAL
             if off
-            else f"{D.plural(len(context.artifacts), 'case file')}, one for each update. The "
-            "turn has the file's sha256.",
+            else f"{D.plural(len(context.artifacts), 'case file')}, one for each update. Each "
+            "update's turn has its file's sha256.",
             D.plural(files, "case file"),
         ),
         Part(

@@ -23,6 +23,9 @@ PILOT_SPLIT = (
     "in the pilot on the 20 development worlds, 22 of memory's 30 extra wave-2 catches came from exact "
     "identifiers, 7 from recalled patterns and 1 from a shared signal"
 )
+PILOT_RECALLED = (  # the same, for a place with one line
+    "7 of memory's 30 extra wave-2 catches in the pilot on the 20 development worlds"
+)
 PILOT_GAIN = 1.5  # extra wave-2 catches per development world: 30 over 20 worlds, in the same place
 PILOT_LINK = "the generator links the ring's later campaigns to wave 1 by construction"
 PILOT_PRICE = "In the pilot memory on flagged 102 of 2,680 genuine customers, memory off 93."
@@ -157,16 +160,14 @@ def choice_title(demo: D.Demo) -> str:
     return f"Why this case? And what memory cost here: {cost} flagged"
 
 
-def choice_note(demo: D.Demo, show: D.Showcase | None) -> str | None:
-    """The same, in one line for the Meko context, whose case picker opens on the showcase's case. It
-    names the case, because the picker and the arm can change."""
-    if show is None or not show.carried:
+def choice_note(demo: D.Demo, show: D.Showcase | None, arm: str, case_id: str) -> str | None:
+    """The same, in one line for the Meko context, while it shows the chosen example's case with memory
+    on. Nothing for any other case: only this one was chosen."""
+    if show is None or not show.carried or arm != D.ON:
         return None
-    case_id = demo.runs[D.ON].decision_by_event[show.flag.event_id]["case_id"]
-    return (
-        f"This tab opens on {case_id} ({show.campaign.campaign_id} in the evaluator's view), chosen because "
-        f"a recalled pattern counted in it with memory on; {PILOT_SPLIT}."
-    )
+    if case_id != demo.runs[D.ON].decision_by_event[show.flag.event_id]["case_id"]:
+        return None
+    return f"Chosen because a recalled pattern counted in it, the rarer kind: {PILOT_RECALLED}."
 
 
 # What memory added at a flag, for the sentence about a false alarm.
@@ -389,18 +390,14 @@ def queue_index(run: D.Run) -> Mapping[str, D.QueueItem]:
 
 
 def case_section_note(arm: str) -> str:
-    """The Meko context's legend above the case picker, true to what the chosen arm does."""
-    labels = (
-        "Pick a case: its label gives the account, its most severe action and, after "
-        f"{RECOGNISED}, the confirmed patterns memory recognised in it."
-    )
+    """The legend over a case's updates in the Meko context, true to what the chosen arm does."""
     if arm == D.OFF:
         return (
             "Memory off makes no Meko call: its case updates read no memory, write none and log no "
-            "conversation turn. " + labels
+            "conversation turn."
         )
     return (
         "Each case update is logged as one conversation turn. An update with signals in its window "
         "also reads memory (searches in Meko, then verification by code), and an update whose event "
-        "raised signals writes them as memories. " + labels
+        "raised signals writes them as memories."
     )

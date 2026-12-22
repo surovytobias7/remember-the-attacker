@@ -58,7 +58,9 @@ CSS = """
 /* The six parts of Meko: small enough that they and the folds under them fill one screen. */
 .rta-part {font-size: 0.95rem; line-height: 1.4; margin-bottom: 0.3rem;}
 .rta-part-more {color: #666666; font-size: 0.82rem; margin-bottom: 0.8rem;}
-[class*="st-key-meko-part-"] {padding: 0.6rem 1rem;}
+[class*="st-key-meko-part-"] {padding: 0.45rem 1rem;}
+.st-key-meko-notice [data-testid="stAlertContainer"] {padding-top: 0.5rem; padding-bottom: 0.5rem;}
+.rta-choice {color: #666666; font-size: 0.82rem; line-height: 1.3; margin-bottom: 1rem;}
 /* One attack's result on each side, the largest words after the title. */
 .rta-verdict {font-weight: 650; font-size: 1.45rem; line-height: 1.3; margin: 0.15rem 0 0;}
 /* Beside each result: whose view it is, in sight even where the caption under the chart is not. */

@@ -195,7 +195,7 @@ def pick_case(
     demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | None
 ) -> tuple[str, M.CaseContext | None]:
     """The arm and the case that the tab shows: with memory on and the chosen example's case at first."""
-    left, right = st.columns([3, 1], vertical_alignment="bottom")
+    left, right = st.columns([5, 2], vertical_alignment="bottom")
     arm = (
         right.segmented_control("Arm", D.ARMS, default=D.ON, format_func=D.ARM_NAMES.get, key="meko-arm")
         or D.ON
@@ -214,7 +214,9 @@ def pick_case(
         index=cases.index(default) if default in cases else 0,
         key="meko-case" if arm == D.ON else "meko-case-off",  # one key would keep the other run's label
         format_func=lambda c: G.case_label(c, queue.get(c), recognised.get(c, ())),
-        help="Opens on the case of the chosen example when there is one (see the first tab).",
+        help="Each label gives the case's account, its most severe action and, after "
+        f"{G.RECOGNISED}, the confirmed patterns memory recognised in it. The tab opens on the case of the "
+        "chosen example when there is one (see the first tab).",
     )
     return arm, M.case_context(meko, case_id)
 
@@ -233,12 +235,8 @@ def parts_section(meko: M.MekoRun, context: M.CaseContext, pairs: Sequence[tuple
                 )
 
 
-def case_section(
-    demo: D.Demo, arm: str, context: M.CaseContext, pairs: Sequence[tuple[str, str]], note: str | None
-) -> None:
+def case_section(demo: D.Demo, arm: str, context: M.CaseContext, pairs: Sequence[tuple[str, str]]) -> None:
     """The case update by update: what each one read, wrote and logged."""
-    if note:
-        st.caption(note)
     st.caption(G.case_section_note(arm))
     st.caption(P.case_line(context, pairs))
     st.markdown("**Decision trace: one conversation turn per case update**")
@@ -296,7 +294,8 @@ def meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
 
 
 def _meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
-    st.info(M.FAKE_MEKO_NOTE)
+    with st.container(key="meko-notice"):
+        st.info(M.FAKE_MEKO_NOTE)
     try:
         loaded = st.cache_resource(show_spinner=False)(_load)(str(runs), demo.seed)
     except D.DemoDataError as exc:
@@ -305,9 +304,11 @@ def _meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
     arm, context = pick_case(demo, loaded, show)
     if context is not None:
         pairs = G.recognised_cases(demo.runs[arm]).get(context.case_id, ())
+        if note := G.choice_note(demo, show, arm, context.case_id):
+            st.markdown(f'<div class="rta-choice">{note}</div>', unsafe_allow_html=True)
         parts_section(loaded[arm], context, pairs)
         with st.expander("This case, update by update", key="meko-fold-case"):
-            case_section(demo, arm, context, pairs, G.choice_note(demo, show))
+            case_section(demo, arm, context, pairs)
     with st.expander("What the system learned, and what it could not find", key="meko-fold-learned"):
         learning_section(loaded[D.ON], show)
     with st.expander("How Meko is used: every feature, agent and call", key="meko-fold-usage"):

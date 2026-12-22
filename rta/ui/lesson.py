@@ -34,7 +34,7 @@ TRANSFERS = ("instant_transfer", "sepa_transfer")
 def invitation(show: D.Showcase) -> str:
     """The help of the first button: what it does."""
     return (
-        f"Memory on recognised the attack in the chart because an analyst had confirmed an earlier one "
+        f"Memory on matched the chosen example to an earlier attack that an analyst had confirmed "
         f"({show.feed_id}). Start without that confirmation: the world is replayed in a few seconds. Then "
         "confirm the attack yourself and see what changes. The switches in the sidebar do the same for any "
         "confirmation."
@@ -54,14 +54,14 @@ def _day(when: datetime) -> str:
 
 
 def earlier_attack(world: D.World, item: FeedItem) -> str:
-    """The attack behind a feed item, from its own events: when, the money transferred, whose account."""
+    """The attack behind a feed item, from its own events: whose account, the day of its first event (a
+    transfer can fall on the next one), its steps and the money transferred."""
     events = _events(world, item)
     whose = " and ".join(dict.fromkeys(e["account_id"] for e in events))
     day, steps = _day(D.parse_ts(events[0]["ts"])), D.plural(len(events), "step")
     moved = sum(e["payload"]["amount_eur"] for e in events if e["event_type"] in TRANSFERS)
-    if moved:
-        return f"On {day} an attacker transferred €{moved:,.0f} from customer {whose} in {steps}"
-    return f"On {day} an attacker was in customer {whose}'s account for {steps}"
+    money = f"€{moved:,.0f} transferred" if moved else "no transfer"
+    return f"An attack on customer {whose} began on {day} ({steps}, {money})"
 
 
 def before(wi: W.WhatIf) -> str:
@@ -70,12 +70,12 @@ def before(wi: W.WhatIf) -> str:
     you = "**You are the analyst.**"
     if len(wi.withheld) == 1:
         return (
-            f"{you} {earlier_attack(world, wi.withheld[0])}, and nobody has told the detector. Confirm it, "
+            f"{you} {earlier_attack(world, wi.withheld[0])}, and nobody told the detector. Confirm it "
             "and watch the result."
         )
     named = W.and_words([f"{f.feed_id} (customer {_events(world, f)[0]['account_id']})" for f in wi.withheld])
     return (
-        f"{you} Nobody has told the detector of {len(wi.withheld)} earlier attacks: {named}. Confirm them, "
+        f"{you} Nobody told the detector of {len(wi.withheld)} earlier attacks: {named}. Confirm them "
         "and watch the result."
     )
 

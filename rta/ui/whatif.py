@@ -358,7 +358,7 @@ def reason(wi: WhatIf, campaign: D.Campaign) -> str:
     step = campaign.event_ids.index(event_id) + 1
     return (
         f"At step {step} of {len(campaign.event_ids)} the score is {new[event_id]['score']} {without(wi)} "
-        f"and {old[event_id]['score']} {EVERY}; a hold or block needs {wi.demo.cutoff}."
+        f"and {old[event_id]['score']} {EVERY} (not drawn); a hold or block needs {wi.demo.cutoff}."
     )
 
 
