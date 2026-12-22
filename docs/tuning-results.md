@@ -56,6 +56,27 @@ showed 0 every time, also after some 1,900 calls of each kind, so they check not
 counts are the only ones. The fault is reported to Meko
 ([yugabyte/meko#587](https://github.com/yugabyte/meko/issues/587)).
 
+## What the live runs showed
+
+Counted on 22 December from the two live runs that count and from FakeMeko runs of the same worlds. The
+FakeMeko runs are replays from their own stored model answers. These are the worlds that the cutoffs were
+fitted on, so this is not a result of the study either.
+
+- **On live Meko, 99.5% of events got the same action as on FakeMeko** (4,266 of 4,287; 483 of 498 case
+  updates). None of the 21 differences comes from Meko: with the model's answers held, live Meko's evidence
+  gives the same action on every event.
+- **We saw no old answers to repeated questions.** On all 47 repeated questions with a newly stored pattern,
+  the answer held it. In all 53 cases in which a new signal belonged in the answer by Meko's own score, it
+  was there. But few were repeated within minutes.
+- **Live Meko almost always left out the signals that hold every word of the question.** It returned one for
+  1 of 89 such questions, FakeMeko for 98 of 98.
+  [yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588) says that a new memory with the exact
+  question in it did not come back either. We saw it on first askings too, so here an old answer does not
+  explain it.
+
+[The live runs, next to FakeMeko](live-evidence.md) has the tables, what these counts do not show, and one
+live decision step by step.
+
 ## Time-to-searchable
 
 | Value | Measured |

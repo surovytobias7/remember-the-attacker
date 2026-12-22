@@ -151,6 +151,13 @@ passed; fixing one problem can reveal the next.
 - the seed may not be run (a reported seed before the freeze); with `--frozen`, there is no valid
   record, the world is not in its live replication, or it has no τ for the arm on both backends.
 
+## The tuning runs
+
+`rta agreement` refuses the two pairs of tuning runs: they recorded the default cutoff, because τ was fitted
+from them afterwards, and their FakeMeko runs are replays from stored model answers. `rta liveruns`
+counts those two pairs, with the same checks but for these two points
+([the live runs, next to FakeMeko](live-evidence.md)).
+
 ## Live-path runs
 
 The live path's `summary.json` records `memory`, `poisoning`, `cutoff`, `generator_version`,
