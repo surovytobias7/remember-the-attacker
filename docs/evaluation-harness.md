@@ -87,13 +87,25 @@ first flagged a wave-2 campaign early (`rta/eval/evidence.py`; `descriptive.memo
 `eval.json`, a section of its own in `eval.md`): an exact identifier, a recalled pattern, a shared signal
 or none. It is the split of `rta recall` ([`docs/detection.md`](detection.md), "Pilot on the development
 worlds"), by that command's own functions, for the campaigns that only arm C caught early and for all
-that it caught early. Three counts go with it: the catches that needed memory's own weight in the score,
+that it caught early. Three counts go with it: the catches that would be lost without the points that the
+code adds to the score for memory (one that would only come later is not among them, see below),
 the exact-identifier catches in which a recalled memory, or a recalled pattern, had been verified too,
 and the events on which arm C asked its agents and arm A did not (on development worlds without wave 3's,
 as for the targeted actions above). It needs arms A and C and arm C's traces; `rta eval --frozen` reads
 them from `trace.jsonl`, and refuses traces of another run or that do not belong to the run's decisions.
 It is a description without a test, added after the reported results were known
 ([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-report-evidence-split.md)).
+
+**Arm C's flags without the points for memory.** When the code has verified a memory match in a case, it
+adds points to the case's score. The report says what they do to arm C's wave-2 flags
+(`rta/eval/weight.py`; `descriptive.memory_weight` in `eval.json`, a section of its own in `eval.md`). It
+scores every decision of arm C again from the same recorded channel risks without them, and compares the
+two scores: at how many of the catches the first flag stays, comes later or is gone, how much later in
+steps and minutes, the mean time early of both, and, at every cutoff, the campaigns caught early and the
+genuine customers flagged. The model had been told the verified patterns when it gave those risks, so this
+is not arm C without memory. It needs arm C only, with its traces, read and checked as above. It is a
+description without a test, added after the reported results were known
+([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-results-weight-and-strict-cutoffs.md)).
 
 **What arm C's memory searches had to choose from.** When a search returns everything that is stored, its
 ranking decides nothing about what the code gets to verify. The report counts how often that was so

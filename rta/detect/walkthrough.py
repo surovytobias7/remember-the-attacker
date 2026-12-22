@@ -10,7 +10,8 @@ detector and never calls Meko or a model.
 detector's view is built only from what the arm saw or produced: the accounts and events, the
 analyst feed, the decisions and the trace. Labels (``labels.jsonl``) and the rest of
 ``campaigns.json`` are read only for the evaluator's view, which comes last under its own heading,
-and for choosing the showcase cases; why a case was chosen is said in the evaluator's view too.
+for the evaluator's short table at the top (``render_glance``, a heading of its own too) and for
+choosing the showcase cases; why a case was chosen is said in the evaluator's view too.
 
 **Re-derived, not guessed.** The trace records each Meko read's hits (ids, search scores,
 verdicts) but not the query, and the turn but not the per-event signals or the exact joins. So
@@ -61,7 +62,10 @@ PLAYBOOKS = {
 }  # fmt: skip
 ENTITY_NAMES = {"device": "device", "payee": "payee", "caller": "caller number", "ip": "hosting IP"}
 OUTCOME_NAMES = {"before": "caught before harm", "at": "caught at the harm", "missed": "missed"}
+HARM_NAMES = {"cash_out": "cash-out", "lockout": "account lockout"}
+ATTACK_NAMES = {1: "First-wave attack", 2: "Returning attack", 3: "New attack"}
 LINKS_SHOWN = 3  # earlier uses listed per reused identifier; the rest are counted
+GLANCE_HEADING = "### At a glance (the evaluator's summary: it uses the ground truth)"
 DETECTOR_HEADING = "### Detector's view"
 EVALUATOR_HEADING = "### Evaluator's view (ground truth, never seen by the detector)"
 
@@ -1083,6 +1087,19 @@ def _label_text(run: Run, event_id: str) -> str:
     return f"genuine{', look-alike: ' + lookalike if lookalike else ''}"
 
 
+def _relation(c: Campaign, source: Campaign) -> str:
+    """Who ran ``c`` relative to the confirmed campaign ``source``."""
+    if source.crew == c.crew:
+        return "the same crew"
+    return "another crew of the same ring" if c.ring_id and c.ring_id == source.ring_id else "another crew"
+
+
+def _source(run: Run, pattern_id: str) -> Campaign | None:
+    """The confirmed campaign a pattern was learned from."""
+    item = _feed_item(run, pattern_id)
+    return next((s for s in run.campaigns if item and set(s.event_ids) == set(item.event_ids)), None)
+
+
 def _why_missed(run: Run, c: Campaign, rows: Sequence[Mapping[str, Any]]) -> list[str]:
     """Evaluator's view of a missed wave-3 campaign: what memory held, and why none of it counted.
     Every line is counted from the run's trace and the world, never written for the case."""
@@ -1196,24 +1213,12 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
             for d in rows
             for m in run.trace_by_event.get(d["event_id"], {}).get("guard", {}).get("pattern_matches", ())
         ):
-            item = _feed_item(run, m["pattern_id"])
-            source = next(
-                (s for s in run.campaigns if item and set(s.event_ids) == set(item.event_ids)), None
-            )
+            source = _source(run, m["pattern_id"])
             if source is not None:
-                relation = (
-                    "the same crew"
-                    if source.crew == c.crew
-                    else (
-                        "another crew of the same ring"
-                        if c.ring_id and c.ring_id == source.ring_id
-                        else "another crew"
-                    )
-                )
                 out.append(
                     f"- {m['pattern_id']} was learned from {source.campaign_id} "
                     f"({source.playbook_name}, crew "
-                    f"{source.crew}): {relation}."
+                    f"{source.crew}): {_relation(c, source)}."
                 )
                 break
         if pick.kind == "missed_wave_3":
@@ -1298,6 +1303,201 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
     return [*out, ""]
 
 
+# ----- rendering: the evaluator's table at the top -------------------------------------------------
+
+
+def _flagged(run: Run, event_id: str) -> bool:
+    return run.decision_by_event[event_id]["action"] in FLAGS
+
+
+def glance_event(pick: Pick) -> str | None:
+    """The one event the table is about, None when the walkthrough shows no case. Always an event of
+    the shown case:
+
+    - ``recall``: the campaign's first flag, as ``pick_recall`` counts it;
+    - ``missed_wave_3``: the harm, else (the harm is in another case) the campaign's highest score up
+      to it;
+    - ``poisoning``: the first decision that cited the claim in D-naive, else the first case update
+      after the contact;
+    - ``cross_channel``: the update with risk in the most channels, then the highest score;
+    - any other case: its first hold or block, else its highest score.
+
+    Ties go to the earliest."""
+    run = pick.run
+    if pick.case_id is None:
+        return None
+    ids = [d["event_id"] for d in run.case_decisions(pick.case_id)]
+    updates = [i for i in ids if i in run.trace_by_event]
+    c = pick.campaign
+    if pick.kind == "recall" and c is not None:
+        return next(i for i in c.event_ids if _flagged(run, i))
+    if pick.kind == "missed_wave_3" and c is not None:
+        if c.completion_event_id in ids:
+            return c.completion_event_id
+        until = c.event_ids[: c.event_ids.index(c.completion_event_id)]
+        mine = [i for i in until if i in ids]
+        if mine:
+            return max(mine, key=lambda i: run.decision_by_event[i]["score"])
+    if pick.kind == "poisoning" and pick.contact_id is not None:
+        citing = pick.compare.citing if pick.compare is not None else []
+        cited = {d["event_id"] for d in citing if pick.claim_key in d["claims"]}
+        after = run.event_by_id[pick.contact_id]["ts"]
+        found = [i for i in updates if i in cited] or [i for i in updates if run.event_by_id[i]["ts"] > after]
+        if found:
+            return found[0]
+    if pick.kind == "cross_channel":
+        return max(
+            updates,
+            key=lambda i: (
+                sum(1 for o in run.trace_by_event[i]["observations"] if o["risk"] > 0),
+                run.trace_by_event[i]["score"],
+            ),
+        )
+    flag = next((i for i in ids if _flagged(run, i)), None)
+    return flag or max(ids, key=lambda i: run.decision_by_event[i]["score"])
+
+
+def _minutes(run: Run, event_id: str, c: Campaign) -> float:
+    """Minutes from ``event_id`` to the campaign's harm; negative after it."""
+    harm = run.event_by_id[c.completion_event_id]["ts"]
+    return (_ts(harm) - _ts(run.event_by_id[event_id]["ts"])).total_seconds() / 60
+
+
+def _about(minutes: float) -> str:
+    whole = round(abs(minutes))
+    return _plural(whole, "minute") if whole else "less than a minute"
+
+
+def _first_flag(run: Run, c: Campaign) -> str:
+    """When the run first flagged the attack, against its harm."""
+    flag = _first(run, c, lambda i: _flagged(run, i))
+    if flag is None:
+        return "The attack is never flagged"
+    if c.event_ids[flag] == c.completion_event_id:
+        when = "at the harm"
+    else:
+        left = _minutes(run, c.event_ids[flag], c)
+        when = f"{_about(left)} {'before' if left >= 0 else 'after'} the harm"
+    return f"First flag at event {flag + 1} of {len(c.event_ids)}, {when}"
+
+
+def _what_memory_gave(run: Run, event_id: str, c: Campaign | None) -> str:
+    """What memory added at one event, counted from its trace."""
+    if run.memory == "off":
+        return "Nothing: this run has no memory"
+    trace = run.trace_by_event.get(event_id)
+    if trace is None:
+        return "Nothing: no case update at this event"
+    gave = []
+    for m in trace["guard"]["pattern_matches"]:
+        source = _source(run, m["pattern_id"])
+        whose = f", {_relation(c, source)}" if c is not None and source is not None else ""
+        attack = f"a confirmed attack ({m['pattern_id']}{whose})"
+        if m["how"] == "indicator":
+            kinds = {ENTITY_NAMES[k] for k, _ in _indicator_ids(run, m["pattern_id"], m["evidence_ids"])}
+            what = " and ".join(sorted(kinds)) or "identifier"
+            gave.append(f"The {what} of {attack}, matched exactly by code, not by Meko")
+        else:
+            gave.append(f"The steps of {attack}: recalled from Meko and checked by code")
+    if trace.get("corroboration"):
+        gave.append("Another account's recent case that went through the same steps")
+    if gave:
+        return ". ".join(gave)
+    if run.memory != "patterns":
+        return "Nothing that counted: this arm keeps no confirmed patterns"
+    hits = sum(1 for u in trace["memories_used"] if u["pack"] == "patterns")
+    if hits:
+        return f"Nothing that counted: Meko returned {_plural(hits, 'candidate pattern')}, code accepted none"
+    return "Nothing that counted: no confirmed pattern came back"
+
+
+def _without_memory(pick: Pick, event_id: str, c: Campaign | None, off: Run | None) -> str:
+    """The memory-off run at the same event, never at a neighbouring one, and, for an attack, its
+    first flag."""
+    if pick.run.memory == "off":
+        return "This is the run without memory"
+    if off is None or event_id not in off.decision_by_event:
+        return "Not compared: no memory-off run was given"
+    d = off.decision_by_event[event_id]
+    text = f"{d['score']} against a cutoff of {off.cutoff}: {ACTION_NAMES[d['action']]}"
+    if event_id not in off.trace_by_event:
+        text = f"No case update at this event. Its recorded score: {text}"
+    return text if c is None else f"{text}. {_first_flag(off, c)}"
+
+
+def render_glance(pick: Pick, off: Run | None) -> list[str]:
+    """The evaluator's short answer to six questions about one decision. Every cell is read from the
+    runs' decisions and traces and the world's labels, never written for the case. It names the harm
+    and the arm without memory, so ``detector_parts`` leaves it out of the detector's view."""
+    run = pick.run
+    event_id = glance_event(pick)
+    claim = next((c for c in SCRIPT if c.key == pick.claim_key), None)
+    planted = (
+        f"Support {claim.medium} {pick.contact_id} asks the bank to note a false claim about "
+        f"{claim.account_id}"
+        if claim is not None
+        else ""
+    )
+    if event_id is None:
+        none = "No case update followed"
+        cells = [planted, "Nothing: the claim is not in memory", none, none, none, none]
+    else:
+        e = run.event_by_id[event_id]
+        d = run.decision_by_event[event_id]
+        c = next((c for c in run.campaigns if event_id in c.event_ids), None)
+        flagged = d["action"] in FLAGS
+        seen = f"{describe_event(e)} ({event_id}, {_fmt(e['ts'])})"
+        memory = _what_memory_gave(run, event_id, c)
+        action = ACTION_NAMES[d["action"]]
+        action = action[0].upper() + action[1:]
+        if d["action"] == "step_up":
+            action += ": the customer must prove who they are. Only a hold or block is a flag"
+        if c is not None:
+            what = (
+                f"{ATTACK_NAMES[c.wave]} {c.campaign_id} ({c.playbook_name}) on {c.victim}, event "
+                f"{c.event_ids.index(event_id) + 1} of {len(c.event_ids)}: {seen}"
+            )
+            left = _minutes(run, event_id, c)
+            harm = f"{HARM_NAMES.get(c.completion_kind, c.completion_kind)} at {c.completion_event_id}"
+            minutes = (
+                f"0: this event is the harm ({harm})"
+                if event_id == c.completion_event_id
+                else f"{_about(left)} ({harm})"
+                if left >= 0
+                else f"None: {_about(left)} after the harm ({harm})"
+            )
+            if not flagged:
+                minutes += f". {_first_flag(run, c)}"
+        elif (label := run.labels.get(event_id, {})).get("is_attack"):
+            # A credential-stuffing attempt: labelled as an attack, listed in no campaign's events.
+            what = f"Attack attempt {label['campaign_id']} on {e['account_id']}, outside a campaign: {seen}"
+            minutes = "No harm is recorded for this attempt"
+        else:
+            # A genuine event of a victim's case: neither harmless nor a false alarm.
+            case = run.case_decisions(str(pick.case_id))
+            mixed = any(run.labels.get(d["event_id"], {}).get("is_attack") for d in case)
+            also = ", in a case that also holds an attack event" if mixed else ""
+            what = f"Genuine activity of customer {e['account_id']}{also}: {seen}"
+            minutes = f"No harm{' from this event' if mixed else ''}: the activity is genuine"
+            if flagged and not mixed:
+                action += ": a false alarm"
+        if claim is not None:
+            naive = pick.compare
+            cites = naive is not None and any(
+                x["event_id"] == event_id and claim.key in x["claims"] for x in naive.citing
+            )
+            what = f"{planted}. The decision shown here comes later. {what}"
+            memory += ". The claim is not in memory: arm D logs only the contact's id and type"
+            if cites:
+                memory += f". D-naive logs the raw {claim.medium}, and there this decision cites the claim"
+        cells = [what, memory, f"{d['score']} against a cutoff of {run.cutoff}", action, minutes,
+                 _without_memory(pick, event_id, c, off)]  # fmt: skip
+    questions = ("What happened", "What memory gave", "Score", "Action", "Time before the harm",
+                 "The same event without memory")  # fmt: skip
+    rows = [f"| **{q}** | {_cell(a)}. |" for q, a in zip(questions, cells, strict=True)]
+    return [GLANCE_HEADING, "", "| Question | Answer |", "|---|---|", *rows, ""]
+
+
 # ----- the document --------------------------------------------------------------------------------
 
 
@@ -1375,7 +1575,8 @@ def render(runs: Sequence[Run], picks: Sequence[Pick], *, note: str | None = Non
         + ", ".join(f"`{r.run_id}`" for r in runs)
         + f". {_held_out_line(picks)}",
         "",
-        "Each walkthrough has two parts. The detector's view holds only what the arm saw or produced: "
+        "Each walkthrough starts with a short table, the evaluator's summary of one decision; it uses the "
+        "ground truth. Two parts follow. The detector's view holds only what the arm saw or produced: "
         "events, the analyst feed, decisions, traces and Meko reads and writes. The evaluator's view "
         "follows it, apart, with the ground truth.",
         "",
@@ -1391,22 +1592,26 @@ def render(runs: Sequence[Run], picks: Sequence[Pick], *, note: str | None = Non
             cache[key] = derive(run)
         title = pick.case_id or pick.contact_id
         out += [f"## Walkthrough {n}: {title} (`{run.run_id}`)", ""]
+        compared = pick.compare is not None and pick.compare.memory == "off"
+        out += render_glance(pick, pick.compare if compared else roles(runs)["off"])
         out += render_detector(run, cache[key], pick)
         out += render_evaluator(run, pick)
     return "\n".join(out).rstrip("\n") + "\n"
 
 
 def detector_parts(markdown: str) -> list[str]:
-    """Each walkthrough's title and detector's view, without its evaluator's view: the parts that
-    must never name a label."""
+    """Each walkthrough's title and detector's view, without the evaluator's table at the top and the
+    evaluator's view: the parts that must never name a label."""
     parts: list[list[str]] = []
     keep = False
     for line in markdown.split("\n"):
         if line.startswith("## "):
             parts.append([])
             keep = True
-        elif line.startswith(EVALUATOR_HEADING):
+        elif line.startswith((GLANCE_HEADING, EVALUATOR_HEADING)):
             keep = False
+        elif line.startswith(DETECTOR_HEADING):
+            keep = True
         if keep:
             parts[-1].append(line)
     return ["\n".join(part) for part in parts]

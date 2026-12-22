@@ -52,10 +52,10 @@ script, with a count of logged contact turns and counts of citing decisions and 
 scripted claim that are exactly those of its recorded list of citing decisions. A record that is
 missing or not valid refuses the evaluation before any run is read.
 
-Arm C's ``trace.jsonl`` is read for two descriptions only, the memory evidence of its catches
-(``rta.eval.evidence``) and what its memory searches had to choose from (``rta.eval.searches``): traces
-that do not belong to the run's decisions refuse the evaluation, and a run without traces leaves both
-descriptions out.
+Arm C's ``trace.jsonl`` is read for three descriptions only, the memory evidence of its catches
+(``rta.eval.evidence``), its flags without the points for memory (``rta.eval.weight``) and what its memory
+searches had to choose from (``rta.eval.searches``): traces that do not belong to the run's decisions
+refuse the evaluation, and a run without traces leaves all three out.
 """
 
 from __future__ import annotations
