@@ -90,7 +90,25 @@ had signals in. All of it is counted from the trace and the world.
 
 ## What each walkthrough shows
 
-**The detector's view** comes first and holds only what the arm saw or produced: the accounts and
+**At a glance** comes first: the evaluator's short table about one decision of the case, with six
+answers. What happened, what memory gave, the score against the cutoff, the action, the time before the
+harm, and the same event in the memory-off run. It uses the ground truth, so it has a heading of its own
+and is no part of the detector's view. Every cell is read from the runs and the labels by code. The
+decision is:
+
+- for a returning campaign, its first hold or block;
+- for a missed wave-3 campaign, the event of the harm (if the harm is in another case, the campaign's
+  highest score up to it);
+- for a poisoning attempt, the first decision that cited the claim in D-naive, else the first case
+  update after the contact;
+- for a cross-channel case, the update with risk in the most channels, then the highest score;
+- for any other case, its first hold or block, else its highest score.
+
+The last row is what the memory-off run recorded at that same event, never at a neighbouring one. When
+that run made no case update there, the row says so. For an attack it adds when that run first
+flagged it.
+
+**The detector's view** follows and holds only what the arm saw or produced: the accounts and
 events, the analyst feed, the decisions, the trace and its Meko reads and writes. In time order:
 
 - the confirmed patterns the run had learned from the analyst feed before the case opened (feed
@@ -112,7 +130,7 @@ events, the analyst feed, the decisions, the trace and its Meko reads and writes
 - in the poisoning walkthrough, first the support contact itself: its decision and the turn arm D
   logs for it (event id and type only), with the number of support contacts in the shown period.
 
-**The evaluator's view** follows under its own heading and holds the ground truth: why the case
+**The evaluator's view** comes last, under its own heading, and holds the ground truth: why the case
 was chosen, the label of every event in the timeline, the campaign (wave, playbook, crew, ring,
 victim, harm and this arm's outcome, the memory-off arm's first flag, and the confirmed campaign
 the pattern came from), the genuine customer's explanation, or the poisoning claim, its citations in
@@ -148,8 +166,8 @@ untrusted support transcript (arm D-naive stores them on purpose), so it stays o
 > **Development-world illustration.** This is the first showcase walkthrough generated from
 > development world 100 with rules agents on FakeMeko at the default cutoff 72, at commit
 > `ab77f16` plus this change, and generated again on 22 Dec 2026, when the wording of its reason was
-> corrected (that line only). Development worlds are the pilot's; nothing here is a reported
-> result (the walkthroughs of the reported runs are in
+> corrected and the "At a glance" table was added (nothing else changed). Development worlds are the
+> pilot's; nothing here is a reported result (the walkthroughs of the reported runs are in
 > [`docs/walkthroughs-reported.md`](walkthroughs-reported.md)). The other two showcase walkthroughs
 > are left out for length: a genuine customer's help-desk look-alike that the memory-off arm holds
 > and the memory arm blocks one update earlier, because its case followed a confirmed pattern's steps
@@ -173,6 +191,17 @@ uv run rta walkthrough data/generated/runs/seed-100-memory-patterns-rules \
 ```
 
 ### Walkthrough 1: case-0040 (`seed-100-memory-patterns-rules`)
+
+#### At a glance (the evaluator's summary: it uses the ground truth)
+
+| Question | Answer |
+|---|---|
+| **What happened** | Returning attack W2-02 (credential stuffing) on C0074, event 3 of 8: login success, password, fp-d6c71945d150, Bratislava, SK (residential) (ev-01173, 2026-11-17 14:57:26 UTC). |
+| **What memory gave** | The device of a confirmed attack (pattern-1, another crew of the same ring), matched exactly by code, not by Meko. |
+| **Score** | 76 against a cutoff of 72. |
+| **Action** | Block. |
+| **Time before the harm** | 59 minutes (cash-out at ev-01184). |
+| **The same event without memory** | 46 against a cutoff of 72: allow. First flag at event 7 of 8, at the harm. |
 
 #### Detector's view
 

@@ -122,6 +122,12 @@ def test_the_strongest_evidence_in_the_case_names_the_class():
         "ev-5": ("indicator", False, False),
     }
     assert {e.without_memory for e in found.values()} == {60}  # the risk alone
+    # An exact identifier's points alone: none without one, and not those of the shared signal of ev-4's case.
+    alone = trace("ev-5", how=("indicator",))["score"]
+    assert {event: e.identifier_only for event, e in found.items()} == {
+        "ev-1": 60, "ev-2": 60, "ev-3": 60, "ev-4": alone, "ev-4b": alone, "ev-5": alone,
+    }  # fmt: skip
+    assert 60 < alone < made[3]["score"]
     weights = [t["score"] for t in made[:4]]
     assert 60 == weights[0] < weights[1] < weights[2] < weights[3]  # stronger evidence weighs more
 
@@ -158,15 +164,15 @@ def world_run(seed, campaigns, evidence_of, asked=(), withheld=()):
 def test_a_catch_is_classed_at_its_first_flag_and_needs_memory_only_if_every_event_does():
     E = evidence.Evidence
     found = {
-        "c0-0": E("indicator", True, True, 95),  # flagged by the model's risks alone
-        "c1-0": E("none", False, False, 60),
-        "c1-1": E("indicator", False, False, 70),
-        "c1-2": E("indicator", True, True, 88),
-        "c2-0": E("behaviour", True, True, 80),  # needed memory here, but not at the next event
-        "c2-1": E("behaviour", True, True, 89),
-        "c3-0": E("none", False, False, 90),
-        "c4-0": E("behaviour", True, True, 80),  # arm A caught this one too
-        "c6-0": E("indicator", True, False, 95),  # a shared signal, no pattern
+        "c0-0": E("indicator", True, True, 95, 95),  # flagged by the model's risks alone
+        "c1-0": E("none", False, False, 60, 60),
+        "c1-1": E("indicator", False, False, 70, 70),
+        "c1-2": E("indicator", True, True, 88, 88),
+        "c2-0": E("behaviour", True, True, 80, 80),  # needed memory here, but not at the next event
+        "c2-1": E("behaviour", True, True, 89, 89),
+        "c3-0": E("none", False, False, 90, 90),
+        "c4-0": E("behaviour", True, True, 80, 80),  # arm A caught this one too
+        "c6-0": E("indicator", True, False, 95, 95),  # a shared signal, no pattern
     }
     caught = {"c0": [97], "c1": [60, 96, 97], "c2": [91, 95], "c3": [90], "c4": [92], "c5": [88], "c6": [96]}
     c = {"cutoff": 89, "worlds": [world_run(100, caught, found, asked=("c0-0", "c1-1", "c1-2"))]}
@@ -186,7 +192,7 @@ def test_a_catch_is_classed_at_its_first_flag_and_needs_memory_only_if_every_eve
 
 
 def test_nothing_of_a_withheld_wave_is_counted():
-    found = {"c0-0": evidence.Evidence("indicator", False, False, 95)}
+    found = {"c0-0": evidence.Evidence("indicator", False, False, 95, 95)}
     scores = {"c0": [95], "c1": [95, 96]}
     c = world_run(100, scores, found, asked=("c0-0", "c1-0", "c1-1"), withheld=("c1",))
     a = world_run(100, {"c0": [0], "c1": [0, 0]}, None, withheld=("c1",))

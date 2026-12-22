@@ -52,7 +52,10 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   expected by design, and H6 counts citations, not changed actions
   ([details](results.md#memory-poisoning-d-against-d-naive-h6)).
 - **Limits.** The worlds are synthetic, from one generator. The pooled false-alarm rates are under the
-  5% budget, but A, B and C each exceed it in 8 or 9 of the 20 worlds.
+  5% budget, but A, B and C each exceed it in 8 or 9 of the 20 worlds. Genuine customers here never
+  use an attacker's account, device, number or server, so an exact match with a confirmed attack cannot
+  raise a false alarm. In a real bank it can: a mule account also gets genuine payments, and many people
+  share one VPN exit ([the synthetic world](world.md#oracle-check)).
 
 ### What ran on live Meko
 
@@ -110,14 +113,16 @@ such as a caller's phone number, which code matches without Meko. In 7 of the 30
 been verified too. Only 3 had a recalled pattern and no exact identifier, like the case above (on
 FakeMeko), and 2 had no memory evidence
 ([a description counted after the results, no test](results.md#what-memory-evidence-the-catches-had-description-no-test)).
-There is one more difference. The case above needed the points that code adds to the score for memory.
-None of arm C's 108 catches did: the model agents' own risks reached the cutoff. Memory reaches those
-agents through the confirmed patterns that code tells them about.
+There is one more difference. The case above is caught only with the points that code adds to the score
+for memory. Each of arm C's 108 catches would still have come before the harm without those points,
+because the model agents' own risks reached the cutoff in time. But the points can make a catch earlier.
+Memory also reaches those agents through the confirmed patterns that code tells them about.
 
 The first of the [four walkthroughs of the reported runs](walkthroughs-reported.md) shows the common
 evidence: a caller's number leads to the block at the first event, and a recalled pattern is first
-accepted at the fourth update. Arm A catches that campaign too, but only about five minutes before the
-harm. There memory gives an earlier catch, not an extra one.
+accepted at the fourth update. The points decide that first block: the support agent's own risk is 80,
+under the cutoff of 89, and with the points the score is 91. Arm A catches that campaign too, but only
+about five minutes before the harm. There memory gives an earlier catch, not an extra one.
 
 ## The problem: takeover rings come back
 
@@ -180,8 +185,9 @@ flowchart LR
   channels, 30 days, about 2,000 events, three attack waves. In wave 1 (days 3-10) the analyst confirms 3
   of 5 campaigns. Wave 2 (days 12-20) has 6 campaigns by the same crews and ring, which reuse some
   wave-1 infrastructure. Wave 3 (days 22-28) uses new playbooks on new infrastructure. Genuine customers
-  share phones, payees and numbers too, so a reused identifier alone is weak evidence. The detector never
-  reads the labels. ([`docs/world.md`](world.md))
+  share phones, payees and numbers with each other, so a reused identifier alone is weak evidence. They
+  never share one with an attacker, which is easier than in a real bank ("Limits" above). The detector
+  never reads the labels. ([`docs/world.md`](world.md))
 - **Who writes and who reads.** Each channel agent writes the risk signals it raises to the shared
   signals datapack. At each case update with a signal, the decider searches the shared memory for all
   four, before they judge the case, and code gives each of them the confirmed patterns it has verified. A
