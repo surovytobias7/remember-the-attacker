@@ -382,7 +382,9 @@ class Browser:
         if fonts is not None:
             env["FONTCONFIG_FILE"] = str(_font_config(fonts, work))
         self.chromium = playwright.chromium.launch(
-            env=env, args=["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
+            env=env,
+            # No other host; and letters where the font wants them, not moved to whole pixels.
+            args=["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1", "--font-render-hinting=none"],
         )
         self.look = _look()
 
@@ -558,8 +560,8 @@ def running_demo(runs: Path, work: Path) -> Iterator[str]:
             app.wait(timeout=20)
 
 
-def _open_demo(browser: Browser, url: str, width: int) -> Any:
-    page = browser.page(width, 900, 2)
+def _open_demo(browser: Browser, url: str, width: int, scale: float = 2) -> Any:
+    page = browser.page(width, 900, scale)
     page.goto(url)
     if page.evaluate(FIXED_WIDTH_SYSTEM_FONT):
         page.add_style_tag(content="svg text {font-family: sans-serif !important}")
@@ -599,11 +601,13 @@ def place(text: str, kind: str = "block", *after: str, **more: Any) -> dict[str,
 FLAG = ["hold", "block"]
 CHART = "Campaign on the timeline"
 WHY = "Memory recognised a confirmed attack pattern"  # only memory on's column has this sentence
-JOURNEY = {
+TITLE = {
     "title": place("Remember the Attacker"),
     "opening": place("Four channel agents (login"),
     "agents": place("Four channel agents (login, device, transaction, support)", "text"),
     "confirms": place("When an analyst confirms an attack, the memory arm keeps it as a pattern", "text"),
+}
+JOURNEY = {
     "earlier": place("flagged earlier", "card"),
     "genuine": place("Genuine customers flagged", "card"),
     "tab": place("From wave 1 to wave 2", "text"),
@@ -732,11 +736,17 @@ def _document(browser: Browser, name: str, body: str, places: dict[str, dict[str
     return view
 
 
+TITLE_WIDTH = 560  # a narrow window: the title and its paragraph fill the picture, in large letters
+
+
 def photograph_all(browser: Browser, url: str, runs: Path, work: Path) -> dict[str, View]:
     """Every view of the video."""
+    page = _open_demo(browser, url, TITLE_WIDTH, 3)
+    title = _title(_photograph(page, "title", 3, TITLE), Frame())
+    page.close()
     page = _open_demo(browser, url, 1600)
     _lay_out(page, 1600)
-    views = {"intro": _photograph(page, "intro", 2, INTRO)}
+    views = {"title": title, "intro": _photograph(page, "intro", 2, INTRO)}
     _hide_sidebar(page)
     _lay_out(page, 1600)
     views["journey"] = _photograph(page, "journey", 2, JOURNEY)
@@ -953,7 +963,7 @@ def film(
 
     c.cut(0, cards["start"], *cards["start"].at["all"], zoom=1)
     title = views["title"]
-    c.move(script.start_card.end, title, title["all"], over=0.6)
+    c.move(script.start_card.end, title, title["all"], over=0.6, zoom=4)
     c.highlight(s1.when("Each channel sees"), s1.when("and most detectors"), title.at["agents"])
     c.highlight(s1.when("and most detectors"), s1.end, title.at["confirms"])
 
@@ -1294,7 +1304,6 @@ def prepare(
             picture = Image.open(io.BytesIO(browser.html(body, 1920, select=".card"))).convert("RGB")
             cards[name] = View(name, picture, 1, card.text, {"all": (Rect(22, 22, 1876, 886),)})
         journey, sizes = views["journey"], {"earlier": 1.3, "genuine": 1.7}
-        views["title"] = _title(journey, Frame())
         insets = {n: _panel(browser, journey, journey[n], size) for n, size in sizes.items()}
         camera = film(script, views, cards, insets)
         bands = Bands(browser, camera.frame)

@@ -22,8 +22,8 @@ The first command downloads a headless browser, once. The second replays world 1
 on 127.0.0.1 and writes four files to `data/generated/demo-video/` (ignored by git; `--out` changes
 the folder). It stops with a message when a place of a shot is missing from the demo or a spoken
 figure is not on its page, so run it again after every change to the demo. `--preview` makes only the
-contact sheet. A Linux server without emoji fonts needs `--fonts <folder>` with Noto Color Emoji and
-Noto Sans Symbols 2.
+contact sheet; `--gif docs/images/demo.gif` also makes the README's loop again. A Linux server without
+emoji fonts needs `--fonts <folder>` with Noto Color Emoji and Noto Sans Symbols 2.
 
 | File | Use it for |
 |---|---|
@@ -68,9 +68,10 @@ Two cards frame the shots. Each shows the project's name and one line:
 
 ### 1. The problem (0:00-0:17)
 
-**Screen:** the start card, then the demo's title and opening paragraph only (no figures yet). In a
-1600 × 900 page the introduction and the four header figures already show below: crop the recording
-to the title and that paragraph.
+**Screen:** the start card, then the demo's title and opening paragraph only (no figures yet), as
+large as the picture allows. In a 1600 × 900 page they are small, and the introduction and the four
+header figures already show below: make the window narrow (about 560 px), zoom in and crop the
+recording to the title and that paragraph.
 
 **Narration:** "Account takeovers are run by crews and rings, and rings come back with the same
 phone or the same mule account. Each channel sees only part of an attack, and most detectors forget
