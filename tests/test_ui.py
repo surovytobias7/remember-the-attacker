@@ -627,12 +627,15 @@ def test_why_explains_case_updates_standing_scores_and_events_outside_cases(demo
 
 def test_why_names_the_playbook_section_of_each_case_update(demo: D.Demo) -> None:
     # The demo's replays carry the opt-in playbook explanation: from the update's own pattern
-    # search with memory on, ranked in process with memory off. Knowledge-base passages are never
-    # listed as memories used.
-    for arm, source in ((D.ON, "meko"), (D.OFF, "local")):
+    # search with memory on (ranked in process where a pattern card took the playbooks' places in the
+    # results), ranked in process with memory off. Knowledge-base passages are never listed as
+    # memories used.
+    for arm, sources in ((D.ON, {"meko", "local"}), (D.OFF, {"local"})):
         views = [D.why(demo, arm, t["event_id"]) for t in demo.runs[arm].traces]
         assert views
-        assert all(v.playbook is not None and v.playbook.source == source for v in views)
+        assert {v.playbook.source for v in views if v.playbook is not None} == sources
+        assert all(v.playbook is not None for v in views)
+        assert sum(v.playbook.source == "local" for v in views) < 0.1 * len(views) or arm == D.OFF  # type: ignore[union-attr]
         assert all(v.playbook.text and v.playbook.title.startswith(v.playbook.playbook_id) for v in views)  # type: ignore[union-attr]
     assert D.playbook_view(None) is None
     assert (

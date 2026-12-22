@@ -4,7 +4,8 @@ Both arms run with rules agents on FakeMeko through ``rta.detect.run.run_world``
 and ``rta pilot`` do, at the default cutoff (72, the pilot's fitted cutoff for both arms), plus
 the opt-in fraud-playbook explanation (docs/playbooks.md), which adds a section to each case view
 and changes no decision, and the opt-in case-file artifacts (docs/detection.md, "Case files and
-token usage"), which change no decision either. The settings are built here, not read: FakeMeko
+token usage"), which change no decision either. The memory arm also writes the opt-in pattern cards
+(docs/playbooks.md, "Pattern cards"), explanation only too. The settings are built here, not read: FakeMeko
 needs no other setting, so the demo reads no settings file, needs no key and can never spend Meko
 quota, whatever ``RTA_MEKO_MODE`` says.
 
@@ -24,7 +25,7 @@ from pathlib import Path
 
 from rta.config import MekoMode, Settings
 from rta.detect.run import run_world
-from rta.ui.data import AGENTS, ARMS, STAMP, DemoDataError, run_directory, run_stamp, stale_reason
+from rta.ui.data import AGENTS, ARMS, ON, STAMP, DemoDataError, run_directory, run_stamp, stale_reason
 
 
 def demo_settings() -> Settings:
@@ -56,6 +57,7 @@ async def replay(runs: Path, seed: int, arm: str) -> Path:
             settings=demo_settings(),
             playbooks=True,
             meko_trace=True,
+            pattern_cards=arm == ON,  # memory off learns no pattern, so it has no card to write
         )
         made = Path(result["directory"])
         (made / STAMP).write_text(json.dumps(run_stamp(seed, arm), indent=2) + "\n", "utf-8")

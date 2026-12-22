@@ -172,6 +172,7 @@ def run_stamp(seed: int, arm: str) -> dict[str, Any]:
         "cutoff": DEFAULT_CUTOFF,
         "playbooks": True,  # the demo's replays carry the playbook explanation (rta.ui.runs)
         "meko_trace": True,  # and the case-file artifacts (rta.detect.meko_trace)
+        "pattern_cards": arm == ON,  # and, with memory on, the pattern cards (rta.detect.pattern_cards)
         "generator_version": GENERATOR_VERSION,
         "code": code_digest(),
     }
