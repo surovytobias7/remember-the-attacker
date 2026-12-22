@@ -1,21 +1,28 @@
-"""Arm C still is what the tuning freeze froze, on the two tuning worlds.
+"""The code of arm C still replays the two tuning worlds as it did at the tuning freeze.
 
 The live replication of January 2027 runs arm C weeks after the freeze, from a ``main`` that has
-changed since. This test catches a change to the arm before it reaches a live run: on tuning worlds 0
-and 1, at arm C's frozen cutoff, it compares four things with their digests at the tag
-``tuning-freeze`` (bebcd29), where they were computed:
+changed since. On tuning worlds 0 and 1, with the arm as ``rta.eval.arms`` defines it and the τ of
+the freeze record, this test compares four things with their digests at the tag ``tuning-freeze``
+(bebcd29), where they were computed:
 
 - ``decisions``: every decision of a replay with the rules agents;
 - ``traces``: every trace line of that replay (cases, scores, memories read, the guard);
 - ``meko``: every call that replay sends to Meko (tool and arguments, in order), without the
   conversation ids;
-- ``model``: every case input the model agents would be asked, with its system prompt.
+- ``model``: every case input the model client would send, with its system prompt, when it plans the
+  replay. The plan answers each case with the rules, so these are not the exact inputs of a run in
+  which the model answered and its own answers went into the memory.
 
-A digest that differs means the arm decides, remembers or asks something else than the frozen one.
-Undo the change, or put it behind an option that is off in every arm. New digests would not be a fix:
-they would hide that the live runs and the frozen runs no longer compare.
+What it does not see: code that only a model's answer or a live run reaches (the live path, the
+settle waits, the transport), and the model's id, effort, flags and answer schema. The last four are
+the model pin's (tests/test_model_mode.py, tests/test_freeze.py); the live path has its own tests.
 
-Offline: FakeMeko, no model call (the model client only plans), no seed 2-22.
+A digest that differs means that the arm changed, or something the replay needs did (FakeMeko's
+ranking, the form of a trace line). For the arm: undo the change, or put it behind an option that is
+off in every arm. For anything else, new digests need a PR that shows, field by field, that no
+decision, no call to live Meko and no model input changed.
+
+Offline: FakeMeko, no model call, no seed 2-22.
 """
 
 from __future__ import annotations
@@ -23,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -30,11 +38,12 @@ import pytest
 import rta.detect.run
 from rta.config import Settings
 from rta.detect.model_client import ModelClient
+from rta.eval.arms import arm_by_name
+from rta.freeze import load_record
 from rta.memory import FakeMeko
 
-TAU_C = 89  # rta/tuning-freeze.json: τ of arm C, on FakeMeko and on live Meko
-# (how many, SHA-256) at the tag. The model inputs are as many as the live tuning runs' model calls
-# (docs/tuning-results.md, "Model usage").
+RECORD = Path(rta.__file__).with_name("tuning-freeze.json")
+# (how many, SHA-256) at the tag.
 AT_THE_FREEZE = {
     0: {
         "decisions": (2159, "a0851d600a6103cd5514513dce475bd08713a684710d292693492e6b33f728a9"),
@@ -57,9 +66,12 @@ def digest(value: Any) -> str:
 
 
 def replay(seed: int, agents: str, runner: Any = None) -> Any:
+    arm, record = arm_by_name("C"), load_record(RECORD)
+    assert record is not None
     return rta.detect.run.replay_world(
-        seed, memory="patterns", agents=agents, cutoff=TAU_C, runner=runner, settings=Settings()
-    )
+        seed, memory=arm.memory, poisoning=arm.poisoning, agents=agents, cutoff=record.tau("C", "live"),
+        runner=runner, settings=Settings(),
+    )  # fmt: skip
 
 
 async def fingerprint(seed: int, backends: list[FakeMeko]) -> dict[str, Any]:
@@ -81,7 +93,8 @@ async def fingerprint(seed: int, backends: list[FakeMeko]) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("seed", sorted(AT_THE_FREEZE))
-def test_arm_c_is_the_frozen_arm(seed: int, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_arm_c_replays_as_at_the_freeze(seed: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert arm_by_name("C").agents == "model"
     backends: list[FakeMeko] = []
 
     def kept(*args: Any, **kwargs: Any) -> FakeMeko:
