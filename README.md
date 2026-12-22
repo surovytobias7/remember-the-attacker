@@ -26,7 +26,7 @@ caught 75.** It also caught them earlier, and flagged about the same share of ge
 | Twenty synthetic worlds | With memory (arm C) | Without memory (arm A) |
 |---|---|---|
 | Returning campaigns caught before the harm (wave 2) | **108 of 120** | 75 of 120 |
-| How early, on average (a miss counts as 0) | 49.3 minutes, 3.48 steps | 13.5 minutes, 1.68 steps |
+| How early in wave 2, on average (a miss counts as 0) | 49.3 minutes, 3.48 steps | 13.5 minutes, 1.68 steps |
 | Ring accounts flagged after the ring's first confirmed attack | 58 of 58 | 31 of 58 |
 | Genuine customers flagged | 125 of 2,680 (4.7%) | 126 of 2,680 (4.7%) |
 | **New attacks caught before the harm (wave 3)** | **2 of 100** | **10 of 100** |
@@ -38,19 +38,23 @@ the same model agents. Every number is from [`docs/results.md`](docs/results.md)
 
 ![Campaigns caught before the harm, per wave and arm: C catches 108 of 120 wave-2 campaigns against A's 75; on wave 3 C catches 2 of 100 against A's 10](docs/images/results/early-catches.png)
 
-- **The main test** was fixed before any of these runs. It rejects "memory makes no difference" in these
-  worlds: +27.5 percentage points on wave 2, p = 0.000015, with the false-alarm guard passed.
+- **The main test** was fixed before any of these runs. Each arm ran at its own frozen cutoff. The test
+  rejects "memory makes no difference" in these worlds: +27.5 percentage points on wave 2,
+  p = 0.000015, with the false-alarm guard passed.
 - **What memory did not do: help against new attacks.** Wave 3 brings new playbooks on new
   infrastructure. The preregistered hypothesis that memory catches more of it (H2) was not confirmed,
   and the result points the other way (Holm-adjusted p = 0.0645). The counts depend on the cutoff,
   frozen at 89 with memory and at 88 without: in the exploratory
   [cutoff sweep](docs/results.md#cutoff-sweep-detection-against-false-positives), memory catches 8 and
-  no memory 10 at cutoff 88, and 2 and 1 at 89. At no cutoff within the 5% false-alarm budget does any
-  arm catch more than 10 of 100.
-- **Also tested:** confirmed patterns beat shared signals alone (H4). Shared signals alone against no
-  memory (H3), and model agents without memory against plain rules (75 against 80, H5), showed no
-  confirmed difference. No decision of the governed memory cited a planted claim, as designed, against
-  42 of the ungoverned one (H6).
+  no memory 10 at cutoff 88 (where memory flags 5.3% of genuine customers, over the 5% budget), and 2
+  and 1 at 89. At no cutoff within the budget does any arm catch more than 10 of 100.
+- **What carries the gain:** confirmed patterns. They beat shared signals alone (H4). In a
+  [development pilot](docs/submission.md#one-decision-in-one-minute), 22 of the 30 extra catches rested
+  on an exact identifier such as a phone, and 7 on steps recalled from memory.
+- **No confirmed difference:** shared signals alone against no memory (H3), and model agents without
+  memory against plain rules (H5, 75 against 80).
+- **Planted memories:** under simulated word-for-word extraction, no decision of the governed memory
+  cited a planted claim, as designed, against 42 of the ungoverned one (H6).
 - **Limits:** one generator of synthetic worlds, with [far more attacks](docs/world.md) than a real
   bank sees (about 11% of events). Arms A, B and C each go over the 5% false-alarm budget in 8 or 9 of
   the 20 worlds.

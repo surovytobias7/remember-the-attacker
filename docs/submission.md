@@ -13,7 +13,7 @@ caught 75.** It caught them earlier too, and flagged about the same share of gen
 | Twenty synthetic worlds | With memory (arm C) | Without memory (arm A) |
 |---|---|---|
 | Returning campaigns caught before the harm (wave 2) | **108 of 120** | 75 of 120 |
-| How early, on average (a miss counts as 0) | 49.3 minutes, 3.48 steps | 13.5 minutes, 1.68 steps |
+| How early in wave 2, on average (a miss counts as 0) | 49.3 minutes, 3.48 steps | 13.5 minutes, 1.68 steps |
 | Ring accounts flagged after the ring's first confirmed attack | 58 of 58 | 31 of 58 |
 | Genuine customers flagged | 125 of 2,680 (4.7%) | 126 of 2,680 (4.7%) |
 | **New attacks caught before the harm (wave 3)** | **2 of 100** | **10 of 100** |
@@ -33,9 +33,10 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   more of it was not confirmed, and the result points the other way: 2 against 10, Holm-adjusted
   p = 0.0645. Both counts depend on the cutoff, frozen at 89 for C and 88 for A: in the exploratory
   [cutoff sweep](results.md#cutoff-sweep-detection-against-false-positives), A catches 10 and C 8 at
-  88; at 89, A catches 1 and C 2. That changes no test, and at no cutoff within the 5% false-alarm
-  budget does any arm catch more than 10 of 100. Separate exploratory work looks at this weakness
-  ([hybrid detection](hybrid.md), [novel-attack detection](v2-novel-detection.md)).
+  88 (where C flags 5.3% of genuine customers, over the 5% budget); at 89, A catches 1 and C 2. That
+  changes no test, and at no cutoff within the budget does any arm catch more than 10 of 100. Separate
+  exploratory work looks at this weakness ([hybrid detection](hybrid.md),
+  [novel-attack detection](v2-novel-detection.md)).
 - **Confirmed patterns carry the gain (H4).** C beat B, which has shared signals only, on wave 2 (108
   against 77, Holm-adjusted p = 0.000038). Shared signals alone against no memory (H3, 77 against 75)
   and model agents against plain rules (H5, 75 against 80) showed no confirmed difference.
