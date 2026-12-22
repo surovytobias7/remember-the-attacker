@@ -41,7 +41,7 @@ def test_the_world_the_page_drops_is_the_showcase_s():
 
 def test_the_service_gets_the_database_the_shell_has():
     """The live run of the first choice reads the same settings file as the commands before it."""
-    first, fallback = (part.split("```sh", 1)[1] for part in TEXT.split("## Fallback: two runs"))
+    first, fallback = TEXT.split("### 2. The commands", 1)[1].split("## Fallback: two runs")
     assert '. "$AMP"' in first
     assert '--property=EnvironmentFile="$AMP"' in first
     assert "$AMP" not in fallback

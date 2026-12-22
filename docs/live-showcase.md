@@ -118,6 +118,19 @@ RTA_DATABASE_URL='<the URL>'
 
 The log then says `(the server of RTA_DATABASE_URL)` in place of `(Meko AMP)`.
 
+A local server started by hand can end with the login session that started it. In the folder of the
+commands below, this starts it as a service of its own (its data goes to `~/.rta/pgdata`), and the second
+command prints the URL:
+
+```sh
+systemd-run --user --collect --unit=rta-postgres --property=RemainAfterExit=yes \
+  --working-directory="$PWD" --setenv=PATH="$PATH" "$(command -v uv)" run --no-project --python 3.12 \
+  --with pgserver python scripts/dev_postgres.py start
+uv run --no-project --python 3.12 --with pgserver python scripts/dev_postgres.py start
+```
+
+`systemctl --user stop rta-postgres` ends it after the run.
+
 ### 2. The commands
 
 On the server, whose ledger and live-run log the command reads. Meko's key is read from the secrets file
