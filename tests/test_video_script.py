@@ -25,11 +25,11 @@ NUMBER = re.compile(
 )
 
 
-def test_the_shots_fill_the_video_and_stay_under_three_and_a_quarter_minutes():
-    assert [s.number for s in SCRIPT.shots] == list(range(1, 11))
+def test_the_shots_fill_the_video_and_stay_under_three_and_a_half_minutes():
+    assert [s.number for s in SCRIPT.shots] == list(range(1, 12))
     assert SCRIPT.start_card.start == 0
     assert SCRIPT.start_card.end == SCRIPT.result_card.start < SCRIPT.result_card.end == SCRIPT.shots[0].end
-    assert SCRIPT.shots[-1].start == SCRIPT.end_card.start < SCRIPT.end_card.end == SCRIPT.shots[-1].end < 195
+    assert SCRIPT.shots[-1].start == SCRIPT.end_card.start < SCRIPT.end_card.end == SCRIPT.shots[-1].end < 210
     address = "github.com/surovytobias7/remember-the-attacker"
     assert SCRIPT.end_card.text == f"{SCRIPT.shots[-1].narration} {address}"
 
@@ -54,7 +54,7 @@ def test_the_result_is_spoken_and_shown_in_the_first_fifteen_seconds():
     assert SCRIPT.result_card.start <= 3
     for said in ("108 of 120", "Without memory, 75"):
         assert first.when(said) < 13
-    for card, shot in ((SCRIPT.result_card.text, first), (SCRIPT.new_attacks, SCRIPT.shots[7])):
+    for card, shot in ((SCRIPT.result_card.text, first), (SCRIPT.new_attacks, SCRIPT.shots[8])):
         _, bars, note = R.result_bars(card)
         assert [arm for _, _, arm in bars] == ["with shared memory", "without shared memory"]
         assert "synthetic worlds, with FakeMeko" in note
@@ -85,10 +85,12 @@ def test_every_shot_has_its_caption():
     development = "Development world 105 · FakeMeko · not a result"
     study = "Frozen v1 study · worlds 3-22 · FakeMeko, not live Meko"
     live = "Tuning worlds 0-1 · live Meko · a check, not a result"
-    assert [s.lower_third for s in SCRIPT.shots] == [study, *[development] * 6, study, live, study]
+    what_if = f"What-if on d{development[1:]}"
+    shown = [study, *[development] * 4, what_if, *[development] * 2, study, live, study]
+    assert [s.lower_third for s in SCRIPT.shots] == shown
     assert f"evelopment world {R.SEED} " in development
     rules = re.sub(r"\s+", " ", TEXT.split("## Rules for the recording")[1])
-    for caption in (development, study, live):
+    for caption in (development, what_if, study, live):
         assert caption in rules
     # The caption is there from the first to the last picture of the shot.
     for shot in SCRIPT.shots:
@@ -109,6 +111,20 @@ def test_every_spoken_figure_is_checked_against_a_page(shot):
             covered |= set(range(first, first + len(wanted)))
             assert texts
     assert [w for i, w in enumerate(shot.words) if NUMBER.search(w) and i not in covered] == []
+
+
+def test_the_figures_of_the_readme_loop_are_checked_against_the_same_page():
+    """The recorder checks ``FIGURES``, not ``GIF_STORY``: each figure of the loop must be in one of the
+    texts that it looks for on the hard case's page."""
+    told = " ".join(text for _, text in R.GIF_STORY).replace("one point", "1 point")
+    checked = " ".join(t for _, _, view, found in R.FIGURES if view == "hard case" for t in found)
+    figures = re.findall(
+        r"pattern-\d+|\d+ min before the harm|peaks at \d+, \d+ points? under the cutoff", told
+    )
+    assert len(figures) == 4
+    assert [f for f in figures if not re.search(rf"(?<![\w-]){re.escape(f)}(?!\w)", checked)] == []
+    # No other figure is in the loop: only the numbers of the two waves are left.
+    assert re.findall(r"\w+ \d+", re.sub("|".join(figures), "", told)) == ["Wave 1", "Wave 2"]
 
 
 def test_the_study_figures_are_in_the_results_page():
@@ -143,9 +159,9 @@ def test_a_change_of_the_narration_stops_the_recorder():
     with pytest.raises(SystemExit, match="without gaps"):
         R.parse_script(TEXT.replace(" (0:38-", " (0:39-"))
     with pytest.raises(SystemExit, match="end card must fill"):
-        R.parse_script(re.sub(r"\(\d:\d\d(-\d:\d\d, all of shot 10)", r"(3:00\1", TEXT))
-    with pytest.raises(SystemExit, match="no lower-third caption for shot 9"):
-        R.parse_script(TEXT.replace("- shot 9: ", "- the last shot: "))
+        R.parse_script(re.sub(r"\(\d:\d\d(-\d:\d\d, all of shot 11)", r"(3:00\1", TEXT))
+    with pytest.raises(SystemExit, match="no lower-third caption for shot 10"):
+        R.parse_script(TEXT.replace("- shot 10: ", "- the last shot: "))
     with pytest.raises(SystemExit, match="shot without times"):
         R.parse_script(TEXT.replace("(0:17-0:38)\n\n", "(0:17-0:38) "))
     with pytest.raises(SystemExit, match="new-attacks card"):
@@ -158,7 +174,7 @@ def test_every_camera_move_and_outline_fits_its_shot():
     def view(name, width, height):
         return R.View(name, SimpleNamespace(width=width, height=height), 1, "", defaultdict(lambda: place))
 
-    names = ("title", "note", "intro", "easy case", "hard case", "meko", "results", "live")
+    names = ("title", "note", "intro", "easy case", "hard case", "meko", "what-if", "results", "live")
     cards = ("start", "result, no bar", "result, one bar", "result", "new attacks", "end")
     camera = R.film(
         SCRIPT,
