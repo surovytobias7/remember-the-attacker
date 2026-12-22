@@ -332,7 +332,7 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
         9,
         "Live runs on three study worlds are planned for January",
         "live",
-        ("worlds 3-5 of the study is planned for January 2027", "it has not run yet"),
+        ("worlds 3-5 of the study is planned for January 2027", "neither has run yet"),
     ),
 )
 
