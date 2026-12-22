@@ -203,8 +203,9 @@ The video does not mention it, because that sentence would be out of date when t
 - For example: "In January, three study worlds also ran on live Meko." Say only what the page says, name
   only the worlds that finished, and say so when the live counts were worse.
 - Change in this page the narration, the times of shots 9 and 10 and of the end card, and shot 9's
-  caption, which names only the tuning worlds. In the recorder, `FIGURES` needs a row that ties the
-  sentence to its page, and `film` can show that page.
+  caption, which names only the tuning worlds (the rules below and `tests/test_video_script.py` repeat
+  it). In the recorder, `FIGURES` needs a row that ties the sentence to its page, and `film` can show
+  that page.
 
 ## Rules for the recording
 
