@@ -32,6 +32,12 @@ WHAT = {
     "D": "As C, governed: logs only ids of support transcripts",
     "D-naive": "As C, naive: logs raw support transcripts",
 }
+EVIDENCE = (
+    ("indicator", "Exact identifier of a confirmed attack"),
+    ("behaviour", "Recalled pattern, verified by its steps"),
+    ("corroboration", "Shared signal of another account's case, recalled and verified"),
+    ("none", "None"),
+)
 HYPOTHESES = {
     "H2": ("C catches more wave-3 campaigns early than A", "C - A, wave 3"),
     "H3": ("B catches more wave-2 campaigns early than A", "B - A, wave 2"),
@@ -167,6 +173,9 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
     family = {t["name"]: t for t in report["family"]}
     primary, h6, targeted = report["primary"], family["H6"], d["targeted_actions"]
     cells, rate, of = primary["cells"], primary["benign_fp_rate"], arms["A"]["campaigns_by_wave"]
+    only, every = d["memory_evidence"]["only_treatment"], d["memory_evidence"]["all_caught"]
+    assert only["campaigns"] == cells["only_treatment"]
+    assert every["campaigns"] == arms["C"]["caught_before_by_wave"]["2"]
     worlds = report["seeds"]
     naive, governed = ([w[name] for w in h6["worlds"]] for name in ("D-naive", "D"))
     (cited,) = (claim for claim, n in h6["citations_by_claim"]["D-naive"].items() if n)
@@ -197,6 +206,9 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
 
     def targets(label: str, events: int, get: Callable[[str], dict[str, int]], differ: int) -> list[str]:
         return [label, str(events), *(actions(get(n)) for n in ("D", "D-naive")), str(differ)]
+
+    def split(label: str, value: Callable[[dict[str, Any]], int]) -> list[str]:
+        return [label, str(value(only)), str(value(every))]
 
     def sweep(name: str, cutoff: int) -> str:
         row = d["sweep"][name][cutoff - 1]
@@ -261,6 +273,17 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
                  f" C {_pct(rate['C'])}: {'passes' if primary['guard_passes'] else 'fails'}"],
                 ["Worlds where C's rate exceeds A's by more than 1 pp",
                  ", ".join(map(str, primary["worlds_over_guard_margin"]))],
+            ]
+        ],
+        "What memory evidence the catches had (description, no test)": [
+            [
+                ["Strongest memory evidence at C's first flag", f"Only C caught early ({only['campaigns']})",
+                 f"All that C caught early ({every['campaigns']})"],
+                *(split(label, lambda g, kind=kind: g["by_evidence"][kind]) for kind, label in EVIDENCE),
+                split("_Of the exact identifiers: a recalled memory had been verified too_",
+                      lambda g: g["indicator_and_recall"]),
+                split("_Of all: needed the weight that the code adds to the score for memory_",
+                      lambda g: sum(g["missed_without_memory"].values())),
             ]
         ],
         "Secondary tests H2-H6": [
@@ -401,6 +424,11 @@ def statements(report: dict[str, Any]) -> list[str]:
     in_budget = [caught(n, "3", t) for n in ALL for t in range(1, cutoffs + 1)
                  if benign(n, t) <= report["budget"]]  # fmt: skip
     counts = ", ".join(map(str, citing["D-naive"]))
+    only = d["memory_evidence"]["only_treatment"]
+    had = only["by_evidence"]
+    assert had["indicator"] > only["campaigns"] / 2  # "most of that", "most of the extra catches"
+    for group in ("only_treatment", "all_caught"):  # "No catch needed the weight"
+        assert not any(d["memory_evidence"][group]["missed_without_memory"].values())
     found = [
         # In short
         f"caught {k['C', '2']} of {of['2']} campaigns before the harm, against {k['A', '2']} of {of['2']} for"
@@ -408,6 +436,9 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" points, exact two-sided sign-flip p = {p} over the {worlds} worlds",
         f"(A {a['benign_fp_customers']}, C {c['benign_fp_customers']} of {total}: {pct['A']} for both after"
         " rounding)",
+        f"Of the {only['campaigns']} campaigns that only C caught early, {had['indicator']} had an exact"
+        " identifier of a confirmed attack in the case, which the code matches without Meko, and"
+        f" {had['behaviour']} had only a recalled pattern",
         f"C caught {k['C', '3']} of {of['3']} against A's {k['A', '3']} of {of['3']}. This is H2, a secondary"
         f" test: raw p = {raw2}, Holm-adjusted p = {holm2}",
         f"{sum(citing['D'])} of arm D's decisions cited a planted claim, against {sum(citing['D-naive'])} of"
@@ -428,6 +459,9 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" {of['2'] // worlds} wave-2 campaigns caught early",
         # the tests
         primary["verdict"],
+        f"stood behind most of the extra catches, {had['indicator']} of {only['campaigns']}, and Meko's"
+        f" recall alone (here its stand-in's) behind {had['behaviour'] + had['corroboration']}",
+        f"A caught {primary['cells']['both']} of the {k['C', '2']} too",
         f"the observed direction favours the rules ({k['B0', '2']} against {k['A', '2']})",
         f"C caught {k['C', '3']} of {of['3']} wave-3 campaigns early, A {k['A', '3']} of {of['3']}"
         f" (B {b['caught_before_by_wave']['3']}, B0 {rules['caught_before_by_wave']['3']}). H2's sum d is"
