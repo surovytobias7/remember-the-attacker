@@ -80,7 +80,7 @@ cd remember-the-attacker
 uv run --extra ui rta demo      # opens http://127.0.0.1:8501
 ```
 
-![The demo in four steps. Wave 1: the analyst confirms an attack and memory on keeps it as pattern-2. Wave 2: the same crew returns and reuses no identifier, only the steps. Memory on recalls pattern-2, code checks the steps and blocks 13 minutes before the harm. Memory off never flags it: its score peaks at 71, one point under the cutoff](docs/images/demo.gif)
+![The demo in four steps. One attack, replayed twice: without memory it is never flagged, with memory it is blocked 13 minutes before the cash-out. Why: an analyst had confirmed an earlier attack, and memory on kept it as pattern-2. The same crew came back and reused no identifier, only the steps. Code checked the steps: at step 5 of 6 the score is 76 with memory and 64 without; a block needs 72](docs/images/demo.gif)
 
 _One case from development world 105, chosen to show recall, with rules agents on FakeMeko: not a result.
 Recall is the rarer kind: of the 35 campaigns that only memory caught early in the study, 30 had an exact
