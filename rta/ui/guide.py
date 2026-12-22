@@ -350,7 +350,7 @@ def verification_text(learned: D.Learning) -> str:
     signals, accepted = sum(learned.recalls_by_writer.values()), sum(learned.accepted_by_writer.values())
     patterns = learned.candidates_verified + learned.candidates_rejected
     return (
-        f"Code accepted {accepted} of {signals} recalled signals as a corroboration and "
+        f"Code accepted {accepted} of {signals} signal recalls as a corroboration and "
         f"{learned.candidates_verified} of {patterns} pattern candidates. Memory is checked before it is "
         "trusted: most of what a search returns changes nothing."
     )

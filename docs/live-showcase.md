@@ -96,7 +96,7 @@ such a run yet.
 3. **Signals datapack, Artifacts:** `case-0046.ev-01299.json`. Its SHA-256 is the one in the turn.
    Screenshot: the artifact next to the turn's hash.
 4. **Patterns datapack, Self-learning:** the logged pattern searches with Meko's own quality bands.
-   Screenshot: the list.
+   Screenshot: one search of a wave 1 or 2 case, not the list, whose newest searches are from wave 3's days.
 
 If the log does not name `case-0046`, look for `INCOMPLETE` lines first: a gateway that stopped, for
 example at a used-up quota, searches no more. Without one, live Meko did not bring its pattern back for

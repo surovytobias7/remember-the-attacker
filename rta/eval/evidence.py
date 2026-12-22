@@ -241,7 +241,8 @@ def render(report: Mapping[str, Any], stamp: str) -> list[str]:
         "",
         "The strongest memory evidence in the case at the first flagged event before completion (the split of"
         " `rta recall`). In brackets: catches that needed memory's own weight, because with the same channel"
-        " risks and without it no event before completion reaches the cutoff.",
+        " risks and without it no event before completion reaches the cutoff; in the last row, those with a"
+        " pattern.",
         "",
         f"| Evidence | Only {TREATMENT} caught early ({only['campaigns']})"
         f" | All that {TREATMENT} caught early ({every['campaigns']}) |",

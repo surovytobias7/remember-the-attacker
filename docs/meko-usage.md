@@ -10,7 +10,7 @@ Status values:
 What has run where:
 - **The study** ([results](results.md)): all 120 reported runs used FakeMeko, not live Meko.
 - **Live Meko, 15-16 Dec 2026** ([tuning results](tuning-results.md)): arm C with the model agents on the two tuning worlds. The two runs that count made about 500 calls each of `memory_add`, `memory_search`, `context_search` and conversation turns, and caught and flagged as many as on FakeMeko. The cutoffs were fitted on these worlds, so this checks the stand-in and is not a study result. A descriptive live replication of arm C on worlds 3-5 is planned for January 2027.
-- **The demo** ([docs](ui.md)): FakeMeko only. It adds the knowledge base, artifacts and self-learning. The pipeline has not used these three on live Meko yet; each was tried there by hand (last column).
+- **The demo** ([docs](ui.md)): FakeMeko only. It adds the knowledge base, artifacts and self-learning. The pipeline has not used these three on live Meko yet; each was tried there by hand (last column). A [live showcase](live-showcase.md) of all three is prepared and has not run.
 - **The analyst:** confirmations come from the synthetic feed. The demo's analyst queue shows the cases and takes no verdicts.
 
 | Meko feature | What we use it for, and why | Status | Where | Hands-on finding that shaped it |

@@ -48,10 +48,13 @@ the same model agents. The study's numbers are from [`docs/results.md`](docs/res
   [cutoff sweep](docs/results.md#cutoff-sweep-detection-against-false-positives), memory catches 8 and
   no memory 10 at cutoff 88 (where memory flags 5.3% of genuine customers, over the 5% budget), and 2
   and 1 at 89. At no cutoff within the budget does any arm catch more than 10 of 100.
-- **What carries the gain:** confirmed patterns. They beat shared signals alone (H4). In a
-  [development pilot](docs/submission.md#one-decision-in-one-minute) (rules agents, not a result), 22 of
-  the 30 catches that memory added over no memory rested on an exact identifier such as a phone, and 7
-  on steps recalled from memory.
+- **What made the difference:** remembering confirmed attacks. Shared signals alone caught 77 returning
+  campaigns; shared signals and confirmed patterns together caught 108 (H4). With memory, the detector
+  caught 35 campaigns that it did not catch without; the reverse happened twice. Of the 35, 30 had an
+  exact identifier of a confirmed attack in the case, such as a caller's phone number. Code matches these
+  without Meko; in 7 of the 30, a recalled memory had been verified too. Another 3 had only a pattern
+  recalled from memory (on FakeMeko), and 2 had no memory evidence
+  ([a description counted after the results, no test](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
 - **No confirmed difference:** shared signals alone against no memory (H3), and model agents without
   memory against plain rules (H5, 75 against 80).
 - **Planted memories:** under simulated word-for-word extraction, no decision of the governed memory
@@ -68,7 +71,8 @@ runs that count. It caught as many campaigns and flagged as many genuine custome
 of 12 returning campaigns, 12 of 268 customers). The cutoffs were fitted on these worlds, so this
 checks the stand-in and is **not a study result** ([`docs/tuning-results.md`](docs/tuning-results.md)).
 A live replication of arm C on worlds 3-5 of the study is
-[planned for January 2027](docs/live-january.md); it has not run yet.
+[planned for January 2027](docs/live-january.md), and a [live showcase](docs/live-showcase.md) of the
+Meko features that the detector has used only on FakeMeko is prepared; neither has run yet.
 
 ## See it
 

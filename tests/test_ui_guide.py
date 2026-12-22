@@ -195,7 +195,7 @@ def test_the_short_texts_for_memories_and_signals() -> None:
 def test_the_learning_tab_says_how_much_recall_counted(demo: D.Demo) -> None:
     learned = D.learning(demo, D.ON)
     assert G.verification_text(learned).startswith(
-        "Code accepted 21 of 685 recalled signals as a corroboration and 30 of 488 pattern candidates."
+        "Code accepted 21 of 685 signal recalls as a corroboration and 30 of 488 pattern candidates."
     )
 
 
