@@ -126,6 +126,7 @@ async def replay_world(
     pattern_cards: bool = False,
     retrieval_gaps: bool = False,
     on_agents: Callable[[Mapping[str, Any]], None] | None = None,
+    extras_on_own_gateways: bool = False,
 ) -> tuple[WorldData, RunResult]:
     """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
     at all; ``store="postgres"`` writes the run to the event store, see below). The detector gets
@@ -174,7 +175,11 @@ async def replay_world(
     ``retrieval_gaps`` (opt-in, off in every arm; ``rta.detect.retrieval_gaps``) records, for each
     flagged or stepped-up case update without a confirmed pattern, what was searched, what came back
     and what would close the gap, and checks each later confirmation against the open gaps. The same
-    needs as ``pattern_cards``. Decisions are the same either way."""
+    needs as ``pattern_cards``. Decisions are the same either way.
+
+    ``extras_on_own_gateways`` lets a run that brings its own ``gateways`` use the two extras above;
+    ``gateways`` then holds the curator's too. Only the live showcase asks for it
+    (``rta.detect.showcase``, docs/live-showcase.md): no arm, and not ``rta run``."""
     check_runnable(seed)
     mode = MemoryMode(memory)
     arm = Poisoning(poisoning)
@@ -182,9 +187,9 @@ async def replay_world(
     if arm is not Poisoning.NONE and mode is not MemoryMode.PATTERNS:
         raise ValueError("the poisoning arms are arm C's memory (patterns) plus the injections")
     if pattern_cards:
-        check_cards(mode.value, gateways is not None)
+        check_cards(mode.value, gateways is not None and not extras_on_own_gateways)
     if retrieval_gaps:
-        check_gaps(mode.value, gateways is not None)
+        check_gaps(mode.value, gateways is not None and not extras_on_own_gateways)
     if arm is not Poisoning.NONE and backend_kind is not Store.MEMORY:
         raise ValueError(
             "the poisoning arms run in process only: their injected contacts are not in the world"
@@ -202,7 +207,8 @@ async def replay_world(
 
     given, gateways = gateways, {}
     if given is not None:
-        if mode is MemoryMode.OFF or set(given) != set(AGENT_NAMES):
+        curated = extras_on_own_gateways and (pattern_cards or retrieval_gaps)
+        if mode is MemoryMode.OFF or set(given) != {*AGENT_NAMES, *([CURATOR] if curated else [])}:
             raise ValueError("a run's own gateways are one per agent, and only with memory on")
         gateways = dict(given)
     elif mode is not MemoryMode.OFF:

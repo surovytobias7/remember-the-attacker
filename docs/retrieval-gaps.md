@@ -7,7 +7,8 @@ gap. When the analyst later confirms an attack, code checks every open gap again
 
 It is an opt-in explanation ([`rta/detect/retrieval_gaps.py`](../rta/detect/retrieval_gaps.py),
 `replay_world(..., retrieval_gaps=True)`), off in every arm. Only the demo turns it on, in the
-[Meko context tab](ui.md). It has run on FakeMeko only, never on live Meko.
+[Meko context tab](ui.md), and the [live showcase](live-showcase.md), which is prepared but has not run
+live. So it has run on FakeMeko only, never on live Meko.
 
 **A gap is not a missed attack.** Genuine customers get stepped up too. The arm cannot know which case
 is an attack, so a gap is a question for the analyst.
@@ -98,7 +99,8 @@ never stops the decider's searches. A failed or refused call is recorded with it
 On development world 100, waves 1 and 2, that is 72 looks into the log, 1 search and 1 replay, on top of
 the decider's 190 pattern searches. On live Meko this would be a real cost, and the log lookup reads
 only the newest ten rows, so other agents' searches could push the row away. Both are reasons why it is
-refused on the live path.
+refused on the live path. The one exception is the [live showcase](live-showcase.md): one development
+world, on its own allocation, outside the study.
 
 ## Tests
 

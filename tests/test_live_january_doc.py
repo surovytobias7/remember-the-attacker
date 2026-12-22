@@ -20,20 +20,20 @@ OPTIONS = [f"--cost={bucket}=1" for bucket in RUN_BUCKETS] + [
 ]
 
 
-def commands() -> list[list[str]]:
-    """Every ``rta`` command of the page, in its blocks and its tables, without ``rta``."""
-    blocks = "\n".join(re.findall(r"^ *```sh\n(.*?)^ *```", TEXT, re.DOTALL | re.MULTILINE))
+def commands(text: str) -> list[list[str]]:
+    """Every ``rta`` command of a page, in its blocks and its tables, without ``rta``."""
+    blocks = "\n".join(re.findall(r"^ *```sh\n(.*?)^ *```", text, re.DOTALL | re.MULTILINE))
     lines = [re.sub(r"\s#.*", "", line) for line in re.sub(r"\\\n\s*", " ", blocks).splitlines()]
-    lines += re.findall(r"`(uv run rta [^`]*)`", TEXT)
+    lines += re.findall(r"`((?:RTA_\w+=\w+ )*uv run rta [^`]*)`", text)
     found = [match[1] for line in lines if (match := re.search(r'(?:uv run rta|/rta") (.*)', line))]
     filled = [command.replace("<options>", " ".join(OPTIONS)) for command in found]
     return [shlex.split(re.sub(r"<[^>]*>", "1", command)) for command in filled]
 
 
-def parsed() -> list[argparse.Namespace]:
+def parsed(text: str = TEXT) -> list[argparse.Namespace]:
     parser = argparse.ArgumentParser(prog="rta")
     register_all(parser.add_subparsers(dest="command", required=True))
-    return [parser.parse_args(argv) for argv in commands()]
+    return [parser.parse_args(argv) for argv in commands(text)]
 
 
 def test_every_command_of_the_runbook_is_one_rta_takes():

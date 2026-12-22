@@ -99,6 +99,7 @@ BUCKET_TOOLS = {
     "context_search": "context_search",
     "memory_add": "memory_add",
     "kb_search": "knowledgebase_search",
+    "kb_upload": "knowledgebase_upload_document",
 }
 STUDY_POOL = "study"  # the traffic pool of the reported runs (step 3)
 # The fixed probes (L2), frozen in the tuning freeze commit: one search per datapack the arm reads,
