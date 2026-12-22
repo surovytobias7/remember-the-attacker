@@ -1,10 +1,11 @@
 # Demo UI: `rta demo`
 
-`rta demo` replays one development world twice, with memory off (arm A's shape) and memory on
-(arm C's shape: shared signals plus confirmed patterns), and opens a Streamlit app that tells the
-story in under five minutes: the analyst confirms a wave-1 campaign, a wave-2 campaign follows its
-steps or reuses some of its infrastructure, and the memory arm, which knows only that the case
-matches the confirmed pattern, flags it earlier than the arm without memory. The default is world
+`rta demo` replays one development world twice, without memory (arm A's setting in the study) and with
+it (arm C's: shared signals and confirmed attacks), and opens a Streamlit app. Its first screen shows one
+attack: the result without and with memory in one line each, a sentence on why, and both runs' scores on
+a timeline. The story behind it: the analyst confirms a wave-1 campaign, a wave-2 campaign follows its
+steps or reuses some of its infrastructure, and the run with memory, which knows only that the case
+matches the confirmed pattern, flags it earlier than the run without. The default is world
 105, chosen because the story there is a recall from Meko's memory that counted; most of memory's
 extra catches are not of that kind ([The showcase campaign](#the-showcase-campaign)).
 
@@ -56,17 +57,18 @@ also hide Streamlit's "Deploy" button and developer menu.
 Streamlit never ran, the terminal would wait for an answer, with no app served until then. A direct
 `streamlit run` needs `--server.showEmailPrompt false` for that, as in the command above.
 
-![The first screen of the demo on development world 105: what the page is, the four header figures, the wave-3 notice, the six tabs and the box that says why this case is shown](images/ui-journey.png)
+![The first screen of the demo on development world 105: what the page is, the six tabs, one attack's result without memory (never flagged) and with memory (blocked 13 minutes before the cash-out), the sentence on why, the timeline of both runs' scores, and the switches for the analyst's confirmations in the sidebar](images/ui-journey.png)
 
 ## What you can try in one minute
 
 Everything else in the demo is a replay to watch. This part lets you cause something: take one analyst
 confirmation away and see which catches depended on it.
 
-1. Open the demo (world 105). The case shown is W2-05: memory on blocks it 13 minutes before the harm,
-   and memory off never flags it.
+1. Open the demo (world 105). The attack in the chart is W2-05: memory on blocks it 13 minutes before
+   the harm, and memory off never flags it.
 2. In the sidebar, under **Analyst confirmations**, switch **confirmed-2** off (or press **Replay without
-   confirmed-2** at the end of the first tab). After a few seconds the block is gone: at step 5 the score
+   confirmed-2** under the chart). After a few seconds the chart, in the same place, compares memory on
+   with all confirmations and without this one, and the block is gone: at step 5 the score
    is 64 instead of 76, a step-up, and it peaks at 71, one point under the cutoff. Memory on now scores
    every event of W2-05 as memory off does. The other five catches stay.
 3. Press **Put it back**, then switch off another one, or open world 100 in the sidebar:
@@ -94,9 +96,11 @@ withheld every decision and trace line before that confirmation is the saved one
 What-if replays stay in the app's memory: they are never written to disk and never replace the saved
 replays, which stay the default. Wave 3 stays held out.
 
-While a confirmation is withheld, a yellow line under the title says what is missing, the four figures
+While a confirmation is withheld, a yellow line under the title takes the place of the line that says what
+the page is: it says what is missing and repeats that this is no result, a synthetic world, FakeMeko and
+no wave 3. The three figures
 compare with all confirmations instead of with memory off, and the first tab shows before and after: the
-case that was selected, every wave-2 campaign with why its catch is lost or stays (another pattern, an
+attack that was selected, in the chart and step by step, every wave-2 campaign with why its catch is lost or stays (another pattern, an
 exact identifier of another confirmed attack, a shared signal, or the channels alone), any wave-1
 campaign that changed, the genuine customers, and both replays' reasons at one step. Tabs 2 to 5 show
 the what-if replay too, and each says so. The Meko context tab stays on the replay with all
@@ -105,43 +109,58 @@ one attack on both sides.
 
 ## What it shows
 
-The header says first what the page is: a replay of one development world with rules agents on
-FakeMeko, the same detector run twice, and not a result. Then it has four figures: wave-2 campaigns caught before the harm with memory on, against
-memory off; how much earlier memory on flagged the showcase campaign, and against what ("flagged
-earlier" than memory off's first flag, or "flagged before harm" when memory off never flags it);
-genuine customers flagged before wave 3 per arm; and the patterns memory on learned from the
-analyst. The first three are the evaluator's view and say so. Under them, one line says that wave 3 is
-held out, and a folded box, **What am I looking at?**, gives a first-time viewer five lines: a
-development world (not a result), the two arms and the actions, what memory adds, the two views kept
-apart, and where to start. The figures and the tabs are in sight without scrolling on a screen of
-1440 x 900. 🧠 marks memory on recognising
-a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts come from [`rta/ui/guide.py`](../rta/ui/guide.py). Then six tabs:
+The header is short, so that the default attack's result and its whole chart are in sight without
+scrolling in a browser window with room for 1280 x 720 pixels of page. It says what the project is in one sentence and what the page is in a second:
+one chosen example and not a result, a synthetic bank, the same detector run twice with rules agents on
+FakeMeko, wave 3 not shown. The sidebar has the world, what memory off and memory on mean, the switches
+for the analyst's confirmations, how to read the actions, the two views, and the line that says wave 3 is
+held out, with the date and where the results are. 🧠 marks memory on recognising
+a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts
+come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason) and
+[`rta/ui/guide.py`](../rta/ui/guide.py). Then six tabs:
 
-1. **From wave 1 to wave 2.** First a blue **Why this case?** box: why this case is shown (a
-   recalled pattern carried the catch; or none did on this world, and memory on caught it before the harm
-   and memory off did not; or neither, and it has the longest lead), what
-   carried memory's 30 extra catches in the pilot (22 exact identifiers, 7 recalled patterns, 1 shared
-   signal; the generator links the ring's later campaigns to wave 1 by construction), memory's gain on this world against the pilot's average, that it is a development world and
-   not a result, and what memory cost here: each genuine customer flagged with memory on only, with
-   both arms' scores and what memory added, with the pilot's figures (102 of 2,680 genuine customers
-   flagged with memory on, 93 with memory off). Then four beats (the confirmed wave-1 campaign, the analyst's
-   confirmation, the wave-2 campaign memory on recognised, the earlier flag; where memory off never
-   flags the campaign, how close its score came to the cutoff). The beats say what
-   memory on itself knew (the identifier or the behaviour that matched the confirmed pattern) and,
-   marked as the evaluator's view, who ran each campaign: a reused identifier does not mean the
-   same attacker, since the generator gives a ring's crews shared infrastructure. A green
-   **Attack pattern remembered** box then says, in the arm's view only, which case memory on
-   recognised as which confirmed pattern, learned from which analyst feed item, by what (the
-   matched identifier or the behaviour), what it did and, for a behaviour match, how many patterns the
-   search returned, where this one ranked and what code accepted; a caption under it, marked as the
-   evaluator's view, names the confirmed wave-1 campaign the pattern came from and how the crews
-   and the ring relate; only for an exact indicator match across two crews of one ring does it add
-   that the identifier is infrastructure the ring's crews share (world 100's case).
-   Then a
-   timeline of the campaign's events with each arm's score (line) and action (marker shape:
-   ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the step-up level, the harm (marked as the
-   evaluator's) and the update where memory on first counted the confirmed pattern. A table lists
-   each event as both arms saw it with both arms' decisions. **Why?** explains either arm's decision on any event of the campaign from its
+1. **One attack, step by step.** In this order:
+   - **The result**, one line for each run: how long before the harm it held or blocked the attack, that
+     it did so only at or after the harm, or that it never flagged it. Under it, one sentence says what
+     memory on had (a confirmed attack with the same steps or the same identifier, a signal from another
+     customer's case, or nothing that mattered), names a confirmed attack both as the analyst's
+     confirmation and as memory's pattern (confirmed-2 and pattern-2), and compares the two scores at memory on's first flag (or
+     their peaks, when memory on never flags it).
+   - **The timeline** of the attack's events with each run's score (line) and action (marker shape:
+     ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the step-up level, the harm (marked as the
+     evaluator's), both scores and actions at memory on's first flag and, for the chosen example, the update
+     where memory on first counted the confirmed pattern.
+   - **The attack in the chart** can be changed under it, and **Replay without confirmed-2** withholds the
+     confirmation that the chosen example matched.
+   - **Three figures of the whole world**, memory on against memory off: wave-2 campaigns caught before
+     the harm, genuine customers flagged before wave 3, and the confirmed attacks memory on kept. The
+     first two are the evaluator's view and say so.
+   - Two folds. **Why this case?** has in its title how many genuine customers more memory flagged on this
+     world. Inside: why this case is shown (a recalled pattern carried the catch; or none did on this
+     world, and memory on caught it before the harm and memory off did not; or neither, and it has the
+     longest lead), what carried memory's 30 extra catches in the pilot (22 exact identifiers, 7 recalled
+     patterns, 1 shared signal; the generator links the ring's later campaigns to wave 1 by
+     construction), memory's gain on this world against the pilot's average, that it is a development
+     world and not a result, and what memory cost here: each genuine customer flagged with memory on
+     only, with both runs' scores and what memory added, with the pilot's figures (102 of 2,680 genuine
+     customers flagged with memory on, 93 with memory off). **What am I looking at?** gives five lines: a
+     development world (not a result), the two runs and the actions, what memory adds, the two views kept
+     apart, and where to start.
+   - **How memory recognised it**, in four beats: the confirmed wave-1 campaign, the analyst's
+     confirmation, the wave-2 campaign memory on recognised, the earlier flag; where memory off never
+     flags the campaign, how close its score came to the cutoff. The beats say what
+     memory on itself knew (the identifier or the behaviour that matched the confirmed pattern) and,
+     marked as the evaluator's view, who ran each campaign: a reused identifier does not mean the
+     same attacker, since the generator gives a ring's crews shared infrastructure. A green
+     **Attack pattern remembered** box then says, in the arm's view only, which case memory on
+     recognised as which confirmed pattern, learned from which analyst feed item, by what (the
+     matched identifier or the behaviour), what it did and, for a behaviour match, how many patterns the
+     search returned, where this one ranked and what code accepted; a caption under it, marked as the
+     evaluator's view, names the confirmed wave-1 campaign the pattern came from and how the crews
+     and the ring relate; only for an exact indicator match across two crews of one ring does it add
+     that the identifier is infrastructure the ring's crews share (world 100's case).
+
+   A table then lists each event with both runs' decisions. **Why?** explains either arm's decision on any event of the campaign from its
    trace (an event whose case counts a confirmed pattern, at that update or kept from an earlier
    one, opens with a green 🧠 **Memory recognised a confirmed attack pattern** line naming the
    pattern, its feed item and how it matched): score
@@ -283,9 +302,9 @@ What the arms saw and did comes from the events, the analyst feed, `decisions.js
 `trace.jsonl` and the run statistics in `summary.json`. What really happened (which events form
 a campaign, playbooks, crews, victims, outcomes, a case's verdict) comes from the labels and
 `campaigns.json`, which the protocol keeps with the evaluator; the UI reads them after the run
-and marks every such element as the evaluator's view: the header figures, the story's caption,
-the campaign picker, the harm marker on the timeline, the "Harm (evaluator)" column, the outcomes
-and the comparison, the queue's verdict toggle and the expanders.
+and marks every such element as the evaluator's view: the attack's result (marked beside each run's name), its timeline (the caption
+under the chart), the harm marker on it, the picker under it, the figures, the story's
+caption, the "Harm (evaluator)" column, the outcomes and the comparison, the queue's verdict toggle and the expanders.
 
 ## Wave 3 is held out
 
@@ -299,7 +318,7 @@ before any view model is built: every event from the first day of wave 3 on (day
 every decision and trace line of those events. Of `summary.json` only the wave-1 and wave-2
 outcomes and the feed log leave the loader; the genuine customers are counted from the shown
 decisions, not taken from its whole-month figures. Every view therefore ends when wave 3 begins,
-and the header says so. Tests scramble every held-out input in both replays (wave-3 and later
+and the sidebar says so. Tests scramble every held-out input in both replays (wave-3 and later
 decisions, trace lines, labels and events, the wave-3 campaigns and the summaries' wave-3 and
 whole-month figures) and check that every view model and everything the app renders (text,
 tables and the Plotly figures) stays the same. The demo shows development worlds only (100-119):
@@ -375,6 +394,10 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   story's fourth box, pure Python, in the arm's view only.
   [`rta/ui/gaps_app.py`](../rta/ui/gaps_app.py) lays it out. Tested in
   [`tests/test_ui_gaps.py`](../tests/test_ui_gaps.py), with held-out inputs scrambled.
+- [`rta/ui/verdict.py`](../rta/ui/verdict.py): the first thing the demo shows, one attack's result per
+  run and the sentence on why, pure Python like `data.py`. Tested in
+  [`tests/test_ui_verdict.py`](../tests/test_ui_verdict.py) on worlds 105 and 100, with the order of the
+  first tab and a check that no internal name is on the first screen.
 - [`rta/ui/guide.py`](../rta/ui/guide.py): the reading aids, pure Python like `data.py`: the
   intro, why the case is shown and what memory cost, the "memory recognised" texts (the arm's view,
   which never names a campaign, crew or ring) and their evaluator's-view captions, and the Meko
