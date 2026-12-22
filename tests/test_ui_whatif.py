@@ -17,8 +17,6 @@ from typing import Any
 
 import pytest
 
-from rta.config import MekoMode, Settings
-from rta.detect.run import replay_world
 from rta.ui import data as D
 from rta.ui import whatif as W
 from rta.ui.runs import prepare
@@ -27,7 +25,8 @@ from tests.test_ui_guide import FORBIDDEN
 
 SEEDS = (105, 100)
 CONFIRMATIONS = ("confirmed-1", "confirmed-2", "confirmed-3")
-FAKE = Settings.model_construct(meko_mode=MekoMode.FAKE)
+# docs/ui.md's "caught later" statements: steps later -> campaigns.
+LATER = {(105, "confirmed-3"): {2: ["W2-01"]}, (100, "confirmed-1"): {2: ["W2-01", "W1-03"], 3: ["W1-01"]}}
 
 
 @pytest.fixture(scope="module")
@@ -53,12 +52,17 @@ def one(demos: dict[int, D.Demo]) -> dict[tuple[int, str], W.WhatIf]:
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_with_nothing_withheld_it_is_the_real_replay(seed: int) -> None:
+def test_with_nothing_withheld_it_is_the_saved_replay(seed: int, runs: Path) -> None:
+    """The decisions and trace lines of the demo's saved replay, field by field, wave 3 included."""
     _, ours = asyncio.run(W.replay_without(seed, ()))
-    _, real = asyncio.run(replay_world(seed, settings=FAKE, playbooks=True))
-    assert ours.decisions == real.decisions
-    assert ours.traces == real.traces
-    assert ours.stats["feed_items"] == real.stats["feed_items"]
+    saved = runs / f"demo-seed-{seed}-memory-patterns-rules"
+    for name, rows in (("decisions", ours.decisions), ("trace", ours.traces)):
+        lines = (saved / f"{name}.jsonl").read_text("utf-8").splitlines()
+        assert json.loads(json.dumps(rows)) == [json.loads(line) for line in lines]
+    assert (
+        ours.stats["feed_items"]
+        == json.loads((saved / "summary.json").read_text("utf-8"))["stats"]["feed_items"]
+    )
 
 
 def test_the_arm_never_gets_the_withheld_confirmation(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -81,6 +85,8 @@ def test_the_arm_never_gets_the_withheld_confirmation(monkeypatch: pytest.Monkey
     assert given["accounts"] == world.accounts
     assert [f["feed_id"] for f in result.stats["feed_items"]] == ["confirmed-1", "confirmed-3"]
     assert "confirmed-2" not in json.dumps([result.traces, result.decisions])
+    # Nor is it told of a what-if: it runs under the saved replay's run id.
+    assert {t["run_id"] for t in result.traces} == {"seed-105-memory-patterns-rules"}
 
 
 def test_no_label_reaches_the_arm(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -110,6 +116,12 @@ def test_nothing_changes_before_the_withheld_confirmation(
         for a, b in zip(old.decisions, new.decisions, strict=True):
             if D.parse_ts(a["ts"]).timestamp() <= item.confirmed_at:
                 assert a == b
+        early = [
+            [{**t, "run_id": ""} for t in run.traces if D.parse_ts(t["ts"]).timestamp() <= item.confirmed_at]
+            for run in (old, new)
+        ]
+        assert early[0]
+        assert early[0] == early[1]  # but for the label we put on the what-if afterwards
 
 
 def test_the_saved_replays_stay_as_they_are(runs: Path, demos: dict[int, D.Demo]) -> None:
@@ -217,8 +229,8 @@ def test_the_showcase_block_disappears_with_its_confirmation(one: dict[tuple[int
     assert show is not None
     assert W.lead_change(wi, show) == ("never", "13 min with all confirmations")
     assert W.banner(wi) == (
-        "**What if the analyst had not confirmed it?** Memory on was replayed without confirmed-2, so it "
-        "never learned pattern-2. A what-if on development world 105, rules agents on FakeMeko: not a result."
+        "**What-if on development world 105, not a result:** memory on was replayed without confirmed-2, so "
+        "it never learned pattern-2 (rules agents on FakeMeko)."
     )
 
 
@@ -233,9 +245,35 @@ def test_the_docs_table_is_what_the_replays_give(demos: dict[int, D.Demo]) -> No
         wi = asyncio.run(W.what_if(demos[int(seed)], chosen))
         assert f"catches **{after} of 6** wave-2 campaigns before the harm, against {before}" in W.summary(wi)
         assert "They are the same customers." in W.genuine_text(wi)
-        lost = [c.campaign.campaign_id for c in W.changes(wi) if c.lost]
-        if withheld != "all three":
-            assert re.findall(r"(W2-\d\d)[^.]* is lost", words) == lost
+        if withheld == "all three":
+            now = {c.now for c in W.changes(wi) if c.stays}
+            off = D.comparison(wi.base)[D.OFF].wave(2).before
+            assert words == "What the channels alone catch, as many as with memory off"
+            assert now == {"the channels alone"}
+            assert int(after) == off
+            continue
+        change = _by_id(wi)
+        lost = [i for i, c in change.items() if c.lost]
+        assert re.findall(r"(W2-\d\d)[^.]* is lost", words) == lost
+        assert ("flagged only at the harm" in words) == any(change[i].after.outcome == "at" for i in lost)
+        later: dict[int, list[str]] = {}
+        for i, c in change.items():
+            if c.stays and c.after.first_flag.index != c.before.first_flag.index:
+                later.setdefault(c.after.first_flag.index - c.before.first_flag.index, []).append(i)
+        assert later == LATER.get((int(seed), withheld), {})
+        for i in (i for ids in later.values() for i in ids):
+            assert i in words
+        moved = re.search(r"(\d+) decisions? ha|Every decision has the same", W.summary(wi))
+        assert moved is not None
+        assert ("no decision has another score" in words) == (moved[1] is None)
+        assert ("one decision has another score" in words) == (moved[1] == "1")
+        if withheld == "confirmed-1" and seed == "105":
+            for i in ("W2-02", "W2-03"):
+                assert change[i].was == "an exact identifier of pattern-1 (confirmed-1)"
+                assert change[i].now == "an exact identifier of pattern-3 (confirmed-3)"
+        if "takes over" in words:
+            assert change["W2-06"].now == "an exact identifier of pattern-3 (confirmed-3)"
+            assert [i for i, c in change.items() if c.moved] == ["W2-06"]
 
 
 def test_a_catch_stays_when_something_else_carries_it(one: dict[tuple[int, str], W.WhatIf]) -> None:
@@ -308,7 +346,7 @@ def test_every_set_of_confirmations_can_be_withheld(seed: int, demos: dict[int, 
                 assert not any(t["guard"]["pattern_matches"] for t in run.traces)
                 assert (
                     "without confirmed-1, confirmed-2 and confirmed-3, so it never learned pattern-1, "
-                    "pattern-2 or pattern-3."
+                    "pattern-2 or pattern-3 (rules agents on FakeMeko)."
                 ) in texts[0]
 
 
@@ -341,7 +379,7 @@ def test_switching_a_confirmation_off_replays_the_world(runs: Path, monkeypatch:
 
     switches[1].set_value(False).run()
     assert not at.exception, [e.value for e in at.exception]
-    assert "Memory on was replayed without confirmed-2" in at.warning[0].value
+    assert "memory on was replayed without confirmed-2" in at.warning[0].value
     metrics = _metrics(at)
     assert metrics["Wave 2 caught early"] == ("5 of 6", "-1 vs all confirmations (6)")
     assert metrics["W2-05 flagged before harm"] == ("never", "13 min with all confirmations")

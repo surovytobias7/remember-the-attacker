@@ -3,11 +3,12 @@
 Pure Python, like ``rta.ui.data``: no Streamlit or Plotly import.
 
 **A real replay, not a filter on results.** ``replay_without`` builds the pipeline of
-``rta.detect.run.replay_world`` (memory ``patterns``, rules agents, FakeMeko, the default cutoff and the
-playbook explanation) and hands it the analyst feed without the withheld items, so the arm never
-learns those patterns. Nothing else differs: with nothing withheld it decides and traces exactly as
-``replay_world`` does, which a test checks. The arm gets the accounts, the events and that feed, and
-nothing of the labels.
+``rta.detect.run.replay_world`` as the demo's saved replay uses it (``rta.ui.runs``: memory ``patterns``,
+rules agents, FakeMeko, the default cutoff, the playbook explanation, the case files, the pattern cards
+and the retrieval gaps) and hands it the analyst feed without the withheld items, so the arm never
+learns those patterns. Nothing else differs, not even the run id: with nothing withheld its decisions
+and traces are the saved replay's, and so is every line before a withheld confirmation arrives. Tests
+check both. The arm gets the accounts, the events and that feed, and nothing of the labels.
 
 **Kept apart from the demo's replays.** A what-if replay is held in memory only and never written to
 disk, so it cannot replace or be taken for a saved replay (``rta.ui.runs``). ``rta run``, the arms and
@@ -33,9 +34,12 @@ from typing import Any
 
 from rta.detect.agents import make_agents
 from rta.detect.feed import FeedItem, feed_from_campaigns
+from rta.detect.meko_trace import open_trace
 from rta.detect.memory import MemoryMode, SharedMemory
+from rta.detect.pattern_cards import CURATOR, attach_cards
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult
 from rta.detect.recall_report import classify, evidence_at
+from rta.detect.retrieval_gaps import attach_gaps
 from rta.detect.run import AGENT_NAMES, DEVELOPMENT_SEEDS, run_id_for
 from rta.detect.score import score_run, shown_waves
 from rta.memory import FakeMeko, open_gateway
@@ -55,12 +59,6 @@ MEKO_NOTE = "This tab stays on the replay with all confirmations; the other tabs
 # ----- the replay ----------------------------------------------------------------------------------
 
 
-def run_id_without(seed: int, withheld: Collection[str]) -> str:
-    """The replay's run id: ``rta.detect.run``'s own when nothing is withheld. The arm gets this id, so
-    it does not name what was withheld."""
-    return run_id_for(seed, D.ON, D.AGENTS) + ("-what-if" if withheld else "")
-
-
 async def replay_without(seed: int, withheld: Collection[str]) -> tuple[WorldData, RunResult]:
     """Replay one development world with memory on and without the ``withheld`` feed items
     (``confirmed-1``, ...). In memory, on a FakeMeko of its own."""
@@ -72,15 +70,17 @@ async def replay_without(seed: int, withheld: Collection[str]) -> tuple[WorldDat
     if unknown:
         raise D.DemoDataError(f"world {seed} has no confirmation {', '.join(sorted(unknown))}")
     feed = [item for item in feed if item.feed_id not in withheld]
-    run_id = run_id_without(seed, withheld)
+    run_id = run_id_for(seed, D.ON, D.AGENTS)  # the saved replay's: the arm is not told of a what-if
     fake = FakeMeko()
     gateways = {
         name: open_gateway(demo_settings(), agent_id=f"rta-{name}", run_id=run_id, fake=fake)
-        for name in AGENT_NAMES
+        for name in (*AGENT_NAMES, CURATOR)
     }
     try:
         shared = SharedMemory(MemoryMode.PATTERNS, gateways)
         await attach_playbooks(shared, gateways["decider"])
+        attach_cards(shared, gateways)
+        attach_gaps(shared, gateways)
         pipeline = Pipeline(
             json.loads(json.dumps(world.accounts)),
             make_agents(D.AGENTS, None, run_id=run_id),
@@ -88,6 +88,7 @@ async def replay_without(seed: int, withheld: Collection[str]) -> tuple[WorldDat
             feed,
             run_id=run_id,
             cutoff=DEFAULT_CUTOFF,
+            trace=open_trace(run_id, gateways, None, enabled=True),
         )
         result = await pipeline.run(json.loads(json.dumps(world.events)))
     finally:
@@ -123,14 +124,15 @@ async def what_if(base: D.Demo, withheld: Collection[str]) -> WhatIf:
     log = result.stats["feed_items"]
     names = {f["pattern_id"]: known[f["feed_id"]] for f in log if f["pattern_id"]}
     outcomes = score_run(world, result.decisions, waves=shown_waves([base.seed]))["outcomes"]
+    run_id = f"{run_id_for(base.seed, D.ON, D.AGENTS)}-what-if"  # our label, put on after the run
     run = D.make_run(
         base.world,
         D.ON,
-        run_id=run_id_without(base.seed, withheld),
+        run_id=run_id,
         stats=_renamed(result.stats, names),
         outcomes=outcomes,
         decisions=_renamed(result.decisions, names),
-        traces=_renamed(result.traces, names),
+        traces=[{**t, "run_id": run_id} for t in _renamed(result.traces, names)],
     )
     items = tuple(f for f in base.world.feed if f.feed_id in withheld)
     unconfirmed = {frozenset(f.event_ids) for f in items}
@@ -225,9 +227,10 @@ class Change:
 
     @property
     def moved(self) -> bool:
-        """Whether the outcome, the step of the first flag or what carried it changed."""
+        """Whether the outcome, the step of the first flag or what carried a catch changed."""
         steps = [side.first_flag.index if side.first_flag else None for side in (self.before, self.after)]
-        return self.before.outcome != self.after.outcome or steps[0] != steps[1] or self.was != self.now
+        carrier = self.stays and self.was != self.now
+        return self.before.outcome != self.after.outcome or steps[0] != steps[1] or carrier
 
 
 def changes(wi: WhatIf) -> list[Change]:
@@ -317,13 +320,12 @@ def genuine_text(wi: WhatIf) -> str:
 
 
 def banner(wi: WhatIf) -> str:
-    """The one sentence above the figures: what was withheld, and that this is no result."""
+    """The one sentence above the figures: that this is a what-if and no result, and what was withheld."""
     patterns = {feed: p for p, feed in wi.base.runs[D.ON].pattern_feed.items()}
     never = _and([patterns[f] for f in wi.feed_ids], "or")
     return (
-        f"**What if the analyst had not confirmed it?** Memory on was replayed {without(wi)}, so it never "
-        f"learned {never}. A what-if on development world {wi.demo.seed}, rules agents on FakeMeko: not a "
-        "result."
+        f"**What-if on development world {wi.demo.seed}, not a result:** memory on was replayed "
+        f"{without(wi)}, so it never learned {never} (rules agents on FakeMeko)."
     )
 
 

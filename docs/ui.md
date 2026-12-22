@@ -77,7 +77,7 @@ confirmation away and see which catches depended on it.
 | 105 | confirmed-2 | 5 of 6 (was 6) | W2-05 is lost: only the recalled pattern-2 carried it |
 | 105 | confirmed-3 | 5 of 6 (was 6) | W2-06 is lost: it is flagged only at the harm. W2-01 is caught two steps later |
 | 105 | all three | 3 of 6 (was 6) | What the channels alone catch, as many as with memory off |
-| 100 | confirmed-1 | 3 of 6 (was 4) | W2-02, the case shown there, is lost: it is flagged only at the harm. W2-01 is caught two steps later |
+| 100 | confirmed-1 | 3 of 6 (was 4) | W2-02, the case shown there, is lost: it is flagged only at the harm. W2-01 and W1-03 are caught two steps later, W1-01 three |
 | 100 | confirmed-2 | 4 of 6 (was 4) | Nothing: no decision has another score. confirmed-3's attack takes over for W2-06 |
 | 100 | confirmed-3 | 4 of 6 (was 4) | Nothing is lost; one decision has another score |
 
@@ -86,10 +86,11 @@ world 105 and 5 of 139 on world 100. These are two development worlds with rules
 illustration and not a result.
 
 **It is a real replay with a shorter feed, not a filter on the results.** The app builds the same
-pipeline as `rta run` (same events, accounts, rules agents and cutoff, a new FakeMeko) and gives it the
-analyst feed without the withheld item, so the arm never learns that pattern. It gets nothing from the
-labels and is not told what was withheld. With nothing withheld this replay makes the same decisions and
-traces as the normal one, and before the withheld confirmation arrives nothing differs; tests check both.
+pipeline as for the saved memory-on replay (same events, accounts, rules agents, cutoff and extras, a
+new FakeMeko) and gives it the analyst feed without the withheld item, so the arm never learns that
+pattern. It gets nothing from the labels and is not told that anything was withheld. With nothing
+withheld it writes the saved replay's decisions and trace lines, field by field, and with a confirmation
+withheld every decision and trace line before that confirmation is the saved one too; tests check both.
 What-if replays stay in the app's memory: they are never written to disk and never replace the saved
 replays, which stay the default. Wave 3 stays held out.
 

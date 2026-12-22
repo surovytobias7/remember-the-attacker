@@ -521,7 +521,9 @@ def whatif_tab(wi: W.WhatIf, show: D.Showcase | None) -> None:
         with col.container(border=True):
             st.markdown(pill(name, color), unsafe_allow_html=True)
             st.markdown(W.side(demo, campaign, event_id))
-    st.markdown("**Every wave-2 campaign: what is lost, what stays, and why**")
+    st.markdown(
+        "**Every wave-2 campaign, and any wave-1 campaign that changed: what is lost, what stays, and why**"
+    )
     st.table(W.table(wi), hide_header=False)
     st.markdown(W.genuine_text(wi))
     rows = D.timeline(wi.base, campaign)
