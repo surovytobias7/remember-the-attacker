@@ -40,8 +40,8 @@ the same model agents ([full results](docs/results.md)).
 - **The main test,** fixed before any of these runs, rejects "memory makes no difference" on wave 2: +27.5
   percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm guard passed.
 - **Memory did not help against new attacks,** although the study expected it to: 2 caught, against 10
-  without it. The test for this confirms no difference. At no cutoff within the false-alarm budget does any
-  arm [catch more than 10 of 100](docs/results.md#cutoff-sweep-detection-against-false-positives).
+  without it, a difference that its own test does not confirm. At no cutoff within the false-alarm budget
+  does any arm [catch more than 10 of 100](docs/results.md#cutoff-sweep-detection-against-false-positives).
 - **What made the difference:** remembering confirmed attacks: 108, against 77 with shared signals alone.
   Compared with no memory, that is 35 more and 2 lost. In 30 of the 35, the case had an exact identifier
   of a confirmed attack, such as a caller's phone number, which code matches without Meko; in 3, a
