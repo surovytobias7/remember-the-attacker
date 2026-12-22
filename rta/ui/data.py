@@ -31,7 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -40,6 +40,7 @@ from typing import Any
 from rta.detect.features import PHRASES, entities
 from rta.detect.feed import FeedItem, read_feed
 from rta.detect.pipeline import DEFAULT_CUTOFF
+from rta.detect.recall_report import classify, evidence_at
 from rta.detect.run import DEVELOPMENT_SEEDS
 from rta.world.config import load_config
 from rta.world.generator import GENERATOR_VERSION
@@ -50,7 +51,9 @@ ARMS = (OFF, ON)
 ARM_NAMES = {OFF: "Memory off", ON: "Memory on"}
 ARM_SHAPES = {OFF: "arm A's shape: no memory", ON: "arm C's shape: signals + confirmed patterns"}
 AGENTS = "rules"
-DEFAULT_SEED = DEVELOPMENT_SEEDS[0]
+# World 105, chosen after looking at waves 1 and 2 of all twenty development worlds: a recalled pattern
+# carries its showcase, W2-05. The demo says so (rta.ui.guide.choice).
+DEFAULT_SEED = 105
 SHOWN_WAVES = (1, 2)
 HELD_OUT_WAVE = 3
 FLAGS = frozenset({"hold", "block"})
@@ -516,6 +519,7 @@ class ArmOnCampaign:
     match_pattern: str | None
     match_how: str | None
     peak_before_harm: int
+    peak: Step  # the campaign's highest score, the harm and later events included
     match_evidence: tuple[str, ...] = ()  # the events the first match cites (its trace)
 
 
@@ -539,9 +543,10 @@ def arm_on_campaign(run: Run, campaign: Campaign) -> ArmOnCampaign:
             evidence = tuple(match["evidence_ids"])
             break
     harm = campaign.event_ids.index(campaign.completion_event_id)
-    peak = max((s.score for s in steps[:harm]), default=0)
+    before = max((s.score for s in steps[:harm]), default=0)
+    peak = max(steps, key=lambda s: s.score)  # the first of equals
     return ArmOnCampaign(
-        run.outcomes[campaign.campaign_id], first_flag, first_match, pattern, how, peak, evidence
+        run.outcomes[campaign.campaign_id], first_flag, first_match, pattern, how, before, peak, evidence
     )
 
 
@@ -651,6 +656,49 @@ def shared_text(shared: Mapping[str, tuple[str, ...]]) -> str:
 
 # ----- the showcase --------------------------------------------------------------------------------
 
+# What carried a flag, in the words the demo uses for the classes of ``rta recall``
+# (``rta.detect.recall_report.classify``): the strongest memory evidence in force at that flag.
+EVIDENCE_NAMES = {
+    "indicator": "exact identifier",
+    "behaviour": "recalled pattern",
+    "corroboration": "shared signal",
+    "none": "no memory evidence",
+}
+
+
+@dataclass(frozen=True)
+class Recalled:
+    """How a confirmed pattern came back from the patterns datapack at the case update that first
+    counted it. The rank and the score are recorded only: code verification decides."""
+
+    event_id: str
+    rank: int  # 1 is the best-scored candidate
+    score: float
+    returned: int  # pattern candidates that search returned
+    accepted: int  # of them, accepted by code
+
+
+def recalled_pattern(run: Run, event_id: str, pattern_id: str) -> Recalled | None:
+    """The search hit behind a behaviour match in force at ``event_id``, or None (an exact indicator is
+    looked up in process and has none)."""
+    trace = evidence_at(run.traces, run.decisions).get(event_id)
+    if trace is None or not any(
+        m["pattern_id"] == pattern_id and m["how"] == "behaviour" for m in trace["guard"]["pattern_matches"]
+    ):
+        return None
+    counted = run.trace_by_event[_first_counted(run, trace, pattern_id, "behaviour")]
+    hits = [u for u in counted["memories_used"] if u["pack"] == "patterns"]
+    hit = next((u for u in hits if u.get("pattern_id") == pattern_id and u.get("verified")), None)
+    if hit is None:
+        return None
+    return Recalled(
+        event_id=counted["event_id"],
+        rank=1 + sum(u["score"] > hit["score"] for u in hits),
+        score=float(hit["score"]),
+        returned=len(hits),
+        accepted=sum(bool(u.get("verified")) for u in hits),
+    )
+
 
 @dataclass(frozen=True)
 class Showcase:
@@ -671,12 +719,21 @@ class Showcase:
     source: Campaign | None  # evaluator: the confirmed campaign the pattern came from
     shared: Mapping[str, tuple[str, ...]]  # evaluator: identifiers both campaigns used
     matched: tuple[tuple[str, str], ...] = ()  # the arm's view: identifiers its indicator match used
+    evidence: str = "indicator"  # the strongest memory evidence in force at the flag (EVIDENCE_NAMES)
+    recalled: Recalled | None = None  # the search hit behind a behaviour match
+
+    @property
+    def carried(self) -> bool:
+        """A decisive catch that a recalled pattern carried: at the flag the case counts a pattern that a
+        search returned and code verified, and no exact identifier of a confirmed attack."""
+        return self.decisive and self.evidence == "behaviour" and self.recalled is not None
 
 
 def showcase_candidates(demo: Demo) -> list[Showcase]:
     """Every wave-2 campaign where the memory arm counted a confirmed pattern and flagged earlier
     than the arm without memory, best first (see ``pick_showcase``)."""
     found = []
+    in_force = evidence_at(demo.runs[ON].traces, demo.runs[ON].decisions)
     for campaign in demo.world.campaigns:
         if campaign.wave != 2:
             continue
@@ -715,18 +772,36 @@ def showcase_candidates(demo: Demo) -> list[Showcase]:
                     if on.match_how == "indicator"
                     else ()
                 ),
+                evidence=classify(in_force[on.first_flag.event_id]),
+                recalled=recalled_pattern(demo.runs[ON], on.first_flag.event_id, on.match_pattern),
             )
         )
-    return sorted(found, key=lambda s: (not s.decisive, -s.lead.minutes, s.campaign.campaign_id))
+    return sorted(
+        found, key=lambda s: (not s.carried, not s.decisive, -s.lead.minutes, s.campaign.campaign_id)
+    )
 
 
 def pick_showcase(demo: Demo) -> Showcase | None:
     """Deterministic choice among wave-2 campaigns where memory on counted a confirmed pattern no
-    later than its first flag and flagged earlier than memory off: prefer one memory on caught
-    before the harm while memory off did not; then the longest lead; then the campaign id. None
-    when memory gained nothing on this world."""
+    later than its first flag and flagged earlier than memory off: prefer one that memory on caught
+    before the harm while memory off did not and that a recalled pattern carried
+    (``Showcase.carried``); then any that memory on caught before the harm and memory off did not;
+    then the longest lead; then the campaign id. None when memory gained nothing on this world. The
+    app says why the case is shown (``rta.ui.guide.choice``). ``rta walkthrough --pick showcase`` has a
+    rule of its own."""
     candidates = showcase_candidates(demo)
     return candidates[0] if candidates else None
+
+
+def near_miss(demo: Demo, show: Showcase) -> str:
+    """How close memory off came to a flag it never raised: its highest score on the campaign."""
+    peak, cutoff = show.off.peak, demo.runs[OFF].cutoff
+    harm = ", the harm itself" if peak.event_id == show.campaign.completion_event_id else ""
+    gap = f", {plural(cutoff - peak.score, 'point')} under the cutoff of {cutoff}"
+    return (
+        f"its score peaks at {peak.score}{gap if peak.score < cutoff else ''}, with a "
+        f"{ACTION_NAMES[peak.action]} at step {peak.index}{harm}"
+    )
 
 
 @dataclass(frozen=True)
@@ -791,7 +866,7 @@ def story(demo: Demo, show: Showcase) -> list[StoryStep]:
         text += f" Evaluator's view: {crew_relation(c, src)}{reuse}."
     steps.append(StoryStep(show.recall.ts, f"{title} ({c.playbook_name})", text))
     off_text = (
-        "memory off never flags it"
+        f"memory off never flags it ({near_miss(demo, show)})"
         if show.off.first_flag is None
         else f"memory off only at step {show.off.first_flag.index}"
     )
@@ -1194,6 +1269,48 @@ def genuine_customers(demo: Demo, run: Run) -> tuple[int, int, int]:
     return len(flagged), len(cohort), len(stepped)
 
 
+@dataclass(frozen=True)
+class FalseAlarm:
+    """Evaluator's view: a genuine customer that memory on flagged and memory off did not."""
+
+    account_id: str
+    flag: Step  # memory on's first hold or block on the customer's own activity (index: replay position)
+    off_score: int  # memory off on the same event
+    off_action: str
+    evidence: str  # what memory added at that flag (EVIDENCE_NAMES)
+
+
+def extra_false_alarms(demo: Demo) -> list[FalseAlarm]:
+    """The price of memory: the genuine customers (``genuine_customers``) flagged with memory on only,
+    each with memory off's decision on the same event and the memory evidence in force."""
+    world, on, off = demo.world, demo.runs[ON], demo.runs[OFF]
+    victims = {c.victim for c in world.campaigns}
+
+    def first_flags(run: Run) -> dict[str, Mapping[str, Any]]:
+        found: dict[str, Mapping[str, Any]] = {}
+        for d in run.decisions:
+            if (
+                d["action"] in FLAGS
+                and d["account_id"] not in victims
+                and d["event_id"] not in world.attack_events
+            ):
+                found.setdefault(d["account_id"], d)
+        return found
+
+    without = first_flags(off)
+    in_force = evidence_at(on.traces, on.decisions)
+    alarms = []
+    for account_id, d in first_flags(on).items():
+        if account_id in without:
+            continue
+        event_id, base = d["event_id"], off.decision_by_event[d["event_id"]]
+        flag = Step(on.position[event_id], event_id, parse_ts(d["ts"]), int(d["score"]), d["action"])
+        alarms.append(
+            FalseAlarm(account_id, flag, int(base["score"]), base["action"], classify(in_force[event_id]))
+        )
+    return alarms
+
+
 def comparison(demo: Demo) -> dict[str, ArmComparison]:
     """Campaigns caught per wave (1 and 2 only) and genuine customers flagged before wave 3, per arm."""
     result = {}
@@ -1217,6 +1334,7 @@ class CampaignRow:
     arms: Mapping[str, ArmOnCampaign]
     lead: Lead | None
     harm_ts: datetime
+    evidence: str | None  # the memory evidence at memory on's first flag, where that flag came earlier
 
 
 def outcome_text(row: CampaignRow, arm: str) -> str:
@@ -1249,11 +1367,24 @@ def plural(count: int, word: str, many: str | None = None) -> str:
 
 def campaign_rows(demo: Demo) -> list[CampaignRow]:
     rows = []
+    in_force = evidence_at(demo.runs[ON].traces, demo.runs[ON].decisions)
     for c in demo.world.campaigns:
         arms = {arm: arm_on_campaign(run, c) for arm, run in demo.runs.items()}
         harm = parse_ts(demo.world.event_by_id[c.completion_event_id]["ts"])
-        rows.append(CampaignRow(c, arms, lead(demo, c), harm))
+        gain, flag = lead(demo, c), arms[ON].first_flag
+        earlier = gain is not None and gain.minutes > 0 and flag is not None
+        evidence = classify(in_force[flag.event_id]) if earlier and flag is not None else None
+        rows.append(CampaignRow(c, arms, gain, harm, evidence))
     return rows
+
+
+def extra_catches(rows: Iterable[CampaignRow]) -> list[CampaignRow]:
+    """The wave-2 campaigns that memory on caught before the harm and memory off did not."""
+    return [
+        r
+        for r in rows
+        if r.campaign.wave == 2 and r.arms[ON].outcome == "before" and r.arms[OFF].outcome != "before"
+    ]
 
 
 # ----- analyst queue and activity feed -------------------------------------------------------------

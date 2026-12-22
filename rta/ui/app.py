@@ -2,7 +2,8 @@
 ``uv run --extra ui streamlit run rta/ui/app.py --server.showEmailPrompt false``.
 
 A thin layout over ``rta.ui.data``: every number and sentence shown comes from a view model there.
-Arguments after ``--``: ``--runs <dir>`` (default data/generated/demo) and ``--seed <100-119>``.
+Arguments after ``--``: ``--runs <dir>`` (default data/generated/demo) and ``--seed <100-119>``
+(default ``rta.ui.data.DEFAULT_SEED``). ``?world=<100-119>`` in the page's address opens that world.
 """
 
 from __future__ import annotations
@@ -56,6 +57,13 @@ def parse_args() -> argparse.Namespace:
     if args.seed not in DEVELOPMENT_SEEDS:
         args.seed = D.DEFAULT_SEED
     return args
+
+
+def world_in_address(default: int) -> int:
+    """The world that ``?world=<100-119>`` in the page's address names, so a link opens it whatever the
+    default is; without one, or with any other value, ``default``."""
+    raw = st.query_params.get("world", "")
+    return next((s for s in DEVELOPMENT_SEEDS if str(s) == raw), default)
 
 
 def get_demo(runs: str, seed: int) -> D.Demo:
@@ -274,13 +282,15 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
         border=True,
     )
     if show is not None:
+        never = show.lead.off_never_flagged
         cols[1].metric(
-            f"{show.campaign.campaign_id} flagged earlier",
+            f"{show.campaign.campaign_id} flagged " + ("before harm" if never else "earlier"),
             D.fmt_minutes(show.lead.minutes),
-            D.lead_text(show.lead),
+            "memory off never flags it" if never else D.lead_text(show.lead),
             delta_color="off",
             delta_arrow="off",
-            help="The memory arm's first hold or block, against the arm without memory, on the showcase.",
+            help="The memory arm's first hold or block on the showcase, against the arm without memory, or "
+            "against the harm when the arm without memory never flags it.",
             border=True,
         )
     else:
@@ -328,6 +338,7 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
             "after the run. The arms saw only events and the analyst's confirmations: memory on knew "
             "only that the case matched a confirmed pattern."
         )
+        st.info(f"{G.choice(demo, show)}\n\n{G.price(demo)}")
         beats = D.story(demo, show)
         for col, beat in zip(st.columns(len(beats)), beats, strict=True):
             with col.container(border=True):
@@ -522,6 +533,7 @@ def comparison_tab(demo: D.Demo) -> None:
                 f"({r.genuine_rate * 100:.1f}%), {r.genuine_stepped_up} asked to step up",
                 unsafe_allow_html=True,
             )
+        st.markdown(G.price(demo))
         first = D.first_confirmation(demo)
         learned = (
             f"The first confirmation arrived {D.fmt_ts(first[0])}, "
@@ -533,9 +545,9 @@ def comparison_tab(demo: D.Demo) -> None:
         st.caption(
             f"Both arms flag at the cutoff {demo.cutoff}, fitted on the tuning worlds so that at most 5% "
             "of genuine customers are flagged over the whole month; this count covers the shown days "
-            f"only. {learned}One world is an example; the pilot over the 20 development worlds is in "
-            "docs/detection.md."
+            f"only. {learned}"
         )
+        st.caption(f"One world is an example. {G.gain_text(demo)}, and {G.PILOT_SPLIT} (docs/detection.md).")
     st.markdown("**Every campaign of waves 1 and 2** (evaluator's view: outcomes from the labels)")
     table = []
     for row in D.campaign_rows(demo):
@@ -549,8 +561,9 @@ def comparison_tab(demo: D.Demo) -> None:
         for arm in D.ARMS:
             entry[D.ARM_NAMES[arm]] = D.outcome_text(row, arm)
         entry["Memory on's lead"] = D.lead_summary(row.lead) if row.lead and row.lead.minutes > 0 else ""
+        entry["What carried the lead"] = D.EVIDENCE_NAMES[row.evidence] if row.evidence else ""
         table.append(entry)
-    st.dataframe(table, hide_index=True, width="stretch")
+    st.table(table, hide_header=False)  # it wraps the last columns instead of cutting them off
 
 
 def queue_tab(demo: D.Demo) -> None:
@@ -706,9 +719,13 @@ def main() -> None:
         seed = st.selectbox(
             "Development world",
             DEVELOPMENT_SEEDS,
-            index=DEVELOPMENT_SEEDS.index(args.seed),
-            help="Seeds 100-119. The reported worlds are not shown; their results are in docs/results.md.",
+            index=DEVELOPMENT_SEEDS.index(world_in_address(args.seed)),
+            key="world",
+            help="Seeds 100-119; ?world=100 at the end of the page's address opens world 100. The "
+            "reported worlds are not shown; their results are in docs/results.md.",
         )
+        if str(seed) != st.query_params.get("world", str(args.seed)):
+            st.query_params["world"] = str(seed)  # the address follows the picker, so it can be shared
         st.markdown(
             f"**{D.ARM_NAMES[D.OFF]}**: {D.ARM_SHAPES[D.OFF]}.  \n"
             f"**{D.ARM_NAMES[D.ON]}**: {D.ARM_SHAPES[D.ON]}."

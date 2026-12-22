@@ -17,6 +17,13 @@ from rta.ui import data as D
 INTRO_TITLE = "What am I looking at?"
 RECOGNISED = "🧠"  # marks memory on recognising a confirmed pattern, everywhere in the app
 HOW_NAMES = {"indicator": "exact indicator", "behaviour": "behaviour"}
+# Where memory's extra catches come from: docs/detection.md, "Pilot on the development worlds" (a test
+# compares the two). It is shown wherever the demo shows the case it chose.
+PILOT_SPLIT = (
+    "in the pilot on the 20 development worlds, 22 of memory's 30 extra wave-2 catches came from exact "
+    "identifiers, 7 from recalled patterns and 1 from a shared signal"
+)
+PILOT_GAIN = 1.5  # extra wave-2 catches per development world: 30 over 20 worlds, in the same place
 
 
 def intro(demo: D.Demo) -> list[str]:
@@ -72,6 +79,99 @@ def recognition_text(found: Sequence[Recognition]) -> str:
     return f"{RECOGNISED} **Memory recognised a confirmed attack pattern.** " + "; ".join(parts) + "."
 
 
+def gain_text(demo: D.Demo) -> str:
+    """This world's extra wave-2 catches against the pilot's average, so that one world is not read as
+    typical (evaluator's view)."""
+    extra = len(D.extra_catches(D.campaign_rows(demo)))
+    return (
+        f"Memory's gain on this world is {D.plural(extra, 'extra catch', 'extra catches')}; the pilot's "
+        f"average is {PILOT_GAIN} per world"
+    )
+
+
+def choice(demo: D.Demo, show: D.Showcase) -> str:
+    """Why the demo shows this world and this case, and how rare such a catch is (evaluator's view)."""
+    c = show.campaign.campaign_id
+    if show.carried:
+        chosen = (
+            f"World {demo.seed}, the demo's default, and its case {c} were chosen because"
+            if demo.seed == D.DEFAULT_SEED
+            else f"{c} was chosen because"
+        )
+        why = f"{chosen} a recalled pattern carried the catch, with no exact identifier of a confirmed attack"
+        often = f"That is the rarer kind: {PILOT_SPLIT}. {gain_text(demo)}"
+    else:
+        by = (
+            "an exact identifier, looked up in process, carried it"
+            if show.evidence == "indicator"
+            else "a recalled pattern moved the flag forward, but did not decide the outcome"
+        )
+        why = (
+            f"{c} was chosen for its lead: {by}. On this world a recalled pattern carried none of memory's "
+            f"extra wave-2 catches (world {D.DEFAULT_SEED} has such a case)"
+        )
+        often = f"{PILOT_SPLIT[0].upper()}{PILOT_SPLIT[1:]}. {gain_text(demo)}"
+    return (
+        f"**Why this case?** {why}. {often}. Rules agents on FakeMeko, a development world: an "
+        "illustration, not a result."
+    )
+
+
+def choice_note(show: D.Showcase | None) -> str | None:
+    """The same, in one line for the Meko context, whose case picker opens on the showcase's case."""
+    if show is None or not show.carried:
+        return None
+    return (
+        f"The case below ({show.campaign.campaign_id} in the evaluator's view) was chosen because a "
+        f"recalled pattern counted in it; {PILOT_SPLIT}."
+    )
+
+
+# What memory added at a flag, for the sentence about a false alarm.
+ADDED = {
+    "indicator": "an exact identifier of a confirmed attack matched",
+    "behaviour": "code accepted a recalled pattern",
+    "corroboration": "code accepted a shared signal from another case",
+}
+
+
+def price(demo: D.Demo) -> str:
+    """Evaluator's view: the genuine customers memory on flagged and memory off did not, and why."""
+    alarms = D.extra_false_alarms(demo)
+    if not alarms:
+        return "**What memory cost here:** no genuine customer was flagged with memory on only."
+    each = "; ".join(
+        f"{a.account_id} got a {D.ACTION_NAMES[a.flag.action]} at score {a.flag.score}, where memory off "
+        f"gave a {D.ACTION_NAMES[a.off_action]} at {a.off_score}"
+        + (f", because {ADDED[a.evidence]}" if a.evidence in ADDED else "")
+        for a in alarms
+    )
+    more = D.plural(len(alarms), "more genuine customer")
+    return f"**What memory cost here:** {more} flagged. {each}."
+
+
+def recall_text(show: D.Showcase) -> str:
+    """The arm's view of the search behind a behaviour match: what came back and what code made of it."""
+    r = show.recalled
+    if r is None:
+        return ""
+    ranked = "ranked first" if r.rank == 1 else f"ranked {r.rank} of {r.returned}"
+    rest = r.returned - r.accepted
+    others = r.accepted - 1
+    verdict = f"Code accepted {show.pattern_id}" + (
+        f" and {D.plural(others, 'other pattern')}" if others else ""
+    )
+    if rest:
+        verdict += f" and rejected {'the other' if rest == 1 else f'the other {rest}'}"
+    none = (
+        "" if show.evidence == "indicator" else " No exact identifier of a confirmed attack matched by then."
+    )
+    return (
+        f" The patterns datapack returned {D.plural(r.returned, 'pattern')} for this case's behaviour, with "
+        f"{show.pattern_id} {ranked} (search score {r.score:.3f}). {verdict}.{none}"
+    )
+
+
 def showcase_highlight(demo: D.Demo, show: D.Showcase) -> str:
     """The journey tab's highlight, in the arm's view: the case, the pattern, how and when it was
     recognised and what memory on did. The campaign and the ring are the evaluator's (see
@@ -94,7 +194,7 @@ def showcase_highlight(demo: D.Demo, show: D.Showcase) -> str:
     return (
         f"{RECOGNISED} **Attack pattern remembered.** Memory on recognised {case_id} on {account} as "
         f"confirmed {show.pattern_id}{learned}: {how}. It counted the pattern at {D.fmt_ts(show.recall.ts)} "
-        f"and gave a {D.ACTION_NAMES[show.flag.action]} at {D.fmt_ts(show.flag.ts)}."
+        f"and gave a {D.ACTION_NAMES[show.flag.action]} at {D.fmt_ts(show.flag.ts)}.{recall_text(show)}"
     )
 
 

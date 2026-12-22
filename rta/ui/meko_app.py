@@ -256,6 +256,9 @@ def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
 def meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
     st.subheader("Meko context")
     st.info(M.FAKE_MEKO_NOTE)
+    note = G.choice_note(show)
+    if note:
+        st.caption(note)
     try:
         loaded = st.cache_resource(show_spinner=False)(_load)(str(runs), demo.seed)
     except D.DemoDataError as exc:

@@ -14,7 +14,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         help="replay a development world with memory off and on (rules agents, FakeMeko) and open the UI",
     )
     demo.add_argument(
-        "--seed", type=_seed, default=None, help="development world 100-119 to show (default 100)"
+        "--seed", type=_seed, default=None, help="development world 100-119 to show (default 105)"
     )
     demo.add_argument(
         "--runs",
