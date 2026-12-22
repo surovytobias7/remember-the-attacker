@@ -31,6 +31,10 @@ trace line and decision turn also name the best-matching fraud-playbook section 
 from the knowledge-base passages of the update's own pattern search, else ranked in process. It is
 recorded after the score, the action and the guard are set, and nothing reads it back.
 
+**Pattern cards** (opt-in, off in every arm): with ``memory.cards`` (``rta.detect.pattern_cards``), a
+confirmed pattern is also written down as a knowledge-base card, and each case update's trace line and
+decision turn name the cards of the patterns it counts. Explanation only, as above.
+
 **Case files and token usage** (opt-in, off in every arm): with a ``trace`` (``rta.detect.meko_trace``),
 each case update also stores a case file as a Meko artifact and names its sha256 in the decision
 turn's metadata and trace line, and model agents' token counts go to ``track_token_usage``. It
@@ -209,6 +213,8 @@ class Pipeline:
         if self.memory.playbooks is not None:  # every arm's statistics stay as they were
             explained = dict(sorted(self._playbook_sources.items()))
             stats["playbooks"] = {**self.memory.playbooks.summary(), "explained_updates": explained}
+        if self.memory.cards is not None:  # every arm's statistics stay as they were
+            stats["pattern_cards"] = self.memory.cards.summary()
         if self.trace is not None:  # every arm's statistics stay as they were
             stats["meko_trace"] = await self.trace.finish()
             return RunResult(self.decisions, self.traces, stats, case_files=self.trace.files)
@@ -222,6 +228,8 @@ class Pipeline:
             pattern = await self.memory.learn(item, self.features, self.events)
             self.feed_log.append({"feed_id": item.feed_id, "events": len(item.event_ids),
                                   "pattern_id": pattern.pattern_id if pattern else None})  # fmt: skip
+            if self.memory.cards is not None and pattern is not None:
+                await self.memory.cards.write(pattern, item)
 
     async def handle(self, event: Mapping[str, Any]) -> None:
         await self._handle(event)
@@ -319,6 +327,8 @@ class Pipeline:
         metadata: dict[str, Any] = {}
         if self.memory.playbooks is not None:
             metadata["playbook"] = playbook
+        if self.memory.cards is not None:
+            cited = metadata["pattern_cards"] = self.memory.cards.cite(patterns, self.memory.knowledge)
         case_file = None
         if self.trace is not None:
             case_file = await self.trace.case_file(build_case_file(
@@ -367,6 +377,8 @@ class Pipeline:
             )  # fmt: skip
         if self.memory.playbooks is not None:  # every arm's trace stays as it was
             self.traces[-1]["playbook"] = playbook
+        if self.memory.cards is not None:  # every arm's trace stays as it was
+            self.traces[-1]["pattern_cards"] = cited
         if self.trace is not None:  # every arm's trace stays as it was
             self.traces[-1]["case_file"] = case_file
             self.traces[-1]["token_records"] = self.trace.update_tokens()

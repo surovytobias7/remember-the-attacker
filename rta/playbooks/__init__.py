@@ -210,6 +210,27 @@ class Upload:
         return {"playbook_id": self.playbook_id, "state": self.state}
 
 
+async def index_state(
+    gateway: MemoryGateway,
+    key: str,
+    *,
+    polls: int = STATUS_POLLS,
+    wait: float = STATUS_WAIT_SECONDS,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> str:
+    """Poll one uploaded document's indexing state until it is done or ``polls`` polls were made
+    (``wait`` seconds apart); the last state seen."""
+    state = "not polled"
+    for poll in range(polls):
+        if poll:
+            await sleep(wait)
+        found = await gateway.document_status(key)
+        state = found if found is not None else "degraded"
+        if found is None or found in DONE_STATES:
+            break
+    return state
+
+
 async def upload_playbooks(
     gateway: MemoryGateway,
     playbooks: Iterable[Playbook],
@@ -226,14 +247,7 @@ async def upload_playbooks(
         if document is None:
             done.append(Upload(book.playbook_id, book.filename, None, False, "degraded"))
             continue
-        state = "not polled"
-        for poll in range(polls):
-            if poll:
-                await sleep(wait)
-            found = await gateway.document_status(document.key)
-            state = found if found is not None else "degraded"
-            if found is None or found in DONE_STATES:
-                break
+        state = await index_state(gateway, document.key, polls=polls, wait=wait, sleep=sleep)
         done.append(Upload(book.playbook_id, book.filename, document.key, document.already_uploaded, state))
     return done
 
