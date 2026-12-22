@@ -38,7 +38,9 @@ def learning_section(meko: M.MekoRun, show: D.Showcase | None) -> None:
                 "Written (UTC)": D.fmt_ts(c.confirmed_at),
                 "Steps": f"{c.steps} over {D.plural(c.channels, 'channel')}",
                 "Stored": "✓ indexed" if c.stored else f"✗ {c.state}",
-                "Cases that used it": ", ".join(f"{u.case_id} ({G.HOW_NAMES[u.how]})" for u in c.uses)
+                "Cases that matched its pattern": ", ".join(
+                    f"{u.case_id} ({G.HOW_NAMES[u.how]})" for u in c.uses
+                )
                 or "none yet",
                 "Also found by their own search": f"{sum(u.returned for u in c.uses)} of {len(c.uses)} cases"
                 if c.uses

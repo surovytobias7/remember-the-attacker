@@ -1,5 +1,5 @@
 """View models for the Meko context tab's "What the system learned" section: the confirmation, the
-card code wrote for it, and the later cases that used it.
+card code wrote for it, and the later cases that matched its pattern.
 
 Pure Python, like ``rta.ui.data``: nothing here imports Streamlit or Plotly. Everything here is the
 memory arm's own view: the analyst feed, the pattern cards in the run's statistics
@@ -171,14 +171,14 @@ def story(card: CardView, case_id: str | None = None) -> list[StoryStep]:
     ]
     if use is None:
         steps.append(
-            StoryStep("3 · No later case used it yet", "", "No case shown here matched the pattern later.")
+            StoryStep("3 · No later case matched it yet", "", "No case shown here matched the pattern later.")
         )
         return steps
     others = len(card.uses) - 1
     more = f" {D.plural(others, 'more case')} named the same card." if others else ""
     steps.append(
         StoryStep(
-            "3 · A later case used it",
+            "3 · A later case matched it",
             D.fmt_ts(use.ts),
             f"{G.RECOGNISED} {use.case_id} on {use.account_id} matched {card.pattern_id} "
             f"({G.HOW_NAMES[use.how]}) and got a {D.ACTION_NAMES[use.action]}. Its decision trace names the "

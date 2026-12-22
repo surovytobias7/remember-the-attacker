@@ -125,8 +125,8 @@ def test_cards_change_no_decision_of_any_arm(
 def test_with_the_demos_other_extras_only_the_playbook_source_may_change(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The demo's flags, with and without cards, on its default world. A card can take a playbook
-    passage's place in the search results; the section is then ranked on this machine, and since
+    """The demo's flags, with and without cards, on its default world. When cards leave no
+    playbook passage among a search's results, the section is ranked on this machine, and since
     FakeMeko ranks with the same cosine, only the recorded source differs."""
     recording(monkeypatch)
     extras = {"memory": "patterns", "playbooks": True, "meko_trace": True}
