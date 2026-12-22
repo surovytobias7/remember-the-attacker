@@ -272,6 +272,14 @@ replaces (`runs_used` in `eval.json`); failed first runs are listed with their r
 analysis, and cost and latency come from the runs used. Each tuning false-positive count in the
 arms table is the record's.
 
+**The public copy.** The report of the reported runs is in the repository as
+[`docs/results/eval.json`](results/eval.json), so that `rta charts` and the results page work without
+the runs. `python -m rta.eval.published <eval.json> <copy>` (`rta/eval/published.py`) makes it: it
+leaves out three fields of each model record (`attempt_log`, `login`, `init_seen`), changes no number,
+and refuses to write a report with any text or key outside a fixed list, such as a path, an address, a
+transcript, a customer or an event. `tests/test_published_results.py` checks the copy the same way and
+compares every results table of [`docs/results.md`](results.md) with it.
+
 Not covered yet: arm C's live replication in the report (its runs come from the live path of
 `rta run`, which after the freeze takes the replication's reported worlds, see
 [`docs/live-runs.md`](live-runs.md); frozen mode does not read them) and a missing pair (the

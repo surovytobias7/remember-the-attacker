@@ -6,6 +6,10 @@ every arm at the cutoff frozen in the tuning freeze (tag `tuning-freeze`,
 [`rta/tuning-freeze.json`](../rta/tuning-freeze.json)). All runs used **FakeMeko**, the in-process
 stand-in for Meko; none used live Meko. All data is synthetic.
 
+**Check the numbers yourself:** that report is in the repository,
+[`docs/results/eval.json`](results/eval.json). From a fresh clone you can draw the charts, open the
+results page and compare this page with it ([commands](#provenance-and-reproduction)).
+
 **Source of every number:** the evaluator's own report,
 `rta eval --frozen --runs <reported runs> --out <dir>` ([`docs/reported-runs.md`](reported-runs.md),
 [`docs/evaluation-harness.md`](evaluation-harness.md), "Frozen mode"). It reads the 120 saved runs
@@ -284,8 +288,9 @@ The sweep is exploratory: no cutoff was chosen from it, and it changes no test.
 ### Per-world spread
 
 Mean ± standard deviation over the 20 worlds, for every metric the report computes per world. A mean of
-per-world rates can differ slightly from the pooled rate above. The report also holds each world's own
-values (`per_world`).
+per-world values can differ slightly from the pooled figure above: a rate is averaged over worlds, and
+each world's times are rounded before the mean. The report also holds each world's own values
+(`per_world`).
 
 | Per world | B0 | A | B | C |
 |---|---|---|---|---|
@@ -376,13 +381,32 @@ The protocol asks for these too, and the evaluator's report does not have them:
 | Cutoffs (frozen and used) | B0 72, A 88, B 88, C 89, D 89, D-naive 89 |
 | Runs read | 120 (one repeat: D-naive, world 5); degraded worlds 0 |
 
-Scoring and charts, offline (no model and no Meko calls; the runs directory is only read):
+**From a fresh clone.** These commands need no saved run, no API key, no model and no Meko call:
+
+```sh
+uv run --extra ui rta charts --report docs/results/eval.json --out data/generated/charts
+uv run --extra ui streamlit run rta/ui/results_app.py --server.showEmailPrompt false -- --report docs/results/eval.json
+uv run pytest tests/test_published_results.py   # the numbers on this page equal the report's
+```
+
+The first command draws the three PNGs above, the second opens the results page, and the third rebuilds
+every results table and the main sentences of this page from the report and compares them.
+
+[`docs/results/eval.json`](results/eval.json) is the evaluator's report with every number unchanged.
+Three fields of each run's model record are left out, because they describe the computer the runs were
+made on and not a result: the name of a local log file (`attempt_log`), the login kind (`login`) and the
+command-line tool's start-up message (`init_seen`). The report holds counts and rates per arm and world,
+timings and run ids; it holds no transcript, no event and no customer. The 120 saved runs behind it
+(decisions and traces) are not in the repository, so a reader can check this page against the report,
+but not the report against the runs.
+
+**From the saved runs** (the runs directory is only read; no model and no Meko calls):
 
 ```sh
 out="$(mktemp -d -p "$HOME")"
 uv run rta eval --frozen --runs <reported runs> --out "$out"
-uv run --extra ui rta charts --report "$out/eval.json" --out docs/images/results
-uv run --extra ui streamlit run rta/ui/results_app.py --server.showEmailPrompt false -- --report "$out/eval.json"   # optional page
+uv run python -m rta.eval.published "$out/eval.json" docs/results/eval.json   # the public copy
+uv run --extra ui rta charts --report docs/results/eval.json --out docs/images/results
 ```
 
 `rta charts` ([`rta/commands/charts.py`](../rta/commands/charts.py),
