@@ -36,8 +36,8 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   campaigns early in the reported worlds; no-difference rejected.
 - **New attacks (wave 3, H2).** Wave 3 brings new playbooks on new infrastructure, which no confirmed attack
   describes. The preregistered hypothesis that memory catches more of it was not confirmed, and the result
-  points the other way: 2 against 10, Holm-adjusted p = 0.0645. At no cutoff within the 5% false-alarm budget
-  does any arm catch more than 10 of 100
+  points the other way: 2 against 10, Holm-adjusted p = 0.0645. Both counts depend strongly on the cutoff.
+  At no cutoff within the 5% false-alarm budget does any arm catch more than 10 of 100
   ([cutoff sweep](results.md#cutoff-sweep-detection-against-false-positives)). Separate exploratory work
   looks at this weakness ([hybrid detection](hybrid.md), [novel-attack detection](v2-novel-detection.md)).
 - **What made the difference: confirmed attacks (H4).** C beat B, which has shared signals only, on wave 2

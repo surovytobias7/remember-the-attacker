@@ -9,7 +9,7 @@ Four channel agents (login, device, transaction, support) share one memory on
 [Meko](https://docs.mekodata.ai/). Once an analyst confirms an attack, code can recognise a later one that
 reuses an identifier, such as a phone number, or follows the same steps. Every decision cites its evidence.
 
-![How it works: bank events go to four channel agents and a decider. The agents write signals to Meko, the decider searches Meko for signals and for patterns of confirmed attacks, code checks every hit, and every case update is logged there. PostgreSQL, or the process itself, matches exact identifiers. An analyst's confirmation feeds both](docs/images/architecture.svg)
+![Bank events go to four channel agents and a decider. The agents write signals to Meko, the decider searches it for signals and confirmed patterns, code checks every hit and gives the agents the verified patterns, and every case update is logged there. PostgreSQL, or the process itself, matches exact identifiers. An analyst's confirmation feeds both](docs/images/architecture.svg)
 
 Built for [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon), Challenge 3. All data is
 synthetic.
@@ -40,13 +40,13 @@ Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef
 - **The main test,** fixed before these runs, rejects "memory makes no difference" for returning campaigns here:
   +27.5 percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm guard passed.
 - **New attacks:** memory did not help, although we expected it to: 2 of 100, against 10 without it.
-  Its own secondary test does not confirm that difference.
+  The secondary test does not confirm that difference.
 - **What evidence the catches had:** 35 campaigns were caught in time only with memory, 2 only without it. Of
   the 35, 30 had an exact identifier of a confirmed attack, which code matches without Meko; 3 had a recalled
   pattern and no exact identifier, 2 had neither
   ([counted after the results](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
-  Where attackers reuse no identifier, memory caught 58 of 120, against 2 without it, nearly all of them
-  [help-desk resets](docs/no-reuse.md)
+  In a stress test where returning attackers reuse no identifier, memory caught 58 of 120, against 2 without
+  it, nearly all of them [help-desk resets](docs/no-reuse.md)
   ([development worlds](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026), rules agents,
   FakeMeko; **not a study result**).
 - **Limits:** one generator, with [far more attacks](docs/world.md) than a real bank. Genuine customers never
@@ -54,24 +54,21 @@ Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef
   [in a real bank it can](docs/world.md#oracle-check). With or without memory, 8 or 9 of 20 worlds exceed the
   5% false-alarm budget. Claude agents did not beat plain rules (75 against 80, both without memory).
 
-More findings, such as stricter cutoffs and planted memories, are in
-[the longer story](docs/submission.md#results).
+Stricter cutoffs, planted memories and more: [the longer story](docs/submission.md#results).
 
 ### What ran on live Meko
 
 On 15-16 December 2026 the detector with memory and the same model agents ran on live Meko, on the two
-tuning worlds, where the cutoffs were fitted. The two runs that count made about 500 each of decision turns,
-memory searches, context searches and writes, and caught and flagged as many as on FakeMeko
-([counts](docs/tuning-results.md)).
+tuning worlds, where the cutoffs were fitted. The two runs that count caught and flagged as many as on
+FakeMeko, with about 500 turns, 500 writes and 1,000 searches ([counts](docs/tuning-results.md)).
 
-**On live Meko, 99.5% of events got the same action as on FakeMeko** (two tuning worlds, **not a result of
-the study**). Most events are quiet; where the agents were asked, it was 97.0%. With the model's answers held,
-live Meko's evidence changed no action. The searches did differ: live Meko almost never returned a signal
-that holds every word of the search question (for 1 of 89 such questions, FakeMeko for 98 of 98). See
-[the counts, their limits and one live decision step by step](docs/live-evidence.md).
+**On live Meko, 99.5% of events got the same action as on FakeMeko (two tuning worlds, not a result of the
+study).** Most events are quiet; where the agents were asked, it was 97.0%. The differences come from the
+model, not from Meko. But live Meko almost never returned a signal that holds every word of the search
+question (1 of 89 times, FakeMeko 98 of 98). [Limits and one live decision](docs/live-evidence.md).
 
 Planned, not run yet: a [live replication](docs/live-january.md) on three study worlds (January 2027) and a
-[live showcase](docs/live-showcase.md) of the Meko features used only on FakeMeko so far.
+[live showcase](docs/live-showcase.md) of the features used only on FakeMeko so far.
 
 ## See it
 
@@ -89,8 +86,8 @@ _One case from development world 105, chosen to show recall, with rules agents o
 Recall is the rarer kind: of the 35 campaigns that only memory caught early in the study, 30 had an exact
 identifier of a confirmed attack, 3 a recalled pattern instead and 2 neither._
 
-Without memory the bank still asked for more proof five times in this case (a step-up). The study counts only
-a hold or a block as a catch. It does not count whether a step-up would have stopped the attacker.
+Without memory the bank still asked for more proof five times here (a step-up). The study counts only holds
+and blocks as catches, not whether a step-up would have stopped the attacker.
 
 The demo replays waves 1 and 2 of one development world (`--seed`, 100-119) with memory off and on, rules
 agents on FakeMeko: no API key or quota. More: [demo guide](docs/ui.md),
@@ -104,7 +101,7 @@ agents on FakeMeko: no API key or quota. More: [demo guide](docs/ui.md),
 - **Study:** [synthetic world](docs/world.md), [protocol](docs/evaluation-protocol.md),
   [harness](docs/evaluation-harness.md), [tuning freeze](docs/tuning-freeze.md),
   [poisoning arms](docs/poisoning.md).
-- **Exploratory v2,** opt-in, not in the results above: [hybrid detection](docs/hybrid.md),
+- **Exploratory v2,** not in the results above: [hybrid detection](docs/hybrid.md),
   [customer profiles](docs/v2-protocol.md), [v2 worlds](docs/v2-worlds.md),
   [novel attacks](docs/v2-novel-detection.md).
 - **More:** [all pages](docs/), [research](docs/research/), [experiments](spikes/).
