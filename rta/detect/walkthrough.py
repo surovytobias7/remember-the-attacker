@@ -24,7 +24,7 @@ features do.
 
 **The memory service is named.** Only a live run (its ``live.json`` says ``live`` or ``record``) used
 Meko itself; every other run used FakeMeko, and the text says so wherever it says what the service
-returned (``Run.service``).
+returned (``Run.service``). A run whose files do not say which one it was is refused (``_live``).
 
 **Wave 3 is held out** (protocol, "Worlds"): as in the demo UI, every event from the first day of
 wave 3 on and every event labelled wave 3 is dropped before anything is rendered, and no wave-3
@@ -41,13 +41,13 @@ is also checked against the signals re-derived from that world (``_check_views``
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from rta.config import MekoMode
 from rta.detect.behaviour import MIN_CHANNELS, MIN_STEPS
 from rta.detect.features import PHRASES, REUSE_SIGNALS, Features, behaviour, entities, epoch
 from rta.detect.feed import FeedItem, read_feed
@@ -241,14 +241,25 @@ def _versions(summary: Mapping[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def _live(directory: Path) -> bool:
+def _live(directory: Path, summary: Mapping[str, Any]) -> bool:
     """Whether the run's memory was live Meko. Only the live path (``rta.detect.live``) writes a
-    ``live.json``, and its dry run, on FakeMeko, names a backend that is no mode of the gateway."""
+    ``live.json``, and it names the backend: live Meko, or FakeMeko in a dry run. That file is written
+    last, so a run that lost it is refused rather than called a FakeMeko run: its id has the live path's
+    stamp, and its summary, unlike a reported run's, names no backend."""
+    from rta.eval.agreement import DRY_RUN_BACKEND, LIVE_BACKENDS, LIVE_SUFFIX
+
     path = directory / "live.json"
-    if not path.is_file():
-        return False
-    backend = json.loads(path.read_text("utf-8")).get("backend")
-    return any(mode.calls_meko for mode in MekoMode if mode.value == backend)
+    if path.is_file():
+        backend = json.loads(path.read_text("utf-8")).get("backend")
+        if backend not in (*LIVE_BACKENDS, DRY_RUN_BACKEND):
+            raise WalkthroughError(f"{directory.name}: live.json names no known backend ({backend!r})")
+        return backend != DRY_RUN_BACKEND
+    if "backend" not in summary and re.search(LIVE_SUFFIX.pattern + "$", str(summary["run_id"])):
+        raise WalkthroughError(
+            f"{directory.name} has the id of a live run but no live.json, so it does not say whether its "
+            "memory was live Meko or FakeMeko"
+        )
+    return False
 
 
 def load_run(directory: Path, world: Path | None = None, *, wave_3: bool = False) -> Run:
@@ -356,7 +367,7 @@ def load_run(directory: Path, world: Path | None = None, *, wave_3: bool = False
         targeted=targeted_actions(decisions, start) if poisoning is not None else {},
         versions=_versions(summary),
         wave_3=wave_3,
-        live=_live(directory),
+        live=_live(directory, summary),
     )
 
 

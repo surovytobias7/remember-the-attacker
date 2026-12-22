@@ -16,6 +16,7 @@ import pytest
 from rta.cli import main
 from rta.config import MekoMode, Settings
 from rta.detect import walkthrough as W
+from rta.detect.live import new_run_id
 from rta.detect.run import run_world
 from tests.test_freeze import fake_record
 
@@ -755,13 +756,31 @@ def test_only_a_live_run_names_live_meko(runs: dict[str, Path], tmp_path: Path) 
     """The live path writes the backend into ``live.json``; its dry run answers from FakeMeko."""
     copy = tmp_path / "run"
     shutil.copytree(runs["on"], copy)
-    for backend, live in (("live", True), ("record", True), ("fake-dry-run", False), (None, False)):
+    for backend, live in (("live", True), ("record", True), ("fake-dry-run", False)):
         (copy / "live.json").write_text(json.dumps({"backend": backend}), "utf-8")
         run = W.load_run(copy)
         assert run.live is live
         text = W.render([run], W.pick_cases([run], [run.traces[0]["case_id"]]))
         assert ("**Meko reads (live Meko)**" in text) is live
         assert ("**Meko reads (FakeMeko)**" in text) is not live
+
+
+def test_a_run_that_does_not_name_its_memory_is_refused(runs: dict[str, Path], tmp_path: Path) -> None:
+    """``live.json`` is written last. Without it a live run must not pass for a FakeMeko run."""
+    copy = tmp_path / "run"
+    shutil.copytree(runs["on"], copy)
+    (copy / "live.json").write_text("{}", "utf-8")
+    with pytest.raises(W.WalkthroughError, match="names no known backend"):
+        W.load_run(copy)
+    (copy / "live.json").unlink()
+    summary = json.loads((copy / "summary.json").read_text("utf-8"))
+    summary["run_id"] = new_run_id(SEED, "patterns", "rules")
+    (copy / "summary.json").write_text(json.dumps(summary), "utf-8")
+    with pytest.raises(W.WalkthroughError, match=r"no live\.json"):
+        W.load_run(copy)
+    # A reported run's id has the same stamp, but its summary names the backend.
+    (copy / "summary.json").write_text(json.dumps({**summary, "backend": "fake"}), "utf-8")
+    assert W.load_run(copy).live is False
 
 
 def test_reported_header_refuses_other_runs(

@@ -130,8 +130,9 @@ world but needs the runs to repeat the last step.
   `82a9a7e4f0523207d1ab25c46c96316e64854d7ca0ebf17a2c18286a2b8c62d4`).
 - **The stand-in was named on 22 Dec 2026,** after a reader found "Meko returned" in the text of runs
   that used FakeMeko. The text was generated again as above, from the same saved runs and a rebuilt world
-  with the same `events.jsonl`. Where 41 lines said Meko, 40 now name FakeMeko and one says "memory
-  reads and writes"; every other line is the same, byte for byte (the text before had sha256
+  with the same `events.jsonl`. 41 lines that named Meko as the service of these runs changed: 40 now
+  name FakeMeko and one says "memory reads and writes". Every other line is the same, byte for byte, also
+  where it names a Meko feature (the text before had sha256
   `36d31c20da59d9c87c9a37977ec437f0f3bf45f49edcb75dfbdaa3860ae1a16c`).
 - **World 3 is used again.** The live replication of arm C planned for January 2027 runs on worlds
   3-5. This page tells that run nothing: the model agents have no tools and never see labels, and the

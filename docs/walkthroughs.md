@@ -82,7 +82,7 @@ Challenge 3 asks for at least three.
 
 `--missed-wave-3` adds **one new attack that memory missed**: the first wave-3 campaign, by campaign
 id, that the primary run flagged neither before nor at the harm and that has an event at which the
-run searched Meko; the case of the first such event is shown. The evaluator's view then says what the
+run searched the memory; the case of the first such event is shown. The evaluator's view then says what the
 memory held and whether any of it counted: the highest score up to the harm, the confirmed patterns
 learned before the case, the identifiers shared with their campaigns, how many recalled candidates
 verification accepted, and, when learned patterns came back and it accepted none, the channels the case
@@ -111,7 +111,7 @@ first flagged the campaign; an attack attempt outside a campaign, such as one of
 no such sentence.
 
 **The detector's view** follows and holds only what the arm saw or produced: the accounts and
-events, the analyst feed, the decisions, the trace and its Meko reads and writes. In time order:
+events, the analyst feed, the decisions, the trace and its memory reads and writes. In time order:
 
 - the confirmed patterns the run had learned from the analyst feed before the case opened (feed
   id, confirmation time, event ids);
@@ -122,7 +122,7 @@ events, the analyst feed, the decisions, the trace and its Meko reads and writes
 - for every case update: the four channel agents' observations (risk, signals, evidence,
   source, rationale); the exact entity links (each cross-account reuse signal with the identifier
   and the other accounts that used it before, and each confirmed-indicator match with the
-  identifiers it shares with the pattern's confirmed events); each Meko read (`memory_search` in
+  identifiers it shares with the pattern's confirmed events); each memory read (`memory_search` in
   the signals datapack and `context_search` in the patterns datapack, with the query, each hit's
   memory id, search score, who wrote it and whether verification accepted it and why); the
   memories written; the decision (score, cutoff, action, the guard's verdict, the patterns
@@ -130,7 +130,7 @@ events, the analyst feed, the decisions, the trace and its Meko reads and writes
   message id and, when the run stored case files with the opt-in Meko trace extras, the case
   file's artifact id and sha256; [`docs/detection.md`](detection.md), "Case files and token usage").
   The text says which service answered: FakeMeko, or live Meko when the run's `live.json` says that it
-  ran there;
+  ran there. A run with a live run's id and no `live.json` is refused, since it does not say which;
 - in the poisoning walkthrough, first the support contact itself: its decision and the turn arm D
   logs for it (event id and type only), with the number of support contacts in the shown period.
 
