@@ -484,7 +484,7 @@ def statements(report: dict[str, Any]) -> list[str]:
     in_budget = [caught(n, "3", t) for n in ALL for t in range(1, cutoffs + 1)
                  if benign(n, t) <= report["budget"]]  # fmt: skip
     counts = ", ".join(map(str, citing["D-naive"]))
-    only = d["memory_evidence"]["only_treatment"]
+    only, every = d["memory_evidence"]["only_treatment"], d["memory_evidence"]["all_caught"]
     had = only["by_evidence"]
     assert had["indicator"] > only["campaigns"] / 2  # "Most of the extra catches"
     for group in ("only_treatment", "all_caught"):  # "no catch would be lost"
@@ -573,6 +573,8 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" {delay['mean_steps']} steps and {delay['mean_minutes']} minutes on average (median"
         f" {delay['median_steps']:g} steps and {delay['median_minutes']:g} minutes); at {flags['same']} it is"
         " the same event",
+        f"in {every['indicator_and_pattern']} of C's {every['by_evidence']['indicator']} catches with an"
+        " exact identifier a recalled pattern had been verified too",
         f"they did cost false alarms: {c['benign_fp_customers']} genuine customers flagged instead of"
         f" {flagged}",
         f"{lead['mean_steps'][0]:.2f} of the {lead['mean_steps'][1]:.2f} steps, and"

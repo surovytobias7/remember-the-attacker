@@ -226,10 +226,14 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
   108 catches would still have come before the harm. At 61 of the 108 the first flag would have come later,
   by 1.77 steps and 51.9 minutes on average (median 2 steps and 36.7 minutes); at 47 it is the same event.
 - **A good part of C's lead over A is these points:** 0.90 of the 1.80 steps, and 26.4 of the 35.8 minutes.
-- **The earlier flags need no Meko.** All 61 cases had an exact identifier of a confirmed attack at C's first
-  flag, which the code matches itself, and its points alone put the flag where C had it. The points for
-  recalled patterns and shared signals made no wave-2 catch earlier, but they did cost false alarms: 125
-  genuine customers flagged instead of 122, and no genuine customer had an exact identifier.
+- **The points behind the earlier flags need no Meko.** All 61 cases had an exact identifier of a confirmed
+  attack at C's first flag, which the code matches itself, and its points alone put the flag where C had it.
+  This takes the recorded channel risks as they are, and recall can have raised those: in 7 of C's 99 catches
+  with an exact identifier a recalled pattern had been verified too, and the model is told of it. So the count
+  does not show that C would have flagged as early without Meko.
+- **The points for recalled patterns and shared signals** made no wave-2 catch earlier at this cutoff, but
+  they did cost false alarms: 125 genuine customers flagged instead of 122, and no genuine customer had an
+  exact identifier.
 - **"Without the points" is not "without memory".** The channel agents are told which confirmed patterns the
   code found in the case, by identifier or by steps, before they give their risks. So the rest of C's lead
   can be memory's effect on their answers, but also the difference between two runs of a model. This count
