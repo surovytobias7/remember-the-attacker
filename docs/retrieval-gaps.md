@@ -20,16 +20,18 @@ The trace line of each such case update gets a `retrieval_gap` field:
 |---|---|
 | `query` | The words of the update's own `context_search`: signal phrases, never customer text or an identifier. |
 | `candidates` | Each pattern that came back, its search score, how many steps and channels of the case matched it, and why code rejected it: `first_step_missing` (the case never shows the pattern's first step), `too_few` (fewer than 4 steps over 3 channels matched in order and tempo) or `unknown_pattern`. |
+| `degraded` | Whether Meko did not answer this search, so nothing could come back. The search is then not looked up in the log. |
 | `patterns_known` | How many patterns the run had learned by then. With 0, nothing could come back. |
 | `missed` | Patterns code would have accepted, had the search brought them back. |
 | `steps`, `channels`, `recognisable` | What the case showed, and whether that is enough for code to recognise a later case like it. |
 | `log` | The same search in Meko's own search log: its id, band, best score and reason. |
 
-**What would close it.** If the case shows at least 4 steps over 3 channels, a confirmation would: the
-pattern built from it can recognise a later case by behaviour ([`docs/detection.md`](detection.md),
-"Behaviour-level recall"). If it shows less, a confirmation alone would not, because a later case could
-match by an exact identifier only. A new [playbook](playbooks.md) would tell a reviewer what to check,
-but it closes no gap, because code recognises confirmed patterns only.
+**What would close it.** If the case shows at least 4 steps over 3 channels, a confirmation of this case
+can: a pattern built from these steps is enough to recognise a later case by behaviour
+([`docs/detection.md`](detection.md), "Behaviour-level recall"). If it shows less, no confirmation can:
+code accepts no pattern for so few steps or channels, and a pattern built from these steps alone could
+be matched by an exact identifier only. A new [playbook](playbooks.md) would tell a reviewer what to
+check, but it closes no gap, because code recognises confirmed patterns only.
 
 ## What a confirmation does
 
@@ -40,11 +42,14 @@ the rule every recall uses. The run statistics (`retrieval_gaps`) record each ga
 | Status | The confirmation names events of this case | The case's steps match the new pattern |
 |---|---|---|
 | `closed` | yes | yes |
-| `confirmed` | yes | no: code still cannot recognise it by behaviour |
+| `confirmed` | yes | no: code does not accept the pattern for the steps the gap had |
 | `look_again` | no | yes: another case was confirmed, and this one went through the same steps |
 
-A `look_again` gap closes when a confirmation of the case itself fits its steps. One that does not fit
-leaves the status, because code already accepts the earlier pattern for the case.
+For a `confirmed` gap, the record's `recognisable` says whether the pattern itself has enough steps and
+channels to recognise a later case by behaviour. An open gap whose case counts a confirmed pattern at a
+later update is no gap any more and is not checked. A `look_again` gap still is: it closes when a
+confirmation of the case itself fits its steps. One that does not fit leaves the status, because code
+already accepts the earlier pattern for the case.
 
 `closed` shows that the lesson was stored and is found: the pattern was built from this very case.
 Whether it helps a later case is a separate question, which the pattern cards' later matches answer

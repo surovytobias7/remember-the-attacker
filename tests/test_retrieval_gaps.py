@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 import rta.detect.run as run_module
+from rta.detect.agents import PatternMatch
 from rta.detect.behaviour import CaseLedger, Step, match, verified
 from rta.detect.features import PHRASES
 from rta.detect.feed import FeedItem, feed_from_campaigns
@@ -122,6 +123,44 @@ def test_a_refused_or_failed_look_into_the_log_changes_no_decision(
     assert check["replay"]["state"] == ("degraded" if state == "degraded" else "searched")
 
 
+@pytest.mark.parametrize("tool", ["context_search", "conversation_add_message"])
+def test_a_gap_says_when_meko_did_not_answer_its_search(tool: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The decider loses Meko at its first search, or at the turn after it; the curator never does."""
+
+    class Refuses(FakeMeko):
+        async def call(self, name: str, args: Any, **kwargs: Any) -> Any:
+            if name == tool and args.get("agent_id") == "rta-decider":
+                raise QuotaExhausted(name, "fixed text", "free_tier_limit_reached")
+            return await super().call(name, args, **kwargs)
+
+    fakes = recording(monkeypatch, Refuses)
+    plain, gapped = replay(100), replay(100, retrieval_gaps=True)
+    assert dump(gapped.decisions) == dump(plain.decisions)
+    assert dump(without(gapped.traces, "retrieval_gap")) == dump(plain.traces)
+    gaps = [t["retrieval_gap"] for t in gapped.traces if t["retrieval_gap"]]
+    # Only a search that Meko answered is one: at most the first update's, before its turn was refused.
+    answered = sum(1 for name, args in fakes[1].calls if name == "context_search"
+                   and args.get("agent_id") == "rta-decider")  # fmt: skip
+    assert answered == (0 if tool == "context_search" else 1)
+    assert sum(not g["degraded"] for g in gaps) <= answered
+    lost = [g for g in gaps if g["degraded"]]
+    assert lost
+    assert all(g["candidates"] == [] and g["log"] is None for g in lost)
+
+
+def test_a_refusal_after_the_search_does_not_unsay_it() -> None:
+    gaps = _tracker()
+    gaps.shared.gateways["decider"].degraded = "quota"  # type: ignore[assignment]
+    gap = run(_observe(gaps, "case-1", TAKEOVER))
+    assert gap["degraded"] is False
+    assert gap["log"] == {"state": "not found"}
+    gaps.shared.searched = False
+    lost = run(_observe(gaps, "case-2", TAKEOVER))
+    assert lost["degraded"] is True
+    assert lost["log"] is None
+    assert gaps.gaps["case-2"].log_id is None
+
+
 # ----- what a gap says --------------------------------------------------------------------------------
 
 
@@ -176,6 +215,7 @@ TAKEOVER = (
 def _tracker() -> RetrievalGaps:
     fake = FakeMeko()
     shared = SharedMemory(MemoryMode.PATTERNS, {"decider": gateway(fake)}, ledger=CaseLedger())
+    shared.searched = True  # as after a recall that Meko answered
     return RetrievalGaps(shared, gateway(fake))
 
 
@@ -265,9 +305,48 @@ def test_a_confirmation_settles_each_open_gap_by_codes_own_check() -> None:
     assert (checks[0]["own_events"], checks[1]["own_events"]) == (4, 0)
 
 
-def test_a_case_a_pattern_explained_later_is_no_open_gap() -> None:
-    from rta.detect.agents import PatternMatch
+def test_a_look_again_gap_still_hears_its_own_confirmation_after_a_pattern_explained_the_case() -> None:
+    """Code already accepts the pattern for a look-again case, so its next update usually counts it."""
+    gaps = _tracker()
+    other = tuple(Step(s.channel, s.signals, s.t, f"other-{s.event_id}") for s in TAKEOVER)
 
+    async def scenario() -> None:
+        await _observe(gaps, "case-1", other)
+        first = _pattern(1, TAKEOVER)
+        await gaps.confirm(FeedItem("confirmed-1", 0, first.event_ids), first)
+        assert gaps.gaps["case-1"].status == LOOK_AGAIN
+        matched = [PatternMatch("pattern-1", "behaviour", ("ev-1",))]
+        assert await gaps.observe("case-1", {"action": "block"}, set(), other, [], matched) is None
+        own = _pattern(2, other)
+        await gaps.confirm(FeedItem("confirmed-2", 1, own.event_ids), own)
+
+    run(scenario())
+    assert [(c["status"], c["feed_id"]) for c in gaps.summary()["resolutions"]] == [
+        (LOOK_AGAIN, "confirmed-1"),
+        (CLOSED, "confirmed-2"),
+    ]
+
+
+def test_a_confirmation_with_more_steps_than_the_gap_gives_a_recognisable_pattern() -> None:
+    gaps = _tracker()
+
+    async def scenario() -> None:
+        await _observe(gaps, "case-1", TAKEOVER[:2])
+        pattern = _pattern(1, TAKEOVER)
+        await gaps.confirm(FeedItem("confirmed-1", 0, pattern.event_ids), pattern)
+        await _observe(gaps, "case-2", TAKEOVER[:2])
+        short = _pattern(2, TAKEOVER[:2])
+        await gaps.confirm(FeedItem("confirmed-2", 1, short.event_ids), short)
+
+    run(scenario())
+    checks = gaps.summary()["resolutions"]
+    assert [(c["case_id"], c["status"], c["recognisable"]) for c in checks] == [
+        ("case-1", CONFIRMED, True),
+        ("case-2", CONFIRMED, False),
+    ]
+
+
+def test_a_case_a_pattern_explained_later_is_no_open_gap() -> None:
     gaps = _tracker()
 
     async def scenario() -> None:

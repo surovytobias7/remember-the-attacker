@@ -26,9 +26,9 @@ NEEDED = f"code needs {R.MIN_STEPS} over {R.MIN_CHANNELS}"
 GAP_NOTE = (
     "A gap means that no confirmed pattern explains the case. It does not mean that the case is an "
     "attack: genuine customers get stepped up too, and only the analyst can tell. A confirmation closes a "
-    "gap when code then accepts the new pattern for the case's own steps. A new playbook would tell a "
-    "reviewer what to check, but it closes no gap, because code recognises confirmed patterns only. "
-    "Explanation only: a gap changes no score, action or guard verdict, and no past decision."
+    "gap when it names this very case and code then accepts the new pattern for the case's own steps. A new "
+    "playbook would tell a reviewer what to check, but it closes no gap, because code recognises confirmed "
+    "patterns only. Explanation only: a gap changes no score, action or guard verdict, and no past decision."
 )
 VERDICT_NOTE = (
     "Meko's verdict is shown, not used. It compares the best scores of two searches and cannot tell "
@@ -117,8 +117,15 @@ def load_gaps(run: W.Run, stats: Mapping[str, Any]) -> GapsView:
     return GapsView(tuple(views), later, lookups, checks)
 
 
+def searched(gap: Mapping[str, Any]) -> str:
+    """The words of the update's own search."""
+    return "nothing, Meko did not answer" if gap["degraded"] else f'"{gap["query"]}"'
+
+
 def came_back(gap: Mapping[str, Any]) -> str:
     """Which patterns the search brought back, with their scores."""
+    if gap["degraded"]:
+        return "nothing"
     if not gap["candidates"]:
         return "nothing" if gap["patterns_known"] else "nothing, because no attack was confirmed yet"
     return ", ".join(
@@ -135,7 +142,7 @@ def _follows(steps: int, channels: int) -> str:
 def why_rejected(gap: Mapping[str, Any]) -> str:
     """Why code accepted none of the patterns that came back."""
     if gap["degraded"]:
-        return "the decider had stopped calling Meko, so nothing was searched"
+        return "Meko did not answer the decider's search, so there was nothing to check"
     if not gap["candidates"]:
         return "nothing to check"
     by_why: dict[str, list[Mapping[str, Any]]] = {}
@@ -155,20 +162,25 @@ def why_rejected(gap: Mapping[str, Any]) -> str:
     return "; ".join(parts)
 
 
-def what_closes(gap: Mapping[str, Any], status: str = R.OPEN) -> str:
-    """What would close the gap, by the rule code recognises a case with."""
-    if status == R.CONFIRMED:
+def what_closes(gap: Mapping[str, Any], check: Mapping[str, Any] | None = None) -> str:
+    """What would close the gap, by the rule code recognises a case with, after a confirmation's
+    ``check`` if there was one."""
+    if check is not None and check["status"] == R.CONFIRMED:
+        if check["recognisable"]:
+            return (
+                f"nothing for this update, but {check['pattern_id']} can recognise a later case by behaviour"
+            )
         return "nothing by behaviour: only an exact identifier can link a later case to it"
-    if status == R.LOOK_AGAIN:
-        return "the analyst's answer on this case"
+    if check is not None and check["status"] == R.LOOK_AGAIN:
+        return "a confirmation of this very case that fits its steps"
     shown = _follows(gap["steps"], gap["channels"])
     if gap["missed"]:
         return f"a search that finds {', '.join(gap['missed'])}: code would have accepted it"
     if gap["recognisable"]:
         return f"an analyst's confirmation: {shown} are enough to recognise a later case like it"
     return (
-        f"not a confirmation alone: {shown} are not enough to recognise by behaviour ({NEEDED}), so a "
-        "later case could match by an exact identifier only"
+        f"no confirmation can: {shown} are not enough for code to accept a pattern by behaviour ({NEEDED}). "
+        "A pattern built from these steps alone could be matched by an exact identifier only"
     )
 
 
@@ -179,7 +191,10 @@ def status_text(view: GapView) -> str:
     if check["status"] == R.CLOSED:
         return f"closed by {check['feed_id']}"
     if check["status"] == R.CONFIRMED:
-        return f"confirmed by {check['feed_id']}, but code cannot recognise it by behaviour"
+        why = f"its steps then do not match {check['pattern_id']}"
+        return f"confirmed by {check['feed_id']}, but " + (
+            why if check["recognisable"] else "code cannot recognise it by behaviour"
+        )
     return f"look again: its steps match {check['pattern_id']}, confirmed later on another case"
 
 
@@ -214,9 +229,10 @@ def unknown_step(view: GapsView, last: datetime) -> StoryStep:
     text = (
         f"{D.plural(len(view.gaps), 'case')} {'was' if len(view.gaps) == 1 else 'were'} stepped up, held or "
         f"blocked ({flagged} held or blocked) with no confirmed pattern behind "
-        f"{'it' if len(view.gaps) == 1 else 'them'}. Later confirmations closed {closed or 'none'}. "
-        f"The list below has the other {left}, with what would close each."
+        f"{'it' if len(view.gaps) == 1 else 'them'}. Later confirmations closed {closed or 'none'}."
     )
+    if left:
+        text += f" The list below has the other {left}, with what would close each."
     return StoryStep(title, when, text)
 
 
@@ -240,7 +256,7 @@ def resolution_story(view: GapView) -> list[str]:
     lines = [
         f"**Then ({D.fmt_ts(view.ts)}).** {view.case_id} on {view.account_id} got a "
         f"{D.ACTION_NAMES[view.action]} at score {view.score}, with no confirmed pattern behind it. "
-        f'Searched: "{view.gap["query"]}". Came back: {came_back(view.gap)}.',
+        f"Searched: {searched(view.gap)}. Came back: {came_back(view.gap)}.",
     ]
     if check["own_events"]:
         named = f"names {D.plural(check['own_events'], 'event')} of this case"
@@ -260,7 +276,11 @@ def resolution_story(view: GapView) -> list[str]:
     follows = _follows(check["matched_steps"], check["matched_channels"])
     verdict = {
         R.CLOSED: f"code accepts it: the case matches {follows} in order and tempo, so the gap is closed",
-        R.CONFIRMED: f"code still cannot recognise the case by behaviour: it matches {follows} ({NEEDED})",
+        R.CONFIRMED: (
+            f"code does not accept it for the steps the case had then: they match {follows} ({NEEDED})"
+            if check["recognisable"]
+            else f"code still cannot recognise the case by behaviour: it matches {follows} ({NEEDED})"
+        ),
         R.LOOK_AGAIN: f"code accepts it for this case too ({follows}), so it is worth another look",
     }[check["status"]]
     lines.append(f"**The same search after it** {found}, and {verdict}.")
@@ -291,9 +311,9 @@ def table(gaps: Sequence[GapView]) -> list[dict[str, Any]]:
             "Action": f"{D.ACTION_NAMES[g.action]} ({g.score})",
             "What came back": came_back(g.gap),
             "Why code accepted none": why_rejected(g.gap),
-            "What would close it": what_closes(g.gap, g.status),
+            "What would close it": what_closes(g.gap, g.resolution),
             "Status": status_text(g),
-            "What was searched": g.gap["query"],
+            "What was searched": searched(g.gap),
             "Rating in the search log": log_text(g.gap),
         }
         for g in gaps

@@ -13,9 +13,11 @@ then and the rule every recall uses (``rta.detect.behaviour``):
 - ``closed``: the confirmation names events of this case, and the case's steps now match the pattern;
 - ``confirmed``: it names events of this case, but the case's steps do not match the pattern as the rule
   needs, usually because they cross too few channels (a later case can still match one of its
-  identifiers exactly);
+  identifiers exactly, and can match by behaviour if the confirmation holds more steps than the gap did);
 - ``look_again``: it names another case, but this case's steps match the new pattern. It stays so until
   a confirmation of this case fits its steps too.
+
+An open gap whose case counts a confirmed pattern at a later update is no gap any more, and is not checked.
 
 Nothing recorded before is changed: a past decision, score or trace line stays as it was.
 
@@ -107,7 +109,7 @@ class RetrievalGaps:
         found = [c["pattern_id"] for c in candidates]
         gap = {
             "query": query,
-            "degraded": self.shared.gateways["decider"].degraded is not None,
+            "degraded": bool(query) and not self.shared.searched,  # Meko did not answer the search
             "patterns_known": len(self.shared.patterns),
             "candidates": candidates,
             # Patterns code would have accepted, had the search brought them back.
@@ -123,18 +125,21 @@ class RetrievalGaps:
         }
         known = self.gaps.get(case_id)
         if known is None or (known.status == OPEN and decision["score"] >= known.score):
-            log = gap["log"] = await self._log(query)
+            # An update that searched nothing has no row of its own: an older one is not its search.
+            log = gap["log"] = await self._log(query) if self.shared.searched else None
             self.gaps[case_id] = Gap(
                 case_id, decision["event_id"], decision["score"], query, case_steps, tuple(found),
-                log.get("log_id"),
+                log.get("log_id") if log else None,
             )  # fmt: skip
         return gap
 
     async def confirm(self, item: FeedItem, pattern: Pattern) -> None:
-        """Check every open gap against a pattern code just learned from ``item``."""
+        """Check every open or look-again gap against a pattern code just learned from ``item``."""
         for gap in self.gaps.values():
-            if gap.status in (CLOSED, CONFIRMED) or gap.case_id in self.recognised:
+            if gap.status in (CLOSED, CONFIRMED):
                 continue
+            if gap.status == OPEN and gap.case_id in self.recognised:
+                continue  # an earlier pattern explained a later update, so it is no gap any more
             own = {s.event_id for s in self.shared.ledger.steps_of(gap.case_id)} & set(pattern.event_ids)
             matched = match(pattern.steps, gap.steps)
             fits = verified(matched)
@@ -156,6 +161,8 @@ class RetrievalGaps:
                     "own_events": len(own),
                     "matched_steps": len(matched),
                     "matched_channels": _channels(matched),
+                    # Whether the pattern itself is enough to recognise a later case by behaviour.
+                    "recognisable": verified(pattern.steps),
                     "before": list(gap.candidates),
                     "replay": await self._replay(gap),
                     "meko": await self._verdict(gap),

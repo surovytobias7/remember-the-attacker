@@ -124,7 +124,11 @@ def test_the_texts_name_each_reason_and_what_would_close_it() -> None:
     }  # fmt: skip
     assert G.came_back(gap) == "nothing"
     assert G.came_back({**gap, "patterns_known": 0}) == "nothing, because no attack was confirmed yet"
-    assert "stopped calling Meko" in G.why_rejected({**gap, "degraded": True})
+    refused = {**gap, "degraded": True, "patterns_known": 0}
+    assert G.searched(gap) == '"new payee added"'
+    assert G.searched(refused) == "nothing, Meko did not answer"
+    assert G.came_back(refused) == "nothing"  # not "because no attack was confirmed yet"
+    assert "did not answer the decider's search" in G.why_rejected(refused)
 
     def came(n: int, why: str, steps: int = 0, channels: int = 0) -> dict[str, Any]:
         return {"pattern_id": f"pattern-{n}", "score": 0.5, "why": why, "matched_steps": steps,
@@ -139,16 +143,55 @@ def test_the_texts_name_each_reason_and_what_would_close_it() -> None:
     unknown = {**gap, "candidates": [{**came(1, R.UNKNOWN), "pattern_id": None, "score": None}]}
     assert G.came_back(unknown) == "an unknown pattern"
     assert G.why_rejected(unknown) == "a result names no pattern this run learned"
-    assert "5 steps over 2 channels are not enough" in G.what_closes(gap)
+    assert G.what_closes(gap).startswith("no confirmation can: 5 steps over 2 channels are not enough")
     enough = {**gap, "channels": 3, "recognisable": True}
     assert G.what_closes(enough).startswith("an analyst's confirmation: 5 steps over 3 channels are enough")
     assert "finds pattern-2" in G.what_closes({**enough, "missed": ["pattern-2"]})
-    assert "exact identifier" in G.what_closes(enough, R.CONFIRMED)
-    assert "analyst's answer" in G.what_closes(enough, R.LOOK_AGAIN)
+    look_again = {"status": R.LOOK_AGAIN}
+    assert G.what_closes(enough, look_again) == "a confirmation of this very case that fits its steps"
     assert G.log_text(gap) == "not looked up"
     assert G.log_text({**gap, "log": {"state": "degraded"}}) == "degraded"
     found = {"state": "found", "band": "low", "best_score": None}
     assert G.log_text({**gap, "log": found}) == "low (no result)"
+
+
+def test_a_confirmed_gap_says_what_its_pattern_can_still_recognise(
+    loaded: dict[int, dict[str, M.MekoRun]],
+) -> None:
+    """The confirmation may hold more steps than the gap did: then its pattern can recognise a later case."""
+    (short,) = loaded[107][D.ON].gaps.of(R.CONFIRMED)
+    assert short.resolution is not None
+    assert short.resolution["recognisable"] is False
+    assert "cannot recognise it by behaviour" in G.status_text(short)
+    assert "only an exact identifier" in G.what_closes(short.gap, short.resolution)
+    longer = dataclasses.replace(short, resolution={**short.resolution, "recognisable": True})
+    pattern = short.resolution["pattern_id"]
+    assert G.status_text(longer).endswith(f"but its steps then do not match {pattern}")
+    assert G.what_closes(longer.gap, longer.resolution) == (
+        f"nothing for this update, but {pattern} can recognise a later case by behaviour"
+    )
+    story = " ".join(G.resolution_story(longer))
+    assert "does not accept it for the steps the case had then" in story
+    assert "cannot recognise" not in story
+
+
+def test_the_story_names_no_list_when_every_gap_is_closed(loaded: dict[int, dict[str, M.MekoRun]]) -> None:
+    on = loaded[100][D.ON]
+    closed = on.gaps.of(R.CLOSED)
+    text = G.unknown_step(dataclasses.replace(on.gaps, gaps=closed), on.last).text
+    assert text.startswith("1 case was stepped up, held or blocked")
+    assert text.endswith("Later confirmations closed 1.")
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_each_update_shows_its_own_gap(seed: int, loaded: dict[int, dict[str, M.MekoRun]]) -> None:
+    on = loaded[seed][D.ON]
+    shown = {u.event_id: u.gap for c in M.case_ids(on) for u in M.case_context(on, c).updates}
+    assert len(shown) == len(on.run.traces)
+    for t in on.run.traces:
+        gap = t["retrieval_gap"]
+        assert shown[t["event_id"]] == (None if gap is None else G.update_text(gap))
+    assert any(shown.values())
 
 
 def test_a_search_or_verdict_meko_did_not_answer_says_so(loaded: dict[int, dict[str, M.MekoRun]]) -> None:
@@ -214,3 +257,16 @@ def test_the_section_is_in_the_meko_tab(runs: Path, monkeypatch: pytest.MonkeyPa
         assert expected in text, expected
     assert text.index("3 · A later case matched it") < text.index("4 · What it still does not know")
     assert text.index("What our agents could not find") < text.index("How Meko is used")
+
+
+def test_a_case_shows_its_gaps_at_each_update(
+    runs: Path, loaded: dict[int, dict[str, M.MekoRun]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    on = loaded[100][D.ON]
+    gap = on.gaps.unsettled[0]
+    at = _app(runs, monkeypatch)
+    at.selectbox(key="meko-case").select_index(M.case_ids(on).index(gap.case_id)).run()
+    assert not at.exception
+    shown = [str(e.value) for e in at.markdown if str(e.value).startswith("**Retrieval gap.** ")]
+    own = [u.gap for u in M.case_context(on, gap.case_id).updates if u.gap is not None]
+    assert shown == [f"**Retrieval gap.** {g}" for g in own] != []

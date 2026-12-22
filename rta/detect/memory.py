@@ -98,6 +98,7 @@ class SharedMemory:
     knowledge: tuple[tuple[str, float | None], ...] = ()
     cards: PatternCards | None = None  # opt-in explanation (None in every arm): the pattern cards
     gaps: RetrievalGaps | None = None  # opt-in explanation (None in every arm): the retrieval gaps
+    searched: bool = False  # whether Meko answered the last recall's pattern search; only the gaps read it
 
     def __post_init__(self) -> None:
         if self.mode is not MemoryMode.OFF and "decider" not in self.gateways:
@@ -183,7 +184,7 @@ class SharedMemory:
         verification and the scoring never use a hit's text or search score: the score is only
         recorded in the trace, and the text only cited there in the poisoning arms
         (``_cited``)."""
-        self.knowledge = ()
+        self.knowledge, self.searched = (), False
         if not self.on or not names:
             return [], [], None
         query = behaviour(names)
@@ -209,6 +210,7 @@ class SharedMemory:
         verified_patterns: list[PatternMatch] = []
         if self.mode is MemoryMode.PATTERNS:
             candidates = await decider.recall_pattern_candidates(query, RECALL_LIMIT)
+            self.searched = not candidates.degraded
             self.recalls += 1
             for hit in candidates.hits:
                 if hit.source == "knowledge_base" and (self.playbooks is not None or self.cards is not None):
