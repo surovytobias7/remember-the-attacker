@@ -2961,6 +2961,562 @@
         "updates": 4803
       }
     },
+    "memory_weight": {
+      "arm": "C",
+      "cutoff": 89,
+      "delay": {
+        "by_steps": [
+          {
+            "count": 15,
+            "steps": 1
+          },
+          {
+            "count": 45,
+            "steps": 2
+          },
+          {
+            "count": 1,
+            "steps": 3
+          }
+        ],
+        "mean_minutes": 51.9,
+        "mean_steps": 1.77,
+        "median_minutes": 36.7,
+        "median_steps": 2
+      },
+      "first_flag": {
+        "later": 61,
+        "none": 0,
+        "same": 47
+      },
+      "genuine_customers_with_exact_match": 0,
+      "later_by_evidence": {
+        "behaviour": 0,
+        "corroboration": 0,
+        "indicator": 61,
+        "none": 0
+      },
+      "sweep_without_points": [
+        {
+          "benign_fp_rate": 0.7391791044776119,
+          "cutoff": 1,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.7391791044776119,
+          "cutoff": 2,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.7391791044776119,
+          "cutoff": 3,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.7391791044776119,
+          "cutoff": 4,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.7391791044776119,
+          "cutoff": 5,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.7391791044776119,
+          "cutoff": 6,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.7391791044776119,
+          "cutoff": 7,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.7391791044776119,
+          "cutoff": 8,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.7391791044776119,
+          "cutoff": 9,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.7391791044776119,
+          "cutoff": 10,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.6279850746268657,
+          "cutoff": 11,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.6279850746268657,
+          "cutoff": 12,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.6279850746268657,
+          "cutoff": 13,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.6279850746268657,
+          "cutoff": 14,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.6279850746268657,
+          "cutoff": 15,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.6279850746268657,
+          "cutoff": 16,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.6279850746268657,
+          "cutoff": 17,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.6279850746268657,
+          "cutoff": 18,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.6279850746268657,
+          "cutoff": 19,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.542910447761194,
+          "cutoff": 20,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.542910447761194,
+          "cutoff": 21,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.542910447761194,
+          "cutoff": 22,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.5425373134328358,
+          "cutoff": 23,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.5425373134328358,
+          "cutoff": 24,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.5425373134328358,
+          "cutoff": 25,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.5417910447761194,
+          "cutoff": 26,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.5417910447761194,
+          "cutoff": 27,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.40111940298507465,
+          "cutoff": 28,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.40111940298507465,
+          "cutoff": 29,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.40111940298507465,
+          "cutoff": 30,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.3996268656716418,
+          "cutoff": 31,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.39850746268656717,
+          "cutoff": 32,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.39850746268656717,
+          "cutoff": 33,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.3921641791044776,
+          "cutoff": 34,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.3914179104477612,
+          "cutoff": 35,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.39104477611940297,
+          "cutoff": 36,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.3805970149253731,
+          "cutoff": 37,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.38022388059701495,
+          "cutoff": 38,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.37649253731343285,
+          "cutoff": 39,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.37201492537313435,
+          "cutoff": 40,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.36828358208955225,
+          "cutoff": 41,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.3667910447761194,
+          "cutoff": 42,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.36529850746268655,
+          "cutoff": 43,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.36343283582089553,
+          "cutoff": 44,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.3597014925373134,
+          "cutoff": 45,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.3522388059701492,
+          "cutoff": 46,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.35074626865671643,
+          "cutoff": 47,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.34888059701492535,
+          "cutoff": 48,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.34776119402985073,
+          "cutoff": 49,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.341044776119403,
+          "cutoff": 50,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.3365671641791045,
+          "cutoff": 51,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.3328358208955224,
+          "cutoff": 52,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.332089552238806,
+          "cutoff": 53,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.32276119402985076,
+          "cutoff": 54,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.31156716417910446,
+          "cutoff": 55,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.30335820895522386,
+          "cutoff": 56,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.30186567164179107,
+          "cutoff": 57,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.28432835820895525,
+          "cutoff": 58,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.2791044776119403,
+          "cutoff": 59,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.27723880597014927,
+          "cutoff": 60,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.2712686567164179,
+          "cutoff": 61,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.2626865671641791,
+          "cutoff": 62,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.2548507462686567,
+          "cutoff": 63,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.2507462686567164,
+          "cutoff": 64,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.23470149253731343,
+          "cutoff": 65,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.23134328358208955,
+          "cutoff": 66,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.22238805970149253,
+          "cutoff": 67,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.21641791044776118,
+          "cutoff": 68,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.20186567164179103,
+          "cutoff": 69,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.2,
+          "cutoff": 70,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.18917910447761194,
+          "cutoff": 71,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.1843283582089552,
+          "cutoff": 72,
+          "wave2_caught_before": 120
+        },
+        {
+          "benign_fp_rate": 0.18059701492537314,
+          "cutoff": 73,
+          "wave2_caught_before": 119
+        },
+        {
+          "benign_fp_rate": 0.17350746268656717,
+          "cutoff": 74,
+          "wave2_caught_before": 119
+        },
+        {
+          "benign_fp_rate": 0.1667910447761194,
+          "cutoff": 75,
+          "wave2_caught_before": 119
+        },
+        {
+          "benign_fp_rate": 0.15858208955223882,
+          "cutoff": 76,
+          "wave2_caught_before": 119
+        },
+        {
+          "benign_fp_rate": 0.14925373134328357,
+          "cutoff": 77,
+          "wave2_caught_before": 119
+        },
+        {
+          "benign_fp_rate": 0.14402985074626865,
+          "cutoff": 78,
+          "wave2_caught_before": 118
+        },
+        {
+          "benign_fp_rate": 0.14067164179104477,
+          "cutoff": 79,
+          "wave2_caught_before": 117
+        },
+        {
+          "benign_fp_rate": 0.12761194029850748,
+          "cutoff": 80,
+          "wave2_caught_before": 117
+        },
+        {
+          "benign_fp_rate": 0.12014925373134329,
+          "cutoff": 81,
+          "wave2_caught_before": 117
+        },
+        {
+          "benign_fp_rate": 0.11007462686567164,
+          "cutoff": 82,
+          "wave2_caught_before": 117
+        },
+        {
+          "benign_fp_rate": 0.09440298507462687,
+          "cutoff": 83,
+          "wave2_caught_before": 117
+        },
+        {
+          "benign_fp_rate": 0.08470149253731343,
+          "cutoff": 84,
+          "wave2_caught_before": 116
+        },
+        {
+          "benign_fp_rate": 0.07686567164179105,
+          "cutoff": 85,
+          "wave2_caught_before": 115
+        },
+        {
+          "benign_fp_rate": 0.06977611940298507,
+          "cutoff": 86,
+          "wave2_caught_before": 114
+        },
+        {
+          "benign_fp_rate": 0.062313432835820894,
+          "cutoff": 87,
+          "wave2_caught_before": 112
+        },
+        {
+          "benign_fp_rate": 0.052611940298507465,
+          "cutoff": 88,
+          "wave2_caught_before": 111
+        },
+        {
+          "benign_fp_rate": 0.04552238805970149,
+          "cutoff": 89,
+          "wave2_caught_before": 108
+        },
+        {
+          "benign_fp_rate": 0.04067164179104477,
+          "cutoff": 90,
+          "wave2_caught_before": 106
+        },
+        {
+          "benign_fp_rate": 0.036940298507462686,
+          "cutoff": 91,
+          "wave2_caught_before": 103
+        },
+        {
+          "benign_fp_rate": 0.025746268656716417,
+          "cutoff": 92,
+          "wave2_caught_before": 101
+        },
+        {
+          "benign_fp_rate": 0.018656716417910446,
+          "cutoff": 93,
+          "wave2_caught_before": 96
+        },
+        {
+          "benign_fp_rate": 0.012686567164179104,
+          "cutoff": 94,
+          "wave2_caught_before": 91
+        },
+        {
+          "benign_fp_rate": 0.010447761194029851,
+          "cutoff": 95,
+          "wave2_caught_before": 83
+        },
+        {
+          "benign_fp_rate": 0.009701492537313432,
+          "cutoff": 96,
+          "wave2_caught_before": 73
+        },
+        {
+          "benign_fp_rate": 0.007462686567164179,
+          "cutoff": 97,
+          "wave2_caught_before": 62
+        },
+        {
+          "benign_fp_rate": 0.005597014925373134,
+          "cutoff": 98,
+          "wave2_caught_before": 49
+        },
+        {
+          "benign_fp_rate": 0.0014925373134328358,
+          "cutoff": 99,
+          "wave2_caught_before": 26
+        },
+        {
+          "benign_fp_rate": 0.0,
+          "cutoff": 100,
+          "wave2_caught_before": 0
+        },
+        {
+          "benign_fp_rate": 0.0,
+          "cutoff": 101,
+          "wave2_caught_before": 0
+        }
+      ],
+      "time_early": {
+        "recorded": {
+          "campaigns": 120,
+          "mean_minutes": 49.3,
+          "mean_steps": 3.48
+        },
+        "without_points": {
+          "campaigns": 120,
+          "mean_minutes": 22.9,
+          "mean_steps": 2.58
+        }
+      },
+      "wave": 2
+    },
     "per_world": {
       "A": {
         "spread": {

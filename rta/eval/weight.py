@@ -13,11 +13,15 @@ nothing about any cutoff but arm C's own. This module answers both, for wave 2, 
 - **The first flag** (at arm C's own cutoff). Of the campaigns that arm C caught early: at how many the
   first flagged event before completion is the same without the points, at how many a later one, and at how
   many there is none left. ``delay`` says how much later, over the later ones only, in steps (events of the
-  campaign) and minutes.
+  campaign) and minutes; ``later_by_evidence`` names the strongest memory evidence at their first flag
+  (the classes of ``rta.eval.evidence``).
 - **Time early**, by the harness's own measure (``_time_early``): the mean minutes and steps from the first
   flag to completion over every campaign, where a miss counts as zero, as recorded and without the points.
 - **The sweep** of the rescored run: at every cutoff, the campaigns caught early and the share of genuine
   customers flagged, by the harness's own ``caught`` and ``fp_customers``.
+- **Genuine customers with an exact match**: how many of them (the benign cohort) had an exact identifier of
+  a confirmed campaign in a case. The world gives them none by design (docs/world.md), so an exact match
+  raises no false alarm there; the count checks that for the runs.
 
 **What it does not say.** The channel risks are the model's, and it had been told the confirmed patterns
 that the code had verified in the case. So the score without the points is not arm C without memory, and
@@ -33,6 +37,8 @@ from dataclasses import replace
 from fractions import Fraction
 from statistics import fmean, median
 from typing import TYPE_CHECKING, Any
+
+from rta.eval.evidence import CLASSES
 
 if TYPE_CHECKING:
     from rta.eval.harness import WorldRun
@@ -50,6 +56,7 @@ def describe(by_arm: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
     cutoff = by_arm[ARM]["cutoff"]
     rescored = [_without_points(run) for run in worlds]
     flags: Counter[str] = Counter()
+    kinds: Counter[str] = Counter()
     delays: list[tuple[int, float]] = []
     for run, bare in zip(worlds, rescored, strict=True):
         for campaign in run.world.campaigns:
@@ -63,12 +70,15 @@ def describe(by_arm: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
             if then is not None and then > first:
                 start, end = (run.event(campaign["event_ids"][i])["ts"] for i in (first, then))
                 delays.append((then - first, harness._minutes(start, end)))
+                found = (run.evidence or {}).get(campaign["event_ids"][first])
+                kinds[found.kind if found else "none"] += 1
     cohort = sum(run.cohort for run in worlds)
     return {
         "arm": ARM,
         "wave": WAVE,
         "cutoff": cutoff,
         "first_flag": {kind: flags[kind] for kind in ("same", "later", "none")},
+        "later_by_evidence": {kind: kinds[kind] for kind in CLASSES},
         "delay": _delay(delays),
         "time_early": {
             name: harness._time_early(runs, cutoff, frozenset({WAVE}))[str(WAVE)]
@@ -82,7 +92,15 @@ def describe(by_arm: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
             }
             for tau in harness.GRID
         ],
+        "genuine_customers_with_exact_match": sum(_exact_matches(run) for run in worlds),
     }
+
+
+def _exact_matches(run: WorldRun) -> int:
+    """The customers of the benign cohort with an exact identifier of a confirmed campaign in a case."""
+    victims = {c["victim_account_id"] for c in run.world.campaigns}
+    exact = {event for event, found in (run.evidence or {}).items() if found.kind == "indicator"}
+    return len({e["account_id"] for e in run.world.events if e["event_id"] in exact} - victims)
 
 
 def _without_points(run: WorldRun) -> WorldRun:
@@ -142,8 +160,10 @@ def render(report: Mapping[str, Any], stamp: str) -> list[str]:
         f" {flags['same']}, a later one at {flags['later']}, and gone at {flags['none']}."
         + (
             f" Where it is later, it is by {delay['mean_steps']} steps and {delay['mean_minutes']} minutes on"
-            f" average (median {delay['median_steps']:g} and {delay['median_minutes']:g})."
+            f" average (median {delay['median_steps']:g} and {delay['median_minutes']:g});"
+            f" {d['later_by_evidence']['indicator']} of them had an exact identifier in the case."
             if delay
             else ""
-        ),
+        )
+        + f" Genuine customers with an exact match: {d['genuine_customers_with_exact_match']}.",
     ]

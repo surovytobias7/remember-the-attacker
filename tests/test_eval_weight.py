@@ -49,6 +49,8 @@ def test_the_catches_are_arm_cs_and_the_lost_ones_those_of_the_memory_evidence(r
     assert flags["none"] == sum(d["memory_evidence"]["all_caught"]["missed_without_memory"].values()) > 0
     delay = d["memory_weight"]["delay"]
     assert sum(row["count"] for row in delay["by_steps"]) == flags["later"] > 0
+    assert sum(d["memory_weight"]["later_by_evidence"].values()) == flags["later"]
+    assert d["memory_weight"]["genuine_customers_with_exact_match"] == 0  # by the world's design
 
 
 def test_the_points_only_ever_raise_a_score(report):
@@ -81,10 +83,11 @@ def test_the_markdown_report_has_the_section_with_the_version_line(report):
 # ----- made-up runs --------------------------------------------------------------------------------
 
 
-def world_run(campaigns, genuine=((0, None),), withheld=()) -> WorldRun:
+def world_run(campaigns, genuine=((0, None),), withheld=(), kinds=None) -> WorldRun:
     """Campaigns of wave 2 (wave 3 for ``withheld``), each a list of (minute, score, score without the
     points) with the completion event last, and the single events of ``genuine`` customers. An event whose
-    third value is None has no evidence: it lies outside a case."""
+    last value is None has no evidence: it lies outside a case. The evidence is an exact identifier in a
+    campaign and a recalled pattern for a genuine customer, unless ``kinds`` names another."""
     events, labels, decisions, made, found = [], [], [], [], {}
 
     def add(event, account, minute, score, bare, attack):
@@ -93,7 +96,8 @@ def world_run(campaigns, genuine=((0, None),), withheld=()) -> WorldRun:
         labels.append({"is_attack": attack})
         decisions.append({"event_id": event, "score": score})
         if bare is not None:
-            found[event] = Evidence("indicator", False, False, bare)
+            kind = (kinds or {}).get(event, "indicator" if attack else "behaviour")
+            found[event] = Evidence(kind, False, False, bare)
 
     for name, rows in campaigns.items():
         ids = [f"{name}-{i}" for i in range(len(rows))]
@@ -125,8 +129,10 @@ CAMPAIGNS = {
 
 
 def test_the_first_flag_is_the_first_event_before_completion_that_reaches_the_cutoff():
-    found = described(world_run(CAMPAIGNS, withheld=("wave-3",)))
+    kinds = {"at-once-0": "behaviour", "later-2": "behaviour"}  # the second is not a first flag
+    found = described(world_run(CAMPAIGNS, withheld=("wave-3",), kinds=kinds))
     assert found["first_flag"] == {"same": 2, "later": 2, "none": 1}
+    assert found["later_by_evidence"] == {"indicator": 1, "behaviour": 1, "corroboration": 0, "none": 0}
     assert found["delay"] == {
         "mean_steps": 1.5, "median_steps": 1.5, "mean_minutes": 15.0, "median_minutes": 15.0,
         "by_steps": [{"steps": 1, "count": 1}, {"steps": 2, "count": 1}],
@@ -151,6 +157,14 @@ def test_the_sweep_rescores_campaigns_and_genuine_customers():
     assert rows[88] == {"cutoff": 89, "wave2_caught_before": 4, "benign_fp_rate": 0.5}
     assert rows[94] == {"cutoff": 95, "wave2_caught_before": 1, "benign_fp_rate": 0.25}
     assert rows[97] == {"cutoff": 98, "wave2_caught_before": 0, "benign_fp_rate": 0.0}
+
+
+def test_genuine_customers_with_an_exact_match_are_counted_and_victims_are_not():
+    genuine = [(92, 80), (97, 95), (92, None)]
+    found = described(
+        world_run(CAMPAIGNS, genuine), world_run(CAMPAIGNS, genuine, kinds={"g1-0": "indicator"})
+    )
+    assert found["genuine_customers_with_exact_match"] == 1
 
 
 def test_the_recorded_run_is_left_as_it_is():
