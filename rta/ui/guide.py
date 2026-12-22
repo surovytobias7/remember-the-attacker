@@ -165,6 +165,15 @@ def update_counts(reads: int, accepted: int, written: int) -> str:
     return f"{D.plural(reads, 'memory read')}, {accepted} accepted by code, {wrote}"
 
 
+def playbook_where(source: str, arm: str) -> str:
+    """Where a case update's playbook section came from, true to what the arm does."""
+    if source == "meko":
+        return "a passage of Meko's knowledge base returned by this update's own pattern search"
+    if arm == D.OFF:
+        return "ranked on this machine (this arm makes no pattern search)"
+    return "ranked on this machine (this update's own pattern search returned no playbook passage)"
+
+
 def queue_index(run: D.Run) -> Mapping[str, D.QueueItem]:
     return {item.case_id: item for item in D.analyst_queue(run)}
 

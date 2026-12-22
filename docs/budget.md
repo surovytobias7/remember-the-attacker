@@ -73,7 +73,7 @@ The output file has three parts:
 ## `rta budget reconcile`: before each live world (B11)
 
 ```sh
-rta budget reconcile --budget budget.json --ledger <ledger file> \
+rta budget reconcile [--budget budget.json] --ledger <ledger file> \
   --portal turns=12 --portal memory_search=40 --portal context_search=40 --portal memory_add=60 \
   [--worlds-done 1] [--repeats-used 0] [--at 2027-01-03T09:00:00Z] [--out reconcile.json]
 ```
@@ -86,13 +86,16 @@ portal's reading, their difference and the larger. The ledger's counts come from
 `rta usage`, it only takes the ledger's lock (creating its `.lock` file) and, as every ledger
 read does, trims a torn last line that a crash left unfinished.
 
+- **The plan.** Without `--budget`, the allocation, the caps, the end date and the replication's
+  worlds are those of the committed freeze record (`rta/tuning-freeze.json`).
 - **Tolerance.** The protocol allows none: any difference is shown, and the ledger takes the
   larger. `rta run --portal` records it (`QuotaLedger.reconcile`); this command writes nothing.
 - **Refused** (exit code 1, "Do not start the world") when, after taking the larger, a bucket's
   balance under the cap is below one allocation (step 2; [`docs/live-runs.md`](live-runs.md), "The
   month's balance"), when the ledger file records that Meko reported a run bucket used up this
   month (as `rta run` refuses; typed `--ledger-count` cannot show this, so prefer `--ledger`), or
-  when the start (`--at`, default now) is outside the named month or after the end date (step 6).
+  when the start (`--at`, default now) is outside the named month, in its first ten minutes (as
+  `rta run` refuses it: [`docs/live-runs.md`](live-runs.md)) or after the end date (step 6).
 - **Warning** when a balance holds fewer allocations than the study may still need (this world,
   the replication's later worlds and the unused repeats): traffic outside the gateway has eaten
   into the reservation, and a later world may be refused.

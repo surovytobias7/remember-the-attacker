@@ -24,6 +24,7 @@ from rta.detect.agents import Runner, make_agents, model_stats
 from rta.detect.feed import feed_from_campaigns
 from rta.detect.meko_trace import open_trace
 from rta.detect.memory import MemoryMode, SharedMemory
+from rta.detect.pattern_cards import CURATOR, attach_cards, check_cards
 from rta.detect.pipeline import DEFAULT_CUTOFF, Pipeline, RunResult, write_jsonl
 from rta.detect.poisoning import Poisoning, injected_events, summarize
 from rta.detect.run_meta import run_fields
@@ -121,6 +122,7 @@ async def replay_world(
     gateways: Mapping[str, MemoryGateway] | None = None,
     playbooks: bool = False,
     meko_trace: bool = False,
+    pattern_cards: bool = False,
     on_agents: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> tuple[WorldData, RunResult]:
     """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
@@ -160,13 +162,20 @@ async def replay_world(
 
     ``meko_trace`` (opt-in, off in every arm; ``rta.detect.meko_trace``) stores a case file per
     case update as a Meko artifact, names its sha256 in the decision turn and the trace line, and
-    sends model agents' token counts with ``track_token_usage``. Decisions are the same either way."""
+    sends model agents' token counts with ``track_token_usage``. Decisions are the same either way.
+
+    ``pattern_cards`` (opt-in, off in every arm; ``rta.detect.pattern_cards``) writes each confirmed
+    pattern down as a card in FakeMeko's knowledge base, through a gateway of its own, and names the
+    cards of the patterns a case update counts in its trace line and decision turn. It needs memory
+    ``patterns`` and the replay's own FakeMeko. Decisions are the same either way."""
     check_runnable(seed)
     mode = MemoryMode(memory)
     arm = Poisoning(poisoning)
     backend_kind = Store(store)
     if arm is not Poisoning.NONE and mode is not MemoryMode.PATTERNS:
         raise ValueError("the poisoning arms are arm C's memory (patterns) plus the injections")
+    if pattern_cards:
+        check_cards(mode.value, gateways is not None)
     if arm is not Poisoning.NONE and backend_kind is not Store.MEMORY:
         raise ValueError(
             "the poisoning arms run in process only: their injected contacts are not in the world"
@@ -194,7 +203,7 @@ async def replay_world(
             raise ValueError("rta run uses FakeMeko only for now; set RTA_MEKO_MODE=fake (the default)")
         # One store shared by every agent of the run; the poisoning arms' simulated extraction.
         fake = FakeMeko(verbatim_extraction=arm is not Poisoning.NONE)
-        for name in AGENT_NAMES:
+        for name in (*AGENT_NAMES, CURATOR) if pattern_cards else AGENT_NAMES:
             gateways[name] = open_gateway(settings, agent_id=f"rta-{name}", run_id=run_id, fake=fake)
     backend = None
     if backend_kind is Store.POSTGRES:
@@ -216,6 +225,8 @@ async def replay_world(
         shared = SharedMemory(mode, gateways, poisoning=arm)
     try:
         uploads = await attach_playbooks(shared, gateways.get("decider")) if playbooks else []
+        if pattern_cards:
+            attach_cards(shared, gateways)
         channel_agents = make_agents(agents, runner, run_id=run_id)  # model: restores and checks the pin
         if on_agents is not None:
             on_agents(channel_agents)
@@ -286,6 +297,7 @@ async def run_world(
     store: str = "memory",
     playbooks: bool = False,
     meko_trace: bool = False,
+    pattern_cards: bool = False,
 ) -> dict[str, Any]:
     """Replay one world (``replay_world``) and write the world, the decisions, the traces and a
     scored summary under ``out``; a poisoning arm also writes its injected contacts
@@ -295,6 +307,7 @@ async def run_world(
     world, result = await replay_world(
         seed, memory=memory, agents=agents, cutoff=cutoff, settings=settings, runner=runner,
         poisoning=poisoning, store=store, playbooks=playbooks, meko_trace=meko_trace,
+        pattern_cards=pattern_cards,
     )  # fmt: skip
     seconds, cut = time.perf_counter() - start, DEFAULT_CUTOFF if cutoff is None else cutoff
     run_id = run_id_for(seed, memory, agents, poisoning)

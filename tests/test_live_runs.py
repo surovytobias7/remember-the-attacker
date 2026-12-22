@@ -543,9 +543,15 @@ def test_the_listing_reads_the_runs_and_the_run_lock_together(tmp_path, monkeypa
 
 def test_a_live_model_failure_gives_no_advice_to_resume_from_cached_answers(tmp_path):
     from rta.detect.claude_cli import CliReply
-    from tests.test_model_mode import FakeCli, client
+    from tests.test_model_mode import FakeCli, client, ok
 
-    made, _ = client(FakeCli(default=CliReply("transient", detail="timeout")), strict=True)
+    cli = FakeCli(default=CliReply("transient", detail="timeout"))
+    answer = cli.call
+    # The model answers the check before each run (rta.detect.preflight), then no case of the run.
+    cli.call = lambda system, prompt, schema: (
+        ok()(prompt) if '"preflight"' in prompt else answer(system, prompt, schema)
+    )
+    made, _ = client(cli, strict=True)
     with pytest.raises(LiveRunFailed) as failed:
         run(tmp_path, agents="model", runner=made)
     runs = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
