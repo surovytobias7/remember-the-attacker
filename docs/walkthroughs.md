@@ -51,17 +51,17 @@ run). A memory-off run, if given, is the comparison for the first walkthrough; a
 
 `--pick showcase` (the default without `--case`) chooses, deterministically:
 
-1. **A campaign caught earlier thanks to a recalled confirmed pattern.** Among the wave-2
-   campaigns where the case of the memory arm's first hold or block counted a confirmed pattern no
-   later than that flag, and, when a memory-off run is given, that the memory arm flagged earlier
-   than it (any flag counts as earlier when the memory-off arm never flagged the campaign):
+1. **A campaign caught earlier thanks to a confirmed attack**, recalled by its steps or remembered by
+   an exact identifier (the text says which). Among the wave-2 campaigns where the case of the memory
+   arm's first hold or block counted a confirmed pattern no later than that flag, and, when a
+   memory-off run is given, that the memory arm flagged earlier than it (any flag counts as earlier when the memory-off arm never flagged the campaign):
    preferred one memory caught before the harm and the memory-off arm did not, then a first match
    by behaviour (a Meko candidate that code verified) over an exact indicator, then caught before
    the harm, then never flagged without memory, then the longest lead in events, then the campaign
    id. The walkthrough shows the case of the memory arm's first flag. Without a memory-off run,
    "earlier" cannot be checked: the case is chosen by the same rule without the comparison, and
-   the evaluator's view says that it was flagged after a recalled confirmed pattern and that no
-   memory-off run was compared, never that it was caught earlier.
+   the evaluator's view says that it was flagged after a confirmed attack and that no memory-off run
+   was compared, never that it was caught earlier.
 2. **A genuine customer blocked or held (a false positive), or else stepped up (friction).** A case on an account with no
    labelled attack event in the shown period whose worst action was a hold or block (preferred) or
    a step-up; then the highest score, then the case id. The evaluator's view explains it: the
@@ -146,7 +146,8 @@ untrusted support transcript (arm D-naive stores them on purpose), so it stays o
 
 > **Development-world illustration.** This is the first showcase walkthrough generated from
 > development world 100 with rules agents on FakeMeko at the default cutoff 72, at commit
-> `ab77f16` plus this change. Development worlds are the pilot's; nothing here is a reported
+> `ab77f16` plus this change, and generated again on 22 Dec 2026, when the wording of its reason was
+> corrected (that line only). Development worlds are the pilot's; nothing here is a reported
 > result (the walkthroughs of the reported runs are in
 > [`docs/walkthroughs-reported.md`](walkthroughs-reported.md)). The other two showcase walkthroughs
 > are left out for length: a genuine customer's help-desk look-alike that the memory-off arm holds
@@ -470,7 +471,7 @@ Event: transaction, instant_transfer EUR 1,074.35 to py-bfa10b75d023. Signals it
 
 #### Evaluator's view (ground truth, never seen by the detector)
 
-Why this case: Showcase 1, a campaign caught earlier thanks to a recalled confirmed pattern: W2-02 is a wave-2 campaign whose case counted a confirmed pattern (an exact indicator of the confirmed pattern, kept by the memory arm) at its event 3 and was first flagged at its event 3 of 8, 4 events before the arm without memory.
+Why this case: Showcase 1, a campaign caught earlier thanks to a confirmed attack remembered by an exact identifier: W2-02 is a wave-2 campaign whose case counted a confirmed pattern (an exact indicator of the confirmed pattern, kept by the memory arm) at its event 3 and was first flagged at its event 3 of 8, 4 events before the arm without memory.
 
 | Event | Label |
 |---|---|

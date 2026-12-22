@@ -40,6 +40,13 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
 - **Remembering confirmed attacks makes the difference (H4).** C beat B, which has shared signals only,
   on wave 2 (108 against 77, Holm-adjusted p = 0.000038). Shared signals alone against no memory (H3, 77
   against 75) and model agents against plain rules (H5, 75 against 80) showed no confirmed difference.
+- **Without any reused identifier: the steps alone (a stress test, not a study result).** In one variant
+  of the development worlds, returning attackers repeat an earlier playbook but reuse no device, payee,
+  caller number or server. With rules agents on FakeMeko, memory caught **58 of 120** before the harm and
+  the detector without memory **2**, with 102 against 93 of 2,680 genuine customers flagged. Of the 56
+  extra catches, 49 had a recalled pattern verified by its steps, and 7 a verified signal from another
+  account's case. The variant was fixed before any of its worlds was generated
+  ([design, results and limits](stress-worlds.md#breaking-the-rings-link)).
 - **Planted memories (H6).** Under simulated word-for-word extraction, **0** decisions of the governed
   arm D cited a planted claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is
   expected by design, and H6 counts citations, not changed actions
@@ -58,9 +65,11 @@ worlds, so this checks the stand-in and is **not a study result**
 
 The study itself ran on FakeMeko because the standard Meko quota does not cover twenty live worlds per
 arm (decided on 13 Dec 2026, before the freeze). It therefore tests this memory design, not Meko's own
-retrieval. A live replication of arm C on worlds 3-5 is planned for January 2027 and has not run yet. It
-will describe, without a test, how well FakeMeko agrees with live Meko on the patterns recalled and the
-decisions made ([the plan](live-january.md)).
+retrieval: the pattern search asks for three patterns and a world has only three, so it
+[never had to choose](meko-usage.md#the-pattern-search-never-had-to-choose). A live replication of arm C on
+worlds 3-5 is planned for January 2027 and has not run yet. It will describe, without a test, how well
+FakeMeko agrees with live Meko on the patterns recalled and the decisions made
+([the plan](live-january.md)).
 
 ## One decision in one minute
 
@@ -78,7 +87,7 @@ FakeMeko, and a case is flagged from a score of 72.
 
 What happened at 16:07:
 
-1. **Recall.** The decider searches the shared memory for the case's behaviour. FakeMeko returns three
+1. **Recall.** The decider searches the shared memory for the case's behaviour. FakeMeko returns all three
    confirmed patterns, pattern-2 first, and eight signals from other cases.
 2. **Verification.** Rank and search score count for nothing. Code compares the steps: the case has
    followed four of pattern-2's six steps, in order, at its tempo, over three channels. Only pattern-2
@@ -221,9 +230,10 @@ worst case of Meko's extraction and stores every turn's input word for word.
 ## The evaluation, and why it is rigorous
 
 The [evaluation protocol](evaluation-protocol.md) was written on 10 Dec 2026, before any arm
-existed, and revised after fifteen independent reviews. **The primary endpoint** is wave-2 campaigns
-caught before the first irreversible harm (a transfer of at least €500 to a mule, or the customer locked
-out), arm C against arm A. A flag on the harm event itself does not count.
+existed, and revised after fifteen reviews by separate AI agents (Codex and Claude,
+[PR #13](https://github.com/surovytobias7/remember-the-attacker/pull/13)). **The primary endpoint** is
+wave-2 campaigns caught before the first irreversible harm (a transfer of at least €500 to a mule, or the
+customer locked out), arm C against arm A. A flag on the harm event itself does not count.
 
 - **Preregistered.** The endpoint, the test and the wording of every possible outcome were fixed before
   the reported runs. Every change is listed with its date, its reason and whether any arm result
