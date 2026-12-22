@@ -254,8 +254,9 @@ def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
         "memory on flagged earlier than memory off once its case had matched a confirmed attack, by its "
         "steps (recalled by a search) or by an exact identifier (looked up in process; the walkthrough says "
         "which); a genuine customer blocked, held or stepped up; and a cross-channel case. The command has a "
-        "rule of its own, so on some worlds its first case is not the demo's. Each walkthrough ends with its "
-        "evaluator's view under its own heading."
+        "rule of its own, so on some worlds its first case is not the demo's. Each walkthrough starts with "
+        "the evaluator's short table, *At a glance*, and ends with the evaluator's view, both under headings "
+        "of their own."
     )
     st.download_button(
         "Download the showcase walkthroughs (Markdown)",

@@ -519,7 +519,9 @@ The oracle never adds a false positive: both arms flag the same benign customers
 help with campaigns that reuse infrastructure of a wave-1 campaign the analyst confirmed. The
 zero is partly a property of this world, not only of exact recall: genuine customers share
 recipients with each other, but never with attackers, so no genuine customer ever touches a
-mule account, attacker device or attacker caller number the oracle remembers. Real banks see
+mule account, attacker device or attacker caller number the oracle remembers. Nor is one ever at an
+attacker's hosting server: the generator never creates the same network address twice (`Network.address`
+in [`rta/world/infra.py`](../rta/world/infra.py)), and gives no attacker's server to a customer. Real banks see
 such collisions (a mule account that also receives genuine payments, a shared VPN exit), so
 the real arms' false positives from memory have to be measured, not assumed to be zero.
 

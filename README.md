@@ -36,16 +36,16 @@ same agents caught 75.** All these runs used FakeMeko, an in-process stand-in, n
 - **The main test,** fixed before these runs, rejects "memory makes no difference" for returning campaigns here:
   +27.5 percentage points, p = 0.000015, at each arm's frozen cutoff, false-alarm guard passed.
 - **Memory did not help against new attacks,** although we expected it to: 2 of 100, against 10 without it.
-  Its test does not confirm the difference. Within the false-alarm budget no arm
-  [catches more than 10](docs/results.md#cutoff-sweep-detection-against-false-positives).
+  Its test does not confirm the difference. At no cutoff within the false-alarm budget
+  does any arm [catch more than 10](docs/results.md#cutoff-sweep-detection-against-false-positives).
 - **What made the difference:** confirmed attacks. Shared signals alone caught 77, no confirmed gain over 75.
-  Memory added 35 catches and lost 2 others. Of the 35, 30 had an exact identifier of a confirmed attack,
-  which code matches without Meko; 3 had a recalled pattern instead, and 2 neither
+  35 campaigns were caught in time only with memory, 2 only without it. Of the 35, 30 had an exact identifier
+  of a confirmed attack, which code matches without Meko; 3 had a recalled pattern instead, and 2 neither
   ([counted after the results, no test](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
 - **Memory also flags earlier.** Half of its lead in steps, about three quarters in minutes, goes away
   without the points that code adds for a memory match. Wherever these points made a flag earlier, those for
   an exact identifier, which needs no Meko, were enough
-  ([also counted afterwards](docs/results.md#how-much-earlier-the-points-for-memory-make-the-flags-description-no-test)).
+  ([also counted afterwards, no test](docs/results.md#how-much-earlier-the-points-for-memory-make-the-flags-description-no-test)).
 - **Stricter cutoffs widen the gap (exploratory, no test).** With at most 1% of genuine customers flagged,
   memory caught 96 of 120 returning campaigns in time, against 27 without it; at most 2%, 104 against 50
   ([cutoffs read off these same worlds](docs/results.md#at-stricter-cutoffs-exploratory-no-test)).
@@ -63,10 +63,10 @@ same agents caught 75.** All these runs used FakeMeko, an in-process stand-in, n
 
 ### What ran on live Meko
 
-On 15-16 December 2026 the detector with memory and the same model agents ran on the two tuning worlds. The two
-runs that count made about 500 each of decision turns, memory searches, context searches and writes,
-and caught and flagged as many as on FakeMeko. The cutoffs were fitted on these worlds, so this is
-**not a study result** ([details](docs/tuning-results.md)). Planned, not run yet: a
+On 15-16 December 2026 the detector with memory and the same model agents ran on live Meko, on the two
+tuning worlds. The two runs that count made about 500 each of decision turns, memory searches, context
+searches and writes, and caught and flagged as many as on FakeMeko. The cutoffs were fitted on these
+worlds, so this is **not a study result** ([details](docs/tuning-results.md)). Planned, not run yet: a
 [live replication](docs/live-january.md) on three study worlds (January 2027) and a
 [live showcase](docs/live-showcase.md) of the Meko features used only on FakeMeko so far.
 
