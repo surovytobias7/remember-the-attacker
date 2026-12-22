@@ -16,7 +16,7 @@ checks of the model empty that folder first, and the default one may serve anoth
 |---|---|
 | **A checkout of its own**, at one reviewed commit of `main` that has this page. All three worlds run from it, and nobody pulls, syncs or edits in it until the last one is done. | `git clone https://github.com/surovytobias7/remember-the-attacker.git ~/live-january`, `cd ~/live-january`, `git checkout --detach <commit>`, `uv sync --frozen`; then `git status --short` prints nothing |
 | **The arm is the frozen one**, and the January path works offline | `uv run pytest -q tests/test_arm_c_drift.py tests/test_freeze.py tests/test_model_mode.py tests/test_live_january.py` passes |
-| **The settings**: `RTA_MEKO_MODE=live`, the Meko key, the two development datapacks, both `RTA_MEKO_METER_*` settings `false`, and the Claude token ([`docs/live-day.md`](live-day.md), section 1) | `uv run rta config`; `uv run rta model check` prints `login: token` |
+| **The settings**: `RTA_MEKO_MODE=live`, the Meko key, the two development datapacks, both `RTA_MEKO_METER_*` settings `false`, and the Claude token ([`docs/live-day.md`](live-day.md), section 1) | `uv run rta config` shows the mode, the key and the datapacks; `uv run rta model check` prints `login: token`; `rta live check` (below) prints no `metering` note |
 | **The study's reservation** is in the ledger. It writes only the local ledger; given again, it replaces the reservation with the same one. | `uv run rta live reserve --month 2027-01 --worlds 3 --repeats 2 --cost turns=273 --cost memory_search=273 --cost context_search=273 --cost memory_add=275` |
 | **Nothing local would refuse the world** | `uv run rta live check --seed 3`: every line says `ok`, or `later` for the time |
 | **The model and Meko answer** (one small model call, one Meko conversation, no quota) | `uv run rta live check --seed 3 --connect` |
@@ -31,8 +31,10 @@ unreachable Meko or a world started out of turn from costing a run.
 
 - **Any other Meko traffic** on the account: another checkout, a live test, the demo on live Meko, the
   portal's own tools.
-- **Any other `rta` command that calls the model** with the same `RTA_CLAUDE_HOME`: each start empties
-  that folder. The commands below give January a folder of its own.
+- **Any `rta` command that empties the same `RTA_CLAUDE_HOME`.** That is every start of a model run, and
+  also every `rta model` command, `rta model check` included, although it calls no model. It would take
+  the folder away from the run and fail it. January has a folder of its own for this reason; while a
+  world runs, give no `rta model` command with it.
 - **Any other live run between a failed run and its repeat.** `rta run` refuses it.
 - **Agents, test suites and recordings.** Everything started from a T3 session shares one memory
   limit. The service below is outside it, but it shares the processors, the disk and, with other
@@ -59,11 +61,14 @@ systemd-run --user --collect --unit=rta-live-3-1 --working-directory="$PWD" \
   --out "$RUNS" <options>
 ```
 
+- **A few minutes later,** look at `uv run rta live runs` and at the log. `systemd-run` returns at
+  once, so a refusal is seen only there. Before the run is listed, the log can name a pause for the
+  usage limit.
 - **The next worlds:** change the seed, `--worlds-done` and the 3 in each file and unit name. Count
   every repeat so far in `--repeats-used`.
 - **The ledger file** is `~/.rta/meko-ledger.jsonl` unless `RTA_LEDGER_FILE` names another. A service
-  does not see the shell's variables: give each `RTA_` variable that is not in the secrets file with
-  its own `--setenv`.
+  does not see the shell's variables. Give a path such as `RTA_LEDGER_FILE` with a `--setenv` of its
+  own. The Meko key and the Claude token belong in the secrets file, never on a command line.
 - **Watching it** disturbs nothing: `systemctl --user status rta-live-3-1`, `tail "$RUNS/live-3.log"`,
   `uv run rta live runs`, `uv run rta usage`. The run's model calls so far are the lines with
   `"event": "attempt"` in `data/generated/model-calls/<run id>.jsonl`; the tuning worlds took 297 and
@@ -85,22 +90,29 @@ repeat can take twice that, and a usage-limit pause some hours more.
 | Sun 3 Jan | World 4. |
 | Mon 4 Jan | World 5. |
 | Tue 5 to Sat 9 Jan | Room for delays and for repeats that had to wait. |
-| Sun 10 Jan | The last start that can finish is at about 20:00. At 23:59 a run that is not done fails and is not repeated. |
+| Sun 10 Jan | Start nothing after 20:00: that is three hours and a margin. At 23:59 a run that is not done fails and is not repeated. |
 
 ## When something goes wrong
 
+Decide from `uv run rta live runs` and the end of the log, never from whether the service still
+exists: systemd drops it after every ending, a good one too. Every new start takes a new portal
+reading, a new `rta budget reconcile` and a new unit name (`rta-live-3-2`).
+
 | What you see | What it means | What to do |
 |---|---|---|
-| `live run refused (nothing was spent)` | No run started. The world still has its run, or its repeat. | Mend what the line names. Start the same world again. |
+| `Do not start the world.` from `rta budget reconcile` | Nothing was written or spent. The `Refused:` line says why. | Do not start it. Check the reading and the time, and reconcile again. If a balance is short or a bucket is used up, tell the owner. |
+| `live run refused (nothing was spent)`: the model is not ready, Meko does not answer, a file or a setting, another live run is going | No run started. The world still has its run or its repeat. | Mend what the line names, then start the same world again. |
+| The same, with `failed and its repeat comes first` | Another world's repeat is waiting. | Start the world that the line names, not this one. |
+| The same, with `already has a complete live run` | The world is done. | Go on with the next world. |
+| The same, with `has had its one repeat`, `not repeated`, `another live run started after it`, `had their 2 repeats` or `does not run past the end date`; or, when a repeat was due, that the month's balance is short | Final. The world has no complete run and gets none. | Do not start it again. Go on with the next world, if there is time, and report this one as incomplete. |
 | `differs from rta/detect/model_pin.json` | The installed CLI or the checkout is not the frozen one. | Put the pinned CLI ([`docs/model-mode.md`](model-mode.md), "Keeping the CLI fixed during the study") or the right commit back. Never `rta model pin`, whatever the message says: a new pin is not the frozen arm. |
 | A failed run, then its repeat `completed` | The world is complete. One of the two repeats is used. | Go on. Add 1 to `--repeats-used`. |
 | `its repeat has not started and is still to run` | The model or Meko stopped answering. | Mend it, then start the same world again before any other live run. That is the repeat. |
-| The service is gone, the server restarted, or `rta live runs` says `never ended` | The run counts as failed. No lock is left behind. | Start the same world again, with the same costs and a new unit name (`rta-live-3-2`). That is the repeat. |
-| `no further repeat`, or a run and its repeat both `failed` | The world has no complete run. | Do not try again. Go on with the next world and report this one as incomplete. |
-| `not repeated: the reported runs had their 2 repeats` | Both repeats of the study are used. | The same. |
+| `never ended` in `rta live runs` | The process died: it was killed, or the server restarted. The run counts as failed. No lock is left behind. | If the line says `first`, start the same world again: that is its repeat. If it says `repeat of`, the world has no complete run. |
+| `live run failed` with `new datapacks could not be made` or `not repeated:`, or a run and its repeat both `failed` | Final. The world has no complete run. | As above: go on, and report it as incomplete. |
 | A pause for the usage limit in the log | The run waits for the reset and goes on. | Nothing. |
 | A refusal by Meko's own quota | Meko closed that bucket. The ledger keeps it closed for every world until the month ends. | Stop and tell the owner. |
-| The portal shows **more** than the ledger | Something else used the account. | Stop before `rta run`: it writes the larger count into the ledger for the whole month, and that cannot be undone. |
+| The portal shows **more** than the ledger | Something else used the account, or Meko counts something that the ledger does not. | Read the portal again, look for other traffic and tell the owner. If `rta budget reconcile` still says that the world may start, it may: the protocol takes the larger count. `rta run` writes that count into the ledger for the whole month and nothing takes it back, so never give it a number you have not checked. |
 | Degraded gateways in the output, run `completed` | The world used up its own allocation. | Nothing. The run is kept as it is, and the report says so. |
 | A result nobody hoped for | A result. | Never a reason to repeat. `--live-rerun` is refused here. |
 
@@ -126,7 +138,8 @@ Never stop the service by hand: a stopped run is a failed run.
    [`docs/results.md`](results.md) ("Limitations" and the list of what was not run),
    [`docs/walkthroughs-reported.md`](walkthroughs-reported.md), [`docs/video-script.md`](video-script.md)
    (the narration), [`docs/live-day.md`](live-day.md) (its introduction and section 7),
-   [`docs/tuning-freeze.md`](tuning-freeze.md) ("Current state") and
-   [`docs/meko-usage.md`](meko-usage.md). `git grep -n "lanned for January\|January 2027"` finds them.
+   [`docs/tuning-freeze.md`](tuning-freeze.md) ("Current state" and row L1),
+   [`docs/meko-usage.md`](meko-usage.md) and the results page of the demo (`rta/ui/results_app.py`).
+   `git grep -n "lanned for January\|January 2027"` finds them.
 
-The submission is due on 17 January, a week after the end date.
+The submission is due on 17 January, 23:59 PT (18 January, 07:59 UTC), a week after the end date.
