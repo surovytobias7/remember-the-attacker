@@ -2,7 +2,8 @@
 
 The data layer is tested on real replays of development world 100 (rules agents, FakeMeko, a few
 seconds), so the view models are checked against the files ``rta run`` writes. The app test needs
-Streamlit (``uv sync --extra ui``) and is skipped without it, so CI's default install runs the rest.
+Streamlit (``uv sync --extra ui``) and is skipped without it: CI's default install runs the rest, and a
+later CI step installs the extra and runs this file again with the app test.
 """
 
 from __future__ import annotations
