@@ -239,8 +239,8 @@ def resolution_story(view: GapView) -> list[str]:
     pattern, when = check["pattern_id"], D.fmt_ts(D.parse_ts(check["confirmed_at"]))
     lines = [
         f"**Then ({D.fmt_ts(view.ts)}).** {view.case_id} on {view.account_id} got a "
-        f"{D.ACTION_NAMES[view.action]} at score {view.score}, from its signals alone. Searched: "
-        f'"{view.gap["query"]}". Came back: {came_back(view.gap)}.',
+        f"{D.ACTION_NAMES[view.action]} at score {view.score}, with no confirmed pattern behind it. "
+        f'Searched: "{view.gap["query"]}". Came back: {came_back(view.gap)}.',
     ]
     if check["own_events"]:
         named = f"names {D.plural(check['own_events'], 'event')} of this case"

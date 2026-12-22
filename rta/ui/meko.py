@@ -447,7 +447,7 @@ def usage(meko: MekoRun) -> MekoUsage:
             "Self-learning (retrieval gaps)", "selflearning_query_log, selflearning_verify", PATTERNS,
             len(meko.gaps.gaps), "retrieval gaps",
             "cases stepped up, held or blocked with no confirmed pattern behind them; "
-            f"{meko.gaps.lookups} of their searches looked up in Meko's search log, "
+            f"{meko.gaps.lookups} unexplained searches looked up in Meko's search log, "
             f"{len(meko.gaps.resolutions)} asked again and replayed by Meko after a confirmation. Code "
             "decides what closes a gap; Meko's verdict is shown, not used (explanation only, changes no "
             "decision)" if run.memory == PATTERNS else off,
