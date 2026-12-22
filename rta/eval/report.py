@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from rta.eval import degraded
+from rta.eval import degraded, targeted
 from rta.eval.runs import NOT_FROZEN, mismatches
 from rta.seeds import BURNED_SEEDS, REPORTED_SEEDS
 
@@ -210,6 +210,8 @@ def render(report: dict[str, Any]) -> str:
             "",
             _stamp(report),
         ]
+    if actions := targeted.render(report):
+        lines += [*actions, "", _stamp(report)]
 
     d = report["descriptive"]
     lines += [
