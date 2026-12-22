@@ -94,6 +94,8 @@ genuine evidence; D's id-only turns [do not on FakeMeko](poisoning.md#limits). D
 governance and its row is close to D's, so these rows show no benefit of governance for detection. What
 governance changes here is [what is cited](#memory-poisoning-d-against-d-naive-h6).
 
+In the charts, as in the demo, orange is memory (C) and blue is no memory (A).
+
 ![Campaigns caught before the harm, per wave and arm: C catches 108 of 120 wave-2 campaigns against A's 75; on wave 3 C catches 2 of 100 against A's 10](images/results/early-catches.png)
 
 ![Genuine customers flagged per arm against the 5% budget: B0 3.7%, A 4.7%, B 4.9%, C 4.7%](images/results/benign-flags.png)

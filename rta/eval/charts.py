@@ -53,17 +53,18 @@ WAVE_LABELS = {
     3: "new playbooks + infrastructure",
 }
 
-# Colours: the dataviz skill's reference categorical steps, in an order that passes its validator
-# (adjacent CVD and normal-vision separation, light mode). Every bar is also labelled with its
-# arm's name and value, so identity never rests on colour alone. D shares C's blue: it is arm C
-# with governed memory.
+# Colours: the demo's code (``rta.ui.app.ARM_COLORS``) for the arms it compares: no memory (A) blue,
+# memory (C) orange. D shares C's orange: it is arm C with governed memory. The others are steps of the
+# dataviz skill's reference palette, chosen so that arms drawn next to each other pass its validator
+# (CVD and normal-vision separation, light mode): B0, A, B, C in two charts, D and D-naive in one. Every
+# bar is also labelled with its arm's name and value, so identity never rests on colour alone.
 ARM_COLOURS = {
-    "B0": "#6a4ce2",
-    "A": "#f47230",
+    "B0": "#ee7fac",
+    "A": "#257de0",
     "B": "#00b894",
-    "C": "#257de0",
-    "D": "#257de0",
-    "D-naive": "#ee7fac",
+    "C": "#f47230",
+    "D": "#f47230",
+    "D-naive": "#6a4ce2",
 }
 INK, INK_2, GRID, SURFACE = "#191919", "#5c5c5c", "#e4e4e4", "#ffffff"
 
