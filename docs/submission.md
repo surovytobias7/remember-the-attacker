@@ -263,7 +263,9 @@ different crews of the same ring: memory recognised the ring's phone, not "the s
 The [frozen v1 study](results.md) scored 120 saved runs: six arms on the twenty synthetic reported
 worlds 3-22, every arm at its frozen cutoff. **Every reported run used FakeMeko; none used live
 Meko.** All figures below are copied from [`docs/results.md`](results.md), which also gives the
-versions and cutoffs under every result table.
+versions and cutoffs under every result table. The evaluator's own report is in the repository too
+([`docs/results/eval.json`](results/eval.json)): a test compares that page with it, and a fresh clone
+can [draw the charts from it](results.md#provenance-and-reproduction).
 
 - **Returning attackers (wave 2, the primary endpoint).** Arm C caught **108 of 120** campaigns
   before the harm, against **75 of 120** for arm A: a pooled lift of **+27.5 percentage points**,
