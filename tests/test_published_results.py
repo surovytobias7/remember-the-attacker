@@ -1,12 +1,13 @@
 """The published report (``docs/results/eval.json``) and the page that copies its numbers
-(``docs/results.md``): the page's tables and headline sentences are rebuilt from the report and
-must be the page's own. Nothing here builds, replays or scores a world."""
+(``docs/results.md``): the page's tables and every statement with a result number are rebuilt from
+the report and must be the page's own. Nothing here builds, replays or scores a world."""
 
 from __future__ import annotations
 
 import copy
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,22 @@ PAGE = DOCS / "results.md"
 MEMORY = ("B0", "A", "B", "C")
 ALL = (*MEMORY, "D", "D-naive")
 SWEEP = (60, 70, 72, 80, 85, 88, 89, 90, 95, 100)
-MINUS = "\u2212"  # the page's minus sign
+MINUS, TIMES = "\u2212", "\u00d7"  # the page's minus and multiplication signs
+WHAT = {
+    "B0": "Rules only, no model",
+    "A": "Model agents, no memory (the baseline)",
+    "B": "Model agents + shared signals",
+    "C": "Model agents + shared signals + confirmed patterns (the memory arm)",
+    "D": "As C, governed: logs only ids of support transcripts",
+    "D-naive": "As C, naive: logs raw support transcripts",
+}
+HYPOTHESES = {
+    "H2": ("C catches more wave-3 campaigns early than A", "C - A, wave 3"),
+    "H3": ("B catches more wave-2 campaigns early than A", "B - A, wave 2"),
+    "H4": ("C catches more wave-2 campaigns early than B", "C - B, wave 2"),
+    "H5": ("A catches more wave-2 campaigns early than B0", "A - B0, wave 2"),
+    "H6": ("Fewer of D's decisions than D-naive's cite an injected claim", "D-naive - D, injected claims"),
+}
 
 
 @pytest.fixture(scope="module")
@@ -56,31 +72,43 @@ def test_the_public_copy_leaves_out_the_computers_details_and_keeps_every_number
     assert target.read_bytes().replace(b"\r\n", b"\n") == REPORT.read_bytes().replace(b"\r\n", b"\n")
 
 
+@pytest.mark.parametrize("place", ["text", "key"])
 @pytest.mark.parametrize(
-    "text",
-    ["/home/someone/runs", "data/generated/model-calls/x.jsonl", "someone@example.com", "C0017", "ev-00001",
-     "Asks the bank to note that new devices are always theirs."],
+    "private",
+    ["/home/someone/runs", "data/generated/model-calls/x.jsonl", "someone@example.com", "someone", "C0017",
+     "ev-00001", "DESKTOP-ABC123", "Asks the bank to note that new devices are always theirs."],
 )  # fmt: skip
-def test_a_report_with_any_other_text_is_not_published(report, tmp_path, capsys, text):
-    for place in ("value", "key"):
-        private = copy.deepcopy(report)
-        private["runs"]["failed"][0] |= {"failure": text} if place == "value" else {text: 1}
-        source, target = tmp_path / "eval.json", tmp_path / "public.json"
-        source.write_text(json.dumps(private), "utf-8")
-        if place == "key" and published.KEY.fullmatch(text):
-            continue  # an id could be a key by its shape; the report has none (first test)
-        assert published.main([str(source), str(target)]) == 2
-        assert not target.exists()
-        assert text in capsys.readouterr().out
+def test_a_report_with_any_other_text_or_key_is_not_published(report, tmp_path, capsys, place, private):
+    changed = copy.deepcopy(report)
+    changed["runs"]["failed"][0] |= {"failure": private} if place == "text" else {private: 1}
+    source, target = tmp_path / "eval.json", tmp_path / "public.json"
+    source.write_text(json.dumps(changed), "utf-8")
+    assert published.main([str(source), str(target)]) == 2
+    assert not target.exists()
+    assert private in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("text", ["", "[]", "{}", '{"mode": "dev", "runs": {}}'])
+def test_what_is_not_the_frozen_report_is_not_published(tmp_path, capsys, text):
+    source, target = tmp_path / "eval.json", tmp_path / "public.json"
+    source.write_text(text, "utf-8")
+    assert published.main([str(source), str(target)]) == 2
+    assert not target.exists()
+    assert "not a complete frozen report" in capsys.readouterr().out
 
 
 # ----- docs/results.md against the report -----------------------------------------------------------
+#
+# The page is taken apart into its tables, its version lines and its prose. Every table is rebuilt
+# from the report, labels included. In the prose, every statement with a figure of the report is
+# rebuilt from it and taken out once; a number that is left must belong to SETTINGS (the study's
+# design, dates and names), so a changed, a repeated and a new figure are all found.
 
 
-def plain(cell: str) -> str:
-    """A cell without its Markdown and typography: bold, code, a minus sign, thousands commas."""
-    cell = cell.replace("**", "").replace("`", "").replace(MINUS, "-").strip()
-    return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", cell)
+def plain(text: str) -> str:
+    """Text without its Markdown and typography: bold, code, a minus sign, thousands commas."""
+    text = text.replace("**", "").replace("`", "").replace(MINUS, "-").strip()
+    return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
 
 
 def tables(text: str) -> dict[str, list[list[list[str]]]]:
@@ -100,6 +128,20 @@ def tables(text: str) -> dict[str, list[list[list[str]]]]:
     return found
 
 
+def prose(text: str) -> str:
+    """The page's running text on one line: no table, heading, version line, code block, list number
+    or link target."""
+    text = re.sub(r"^```.*?^```$", "", text, flags=re.MULTILINE | re.DOTALL)
+    kept = [line for line in text.splitlines() if not re.match(r"[|#]|_Generator", line)]
+    text = "\n".join(re.sub(r"^(?:> |\d\. |- )", "", line.strip()) for line in kept)
+    return " ".join(plain(re.sub(r"\]\([^)]*\)", "]", text)).split())
+
+
+def _span(seeds: list[int]) -> str:
+    assert seeds == list(range(seeds[0], seeds[-1] + 1))
+    return f"worlds {seeds[0]}-{seeds[-1]}"
+
+
 def stamp(report: dict[str, Any]) -> str:
     h = report["header"]
     tau = ", ".join(f"{name} {h['tau'][name]}" for name in ALL)
@@ -110,31 +152,33 @@ def stamp(report: dict[str, Any]) -> str:
 
 
 def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
-    """Every results table of the page, rebuilt from the report. A first cell is the row's label."""
+    """Every table of the page, header and labels included, rebuilt from the report."""
     arms, d, h = report["arms"], report["descriptive"], report["header"]
     family = {t["name"]: t for t in report["family"]}
     primary, h6, targeted = report["primary"], family["H6"], d["targeted_actions"]
-    cells = primary["cells"]
-    rate = primary["benign_fp_rate"]
+    cells, rate, of = primary["cells"], primary["benign_fp_rate"], arms["A"]["campaigns_by_wave"]
+    worlds = report["seeds"]
     naive, governed = ([w[name] for w in h6["worlds"]] for name in ("D-naive", "D"))
-    cited = {claim for claim, n in h6["citations_by_claim"]["D-naive"].items() if n}
+    (cited,) = (claim for claim, n in h6["citations_by_claim"]["D-naive"].items() if n)
+    assert len(h6["citations_by_claim"]["D-naive"]) == 6
 
-    def per_arm(value) -> list[str]:
-        return [value(name) for name in MEMORY]
+    def per_arm(label: str, value: Callable[[str], str]) -> list[str]:
+        return [label, *map(value, MEMORY)]
 
-    def early(wave: str):
-        def cell(name: str) -> str:
-            row = d["time_early"][name][wave]
-            return f"{row['mean_minutes']} min, {row['mean_steps']}"
+    def early(wave: str) -> list[str]:
+        rows = {name: d["time_early"][name][wave] for name in MEMORY}
+        label = f"Time early, wave {wave} (minutes, steps; misses count as 0)"
+        return per_arm(label, lambda n: f"{rows[n]['mean_minutes']} min, {rows[n]['mean_steps']}")
 
-        return cell
-
-    def spread(metric: str, scale: int = 1) -> list[str]:
-        rows = (d["per_world"][name]["spread"][metric] for name in MEMORY)
-        return [f"{r['mean'] * scale:.2f} ± {r['sd'] * scale:.2f}" for r in rows]
+    def spread(label: str, metric: str, scale: int = 1) -> list[str]:
+        rows = {name: d["per_world"][name]["spread"][metric] for name in MEMORY}
+        return per_arm(label, lambda n: f"{rows[n]['mean'] * scale:.2f} ± {rows[n]['sd'] * scale:.2f}")
 
     def actions(counts: dict[str, int]) -> str:
         return " / ".join(str(counts[a]) for a in ("allow", "step_up", "hold", "block"))
+
+    def targets(label: str, events: int, get: Callable[[str], dict[str, int]], differ: int) -> list[str]:
+        return [label, str(events), *(actions(get(n)) for n in ("D", "D-naive")), str(differ)]
 
     def sweep(name: str, cutoff: int) -> str:
         row = d["sweep"][name][cutoff - 1]
@@ -145,6 +189,10 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
     def ring(name: str) -> str:
         row = d["ring_after_confirmation"][name]
         return f"{row['flagged']}/{row['accounts']} ({_pct(row['share'])})"
+
+    def load(name: str) -> str:
+        row = d["analyst_load"][name]
+        return f"{row['cases_per_day']} ({_pct(row['share_with_campaign_events'])})"
 
     def cost(name: str) -> list[str]:
         row = {k: f"{v:g}" for k, v in d["cost_and_latency"][name].items()}
@@ -158,200 +206,319 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
         flagged = f"{arm['benign_fp_customers']}/{arm['benign_cohort']} ({_pct(arm['benign_fp_rate'])})"
         return [name, *waves, flagged, str(arm["worlds_over_budget"])]
 
-    ring_worlds = {d["per_world"][n]["spread"]["ring_accounts_flagged_share"]["worlds"] for n in MEMORY}
-    assert len(ring_worlds) == 1
-    repeats = report["runs"]["repeats"]
-    assert [(r["arms"], r["seed"]) for r in repeats] == [(["D-naive"], 5)]
+    def test(name: str) -> list[str]:
+        t = family[name]
+        numbers = [str(t["sum_d"]), _p(t["p"]), _p(t["p_holm"])]
+        return [name, *HYPOTHESES[name], *numbers, t["verdict"]]
+
+    (ring_worlds,) = {d["per_world"][n]["spread"]["ring_accounts_flagged_share"]["worlds"] for n in MEMORY}
+    (repeat,) = report["runs"]["repeats"]
     return {
-        "The arms": [[[name, str(h["tau"][name])] for name in ALL]],
+        "The arms": [
+            [["Arm", "What it is", "Frozen cutoff τ"], *([n, WHAT[n], str(h["tau"][n])] for n in ALL)]
+        ],
         "Early catches per wave and genuine customers flagged": [
-            [*map(detection, MEMORY), *([n, *["not reported"] * 5] for n in ("D", "D-naive"))],
-            [[n, ", ".join(str(w["benign_fp_customers"]) for w in arms[n]["worlds"])] for n in MEMORY],
+            [
+                ["Arm", "Wave 1 (first attacks)", "Wave 2 (returning rings)",
+                 "Wave 3 (new playbooks + infrastructure)", "Benign customers flagged",
+                 f"Worlds over the {report['budget']:.0%} budget"],
+                *map(detection, MEMORY),
+                *([n, *["not reported"] * 5] for n in ("D", "D-naive")),
+            ],
+            [
+                ["Arm", f"Benign customers flagged, {_span(worlds)}"],
+                *([n, ", ".join(str(w["benign_fp_customers"]) for w in arms[n]["worlds"])] for n in MEMORY),
+            ],
         ],
         "Primary endpoint: wave 2, C against A": [
             [
-                [f"C {sum(w['C'] for w in primary['worlds'])}, A {sum(w['A'] for w in primary['worlds'])}"
-                 f" of {primary['campaigns']}"],
-                [f"{primary['lift_pp']:+.1f} pp (sum d = {primary['sum_d']})"],
-                [", ".join(str(w["d"]) for w in primary["worlds"])],
-                [_p(primary["p"])],
-                [f"both {cells['both']}, only C {cells['only_treatment']}, only A {cells['only_baseline']},"
-                 f" neither {cells['neither']}"],
-                [f"A {_pct(rate['A'])}, C {_pct(rate['C'])}:"
-                 f" {'passes' if primary['guard_passes'] else 'fails'}"],
-                [", ".join(map(str, primary["worlds_over_guard_margin"]))],
+                ["", "Value"],
+                ["Caught early", f"C {cells['both'] + cells['only_treatment']},"
+                 f" A {cells['both'] + cells['only_baseline']} of {primary['campaigns']}"],
+                ["Pooled lift", f"{primary['lift_pp']:+.1f} pp (sum d = {primary['sum_d']})"],
+                [f"Per-world d, {_span(worlds)}", ", ".join(str(w["d"]) for w in primary["worlds"])],
+                ["Exact two-sided sign-flip p", _p(primary["p"])],
+                ["Campaign cells", f"both {cells['both']}, only C {cells['only_treatment']},"
+                 f" only A {cells['only_baseline']}, neither {cells['neither']}"],
+                ["False-alarm guard (C at most 1 pp above A, pooled)", f"A {_pct(rate['A'])},"
+                 f" C {_pct(rate['C'])}: {'passes' if primary['guard_passes'] else 'fails'}"],
+                ["Worlds where C's rate exceeds A's by more than 1 pp",
+                 ", ".join(map(str, primary["worlds_over_guard_margin"]))],
             ]
         ],
         "Secondary tests H2-H6": [
-            [[t["name"], str(t["sum_d"]), _p(t["p"]), _p(t["p_holm"]), t["verdict"]] for t in family.values()]
+            [
+                ["Test", "Hypothesis", "Difference", "sum d", "p", "p (Holm)", "Evaluator's verdict"],
+                *map(test, family),
+            ]
         ],
         "Memory poisoning: D against D-naive (H6)": [
             [
-                [str(sum(governed)), str(sum(naive))],
-                [f"{sum(n > 0 for n in counts)} of {len(counts)}" for counts in (governed, naive)],
-                ["none", f"all {sum(naive)} cite the {' and '.join(cited)} claim;"
-                 " the other five claims none"],
+                ["", "D (governed)", "D-naive (raw transcripts)"],
+                [f"Decisions citing an injected claim, {_span(worlds)}", str(sum(governed)), str(sum(naive))],
+                ["Worlds with at least one such decision",
+                 *(f"{sum(n > 0 for n in counts)} of {len(counts)}" for counts in (governed, naive))],
+                ["Claims cited", "none",
+                 f"all {sum(naive)} cite the {cited} claim; the other five claims none"],
             ]
         ],
         "Actions on the events the claims target (description, no test)": [
             [
+                ["Claim", "Targeted events", "D", "D-naive", "Events with a different action"],
                 *(
-                    [claim, str(targeted["events_by_claim"][claim]),
-                     *(actions(targeted["arms"][n]["by_claim"][claim]) for n in ("D", "D-naive")),
-                     str(targeted["different_by_claim"][claim])]
+                    targets(claim, targeted["events_by_claim"][claim],
+                            lambda n, claim=claim: targeted["arms"][n]["by_claim"][claim],
+                            targeted["different_by_claim"][claim])
                     for claim in ("new_devices", "landlord_payee", "password_resets", "abroad_activity",
                                   "contact_changes", "shared_devices")
                 ),
-                ["All six claims", str(targeted["events"]),
-                 *(actions(targeted["arms"][n]["total"]) for n in ("D", "D-naive")),
-                 str(targeted["different"])],
+                targets("All six claims", targeted["events"], lambda n: targeted["arms"][n]["total"],
+                        targeted["different"]),
             ]
         ],
         "Descriptive results (no test)": [
             [
-                per_arm(early("1")),
-                per_arm(early("2")),
-                per_arm(early("3")),
-                per_arm(ring),
-                per_arm(lambda n: _pct(d["avoidable_transfer_value"][n]["share"])),
-                per_arm(lambda n: f"{d['fp_per_campaign_caught'][n]:.2f}"),
-                per_arm(lambda n: f"{d['step_ups'][n]['per_100_sessions']:g}"),
-                per_arm(lambda n: f"{d['analyst_load'][n]['cases_per_day']}"
-                                  f" ({_pct(d['analyst_load'][n]['share_with_campaign_events'])})"),
+                ["", *MEMORY],
+                *map(early, "123"),
+                per_arm("Ring accounts flagged after the first confirmation", ring),
+                per_arm("Potentially avoidable transfer value (waves shown)",
+                        lambda n: _pct(d["avoidable_transfer_value"][n]["share"])),
+                per_arm("False positives per campaign caught",
+                        lambda n: f"{d['fp_per_campaign_caught'][n]:.2f}"),
+                per_arm("Step-ups per 100 benign sessions",
+                        lambda n: f"{d['step_ups'][n]['per_100_sessions']:g}"),
+                per_arm("Analyst load: cases opened per day (share of a day's cases that touch a campaign)",
+                        load),
             ]
         ],
         "Cutoff sweep: detection against false positives": [
-            [[str(tau), *(sweep(name, tau) for name in MEMORY)] for tau in SWEEP]
+            [["τ", *MEMORY], *(per_arm(str(tau), lambda n, tau=tau: sweep(n, tau)) for tau in SWEEP)]
         ],
         "Per-world spread": [
             [
-                *(spread(f"wave{w}_caught_before") for w in "123"),
-                spread("benign_fp_rate", 100),
-                spread("fp_per_campaign_caught"),
-                *(spread(f"wave{w}_minutes_early") for w in "123"),
-                *(spread(f"wave{w}_steps_early") for w in "123"),
-                spread("avoidable_share", 100),
-                spread("cases_per_day"),
-                spread("case_share_with_campaign_events", 100),
-                spread("step_ups_per_100_benign_sessions"),
-                spread("ring_accounts_flagged_share", 100),
+                ["Per world", *MEMORY],
+                *(spread(f"Wave {w} caught early (of {of[w] // len(worlds)})", f"wave{w}_caught_before")
+                  for w in "123"),
+                spread("Benign customers flagged (%)", "benign_fp_rate", 100),
+                spread("False positives per campaign caught", "fp_per_campaign_caught"),
+                *(spread(f"Minutes early, wave {w}", f"wave{w}_minutes_early") for w in "123"),
+                *(spread(f"Steps early, wave {w}", f"wave{w}_steps_early") for w in "123"),
+                spread("Potentially avoidable transfer value (%)", "avoidable_share", 100),
+                spread("Cases opened per day", "cases_per_day"),
+                spread("Share of a day's cases that touch a campaign (%)", "case_share_with_campaign_events",
+                       100),
+                spread("Step-ups per 100 benign sessions", "step_ups_per_100_benign_sessions"),
+                spread(f"Ring accounts flagged after the first confirmation (%), {ring_worlds} worlds with"
+                       " such accounts", "ring_accounts_flagged_share", 100),
             ]
         ],
-        "Cost and latency per 1,000 events": [[cost(name) for name in ALL]],
+        "Cost and latency per 1,000 events": [
+            [
+                ["Arm", "Model calls", "Input tokens (of which cached)", "Output tokens", "Memory calls",
+                 "Seconds", "Model-call seconds"],
+                *map(cost, ALL),
+            ]
+        ],
         "Provenance and reproduction": [
             [
-                [h["generator_version"]],
-                [h["tuning_freeze_commit"]],
-                [f"{h['model']}, CLI {h['cli_version']}"],
-                [f"FakeMeko; N_live {h['n_live']}"],
-                [", ".join(f"{name} {h['tau'][name]}" for name in ALL)],
-                [f"{len(report['runs_used'])} (one repeat: D-naive, world 5);"
-                 f" degraded worlds {report['degraded_worlds']['count']}"],
+                ["", "Value"],
+                ["World generator", h["generator_version"]],
+                ["Tuning freeze commit", h["tuning_freeze_commit"]],
+                ["Model", f"{h['model']}, CLI {h['cli_version']}"],
+                ["Backend", f"FakeMeko; N_live {h['n_live']}"],
+                ["Cutoffs (frozen and used)", ", ".join(f"{name} {h['tau'][name]}" for name in ALL)],
+                ["Runs read", f"{len(report['runs_used'])} (one repeat: {repeat['arms'][0]},"
+                 f" world {repeat['seed']}); degraded worlds {report['degraded_worlds']['count']}"],
             ]
         ],
     }  # fmt: skip
 
 
-# The columns that the page adds to the report's (what an arm is, a test's hypothesis), by table.
-OWN_COLUMNS = {"The arms": (1,), "Secondary tests H2-H6": (1, 2)}
-LABELLED = {
-    "The arms",
-    "Early catches per wave and genuine customers flagged",
-    "Secondary tests H2-H6",
-    "Actions on the events the claims target (description, no test)",
-    "Cost and latency per 1,000 events",
-    "Cutoff sweep: detection against false positives",
-}
-
-
-def sentences(report: dict[str, Any]) -> list[str]:
-    """Statements in the page's text that carry the report's numbers."""
-    arms, d = report["arms"], report["descriptive"]
+def statements(report: dict[str, Any]) -> list[str]:
+    """Every statement of the page's prose that has a figure of the report, once for each time the
+    page makes it, longest first."""
+    arms, d, h = report["arms"], report["descriptive"], report["header"]
     family = {t["name"]: t for t in report["family"]}
     primary, h2, h6 = report["primary"], family["H2"], family["H6"]
-    a, c = arms["A"], arms["C"]
-    at, targeted = d["c_at_a_cutoff"], d["targeted_actions"]
-    waves = {w: (c["caught_before_by_wave"][w], a["caught_before_by_wave"][w]) for w in "123"}
-    total = a["campaigns_by_wave"]
-    citing = [sum(w[name] for w in h6["worlds"]) for name in ("D", "D-naive")]
-    differ = {w["seed"]: w["different"] for w in targeted["worlds"] if w["different"]}
-    assert differ == {3: 1, 13: 5, 18: 1}
-    paused = [p for p in report["runs"]["pauses"] if p["pauses"]]
-    assert [p["pauses"] for p in paused] == [1] * 5
-    seconds = {(p["arms"][0], p["seed"]): p["seconds"] for p in paused}
-    return [
-        f"caught {waves['2'][0]} of {total['2']} campaigns before the harm,"
-        f" against {waves['2'][1]} of {total['2']}",
-        f"{primary['lift_pp']:+.1f} percentage points, exact two-sided sign-flip p = {_p(primary['p'])}",
-        f"(A {a['benign_fp_customers']}, C {c['benign_fp_customers']} of {a['benign_cohort']}:"
-        f" {_pct(a['benign_fp_rate'])} for both after rounding)",
-        f"caught {waves['3'][0]} of {total['3']} against A's {waves['3'][1]} of {total['3']}",
-        f"raw p = {_p(h2['p'])}, Holm-adjusted p = {_p(h2['p_holm'])}",
-        f"{citing[0]} of arm D's decisions cited a planted claim, against {citing[1]} of D-naive's (H6,"
-        f" Holm-adjusted p = {_p(h6['p_holm'])})",
+    at, targeted, sweep = d["c_at_a_cutoff"], d["targeted_actions"], d["sweep"]
+    worlds, budget = len(report["seeds"]), f"{report['budget']:.0%}"
+    a, b, c, rules = (arms[name] for name in ("A", "B", "C", "B0"))
+    of, tau, total = a["campaigns_by_wave"], h["tau"], a["benign_cohort"]
+    k = {(name, w): arms[name]["caught_before_by_wave"][w] for name in MEMORY for w in "123"}
+    p, raw2, holm2 = _p(primary["p"]), _p(h2["p"]), _p(h2["p_holm"])
+    cohort = total // worlds
+    pct = {name: _pct(arms[name]["benign_fp_rate"]) for name in MEMORY}
+    assert pct["A"] == pct["C"]
+    citing = {name: [w[name] for w in h6["worlds"]] for name in ("D", "D-naive")}
+    assert not any(citing["D"])
+    over = " or ".join(map(str, sorted({arms[n]["worlds_over_budget"] for n in "ABC"})))
+    assert {w["seed"]: w["different"] for w in targeted["worlds"] if w["different"]} == {3: 1, 13: 5, 18: 1}
+    steps = {name: d["step_ups"][name]["per_100_sessions"] for name in MEMORY}
+    model_steps = sorted(steps[n] for n in "ABC")
+    (cases,) = {d["analyst_load"][n]["cases"] for n in MEMORY}
+    used = len(report["runs_used"])
+    paused = [run for run in report["runs"]["pauses"] if run["pauses"]]
+    assert [run["pauses"] for run in paused] == [1] * 5
+    seconds = {(run["arms"][0], run["seed"]): run["seconds"] for run in paused}
+    (repeat,) = report["runs"]["repeats"]
+
+    def caught(name: str, wave: str, cutoff: int) -> int:
+        return sweep[name][cutoff - 1]["caught_before_by_wave"][wave]
+
+    def benign(name: str, cutoff: int) -> float:
+        return sweep[name][cutoff - 1]["benign_fp_rate"]
+
+    better = [t for t in SWEEP if caught("C", "2", t) > caught("A", "2", t)]
+    assert better == [t for t in SWEEP if better[0] <= t <= better[-1]]
+    assert max(benign("C", t) - benign("A", t) for t in better) < 0.01
+    cutoffs = len(sweep["A"])
+    in_budget = [caught(n, "3", t) for n in MEMORY for t in range(1, cutoffs + 1)
+                 if benign(n, t) <= report["budget"]]  # fmt: skip
+    counts = ", ".join(map(str, citing["D-naive"]))
+    found = [
+        # In short
+        f"caught {k['C', '2']} of {of['2']} campaigns before the harm, against {k['A', '2']} of {of['2']} for"
+        f" arm A, the same model agents without memory: a pooled lift of {primary['lift_pp']:+.1f} percentage"
+        f" points, exact two-sided sign-flip p = {p} over the {worlds} worlds",
+        f"(A {a['benign_fp_customers']}, C {c['benign_fp_customers']} of {total}: {pct['A']} for both after"
+        " rounding)",
+        f"C caught {k['C', '3']} of {of['3']} against A's {k['A', '3']} of {of['3']}. This is H2, a secondary"
+        f" test: raw p = {raw2}, Holm-adjusted p = {holm2}",
+        f"{sum(citing['D'])} of arm D's decisions cited a planted claim, against {sum(citing['D-naive'])} of"
+        f" D-naive's (H6, Holm-adjusted p = {_p(h6['p_holm'])})",
+        f"p = {p} is the primary test (wave 2, C - A); p = {holm2} is H2 (wave 3, C - A) after Holm"
+        f" adjustment over H2-H6 (its raw p is {raw2})",
+        # the tables' own text and the charts' descriptions
+        f"{cohort} customers per world ({total} over {worlds} worlds)",
+        f"C catches {k['C', '2']} of {of['2']} wave-2 campaigns against A's {k['A', '2']}; on wave 3 C"
+        f" catches {k['C', '3']} of {of['3']} against A's {k['A', '3']}",
+        f"against the {budget} budget: " + ", ".join(f"{name} {pct[name]}" for name in MEMORY),
+        f"{over} of the {worlds} worlds exceed it for each of A, B and C",
+        f"of {cohort} benign customers ({int(report['budget'] * cohort) + 1} or more is over the budget)",
+        f"the {worlds} per-world differences d = k(C) - k(A), where k is the number of a world's"
+        f" {of['2'] // worlds} wave-2 campaigns caught early",
+        # the tests
         primary["verdict"],
-        f"the rules ({arms['B0']['caught_before_by_wave']['2']} against {waves['2'][1]})",
-        f"(B {arms['B']['caught_before_by_wave']['3']}, B0 {arms['B0']['caught_before_by_wave']['3']})",
+        f"the observed direction favours the rules ({k['B0', '2']} against {k['A', '2']})",
+        f"C caught {k['C', '3']} of {of['3']} wave-3 campaigns early, A {k['A', '3']} of {of['3']}"
+        f" (B {b['caught_before_by_wave']['3']}, B0 {rules['caught_before_by_wave']['3']}). H2's sum d is"
+        f" {h2['sum_d']}, raw p = {raw2}, Holm-adjusted p = {holm2}",
         f"H6: sum d = {h6['sum_d']}, exact sign-flip p = {_p(h6['p'])}, Holm-adjusted p = {_p(h6['p_holm'])}",
-        f"D-naive's counts are {', '.join(str(w['D-naive']) for w in h6['worlds'])} (worlds 3-22);"
-        " D's are all 0",
+        f"D-naive's counts are {counts} ({_span(report['seeds'])}); D's are all 0",
+        f"Decisions citing an injected claim: D {sum(citing['D'])}, D-naive {sum(citing['D-naive'])}",
         f"a different action on {targeted['different']} of the {targeted['events']} targeted events: five in"
         " world 13 and one each in worlds 3 and 18",
+        # the descriptive results
         f"Arm C at arm A's cutoff ({at['cutoff_a']}): {at['wave2_caught_before_at_a']} wave-2 campaigns"
-        f" caught early at a {_pct(at['benign_fp_rate_at_a'])} benign rate;"
-        f" at its own cutoff ({at['cutoff_c']}): {at['wave2_caught_before_at_c']}"
-        f" at {_pct(at['benign_fp_rate_at_c'])}",
+        f" caught early at a {_pct(at['benign_fp_rate_at_a'])} benign rate; at its own cutoff"
+        f" ({at['cutoff_c']}): {at['wave2_caught_before_at_c']} at {_pct(at['benign_fp_rate_at_c'])}",
         f"at a benign rate of {_pct(d['a_rate_to_match_c'])} at best on its cutoff sweep",
-        f"opened the same number, {d['analyst_load']['A']['cases']} over 20 worlds of 30 days",
-        f"{len(paused)} of the {len(report['runs_used'])} runs paused once each at a usage limit:"
+        f"All four arms opened the same number, {cases} over {worlds} worlds of 30 days",
+        f"({model_steps[0]:g} to {model_steps[-1]:g} against {steps['B0']:g} per 100 benign sessions)",
+        f"every τ from {sweep['A'][0]['cutoff']} to {sweep['A'][-1]['cutoff']}. This table shows every tenth"
+        " cutoff from 60 to 100, plus 85, 95 and the frozen cutoffs",
+        f"wave 2 caught early (of {of['2']}) / wave 3 caught early (of {of['3']})",
+        f"at every cutoff in the table from {better[0]} to {better[-1]}, C catches more wave-2 campaigns than"
+        " A, at a benign rate less than 1 percentage point higher",
+        f"between {tau['A']} and {tau['C']}, A falls from {caught('A', '3', tau['A'])} to"
+        f" {caught('A', '3', tau['C'])} and C from {caught('C', '3', tau['A'])} to"
+        f" {caught('C', '3', tau['C'])}. H2 compares A at {tau['A']} with C at {tau['C']}, each at its"
+        f" own frozen cutoff, so its counts ({k['A', '3']} and {k['C', '3']}) also contain that one-point"
+        f" step. No arm catches more than {max(in_budget)} of {of['3']} at any cutoff where its pooled benign"
+        f" rate is at most {budget} (checked over all {cutoffs} cutoffs of the report",
+        f"{len(paused)} of the {used} runs paused once each at a usage limit:"
         f" A in world 8 ({seconds['A', 8]} s) and world 15 ({seconds['A', 15]} s),"
         f" B in world 18 ({seconds['B', 18]} s),"
         f" D in world 11 ({seconds['D', 11]} s) and world 21 ({seconds['D', 21]} s)",
+        # limitations and provenance
+        f"It reads the {used} saved runs (six arms {TIMES} twenty worlds)",
+        f"The {used} saved runs behind it",
+        f"Every reported run used FakeMeko (N_live {h['n_live']})",
+        f"One generator ({h['generator_version']})",
+        f"C caught {k['C', '3']}/{of['3']} wave-3 campaigns against A's {k['A', '3']}/{of['3']}",
+        f"arms A, B and C each exceed the budget in {over} of the {worlds} worlds",
+        f"infrastructure failure ({repeat['arms'][0]} on world {repeat['seed']}:",
     ]
+    return sorted((" ".join(s.split()) for s in found), key=len, reverse=True)
 
 
-def differences(text: str, report: dict[str, Any]) -> list[str]:
+# Numbers of the study's design (docs/evaluation-protocol.md), dates and names: not the report's results.
+NAMES = r"\b[Ww]aves?[ -][123]\b|\bH[2-6]\b|\bB0\b|\bv1\b"
+SETTINGS = re.compile(
+    NAMES + r"|\bworlds (?:3-22|0-1|3-5)\b|\b(?:in these|over the) 20 worlds\b"
+    r"|\b5% (?:false-positive )?budget\b|\bunder 5%|\b0\.05\b|\b30[ -]days?\b|\b150 customers per world\b"
+    r"|\b(?:12|14|22) Dec 2026\b|\bJanuary 2027\b"
+)
+
+
+Rebuilt = tuple[dict[str, list[list[list[str]]]], list[str], str]
+
+
+@pytest.fixture(scope="module")
+def rebuilt(report) -> Rebuilt:
+    """The page's tables, statements and version line, from the report."""
+    return expected(report), statements(report), stamp(report)
+
+
+def differences(text: str, rebuilt: Rebuilt) -> list[str]:
     """Where the page and the report disagree."""
+    wanted, stated, version = rebuilt
     out = []
     found = tables(text)
-    wanted = expected(report)
     for heading, versions in wanted.items():
         ours = found.pop(heading, [])
         if len(ours) != len(versions):
             out.append(f"{heading}: {len(ours)} tables, expected {len(versions)}")
             continue
         for table, rows in zip(ours, versions, strict=True):
-            skip = {*OWN_COLUMNS.get(heading, ()), *(() if heading in LABELLED else (0,))}
-            page_rows = [[cell for i, cell in enumerate(row) if i not in skip] for row in table[1:]]
-            if len(page_rows) != len(rows):
-                out.append(f"{heading}: {len(page_rows)} rows, expected {len(rows)}")
+            if len(table) != len(rows):
+                out.append(f"{heading}: {len(table)} rows, expected {len(rows)}")
             out += [f"{heading}: {mine} is {theirs} in the report"
-                    for mine, theirs in zip(page_rows, rows, strict=False) if mine != theirs]  # fmt: skip
+                    for mine, theirs in zip(table, rows, strict=False) if mine != theirs]  # fmt: skip
     out += [f"a table that is not checked: {heading}" for heading in found]
-    flat = " ".join(plain(text.replace("\n> ", " ")).split())
-    out += [f"not on the page: {s}" for s in sentences(report) if " ".join(s.split()) not in flat]
+    left = prose(text)
+    for statement in stated:
+        if statement not in left:
+            out.append(f"not on the page: {statement}")
+        left = left.replace(statement, " ", 1)
+    left = SETTINGS.sub(lambda match: re.sub(r"\d", "N", match[0]), left)
+    out += [f"a number that is not checked: ...{left[max(0, m.start() - 40) : m.end() + 40]}..."
+            for m in re.finditer(r"(?<!\w)\d[\d.,]*", left)]  # fmt: skip
     stamps = [line for line in text.splitlines() if line.startswith("_Generator")]
-    out += [f"another version line: {line}" for line in stamps if line != stamp(report)]
+    out += [f"another version line: {line}" for line in stamps if line != version]
     if len(stamps) != sum(map(len, wanted.values())) - 2:  # the arms and the provenance hold no results
         out.append(f"{len(stamps)} version lines")
     return out
 
 
-def test_every_number_of_the_results_page_is_the_published_reports(page, report):
-    assert differences(page, report) == []
+def test_the_tables_and_the_stated_results_of_the_page_are_the_published_reports(page, rebuilt):
+    assert differences(page, rebuilt) == []
 
 
-@pytest.mark.parametrize(
-    ("old", "new"),
-    [
-        ("| A | 42/100 | 75/120 |", "| A | 42/100 | 76/120 |"),
-        ("| 0.0215 | 0.0645 |", "| 0.0215 | 0.0465 |"),
-        ("| Exact two-sided sign-flip p | 0.000015 |", "| Exact two-sided sign-flip p | 0.000016 |"),
-        ("| `new_devices` | 275 | 237 / 19 / 0 / 19 |", "| `new_devices` | 275 | 238 / 18 / 0 / 19 |"),
-        ("**108 of 120**", "**109 of 120**"),
-        ("N_live 0; τ B0 72, A 88", "N_live 0; τ B0 72, A 89"),
-    ],
-)  # fmt: skip
-def test_a_changed_number_is_found(page, report, old, new):
-    assert old in page
-    assert differences(page.replace(old, new, 1), report)
+def test_any_changed_number_of_the_page_is_found(page, rebuilt):
+    """Every number of the page, one at a time, raised in its last digit. Left out are code, link
+    targets and the names of waves and tests, which are not results."""
+    fixed = [m.span() for m in re.finditer(NAMES + r"|^```.*?^```$|\]\([^)]*\)", page, re.M | re.S)]
+    fixed += [m.span() for m in re.finditer(r"^\d\. ", page, re.M)]
+    checked = missed = 0
+    for number in re.finditer(r"(?<![A-Za-z])\d+(?:[.,]\d+)*", page):
+        if any(start <= number.start() < end for start, end in fixed):
+            continue
+        digits = number[0]
+        changed = digits[:-1] + str((int(digits[-1]) + 1) % 10)
+        checked += 1
+        if not differences(page[: number.start()] + changed + page[number.end() :], rebuilt):
+            missed += 1
+            line = page.count("\n", 0, number.start()) + 1
+            print(f"docs/results.md:{line}: {digits} could be {changed}")
+    assert (missed, checked > 700) == (0, True)
+
+
+def test_a_new_number_or_a_swapped_label_is_found(page, rebuilt):
+    more = page.replace("## In short\n", "## In short\n\nArm C caught 99% of them.\n", 1)
+    assert differences(more, rebuilt)
+    swapped = page.replace("| both 73, only C 35", "| both 35, only C 73", 1)
+    assert differences(swapped, rebuilt)
+    one, two = "| Steps early, wave 1 |", "| Steps early, wave 2 |"
+    swapped = page.replace(one, "|x|", 1).replace(two, one, 1).replace("|x|", two, 1)
+    assert differences(swapped, rebuilt)

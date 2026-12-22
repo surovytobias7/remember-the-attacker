@@ -386,11 +386,13 @@ The protocol asks for these too, and the evaluator's report does not have them:
 ```sh
 uv run --extra ui rta charts --report docs/results/eval.json --out data/generated/charts
 uv run --extra ui streamlit run rta/ui/results_app.py --server.showEmailPrompt false -- --report docs/results/eval.json
-uv run pytest tests/test_published_results.py   # the numbers on this page equal the report's
+uv run pytest tests/test_published_results.py   # this page's tables and result numbers equal the report's
 ```
 
-The first command draws the three PNGs above, the second opens the results page, and the third rebuilds
-every results table and the main sentences of this page from the report and compares them.
+The first command draws the three PNGs above and the second opens the results page. The third rebuilds
+every table of this page, and every statement with a result number, from the report and compares them.
+The other numbers here (dates, the worlds, the 5% budget and the like) belong to the study's design, not
+to its results.
 
 [`docs/results/eval.json`](results/eval.json) is the evaluator's report with every number unchanged.
 Three fields of each run's model record are left out, because they describe the computer the runs were
