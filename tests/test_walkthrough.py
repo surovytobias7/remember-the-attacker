@@ -406,9 +406,15 @@ def test_the_glance_reads_the_same_event_without_memory_and_no_other(loaded: dic
     assert _cells(recall, quiet)[row].startswith(
         f"No case update at this event. Its recorded score: 7 against a cutoff of {off.cutoff}: allow."
     )
-    # A flag at this event needs no word on the first one; no run and the run itself say so.
+    # A flag at this event is followed by the run's first one, which can be an earlier event's.
     held = _with_decision(off, event_id, score=99, action="hold")
-    assert _cells(recall, held)[row] == f"99 against a cutoff of {off.cutoff}: hold."
+    first = next(i for i in c.event_ids if held.decision_by_event[i]["action"] in W.FLAGS)
+    place = f"First flag at event {c.event_ids.index(first) + 1} of {len(c.event_ids)}, "
+    assert _cells(recall, held)[row].startswith(f"99 against a cutoff of {off.cutoff}: hold. {place}")
+    before = _with_decision(held, c.event_ids[0], score=99, action="hold")
+    assert c.event_ids[0] != event_id
+    assert f": hold. First flag at event 1 of {len(c.event_ids)}, " in _cells(recall, before)[row]
+    # No run and the run itself say so.
     assert _cells(recall, None)[row] == "Not compared: no memory-off run was given."
     own = dataclasses.replace(recall, run=held, case_id=held.decision_by_event[event_id]["case_id"])
     cells = _cells(own, held)

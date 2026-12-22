@@ -1422,7 +1422,7 @@ def _without_memory(pick: Pick, event_id: str, c: Campaign | None, off: Run | No
     text = f"{d['score']} against a cutoff of {off.cutoff}: {ACTION_NAMES[d['action']]}"
     if event_id not in off.trace_by_event:
         text = f"No case update at this event. Its recorded score: {text}"
-    return text if c is None or d["action"] in FLAGS else f"{text}. {_first_flag(off, c)}"
+    return text if c is None else f"{text}. {_first_flag(off, c)}"
 
 
 def render_glance(pick: Pick, off: Run | None) -> list[str]:
