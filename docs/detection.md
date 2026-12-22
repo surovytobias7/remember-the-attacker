@@ -275,7 +275,8 @@ same N steps". When the case has enough steps over enough channels to be corrobo
 one signals recall of the case update asks for 10 hits instead of 3, because the case's own
 signals rank first and are discarded; the number of Meko calls does not change.
 
-**Untrusted text stays untrusted.** The memory's text, its search score and its metadata are never
+**Untrusted text stays untrusted.** (In every arm. The one opt-in that differs is described below.) The
+memory's text, its search score and its metadata are never
 trusted: the decision logic, the verification and the scoring never use a hit's text or search
 score. They are not invisible, though: the trace records each recalled hit's search score, and the
 poisoning arms pass the text to the citation count of [`docs/poisoning.md`](poisoning.md); neither
@@ -283,14 +284,19 @@ feeds back into a score or an action. Three metadata fields are read: on a signa
 only to drop the case's own signals (as before; a forged one can only hide a hit), and the event
 id, only as a pointer into in-process state; on a pattern candidate the pattern id, only to look up
 a pattern this run learned, whose steps are kept in process (a forged id names no pattern or
-another learned pattern, which must still match the case). With the opt-in
-[shared patterns](shared-memory.md), off in every arm, a candidate's signed content and signature are read
-too: the pattern's steps then come from the memory, once the signature is checked. Everything that counts is
-recomputed from the pipeline's own signals. An extracted turn or an injected claim carries no metadata, so it
-can never verify. Every memory contribution is a factor below one on the remaining doubt, so a score with memory is never
+another learned pattern, which must still match the case). Everything that counts is recomputed
+from the pipeline's own signals. An extracted turn or an injected claim carries no metadata, so it can never verify. Every
+memory contribution is a factor below one on the remaining doubt, so a score with memory is never
 below the score the same case has without it, and no memory text can lower a score directly. A
 memory can still change a decision without its text being read: by being in the datapack it can
 take a place in the recalled hits that genuine evidence would have had ("Tied hits" below).
+
+**With the opt-in [shared patterns](shared-memory.md)**, off in every arm, three of these points differ. The steps
+of a confirmed pattern come from the memory itself, not from this process. Two more metadata fields are read, the
+signed content and its signature. And the text counts in one way: code compares its hash with the signed one, and
+rejects a pattern whose text was changed. So a changed text can take away what that pattern would have added to a
+score. What the text says still plays no part, nor does the search score, and a score with memory is still never
+below the one without it.
 
 **Tied hits.** Many signal memories share one text ("device channel: login or setup on a device
 new to the account; ..."), so they tie on the search score, and which 10 of them come back decides

@@ -7,9 +7,11 @@ identifier was seen elsewhere", which is infrastructure, not behaviour, and exac
 matches already cover it. So a crew that runs a confirmed playbook again with all-new devices,
 payees and numbers still shows the same steps.
 
-Two uses, both decided and verified by code from in-process state. The decision logic, the
-verification and the scoring never use a hit's search score or text (the trace records the score,
-and the poisoning arms cite the text to count citations):
+Two uses, both decided and verified by code, in every arm from in-process state. The decision logic,
+the verification and the scoring never use a hit's search score or text there (the trace records the
+score, and the poisoning arms cite the text to count citations). The opt-in shared patterns, off in
+every arm, take a confirmed pattern's steps from a signed memory and reject one whose text was changed
+(``rta.detect.shared_patterns``):
 
 - **Confirmed patterns** (arm C). When the analyst feed confirms a campaign, its steps become the
   pattern's behaviour. A recalled pattern candidate is verified when the case **opens like the

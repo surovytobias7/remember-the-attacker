@@ -185,14 +185,18 @@ class SharedMemory:
         search, and in patterns mode one pattern search. Without signal names it searches nothing.
         Code decides how much to read: when the case has enough steps over enough channels to be
         corroborated at all, the signals recall asks for ``CORROBORATION_LIMIT`` hits instead of
-        ``RECALL_LIMIT``. Three metadata fields are read. A signal hit's case id only drops the
-        case's own signals, which are left out of the memories used; its event id is only a pointer
+        ``RECALL_LIMIT``.
+
+        Without ``shared``, as in every arm, three metadata fields are read. A signal hit's case id only
+        drops the case's own signals, which are left out of the memories used; its event id is only a pointer
         into the pipeline's own case ledger. A pattern candidate's pattern id only looks up a
-        pattern this run learned; its steps, kept in process, decide. (With ``shared``, a pattern
-        candidate's signed content and signature are read too, and the signed steps decide:
-        ``rta.detect.shared_patterns``.) The decision logic, the verification and the scoring never
-        use a hit's text or search score: the score is only recorded in the trace, and the text only
-        cited there in the poisoning arms (``_cited``)."""
+        pattern this run learned; its steps, kept in process, decide. The decision logic, the
+        verification and the scoring never use a hit's text or search score: the score is only
+        recorded in the trace, and the text only cited there in the poisoning arms (``_cited``).
+
+        With ``shared`` a pattern candidate's signed content and signature are read as well. The signed
+        steps decide, and a candidate whose text is not the signed one is rejected
+        (``rta.detect.shared_patterns``)."""
         self.knowledge, self.searched = (), False
         if not self.on or not names:
             return [], [], None
