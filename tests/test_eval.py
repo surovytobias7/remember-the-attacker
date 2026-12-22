@@ -86,7 +86,7 @@ def small_eval():
 def test_eval_report_shape(small_eval):
     report, _ = small_eval
     assert report["seeds"] == [100, 101]
-    # D and D-naive run for H6 only: a fitted tau, but no row in the arms table.
+    # D and D-naive enter no test but H6: a fitted tau, but no row in the arms table.
     assert set(report["arms"]) == {"B0", "A", "B", "C"}
     assert report["arms_requested"] == ["B0", "A", "B", "C", "D", "D-naive"]
     # Rules shape: A equals B0 exactly.
@@ -494,11 +494,12 @@ def test_header_prints_not_frozen_until_the_freeze_record_gives_values(small_eva
     assert "not fitted" not in text
     # The header goes with every result table.
     stamp = f"_Generator {GENERATOR_VERSION}; freeze commit not frozen;"
-    # Arms, primary, family, H6, the actions on its targeted events, the four descriptive tables, and
-    # arm C at arm A's cutoff.
-    assert text.count(stamp) == 10
+    # Arms, primary, family, H6, the actions on its targeted events, the four descriptive tables, arm C
+    # at arm A's cutoff, the two tables of D and D-naive, and cost and latency per world.
+    assert text.count(stamp) == 13
     for table in ("| Claim | Targeted events |", "| Arm | FP per campaign caught", "| Arm | Step-ups per 100",
-                  "| Arm | Model calls |", "Per-world spread"):  # fmt: skip
+                  "| Arm | Model calls | Input tokens (of", "Per-world spread", "| Arm | tau | Wave 1 |",
+                  "| Arm | Time early, wave 1", "per world (mean +/- sd"):  # fmt: skip
         after = text[text.index(table) :]
         end = after.index("\n\n", after.index("|---|"))
         assert after[end + 2 :].startswith(stamp), table

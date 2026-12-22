@@ -119,6 +119,7 @@ class FrozenResults:
     guard_passes: bool
     family: tuple[Comparison, ...]  # H2-H6 in name order
     poisoning: dict[str, int]  # decisions citing an injected claim, summed over worlds
+    poisoning_arms: tuple[ArmResult, ...] = ()  # D and D-naive; empty in a report without their rows
 
     def arm(self, name: str) -> ArmResult:
         return next(a for a in self.arms if a.name == name)
@@ -239,6 +240,40 @@ def _test(raw: Any, where: str, *, family: bool) -> Comparison:
     )
 
 
+def _arm_result(raw_arms: Any, name: str, where: str, tau: Mapping[str, int]) -> ArmResult:
+    """One arm's row, checked: ``raw_arms`` is the report's ``where`` ("arms", ...)."""
+    raw = _need(raw_arms, name, where)
+    where = f"{where}.{name}"
+    by_wave = _need(raw, "caught_before_by_wave", where)
+    caught = tuple(
+        _count(_need(by_wave, str(w), f"{where}.caught_before_by_wave"), f"{where} wave {w} caught")
+        for w in WAVES
+    )
+    by_wave = _need(raw, "campaigns_by_wave", where)
+    campaigns = tuple(
+        _count(_need(by_wave, str(w), f"{where}.campaigns_by_wave"), f"{where} wave {w} campaigns")
+        for w in WAVES
+    )
+    for w, k, n in zip(WAVES, caught, campaigns, strict=True):
+        if n == 0 or k > n:
+            raise ResultsError(f"{where}: wave {w} has {k} caught of {n} campaigns")
+    flagged = _count(_need(raw, "benign_fp_customers", where), f"{where} benign flagged")
+    total = _count(_need(raw, "benign_cohort", where), f"{where} benign cohort")
+    rate = _prob(_need(raw, "benign_fp_rate", where), f"{where} benign rate")
+    if total == 0 or flagged > total or abs(rate - flagged / total) > 1e-9:
+        raise ResultsError(f"{where}: benign rate {rate!r} does not match {flagged}/{total}")
+    return ArmResult(
+        name=name,
+        tau=tau[name],
+        caught=caught,
+        campaigns=campaigns,
+        benign_flagged=flagged,
+        benign_total=total,
+        benign_rate=rate,
+        worlds_over_budget=_count(_need(raw, "worlds_over_budget", where), f"{where} over budget"),
+    )
+
+
 def parse_results(report: Mapping[str, Any]) -> FrozenResults:
     """Check a report from ``rta eval --frozen`` and keep the fields the charts and the page use."""
     if _need(report, "mode", "report") != "frozen":
@@ -259,43 +294,17 @@ def parse_results(report: Mapping[str, Any]) -> FrozenResults:
     tau = {a: _count(_need(_need(header, "tau", "header"), a, "header.tau"), f"tau {a}") for a in requested}
 
     raw_arms = _need(report, "arms", "report")
-    arms = []
-    for name in DETECTION_ARMS:
-        raw = _need(raw_arms, name, "arms")
-        where = f"arms.{name}"
-        by_wave = _need(raw, "caught_before_by_wave", where)
-        caught = tuple(
-            _count(_need(by_wave, str(w), f"{where}.caught_before_by_wave"), f"{where} wave {w} caught")
-            for w in WAVES
-        )
-        by_wave = _need(raw, "campaigns_by_wave", where)
-        campaigns = tuple(
-            _count(_need(by_wave, str(w), f"{where}.campaigns_by_wave"), f"{where} wave {w} campaigns")
-            for w in WAVES
-        )
-        for w, k, n in zip(WAVES, caught, campaigns, strict=True):
-            if n == 0 or k > n:
-                raise ResultsError(f"{where}: wave {w} has {k} caught of {n} campaigns")
-        flagged = _count(_need(raw, "benign_fp_customers", where), f"{where} benign flagged")
-        total = _count(_need(raw, "benign_cohort", where), f"{where} benign cohort")
-        rate = _prob(_need(raw, "benign_fp_rate", where), f"{where} benign rate")
-        if total == 0 or flagged > total or abs(rate - flagged / total) > 1e-9:
-            raise ResultsError(f"{where}: benign rate {rate!r} does not match {flagged}/{total}")
-        arms.append(
-            ArmResult(
-                name=name,
-                tau=tau[name],
-                caught=caught,
-                campaigns=campaigns,
-                benign_flagged=flagged,
-                benign_total=total,
-                benign_rate=rate,
-                worlds_over_budget=_count(_need(raw, "worlds_over_budget", where), f"{where} over budget"),
-            )
-        )
+    arms = [_arm_result(raw_arms, name, "arms", tau) for name in DETECTION_ARMS]
+    described = (report.get("descriptive") or {}).get("poisoning_arms")
+    where = "descriptive.poisoning_arms.arms"
+    poisoning_arms = (
+        tuple(_arm_result(_need(described, "arms", where), a, where, tau) for a in POISONING_ARMS)
+        if described is not None
+        else ()
+    )
 
     for j, w in enumerate(WAVES):
-        if len({a.campaigns[j] for a in arms}) != 1:
+        if len({a.campaigns[j] for a in (*arms, *poisoning_arms)}) != 1:
             raise ResultsError(f"the arms do not have the same number of wave-{w} campaigns")
 
     raw_primary = _need(report, "primary", "report")
@@ -371,6 +380,7 @@ def parse_results(report: Mapping[str, Any]) -> FrozenResults:
         guard_passes=_flag(_need(raw_primary, "guard_passes", "primary"), "primary.guard_passes"),
         family=family,
         poisoning=poisoning,
+        poisoning_arms=poisoning_arms,
     )
 
 
@@ -532,7 +542,7 @@ def early_catches_png(results: FrozenResults) -> bytes:
     )
     c.footer(
         [
-            "D and D-naive run for the poisoning test (H6) only; the report has no detection row for them.",
+            "D and D-naive run for the poisoning test (H6); their detection rows are in docs/results.md.",
             *source_lines(results),
         ]
     )

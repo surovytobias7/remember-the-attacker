@@ -245,8 +245,9 @@ case in the bullets below was measured before the change and was not measured ag
   on this page use rules agents; D and D-naive later ran with model agents on the tuning worlds
   (for their cutoffs) and on the reported worlds ([results](results.md)). An injected contact never
   reaches a model in any case: it opens no case update.
-- The evaluation harness (`rta eval`) runs arms D and D-naive for H6 only: it fits each one's τ on
+- The evaluation harness (`rta eval`) runs arms D and D-naive for H6 and no other test: it fits each one's τ on
   the tuning worlds (decision 4), calls `replay_world(..., poisoning=...)` on every evaluation world
   at that τ and takes d_s from `stats.poisoning.decisions_citing_injected_claims`. An arm with
-  τ = 101 makes H6 enter with p = 1. Next to H6 it describes the actions on the targeted events
+  τ = 101 makes H6 enter with p = 1. As a description, without a test, it reports the actions on the
+  targeted events and both arms' detection and descriptive rows
   ([`docs/evaluation-harness.md`](evaluation-harness.md)).

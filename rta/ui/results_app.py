@@ -36,7 +36,7 @@ def parse_args() -> argparse.Namespace:
 
 def detection_rows(results: C.FrozenResults) -> list[dict[str, str]]:
     rows = []
-    for a in results.arms:
+    for a in (*results.arms, *results.poisoning_arms):
         row = {"Arm": a.name, "What it is": C.ARM_LABELS[a.name], "Cutoff": str(a.tau)}
         for w, k, n in zip(C.WAVES, a.caught, a.campaigns, strict=True):
             row[f"Wave {w} caught early"] = f"{k}/{n}"
@@ -44,7 +44,7 @@ def detection_rows(results: C.FrozenResults) -> list[dict[str, str]]:
         row["Benign customers flagged"] = f"{a.benign_flagged}/{a.benign_total} ({rate})"
         row["Worlds over budget"] = str(a.worlds_over_budget)
         rows.append(row)
-    for name in C.POISONING_ARMS:
+    for name in C.POISONING_ARMS if not results.poisoning_arms else ():  # a report without their rows
         row = {"Arm": name, "What it is": C.ARM_LABELS[name], "Cutoff": str(results.tau[name])}
         row |= {f"Wave {w} caught early": "H6 only" for w in C.WAVES}
         row |= {"Benign customers flagged": "H6 only", "Worlds over budget": "H6 only"}
