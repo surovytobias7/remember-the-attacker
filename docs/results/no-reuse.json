@@ -135,18 +135,34 @@
       "no_answers": 76,
       "no_search": 83
     },
-    "updates_of_wave_2_cases": {
-      "fakemeko": {
-        "updates": 515,
-        "with_an_exact_identifier": 0
+    "updates_of_attack_cases": {
+      "1": {
+        "fakemeko": {
+          "updates": 570,
+          "with_an_exact_identifier": 193
+        },
+        "no_answers": {
+          "updates": 570,
+          "with_an_exact_identifier": 193
+        },
+        "no_search": {
+          "updates": 570,
+          "with_an_exact_identifier": 193
+        }
       },
-      "no_answers": {
-        "updates": 515,
-        "with_an_exact_identifier": 0
-      },
-      "no_search": {
-        "updates": 515,
-        "with_an_exact_identifier": 0
+      "2": {
+        "fakemeko": {
+          "updates": 515,
+          "with_an_exact_identifier": 0
+        },
+        "no_answers": {
+          "updates": 515,
+          "with_an_exact_identifier": 0
+        },
+        "no_search": {
+          "updates": 515,
+          "with_an_exact_identifier": 0
+        }
       }
     }
   },
@@ -272,18 +288,34 @@
         "no_answers": 4,
         "no_search": 5
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 19
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 19
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 19
+          }
         },
-        "no_answers": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -414,18 +446,34 @@
         "no_answers": 5,
         "no_search": 5
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 24,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 30,
+            "with_an_exact_identifier": 15
+          },
+          "no_answers": {
+            "updates": 30,
+            "with_an_exact_identifier": 15
+          },
+          "no_search": {
+            "updates": 30,
+            "with_an_exact_identifier": 15
+          }
         },
-        "no_answers": {
-          "updates": 24,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 24,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 24,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 24,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 24,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -556,18 +604,34 @@
         "no_answers": 5,
         "no_search": 5
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 28,
+            "with_an_exact_identifier": 7
+          },
+          "no_answers": {
+            "updates": 28,
+            "with_an_exact_identifier": 7
+          },
+          "no_search": {
+            "updates": 28,
+            "with_an_exact_identifier": 7
+          }
         },
-        "no_answers": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -698,18 +762,34 @@
         "no_answers": 4,
         "no_search": 5
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 29,
+            "with_an_exact_identifier": 6
+          },
+          "no_answers": {
+            "updates": 29,
+            "with_an_exact_identifier": 6
+          },
+          "no_search": {
+            "updates": 29,
+            "with_an_exact_identifier": 6
+          }
         },
-        "no_answers": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -840,18 +920,34 @@
         "no_answers": 4,
         "no_search": 4
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 29,
+            "with_an_exact_identifier": 5
+          },
+          "no_answers": {
+            "updates": 29,
+            "with_an_exact_identifier": 5
+          },
+          "no_search": {
+            "updates": 29,
+            "with_an_exact_identifier": 5
+          }
         },
-        "no_answers": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -982,18 +1078,34 @@
         "no_answers": 3,
         "no_search": 4
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 34,
+            "with_an_exact_identifier": 7
+          },
+          "no_answers": {
+            "updates": 34,
+            "with_an_exact_identifier": 7
+          },
+          "no_search": {
+            "updates": 34,
+            "with_an_exact_identifier": 7
+          }
         },
-        "no_answers": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -1124,18 +1236,34 @@
         "no_answers": 3,
         "no_search": 5
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 13
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 13
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 13
+          }
         },
-        "no_answers": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -1266,18 +1394,34 @@
         "no_answers": 2,
         "no_search": 3
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 8
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 8
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 8
+          }
         },
-        "no_answers": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -1408,18 +1552,34 @@
         "no_answers": 3,
         "no_search": 3
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 30,
+            "with_an_exact_identifier": 8
+          },
+          "no_answers": {
+            "updates": 30,
+            "with_an_exact_identifier": 8
+          },
+          "no_search": {
+            "updates": 30,
+            "with_an_exact_identifier": 8
+          }
         },
-        "no_answers": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -1550,18 +1710,34 @@
         "no_answers": 2,
         "no_search": 2
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 26,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 26,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 26,
+            "with_an_exact_identifier": 0
+          }
         },
-        "no_answers": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -1692,18 +1868,34 @@
         "no_answers": 6,
         "no_search": 6
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 24,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 28,
+            "with_an_exact_identifier": 10
+          },
+          "no_answers": {
+            "updates": 28,
+            "with_an_exact_identifier": 10
+          },
+          "no_search": {
+            "updates": 28,
+            "with_an_exact_identifier": 10
+          }
         },
-        "no_answers": {
-          "updates": 24,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 24,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 24,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 24,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 24,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -1834,18 +2026,34 @@
         "no_answers": 3,
         "no_search": 3
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 29,
+            "with_an_exact_identifier": 16
+          },
+          "no_answers": {
+            "updates": 29,
+            "with_an_exact_identifier": 16
+          },
+          "no_search": {
+            "updates": 29,
+            "with_an_exact_identifier": 16
+          }
         },
-        "no_answers": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -1976,18 +2184,34 @@
         "no_answers": 5,
         "no_search": 5
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 28,
+            "with_an_exact_identifier": 7
+          },
+          "no_answers": {
+            "updates": 28,
+            "with_an_exact_identifier": 7
+          },
+          "no_search": {
+            "updates": 28,
+            "with_an_exact_identifier": 7
+          }
         },
-        "no_answers": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -2118,18 +2342,34 @@
         "no_answers": 4,
         "no_search": 4
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 28,
+            "with_an_exact_identifier": 8
+          },
+          "no_answers": {
+            "updates": 28,
+            "with_an_exact_identifier": 8
+          },
+          "no_search": {
+            "updates": 28,
+            "with_an_exact_identifier": 8
+          }
         },
-        "no_answers": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -2260,18 +2500,34 @@
         "no_answers": 4,
         "no_search": 4
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 29,
+            "with_an_exact_identifier": 13
+          },
+          "no_answers": {
+            "updates": 29,
+            "with_an_exact_identifier": 13
+          },
+          "no_search": {
+            "updates": 29,
+            "with_an_exact_identifier": 13
+          }
         },
-        "no_answers": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -2402,18 +2658,34 @@
         "no_answers": 4,
         "no_search": 4
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 26,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 29,
+            "with_an_exact_identifier": 15
+          },
+          "no_answers": {
+            "updates": 29,
+            "with_an_exact_identifier": 15
+          },
+          "no_search": {
+            "updates": 29,
+            "with_an_exact_identifier": 15
+          }
         },
-        "no_answers": {
-          "updates": 26,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 26,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 26,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 26,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 26,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -2544,18 +2816,34 @@
         "no_answers": 5,
         "no_search": 5
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 18
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 18
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 18
+          }
         },
-        "no_answers": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -2686,18 +2974,34 @@
         "no_answers": 1,
         "no_search": 2
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 28,
+            "with_an_exact_identifier": 12
+          },
+          "no_answers": {
+            "updates": 28,
+            "with_an_exact_identifier": 12
+          },
+          "no_search": {
+            "updates": 28,
+            "with_an_exact_identifier": 12
+          }
         },
-        "no_answers": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 25,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 25,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -2828,18 +3132,34 @@
         "no_answers": 6,
         "no_search": 6
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 30,
+            "with_an_exact_identifier": 6
+          },
+          "no_answers": {
+            "updates": 30,
+            "with_an_exact_identifier": 6
+          },
+          "no_search": {
+            "updates": 30,
+            "with_an_exact_identifier": 6
+          }
         },
-        "no_answers": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 27,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {
@@ -2970,18 +3290,34 @@
         "no_answers": 3,
         "no_search": 3
       },
-      "updates_of_wave_2_cases": {
-        "fakemeko": {
-          "updates": 29,
-          "with_an_exact_identifier": 0
+      "updates_of_attack_cases": {
+        "1": {
+          "fakemeko": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 27,
+            "with_an_exact_identifier": 0
+          }
         },
-        "no_answers": {
-          "updates": 29,
-          "with_an_exact_identifier": 0
-        },
-        "no_search": {
-          "updates": 29,
-          "with_an_exact_identifier": 0
+        "2": {
+          "fakemeko": {
+            "updates": 29,
+            "with_an_exact_identifier": 0
+          },
+          "no_answers": {
+            "updates": 29,
+            "with_an_exact_identifier": 0
+          },
+          "no_search": {
+            "updates": 29,
+            "with_an_exact_identifier": 0
+          }
         }
       },
       "case_updates": {

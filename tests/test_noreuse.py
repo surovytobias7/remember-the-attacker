@@ -122,13 +122,25 @@ def test_the_comparison_says_who_caught_what_and_what_brought_it(world, runs):
             assert (found[shape] or {}).get("event_id") == (flags[0] if flags else None)
         if campaign["wave"] == 2 and found[FAKE]:
             assert found[FAKE]["evidence"] == "behaviour"
+            assert found[FAKE]["brought_by"]
             for memory in found[FAKE]["brought_by"]:
                 update = by_id[memory["event_id"]]
                 assert runs[FAKE].traces[memory["turn"] - 1] is update
                 assert memory["pattern_id"] in {p["pattern_id"] for p in update["guard"]["pattern_matches"]}
                 (used,) = [m for m in update["memories_used"] if m["memory_id"] == memory["memory_id"]]
                 assert (used["pack"], used["verified"]) == ("patterns", True)
-    assert row["updates_of_wave_2_cases"][FAKE] == {"updates": 27, "with_an_exact_identifier": 0}
+                # The first update of its case with a pattern, and not after the flag that it explains.
+                same = [t for t in runs[FAKE].traces if t["case_id"] == update["case_id"]]
+                assert not [t for t in same[: same.index(update)] if t["guard"]["pattern_matches"]]
+                assert before.index(memory["event_id"]) <= before.index(found[FAKE]["event_id"])
+    exact = {wave: shapes[FAKE] for wave, shapes in row["updates_of_attack_cases"].items()}
+    assert exact["2"] == {"updates": 27, "with_an_exact_identifier": 0}
+    first = {i for c in world.truth.campaigns if c["wave"] == 1 for i in c["event_ids"]}
+    cases = {d["case_id"] for d in runs[FAKE].decisions if d["event_id"] in first and d["case_id"]}
+    lines = [t for t in runs[FAKE].traces if t["case_id"] in cases]
+    known = [t for t in lines if "indicator" in {p["how"] for p in t["guard"]["pattern_matches"]}]
+    assert exact["1"] == {"updates": len(lines), "with_an_exact_identifier": len(known)}
+    assert 0 < len(known) < len(lines)
     assert noreuse.decided_otherwise(runs[FAKE], runs[FAKE]) == 0
     changed = sum(
         (a["score"], a["action"]) != (b["score"], b["action"])
@@ -151,6 +163,8 @@ def test_another_customer_s_case_is_named_by_its_signal():
         for memory in outcome["brought_by"]:
             line = result.traces[memory["turn"] - 1]
             assert line["corroboration"] is not None
+            earlier = [t for t in result.traces[: memory["turn"] - 1] if t["case_id"] == line["case_id"]]
+            assert not [t for t in earlier if t["corroboration"]]
             assert memory["pattern_id"] is None
             assert memory["memory_id"] in {
                 m["memory_id"] for m in line["memories_used"] if m["pack"] == "signals" and m["verified"]
@@ -234,14 +248,21 @@ def test_the_page_s_sentences_are_the_committed_counts():
     more = [c[NO_SEARCH] for c in returning if c[NO_SEARCH] and not c[FAKE]]
     assert more == ["corroboration"] * 3
     assert not [c for c in returning if c[FAKE] and not c[NO_SEARCH]]
-    exact = [row["updates_of_wave_2_cases"][FAKE] for row in rows]
-    assert sum(e["with_an_exact_identifier"] for e in exact) == 0
-    assert total["updates_of_wave_2_cases"][FAKE]["with_an_exact_identifier"] == 0
+    exact = {
+        wave: [
+            sum(row["updates_of_attack_cases"][wave][FAKE][key] for row in rows)
+            for key in ("with_an_exact_identifier", "updates")
+        ]
+        for wave in ("1", "2")
+    }
+    assert total["updates_of_attack_cases"]["2"][FAKE]["with_an_exact_identifier"] == 0
     caught = sum(c[FAKE] is not None for row in rows for c in row["campaigns"] if c["wave"] == 2)
     flagged = [sum(row["genuine_flagged"][name] for row in rows) for name in (FAKE, OFF)]
     extra = [c["playbook"] for c in returning if c[FAKE] and not c[OFF]]
     for said in (
-        f"0 of {sum(e['updates'] for e in exact)}",
+        "in force: {} of {}. In wave 1, which the variant does not change, it was {} of {}.".format(
+            *exact["2"], *exact["1"]
+        ),
         f"the FakeMeko side is {caught} of 30 against 0, and {flagged[0]} genuine customers against"
         f" {flagged[1]}, of {sum(row['genuine_customers'] for row in rows)}",
         f"{extra.count('A5')} of the {len(extra)} are the help-desk reset (playbook A5), "
@@ -253,7 +274,7 @@ def test_the_page_s_sentences_are_the_committed_counts():
         c for seed in noreuse.SEEDS for c in noreuse.read_world(seed).truth.campaigns
         if c["wave"] == 2 and c["reused_indicators"]["scripts"]
     ]  # fmt: skip
-    assert f"{len(scripts)} of the 120 campaigns" in text
+    assert f"{len(scripts)} of the 120 returning campaigns" in text
     assert not [c for c in scripts if any(c["reused_indicators"][kind] for kind in EXACT_KINDS)]
 
 
@@ -338,6 +359,7 @@ def test_a_run_compares_with_the_offline_replays_and_names_what_meko_returned(fr
         ours, theirs = campaign["this_run"], campaign[FAKE]
         assert (ours and ours["evidence"]) == (theirs and theirs["evidence"])
     for campaign in caught:
+        assert campaign["this_run"]["brought_by"]
         for memory in campaign["this_run"]["brought_by"]:
             (kept,) = [pack[memory["memory_id"]] for pack in stored.values() if memory["memory_id"] in pack]
             assert kept.metadata["pattern_id"] == memory["pattern_id"]
@@ -481,7 +503,8 @@ def test_the_dry_run_prints_the_count_and_spends_nothing(frozen, tmp_path, capsy
     assert "completed on FakeMeko (a dry run)" in printed
     assert re.search(r"^W2-01 +A5 +- +a recalled pattern +a recalled pattern$", printed, re.MULTILINE)
     assert "wave 2, of 6: memory off 0, FakeMeko 3, no answers 0, no search 3, this run 3" in printed
-    assert "with an exact identifier of a confirmed attack: 0 of 27" in printed
+    assert "updates of wave-1 cases with an exact identifier of a confirmed attack: 19 of 27" in printed
+    assert "updates of wave-2 cases with an exact identifier of a confirmed attack: 0 of 27" in printed
     assert re.search(r"^  W2-01: pattern-\d, memory [0-9a-f-]{36}, turn \d+$", printed, re.MULTILINE)
     assert "not a result of the study" in printed
     counted = json.loads((tmp_path / "out" / "offline.json").read_text("utf-8"))

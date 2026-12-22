@@ -160,8 +160,9 @@ def compare(world: World, runs: Mapping[str, RunResult]) -> dict[str, Any]:
         "campaigns": rows,
         "genuine_customers": scored[OFF][0].cohort,
         "genuine_flagged": {name: run.fp_customers(CUTOFF) for name, (run, _) in scored.items()},
-        "updates_of_wave_2_cases": {
-            name: _identifiers(world, result) for name, result in runs.items() if name != OFF
+        "updates_of_attack_cases": {
+            str(wave): {name: _identifiers(world, wave, runs[name]) for name in runs if name != OFF}
+            for wave in sorted(PRE_FREEZE_WAVES)
         },
         "case_updates": {name: len(result.traces) for name, result in runs.items()},
     }  # fmt: skip
@@ -202,10 +203,10 @@ def _brought(line: Mapping[str, Any] | None, evidence: str, result: RunResult) -
     raise NoReuseError("evidence without an update that brought it")  # pragma: no cover
 
 
-def _identifiers(world: World, result: RunResult) -> dict[str, int]:
-    """The updates of the cases that hold an event of a wave-2 campaign, and how many of them had an
+def _identifiers(world: World, wave: int, result: RunResult) -> dict[str, int]:
+    """The updates of the cases that hold an event of a campaign of ``wave``, and how many of them had an
     exact identifier of a confirmed attack in force."""
-    attack = {i for c in world.truth.campaigns if c["wave"] == 2 for i in c["event_ids"]}
+    attack = {i for c in world.truth.campaigns if c["wave"] == wave for i in c["event_ids"]}
     cases = {d["case_id"] for d in result.decisions if d["event_id"] in attack} - {None}
     lines = [t for t in result.traces if t["case_id"] in cases]
     return {"updates": len(lines), "with_an_exact_identifier": sum(map(_has_identifier, lines))}
@@ -247,13 +248,16 @@ def total(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         },
         "genuine_customers": sum(row["genuine_customers"] for row in rows),
         "genuine_flagged": {name: sum(row["genuine_flagged"][name] for row in rows) for name in shapes},
-        "updates_of_wave_2_cases": {
-            name: {
-                key: sum(row["updates_of_wave_2_cases"][name][key] for row in rows)
-                for key in ("updates", "with_an_exact_identifier")
+        "updates_of_attack_cases": {
+            wave: {
+                name: {
+                    key: sum(row["updates_of_attack_cases"][wave][name][key] for row in rows)
+                    for key in ("updates", "with_an_exact_identifier")
+                }
+                for name in shapes
+                if name != OFF
             }
-            for name in shapes
-            if name != OFF
+            for wave in waves
         },
     }
 

@@ -1,5 +1,5 @@
-"""What the live runs outside the study have in common on the command line: ``rta showcase`` and ``rta
-library`` (their frame is ``rta.detect.showcase``). A helper module, not a command."""
+"""What the live runs outside the study have in common on the command line: ``rta showcase``, ``rta
+library`` and ``rta noreuse`` (their frame is ``rta.detect.showcase``). A helper module, not a command."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from rta.detect.preflight import Line
 
 
-def add_options(parser: argparse.ArgumentParser, name: str) -> None:
+def add_options(parser: argparse.ArgumentParser, name: str, *, again: str = "an earlier one") -> None:
     parser.add_argument(
         "--check", action="store_true",
         help="only say what would refuse the live run now: no Meko call, and no record written",
@@ -32,7 +32,7 @@ def add_options(parser: argparse.ArgumentParser, name: str) -> None:
         help="the portal's count this month for a bucket, if it shows one: the ledger takes the larger",
     )  # fmt: skip
     parser.add_argument(
-        "--again", default=None, metavar="REASON", help=f"why the {name} runs once more after an earlier one"
+        "--again", default=None, metavar="REASON", help=f"why the {name} runs once more after {again}"
     )
     parser.add_argument(
         "--out", type=Path, default=Path("data/generated") / name,

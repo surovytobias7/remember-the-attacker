@@ -36,7 +36,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         "--seed", type=int, default=100, metavar="SEED",
         help="the world to run: 100, then 101, and so on in this order (default %(default)s)",
     )  # fmt: skip
-    add_options(noreuse, "noreuse")
+    add_options(noreuse, "noreuse", again="a failed run of the same world")
     noreuse.set_defaults(handler=_noreuse)
 
 
@@ -144,9 +144,10 @@ def _print_run(record: Mapping[str, Any], *, live: bool) -> None:
         rows = [row for row in found["campaigns"] if row["wave"] == wave]
         counts = (f"{words} {sum(r[n] is not None for r in rows)}" for n, words in (NAMES | names).items())
         print(f"wave {wave}, of {len(rows)}: {', '.join(counts)}")
-    exact = found["updates_of_wave_2_cases"]["this_run"]
-    print(f"updates of wave-2 cases with an exact identifier of a confirmed attack:"
-          f" {exact['with_an_exact_identifier']} of {exact['updates']}")  # fmt: skip
+    for wave, shapes in found["updates_of_attack_cases"].items():
+        exact = shapes["this_run"]
+        print(f"updates of wave-{wave} cases with an exact identifier of a confirmed attack:"
+              f" {exact['with_an_exact_identifier']} of {exact['updates']}")  # fmt: skip
     flagged = ", ".join(f"{words} {found['genuine_flagged'][n]}" for n, words in (NAMES | names).items())
     print(f"genuine customers flagged, of {found['genuine_customers']}: {flagged}")
     searches = record["pattern_searches"]

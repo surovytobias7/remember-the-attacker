@@ -66,9 +66,11 @@ search that Meko did not answer as such.
 ## The offline result
 
 Counted on 22 December 2026, after the rule's commit, with `uv run rta noreuse`. All counts, for each of the 20
-worlds, are in [`docs/results/no-reuse.json`](results/no-reuse.json). The generator always builds the whole
-month. Of wave 3 the code uses one thing, as the stress study does: who its victims are, to leave them out of the
-genuine customers it counts.
+worlds, are in [`docs/results/no-reuse.json`](results/no-reuse.json).
+
+The rule says that wave 3 "is not even read". That is true of the replay. The generator always builds the whole
+month, and the count reads who the victims of wave 3 are, to leave them out of the genuine customers, as the
+stress study does.
 
 ### The planned worlds
 
@@ -85,8 +87,10 @@ completion, of six per world, and genuine customers flagged, of 134 per world:
 
 The five look alike. Each time memory catches the three help-desk resets (W2-01, W2-03, W2-06) and misses the
 other three campaigns. No update of a wave-2 case had an exact identifier of a confirmed attack in force: 0 of
-130. (The words of a support call can repeat: 19 of the 120 campaigns in all 20 worlds use a script that wave 1
-used too. The detector never reads the words.)
+130. In wave 1, which the variant does not change, it was 52 of 143.
+
+The words of a support call can repeat: 19 of the 120 returning campaigns in all 20 worlds use a script that wave
+1 used too. The detector never reads the words.
 
 ### Is it really the search
 
