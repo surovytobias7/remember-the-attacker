@@ -41,6 +41,16 @@ jobs:
       - name: Test (no live calls)
         # One worker per CPU core (pytest-xdist); docs/testing.md says why the tests are safe in parallel.
         run: uv run pytest -m "not live" -n auto
+      - name: Demo UI tests with the ui extra (none may be skipped)
+        # The suite above runs without Streamlit, Plotly and Pillow, as the detector does, so it skips
+        # the tests that open the demo app and draw the charts. This step installs them and runs those files.
+        shell: bash
+        run: |
+          uv sync --locked --extra ui
+          uv run --locked --extra ui pytest -m "not live" -n auto -rs tests/test_ui.py \
+            tests/test_ui_guide.py tests/test_ui_meko.py tests/test_ui_learning.py \
+            tests/test_eval_charts.py | tee ui.log
+          ! grep -q SKIPPED ui.log
       - name: Command-line smoke test
         run: uv run rta config
 
