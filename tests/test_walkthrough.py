@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -17,6 +18,7 @@ from rta.detect.run import run_world
 from tests.test_freeze import fake_record
 
 SEED = 100
+DOCS = Path(__file__).parents[1] / "docs"
 ARMS = {
     "on": {"memory": "patterns"},
     "off": {"memory": "off"},
@@ -281,6 +283,46 @@ def test_recall_pick_without_memory_off_claims_no_lead(loaded: dict[str, W.Run])
     with_off = W.pick_recall(loaded["on"], loaded["off"])
     assert with_off is not None
     assert "caught earlier" in with_off.why
+
+
+@pytest.mark.parametrize(
+    ("how", "words"),
+    [("behaviour", "recalled by its steps"), ("indicator", "remembered by an exact identifier")],
+)
+def test_the_headline_follows_how_the_attack_was_matched(
+    loaded: dict[str, W.Run], how: str, words: str
+) -> None:
+    """Only a match by its steps is a recall from Meko: an exact identifier is matched in process."""
+    on = loaded["on"]
+    traces = {
+        i: {**t, "guard": {**t["guard"], "pattern_matches": [
+            {**m, "how": how} for m in t["guard"]["pattern_matches"]]}}
+        for i, t in on.trace_by_event.items()
+    }  # fmt: skip
+    run = dataclasses.replace(on, trace_by_event=traces)
+    for off, start in (
+        (loaded["off"], "a campaign caught earlier thanks to"),
+        (None, "a campaign flagged after"),
+    ):
+        pick = W.pick_recall(run, off)
+        assert pick is not None
+        assert pick.why.startswith(f"Showcase 1, {start} a confirmed attack {words}")
+
+
+def test_the_example_page_is_what_the_command_writes(document: str) -> None:
+    page = (DOCS / "walkthroughs.md").read_text("utf-8")
+    first = document[document.index("## Walkthrough 1") : document.index("## Walkthrough 2")]
+    # The page shows it one heading level lower, under its own "Example" section.
+    assert page.endswith(re.sub(r"^(#+ )", r"#\1", first, flags=re.MULTILINE).rstrip("\n") + "\n")
+
+
+def test_the_reported_page_states_the_hash_of_its_generated_text() -> None:
+    page = (DOCS / "walkthroughs-reported.md").read_text("utf-8")
+    head, line, text = page.partition(
+        "<!-- Everything below this line is the unedited output of the command above. -->\n\n"
+    )
+    assert line
+    assert f"The generated text has sha256\n  `{hashlib.sha256(text.encode()).hexdigest()}`" in head
 
 
 def test_model_run_summary_without_outcomes(runs: dict[str, Path], tmp_path: Path) -> None:
