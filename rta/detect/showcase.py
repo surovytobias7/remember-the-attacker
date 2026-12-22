@@ -22,14 +22,18 @@ wait before each memory read, and the failure's log line. What differs:
   reason (``--again``).
 - **What an extra loses does not fail it.** A document that is not indexed, a case file Meko did not take,
   a gap's lookup without an answer or a gateway that stopped is listed under ``incomplete``, and the run
-  then claims less.
+  then claims less. So is a database that stopped, with ``--store postgres``.
+
+``--store postgres`` (off by default) sends the same run's exact joins, cases, decisions and pattern
+registry through the event store (``rta.detect.showcase_store``), so that one run shows Meko's PostgreSQL
+and Meko's memory together. The calls to Meko, the decisions and the traces are the same.
 
 Without ``confirmed`` everything runs on FakeMeko, with a virtual clock, a ledger and a log in a
 temporary folder. No model is ever called.
 
 The refusals, the dry run and the frame of the run (:class:`Kind`, :func:`rehearse_kind`,
-:func:`guarded`) know nothing of the showcase itself: ``rta.detect.library_live`` runs its own work in
-them.
+:func:`guarded`) know nothing of the showcase itself: ``rta.detect.library_live`` and
+``rta.detect.noreuse_live`` run their own work in them.
 """
 
 from __future__ import annotations
@@ -41,10 +45,10 @@ import tempfile
 import time
 from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from rta.config import MekoMode, Settings
 from rta.detect import live, preflight, replication, tuning
@@ -62,6 +66,9 @@ from rta.memory.ledger import MONTHLY_CAPS, allocation_for
 from rta.memory.pack_names import pack_prefix
 from rta.playbooks import STATUS_POLLS
 from rta.world.generator import dumps_json
+
+if TYPE_CHECKING:
+    from rta.detect.showcase_store import KeptStore
 
 SEED = 105  # the demo's world: its case W2-05 shows a recalled pattern that counted
 DATAPACK_SLOTS = 50  # Standard's datapacks, never reset (research report, the quota table)
@@ -90,6 +97,7 @@ class ShowcaseOptions:
     again: str | None = None  # why the showcase runs once more
     gaps: bool = True  # the retrieval gaps too (about 100 context searches more)
     clock: Any = None  # the dry run's VirtualClock (the tests')
+    postgres: bool = False  # --store postgres: joins, cases, decisions and patterns in the event store
 
 
 def kind_of(seed: int) -> Kind:
@@ -255,6 +263,12 @@ class Checks:
                 )
         return ", ".join(f"{bucket} {n} left, {self.allocation[bucket]} needed" for bucket, n in left.items())
 
+    def event_store(self) -> str:
+        """With ``--store postgres``: the database answers and holds nothing of this world yet."""
+        from rta.detect.showcase_store import ready
+
+        return ready(self.backend.settings, self.kind.about["seed"])
+
 
 def report(
     kind: Kind, settings: Settings, options: ShowcaseOptions, allocation: Mapping[str, int]
@@ -286,6 +300,7 @@ def report(
     steps: dict[str, Callable[[], str]] = {
         "settings": configured, "other live runs": going, "time": checks.time, "live-run log": checks.runs,
         "datapacks": checks.slots, "balance": checks.balance, "files": files,
+        **({"event store": checks.event_store} if options.postgres else {}),
     }  # fmt: skip
     for name, step in steps.items():
         try:
@@ -398,9 +413,13 @@ async def run_showcase(seed: int, out: Path, options: ShowcaseOptions, settings:
     (it is in the live-run log, and is not repeated)."""
     check_options(seed, settings, options)
     if not options.confirmed:
+        if options.postgres:
+            from rta.detect.showcase_store import ready
+
+            ready(settings, seed, fresh=False)  # a dry run may follow another one
         return await rehearse(seed, out, options, settings)
     with tempfile.TemporaryDirectory(prefix="rta-showcase-") as folder:
-        offline = await rehearse(seed, Path(folder), options, settings)
+        offline = await rehearse(seed, Path(folder), replace(options, postgres=False), settings)
     backend = live._Backend(settings, None)
     body = _body(seed, options, offline)
     return await guarded(kind_of(seed), body, out, backend, offline["allocation"], options, refuse=True)
@@ -432,6 +451,8 @@ async def guarded(
             raise LiveRunRefused(f"the quota ledger cannot be reconciled: {exc}") from None
         if refuse:
             checks.balance()
+            if options.postgres:
+                checks.event_store()
         run_id = f"{kind.label}-{clock().astimezone(UTC):%Y%m%dT%H%M%SZ}-{secrets.token_hex(3)}"
         setup = backend.setup_datapacks()
         scope = f"{run_id}-preflight"
@@ -506,9 +527,9 @@ async def _logged(
 
 def _body(seed: int, options: ShowcaseOptions, offline: Mapping[str, Any] | None) -> Body:
     """The showcase's own work: the world's replay with every extra on. ``offline``: the same run on
-    FakeMeko, to compare the decisions with."""
+    FakeMeko and in process, to compare the decisions with. That run itself uses no event store."""
 
-    async def body(run: Run) -> dict[str, Any]:
+    async def body(run: Run, kept: KeptStore | None = None) -> dict[str, Any]:
         record, backend = run.record, run.backend
         await run.open((*AGENT_NAMES, CURATOR), prober="decider")
         tokens = await _token_records(run.gateways)
@@ -519,7 +540,7 @@ def _body(seed: int, options: ShowcaseOptions, offline: Mapping[str, Any] | None
             gateways=tuning.held(run.gateways, hold),  # type: ignore[arg-type]
             on_agents=tuning.hold_agents(hold),  # type: ignore[arg-type]
             playbooks=True, meko_trace=True, pattern_cards=True, retrieval_gaps=options.gaps,
-            extras_on_own_gateways=True,
+            extras_on_own_gateways=True, event_store=kept,
         )  # fmt: skip
         seconds = time.perf_counter() - start
         answered = await run.counted()
@@ -533,7 +554,19 @@ def _body(seed: int, options: ShowcaseOptions, offline: Mapping[str, Any] | None
         write_jsonl(run.directory / "case_files.jsonl", result.case_files)
         return {"decisions": decisions}
 
-    return body
+    async def on_postgres(run: Run) -> dict[str, Any]:
+        from rta.detect.showcase_store import KeptStore
+
+        settings, dry = run.backend.settings, run.backend.dry_dir is not None
+        mode = MekoMode.FAKE if dry else settings.meko_mode
+        kept = KeptStore.open(settings, seed, run.run_id, meko_mode=mode.value)  # before the datapacks
+        try:
+            run.record["event_store"] = kept.about(settings)
+            return await body(run, kept)
+        finally:
+            kept.close()
+
+    return on_postgres if options.postgres and offline is not None else body
 
 
 async def _token_records(gateways: Mapping[str, MemoryGateway]) -> dict[str, int]:
@@ -602,6 +635,10 @@ def _shown(
             for state, n in states.items()
             if state != answer
         ]
+    if "store" in stats:
+        from rta.detect import showcase_store
+
+        incomplete += showcase_store.incomplete(stats["store"])
     return {"stored": stored, "seen": seen, "incomplete": incomplete, "look_at": _look_at(world, result)}
 
 
