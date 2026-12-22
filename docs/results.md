@@ -21,7 +21,8 @@ commit, model, CLI version, N_live and every arm's τ).
 **Added on 22 Dec 2026, after every other result here was known:** the actions on the events that
 H6's claims target, and descriptive figures that the report already held but this page left out
 (benign customers per world, the cutoff sweep, the per-world spread, analyst load, cost and
-latency, pauses). They come from the same saved runs. No number published before changed.
+latency, pauses). Added last: the rows of D and D-naive in the detection and descriptive tables, and
+cost and latency per world. All come from the same saved runs. No number published before changed.
 
 ## In short
 
@@ -39,7 +40,10 @@ latency, pauses). They come from the same saved runs. No number published before
 - **Governed memory: no decision cited a planted claim.** Under simulated verbatim extraction,
   **0** of arm D's decisions cited a planted claim, against **42** of D-naive's (H6, Holm-adjusted
   p = 0.000244). D's zero is expected by design (it stores only ids), and the test counts
-  citations, not whether an uncited claim still reached the model or changed an action.
+  citations, not whether an uncited claim still reached the model or changed an action. D
+  and D-naive, which also received the planted contacts, caught 105 and 106 of 120 wave-2 campaigns
+  early, next to C's 108: a description without a test, which shows no benefit of governance for
+  detection.
 
 The two p-values that are easy to mix up: **p = 0.000015** is the primary test (wave 2, C − A);
 **p = 0.0645** is H2 (wave 3, C − A) after Holm adjustment over H2-H6 (its raw p is 0.0215).
@@ -70,14 +74,19 @@ irreversible harm) is flagged; a flag on the completion event does not count. Th
 | A | 42/100 | 75/120 | 10/100 | 126/2680 (4.7%) | 9 |
 | B | 41/100 | 77/120 | 8/100 | 130/2680 (4.9%) | 9 |
 | C | 47/100 | **108/120** | 2/100 | 125/2680 (4.7%) | 8 |
-| D | not reported | not reported | not reported | not reported | not reported |
-| D-naive | not reported | not reported | not reported | not reported | not reported |
+| D | 45/100 | 105/120 | 1/100 | 119/2680 (4.4%) | 7 |
+| D-naive | 46/100 | 106/120 | 0/100 | 126/2680 (4.7%) | 9 |
 
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
-D and D-naive run for the poisoning test (H6) only, and the evaluator reports no detection row for
-them, so their cells stay empty here; they are not zero and are not C's (see
-["Still not reported"](#still-not-reported)).
+**D and D-naive next to C: a description, no test.** Their rows, here and in the tables below, were
+computed after all other results were known. They do not establish that D catches as much as C, or
+less. All three arms ran at cutoff 89, each fitted on its own tuning runs. The six planted contacts per
+world are not world events, so no row counts them. Two things can still move a row. Every run asks the
+model afresh. And in D-naive a raw support transcript, stored as a memory, can take a recall slot from
+genuine evidence; D's id-only turns [do not on FakeMeko](poisoning.md#limits). D-naive has no
+governance and its row is close to D's, so these rows show no benefit of governance for detection. What
+governance changes here is [what is cited](#memory-poisoning-d-against-d-naive-h6).
 
 ![Campaigns caught before the harm, per wave and arm: C catches 108 of 120 wave-2 campaigns against A's 75; on wave 3 C catches 2 of 100 against A's 10](images/results/early-catches.png)
 
@@ -93,6 +102,8 @@ world, of 134 benign customers (7 or more is over the budget):
 | A | 6, 7, 9, 7, 6, 6, 5, 6, 5, 8, 7, 6, 9, 7, 4, 7, 5, 4, 4, 8 |
 | B | 5, 9, 10, 8, 5, 7, 5, 6, 5, 8, 6, 8, 9, 8, 5, 5, 5, 4, 4, 8 |
 | C | 6, 8, 9, 9, 6, 7, 2, 5, 5, 6, 6, 8, 9, 8, 5, 5, 5, 4, 4, 8 |
+| D | 5, 8, 8, 9, 6, 5, 4, 5, 5, 7, 5, 8, 8, 6, 5, 6, 4, 4, 4, 7 |
+| D-naive | 5, 8, 8, 9, 6, 6, 4, 5, 4, 7, 7, 7, 10, 6, 5, 7, 5, 4, 5, 8 |
 
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
@@ -229,16 +240,16 @@ and any attack on it alike.
 
 From the same report, without tests (protocol, "Descriptive results"):
 
-| | B0 | A | B | C |
-|---|---|---|---|---|
-| Time early, wave 1 (minutes, steps; misses count as 0) | 11.3 min, 1.56 | 9.1 min, 1.2 | 9.0 min, 1.18 | 30.6 min, 2.03 |
-| Time early, wave 2 (minutes, steps; misses count as 0) | 15.5 min, 1.89 | 13.5 min, 1.68 | 13.4 min, 1.69 | 49.3 min, 3.48 |
-| Time early, wave 3 (minutes, steps; misses count as 0) | 0.2 min, 0.01 | 1.0 min, 0.12 | 0.8 min, 0.08 | 0.2 min, 0.02 |
-| Ring accounts flagged after the first confirmation | 35/58 (60.3%) | 31/58 (53.4%) | 33/58 (56.9%) | 58/58 (100.0%) |
-| Potentially avoidable transfer value (waves shown) | 52.4% | 48.8% | 49.6% | 58.6% |
-| False positives per campaign caught | 0.77 | 0.99 | 1.03 | 0.80 |
-| Step-ups per 100 benign sessions | 23.03 | 34.27 | 34.45 | 34.66 |
-| Analyst load: cases opened per day (share of a day's cases that touch a campaign) | 2.68 (19.4%) | 2.68 (19.4%) | 2.68 (19.4%) | 2.68 (19.4%) |
+| | B0 | A | B | C | D | D-naive |
+|---|---|---|---|---|---|---|
+| Time early, wave 1 (minutes, steps; misses count as 0) | 11.3 min, 1.56 | 9.1 min, 1.2 | 9.0 min, 1.18 | 30.6 min, 2.03 | 30.3 min, 1.98 | 30.3 min, 1.98 |
+| Time early, wave 2 (minutes, steps; misses count as 0) | 15.5 min, 1.89 | 13.5 min, 1.68 | 13.4 min, 1.69 | 49.3 min, 3.48 | 49.8 min, 3.43 | 49.4 min, 3.43 |
+| Time early, wave 3 (minutes, steps; misses count as 0) | 0.2 min, 0.01 | 1.0 min, 0.12 | 0.8 min, 0.08 | 0.2 min, 0.02 | 0.1 min, 0.01 | 0.0 min, 0.0 |
+| Ring accounts flagged after the first confirmation | 35/58 (60.3%) | 31/58 (53.4%) | 33/58 (56.9%) | 58/58 (100.0%) | 58/58 (100.0%) | 58/58 (100.0%) |
+| Potentially avoidable transfer value (waves shown) | 52.4% | 48.8% | 49.6% | 58.6% | 58.2% | 58.3% |
+| False positives per campaign caught | 0.77 | 0.99 | 1.03 | 0.80 | 0.79 | 0.83 |
+| Step-ups per 100 benign sessions | 23.03 | 34.27 | 34.45 | 34.66 | 34.87 | 34.64 |
+| Analyst load: cases opened per day (share of a day's cases that touch a campaign) | 2.68 (19.4%) | 2.68 (19.4%) | 2.68 (19.4%) | 2.68 (19.4%) | 2.68 (19.4%) | 2.68 (19.4%) |
 
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
@@ -248,7 +259,7 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
 - **Arm A** matches C's wave-2 count only at a benign rate of 12.6% at best on its cutoff sweep.
 - The avoidable transfer value assumes a hold stops every later transfer of the campaign; no money
   is actually stopped in a replay.
-- Analyst cases never depend on τ. All four arms opened the same number, 1,606 over 20 worlds of 30
+- Analyst cases never depend on τ. All six arms opened the same number, 1,606 over 20 worlds of 30
   days; the share is the mean over the days with cases.
 - Arms A, B and C ask genuine customers for a step-up about one and a half times as often as the rules
   (34.27 to 34.66 against 23.03 per 100 benign sessions). Step-ups are not flags and are not in the
@@ -261,18 +272,18 @@ every τ from 1 to 101. This table shows every tenth cutoff from 60 to 100, plus
 cutoffs. Each cell gives wave 2 caught early (of 120) / wave 3 caught early (of 100) / benign
 customers flagged; bold marks an arm's own frozen cutoff.
 
-| τ | B0 | A | B | C |
-|---|---|---|---|---|
-| 60 | 119 / 43 / 17.8% | 120 / 61 / 27.5% | 120 / 61 / 27.6% | 120 / 61 / 27.8% |
-| 70 | 98 / 1 / 6.5% | 120 / 60 / 20.0% | 120 / 61 / 19.8% | 120 / 61 / 20.1% |
-| 72 | **80 / 1 / 3.7%** | 120 / 60 / 18.6% | 120 / 60 / 18.6% | 120 / 60 / 18.7% |
-| 80 | 55 / 0 / 1.7% | 110 / 51 / 12.6% | 107 / 47 / 12.4% | 117 / 51 / 12.8% |
-| 85 | 28 / 0 / 0.4% | 91 / 20 / 7.2% | 92 / 20 / 7.6% | 115 / 18 / 7.7% |
-| 88 | 13 / 0 / 0.3% | **75 / 10 / 4.7%** | **77 / 8 / 4.9%** | 111 / 8 / 5.3% |
-| 89 | 1 / 0 / 0.3% | 64 / 1 / 4.2% | 70 / 0 / 4.3% | **108 / 2 / 4.7%** |
-| 90 | 1 / 0 / 0.0% | 61 / 0 / 3.6% | 64 / 0 / 3.8% | 106 / 0 / 4.2% |
-| 95 | 0 / 0 / 0.0% | 15 / 0 / 0.3% | 25 / 0 / 0.3% | 104 / 0 / 1.1% |
-| 100 | 0 / 0 / 0.0% | 0 / 0 / 0.0% | 0 / 0 / 0.0% | 0 / 0 / 0.0% |
+| τ | B0 | A | B | C | D | D-naive |
+|---|---|---|---|---|---|---|
+| 60 | 119 / 43 / 17.8% | 120 / 61 / 27.5% | 120 / 61 / 27.6% | 120 / 61 / 27.8% | 120 / 61 / 27.8% | 120 / 61 / 27.3% |
+| 70 | 98 / 1 / 6.5% | 120 / 60 / 20.0% | 120 / 61 / 19.8% | 120 / 61 / 20.1% | 120 / 60 / 20.0% | 120 / 61 / 20.4% |
+| 72 | **80 / 1 / 3.7%** | 120 / 60 / 18.6% | 120 / 60 / 18.6% | 120 / 60 / 18.7% | 120 / 60 / 18.8% | 120 / 60 / 18.9% |
+| 80 | 55 / 0 / 1.7% | 110 / 51 / 12.6% | 107 / 47 / 12.4% | 117 / 51 / 12.8% | 118 / 50 / 12.5% | 118 / 47 / 12.6% |
+| 85 | 28 / 0 / 0.4% | 91 / 20 / 7.2% | 92 / 20 / 7.6% | 115 / 18 / 7.7% | 115 / 22 / 7.4% | 115 / 20 / 7.5% |
+| 88 | 13 / 0 / 0.3% | **75 / 10 / 4.7%** | **77 / 8 / 4.9%** | 111 / 8 / 5.3% | 110 / 9 / 5.0% | 111 / 9 / 5.3% |
+| 89 | 1 / 0 / 0.3% | 64 / 1 / 4.2% | 70 / 0 / 4.3% | **108 / 2 / 4.7%** | **105 / 1 / 4.4%** | **106 / 0 / 4.7%** |
+| 90 | 1 / 0 / 0.0% | 61 / 0 / 3.6% | 64 / 0 / 3.8% | 106 / 0 / 4.2% | 105 / 0 / 4.1% | 105 / 0 / 4.3% |
+| 95 | 0 / 0 / 0.0% | 15 / 0 / 0.3% | 25 / 0 / 0.3% | 104 / 0 / 1.1% | 103 / 0 / 1.1% | 103 / 0 / 1.0% |
+| 100 | 0 / 0 / 0.0% | 0 / 0 / 0.0% | 0 / 0 / 0.0% | 0 / 0 / 0.0% | 0 / 0 / 0.0% | 0 / 0 / 0.0% |
 
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
@@ -289,27 +300,35 @@ The sweep is exploratory: no cutoff was chosen from it, and it changes no test.
 
 Mean ± standard deviation over the 20 worlds, for every metric the report computes per world. A mean of
 per-world values can differ slightly from the pooled figure above: a rate is averaged over worlds, and
-each world's times are rounded before the mean. The report also holds each world's own values
-(`per_world`).
+each world's times are rounded before the mean. The cost rows at the end count each world's own events,
+while the [pooled table](#cost-and-latency-per-1000-events) weighs a world by its events. The report
+also holds each world's own values (`per_world`, `cost_and_latency_per_world`).
 
-| Per world | B0 | A | B | C |
-|---|---|---|---|---|
-| Wave 1 caught early (of 5) | 2.35 ± 0.49 | 2.10 ± 0.72 | 2.05 ± 0.60 | 2.35 ± 0.49 |
-| Wave 2 caught early (of 6) | 4.00 ± 1.17 | 3.75 ± 1.16 | 3.85 ± 0.99 | 5.40 ± 0.68 |
-| Wave 3 caught early (of 5) | 0.05 ± 0.22 | 0.50 ± 0.51 | 0.40 ± 0.50 | 0.10 ± 0.31 |
-| Benign customers flagged (%) | 3.66 ± 1.05 | 4.70 ± 1.14 | 4.85 ± 1.38 | 4.66 ± 1.45 |
-| False positives per campaign caught | 0.78 ± 0.23 | 1.06 ± 0.40 | 1.09 ± 0.43 | 0.80 ± 0.26 |
-| Minutes early, wave 1 | 11.32 ± 2.58 | 9.09 ± 3.65 | 9.02 ± 3.42 | 30.59 ± 13.98 |
-| Minutes early, wave 2 | 15.53 ± 6.40 | 13.49 ± 6.48 | 13.41 ± 6.54 | 49.27 ± 16.84 |
-| Minutes early, wave 3 | 0.18 ± 0.83 | 0.97 ± 1.10 | 0.79 ± 1.12 | 0.25 ± 0.78 |
-| Steps early, wave 1 | 1.56 ± 0.19 | 1.20 ± 0.45 | 1.18 ± 0.46 | 2.03 ± 0.68 |
-| Steps early, wave 2 | 1.89 ± 0.47 | 1.68 ± 0.51 | 1.69 ± 0.58 | 3.47 ± 0.68 |
-| Steps early, wave 3 | 0.01 ± 0.04 | 0.12 ± 0.15 | 0.08 ± 0.10 | 0.02 ± 0.06 |
-| Potentially avoidable transfer value (%) | 52.45 ± 7.21 | 48.87 ± 7.66 | 49.81 ± 6.70 | 58.74 ± 4.59 |
-| Cases opened per day | 2.68 ± 0.18 | 2.68 ± 0.18 | 2.68 ± 0.18 | 2.68 ± 0.18 |
-| Share of a day's cases that touch a campaign (%) | 19.35 ± 3.00 | 19.35 ± 3.00 | 19.35 ± 3.00 | 19.35 ± 3.00 |
-| Step-ups per 100 benign sessions | 23.02 ± 2.12 | 34.31 ± 3.21 | 34.50 ± 3.51 | 34.71 ± 3.76 |
-| Ring accounts flagged after the first confirmation (%), 17 worlds with such accounts | 61.28 ± 26.67 | 54.90 ± 22.45 | 58.34 ± 11.79 | 100.00 ± 0.00 |
+| Per world | B0 | A | B | C | D | D-naive |
+|---|---|---|---|---|---|---|
+| Wave 1 caught early (of 5) | 2.35 ± 0.49 | 2.10 ± 0.72 | 2.05 ± 0.60 | 2.35 ± 0.49 | 2.25 ± 0.55 | 2.30 ± 0.66 |
+| Wave 2 caught early (of 6) | 4.00 ± 1.17 | 3.75 ± 1.16 | 3.85 ± 0.99 | 5.40 ± 0.68 | 5.25 ± 0.72 | 5.30 ± 0.73 |
+| Wave 3 caught early (of 5) | 0.05 ± 0.22 | 0.50 ± 0.51 | 0.40 ± 0.50 | 0.10 ± 0.31 | 0.05 ± 0.22 | 0.00 ± 0.00 |
+| Benign customers flagged (%) | 3.66 ± 1.05 | 4.70 ± 1.14 | 4.85 ± 1.38 | 4.66 ± 1.45 | 4.44 ± 1.20 | 4.70 ± 1.28 |
+| False positives per campaign caught | 0.78 ± 0.23 | 1.06 ± 0.40 | 1.09 ± 0.43 | 0.80 ± 0.26 | 0.79 ± 0.21 | 0.83 ± 0.22 |
+| Minutes early, wave 1 | 11.32 ± 2.58 | 9.09 ± 3.65 | 9.02 ± 3.42 | 30.59 ± 13.98 | 30.35 ± 13.88 | 30.31 ± 14.26 |
+| Minutes early, wave 2 | 15.53 ± 6.40 | 13.49 ± 6.48 | 13.41 ± 6.54 | 49.27 ± 16.84 | 49.85 ± 18.45 | 49.37 ± 17.72 |
+| Minutes early, wave 3 | 0.18 ± 0.83 | 0.97 ± 1.10 | 0.79 ± 1.12 | 0.25 ± 0.78 | 0.13 ± 0.58 | 0.00 ± 0.00 |
+| Steps early, wave 1 | 1.56 ± 0.19 | 1.20 ± 0.45 | 1.18 ± 0.46 | 2.03 ± 0.68 | 1.98 ± 0.66 | 1.98 ± 0.72 |
+| Steps early, wave 2 | 1.89 ± 0.47 | 1.68 ± 0.51 | 1.69 ± 0.58 | 3.47 ± 0.68 | 3.43 ± 0.72 | 3.43 ± 0.70 |
+| Steps early, wave 3 | 0.01 ± 0.04 | 0.12 ± 0.15 | 0.08 ± 0.10 | 0.02 ± 0.06 | 0.01 ± 0.04 | 0.00 ± 0.00 |
+| Potentially avoidable transfer value (%) | 52.45 ± 7.21 | 48.87 ± 7.66 | 49.81 ± 6.70 | 58.74 ± 4.59 | 58.37 ± 4.87 | 58.47 ± 5.91 |
+| Cases opened per day | 2.68 ± 0.18 | 2.68 ± 0.18 | 2.68 ± 0.18 | 2.68 ± 0.18 | 2.68 ± 0.18 | 2.68 ± 0.18 |
+| Share of a day's cases that touch a campaign (%) | 19.35 ± 3.00 | 19.35 ± 3.00 | 19.35 ± 3.00 | 19.35 ± 3.00 | 19.35 ± 3.00 | 19.35 ± 3.00 |
+| Step-ups per 100 benign sessions | 23.02 ± 2.12 | 34.31 ± 3.21 | 34.50 ± 3.51 | 34.71 ± 3.76 | 34.94 ± 3.66 | 34.70 ± 3.73 |
+| Ring accounts flagged after the first confirmation (%), 17 worlds with such accounts | 61.28 ± 26.67 | 54.90 ± 22.45 | 58.34 ± 11.79 | 100.00 ± 0.00 | 100.00 ± 0.00 | 100.00 ± 0.00 |
+| Model calls per 1,000 events | 0.00 ± 0.00 | 143.42 ± 7.95 | 143.38 ± 7.94 | 149.53 ± 7.90 | 149.60 ± 7.89 | 149.56 ± 7.87 |
+| Input tokens per 1,000 events | 0 ± 0 | 321,971 ± 23,388 | 321,991 ± 22,674 | 348,061 ± 27,996 | 347,210 ± 25,748 | 347,798 ± 27,750 |
+| Cached input tokens per 1,000 events | 0 ± 0 | 321,619 ± 23,366 | 321,640 ± 22,654 | 347,685 ± 27,971 | 346,836 ± 25,724 | 347,423 ± 27,725 |
+| Output tokens per 1,000 events | 0 ± 0 | 63,899 ± 4,728 | 63,774 ± 4,235 | 69,881 ± 5,263 | 69,757 ± 4,786 | 69,880 ± 5,248 |
+| Memory calls per 1,000 events | 0.00 ± 0.00 | 0.00 ± 0.00 | 352.77 ± 18.24 | 471.82 ± 24.42 | 535.06 ± 25.77 | 535.03 ± 25.70 |
+| Seconds per 1,000 events | 0.12 ± 0.04 | 178.22 ± 22.82 | 179.17 ± 22.45 | 194.19 ± 24.71 | 195.28 ± 24.72 | 197.00 ± 25.53 |
+| Model-call seconds per 1,000 events | 0.00 ± 0.00 | 704.06 ± 90.45 | 705.47 ± 90.12 | 765.34 ± 98.37 | 766.55 ± 98.94 | 773.69 ± 102.23 |
 
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
@@ -345,12 +364,13 @@ How to read it:
 
 The protocol asks for these too, and the evaluator's report does not have them:
 
-- **D and D-naive in the detection and descriptive tables.** The protocol's descriptive results are
-  for every arm unless a row names one. Of these results, the report has only cost and latency for D
-  and D-naive, next to H6, the actions above and their run records.
-- **Step-ups an attacker would have passed** (protocol, "Decisions and flags"): not counted.
-- **Cost and latency as a per-world mean and standard deviation.** The report has them pooled per arm
-  and as single run records.
+- **Step-ups an attacker would have passed** (protocol, "Decisions and flags"). The protocol counts one
+  "only if the playbook gives them the factor", but does not say which factor a step-up asks for, and
+  no decision records one. The generator lists the factors each attacker holds, and an early research
+  note sketched outcomes per playbook, but both leave the step-up's method open. For a stolen session
+  the answer also depends on whether a step-up accepts a session, and a help-desk attacker holds the
+  push factor only after enrolling a phone. A count would need a rule made now, after the results, so
+  there is none.
 - **Arm C on live Meko, worlds 3-5, and FakeMeko's agreement with it.** Planned for January 2027.
 
 ## Limitations
@@ -364,7 +384,7 @@ The protocol asks for these too, and the evaluator's report does not have them:
 - **Wave 3 weakness.** C caught 2/100 wave-3 campaigns against A's 10/100; memory of confirmed
   campaigns does not generalise to new playbooks on new infrastructure here (see above).
 - **Budget overruns per world.** Pooled benign rates are under 5%, but arms A, B and C each exceed
-  the budget in 8 or 9 of the 20 worlds (no rate is reported for D and D-naive).
+  the budget in 8 or 9 of the 20 worlds (D in 7, D-naive in 9).
 - **H6 counts citations only**, under a simulated worst case of extraction (see above).
 - **Repeats and pauses.** One run was repeated after an infrastructure failure (D-naive on world 5:
   the first run's process stopped). Usage-limit pauses occurred in some runs; a pause changes only

@@ -286,9 +286,8 @@ can [draw the charts from it](results.md#provenance-and-reproduction).
   results were known, the two arms took a different action on 7 of the 1,201 events the claims
   target; this does not show why ([table](results.md#actions-on-the-events-the-claims-target-description-no-test)).
 - **Limits.** The worlds are synthetic, from one generator. The pooled benign rates are under the
-  5% budget, but arms A, B and C each exceed it in 8 or 9 of the 20 worlds (no rate is reported
-  for D and D-naive). One run was repeated after
-  an infrastructure failure; no world is degraded.
+  5% budget, but arms A, B and C each exceed it in 8 or 9 of the 20 worlds (D in 7, D-naive in 9).
+  One run was repeated after an infrastructure failure; no world is degraded.
 
 A descriptive **live replication of arm C on Meko, on worlds 3-5, is planned for January 2027**; it
 has not run yet. The wave-3 weakness motivates separate exploratory v2 work
