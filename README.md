@@ -69,6 +69,10 @@ uv run rta demo --prepare-only --seed 100   # only the two replays, no UI
 uv run rta walkthrough data/generated/demo/demo-seed-100-memory-patterns-rules data/generated/demo/demo-seed-100-memory-off-rules
 ```
 
+![The demo in four steps. Wave 1: the analyst confirms an attack and memory on keeps it as pattern-1. Wave 2: another crew of the same ring uses the same phone. Memory on recognises pattern-1 and blocks at step 3. Memory off first flags the cash-out, 59 minutes later](docs/images/demo.gif)
+
+_One example from development world 100, with rules agents on FakeMeko: not a result._
+
 The demo replays one development world (100-119, `--seed`) with memory off and on, using rules
 agents on FakeMeko: no API key, no Meko quota. It shows waves 1 and 2 only (wave 3 stays held out). The
 walkthrough command writes trace walkthroughs of the replays to `data/generated/walkthroughs/`.
