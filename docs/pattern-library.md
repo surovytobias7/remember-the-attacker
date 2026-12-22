@@ -89,4 +89,127 @@ three patterns came back, and how many of the three were the same on both.
 
 ## The offline result
 
-Not counted yet.
+Counted on 22 December 2026, after the rule's commit, with `uv run rta library`. All counts are in
+[`docs/results/pattern-library.json`](results/pattern-library.json).
+
+224 updates of 110 cases were asked, 206 of them of attacks. Another 18 were left out with their campaigns'
+own cases. **The 60 patterns have only 16 different texts**, and the 224 updates ask only 42 different
+queries: the simulator's attacks follow a few playbooks. So this library is larger than the limit, but it
+repeats itself, and that makes the search's task easier than 60 different patterns would.
+
+| Patterns | Top 3 holds an accepted one | At rank 1, 2, 3 | Cases | Three at random | Accepted, on average |
+|---|---|---|---|---|---|
+| 3 | 224 of 224 | 206, 17, 1 | 110 of 110 | 224.0 | 1.4 |
+| 6 | 223 of 224 | 198, 18, 7 | 110 of 110 | 189.7 | 2.6 |
+| 15 | 222 of 224 | 197, 12, 13 | 110 of 110 | 177.0 | 6.4 |
+| 30 | 223 of 224 | 204, 15, 4 | 110 of 110 | 173.8 | 12.5 |
+| 60 | 219 of 224 | 195, 14, 10 | 110 of 110 | 171.2 | 24.7 |
+
+- **The top 3 hardly suffers:** 219 of 224 updates (98%) at 60 patterns, and every case at every size. The
+  five missed updates have their first accepted pattern at rank 4 or 5.
+- **Much of that is the library, not the search.** On average code accepts 25 of the 60 patterns, so
+  three drawn at random would do for 171 updates (76%), and for 99.5 of the 110 cases.
+- With the opposite order of writing, every count of the first column is the same.
+
+**The stricter counts.** At a small library the search brings back the crew's own pattern, at a large one
+almost never:
+
+| Patterns | Own crew's accepted pattern in the top 3 | Cases | First accepted one has the same playbook | Cases |
+|---|---|---|---|---|
+| 3 | 206 of 206 | 96 of 96 | 177 of 206 | 79 of 96 |
+| 6 | 198 of 206 | 91 of 96 | 183 of 206 | 85 of 96 |
+| 15 | 112 of 206 | 58 of 96 | 198 of 205 | 93 of 96 |
+| 30 | 47 of 206 | 24 of 96 | 204 of 205 | 95 of 96 |
+| 60 | 20 of 206 | 12 of 96 | 201 of 201 | 96 of 96 |
+
+Other worlds' patterns with the same steps take its place, and a text without identifiers and times cannot
+tell them apart. What the search finds in a large library is **the kind of attack, not the attackers**. Who
+they are is known from exact identifiers only, which need no search.
+
+**Genuine customers.** The cases that get an accepted pattern, of all 175 attack cases and 917 genuine
+customers' cases before wave 3. Here the library is complete from the first day, which it is not in a replay:
+
+| Patterns | Attack: top 3 | Attack: all checked | Genuine: top 3 | Genuine: all checked |
+|---|---|---|---|---|
+| 3 | 110 | 110 | 19 | 19 |
+| 6 | 125 | 125 | 24 | 24 |
+| 15 | 134 | 134 | 27 | 28 |
+| 30 | 133 | 134 | 28 | 28 |
+| 60 | 134 | 134 | 28 | 28 |
+
+More patterns help more attack cases and touch more genuine ones, and the limit of three hardly changes
+either. An accepted pattern only adds to a case's score. How many customers would be stopped was not counted.
+
+### What a search is then good for
+
+**No search at all is better here, in quality and in cost.** Code that checks all 60 patterns finds an
+accepted one for all 224 updates. One check took 16 to 19 microseconds on our server, so all 60 take about
+a millisecond. A search on live Meko takes about 1.2 seconds and one metered call. By these two numbers a
+search saves time only from tens of thousands of patterns on. Arm C could do without it today: the steps of
+every pattern it learned are in the process already, and a search's answer is looked up there.
+
+What is left for a search:
+
+- **A library too large to check** on every update, or one that a process does not hold and cannot read
+  once at its start.
+- **A short list for someone who reads it.** Code accepts 25 of 60 patterns on average, too many for an
+  analyst or a model. The search put an accepted one first for 195 of 224 updates. Code could shorten the
+  list too, by the strength of the match. We have not compared the two.
+- **Text without steps**, such as an analyst's note or a playbook, where code has nothing to check. This
+  page does not measure that.
+
+## The live run
+
+**It has not run.** `rta library --live-confirm` stores the 60 patterns in one new datapack on live Meko and
+asks the 42 different queries of the 224 updates, so no sample is needed. It then asks the ten most used
+once more. The rule above says what is reported. One count was added after the offline result and before any
+live run: how many of a query's three answers have the same **text** as on FakeMeko, because patterns with
+the same text can change places freely.
+
+It goes the way of [the live showcase](live-showcase.md) and has its refusals, its time window and its log.
+Its calls go into a traffic pool of their own. No case is decided, and no model is called.
+
+| Bucket | Calls | Allocation |
+|---|---|---|
+| `context_search` | 53 | 67 |
+| `memory_add` | 60 | 75 |
+
+It takes about 3 minutes and one datapack of the plan's 50. It fits in December after the showcase, which
+leaves about 290 context searches, or before it: the showcase needs 415 to start, and about 570 would be
+left.
+
+### The commands
+
+On the server, in the folder of the showcase, with the same two conditions: nothing else uses the Meko
+account, and `<n>` is the number of datapacks that the portal lists now. If the portal's usage page shows a
+count above 0 this month, add it to the last two commands: `--portal context_search=<count>`.
+
+```sh
+cd ~/live-showcase     # or a new clone, as docs/live-showcase.md makes it
+RUNS="$PWD/data/generated/library"; mkdir -p "$RUNS"
+
+uv run rta library                             # the offline count and the dry run: a minute, no quota
+RTA_MEKO_MODE=live uv run rta library --check --datapacks <n>   # no Meko call; every line must say ok
+
+systemd-run --user --collect --unit=rta-library --working-directory="$PWD" \
+  --setenv=PATH="$PATH" --setenv=RTA_MEKO_MODE=live --property=RuntimeMaxSec=1h \
+  --property=StandardOutput=append:"$RUNS/library.log" --property=StandardError=append:"$RUNS/library.log" \
+  "$PWD/.venv/bin/rta" library --live-confirm --datapacks <n> --out "$RUNS"
+```
+
+The log ends with the counts on live Meko and on FakeMeko side by side. `INCOMPLETE` lines name what Meko did
+not store or answer. A failed run is not repeated on its own; `--again "<why>"` starts another. What the
+showcase's page says about its messages holds here too.
+
+### What may be said afterwards
+
+Only for a completed run, with the numbers of its own log and whatever it calls `INCOMPLETE`:
+
+> On `<date>` the 60 confirmed patterns of 20 development worlds were stored in one datapack on live Meko.
+> For `<n>` of 224 case updates (`<n>` of 110 cases) one of the three patterns it returned was one that code
+> accepts. On FakeMeko it was 219 (110 cases); three patterns drawn at random would do it for 171. The 60
+> patterns have 16 different texts. Exploratory, on development worlds: not a result of the study.
+
+A worse number than FakeMeko's is said the same way. Do not say that Meko finds the right crew, that a search
+is better than checking every pattern, or anything about a library of 60 *different* patterns. Before the
+live run, say only that the search was counted on FakeMeko, whose ranking is not Meko's.

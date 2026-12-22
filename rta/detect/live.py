@@ -739,8 +739,9 @@ async def _new_datapacks(
     """New datapacks, one for each that the arm uses (``packs``), made with ``datapack_create``
     through a set-up gateway on the development datapacks. Each is checked and logged as soon
     as Meko returns it, in one locked step (so it is retired even if the next one fails or the
-    run dies), and shown in ``record`` at once. An arm that uses no patterns datapack gets a placeholder
-    id in that slot, derived from the run id and never created; signals memory never calls it."""
+    run dies), and shown in ``record`` at once. A datapack that is not in ``packs`` (the patterns one of
+    signals memory, which never calls it) gets a placeholder id in its slot, derived from the run id and
+    never created."""
     setup_packs = backend.setup_datapacks()
     setup_ids = {str(setup_packs.signals), str(setup_packs.patterns)}
     preflight.refuse_retired(log, setup_packs)
@@ -764,8 +765,9 @@ async def _new_datapacks(
             made[pack] = new
     finally:
         await setup.aclose()
-    placeholder = uuid.uuid5(uuid.NAMESPACE_URL, f"rta-unused-patterns/{run_id}")
-    return Datapacks(made["signals"], made.get("patterns") or placeholder)  # type: ignore[arg-type]
+    for pack in ("signals", "patterns"):
+        made.setdefault(pack, uuid.uuid5(uuid.NAMESPACE_URL, f"rta-unused-{pack}/{run_id}"))
+    return Datapacks(made["signals"], made["patterns"])
 
 
 def _used(backend: _Backend, run_id: str) -> dict[str, int]:
@@ -781,9 +783,12 @@ def _failed(
     reason: str,
     repeatable: bool,
     pending: list[dict[str, str]],
+    *,
+    once: bool = False,
 ) -> dict[str, Any]:
     """Log a failed run (F4: with its pending writes) and keep its record; its datapacks stay
-    retired, those its writes in doubt touched named as such."""
+    retired, those its writes in doubt touched named as such. ``once``: a run outside the study, which
+    is never repeated, not even after a write in doubt."""
     try:
         if not pending:  # a failure of any kind may have left writes in doubt (F4): logged too
             pending = [asdict(doubt) for doubt in in_doubt_of(gateways.values())]
@@ -798,7 +803,7 @@ def _failed(
             repeatable=False,
         ) from None
     if pending and "in doubt" not in reason:
-        reason, repeatable = f"{reason}, with a memory write in doubt", True
+        reason, repeatable = f"{reason}, with a memory write in doubt", not once
     record.update(status="failed", reason=reason, repeatable=repeatable, writes_in_doubt=pending,
                   retired_by_doubt=sorted(doubt), degradations=_degradations(gateways))  # fmt: skip
     try:

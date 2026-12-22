@@ -13,3 +13,6 @@ cutoff, search limit, test or published number changes, and no reported world is
 - **What informed it.** The development worlds have been looked at before: the pilot and the ring-link
   sweep ran on them, so this is exploratory by itself. Known were the number of patterns, the text they are
   written with, FakeMeko's ranking and its order among ties. Not known was any count of the rule.
+- **After the count.** One descriptive count was added to the live run, which has not run: how many of a
+  query's three answers have the same text as on FakeMeko. The 60 patterns turned out to have 16 different
+  texts.
