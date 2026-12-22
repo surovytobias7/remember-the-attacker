@@ -31,7 +31,9 @@ pattern search are kept apart for the trace's playbook explanation (:attr:`Share
 instead of being listed as rejected pattern candidates. They were never verified either way, so no
 score, action or call count changes. With ``cards`` (opt-in, off in every arm;
 ``rta.detect.pattern_cards``) they are kept apart the same way, and a case update's trace names the
-cards of the patterns it counts.
+cards of the patterns it counts. With ``shared`` (opt-in, off in every arm;
+``rta.detect.shared_patterns``) a recalled pattern is taken from the memory itself, if its signature is
+valid, instead of from the patterns this process learned.
 """
 
 from __future__ import annotations
@@ -61,6 +63,7 @@ from rta.playbooks import PlaybookLibrary
 if TYPE_CHECKING:
     from rta.detect.pattern_cards import PatternCards
     from rta.detect.retrieval_gaps import RetrievalGaps
+    from rta.detect.shared_patterns import SharedPatterns
 
 RECALL_LIMIT = 3
 
@@ -98,6 +101,7 @@ class SharedMemory:
     knowledge: tuple[tuple[str, float | None], ...] = ()
     cards: PatternCards | None = None  # opt-in explanation (None in every arm): the pattern cards
     gaps: RetrievalGaps | None = None  # opt-in explanation (None in every arm): the retrieval gaps
+    shared: SharedPatterns | None = None  # opt-in (None in every arm): signed patterns, taken from Meko
     searched: bool = False  # whether Meko answered the last recall's pattern search; only the gaps read it
 
     def __post_init__(self) -> None:
@@ -134,13 +138,17 @@ class SharedMemory:
         for pair in indicators:
             self._indicators.setdefault(pair, pattern.pattern_id)
         start = pattern.steps[0].t if pattern.steps else 0
-        await self.gateways["decider"].write_pattern(
-            f"{item.feed_id}:{pattern.pattern_id}",
+        text = (
             f"confirmed account takeover pattern: {behaviour(names)}; in order: "
-            f"{describe(pattern.steps, PHRASES)}",
-            {"pattern_id": pattern.pattern_id, "signals": sorted(names),
-             "steps": [[s.channel, sorted(s.signals), s.t - start] for s in pattern.steps]},
-        )  # fmt: skip
+            f"{describe(pattern.steps, PHRASES)}"
+        )
+        metadata = {
+            "pattern_id": pattern.pattern_id, "signals": sorted(names),
+            "steps": [[s.channel, sorted(s.signals), s.t - start] for s in pattern.steps],
+        }  # fmt: skip
+        if self.shared is not None:
+            metadata = self.shared.sign(item.feed_id, text, metadata)
+        await self.gateways["decider"].write_pattern(f"{item.feed_id}:{pattern.pattern_id}", text, metadata)
         self.writes += 1
         return pattern
 
@@ -180,7 +188,8 @@ class SharedMemory:
         ``RECALL_LIMIT``. Three metadata fields are read. A signal hit's case id only drops the
         case's own signals, which are left out of the memories used; its event id is only a pointer
         into the pipeline's own case ledger. A pattern candidate's pattern id only looks up a
-        pattern this run learned; its steps, kept in process, decide. The decision logic, the
+        pattern this run learned; its steps, kept in process, decide (with ``shared``, the signed
+        steps of the memory itself: ``rta.detect.shared_patterns``). The decision logic, the
         verification and the scoring never use a hit's text or search score: the score is only
         recorded in the trace, and the text only cited there in the poisoning arms
         (``_cited``)."""
@@ -216,13 +225,16 @@ class SharedMemory:
                 if hit.source == "knowledge_base" and (self.playbooks is not None or self.cards is not None):
                     self.knowledge += ((hit.text, hit.score),)  # an explanation, never a candidate
                     continue
-                pattern = self.patterns.get(str(hit.metadata.get("pattern_id")))
+                if self.shared is None:
+                    pattern, note = self.patterns.get(str(hit.metadata.get("pattern_id"))), {}
+                else:
+                    pattern, note = self.shared.rebuild(hit, self.patterns)
                 matched = match(pattern.steps, case_steps) if pattern is not None else ()
                 ok = verified(matched)
                 pattern_id = pattern.pattern_id if pattern else None
                 used.append(self._cited(
                     {"memory_id": hit.id, "pack": "patterns", "score": hit.score, "pattern_id": pattern_id,
-                     "verified": ok}, hit.text,
+                     "verified": ok, **note}, hit.text,
                 ))  # fmt: skip
                 if ok and pattern is not None:
                     verified_patterns.append(

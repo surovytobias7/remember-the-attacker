@@ -106,12 +106,13 @@ Code is in [`rta/detect/`](../rta/detect/).
    (`recall_pattern_candidates`); a candidate counts only if code verifies it: the pattern id in
    its metadata names a pattern this run learned (an unknown id is rejected), and the case follows
    that pattern's steps, kept in process (below). Every candidate is listed in the trace with its
-   verdict. So with memory on, every case update with at least one signal in the current window
-   makes one signals search, and in patterns mode also one pattern search: two Meko searches per
-   such case update, not per case. A case update opened by an exact indicator alone, with no
-   signal in the window, makes no search. Search scores play no part. Exact indicator matches are
-   checked on every event, in process or in SQL against the registry. See "Behaviour-level recall"
-   below.
+   verdict. (Opt-in and off in every arm: a detector can take the pattern from the memory itself,
+   if one of our detectors signed it, [`docs/shared-memory.md`](shared-memory.md).) So with memory
+   on, every case update with at least one signal in the current window makes one signals search,
+   and in patterns mode also one pattern search: two Meko searches per such case update, not per
+   case. A case update opened by an exact indicator alone, with no signal in the window, makes no
+   search. Search scores play no part. Exact indicator matches are checked on every event, in
+   process or in SQL against the registry. See "Behaviour-level recall" below.
 6. **Decision** (`pipeline.py`). Case score: channels and confirmed patterns combine noisy-OR
    style. Each channel leaves `100 - risk` percent of the remaining doubt, a verified indicator
    match leaves `0.9 ** 8` of it (weight 8, about 2.7 of the strongest signals, which weigh 3)

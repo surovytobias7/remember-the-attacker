@@ -1,0 +1,75 @@
+# One memory for more than one detector
+
+**Opt-in and off everywhere.** No arm of the study, no `rta run` and no demo uses it. It has not run on live
+Meko: everything here is tested on FakeMeko.
+
+When an analyst confirms an attack, the detector writes the attack's steps to Meko as a confirmed pattern. Until
+now a pattern that came back from Meko counted only if the *same process* had learned it. So a restarted
+detector, or a second one, got the patterns back and threw them all away.
+
+With this mode a detector takes the pattern from the memory itself. It then checks the case against it as
+before: the same steps in the same order, at a similar pace, at least four of them over three channels. No score
+and no rule is new. For one detector on its own nothing changes: a test replays two development worlds and gets
+the same decisions.
+
+## Why it needs a signature
+
+Any agent of a Meko account can write a memory. It can also overwrite the text of another agent's memory, and
+Meko keeps no record of who did ([how we found out](meko-usage.md#every-feature-in-detail)). A detector that
+believed every memory which calls itself "confirmed" could be taught to block genuine customers.
+
+So the detector that turns a confirmation into a pattern signs it, and a detector accepts only a valid
+signature. It is an HMAC-SHA256 with a secret key that all our detectors share. The key is a local setting. It is
+never sent to Meko and never written to a trace or a log.
+
+The signature covers one string in the memory's metadata. The string holds:
+
+- the pattern: its id, its signal names, and its steps with their channels and times;
+- who confirmed it: the agent, the run and the number of the analyst's confirmation;
+- the datapack it was written to, and a hash of the memory's text.
+
+There is no device, payee, phone number, customer or event in it. Exact identifiers of confirmed attacks still
+never go to Meko, so **a second detector does not get them this way**.
+
+## What is rejected
+
+The signature is checked before the string is read. After that the content is checked strictly. The trace names
+the reason for each memory that is not used (`rejected`), and who confirmed the ones that are (`confirmed_by`).
+
+| `rejected` | What it means |
+|---|---|
+| `unsigned` | It says it is a pattern, but nobody signed it. |
+| `bad_signature` | It was changed after it was signed, or signed with another key. |
+| `other_datapack` | A genuine pattern, copied here from another datapack. |
+| `text_changed` | The memory's text is not the one that was signed. |
+| `malformed: …` | Something in it has the wrong form: an unknown signal or channel, steps out of order, a missing or an extra field. |
+| `too_few_steps` | Genuine, but too short for any case to match it. |
+| `not_a_pattern` | Another kind of memory: a fact that Meko took from a conversation, or a passage of a document. |
+
+Tests plant such memories beside the genuine ones ([`tests/test_shared_patterns.py`](../tests/test_shared_patterns.py)).
+One plants the steps of a genuine customer as a "confirmed attack". Unsigned, or signed with another key, it
+changes no decision. Signed with our key it is accepted, so the signature is what stops it.
+
+## What a signature does not do
+
+- **It does not say which detector signed.** All of them hold the same key. The name in the pattern is what the
+  signer wrote there. Whoever steals the key can plant patterns.
+- **It does not keep a pattern in Meko.** Somebody who can write to the account can also delete patterns, or add
+  so many memories that the genuine ones are not among the three that a search returns.
+- **It does not take a confirmation back.** A signed pattern counts until its memory is deleted. A new key
+  invalidates all patterns at once.
+- **It does not judge the analyst.** A wrong confirmation is signed like a right one.
+
+## Turning it on
+
+The code is [`rta/detect/shared_patterns.py`](../rta/detect/shared_patterns.py): `attach_shared(memory)` before
+the detector's first event. The key is `RTA_PATTERN_KEY`, at least 32 characters, the same for every detector that
+shares the memory. This makes one:
+
+```sh
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Every detector needs a run id of its own. A pattern of another run is named after it, for example
+`detector-1/pattern-2`, because each detector counts its own patterns from `pattern-1`. The mode works with the
+in-process store, not yet with `--store postgres`.
