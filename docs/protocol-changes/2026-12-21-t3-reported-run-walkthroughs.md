@@ -20,7 +20,8 @@ source of result numbers.
   development worlds keep waves 1-2", Changes, 13 Dec 2026), and the option asks that same gate. The
   ban on examining wave-3 campaign events ("Worlds") concerns the tuning worlds during tuning.
 - **Checks and header.** A world given with `--world` is now compared with the run (generator version,
-  every event's id, time and account, and, for a reported run, the channels the model was asked about).
+  every event's id, time and account, and, for a reported run, the channels the model was asked about
+  at every update shown, the wave-3 case included).
   A reported run prints the result header of "Runs and reruns". The demo's walkthroughs are unchanged,
   byte for byte. For other runs two rare lines read better: an update of arm D that recalled nothing
   says so, and a model agent that gave a risk but named no signal is shown that way.

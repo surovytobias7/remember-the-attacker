@@ -42,6 +42,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from rta.detect.behaviour import MIN_CHANNELS, MIN_STEPS
 from rta.detect.features import PHRASES, REUSE_SIGNALS, Features, behaviour, entities, epoch
 from rta.detect.feed import FeedItem, read_feed
 from rta.detect.poisoning import SCRIPT, injected_events, targeted_actions
@@ -1122,13 +1123,20 @@ def _why_missed(run: Run, c: Campaign, rows: Sequence[Mapping[str, Any]]) -> lis
     traces = [run.trace_by_event[d["event_id"]] for d in rows if d["event_id"] in run.trace_by_event]
     hits = [u for t in traces for u in t["memories_used"] if u["pack"] == "patterns"]
     accepted = sum(1 for u in hits if u.get("verified"))
+    channels = sorted(derive(run).channels[traces[-1]["event_id"]])
     unlike = bool(hits) and not accepted and all(u.get("pattern_id") for u in hits)
     counted = sum(1 for t in traces if t["guard"]["pattern_matches"])
     corroborated = sum(1 for t in traces if t.get("corroboration"))
     out.append(
         f"- Recall over the case's {_plural(len(traces), 'update')}: Meko returned "
         f"{_plural(len(hits), 'pattern candidate')}, and verification accepted {accepted or 'none'}"
-        + (" (the case did not follow a confirmed pattern's ordered steps)" if unlike else "")
+        + (
+            f" (a match needs at least {MIN_STEPS} of a pattern's steps, in order and over "
+            f"{MIN_CHANNELS} channels; at the last update this case had signals in {len(channels)}: "
+            f"{', '.join(channels)})"
+            if unlike
+            else ""
+        )
         + f". Updates at which a confirmed pattern counted: {counted}; at which another account's case "
         f"corroborated this one: {corroborated}."
     )
@@ -1291,10 +1299,11 @@ def render_evaluator(run: Run, pick: Pick) -> list[str]:
 # ----- the document --------------------------------------------------------------------------------
 
 
-def _versions_block(runs: Sequence[Run]) -> list[str]:
+def _versions_block(runs: Sequence[Run], picks: Sequence[Pick]) -> list[str]:
     """For reported runs (``rta reported``), the protocol's result header ("Runs and reruns"):
     generator version, tuning freeze commit, model id, CLI version, N_live and every arm's cutoff,
-    with the runs' own arms. Empty for any other run (``rta run``, ``rta demo``)."""
+    with the runs' own arms. Empty for any other run (``rta run``, ``rta demo``). Every load that is
+    shown or compared is checked against the world, a second load with wave 3 included."""
     if all(r.versions is None for r in runs):
         return []
     from rta.eval.arms import ARMS
@@ -1310,13 +1319,15 @@ def _versions_block(runs: Sequence[Run]) -> list[str]:
         arm = next((a for a in ARMS if a.run_key == (run.agents, run.memory, poisoning)), None)
         if arm is None or v["backend"] != "fake" or run.cutoff != record.tau(arm.name, "fake"):
             raise WalkthroughError(f"{run.run_id} is not a FakeMeko run of an arm at its frozen cutoff")
-        if run.agents == "model":
-            _check_views(run)
         contacts = f" and {len(run.injected)} injected contacts" if run.injected else ""
         rows.append(
             f"| `{run.run_id}` | {arm.name} | {run.agents} | {run.memory} | {poisoning} | {run.cutoff} "
             f"| {len(run.all_events) - len(run.injected)}{contacts} | {v['degraded'] or 'none'} |"
         )
+    loads = [*runs, *(p.run for p in picks), *(p.compare for p in picks if p.compare is not None)]
+    for run in {id(r): r for r in loads}.values():  # each loaded run once
+        if run.agents == "model":
+            _check_views(run)
     called = {(v["model"], v["cli"]) for v in every if v["model"]}
     if len({(v["commit"], v["generator"]) for v in every}) > 1 or len(called) > 1:
         raise WalkthroughError("the reported runs were made under different versions")
@@ -1347,8 +1358,9 @@ def _held_out_line(picks: Sequence[Pick]) -> str:
     if not shown:
         return "Wave 3 is held out: no event from its first day on is shown."
     return (
-        f"Walkthrough {', '.join(shown)} shows wave 3, which the tuning freeze record unlocks for this "
-        "reported world. In the others wave 3 is held out: no event from its first day on is shown."
+        f"Walkthrough {', '.join(shown)} also shows events from the first day of wave 3 on, which the "
+        "tuning freeze record unlocks for this reported world. In the others wave 3 is held out: no event "
+        "from its first day on is shown."
     )
 
 
@@ -1366,7 +1378,7 @@ def render(runs: Sequence[Run], picks: Sequence[Pick], *, note: str | None = Non
         "follows it, apart, with the ground truth.",
         "",
     ]
-    out += _versions_block(runs)
+    out += _versions_block(runs, picks)
     if note:
         out += [note, ""]
     cache: dict[tuple[str, bool], Derived] = {}  # a run loaded with wave 3 derives more events

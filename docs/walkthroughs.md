@@ -23,7 +23,7 @@ Each `RUN_DIR` is a run output directory of one world, from `rta run`, `rta demo
 poisoning arms `injections.jsonl` and `injected_decisions.jsonl` (the injections are rebuilt from
 the frozen script when a model run did not write them; a model run's summary has no campaign
 outcomes, so they are scored from its decisions by `rta.detect.score.score_run`, waves 1-2
-only). The runs must have replayed the same world. A run of the burned seed 2 is refused, and a
+only, or every wave for the one case of `--missed-wave-3`). The runs must have replayed the same world. A run of the burned seed 2 is refused, and a
 run of a reported seed (3-22) until the tuning freeze record unlocks it, before its world is read. The output is one Markdown file, by default
 `data/generated/walkthroughs/<primary run id>.md` (ignored by git), or `--out`. The same runs give
 the same bytes: nothing in it depends on the time, the machine or the paths.
@@ -37,7 +37,7 @@ the generator version, the tuning freeze commit, the model, the CLI version, N_l
 cutoff, and that the runs used FakeMeko. The command stops if a run's cutoff is not its arm's frozen
 one, if the runs were made under different versions, if reported and other runs are mixed, or if the
 model was asked about a channel at an update where the given world raises no signal in it (or the
-other way round).
+other way round; the runs of the `--missed-wave-3` case are checked with their wave-3 updates).
 
 Code: [`rta/detect/walkthrough.py`](../rta/detect/walkthrough.py), command
 [`rta/commands/walkthrough.py`](../rta/commands/walkthrough.py), tests
@@ -83,8 +83,8 @@ Challenge 3 asks for at least three.
 id, that the primary run flagged neither before nor at the harm and that has an event at which the
 run searched Meko; the case of the first such event is shown. The evaluator's view then says what the
 memory held and whether any of it counted: the highest score up to the harm, the confirmed patterns
-learned before the case, the identifiers shared with their campaigns, and how many recalled
-candidates verification accepted. All of it is counted from the trace and the world.
+learned before the case, the identifiers shared with their campaigns, how many recalled candidates
+verification accepted, and, when it accepted none, the channels the case had signals in. All of it is counted from the trace and the world.
 
 ## What each walkthrough shows
 
@@ -148,9 +148,10 @@ untrusted support transcript (arm D-naive stores them on purpose), so it stays o
 > `ab77f16` plus this change. Development worlds are the pilot's; nothing here is a reported
 > result (the walkthroughs of the reported runs are in
 > [`docs/walkthroughs-reported.md`](walkthroughs-reported.md)). The other two showcase walkthroughs
-> are left out for length: a genuine customer's help-desk look-alike that the memory-off arm holds and the memory arm blocks one update earlier, because its case followed
-> a confirmed pattern's steps (a verified behaviour match lets the guard allow a block), and arm
-> D's handling of the update whose reads cited the poisoning claim in D-naive.
+> are left out for length: a genuine customer's help-desk look-alike that the memory-off arm holds
+> and the memory arm blocks one update earlier, because its case followed a confirmed pattern's steps
+> (a verified behaviour match lets the guard allow a block), and arm D's handling of the update whose
+> reads cited the poisoning claim in D-naive.
 
 It was generated with (in a POSIX shell such as bash):
 

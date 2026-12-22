@@ -533,7 +533,7 @@ def test_missed_wave_3_is_added_and_changes_nothing_else(
     assert len(before) == 4
     assert [s.rstrip() for s in after[1:4]] == [s.rstrip() for s in before[1:]]
     assert "no event from its first day on is shown." in before[0]
-    assert "Walkthrough 4 shows wave 3, which the tuning freeze record unlocks" in after[0]
+    assert "Walkthrough 4 also shows events from the first day of wave 3 on" in after[0]
     detector, evaluator = after[4].split(W.EVALUATOR_HEADING)
     assert "**Meko reads**" in detector
     for part in (
@@ -550,6 +550,109 @@ def test_missed_wave_3_is_added_and_changes_nothing_else(
     assert len(parts) == 4
     for token in _label_tokens(reported["world"]):
         assert not re.search(rf"(?<![\w-]){re.escape(token)}(?![\w-])", parts[3]), token
+
+
+def test_the_wave_3_load_is_checked_against_the_world_too(
+    reported: dict[str, Path], frozen_record: None, wave_3_unlocked: None
+) -> None:
+    """The miss is shown from a second load, with updates that the first load does not hold."""
+    runs = _load(reported, "on", "off")
+    on, off = _load(reported, "on", "off", wave_3=True)
+    pick = W.pick_missed_wave_3(on, off)
+    held_out = {t["event_id"] for t in on.traces} - {t["event_id"] for t in runs[0].traces}
+    assert {d["event_id"] for d in on.case_decisions(str(pick.case_id))} & held_out
+
+    def silenced(run: W.Run) -> W.Run:
+        traces = [
+            {**t, "observations": [{**o, "source": "rules"} for o in t["observations"]]}
+            if t["event_id"] in held_out
+            else t
+            for t in run.traces
+        ]
+        return dataclasses.replace(run, traces=traces)
+
+    W.render(runs, [pick])
+    for bad in (
+        dataclasses.replace(pick, run=silenced(on)),
+        dataclasses.replace(pick, compare=silenced(off)),
+    ):
+        with pytest.raises(W.WalkthroughError, match="does not match the given world"):
+            W.render(runs, [bad])
+
+
+def test_why_missed_counts_what_the_trace_holds(reported: dict[str, Path], wave_3_unlocked: None) -> None:
+    (on,) = _load(reported, "on", wave_3=True)
+    pick = W.pick_missed_wave_3(on)
+    c = pick.campaign
+    assert c is not None
+    stop = c.event_ids.index(c.completion_event_id)
+    assert 0 < stop < len(c.event_ids) - 1
+    score = {i: on.decision_by_event[i]["score"] for i in c.event_ids}
+    rows = on.case_decisions(str(pick.case_id))
+    updates = [d["event_id"] for d in rows if d["event_id"] in on.trace_by_event]
+
+    def lines(run: W.Run) -> str:
+        return "\n".join(W._why_missed(run, c, rows))
+
+    def with_traces(**changes: object) -> W.Run:
+        traces = [{**t, **changes} if t["event_id"] in updates else t for t in on.traces]
+        return dataclasses.replace(on, traces=traces, trace_by_event={t["event_id"]: t for t in traces})
+
+    # The highest score up to the harm, never a later one; a flag after the harm is named.
+    later = c.event_ids[stop + 1]
+    top = max(score[i] for i in c.event_ids[: stop + 1])
+    raised = {**on.decision_by_event, later: {**on.decision_by_event[later], "score": 100, "action": "hold"}}
+    text = lines(dataclasses.replace(on, decision_by_event=raised))
+    assert f"highest score was {top} (cutoff 72)" in text
+    assert f"first flagged at its event {stop + 2} of {len(c.event_ids)}, after the harm." in text
+    assert "No event after the harm was flagged either." in lines(on)
+
+    # Candidates, accepted candidates and the updates at which memory counted, as in the trace.
+    traces = [on.trace_by_event[i] for i in updates]
+    hits = [u for t in traces for u in t["memories_used"] if u["pack"] == "patterns"]
+    accepted = sum(bool(u["verified"]) for u in hits)
+    counted = sum(bool(t["guard"]["pattern_matches"]) for t in traces)
+    corroborated = sum(bool(t["corroboration"]) for t in traces)
+    assert hits
+    assert (
+        f"over the case's {len(updates)} updates: Meko returned {len(hits)} pattern candidates, and "
+        f"verification accepted {accepted or 'none'}"
+    ) in lines(on)
+    assert f"a confirmed pattern counted: {counted}; at which" in lines(on)
+    assert f"corroborated this one: {corroborated}." in lines(on)
+
+    # Two rejected candidates at each update: none accepted, with the rule and the case's channels.
+    rejected = {
+        "pack": "patterns",
+        "memory_id": "m",
+        "score": 0.5,
+        "pattern_id": "pattern-1",
+        "verified": False,
+    }
+    text = lines(with_traces(memories_used=[rejected, rejected]))
+    channels = sorted(W.derive(on).channels[updates[-1]])
+    assert (
+        f"returned {2 * len(updates)} pattern candidates, and verification accepted none (a match needs at "
+        "least 4 of a pattern's steps, in order and over 3 channels; at the last update this case had "
+        f"signals in {len(channels)}: {', '.join(channels)})"
+    ) in text
+
+
+def test_evaluator_lines_for_empty_recall_and_unnamed_signals(loaded: dict[str, W.Run]) -> None:
+    governed, naive = loaded["governed"], loaded["naive"]
+    pick = W.pick_poisoning(governed, naive)
+    empty = {i: {**t, "memories_used": []} for i, t in governed.trace_by_event.items()}
+    text = "\n".join(W.render_evaluator(dataclasses.replace(governed, trace_by_event=empty), pick))
+    assert "recalled no memory, so none that holds the claim." in text
+    assert "recalled 0 memories" not in text
+    fp = W.pick_false_positive(loaded["on"], set())
+    assert fp is not None
+    unnamed = {
+        i: {**t, "observations": [{**o, "signals": []} for o in t["observations"]]}
+        for i, t in loaded["on"].trace_by_event.items()
+    }
+    text = "\n".join(W.render_evaluator(dataclasses.replace(loaded["on"], trace_by_event=unnamed), fp))
+    assert "(no signal named)" in text
 
 
 def test_no_transcript_and_no_path_is_rendered(
