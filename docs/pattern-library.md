@@ -4,8 +4,9 @@
 
 In every world of the study the analyst confirms three patterns, and every pattern search asks for three
 (`RECALL_LIMIT` in [`rta/detect/memory.py`](../rta/detect/memory.py)). The search always returns every
-pattern there is, so no run of the study says how well a search finds the right pattern in a library of
-a realistic size. This page asks that.
+pattern there is
+([`docs/meko-usage.md`](meko-usage.md#the-pattern-search-never-had-to-choose)), so no run of the study says
+how well a search finds the right pattern in a library of a realistic size. This page asks that.
 
 > **The question.** When the library holds more patterns than the search returns, how often does the top 3
 > still hold a pattern that code accepts, at which rank, and how does that fall as the library grows from
@@ -109,7 +110,7 @@ repeats itself, and that makes the search's task easier than 60 different patter
   five missed updates have their first accepted pattern at rank 4 or 5.
 - **Much of that is the library, not the search.** On average code accepts 25 of the 60 patterns, so
   three drawn at random would do for 171 updates (76%), and for 99.5 of the 110 cases.
-- With the opposite order of writing, every count of the first column is the same.
+- With the opposite order of writing, as many updates have an accepted pattern in the top 3, at every size.
 
 **The stricter counts.** At a small library the search brings back the crew's own pattern, at a large one
 almost never:
@@ -185,7 +186,7 @@ account, and `<n>` is the number of datapacks that the portal lists now. If the 
 count above 0 this month, add it to the last two commands: `--portal context_search=<count>`.
 
 ```sh
-cd ~/live-showcase     # or a new clone, as docs/live-showcase.md makes it
+cd ~/live-showcase     # or a new clone, as docs/live-showcase.md makes it, at a commit with this page
 RUNS="$PWD/data/generated/library"; mkdir -p "$RUNS"
 
 uv run rta library                             # the offline count and the dry run: a minute, no quota
