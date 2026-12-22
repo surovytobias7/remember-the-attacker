@@ -10,10 +10,11 @@
 | D-naive | model          | C plus scripted poisoning, raw logged |
 
 Arms D and D-naive (``rta.detect.poisoning``, docs/poisoning.md, command ``rta poisoning``) run in
-the harness for H6 only: each is fitted on the tuning worlds like every arm (decision 4 of the
+the harness for H6: each is fitted on the tuning worlds like every arm (decision 4 of the
 protocol) and replays every evaluation world once for its count of decisions citing an injected
-claim; its τ decides only whether H6 can run (τ = 101 enters H6 with p = 1). ``available`` is
-true for the arms that the harness scores as detection arms, with a row in the arms table.
+claim; its τ decides whether H6 can run (τ = 101 enters H6 with p = 1). Their detection and
+descriptive rows are a description only (``rta.eval.added_rows``). ``available`` is true for the arms
+that the detection tests compare, with a row in the arms table.
 
 **Rules shape.** Model agents cost the developer's Claude Code subscription time, so development
 runs can replace every arm's channel agents with the rules agents (``agents="rules"``). Such a

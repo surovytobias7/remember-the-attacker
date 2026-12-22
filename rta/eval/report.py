@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from rta.eval import degraded, targeted
+from rta.eval import added_rows, degraded, targeted
 from rta.eval.runs import NOT_FROZEN, mismatches
 from rta.seeds import BURNED_SEEDS, REPORTED_SEEDS
 
@@ -114,8 +114,9 @@ def render(report: dict[str, Any]) -> str:
     poisoning = [a for a in report["arms_requested"] if a not in report["arms"]]
     if poisoning:
         lines.append(
-            f"Arms {', '.join(poisoning)} run for H6 only: their tau is fitted on the tuning worlds (see the"
-            " header) and decides only whether H6 can run; they have no row in the arms table."
+            f"Arms {', '.join(poisoning)} run for H6 and enter no other test: their tau is fitted on the"
+            " tuning worlds (see the header) and decides whether H6 can run. Their detection and descriptive"
+            " rows have a section of their own."
         )
     fell_back = [name for name, arm in report["arms"].items() if arm["model_fallbacks"]]
     if fell_back:
@@ -307,6 +308,7 @@ def render(report: dict[str, Any]) -> str:
         if report["arms"]["A"]["model_fallbacks"] or report["arms"]["C"]["model_fallbacks"]:
             lines.append("(fallbacks: A or C fell back to the rules in some calls; see the warning above.)")
         lines += ["", _stamp(report)]
+    lines += added_rows.render(report, _stamp(report))
     lines += _runs(report)
     return "\n".join(lines)
 

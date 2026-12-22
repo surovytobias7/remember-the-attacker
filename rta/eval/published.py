@@ -53,22 +53,23 @@ _KEYS = """
     cacheReadInputTokens cached_input_tokens call_seconds calling_seconds calls_per_minute campaigns
     campaigns_by_wave case_share_with_campaign_events cases cases_per_day caught_before_by_wave cells
     citations_by_claim claude-opus-5-5 cli_calls cli_version config_sha256 contact_changes cost_and_latency
-    count cutoff cutoff_a cutoff_c d days_with_cases degradations degraded degraded_worlds descriptive device
-    different different_by_claim effort ended events events_by_claim failed failure fallback_reasons fallbacks
-    family feasible file flagged fp_per_campaign_caught fresh from_cache from_run gateways generator_version
-    guard_passes header hold inputTokens input_tokens invalid_answer landlord_payee lift_pp login mean
-    mean_minutes mean_steps memory memory_calls misses mode model model_call_seconds model_calls
-    model_fallbacks n_live name neither new_devices no_fallback only_baseline only_treatment outputTokens
-    output_tokens p p_holm parallel password_resets pause_seconds pauses per_100_sessions per_arm per_world
-    pin pins planned_until poisoning prefetch primary reason reasons records repeat_of repeats restores
-    retries retry_reasons ring_accounts_flagged_share ring_after_confirmation role run run_id runnable runs
-    runs_used schema_sha256 sd seconds seed seeds share share_with_campaign_events shared_devices spread
-    started status step_up step_ups step_ups_per_100_benign_sessions strict sum_d support sweep
-    system_prompt_sha256 targeted_actions tau this_run time_early tokens total total_eur transaction treatment
-    tuning_benign_fp tuning_freeze_commit unused verdict views views_asked wave wave1_caught_before
-    wave1_minutes_early wave1_steps_early wave2_caught_before wave2_caught_before_at_a
-    wave2_caught_before_at_c wave2_minutes_early wave2_steps_early wave3_caught_before wave3_minutes_early
-    wave3_steps_early waves_shown worlds worlds_over_budget worlds_over_guard_margin
+    cost_and_latency_per_world count cutoff cutoff_a cutoff_c d days_with_cases degradations degraded
+    degraded_worlds descriptive device different different_by_claim effort ended events events_by_claim failed
+    failure fallback_reasons fallbacks family feasible file flagged fp_per_campaign_caught fresh from_cache
+    from_run gateways generator_version guard_passes header hold inputTokens input_tokens invalid_answer
+    landlord_payee lift_pp login mean mean_minutes mean_steps memory memory_calls misses mode model
+    model_call_seconds model_calls model_fallbacks n_live name neither new_devices no_fallback only_baseline
+    only_treatment outputTokens output_tokens p p_holm parallel password_resets pause_seconds pauses
+    per_100_sessions per_arm per_world pin pins planned_until poisoning poisoning_arms prefetch primary reason
+    reasons records repeat_of repeats restores retries retry_reasons ring_accounts_flagged_share
+    ring_after_confirmation role run run_id runnable runs runs_used schema_sha256 sd seconds seed seeds share
+    share_with_campaign_events shared_devices spread started status step_up step_ups
+    step_ups_per_100_benign_sessions strict sum_d support sweep system_prompt_sha256 targeted_actions tau
+    this_run time_early tokens total total_eur transaction treatment tuning_benign_fp tuning_freeze_commit
+    unused verdict views views_asked wave wave1_caught_before wave1_minutes_early wave1_steps_early
+    wave2_caught_before wave2_caught_before_at_a wave2_caught_before_at_c wave2_minutes_early
+    wave2_steps_early wave3_caught_before wave3_minutes_early wave3_steps_early waves_shown worlds
+    worlds_over_budget worlds_over_guard_margin
 """
 # Every key of the report. "usage limit" is a pause's reason, counted by reason.
 KEYS = frozenset({"usage limit", *_KEYS.split()})

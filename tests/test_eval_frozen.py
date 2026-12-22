@@ -75,13 +75,13 @@ def built(tmp_path_factory):
 
 def record_for(direct: dict[str, Any], taus: dict[str, int]) -> dict[str, Any]:
     """The synthetic freeze record: the fake record of tests/test_freeze.py with every arm's τ and
-    tuning false positives set to what ``run_eval`` fitted (12 of 268 for D and D-naive, which
-    have no row in the arms table)."""
+    tuning false positives set to what ``run_eval`` fitted."""
     record = fake_record()
+    rows = {**direct["arms"], **direct["descriptive"]["poisoning_arms"]["arms"]}
     for fit in record["taus"]:
         fit["tau"] = taus[fit["arm"]]
-        if fit["arm"] in direct["arms"]:
-            fit["tuning_benign_fp_customers"], fit["tuning_benign_cohort"] = direct["arms"][fit["arm"]][
+        if fit["arm"] in rows:
+            fit["tuning_benign_fp_customers"], fit["tuning_benign_cohort"] = rows[fit["arm"]][
                 "tuning_benign_fp"
             ]
     return record
@@ -168,9 +168,14 @@ def test_frozen_eval_matches_a_direct_run_eval(setup):
     report = run_frozen_eval(runs, arms=ARMS, agents="rules")
     for key in COMPARED:
         assert report[key] == direct[key], key
-    descriptive = {k: v for k, v in report["descriptive"].items() if k != "cost_and_latency"}
-    assert descriptive == {k: v for k, v in direct["descriptive"].items() if k != "cost_and_latency"}
+    timed = ("cost_and_latency", "cost_and_latency_per_world")  # their seconds differ between two runs
+    descriptive = {k: v for k, v in report["descriptive"].items() if k not in timed}
+    assert descriptive == {k: v for k, v in direct["descriptive"].items() if k not in timed}
+    assert set(descriptive["poisoning_arms"]["arms"]) == {"D", "D-naive"}
     for name in ARMS:
+        assert [w["memory_calls"] for w in report["descriptive"][timed[1]][name]["worlds"]] == [
+            w["memory_calls"] for w in direct["descriptive"][timed[1]][name]["worlds"]
+        ]
         assert (
             report["descriptive"]["cost_and_latency"][name]["memory_calls"]
             == (direct["descriptive"]["cost_and_latency"][name]["memory_calls"])

@@ -151,9 +151,19 @@ def stamp(report: dict[str, Any]) -> str:
     )
 
 
+def every_arm(report: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The arms table and the descriptive results with the rows of D and D-naive, which the report
+    keeps apart (``rta.eval.added_rows``)."""
+    d = report["descriptive"]
+    added = d["poisoning_arms"]
+    tables = {name: {**d[name], **rows} for name, rows in added.items() if name != "arms"}
+    return {**report["arms"], **added["arms"]}, {**d, **tables}
+
+
 def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
     """Every table of the page, header and labels included, rebuilt from the report."""
-    arms, d, h = report["arms"], report["descriptive"], report["header"]
+    arms, d = every_arm(report)
+    h = report["header"]
     family = {t["name"]: t for t in report["family"]}
     primary, h6, targeted = report["primary"], family["H6"], d["targeted_actions"]
     cells, rate, of = primary["cells"], primary["benign_fp_rate"], arms["A"]["campaigns_by_wave"]
@@ -163,16 +173,24 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
     assert len(h6["citations_by_claim"]["D-naive"]) == 6
 
     def per_arm(label: str, value: Callable[[str], str]) -> list[str]:
-        return [label, *map(value, MEMORY)]
+        return [label, *map(value, ALL)]
 
     def early(wave: str) -> list[str]:
-        rows = {name: d["time_early"][name][wave] for name in MEMORY}
+        rows = {name: d["time_early"][name][wave] for name in ALL}
         label = f"Time early, wave {wave} (minutes, steps; misses count as 0)"
         return per_arm(label, lambda n: f"{rows[n]['mean_minutes']} min, {rows[n]['mean_steps']}")
 
     def spread(label: str, metric: str, scale: int = 1) -> list[str]:
-        rows = {name: d["per_world"][name]["spread"][metric] for name in MEMORY}
+        rows = {name: d["per_world"][name]["spread"][metric] for name in ALL}
         return per_arm(label, lambda n: f"{rows[n]['mean'] * scale:.2f} ± {rows[n]['sd'] * scale:.2f}")
+
+    def cost_spread(label: str, metric: str) -> list[str]:
+        rows = {name: d["cost_and_latency_per_world"][name]["spread"][metric] for name in ALL}
+        digits = 0 if metric.endswith("tokens") else 2
+        return per_arm(
+            f"{label} per 1000 events",  # as ``plain`` reads the page's 1,000
+            lambda n: f"{rows[n]['mean']:.{digits}f} ± {rows[n]['sd']:.{digits}f}",
+        )
 
     def actions(counts: dict[str, int]) -> str:
         return " / ".join(str(counts[a]) for a in ("allow", "step_up", "hold", "block"))
@@ -211,7 +229,7 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
         numbers = [str(t["sum_d"]), _p(t["p"]), _p(t["p_holm"])]
         return [name, *HYPOTHESES[name], *numbers, t["verdict"]]
 
-    (ring_worlds,) = {d["per_world"][n]["spread"]["ring_accounts_flagged_share"]["worlds"] for n in MEMORY}
+    (ring_worlds,) = {d["per_world"][n]["spread"]["ring_accounts_flagged_share"]["worlds"] for n in ALL}
     (repeat,) = report["runs"]["repeats"]
     return {
         "The arms": [
@@ -222,12 +240,11 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
                 ["Arm", "Wave 1 (first attacks)", "Wave 2 (returning rings)",
                  "Wave 3 (new playbooks + infrastructure)", "Benign customers flagged",
                  f"Worlds over the {report['budget']:.0%} budget"],
-                *map(detection, MEMORY),
-                *([n, *["not reported"] * 5] for n in ("D", "D-naive")),
+                *map(detection, ALL),
             ],
             [
                 ["Arm", f"Benign customers flagged, {_span(worlds)}"],
-                *([n, ", ".join(str(w["benign_fp_customers"]) for w in arms[n]["worlds"])] for n in MEMORY),
+                *([n, ", ".join(str(w["benign_fp_customers"]) for w in arms[n]["worlds"])] for n in ALL),
             ],
         ],
         "Primary endpoint: wave 2, C against A": [
@@ -278,7 +295,7 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
         ],
         "Descriptive results (no test)": [
             [
-                ["", *MEMORY],
+                ["", *ALL],
                 *map(early, "123"),
                 per_arm("Ring accounts flagged after the first confirmation", ring),
                 per_arm("Potentially avoidable transfer value (waves shown)",
@@ -292,11 +309,11 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
             ]
         ],
         "Cutoff sweep: detection against false positives": [
-            [["τ", *MEMORY], *(per_arm(str(tau), lambda n, tau=tau: sweep(n, tau)) for tau in SWEEP)]
+            [["τ", *ALL], *(per_arm(str(tau), lambda n, tau=tau: sweep(n, tau)) for tau in SWEEP)]
         ],
         "Per-world spread": [
             [
-                ["Per world", *MEMORY],
+                ["Per world", *ALL],
                 *(spread(f"Wave {w} caught early (of {of[w] // len(worlds)})", f"wave{w}_caught_before")
                   for w in "123"),
                 spread("Benign customers flagged (%)", "benign_fp_rate", 100),
@@ -310,6 +327,13 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
                 spread("Step-ups per 100 benign sessions", "step_ups_per_100_benign_sessions"),
                 spread(f"Ring accounts flagged after the first confirmation (%), {ring_worlds} worlds with"
                        " such accounts", "ring_accounts_flagged_share", 100),
+                cost_spread("Model calls", "model_calls"),
+                cost_spread("Input tokens", "input_tokens"),
+                cost_spread("Cached input tokens", "cached_input_tokens"),
+                cost_spread("Output tokens", "output_tokens"),
+                cost_spread("Memory calls", "memory_calls"),
+                cost_spread("Seconds", "seconds"),
+                cost_spread("Model-call seconds", "model_call_seconds"),
             ]
         ],
         "Cost and latency per 1,000 events": [
@@ -337,14 +361,15 @@ def expected(report: dict[str, Any]) -> dict[str, list[list[list[str]]]]:
 def statements(report: dict[str, Any]) -> list[str]:
     """Every statement of the page's prose that has a figure of the report, once for each time the
     page makes it, longest first."""
-    arms, d, h = report["arms"], report["descriptive"], report["header"]
+    arms, d = every_arm(report)
+    h = report["header"]
     family = {t["name"]: t for t in report["family"]}
     primary, h2, h6 = report["primary"], family["H2"], family["H6"]
     at, targeted, sweep = d["c_at_a_cutoff"], d["targeted_actions"], d["sweep"]
     worlds, budget = len(report["seeds"]), f"{report['budget']:.0%}"
     a, b, c, rules = (arms[name] for name in ("A", "B", "C", "B0"))
     of, tau, total = a["campaigns_by_wave"], h["tau"], a["benign_cohort"]
-    k = {(name, w): arms[name]["caught_before_by_wave"][w] for name in MEMORY for w in "123"}
+    k = {(name, w): arms[name]["caught_before_by_wave"][w] for name in ALL for w in "123"}
     p, raw2, holm2 = _p(primary["p"]), _p(h2["p"]), _p(h2["p_holm"])
     cohort = total // worlds
     pct = {name: _pct(arms[name]["benign_fp_rate"]) for name in MEMORY}
@@ -355,7 +380,8 @@ def statements(report: dict[str, Any]) -> list[str]:
     assert {w["seed"]: w["different"] for w in targeted["worlds"] if w["different"]} == {3: 1, 13: 5, 18: 1}
     steps = {name: d["step_ups"][name]["per_100_sessions"] for name in MEMORY}
     model_steps = sorted(steps[n] for n in "ABC")
-    (cases,) = {d["analyst_load"][n]["cases"] for n in MEMORY}
+    (cases,) = {d["analyst_load"][n]["cases"] for n in ALL}
+    (cutoff,) = {tau[n] for n in ("C", "D", "D-naive")}
     used = len(report["runs_used"])
     paused = [run for run in report["runs"]["pauses"] if run["pauses"]]
     assert [run["pauses"] for run in paused] == [1] * 5
@@ -372,7 +398,7 @@ def statements(report: dict[str, Any]) -> list[str]:
     assert better == [t for t in SWEEP if better[0] <= t <= better[-1]]
     assert max(benign("C", t) - benign("A", t) for t in better) < 0.01
     cutoffs = len(sweep["A"])
-    in_budget = [caught(n, "3", t) for n in MEMORY for t in range(1, cutoffs + 1)
+    in_budget = [caught(n, "3", t) for n in ALL for t in range(1, cutoffs + 1)
                  if benign(n, t) <= report["budget"]]  # fmt: skip
     counts = ", ".join(map(str, citing["D-naive"]))
     found = [
@@ -386,6 +412,8 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" test: raw p = {raw2}, Holm-adjusted p = {holm2}",
         f"{sum(citing['D'])} of arm D's decisions cited a planted claim, against {sum(citing['D-naive'])} of"
         f" D-naive's (H6, Holm-adjusted p = {_p(h6['p_holm'])})",
+        f"D and D-naive, which also received the planted contacts, caught {k['D', '2']} and"
+        f" {k['D-naive', '2']} of {of['2']} wave-2 campaigns early, next to C's {k['C', '2']}",
         f"p = {p} is the primary test (wave 2, C - A); p = {holm2} is H2 (wave 3, C - A) after Holm"
         f" adjustment over H2-H6 (its raw p is {raw2})",
         # the tables' own text and the charts' descriptions
@@ -394,6 +422,7 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" catches {k['C', '3']} of {of['3']} against A's {k['A', '3']}",
         f"against the {budget} budget: " + ", ".join(f"{name} {pct[name]}" for name in MEMORY),
         f"{over} of the {worlds} worlds exceed it for each of A, B and C",
+        f"All three arms ran at cutoff {cutoff}, each fitted on its own tuning runs",
         f"of {cohort} benign customers ({int(report['budget'] * cohort) + 1} or more is over the budget)",
         f"the {worlds} per-world differences d = k(C) - k(A), where k is the number of a world's"
         f" {of['2'] // worlds} wave-2 campaigns caught early",
@@ -413,7 +442,7 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" caught early at a {_pct(at['benign_fp_rate_at_a'])} benign rate; at its own cutoff"
         f" ({at['cutoff_c']}): {at['wave2_caught_before_at_c']} at {_pct(at['benign_fp_rate_at_c'])}",
         f"at a benign rate of {_pct(d['a_rate_to_match_c'])} at best on its cutoff sweep",
-        f"All four arms opened the same number, {cases} over {worlds} worlds of 30 days",
+        f"All six arms opened the same number, {cases} over {worlds} worlds of 30 days",
         f"({model_steps[0]:g} to {model_steps[-1]:g} against {steps['B0']:g} per 100 benign sessions)",
         f"every τ from {sweep['A'][0]['cutoff']} to {sweep['A'][-1]['cutoff']}. This table shows every tenth"
         " cutoff from 60 to 100, plus 85, 95 and the frozen cutoffs",
@@ -436,7 +465,8 @@ def statements(report: dict[str, Any]) -> list[str]:
         f"Every reported run used FakeMeko (N_live {h['n_live']})",
         f"One generator ({h['generator_version']})",
         f"C caught {k['C', '3']}/{of['3']} wave-3 campaigns against A's {k['A', '3']}/{of['3']}",
-        f"arms A, B and C each exceed the budget in {over} of the {worlds} worlds",
+        f"arms A, B and C each exceed the budget in {over} of the {worlds} worlds"
+        f" (D in {arms['D']['worlds_over_budget']}, D-naive in {arms['D-naive']['worlds_over_budget']})",
         f"infrastructure failure ({repeat['arms'][0]} on world {repeat['seed']}:",
     ]
     return sorted((" ".join(s.split()) for s in found), key=len, reverse=True)
@@ -493,6 +523,15 @@ def differences(text: str, rebuilt: Rebuilt) -> list[str]:
 
 def test_the_tables_and_the_stated_results_of_the_page_are_the_published_reports(page, rebuilt):
     assert differences(page, rebuilt) == []
+
+
+def test_the_per_world_table_has_every_metric_of_the_report(page, report):
+    """As the page says: one row, with its own label, per metric that the report has per world."""
+    d = every_arm(report)[1]
+    for name in ALL:
+        metrics = [*d["per_world"][name]["spread"], *d["cost_and_latency_per_world"][name]["spread"]]
+        (table,) = tables(page)["Per-world spread"]
+        assert len({row[0] for row in table[1:]}) == len(table) - 1 == len(metrics), name
 
 
 def test_any_changed_number_of_the_page_is_found(page, rebuilt):

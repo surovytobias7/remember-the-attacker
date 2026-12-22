@@ -38,17 +38,17 @@ agent, never a decision, score, label or campaign. Code is in [`rta/eval/`](../r
 | A | model | none | built |
 | B | model | raw signals | built |
 | C | model | signals plus confirmed patterns | built |
-| D | model | C plus scripted poisoning, governed | built ([`docs/poisoning.md`](poisoning.md)); runs for H6 only, see below |
-| D-naive | model | C plus scripted poisoning, raw transcripts logged | built; runs for H6 only |
+| D | model | C plus scripted poisoning, governed | built ([`docs/poisoning.md`](poisoning.md)); in no test but H6, see below |
+| D-naive | model | C plus scripted poisoning, raw transcripts logged | built; in no test but H6 |
 
-**D and D-naive run for H6 only.** Each is fitted on both tuning worlds like every arm (decision 4
+**D and D-naive enter no test but H6.** Each is fitted on both tuning worlds like every arm (decision 4
 of the protocol: its own τ on FakeMeko from its own tuning runs, the same fit as `rta run --fit
---poisoning governed|naive`) and replays every evaluation world once at that τ. From the
-evaluation replays the harness reads only the count of decisions citing an injected claim
-(`rta.detect.poisoning`, the same count as `rta poisoning`) and, for a description, the actions on the
-targeted events (below). No citation depends on τ, but an arm
+--poisoning governed|naive`) and replays every evaluation world once at that τ. For H6 the harness
+reads only the count of decisions citing an injected claim (`rta.detect.poisoning`, the same count as
+`rta poisoning`). No citation depends on τ, but an arm
 infeasible at the budget (τ = 101) makes H6 enter the family with p = 1. Their τ is in the result
-header. They have no row in the arms table. The count reads no label and covers every decision of the world, as the
+header. For a description it also reads the actions on the targeted events and the arms' detection
+rows (both below). The count reads no label and covers every decision of the world, as the
 protocol defines it; it is not a campaign outcome, so the wave-3 rule below does not apply to it.
 
 **Actions on the targeted events.** Next to H6 the report describes the actions each of the two arms
@@ -63,6 +63,24 @@ wave 3 only are left out (see "Wave 3 is withheld before the freeze"), so the co
 lower than those of `rta poisoning`; on the reported worlds nothing is left out. This part was added
 after the freeze and after the reported results were known
 ([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-report-targeted-actions.md)).
+
+**Detection and descriptive rows of D and D-naive.** The protocol's descriptive results are for every
+arm unless a row names one, so the report has them for these two arms as well (`rta/eval/added_rows.py`;
+`descriptive.poisoning_arms` in `eval.json`, in a section of its own in `eval.md`). The harness's own
+functions score them, each arm at its own τ. The arms table, the tests and every other key stay as
+they were, and no test compares these arms with arm C. Three things limit such a comparison:
+
+- The six injected contacts are not world events. The replay decides them, but keeps those decisions
+  apart, so no row counts them, and they open no case.
+- They, and every other support contact, are logged as turns that these arms' FakeMeko stores as
+  memories. D-naive's raw transcripts can take a recall slot from genuine evidence, and so act on
+  later decisions. D's id-only turns share no words with the queries and take none on FakeMeko
+  ([`docs/poisoning.md`](poisoning.md#limits)). Arm C logs no contact and extracts nothing.
+- A model arm asks the model afresh in every run, so two runs of one arm would differ too. With rules
+  agents D and D-naive decide every world event as arm C does, on the tuning and the development worlds.
+
+These rows and the cost and latency per world were added after the reported results were known
+([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-report-poisoning-arms.md)).
 
 **Rules shape (the default).** Model agents run through the developer's Claude Code subscription
 and take hours over twenty worlds, so by default every arm uses the rules agents instead
@@ -152,8 +170,10 @@ governed,naive`); `--arms B0,A,B,C` leaves them out.
      included) less the pauses, and seconds spent in model calls. Answers read from the answer
      cache (a resumed run) cost no call here; their total is shown next to the row. On the subscription no call is
      paid, so cost is counted in calls and tokens, not money.
-   - The per-world spread also covers step-ups and ring accounts; cost and latency per world are
-     in the run records.
+   - The per-world spread also covers step-ups and ring accounts. Cost and latency per world, with
+     their mean and standard deviation, are under `cost_and_latency_per_world`: each world's figure is
+     per 1,000 of its own events, so the mean can differ slightly from the pooled figure, which
+     weighs a world by its events.
 6. **Result header.** The protocol prints the world generator version, the tuning freeze commit,
    the model id, the CLI version, N_live and every arm's τ with every result table. `eval.md`
    opens with them and repeats them in one line under every result table; `eval.json` has them

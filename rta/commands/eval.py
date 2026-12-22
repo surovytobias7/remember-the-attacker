@@ -17,7 +17,7 @@ def register(commands: argparse._SubParsersAction) -> None:
     )
     ev.add_argument(
         "--arms", default="B0,A,B,C,D,D-naive",
-        help="comma-separated arms (default all six: B0, A, B, C, D, D-naive; D and D-naive run for H6 only)",
+        help="comma-separated arms (default all six; D and D-naive enter no test but H6)",
     )  # fmt: skip
     ev.add_argument(
         "--seeds", type=_seeds, default=None,

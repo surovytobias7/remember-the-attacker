@@ -15,9 +15,10 @@
    cost and latency per 1,000 events from the run records (``rta.eval.runs``).
 5. **H6.** The poisoning arms D and D-naive are fitted on the tuning worlds like every arm
    (protocol, decision 4) and replay every evaluation world once at their τ, for their counts of
-   decisions citing an injected claim only. No count depends on τ, but an arm infeasible at the
-   budget (τ = 101) makes H6 enter the family with p = 1. Next to H6, as a description, the
-   actions on the events the claims target (``rta.eval.targeted``).
+   decisions citing an injected claim. No count depends on τ, but an arm infeasible at the
+   budget (τ = 101) makes H6 enter the family with p = 1. As a description, without a test: the
+   actions on the events the claims target (``rta.eval.targeted``), and the two arms' detection and
+   descriptive rows (``rta.eval.added_rows``), kept apart from the other arms'.
 
 Before the tuning freeze only the development worlds (100-119) can be evaluated, so nothing here
 is a result. **Wave 3 is withheld** until then: the protocol holds the wave-3 playbooks out of the
@@ -51,8 +52,8 @@ from rta.detect.agents import Runner
 from rta.detect.model_client import ModelClient
 from rta.detect.run import DEVELOPMENT_SEEDS, replay_world, run_id_for
 from rta.detect.score import PRE_FREEZE_WAVES, score_run, shown_waves, shown_world
+from rta.eval import added_rows, targeted
 from rta.eval import runs as records
-from rta.eval import targeted
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.stats import holm, primary_verdict, secondary_verdict, sign_flip_p
 from rta.world import BURNED_SEEDS, REPORTED_SEEDS, TUNING_SEEDS, WorldData, check_seed
@@ -228,7 +229,8 @@ async def _run_poisoning_arm(
     replays every evaluation world once at that τ. Per world it keeps the decisions citing an
     injected claim (``rta.detect.poisoning.summarize``; no label is read), which do not depend on
     τ; the τ decides whether H6 can run (τ = 101 is infeasible, so H6 enters with p = 1). It also
-    keeps the actions on the targeted events for the description next to H6 (``rta.eval.targeted``)."""
+    keeps the actions on the targeted events (``rta.eval.targeted``) and the run itself, cut to the
+    shown waves, for the descriptions (``rta.eval.added_rows``)."""
     tuning, logged = [], []
     for seed in TUNING_SEEDS:
         run, record, _ = await _replay(arm, seed, settings, runner, frozenset(), role="tuning")
@@ -238,9 +240,9 @@ async def _run_poisoning_arm(
     waves = shown_waves(seeds)
     worlds = []
     for seed in seeds:
-        run, record, stats = await _replay(arm, seed, settings, runner, frozenset(), cutoff=fit["cutoff"])
+        run, record, stats = await _replay(arm, seed, settings, runner, waves, cutoff=fit["cutoff"])
         poisoned = stats["poisoning"]
-        worlds.append({"seed": seed, "citing": poisoned["decisions_citing_injected_claims"],
+        worlds.append({"seed": seed, "run": run, "citing": poisoned["decisions_citing_injected_claims"],
                        "by_claim": poisoned["citations_by_claim"],
                        "targeted": targeted.of_run(run.world, run.decisions, waves)})  # fmt: skip
         logged.append(record)
@@ -330,6 +332,7 @@ async def run_eval(
         records=logged,
     )
     report["descriptive"]["cost_and_latency"] = {n: records.cost_and_latency(logged, n) for n in names}
+    report["descriptive"]["cost_and_latency_per_world"] = added_rows.cost_per_world(logged, names)
     report["runs"] = {
         "records": logged,
         "failed": records.failed_runs(logged),
@@ -443,6 +446,7 @@ def evaluate(
         "descriptive": {
             **_descriptive(by_arm, waves),
             "targeted_actions": targeted.summarize(poisoning),
+            "poisoning_arms": added_rows.describe(poisoning, budget, waves),
         },
     }
     return _plain(report)

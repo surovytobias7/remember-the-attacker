@@ -129,6 +129,32 @@ def _write(tmp_path: Path, report: dict) -> Path:
 # ----- parsing (no extra needed) -------------------------------------------------------------------
 
 
+def with_poisoning_rows(**changes) -> dict:
+    """The synthetic report with rows of D and D-naive (``rta.eval.added_rows``)."""
+    report = synthetic_report()
+    rows = {"D": {**_arm("C"), "caught_before_by_wave": {"1": 43, "2": 88, "3": 4}}, "D-naive": _arm("C")}
+    rows["D"] |= changes
+    report["descriptive"] = {"poisoning_arms": {"arms": rows}}
+    return report
+
+
+def test_the_poisoning_arms_rows_are_read_when_the_report_has_them() -> None:
+    assert C.parse_results(synthetic_report()).poisoning_arms == ()
+    r = C.parse_results(with_poisoning_rows())
+    assert [(a.name, a.tau, a.caught) for a in r.poisoning_arms] == [
+        ("D", 83, (43, 88, 4)),
+        ("D-naive", 84, (44, 90, 3)),
+    ]
+    assert [a.name for a in r.arms] == ["B0", "A", "B", "C"]  # the charts keep the compared arms
+    assert C.poisoning_note(r).endswith("their detection rows are in docs/results.md.")
+    older = C.poisoning_note(C.parse_results(synthetic_report()))
+    assert older.endswith("this report has no detection rows for them.")
+    with pytest.raises(C.ResultsError, match=r"poisoning_arms\.arms\.D: benign rate"):
+        C.parse_results(with_poisoning_rows(benign_fp_customers=1))
+    with pytest.raises(C.ResultsError, match="same number of wave-2 campaigns"):
+        C.parse_results(with_poisoning_rows(campaigns_by_wave={"1": 100, "2": 119, "3": 100}))
+
+
 def test_a_frozen_report_is_read_field_by_field() -> None:
     r = C.parse_results(synthetic_report())
     assert [a.name for a in r.arms] == ["B0", "A", "B", "C"]
@@ -353,6 +379,14 @@ def test_the_results_page_shows_the_charts_and_tables(tmp_path: Path, monkeypatc
     assert "44/100" in per_arm
     assert "not adjusted" in comparisons
     assert "0.0600" in comparisons
+
+
+def test_the_results_page_shows_the_poisoning_arms_rows(tmp_path: Path, monkeypatch) -> None:
+    at = _page(_write(tmp_path, with_poisoning_rows()), monkeypatch)
+    assert not at.error
+    per_arm = at.table[0].value.to_csv()
+    assert "88/120" in per_arm
+    assert "H6 only" not in per_arm
 
 
 def test_the_results_page_refuses_a_development_report(tmp_path: Path, monkeypatch) -> None:

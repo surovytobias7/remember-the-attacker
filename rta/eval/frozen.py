@@ -68,8 +68,8 @@ from rta import freeze
 from rta.detect.reported import FAILURE, STARTED, is_run_id_of, summary_failure
 from rta.detect.run import run_id_for
 from rta.detect.score import shown_waves
+from rta.eval import added_rows, targeted
 from rta.eval import runs as records
-from rta.eval import targeted
 from rta.eval.arms import Agents, Arm, arm_by_name
 from rta.eval.harness import WorldRun, _plain, evaluate, shown_run
 from rta.world import WorldData, generate
@@ -578,7 +578,9 @@ def run_frozen_eval(
             else:
                 poisoned = chosen.summary["stats"]["poisoning"]
                 actions = targeted.of_run(world, chosen.decisions, waves)
-                run["worlds"].append({"seed": seed, "citing": poisoned["decisions_citing_injected_claims"],
+                scored = WorldRun(seed, world, chosen.decisions, waves)
+                run["worlds"].append({"seed": seed, "run": scored,
+                                      "citing": poisoned["decisions_citing_injected_claims"],
                                       "by_claim": poisoned["citations_by_claim"],
                                       "targeted": actions})  # fmt: skip
 
@@ -621,6 +623,7 @@ def _finish(
         records=used,
     )
     report["descriptive"]["cost_and_latency"] = {n: records.cost_and_latency(used, n) for n in names}
+    report["descriptive"]["cost_and_latency_per_world"] = added_rows.cost_per_world(used, names)
     report["runs_used"] = [
         {"arms": arms_of(run), **u}
         for run in runs.values()
