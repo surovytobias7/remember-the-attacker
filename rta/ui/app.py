@@ -540,7 +540,10 @@ def comparison_tab(demo: D.Demo) -> None:
             "of genuine customers are flagged over the whole month; this count covers the shown days "
             f"only. {learned}"
         )
-        st.caption(f"One world is an example. {G.gain_text(demo)}, and {G.PILOT_SPLIT} (docs/detection.md).")
+        st.caption(
+            f"One world is an example. {G.gain_text(demo)}, and {G.PILOT_SPLIT}; {G.PILOT_LINK} "
+            "(docs/detection.md)."
+        )
     st.markdown("**Every campaign of waves 1 and 2** (evaluator's view: outcomes from the labels)")
     table = []
     for row in D.campaign_rows(demo):

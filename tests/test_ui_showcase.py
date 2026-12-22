@@ -119,7 +119,7 @@ def test_a_world_without_a_carried_catch_keeps_the_longest_lead(without: D.Demo)
     assert "an exact identifier, looked up in process, carried it" in text
     assert "a recalled pattern carried none of memory's extra wave-2 catches" in text
     assert f"world {D.DEFAULT_SEED} has such a case" in text
-    assert G.choice_note(show) is None
+    assert G.choice_note(without, show) is None
 
 
 def test_the_choice_says_why_and_how_rare(demo: D.Demo, without: D.Demo) -> None:
@@ -130,9 +130,50 @@ def test_the_choice_says_why_and_how_rare(demo: D.Demo, without: D.Demo) -> None
         assert G.PILOT_SPLIT[1:] in each
         assert "Rules agents on FakeMeko, a development world: an illustration, not a result." in each
     assert "gain on this world is 3 extra catches; the pilot's average is 1.5 per world" in text
-    note = G.choice_note(_show(demo))
+    note = G.choice_note(demo, _show(demo))
     assert note is not None
     assert G.PILOT_SPLIT in note
+    assert "case-0046 (W2-05 in the evaluator's view)" in note
+    assert "with memory on" in note
+
+
+def test_the_reason_is_the_rule_that_chose_the_case(without: D.Demo) -> None:
+    # World 100's case does not have the longest lead: another leads by more, but memory off caught that one.
+    show = _show(without)
+    longest = max(D.showcase_candidates(without), key=lambda s: s.lead.minutes)
+    assert show.decisive
+    assert longest.campaign.campaign_id != show.campaign.campaign_id
+    assert not longest.decisive
+    text = G.choice(without, show)
+    assert (
+        "W2-02 was chosen because memory on caught it before the harm and memory off did not: an exact"
+        in text
+    )
+    assert "for its lead" not in text
+    # Only where memory decided no outcome does the lead choose.
+    assert (
+        "W2-02 was chosen for its lead, although the outcome is the same without memory: an exact"
+        in G.choice(without, dataclasses.replace(show, decisive=False))
+    )
+
+
+def test_a_shared_signal_at_the_flag_is_named(demo: D.Demo) -> None:
+    show = _show(demo)
+    assert not show.corroborated
+    run = demo.runs[D.ON]
+    traces = [
+        {**t, "corroboration": {"event_id": "ev-1"}} if t["event_id"] == show.flag.event_id else t
+        for t in run.traces
+    ]
+    too = _show(dataclasses.replace(demo, runs={**demo.runs, D.ON: dataclasses.replace(run, traces=traces)}))
+    assert too.carried
+    assert too.corroborated
+    assert "; a shared signal from another case added to the score too. That is the rarer kind" in G.choice(
+        demo, too
+    )
+    assert "Code had also accepted a shared signal from another case" in G.recall_text(too)
+    for text in (G.choice(demo, show), G.recall_text(show)):
+        assert "added to the score" not in text
 
 
 def test_the_pilots_figures_are_the_documents() -> None:
@@ -147,6 +188,16 @@ def test_the_pilots_figures_are_the_documents() -> None:
     assert f"{recalled} from recalled patterns and {shared} from a shared signal" in G.PILOT_SPLIT
     assert f"the {total} extra catches come from" in section
     assert total / 20 == G.PILOT_GAIN
+    off, on = (
+        re.search(rf"^\| {arm} \|.*\| (\d+) of 2,680 ", section, re.MULTILINE)
+        for arm in (r"off \(A\)", r"patterns \(C\)")
+    )
+    assert off is not None
+    assert on is not None
+    assert (
+        f"In the pilot memory on flagged {on[1]} of 2,680 genuine customers, memory off {off[1]}."
+    ) == G.PILOT_PRICE
+    assert "the ring is linked to wave 1 by construction" in " ".join(section.split())
 
 
 def test_the_documented_rates_of_accepted_recalls_are_the_replays(demo: D.Demo, without: D.Demo) -> None:
@@ -188,11 +239,12 @@ def test_the_extra_false_alarms_are_told_with_their_cause(demo: D.Demo, without:
     assert demo.runs[D.ON].trace_by_event[alarm.flag.event_id]["corroboration"]
     assert G.price(demo) == (
         "**What memory cost here:** 1 more genuine customer flagged. C0059 got a hold at score 74, where "
-        "memory off gave a step-up at 68, because code accepted a shared signal from another case."
+        "memory off gave a step-up at 68, because code accepted a shared signal from another case. "
+        + G.PILOT_PRICE
     )
     same = dataclasses.replace(demo, runs={**demo.runs, D.ON: demo.runs[D.OFF]})
     assert G.price(same) == (
-        "**What memory cost here:** no genuine customer was flagged with memory on only."
+        f"**What memory cost here:** no genuine customer was flagged with memory on only. {G.PILOT_PRICE}"
     )
 
 
@@ -250,7 +302,7 @@ def test_the_app_opens_on_the_default_world_and_says_why(runs: Path, monkeypatch
     told = next(i.value for i in at.info if "Why this case?" in i.value)
     assert G.PILOT_SPLIT in told
     assert "What memory cost here" in told
-    assert any(G.PILOT_SPLIT in c.value and "The case below" in c.value for c in at.caption)
+    assert any(G.PILOT_SPLIT in c.value and "This tab opens on case-0046" in c.value for c in at.caption)
     campaigns = next(t.value for t in at.table if "What carried the lead" in t.value.columns)
     assert set(campaigns["What carried the lead"]) >= {"recalled pattern", "exact identifier"}
     assert "world" not in at.query_params  # a plain address stays plain

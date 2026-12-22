@@ -12,7 +12,8 @@ did not show a recall from Meko's memory that counted. The rule and the default 
 looking at waves 1 and 2 of all twenty development worlds (rules agents, FakeMeko), the pilot's
 worlds; no wave-3 event or outcome was looked at. The page says that the case was chosen for this and
 gives the pilot's split of memory's 30 extra catches: 22 from exact identifiers, 7 from recalled
-patterns, 1 from a shared signal.
+patterns, 1 from a shared signal. It also gives the pilot's cost: 102 of 2,680 genuine customers flagged
+with memory on, 93 with memory off.
 
 The demo only displays runs. No arm, detector, evaluation or protocol rule changed, every decision and
 trace stays the same, and the rule of `rta walkthrough --pick showcase` is unchanged.
