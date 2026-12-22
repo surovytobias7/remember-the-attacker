@@ -952,7 +952,7 @@ def film(
     walk, study = views["walkthroughs"], views["results"]
 
     c.cut(0, cards["start"], *cards["start"].at["all"], zoom=1)
-    title = _title(journey, c.frame)
+    title = views["title"]
     c.move(script.start_card.end, title, title["all"], over=0.6)
     c.highlight(s1.when("Each channel sees"), s1.when("and most detectors"), title.at["agents"])
     c.highlight(s1.when("and most detectors"), s1.end, title.at["confirms"])
@@ -1294,6 +1294,7 @@ def prepare(
             picture = Image.open(io.BytesIO(browser.html(body, 1920, select=".card"))).convert("RGB")
             cards[name] = View(name, picture, 1, card.text, {"all": (Rect(22, 22, 1876, 886),)})
         journey, sizes = views["journey"], {"earlier": 1.3, "genuine": 1.7}
+        views["title"] = _title(journey, Frame())
         insets = {n: _panel(browser, journey, journey[n], size) for n, size in sizes.items()}
         camera = film(script, views, cards, insets)
         bands = Bands(browser, camera.frame)

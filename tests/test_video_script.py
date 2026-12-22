@@ -5,6 +5,7 @@ import re
 import sys
 from collections import defaultdict
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -96,15 +97,15 @@ def test_a_change_of_the_narration_stops_the_recorder():
 
 
 def test_every_camera_move_and_outline_fits_its_shot():
-    image = pytest.importorskip("PIL.Image")
     place = (R.Rect(200, 200, 1200, 100),)
-    page = {
-        name: R.View(name, image.new("RGB", (160, 400)), 0.1, "", defaultdict(lambda: place))
-        for name in ("intro", "journey", "meko", "walkthroughs", "results")
-    }
-    cards = {n: R.View(n, image.new("RGB", (192, 93)), 0.1, "", {"all": place}) for n in ("start", "end")}
-    insets = {n: image.new("RGB", (10, 10)) for n in ("earlier", "genuine")}
-    camera = R.film(SCRIPT, page, cards, insets)
+
+    def view(name, width, height):
+        return R.View(name, SimpleNamespace(width=width, height=height), 1, "", defaultdict(lambda: place))
+
+    pages = {n: view(n, 1600, 4000) for n in ("intro", "title", "journey", "meko", "walkthroughs", "results")}
+    camera = R.film(
+        SCRIPT, pages, {n: view(n, 1920, 930) for n in ("start", "end")}, {"earlier": None, "genuine": None}
+    )
     for shot in SCRIPT.shots:
         looks = [look for look in camera.looks if shot.start <= look.start < shot.end]
         assert looks
