@@ -2,8 +2,8 @@
 
 A shot-by-shot script for the submission video. It uses only offline material: the demo
 (`rta demo`) on **development world 105**, the published [results](results.md) of the frozen v1 study
-and the [README](../README.md)'s section on what ran on live Meko. The demo runs rules agents on
-FakeMeko, so recording needs no API key and spends no Meko quota.
+and the [results of the tuning runs](tuning-results.md), which include the runs on live Meko. The demo
+runs rules agents on FakeMeko, so recording needs no API key and spends no Meko quota.
 
 - **Shots 1, 8 and 10** show study results, read off [`docs/results.md`](results.md): all 120 reported
   runs, on FakeMeko, not on live Meko.
@@ -77,7 +77,7 @@ result card's bars under its sentence:
 - **New-attacks card** (inside shot 8, with the words "Against new attacks"): "New attack campaigns caught
   before the harm: 2 of 100 with shared memory, 10 of 100 without shared memory. The same 20 synthetic
   worlds, with FakeMeko."
-- **End card** (3:08-3:14, all of shot 10): "Attackers come back. Now the detector remembers them.
+- **End card** (3:05-3:11, all of shot 10): "Attackers come back. Now the detector remembers them.
   github.com/surovytobias7/remember-the-attacker"
 
 ### 1. The result (0:00-0:17)
@@ -174,28 +174,46 @@ identifier, 3 only a recalled pattern, 2 neither. For a bank: a plain list of co
 most of them. In a few, only recall found something. False alarms stayed about the same. Against new
 attacks, memory did not help: 2 of 100 caught, against 10 without it." (64 words)
 
-### 9. What ran on live Meko (2:53-3:08)
+### 9. What ran on live Meko (2:53-3:05)
 
-**Screen:** the [README](../README.md)'s section "What ran on live Meko".
+**Screen:** [`docs/tuning-results.md`](tuning-results.md) from its title to the table of the cutoffs, in
+a narrow column so that the table is large. Point at arm C's row on live Meko, then at the two tuning
+worlds, then at the counts of arm C on FakeMeko and on live Meko, which are equal. End on "not a result
+of the study".
 
-**Narration:** "The memory arm also ran on live Meko, on two tuning worlds, with the same counts: a
-check, not a result. Live runs on three study worlds are planned for January." (31 words)
+**Narration:** "The memory arm also ran on live Meko, on two tuning worlds, with the same counts. That
+is a check, not a result." (23 words)
 
-### 10. What to remember (3:08-3:14)
+### 10. What to remember (3:05-3:11)
 
 **Screen:** the end card: the sentence, the result card's two bars with their note about the synthetic
 worlds and FakeMeko, and the address of the repository.
 
 **Narration:** "Attackers come back. Now the detector remembers them." (8 words)
 
+## One more sentence after the January run
+
+A replication on live Meko, study worlds 3-5, is planned for January 2027 ([runbook](live-january.md)).
+The video does not mention it, because that sentence would be out of date when the video is watched. When
+[`docs/results.md`](results.md) has the outcome, one sentence can follow at the very end of shot 9, after
+"That is a check, not a result.":
+
+- **At most 10 words**, counted as they are spoken, which take 4 more seconds. Shot 9 then runs 2:53-3:09
+  and the end card 3:09-3:14, so the video stays under 3:15.
+- For example: "In January, three study worlds also ran on live Meko." Say only what the page says, name
+  only the worlds that finished, and say so when the live counts were worse.
+- Change in this page the narration, the times of shots 9 and 10 and of the end card, and shot 9's
+  caption, which names only the tuning worlds. In the recorder, `FIGURES` needs a row that ties the
+  sentence to its page, and `film` can show that page.
+
 ## Rules for the recording
 
 - Run only development worlds 100-119. Other worlds appear only in published text and figures: the
   reported worlds in shots 1, 8 and 10, read off [`docs/results.md`](results.md), and the tuning worlds
-  in shot 9, read off the [README](../README.md). Never enter a seed from 2 to 22 into a command or the
-  demo, and never generate or replay a reported world for the recording.
+  in shot 9, read off [`docs/tuning-results.md`](tuning-results.md). Never enter a seed from 2 to 22 into
+  a command or the demo, and never generate or replay a reported world for the recording.
 - Do not show any panel that runs live Meko, a model, or reads a settings file. The demo needs none.
-  Shot 9 shows a page of text about runs that ended on 16 December 2026.
+  Shot 9 shows a page with the counts of runs that ended on 16 December 2026.
 - Keep every "evaluator's view" label visible when showing campaigns, crews, rings or outcomes.
 - Every shot keeps its lower-third caption: "Development world 105 · FakeMeko · not a result" in shots
   2-7, "Frozen v1 study · worlds 3-22 · FakeMeko, not live Meko" in shots 1, 8 and 10, "Tuning worlds 0-1 ·

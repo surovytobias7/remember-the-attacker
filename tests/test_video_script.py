@@ -120,13 +120,21 @@ def test_the_study_figures_are_in_the_results_page():
     assert [t for t in texts if t not in page] == []
 
 
-def test_the_live_figures_are_in_the_section_of_the_readme():
-    page = R.section(R.README.read_text(encoding="utf-8"), R.LIVE_SECTION)
-    page = re.sub(r"\s+", " ", re.sub(r"\]\([^)]*\)", "", page).replace("*", "").replace("[", ""))
+def test_the_live_figures_are_in_the_page_of_the_tuning_runs():
+    page = re.sub(r"\s+", " ", R.TUNING.read_text(encoding="utf-8").replace("*", ""))
+    page = re.sub(r" \|(?= )", "", page)
     texts = [t for number, _, view, found in R.FIGURES if view == "live" for t in found]
-    assert len(texts) > 4
+    assert len(texts) >= 4
     assert [t for t in texts if t not in page] == []
-    assert "## See it" not in page
+
+
+def test_nothing_in_the_video_goes_out_of_date_with_the_january_run():
+    """The video is watched after the replication on live Meko: neither the voice nor the page in the
+    picture may call it planned."""
+    shown = R.TUNING.read_text(encoding="utf-8").split("\n## The live runs")[0]
+    said = " ".join(shot.narration for shot in SCRIPT.shots)
+    for text in (shown, said, SCRIPT.result_card.text, SCRIPT.new_attacks, SCRIPT.end_card.text):
+        assert "planned" not in text
 
 
 def test_a_change_of_the_narration_stops_the_recorder():
@@ -135,7 +143,7 @@ def test_a_change_of_the_narration_stops_the_recorder():
     with pytest.raises(SystemExit, match="without gaps"):
         R.parse_script(TEXT.replace(" (0:38-", " (0:39-"))
     with pytest.raises(SystemExit, match="end card must fill"):
-        R.parse_script(TEXT.replace("(3:08-3:14, all", "(3:09-3:14, all"))
+        R.parse_script(re.sub(r"\(\d:\d\d(-\d:\d\d, all of shot 10)", r"(3:00\1", TEXT))
     with pytest.raises(SystemExit, match="no lower-third caption for shot 9"):
         R.parse_script(TEXT.replace("- shot 9: ", "- the last shot: "))
     with pytest.raises(SystemExit, match="shot without times"):
@@ -164,14 +172,6 @@ def test_every_camera_move_and_outline_fits_its_shot():
         assert all(look.arrive < shot.end for look in looks)
     shown = [*camera.marks, *camera.insets]
     assert all(any(s.start <= m.start < m.end <= s.end for s in SCRIPT.shots) for m in shown)
-
-
-def test_a_section_ends_at_the_next_heading_of_its_level():
-    page = "# A\n\n## B\n\n### C\n\nc\n\n#### D\n\nd\n\n### E\n\ne\n"
-    assert R.section(page, "C") == "### C\n\nc\n\n#### D\n\nd\n\n"
-    assert R.section(page, "E") == "### E\n\ne\n"
-    with pytest.raises(SystemExit, match="no section 'F'"):
-        R.section(page, "F")
 
 
 def test_the_labels_of_the_world_say_what_the_narration_says(tmp_path, monkeypatch):

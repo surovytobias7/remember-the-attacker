@@ -54,7 +54,7 @@ if TYPE_CHECKING:
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "docs" / "video-script.md"
 RESULTS = ROOT / "docs" / "results.md"
-README = ROOT / "README.md"
+TUNING = ROOT / "docs" / "tuning-results.md"
 SEED = 105  # the only world the video shows
 FPS = 30
 ON, OFF = "#f47230", "#257de0"  # the demo's own colours of memory on and memory off
@@ -325,15 +325,17 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (8, "stayed about the same", "results", ("about the same share of genuine customers flagged (A 126",)),
     (8, "2 of 100", "results", ("2 of 100",)),
     (8, "against 10 without it", "results", ("10 of 100",)),
-    (9, "two tuning worlds", "live", ("on the two tuning worlds",)),
-    (9, "with the same counts", "live", ("as many campaigns", "as many genuine customers as on FakeMeko")),
-    (9, "a check, not a result", "live", ("this checks the stand-in and is not a study result",)),
+    (9, "two tuning worlds", "live", ("the tuning worlds (seeds 0 and 1)",)),
     (
         9,
-        "Live runs on three study worlds are planned for January",
+        "with the same counts",
         "live",
-        ("worlds 3-5 of the study is planned for January 2027", "neither has run yet"),
+        tuple(
+            f"C, signals and patterns {backend} 89 6 of 10 12 of 12 12"
+            for backend in ("FakeMeko", "live Meko")
+        ),
     ),
+    (9, "a check, not a result", "live", ("it fits the cutoffs and is not a result of the study",)),
 )
 
 
@@ -867,25 +869,16 @@ STUDY = {
     "a list": place("which a list kept next to the detector gives without Meko", "text"),
     "only recall": place("in 3 only Meko's recall (here its stand-in's) had found something", "text"),
 }
-LIVE_SECTION = "What ran on live Meko"
 LIVE = {
-    "heading": place(LIVE_SECTION),
-    "text": place("Arm C ran on live Meko"),
-    "last": place("A live replication of arm C"),
-    "ran": place("Arm C ran on live Meko, with the same model agents, on the two tuning worlds", "text"),
-    "same": place("as many campaigns and flagged as many genuine customers as on FakeMeko", "text"),
-    "check": place("checks the stand-in and is not a study result", "text"),
-    "planned": place("planned for January 2027", "text"),
+    "title": place("Results of the tuning runs"),
+    "worlds": place("the tuning worlds (seeds 0 and 1)", "text"),
+    "check": place("not a result of the study", "text"),
+    "table": place("Cutoffs", "table"),
+    "live": place("Cutoffs", "table", row="live Meko"),
+    # From the cutoff to the customers flagged: the first row of arm C is the one on FakeMeko.
+    "FakeMeko's counts": place("Cutoffs", "table", row="C, signals and patterns", cells=[2, 5]),
+    "live counts": place("Cutoffs", "table", row="live Meko", cells=[2, 5]),
 }
-
-
-def section(markdown: str, heading: str) -> str:
-    """The section under ``heading``, up to the next heading of its level or a higher one."""
-    found = re.search(rf"^(#+) {re.escape(heading)}$", markdown, flags=re.M)
-    if found is None:
-        raise SystemExit(f"no section {heading!r}")
-    ends = re.search(rf"^#{{1,{len(found[1])}}} ", markdown[found.end() :], flags=re.M)
-    return markdown[found.start() : found.end() + ends.start() if ends else None]
 
 
 def render_markdown(markdown: str, base: Path) -> str:
@@ -954,10 +947,9 @@ def photograph_all(browser: Browser, url: str) -> dict[str, View]:
 
     study = RESULTS.read_text(encoding="utf-8").split("\n## Secondary tests")[0]
     views["results"] = _document(browser, "results", render_markdown(study, RESULTS.parent), STUDY)
-    live = section(README.read_text(encoding="utf-8"), LIVE_SECTION)
-    views["live"] = _alone(
-        _document(browser, "live", render_markdown(live, ROOT), LIVE, width=760), "heading", "text", "last"
-    )
+    tuning = TUNING.read_text(encoding="utf-8").split("\n## The live runs")[0]
+    page = _document(browser, "live", render_markdown(tuning, TUNING.parent), LIVE, width=960)
+    views["live"] = _alone(page, "title", "table")
     return views
 
 
@@ -1071,7 +1063,7 @@ class Camera:
         if w > page_w + 1:
             raise SystemExit(f"{view.name}: a place of {target.h:.0f} CSS pixels does not fit in one picture")
         h = w / aspect
-        x = min(max(target.x + target.w / 2 - w / 2, 0), page_w - w)
+        x = min(max(target.x + target.w / 2 - w / 2, 0), max(page_w - w, 0))
         y = min(max(target.y + target.h / 2 - h / 2, 0), max(page_h - h, 0))
         return Rect(x, y, w, h)
 
@@ -1269,10 +1261,11 @@ def film(
     c.move(s8.when("Against new") + 0.6, loss, loss["all"], over=0.8, zoom=1)
 
     c.cut(s9.start, live, live["all"], zoom=4)
-    c.highlight(s9.start + 0.5, s9.when("with the same"), live.at["ran"])
-    c.highlight(s9.when("with the same"), s9.when("a check, not"), live.at["same"])
-    c.highlight(s9.when("a check, not"), s9.when("Live runs"), live.at["check"])
-    c.highlight(s9.when("Live runs"), s9.end, live.at["planned"])
+    c.mark(s9.start + 0.5, s9.when("on two tuning"), live.at["live"])
+    c.highlight(s9.when("on two tuning"), s9.when("with the same"), live.at["worlds"])
+    counts = around(live["FakeMeko's counts"], live["live counts"])
+    c.mark(s9.when("with the same"), s9.when("That is a check"), [counts])
+    c.highlight(s9.when("That is a check"), s9.end, live.at["check"])
     c.cut(s10.start, cards["end"], cards["end"]["all"], zoom=1)
     return c
 
