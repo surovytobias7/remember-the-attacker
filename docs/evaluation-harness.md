@@ -247,8 +247,9 @@ because each arm's own agents' runs are read. The development mode above is unch
 
 **Where a run is found.** Under `<dir>`, an arm's run of world `s` is the directory named by the
 arm's fixed id, `run_id_for(s, memory, agents, poisoning)` (for example
-`seed-3-memory-patterns-model`), holding `summary.json` and `decisions.jsonl`. Its one allowed
-repeat is the same arm's run written under `<dir>/repeat/<arm id>`. Every run and repeat has a run
+`seed-3-memory-patterns-model`), holding `summary.json` and `decisions.jsonl` (each run writes a
+`trace.jsonl` too; only arm C's is read, for the memory evidence). Its one allowed repeat is the same
+arm's run written under `<dir>/repeat/<arm id>`. Every run and repeat has a run
 id of its own (W5, F8 of [`docs/tuning-freeze.md`](tuning-freeze.md)): the arm's fixed id, the UTC
 start and a random suffix; a failed run's `failure.json` (or `run.json`) names its run id and
 reason. `summary.json` holds the arm's `memory` and `poisoning`, the `cutoff` its actions used, the
@@ -279,7 +280,8 @@ or not valid, or when the run used does not match: its run id is not a new run i
 world (for a repeat: it is the failed run's, or its `repeat_of` does not name the failed run); its
 seed, agents, memory or poisoning are not the arm's; its summary has no list of `degradations` or
 lists a write in doubt, or it has a `failure.json` (a repeat that failed too); its cutoff is not the arm's frozen τ; its generator version is not the code's;
-its `decisions.jsonl` is not the file its summary's `decisions_sha256` names; a model run's pin
+its `decisions.jsonl` is not the file its summary's `decisions_sha256` names; arm C's `trace.jsonl`, if
+there is one, is not of this run and its decisions; a model run's pin
 (model, CLI version, effort, configuration, prompt and schema hashes) is not the pinned one (for
 the run used: a repeat, or a first run whose pin is fine), its client was not strict
 (`no_fallback`), its answer cache was not per run (`cache` must be `run` or `off`; `shared` lets a

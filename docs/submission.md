@@ -37,9 +37,9 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   changes no test, and at no cutoff within the budget does any arm catch more than 10 of 100. Separate
   exploratory work looks at this weakness ([hybrid detection](hybrid.md),
   [novel-attack detection](v2-novel-detection.md)).
-- **Confirmed patterns carry the gain (H4).** C beat B, which has shared signals only, on wave 2 (108
-  against 77, Holm-adjusted p = 0.000038). Shared signals alone against no memory (H3, 77 against 75)
-  and model agents against plain rules (H5, 75 against 80) showed no confirmed difference.
+- **Remembering confirmed attacks makes the difference (H4).** C beat B, which has shared signals only,
+  on wave 2 (108 against 77, Holm-adjusted p = 0.000038). Shared signals alone against no memory (H3, 77
+  against 75) and model agents against plain rules (H5, 75 against 80) showed no confirmed difference.
 - **Planted memories (H6).** Under simulated word-for-word extraction, **0** decisions of the governed
   arm D cited a planted claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is
   expected by design, and H6 counts citations, not changed actions
@@ -93,13 +93,22 @@ pattern-2, confirmed 11 days earlier. It came back with a new device, payee and 
 
 **How typical is this?** The world and the case were chosen because they show a recall that counted. This
 is a development world with rules agents on FakeMeko, **not a result**, and without memory the score came
-within one point of the cutoff. Most catches that memory added in the
-[development pilot](detection.md#pilot-on-the-development-worlds-rules-agents-fakemeko) rest on an exact
-identifier, such as a ring's phone, which code looks up without Meko: 22 of the 30. Recalled patterns
-like this one carried 7, and a signal shared from another account's case carried 1. The first of the
-[four walkthroughs of the reported runs](walkthroughs-reported.md) is of the common kind: a caller's
-number leads to the block at the first event, and a recalled pattern is first accepted at the fourth
-update.
+within one point of the cutoff.
+
+Most catches in the study had other evidence. Memory caught 35 returning campaigns early that arm A did
+not; the reverse happened twice. Of the 35, 30 had an exact identifier of a confirmed attack in the case,
+such as a caller's phone number, which code matches without Meko. In 7 of the 30, a recalled memory had
+been verified too. Only 3 had a recalled pattern and no exact identifier, like the case above (on
+FakeMeko), and 2 had no memory evidence
+([a description counted after the results, no test](results.md#what-memory-evidence-the-catches-had-description-no-test)).
+There is one more difference. The case above needed the points that code adds to the score for memory.
+None of arm C's 108 catches did: the model agents' own risks reached the cutoff. Memory reaches those
+agents through the confirmed patterns that code tells them about.
+
+The first of the [four walkthroughs of the reported runs](walkthroughs-reported.md) shows the common
+evidence: a caller's number leads to the block at the first event, and a recalled pattern is first
+accepted at the fourth update. Arm A catches that campaign too, but only about five minutes before the
+harm. There memory gives an earlier catch, not an extra one.
 
 ## The problem: takeover rings come back
 
@@ -130,6 +139,7 @@ flowchart LR
     FEED --> PAT["Code builds a confirmed pattern"]
     PAT -- "identifiers stay in process" --> IDX["Exact indicator lookup"]
     IDX --> DEC
+    IDX -- "matched patterns" --> AG
 
     subgraph Meko["Meko, through one gateway (FakeMeko offline)"]
         SIG["signals datapack<br/>memory_add · memory_search"]

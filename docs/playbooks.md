@@ -107,7 +107,8 @@ The default is off, and no arm, harness, pilot, stress or poisoning run turns it
 does ([`docs/ui.md`](ui.md)), and the [live showcase](live-showcase.md). With it on:
 
 - With memory `patterns`, the playbooks are first uploaded to the run's FakeMeko through the
-  decider's gateway (six uploads and six status polls per run). Each case update then reads the
+  decider's gateway (six uploads and six status polls per run). The live showcase uploads them to live
+  Meko, with up to 12 polls per document. Each case update then reads the
   knowledge-base passages from the `knowledge_base` bucket of the `context_search` it already
   makes. No search is added. These passages are kept apart for the explanation
   (`SharedMemory.knowledge`) instead of being listed among the memories used as rejected pattern

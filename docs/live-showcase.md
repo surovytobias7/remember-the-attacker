@@ -96,7 +96,8 @@ such a run yet.
 3. **Signals datapack, Artifacts:** `case-0046.ev-01299.json`. Its SHA-256 is the one in the turn.
    Screenshot: the artifact next to the turn's hash.
 4. **Patterns datapack, Self-learning:** the logged pattern searches with Meko's own quality bands.
-   Screenshot: the list.
+   Screenshot: one search of a case that the log names. Not the list: its newest searches are from wave 3's
+   days.
 
 If the log does not name `case-0046`, look for `INCOMPLETE` lines first: a gateway that stopped, for
 example at a used-up quota, searches no more. Without one, live Meko did not bring its pattern back for
@@ -115,11 +116,13 @@ Only for a completed run, with the numbers of its own log, and without the parts
 > demonstration on one development world, not a result.
 
 With it, wherever world 105 or its case W2-05 (`case-0046`) is shown: they were **chosen** because they
-show a recalled pattern that counted. In the development pilot, 22 of the 30 extra catches came from exact
-identifiers, 7 from recalled patterns and 1 from a shared signal
-([`docs/detection.md`](detection.md)). The log's list also names any genuine customer who was stopped on
-a recalled pattern. Do not say that live Meko finds the same memories in general, that the reported
-results used it, or anything about cost.
+show a recalled pattern that counted. In the study, 30 of the 35 extra catches had an exact identifier in
+the case, 3 a recalled pattern and no exact identifier, and 2 no memory evidence
+([`docs/results.md`](results.md#what-memory-evidence-the-catches-had-description-no-test)). In the
+development pilot, 22 of the 30 extra catches came from exact identifiers, 7 from recalled patterns and 1
+from a shared signal ([`docs/detection.md`](detection.md)). The log's list also names any genuine customer
+who was stopped on a recalled pattern. Do not say that live Meko finds the same memories in general, that
+the reported results used it, or anything about cost.
 
 ## Once on Meko's PostgreSQL (AMP)
 
