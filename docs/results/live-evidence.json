@@ -1,0 +1,1371 @@
+{
+  "arm": "C",
+  "cutoff": 89,
+  "runs": [
+    {
+      "seed": 0,
+      "live": "seed-0-memory-patterns-model-20261216T040459Z-924c45",
+      "fake": "seed-0-memory-patterns-model",
+      "recorded_cutoff": 72,
+      "live_decisions_sha256": "182112676f2f919787281da3a690c27b54fff5253a6a937d7ddf844e9bf1d24c",
+      "fake_decisions_sha256": "119832f8ef5103630d1eb9e41ede0188e5fc6835ad6d5c1c64d479591f86b106"
+    },
+    {
+      "seed": 1,
+      "live": "seed-1-memory-patterns-model-20261216T082353Z-223249",
+      "fake": "seed-1-memory-patterns-model",
+      "recorded_cutoff": 72,
+      "live_decisions_sha256": "ca46f8cfa19f841806d3602917ce929d889cbdf419c7fe502a4ee1c20dcb7354",
+      "fake_decisions_sha256": "7555d3d0f7ef09e44331caa20b60f189774d1c15cd562da48f3532e5158b44fd"
+    }
+  ],
+  "agreement": [
+    {
+      "seed": 0,
+      "same": 2147,
+      "events": 2159,
+      "pairs": {
+        "allow/allow": 1869,
+        "allow/step_up": 6,
+        "step_up/allow": 3,
+        "step_up/step_up": 180,
+        "step_up/block": 3,
+        "block/block": 98
+      },
+      "in_a_case": 348,
+      "in_a_case_same": 336,
+      "updates": 226,
+      "updates_same": 219,
+      "updates_same_patterns": 226,
+      "updates_with_a_pattern": 19,
+      "updates_same_risks": 61,
+      "updates_same_input": 226,
+      "fake_same_with_live_recall": 2159,
+      "live_same_with_fake_recall": 2159,
+      "corroborated": {
+        "both": 18,
+        "only_fake": 4,
+        "only_live": 2,
+        "neither": 202
+      },
+      "differences": [
+        {
+          "event_id": "ev-00574",
+          "fake": [
+            50,
+            "step_up"
+          ],
+          "live": [
+            48,
+            "allow"
+          ]
+        },
+        {
+          "event_id": "ev-01109",
+          "fake": [
+            49,
+            "allow"
+          ],
+          "live": [
+            51,
+            "step_up"
+          ]
+        },
+        {
+          "event_id": "ev-01411",
+          "fake": [
+            87,
+            "step_up"
+          ],
+          "live": [
+            90,
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-01649",
+          "fake": [
+            55,
+            "step_up"
+          ],
+          "live": [
+            45,
+            "allow"
+          ]
+        },
+        {
+          "event_id": "ev-01957",
+          "fake": [
+            44,
+            "allow"
+          ],
+          "live": [
+            53,
+            "step_up"
+          ]
+        },
+        {
+          "event_id": "ev-01996",
+          "fake": [
+            46,
+            "allow"
+          ],
+          "live": [
+            50,
+            "step_up"
+          ]
+        },
+        {
+          "event_id": "ev-02014",
+          "fake": [
+            49,
+            "allow"
+          ],
+          "live": [
+            51,
+            "step_up"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "same": 2119,
+      "events": 2128,
+      "pairs": {
+        "allow/allow": 1804,
+        "allow/step_up": 1,
+        "step_up/allow": 1,
+        "step_up/step_up": 239,
+        "step_up/block": 3,
+        "block/step_up": 4,
+        "block/block": 76
+      },
+      "in_a_case": 387,
+      "in_a_case_same": 378,
+      "updates": 272,
+      "updates_same": 264,
+      "updates_same_patterns": 272,
+      "updates_with_a_pattern": 12,
+      "updates_same_risks": 80,
+      "updates_same_input": 272,
+      "fake_same_with_live_recall": 2128,
+      "live_same_with_fake_recall": 2128,
+      "corroborated": {
+        "both": 8,
+        "only_fake": 2,
+        "only_live": 1,
+        "neither": 261
+      },
+      "differences": [
+        {
+          "event_id": "ev-00692",
+          "fake": [
+            91,
+            "block"
+          ],
+          "live": [
+            87,
+            "step_up"
+          ]
+        },
+        {
+          "event_id": "ev-01325",
+          "fake": [
+            88,
+            "step_up"
+          ],
+          "live": [
+            90,
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-01363",
+          "fake": [
+            88,
+            "step_up"
+          ],
+          "live": [
+            91,
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-01385",
+          "fake": [
+            89,
+            "block"
+          ],
+          "live": [
+            87,
+            "step_up"
+          ]
+        },
+        {
+          "event_id": "ev-01418",
+          "fake": [
+            89,
+            "block"
+          ],
+          "live": [
+            88,
+            "step_up"
+          ]
+        },
+        {
+          "event_id": "ev-01437",
+          "fake": [
+            87,
+            "step_up"
+          ],
+          "live": [
+            90,
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-01459",
+          "fake": [
+            45,
+            "allow"
+          ],
+          "live": [
+            50,
+            "step_up"
+          ]
+        },
+        {
+          "event_id": "ev-01860",
+          "fake": [
+            52,
+            "step_up"
+          ],
+          "live": [
+            49,
+            "allow"
+          ]
+        }
+      ]
+    }
+  ],
+  "retrieval": [
+    {
+      "seed": 0,
+      "defined": true,
+      "patterns": 3,
+      "returned": {
+        "searches": 207,
+        "all_stored_patterns": 207,
+        "stored": 557,
+        "stored_and_returned": 557
+      },
+      "accepted": {
+        "searches": 19,
+        "all_found": 19,
+        "one_found": 19
+      },
+      "rank": {
+        "searches": 16,
+        "live_first_is_accepted": 10,
+        "fake_first_is_accepted": 16,
+        "random_order_would_give": 8.7,
+        "accepted_patterns": 25,
+        "at_the_same_rank": 6,
+        "ranks": {
+          "1/1": 6,
+          "1/2": 6,
+          "1/3": 4,
+          "2/1": 4,
+          "2/3": 5
+        }
+      },
+      "first_found": [
+        {
+          "pattern_id": "pattern-1",
+          "searches": 207,
+          "found_after": 0
+        },
+        {
+          "pattern_id": "pattern-2",
+          "searches": 184,
+          "found_after": 0
+        },
+        {
+          "pattern_id": "pattern-3",
+          "searches": 166,
+          "found_after": 0
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "defined": true,
+      "patterns": 3,
+      "returned": {
+        "searches": 252,
+        "all_stored_patterns": 252,
+        "stored": 680,
+        "stored_and_returned": 680
+      },
+      "accepted": {
+        "searches": 12,
+        "all_found": 12,
+        "one_found": 12
+      },
+      "rank": {
+        "searches": 12,
+        "live_first_is_accepted": 2,
+        "fake_first_is_accepted": 12,
+        "random_order_would_give": 5.3,
+        "accepted_patterns": 16,
+        "at_the_same_rank": 3,
+        "ranks": {
+          "1/1": 2,
+          "1/2": 7,
+          "1/3": 3,
+          "2/2": 1,
+          "2/3": 3
+        }
+      },
+      "first_found": [
+        {
+          "pattern_id": "pattern-1",
+          "searches": 252,
+          "found_after": 0
+        },
+        {
+          "pattern_id": "pattern-3",
+          "searches": 214,
+          "found_after": 0
+        },
+        {
+          "pattern_id": "pattern-2",
+          "searches": 214,
+          "found_after": 0
+        }
+      ]
+    }
+  ],
+  "questions": {
+    "live": [
+      {
+        "seed": 0,
+        "searches": 226,
+        "different": 83,
+        "repeated": 143,
+        "new_pattern": {
+          "repeated": 25,
+          "returned": 25
+        },
+        "new_signal": {
+          "repeated": 89,
+          "returned": 40
+        },
+        "every_word": {
+          "questions": 39,
+          "returned": 0,
+          "first": 7,
+          "first_returned": 0,
+          "full_answers": 38,
+          "newer_in_answer": 37
+        },
+        "pairs": {
+          "pairs": 333,
+          "returned": 0
+        },
+        "nearly_pairs": {
+          "pairs": 140,
+          "returned": 40
+        },
+        "every_word_scores": []
+      },
+      {
+        "seed": 1,
+        "searches": 272,
+        "different": 91,
+        "repeated": 181,
+        "new_pattern": {
+          "repeated": 22,
+          "returned": 22
+        },
+        "new_signal": {
+          "repeated": 107,
+          "returned": 45
+        },
+        "every_word": {
+          "questions": 50,
+          "returned": 1,
+          "first": 8,
+          "first_returned": 0,
+          "full_answers": 47,
+          "newer_in_answer": 43
+        },
+        "pairs": {
+          "pairs": 341,
+          "returned": 2
+        },
+        "nearly_pairs": {
+          "pairs": 144,
+          "returned": 25
+        },
+        "every_word_scores": [
+          0.352,
+          0.352
+        ]
+      }
+    ],
+    "fake": [
+      {
+        "seed": 0,
+        "searches": 226,
+        "different": 83,
+        "repeated": 143,
+        "new_pattern": {
+          "repeated": 25,
+          "returned": 25
+        },
+        "new_signal": {
+          "repeated": 89,
+          "returned": 62
+        },
+        "every_word": {
+          "questions": 42,
+          "returned": 42,
+          "first": 7,
+          "first_returned": 7,
+          "full_answers": 30,
+          "newer_in_answer": 29
+        },
+        "pairs": {
+          "pairs": 339,
+          "returned": 96
+        },
+        "nearly_pairs": {
+          "pairs": 138,
+          "returned": 31
+        },
+        "every_word_scores": [
+          0.972,
+          0.972,
+          0.972,
+          0.92,
+          0.809,
+          0.91,
+          0.965,
+          0.91,
+          0.965,
+          0.965,
+          0.92,
+          0.92,
+          0.782,
+          0.755,
+          0.782,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.965,
+          0.965,
+          0.965,
+          0.965,
+          0.965,
+          0.965,
+          0.972,
+          0.972,
+          0.972,
+          0.978,
+          0.882,
+          0.965,
+          0.965,
+          0.965,
+          0.965,
+          0.965,
+          0.965,
+          0.978,
+          0.978,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.897,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.875,
+          0.875,
+          0.875,
+          0.755,
+          0.772,
+          0.772,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.897,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.797,
+          0.797,
+          0.953,
+          0.953,
+          0.953,
+          0.81,
+          0.81,
+          0.81,
+          0.866,
+          0.866,
+          0.866,
+          0.866,
+          0.866,
+          0.951,
+          0.951,
+          0.951,
+          0.951,
+          0.951,
+          0.951,
+          0.81,
+          0.81,
+          0.81
+        ]
+      },
+      {
+        "seed": 1,
+        "searches": 272,
+        "different": 91,
+        "repeated": 181,
+        "new_pattern": {
+          "repeated": 22,
+          "returned": 22
+        },
+        "new_signal": {
+          "repeated": 107,
+          "returned": 76
+        },
+        "every_word": {
+          "questions": 56,
+          "returned": 56,
+          "first": 10,
+          "first_returned": 10,
+          "full_answers": 34,
+          "newer_in_answer": 32
+        },
+        "pairs": {
+          "pairs": 351,
+          "returned": 114
+        },
+        "nearly_pairs": {
+          "pairs": 137,
+          "returned": 25
+        },
+        "every_word_scores": [
+          0.953,
+          0.953,
+          0.953,
+          0.953,
+          0.953,
+          0.953,
+          0.972,
+          0.939,
+          0.92,
+          0.782,
+          0.755,
+          0.782,
+          0.959,
+          0.965,
+          0.809,
+          0.959,
+          0.965,
+          0.965,
+          0.886,
+          0.912,
+          0.912,
+          0.755,
+          0.712,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.951,
+          0.972,
+          0.939,
+          0.972,
+          0.972,
+          0.972,
+          0.889,
+          0.889,
+          0.889,
+          0.889,
+          0.889,
+          0.903,
+          0.917,
+          0.912,
+          0.966,
+          0.912,
+          0.955,
+          0.955,
+          0.891,
+          0.955,
+          0.955,
+          0.562,
+          0.562,
+          0.616,
+          0.616,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.807,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.897,
+          0.92,
+          0.92,
+          0.972,
+          0.972,
+          0.972,
+          0.978,
+          0.966,
+          0.912,
+          0.966,
+          0.966,
+          0.966,
+          0.926,
+          0.72,
+          0.953,
+          0.953,
+          0.953,
+          0.953,
+          0.897,
+          0.965,
+          0.965,
+          0.965,
+          0.965,
+          0.965,
+          0.965,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.968,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.972,
+          0.978,
+          0.92,
+          0.963,
+          0.953,
+          0.953,
+          0.953,
+          0.953,
+          0.953,
+          0.845,
+          0.845,
+          0.882,
+          0.882,
+          0.92,
+          0.963,
+          0.92,
+          0.963
+        ]
+      }
+    ]
+  },
+  "fresh": {
+    "score_spread": 0.0006,
+    "every_search": {
+      "signals": 290,
+      "returned": 290
+    },
+    "new_signal": {
+      "signals": 53,
+      "returned": 53
+    },
+    "minutes": {
+      "new_pattern": {
+        "count": 47,
+        "median": 27,
+        "within_5": 1
+      },
+      "new_signal": {
+        "count": 53,
+        "median": 38,
+        "within_5": 2
+      }
+    }
+  },
+  "pattern_scores": {
+    "live": {
+      "every_word": {
+        "pairs": 101,
+        "lowest": 0.207,
+        "median": 0.39,
+        "highest": 0.451
+      },
+      "not_every_word": {
+        "pairs": 356,
+        "lowest": 0.251,
+        "median": 0.625,
+        "highest": 0.883
+      },
+      "lengths": 10,
+      "lengths_where_every_word_is_lower": 10
+    },
+    "fake": {
+      "every_word": {
+        "pairs": 101,
+        "lowest": 0.472,
+        "median": 0.871,
+        "highest": 0.976
+      },
+      "not_every_word": {
+        "pairs": 356,
+        "lowest": 0.028,
+        "median": 0.529,
+        "highest": 0.936
+      },
+      "lengths": 10,
+      "lengths_where_every_word_is_lower": 0
+    }
+  },
+  "seconds_to_next_search": [
+    14.1,
+    15.6,
+    14.9,
+    14.0,
+    15.6,
+    14.9
+  ],
+  "points": [
+    {
+      "seed": 0,
+      "updates": 203,
+      "recalled": [
+        {
+          "event_id": "ev-01720",
+          "attack": false,
+          "scores": [
+            88,
+            90
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        }
+      ],
+      "identifier": [
+        {
+          "event_id": "ev-00389",
+          "attack": true,
+          "scores": [
+            87,
+            94
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-00405",
+          "attack": true,
+          "scores": [
+            86,
+            93
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-00481",
+          "attack": true,
+          "scores": [
+            85,
+            93
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-00524",
+          "attack": true,
+          "scores": [
+            80,
+            91
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-00952",
+          "attack": true,
+          "scores": [
+            78,
+            90
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-00955",
+          "attack": true,
+          "scores": [
+            87,
+            94
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-01259",
+          "attack": true,
+          "scores": [
+            88,
+            95
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-01485",
+          "attack": true,
+          "scores": [
+            85,
+            93
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-01487",
+          "attack": true,
+          "scores": [
+            83,
+            92
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 1,
+      "updates": 243,
+      "recalled": [],
+      "identifier": [
+        {
+          "event_id": "ev-00959",
+          "attack": true,
+          "scores": [
+            85,
+            93
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-00983",
+          "attack": true,
+          "scores": [
+            80,
+            91
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-00990",
+          "attack": true,
+          "scores": [
+            78,
+            90
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        },
+        {
+          "event_id": "ev-01437",
+          "attack": true,
+          "scores": [
+            78,
+            90
+          ],
+          "actions": [
+            "step_up",
+            "block"
+          ]
+        }
+      ]
+    }
+  ],
+  "trace": {
+    "seed": 0,
+    "case_id": "case-0038",
+    "steps": [
+      {
+        "event_id": "ev-01361",
+        "ts": "2026-11-20T09:39:08Z",
+        "channel": "support",
+        "signals": [
+          "support contact about second factor, phone or email",
+          "support call from an unregistered number"
+        ]
+      },
+      {
+        "event_id": "ev-01363",
+        "ts": "2026-11-20T10:11:22Z",
+        "channel": "support",
+        "signals": [
+          "support contact about second factor, phone or email"
+        ]
+      },
+      {
+        "event_id": "ev-01364",
+        "ts": "2026-11-20T10:38:54Z",
+        "channel": "device",
+        "signals": [
+          "login or setup on a device new to the account",
+          "credential reset or second factor enrolment",
+          "credential change after a support contact"
+        ]
+      },
+      {
+        "event_id": "ev-01368",
+        "ts": "2026-11-20T10:52:19Z",
+        "channel": "transaction",
+        "signals": [
+          "new payee added"
+        ]
+      }
+    ],
+    "patterns": [
+      {
+        "pattern": "pattern-1",
+        "steps": [
+          {
+            "event_id": "ev-00280",
+            "ts": "2026-11-06T15:51:30Z",
+            "channel": "support",
+            "signals": [
+              "support contact about second factor, phone or email",
+              "support call from an unregistered number"
+            ]
+          },
+          {
+            "event_id": "ev-00281",
+            "ts": "2026-11-06T16:46:52Z",
+            "channel": "support",
+            "signals": [
+              "support contact about second factor, phone or email"
+            ]
+          },
+          {
+            "event_id": "ev-00286",
+            "ts": "2026-11-06T17:07:45Z",
+            "channel": "device",
+            "signals": [
+              "login or setup on a device new to the account",
+              "credential reset or second factor enrolment",
+              "credential change after a support contact"
+            ]
+          },
+          {
+            "event_id": "ev-00289",
+            "ts": "2026-11-06T17:24:38Z",
+            "channel": "transaction",
+            "signals": [
+              "new payee added"
+            ]
+          },
+          {
+            "event_id": "ev-00291",
+            "ts": "2026-11-06T17:34:36Z",
+            "channel": "transaction",
+            "signals": [
+              "large transfer to a recently added payee"
+            ]
+          },
+          {
+            "event_id": "ev-00293",
+            "ts": "2026-11-06T17:54:36Z",
+            "channel": "transaction",
+            "signals": [
+              "large transfer to a recently added payee"
+            ]
+          }
+        ]
+      },
+      {
+        "pattern": "pattern-2",
+        "steps": [
+          {
+            "event_id": "ev-00389",
+            "ts": "2026-11-08T13:30:58Z",
+            "channel": "support",
+            "signals": [
+              "support contact about second factor, phone or email",
+              "support call from an unregistered number"
+            ]
+          },
+          {
+            "event_id": "ev-00405",
+            "ts": "2026-11-08T14:19:16Z",
+            "channel": "support",
+            "signals": [
+              "support contact about second factor, phone or email"
+            ]
+          },
+          {
+            "event_id": "ev-00412",
+            "ts": "2026-11-08T14:33:36Z",
+            "channel": "device",
+            "signals": [
+              "login or setup on a device new to the account",
+              "credential reset or second factor enrolment",
+              "credential change after a support contact"
+            ]
+          },
+          {
+            "event_id": "ev-00420",
+            "ts": "2026-11-08T14:51:11Z",
+            "channel": "transaction",
+            "signals": [
+              "new payee added"
+            ]
+          },
+          {
+            "event_id": "ev-00422",
+            "ts": "2026-11-08T14:59:35Z",
+            "channel": "transaction",
+            "signals": [
+              "large transfer to a recently added payee"
+            ]
+          }
+        ]
+      },
+      {
+        "pattern": "pattern-3",
+        "steps": [
+          {
+            "event_id": "ev-00592",
+            "ts": "2026-11-10T10:26:41Z",
+            "channel": "login",
+            "signals": [
+              "login or setup on a device new to the account",
+              "activity from a hosting provider network",
+              "activity outside the home country"
+            ]
+          },
+          {
+            "event_id": "ev-00593",
+            "ts": "2026-11-10T10:27:03Z",
+            "channel": "device",
+            "signals": [
+              "activity from a hosting provider network",
+              "activity outside the home country"
+            ]
+          },
+          {
+            "event_id": "ev-00598",
+            "ts": "2026-11-10T11:26:01Z",
+            "channel": "transaction",
+            "signals": [
+              "new payee added"
+            ]
+          },
+          {
+            "event_id": "ev-00600",
+            "ts": "2026-11-10T11:40:22Z",
+            "channel": "transaction",
+            "signals": [
+              "large transfer to a recently added payee"
+            ]
+          }
+        ]
+      }
+    ],
+    "needed": {
+      "steps": 4,
+      "channels": 3
+    },
+    "updates": [
+      {
+        "event_id": "ev-01364",
+        "event_type": "mfa_enroll",
+        "ts": "2026-11-20T10:38:54Z",
+        "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number",
+        "limit": 3,
+        "memories": [
+          {
+            "memory": "M1",
+            "datapack": "signals",
+            "score": 0.839,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; device already used by another account"
+          },
+          {
+            "memory": "M2",
+            "datapack": "signals",
+            "score": 0.839,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; device already used by another account"
+          },
+          {
+            "memory": "M3",
+            "datapack": "signals",
+            "score": 0.839,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; device already used by another account"
+          },
+          {
+            "memory": "M4",
+            "datapack": "patterns",
+            "score": 0.564,
+            "accepted": false,
+            "pattern": "pattern-3",
+            "steps_matched": 0,
+            "channels_matched": 0,
+            "holds_every_word": false
+          },
+          {
+            "memory": "M5",
+            "datapack": "patterns",
+            "score": 0.397,
+            "accepted": false,
+            "pattern": "pattern-2",
+            "steps_matched": 3,
+            "channels_matched": 2,
+            "holds_every_word": true
+          },
+          {
+            "memory": "M6",
+            "datapack": "patterns",
+            "score": 0.394,
+            "accepted": false,
+            "pattern": "pattern-1",
+            "steps_matched": 3,
+            "channels_matched": 2,
+            "holds_every_word": true
+          }
+        ],
+        "exact_identifier": false,
+        "same_steps_in_another_case": null,
+        "agents": [
+          {
+            "channel": "device",
+            "risk": 60,
+            "rationale": "Event ev-01364 is an MFA enrollment that was started through support and made from a new device. Social engineering of support followed by the attacker enrolling their own MFA is a common takeover pattern. There is only this one event, though. It came from a mobile network, not a hosting provider, and through the official Android banking app. No foreign_geo, failed-login, or MFA-burst signals fired, and code has not verified any attack pattern for this case. That puts the risk at elevated, not critical."
+          },
+          {
+            "channel": "support",
+            "risk": 55,
+            "rationale": "There were two MFA reset requests about 32 minutes apart, the first by phone and the second by chat. The phone call came from an unregistered caller, even though knowledge-based authentication (KBA) passed. The chat request has no KBA result recorded. Repeated MFA reset attempts across different channels from an unregistered caller fit a pattern seen before account takeovers. Still, no credential change, contact change or verified attack pattern appears in this channel, so the risk is moderate to elevated, not high."
+          }
+        ],
+        "score": 82,
+        "action": "step_up",
+        "without_points": [
+          82,
+          "step_up"
+        ],
+        "fake": {
+          "accepted_patterns": [],
+          "score": 79,
+          "action": "step_up"
+        }
+      },
+      {
+        "event_id": "ev-01368",
+        "event_type": "payee_add",
+        "ts": "2026-11-20T10:52:19Z",
+        "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added",
+        "limit": 10,
+        "memories": [
+          {
+            "memory": "M3",
+            "datapack": "signals",
+            "score": 0.824,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; device already used by another account"
+          },
+          {
+            "memory": "M2",
+            "datapack": "signals",
+            "score": 0.824,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; device already used by another account"
+          },
+          {
+            "memory": "M1",
+            "datapack": "signals",
+            "score": 0.824,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; device already used by another account"
+          },
+          {
+            "memory": "M7",
+            "datapack": "signals",
+            "score": 0.819,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change"
+          },
+          {
+            "memory": "M8",
+            "datapack": "signals",
+            "score": 0.819,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change"
+          },
+          {
+            "memory": "M9",
+            "datapack": "signals",
+            "score": 0.812,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; device already used by another account"
+          },
+          {
+            "memory": "M10",
+            "datapack": "signals",
+            "score": 0.812,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; device already used by another account"
+          },
+          {
+            "memory": "M11",
+            "datapack": "signals",
+            "score": 0.812,
+            "accepted": true,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; device already used by another account"
+          },
+          {
+            "memory": "M12",
+            "datapack": "signals",
+            "score": 0.812,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; device already used by another account"
+          },
+          {
+            "memory": "M13",
+            "datapack": "signals",
+            "score": 0.801,
+            "accepted": false,
+            "text": "device channel: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact"
+          },
+          {
+            "memory": "M4",
+            "datapack": "patterns",
+            "score": 0.647,
+            "accepted": false,
+            "pattern": "pattern-3",
+            "steps_matched": 0,
+            "channels_matched": 0,
+            "holds_every_word": false
+          },
+          {
+            "memory": "M5",
+            "datapack": "patterns",
+            "score": 0.423,
+            "accepted": true,
+            "pattern": "pattern-2",
+            "steps_matched": 4,
+            "channels_matched": 3,
+            "holds_every_word": true
+          },
+          {
+            "memory": "M6",
+            "datapack": "patterns",
+            "score": 0.421,
+            "accepted": true,
+            "pattern": "pattern-1",
+            "steps_matched": 4,
+            "channels_matched": 3,
+            "holds_every_word": true
+          }
+        ],
+        "exact_identifier": false,
+        "same_steps_in_another_case": 4,
+        "agents": [
+          {
+            "channel": "device",
+            "risk": 82,
+            "rationale": "Event ev-01364 shows a new MFA factor enrolled on a new Android device, and support started the enrollment. Adding a second factor through support on an unseen device is a common account-takeover step: it can give an attacker lasting access. Code verified two attack patterns by behaviour (pattern-1 and pattern-2), and both include this event. The other events those patterns cite (ev-01361, ev-01363, ev-01368) are not in this channel's event list, so I do not cite them. The mobile network and a consistent banking app lower the risk a little, but the device-channel risk is still high."
+          },
+          {
+            "channel": "transaction",
+            "risk": 60,
+            "rationale": "This channel has only one event: ev-01368, a new payee added from the mobile banking app on Android in CZ. On its own it looks fairly normal: there is no amount, no hosting IP and no limit change. The risk is raised because code matched this event to two confirmed attack patterns (pattern-1 and pattern-2), each based on behaviour. Those matches also cite events ev-01361, ev-01363 and ev-01364, which are not in this channel's case. I left them out of the evidence list because only ids from the case are allowed. Result: moderate-to-high risk."
+          },
+          {
+            "channel": "support",
+            "risk": 78,
+            "rationale": "Two MFA reset requests came within about 32 minutes. The first (ev-01361) was by phone from an unregistered caller; KBA passed, but KBA answers can be stolen. The second (ev-01363) was by chat with no KBA result recorded. A quick retry on another channel is a common way to push through an MFA reset. Code verified behaviour patterns pattern-1 and pattern-2, which include both events. Their other ids (ev-01364, ev-01368) are not in this case, so I do not cite them. Together these point to high takeover risk on the support channel."
+          }
+        ],
+        "score": 99,
+        "action": "block",
+        "without_points": [
+          98,
+          "block"
+        ],
+        "fake": {
+          "accepted_patterns": [
+            "pattern-1",
+            "pattern-2"
+          ],
+          "score": 98,
+          "action": "block"
+        }
+      }
+    ],
+    "outcome": {
+      "wave": 2,
+      "playbook": "A5",
+      "completed_at": "2026-11-20T11:01:43Z",
+      "completed_by": "instant_transfer"
+    }
+  }
+}

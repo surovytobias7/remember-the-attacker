@@ -25,9 +25,12 @@ documents answers that bucket empty, as before.
 Every ``context_search`` is also logged for the self-learning tools ``selflearning_query_log`` and
 ``selflearning_verify`` (``rta.memory.fake_selflearning``); the log changes no answer and no id.
 
-Ranking is a plain bag-of-words cosine, so FakeMeko measures the pipeline, not Meko's retrieval.
-Results from FakeMeko must be calibrated against live Meko before they are reported (research
-report, "Evaluation").
+Ranking is a plain bag-of-words cosine, so FakeMeko measures the pipeline, not Meko's retrieval. It was
+never fitted to live Meko, and the study's reported runs use it as it is. How the two differ is known from
+the two live tuning runs only (docs/live-evidence.md). With the model's answers held, live Meko's evidence
+gave the same action on every event there. But live Meko almost never returned a signal that holds every
+word of the question, and FakeMeko always returned one. The comparison on reported worlds (3-5) is planned
+for January 2027 (docs/live-january.md).
 """
 
 from __future__ import annotations
