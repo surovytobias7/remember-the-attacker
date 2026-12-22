@@ -34,7 +34,7 @@ caught 75.** It also caught them earlier, and flagged about the same share of ge
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
 **All these runs used FakeMeko, the in-process stand-in for Meko; none used live Meko.** Both arms use
-the same model agents. Every number is from [`docs/results.md`](docs/results.md).
+the same model agents. The study's numbers are from [`docs/results.md`](docs/results.md).
 
 ![Campaigns caught before the harm, per wave and arm: C catches 108 of 120 wave-2 campaigns against A's 75; on wave 3 C catches 2 of 100 against A's 10](docs/images/results/early-catches.png)
 
@@ -49,8 +49,9 @@ the same model agents. Every number is from [`docs/results.md`](docs/results.md)
   no memory 10 at cutoff 88 (where memory flags 5.3% of genuine customers, over the 5% budget), and 2
   and 1 at 89. At no cutoff within the budget does any arm catch more than 10 of 100.
 - **What carries the gain:** confirmed patterns. They beat shared signals alone (H4). In a
-  [development pilot](docs/submission.md#one-decision-in-one-minute), 22 of the 30 extra catches rested
-  on an exact identifier such as a phone, and 7 on steps recalled from memory.
+  [development pilot](docs/submission.md#one-decision-in-one-minute) (rules agents, not a result), 22 of
+  the 30 catches that memory added over no memory rested on an exact identifier such as a phone, and 7
+  on steps recalled from memory.
 - **No confirmed difference:** shared signals alone against no memory (H3), and model agents without
   memory against plain rules (H5, 75 against 80).
 - **Planted memories:** under simulated word-for-word extraction, no decision of the governed memory
