@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from rta.ui import data as D
+from rta.ui import gaps
 from rta.ui import guide as G
 from rta.ui import learning as L
 from rta.ui import meko as M
+from rta.ui.gaps_app import gaps_section
 
 try:
     import streamlit as st
@@ -14,14 +16,16 @@ except ModuleNotFoundError:  # the ui extra is missing: the module imports, but 
 
 
 def learning_section(meko: M.MekoRun, show: D.Showcase | None) -> None:
-    """Confirmed, written down, used again; then every card with its text and uses."""
+    """Confirmed, written down, used again, and what is still unknown; then every card with its text and
+    uses, and the retrieval gaps."""
     st.markdown("#### What the system learned, and who confirmed it")
     card = L.featured(meko.cards, show.pattern_id if show is not None else None)
     if card is None:
         st.caption("The analyst confirmed no attack in the shown period, so no pattern card was written.")
+        gaps_section(meko.gaps)
         return
     case_id = M.first_flag_case(meko, [show.flag.event_id]) if show is not None else None
-    steps = L.story(card, case_id)
+    steps = [*L.story(card, case_id), gaps.unknown_step(meko.gaps, meko.last)]
     for col, step in zip(st.columns(len(steps)), steps, strict=True):
         with col.container(border=True):
             st.markdown(
@@ -53,3 +57,4 @@ def learning_section(meko: M.MekoRun, show: D.Showcase | None) -> None:
     for c in meko.cards:
         with st.expander(f"Read the card {c.filename}", expanded=False):
             st.markdown(L.shown_markdown(c.text))
+    gaps_section(meko.gaps)

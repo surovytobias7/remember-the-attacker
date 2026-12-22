@@ -60,6 +60,7 @@ from rta.playbooks import PlaybookLibrary
 
 if TYPE_CHECKING:
     from rta.detect.pattern_cards import PatternCards
+    from rta.detect.retrieval_gaps import RetrievalGaps
 
 RECALL_LIMIT = 3
 
@@ -96,6 +97,7 @@ class SharedMemory:
     playbooks: PlaybookLibrary | None = None
     knowledge: tuple[tuple[str, float | None], ...] = ()
     cards: PatternCards | None = None  # opt-in explanation (None in every arm): the pattern cards
+    gaps: RetrievalGaps | None = None  # opt-in explanation (None in every arm): the retrieval gaps
 
     def __post_init__(self) -> None:
         if self.mode is not MemoryMode.OFF and "decider" not in self.gateways:

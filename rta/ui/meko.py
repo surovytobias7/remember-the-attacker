@@ -16,9 +16,10 @@ live Meko result; the app says so above the tab.
 **Wave 3 is held out.** ``rta.detect.walkthrough.load_run`` drops wave 3 as ``rta.ui.data`` does,
 and every count is taken from the shown traces, except these from ``summary.json``: the confirmed
 patterns, one per item of its analyst-feed log (``stats.feed_items``, wave-1 confirmations, read
-by ``load_run`` as the pattern-to-feed map), and the uploads: the playbooks, made once before the
-first event, and the pattern cards, one per confirmation (``rta.ui.learning``). Its whole-month
-counts (writes, recalls, turns, explained updates) reach into wave 3, so they are never shown.
+by ``load_run`` as the pattern-to-feed map), the uploads: the playbooks, made once before the
+first event, and the pattern cards, one per confirmation (``rta.ui.learning``), and the checks of the
+open retrieval gaps, made at each confirmation (``rta.ui.gaps``). Its whole-month counts (writes,
+recalls, turns, explained updates) reach into wave 3, so they are never shown.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ import json
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -41,10 +43,12 @@ from rta.ui.data import (
     ON,
     DemoDataError,
     PlaybookView,
+    parse_ts,
     playbook_view,
     run_directory,
     stale_reason,
 )
+from rta.ui.gaps import GapsView, load_gaps, update_text
 from rta.ui.learning import CardRef, CardView, card_refs, load_cards
 
 DECIDER = "rta-decider"
@@ -83,6 +87,12 @@ class MekoRun:
     uploads: tuple[tuple[str, str], ...]  # (playbook id, upload state), made before the first event
     sections: int  # playbook sections uploaded
     cards: tuple[CardView, ...] = ()  # the pattern cards, with memory on
+    gaps: GapsView = dataclasses.field(default_factory=GapsView)  # the retrieval gaps, with memory on
+
+    @property
+    def last(self) -> datetime:
+        """The time of the last shown event."""
+        return parse_ts(max(e["ts"] for e in self.run.event_by_id.values()))
 
 
 def _shown_only(run: W.Run) -> W.Run:
@@ -115,7 +125,8 @@ def load_meko(runs: Path, seed: int) -> dict[str, MekoRun]:
         books = stats.get("playbooks") or {}
         uploads = tuple((str(u["playbook_id"]), str(u["state"])) for u in books.get("uploaded", ()))
         sections = int(books.get("sections", 0)) if uploads else 0
-        out[arm] = MekoRun(arm, run, derived, uploads, sections, load_cards(run, stats))
+        cards, gaps = load_cards(run, stats), load_gaps(run, stats)
+        out[arm] = MekoRun(arm, run, derived, uploads, sections, cards, gaps)
     return out
 
 
@@ -163,6 +174,7 @@ class UpdateContext:
     artifacts: tuple[str, ...]
     case_file_sha256: str | None  # the case file's id, also in the decision turn's metadata
     cards: tuple[CardRef, ...] = ()  # the pattern cards the update's trace and turn name
+    gap: str | None = None  # why no confirmed pattern explains it, if it was flagged without one
 
 
 @dataclass(frozen=True)
@@ -242,6 +254,7 @@ def update_context(meko: MekoRun, trace: Mapping[str, Any]) -> UpdateContext:
         artifacts=_artifacts(trace),
         case_file_sha256=(trace.get("case_file") or {}).get("sha256"),
         cards=card_refs(trace),
+        gap=update_text(trace["retrieval_gap"]) if trace.get("retrieval_gap") else None,
     )
 
 
@@ -328,6 +341,8 @@ TOOLS = (
     "conversation_add_message",
     "knowledgebase_upload_document",
     "knowledgebase_document_status",
+    "selflearning_query_log",
+    "selflearning_verify",
     "artifact_put",
     "track_token_usage",
 )
@@ -381,6 +396,12 @@ def usage(meko: MekoRun) -> MekoUsage:
             curator = agent_of(CURATOR)
             access.append(Access(curator, kb, "write", "knowledgebase_upload_document", len(cards)))
             access.append(Access(curator, kb, "read", "knowledgebase_document_status", len(cards)))
+        if meko.gaps.lookups:  # the curator's too: each gap's search in the log, and each check's replays
+            curator, checks = agent_of(CURATOR), meko.gaps.resolutions
+            verdicts = sum(1 for r in checks if r["meko"]["state"] == "replayed")
+            access.append(Access(curator, PATTERNS, "read", "selflearning_query_log", meko.gaps.lookups))
+            access.append(Access(curator, PATTERNS, "read", "context_search", len(checks)))
+            access.append(Access(curator, PATTERNS, "read", "selflearning_verify", verdicts))
     # The gateway opens one conversation per agent and datapack, at that agent's first call there
     # (the knowledge base belongs to the patterns datapack). FakeMeko, whose calls these are, never
     # loses a conversation, so none is opened in place of another.
@@ -421,6 +442,15 @@ def usage(meko: MekoRun) -> MekoUsage:
             "one card per confirmed pattern, written by code and uploaded by the curator when the "
             f"analyst confirms an attack; {named} case updates name the card of a pattern they counted "
             "(explanation only, changes no decision)" if run.memory == PATTERNS else off,
+        ),
+        FeatureUse(
+            "Self-learning (retrieval gaps)", "selflearning_query_log, selflearning_verify", PATTERNS,
+            len(meko.gaps.gaps), "retrieval gaps",
+            "cases stepped up, held or blocked with no confirmed pattern behind them; "
+            f"{meko.gaps.lookups} of their searches looked up in Meko's search log, "
+            f"{len(meko.gaps.resolutions)} asked again and replayed by Meko after a confirmation. Code "
+            "decides what closes a gap; Meko's verdict is shown, not used (explanation only, changes no "
+            "decision)" if run.memory == PATTERNS else off,
         ),
         FeatureUse(
             "Conversations as decision traces", "conversation_add_message", SIGNALS, turns,

@@ -192,6 +192,9 @@ the same in the same order, apart from the turns' metadata. They also cover a re
 upload, the ledger's counts, what a card may hold, and that no card mentions a held-out wave-3
 playbook.
 
+What the system still does not know is shown too: a flagged case that no confirmed pattern explains is a
+[retrieval gap](retrieval-gaps.md), and a playbook or a card does not close it. Only a confirmation can.
+
 ## Not yet
 
 - No live upload has been made from this code. The upload path follows the research spike, and

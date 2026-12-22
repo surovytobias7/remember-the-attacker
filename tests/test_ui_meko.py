@@ -77,12 +77,21 @@ def test_usage_counts_come_from_the_shown_traces(meko: dict[str, M.MekoRun]) -> 
     assert by["Confirmed-pattern memory (patterns datapack)"].count == len(on.run.pattern_feed) == 3
     assert by["Knowledge base (fraud playbooks)"].count == 6
     assert by["Knowledge base (pattern cards)"].count == 3  # one per confirmed pattern
+    # One retrieval gap per flagged or stepped-up case that no confirmed pattern ever explained.
+    unexplained = {t["case_id"] for t in traces if t["retrieval_gap"]}
+    explained = {t["case_id"] for t in traces if t["guard"]["pattern_matches"]}
+    assert by["Self-learning (retrieval gaps)"].count == len(unexplained - explained) > 0
     assert by["Conversations as decision traces"].count == sum(1 for t in traces if t["turn_message_id"])
     # One case file per case update, stored by the decider; rules agents leave no token record.
     assert by["Artifacts (case files)"].count == len(traces) > 0
     assert by["Token-usage tracking"].count == 0
     calls = used.calls()
-    assert calls["memory_search"] == calls["context_search"] > 0
+    # One of each per search; the curator asks one gap's search again after a confirmation.
+    assert calls["memory_search"] == calls["context_search"] - 1 > 0
+    assert calls["selflearning_verify"] == 1
+    assert calls["selflearning_query_log"] == sum(
+        1 for t in traces if t["retrieval_gap"] and t["retrieval_gap"]["log"]
+    )
     assert calls["conversation_add_message"] == len(traces)
     assert calls["memory_add"] == by["Shared memory (signals datapack)"].count + 3
     # Four channel agents in signals, the decider in both, the curator (pattern cards) in patterns.
@@ -97,9 +106,14 @@ def test_usage_counts_come_from_the_shown_traces(meko: dict[str, M.MekoRun]) -> 
     assert ("rta-decider", "patterns", "read") in writers
     assert ("rta-decider", "patterns", "write") in writers
     assert ("rta-curator", "patterns (knowledge base)", "write") in writers
-    # Only the decider reads memory; the curator checks its own uploads.
+    # Only the decider reads memory for a decision; the curator checks its uploads and the gaps.
     readers = {(a.agent, a.tool) for a in used.access if a.operation == "read" and a.agent != "rta-decider"}
-    assert readers == {("rta-curator", "knowledgebase_document_status")}
+    assert readers == {
+        ("rta-curator", tool)
+        for tool in (
+            "knowledgebase_document_status", "selflearning_query_log", "context_search", "selflearning_verify"
+        )
+    }  # fmt: skip
 
 
 def test_memory_off_makes_no_meko_call(meko: dict[str, M.MekoRun]) -> None:
@@ -122,7 +136,9 @@ def test_whole_month_counts_match_the_run_statistics(runs: Path, monkeypatch: py
     stats = _stats(runs, D.ON)
     calls = M.usage(whole).calls()
     assert calls["memory_add"] == stats["memory_writes"]
-    assert calls["memory_search"] + calls["context_search"] == stats["memory_recalls"]
+    # The pipeline's own searches, and one the curator asks again for each check of a retrieval gap.
+    asked_again = len(stats["retrieval_gaps"]["resolutions"])
+    assert calls["memory_search"] + calls["context_search"] == stats["memory_recalls"] + asked_again
     assert calls["conversation_add_message"] == stats["turns_logged"]
     assert calls["artifact_put"] == stats["meko_trace"]["artifacts_stored"] == stats["case_updates"]
     explained = next(f for f in M.usage(whole).features if f.feature.startswith("Knowledge base"))
