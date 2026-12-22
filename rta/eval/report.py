@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from rta.eval import added_rows, degraded, evidence, targeted
+from rta.eval import added_rows, degraded, evidence, searches, targeted
 from rta.eval.runs import NOT_FROZEN, mismatches
 from rta.seeds import BURNED_SEEDS, REPORTED_SEEDS
 
@@ -310,6 +310,7 @@ def render(report: dict[str, Any]) -> str:
         lines += ["", _stamp(report)]
     lines += added_rows.render(report, _stamp(report))
     lines += evidence.render(report, _stamp(report))
+    lines += searches.render(report, _stamp(report))
     lines += _runs(report)
     return "\n".join(lines)
 
