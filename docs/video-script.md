@@ -9,9 +9,10 @@ quota. Shots 2-7 show a development world, not a result; only shot 8 shows study
 
 ## The recorder
 
-[`scripts/record_demo.py`](../scripts/record_demo.py) records the screen part by itself, from this
-page: shots, times, narration, captions and cards are read from here, so an edit here changes the
-video.
+[`scripts/record_demo.py`](../scripts/record_demo.py) records the screen part by itself. It reads the
+shots' times, the narration, the lower-third captions and the cards from this page, so an edit of
+those here changes the video. The "Screen" paragraphs only describe the picture: the camera moves and
+outlines are in the recorder (`film`), and so is the text of the README's loop (`GIF_STORY`).
 
 ```
 uv run --with playwright playwright install chromium-headless-shell
@@ -114,11 +115,13 @@ the same attacker." (63 words)
 
 ### 5. Why? The decision trace (1:26-1:46)
 
-**Screen:** scroll to "Why? The decision trace" at step 3. Follow memory on's column: the guard
-("Block allowed: a verified confirmed-pattern match"), the pattern-match sentence, the four channel
-agents' observations and the "Memories used" table with its verification verdicts. Here the table
-lists six recalled memories and code accepted none ("listed only" or "rejected"): pattern-1 was
-matched by the device's exact identifier, looked up in process, not by search.
+**Screen:** start on "Why? The decision trace" at step 3, with nothing above its heading in the
+picture: the end of the step table is there, and it shows an outcome without its "(evaluator)"
+header. Follow memory on's column: the guard ("Block allowed: a verified confirmed-pattern match"),
+the pattern-match sentence, the four channel agents' observations and the "Memories used" table with
+its verification verdicts. Here the table lists six recalled memories and code accepted none
+("listed only" or "rejected"): pattern-1 was matched by the device's exact identifier, looked up in
+process, not by search.
 
 **Narration:** "Every case update explains itself: why the guard allows a block, what each channel
 agent saw, which memories were recalled, and whether code verified each one. Search scores never
@@ -140,11 +143,12 @@ any case: what it read, what code accepted, what it wrote." (40 words)
 
 **Screen:** the walkthrough Markdown. The file is about a thousand lines, too long to scroll through
 in this shot, so the recorder's page folds each case update to its heading and lists the three
-walkthroughs on top (a campaign caught earlier, a genuine customer blocked, a cross-channel case).
-Hold on that list, then scroll to the second walkthrough and stop on its heading "Evaluator's view
-(ground truth, never seen by the detector)". The narration's two figures are not in the walkthrough:
-they are the demo header's "Genuine customers flagged" (5 of 139, +1 vs memory off), laid over the
-page while they are spoken.
+walkthroughs on top (a campaign caught earlier, a genuine customer blocked, a cross-channel case); a
+line under the list says that this was changed for the video. Hold on that list, then fade to the
+second walkthrough's heading "Evaluator's view (ground truth, never seen by the detector)" and what
+follows it; scrolling there would show the first walkthrough's outcomes without their label. The
+narration's two figures are not in the walkthrough: they are the demo header's "Genuine customers
+flagged" (5 of 139, +1 vs memory off), laid over the page while they are spoken.
 
 **Narration:** "The walkthroughs are generated from the run files, never written by hand. One shows
 a false alarm on a genuine customer: here memory on flags five, memory off four." (29 words)

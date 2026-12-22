@@ -15,9 +15,10 @@ It writes to ``--out`` (default ``data/generated/demo-video``, ignored by git):
 
 ``--gif PATH`` also writes the README's short loop, ``--preview`` only the contact sheet.
 
-The script is the single source: shots, times, narration, captions and cards are read from it, so a
-change there changes the video. The recorder starts the demo on 127.0.0.1 and drives a headless
-Chromium through it, finding everything by its text or role. Each view is photographed once, at full
+The shots' times, the narration, the lower-third captions and the cards are read from the script, so
+a change there changes the video. What the camera shows with which words is in ``film`` below, and the
+text of the README's loop in ``GIF_STORY``. The recorder starts the demo on 127.0.0.1 and drives a
+headless Chromium through it, finding places by their text or role. Each view is photographed once, at full
 length and only when it has stopped changing, and a camera then moves over that picture on the
 script's clock. So a busy machine cannot make the scrolling stutter or a shot run late.
 
@@ -35,6 +36,7 @@ import io
 import itertools
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
@@ -211,8 +213,9 @@ def srt(script: Script) -> str:
     )
 
 
-# Every figure the narration speaks, and the words that must be on the page it is shown on. The
-# recorder stops when one is missing, so the voice can never say what the screen does not show.
+# Every figure the narration speaks, what it says happened in this world, and the words that must be on
+# the page it is shown on. The recorder stops when one is missing. The README's loop repeats the claims
+# of shots 3 and 4.
 # (shot, spoken words, view, texts on that view)
 FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (2, "four channel agents", "intro", ("Four channel agents (login, device, transaction, support)",)),
@@ -221,9 +224,12 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (2, "third attack wave", "intro", ("Wave 3 is held out of the demo",)),
     (3, "In wave 1", "journey", ("Wave 1 · help-desk reset",)),
     (4, "Twelve days later", "journey", ("Thu 5 Nov 13:52", "Tue 17 Nov 14:57")),
+    (4, "uses the same phone", "journey", ("and both used device",)),
     (4, "confirmed pattern-1", "journey", ("belongs to confirmed pattern-1",)),
     (4, "blocks at step 3", "journey", ("Memory on flags step 3", "gave a block")),
+    (4, "first flags the cash-out itself", "journey", ("Memory off: caught at the harm", "cash-out")),
     (4, "fifty-nine minutes later", "journey", ("Flagged 59 min earlier",)),
+    (4, "another crew of the same ring", "journey", ("Wave 2 · another crew of the same ring",)),
     (7, "One shows a false alarm", "walkthroughs", ("a genuine customer blocked", "is a false positive")),
     (7, "memory on flags five", "journey", ("5 of 139",)),
     (7, "memory off four", "journey", ("+1 vs memory off (4)",)),
@@ -270,8 +276,9 @@ class View:
 
 
 # Finds a place by its text among the visible text of the page and returns page rectangles. ``after``
-# narrows the search to what follows other texts. Tables drawn on a canvas and charts are found as the
-# next one after a text; a table's rows come from its accessibility tree, a chart's points from its data.
+# narrows the search to what follows other texts. Tables, charts, images and select boxes are found as
+# the next one after a text; a table's rows come from its accessibility tree, a chart's points from its
+# data.
 LOCATE = r"""
 ({kind, text, after = [], row = null, trace = null, actions = null}) => {
   const chars = [], from = [];
@@ -325,7 +332,8 @@ LOCATE = r"""
     }
     return null;
   }
-  const what = {table: '[data-testid="stDataFrame"] canvas, table', plot: '.js-plotly-plot', image: 'img'};
+  const what = {table: '[data-testid="stDataFrame"] canvas, table', plot: '.js-plotly-plot', image: 'img',
+    choice: '[role=group]:has([role=combobox])'};
   const next = [...document.querySelectorAll(what[kind])].find(e => !e.parentElement.closest('canvas')
     && e.checkVisibility() && node.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
   if (!next) return null;
@@ -557,7 +565,11 @@ def running_demo(runs: Path, work: Path) -> Iterator[str]:
             yield url
         finally:
             app.terminate()
-            app.wait(timeout=20)
+            try:
+                app.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                app.kill()
+                app.wait()
 
 
 def _open_demo(browser: Browser, url: str, width: int, scale: float = 2) -> Any:
@@ -638,8 +650,10 @@ JOURNEY = {
     "no scores": place("the search score plays no part", "text", WHY),
 }
 INTRO = {
+    "title": place("Remember the Attacker"),
     "replay": place("Replay"),
     "world": place("Development world"),
+    "choice": place("Development world", "choice"),
     "arms": place("Memory off: arm A's shape"),
     "actions": place("Actions"),
     "what": place("What am I looking at?", "card"),
@@ -691,7 +705,8 @@ def fold_updates(markdown: str) -> str:
     """The walkthroughs with every case update folded to its heading and a list of the three on top.
 
     The full file is a thousand lines. Nothing is reworded: the list repeats each walkthrough's own
-    "Why this case" words, which are part of its evaluator's view."""
+    "Why this case" words, which are part of its evaluator's view. A line on the page says what was
+    added and folded."""
     out, folded = [], False
     for line in markdown.splitlines():
         if line.startswith("#"):
@@ -704,7 +719,10 @@ def fold_updates(markdown: str) -> str:
         raise SystemExit("the walkthroughs do not have three showcases")
     listed = "\n".join(f"- **{n}**: {r}" for n, r in zip(names, reasons, strict=True))
     top = next(i for i, line in enumerate(out) if line.startswith("## "))
-    contents = f"The three walkthroughs (evaluator's words for why each case was picked):\n\n{listed}\n"
+    contents = (
+        f"The three walkthroughs (evaluator's words for why each case was picked):\n\n{listed}\n\n"
+        "*Changed for this video only: this list was added, and each case update is folded to its heading.*\n"
+    )
     return "\n".join([*out[:top], "<!--contents-->", "", contents, "<!--/contents-->", "", *out[top:]])
 
 
@@ -801,6 +819,7 @@ class Look:
     arrive: float
     view: View
     camera: Rect
+    fade: bool = False  # fade there instead of travelling over what lies between
 
 
 @dataclass(frozen=True)
@@ -832,12 +851,24 @@ class Camera:
         self.marks: list[Mark] = []
         self.insets: list[Inset] = []
 
-    def cut(self, at: float, view: View, *rects: Rect, zoom: float = 1.75) -> None:
-        self._add(Look(at, at, view, self._fit(view, rects, zoom)))
+    def cut(self, at: float, view: View, *rects: Rect, zoom: float = 1.75, top: bool = False) -> None:
+        """Show ``rects`` from ``at`` on, in the middle, or with nothing above them if ``top``."""
+        camera = self._fit(view, rects, zoom)
+        if top:
+            camera = Rect(camera.x, around(*rects).y, camera.w, camera.h)
+        self._add(Look(at, at, view, camera))
 
-    def move(self, arrive: float, view: View, *rects: Rect, over: float = 1.6, zoom: float = 1.75) -> None:
-        """Travel to ``rects`` and be there at ``arrive`` (a fade if the view is another one)."""
-        self._add(Look(arrive - over, arrive, view, self._fit(view, rects, zoom)))
+    def move(
+        self,
+        arrive: float,
+        view: View,
+        *rects: Rect,
+        over: float = 1.6,
+        zoom: float = 1.75,
+        fade: bool = False,
+    ) -> None:
+        """Travel to ``rects`` and be there at ``arrive`` (always a fade if the view is another one)."""
+        self._add(Look(arrive - over, arrive, view, self._fit(view, rects, zoom), fade))
 
     def mark(self, start: float, end: float, rects: Sequence[Rect], color: str = ON) -> None:
         self.marks.append(Mark(start, end, tuple(rects), color, words=False))
@@ -875,7 +906,7 @@ class Camera:
         camera = look.camera
         if share < 1:
             last = self.looks[n - 1]
-            if last.view is look.view:
+            if last.view is look.view and not look.fade:
                 a, b = last.camera, look.camera
                 camera = Rect(*(p + (q - p) * share for p, q in zip(_tuple(a), _tuple(b), strict=True)))
             else:
@@ -967,11 +998,11 @@ def film(
     c.highlight(s1.when("Each channel sees"), s1.when("and most detectors"), title.at["agents"])
     c.highlight(s1.when("and most detectors"), s1.end, title.at["confirms"])
 
-    c.cut(s2.start, intro, Rect(0, 0, 1550, 700))
+    c.cut(s2.start, intro, intro["replay"], intro["title"], intro["what"], intro["held out"])
     c.move(
         s2.when("This is a replay"), intro, intro["replay"], intro["world"], intro["arms"], intro["actions"]
     )
-    c.mark(s2.when("development world 100"), s2.when("run twice"), [_below(intro["world"], 48)])
+    c.mark(s2.when("development world 100"), s2.when("run twice"), [around(intro["world"], intro["choice"])])
     c.mark(s2.when("run twice"), s2.when("Rules agents"), intro.at["arms"])
     c.move(s2.when("agents on FakeMeko"), intro, intro["what"], intro["held out"])
     c.highlight(s2.when("agents on FakeMeko"), s2.when("The demo hides"), intro.at["rules agents"])
@@ -1002,9 +1033,10 @@ def film(
     )
     c.mark(s4.when("The evaluator's view"), s4.end, journey.at["ring"])
 
+    # Nothing above "Why?" may show: the end of the step table is there, without its "(evaluator)" header.
     both = [journey[n] for n in ("why", "step", "off action", "on action")]
-    c.move(s5.start + 1.8, journey, *both, over=1.8)
-    c.highlight(s5.start + 1.8, s5.when("why the guard"), journey.at["step"])
+    c.cut(s5.start, journey, *both, top=True)
+    c.highlight(s5.start + 0.6, s5.when("why the guard"), journey.at["step"])
     column = [journey[n] for n in ("off action", "on action", "recognised", "guard", "match")]
     c.move(s5.when("the guard allows"), journey, *column, over=1.2)
     c.mark(
@@ -1038,7 +1070,8 @@ def film(
 
     c.cut(s7.start, walk, walk["title"], walk["contents"])
     c.highlight(s7.when("generated from"), s7.when("One shows"), walk.at["generated"])
-    c.move(s7.when("a false alarm"), walk, walk["truth"], walk["why"], walk["labels"], over=2.6)
+    # A fade: scrolling would show the first walkthrough's outcomes after their label has left the picture.
+    c.move(s7.when("a false alarm"), walk, walk["truth"], walk["why"], walk["labels"], over=0.8, fade=True)
     c.highlight(s7.when("a false alarm"), s7.when("here memory on"), walk.at["false alarm"])
     beside = _part(walk["labels"], 0.5, 0, 1, 1)
     c.insets.append(Inset(s7.when("here memory on"), s7.end, insets["genuine"], beside))
@@ -1065,11 +1098,6 @@ def _wide(view: View, r: Rect) -> Rect:
 def _part(r: Rect, left: float, top: float, right: float, bottom: float) -> Rect:
     """A part of ``r``, in shares of its width and height."""
     return Rect(r.x + left * r.w, r.y + top * r.h, (right - left) * r.w, (bottom - top) * r.h)
-
-
-def _below(label: Rect, height: float) -> Rect:
-    """A field and the label above it."""
-    return Rect(label.x, label.y, 240, label.h + height)
 
 
 def _title(view: View, frame: Frame) -> View:
@@ -1164,19 +1192,26 @@ def write_videos(
 ) -> None:
     writer = _encoder(captioned, clean, camera.frame)
     last, rows = None, b""
-    for n in range(round(script.end_card.end * FPS)):
-        t = n / FPS
-        state = camera.state(t)
-        if state != last:
-            last, rows = state, camera.picture(state).tobytes()
-        lower, said = captions_at(script, t)
-        for piece in (rows, bands[lower, None], bands[lower, said]):
-            writer.stdin.write(piece)  # type: ignore[union-attr]
-        if n % (FPS * 10) == 0:
-            print(f"  {t:3.0f} s of {script.end_card.end:.0f} s", flush=True)
-    writer.stdin.close()  # type: ignore[union-attr]
-    if writer.wait() != 0:
-        raise SystemExit("ffmpeg failed")
+    try:
+        for n in range(round(script.end_card.end * FPS)):
+            t = n / FPS
+            state = camera.state(t)
+            if state != last:
+                last, rows = state, camera.picture(state).tobytes()
+            lower, said = captions_at(script, t)
+            for piece in (rows, bands[lower, None], bands[lower, said]):
+                writer.stdin.write(piece)  # type: ignore[union-attr]
+            if n % (FPS * 10) == 0:
+                print(f"  {t:3.0f} s of {script.end_card.end:.0f} s", flush=True)
+        writer.stdin.close()  # type: ignore[union-attr]
+        if writer.wait() != 0:
+            raise SystemExit("ffmpeg failed")
+    except BrokenPipeError:
+        raise SystemExit("ffmpeg failed") from None
+    finally:
+        if writer.poll() is None:
+            writer.kill()
+            writer.wait()
 
 
 def checked_times(script: Script) -> list[tuple[str, float]]:
@@ -1200,6 +1235,19 @@ def contact_sheet(pictures: Sequence[tuple[str, float, Image.Image]], path: Path
         draw.text((x + 8, y + 4), f"{name}, {int(t) // 60}:{t % 60:04.1f}", fill="#191919", font=font)
         sheet.paste(picture.resize((w, h), Image.Resampling.LANCZOS), (x, y + label))
     sheet.save(path, quality=88)
+
+
+def previews(
+    script: Script, camera: Camera, bands: dict[tuple[str | None, str | None], bytes]
+) -> list[tuple[str, float, Image.Image]]:
+    """The checked frames, without making the video."""
+    from PIL import Image
+
+    size, out = (camera.frame.width, camera.frame.height), []
+    for name, t in checked_times(script):
+        rows = camera.picture(camera.state(t)).tobytes() + bands[captions_at(script, t)]
+        out.append((name, t, Image.frombytes("RGB", size, rows)))
+    return out
 
 
 def frames_of(video: Path, script: Script) -> list[tuple[str, float, Image.Image]]:
@@ -1242,7 +1290,7 @@ def write_gif(view: View, bands: Bands, lower: str, path: Path, work: Path) -> N
     total, said = one + two + three + four, []
     for seconds, text in GIF_STORY:
         said += [text] * round(seconds * GIF_FPS)
-    folder = work / "gif"
+    folder, made = work / "gif", work / "loop.gif"
     folder.mkdir()
     for n in range(round(total * GIF_FPS)):
         # The first picture is complete, for places that show a GIF as a still.
@@ -1255,8 +1303,9 @@ def write_gif(view: View, bands: Bands, lower: str, path: Path, work: Path) -> N
     subprocess.run(  # noqa: S603 - the ffmpeg of imageio-ffmpeg
         [_ffmpeg(), "-y", "-loglevel", "error", "-framerate", str(GIF_FPS), "-i", str(folder / "%04d.png"),
          "-filter_complex", "split[a][b];[a]palettegen=max_colors=96:stats_mode=full[p];"
-         "[b][p]paletteuse=dither=none:diff_mode=rectangle", "-loop", "0", str(path)], check=True,
+         "[b][p]paletteuse=dither=none:diff_mode=rectangle", "-loop", "0", str(made)], check=True,
     )  # fmt: skip
+    shutil.copyfile(made, path)
     print(f"{path}: {total:.1f} s, {path.stat().st_size / 1e6:.2f} MB")
 
 
@@ -1316,8 +1365,6 @@ def prepare(
 
 
 def main() -> None:
-    from PIL import Image
-
     parser = argparse.ArgumentParser(description="Record the silent draft of the demo video.")
     parser.add_argument("--out", type=Path, default=ROOT / "data" / "generated" / "demo-video")
     parser.add_argument("--gif", type=Path, default=None, help="also write the README's loop to this file")
@@ -1330,18 +1377,18 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="rta-video-", ignore_cleanup_errors=True) as private:
         camera, bands = prepare(script, Path(private), args.fonts, args.gif)
-    if args.preview:
-        size = (camera.frame.width, camera.frame.height)
-        pictures = []
-        for name, t in checked_times(script):
-            rows = camera.picture(camera.state(t)).tobytes() + bands[captions_at(script, t)]
-            pictures.append((name, t, Image.frombytes("RGB", size, rows)))
-    else:
-        captioned = args.out / "demo-captioned.mp4"
-        write_videos(script, camera, bands, captioned, args.out / "demo-clean.mp4")
-        (args.out / "demo.srt").write_text(srt(script), encoding="utf-8")
-        pictures = frames_of(captioned, script)
-    contact_sheet(pictures, args.out / "contact-sheet.jpg")
+    # The files of the last recording are replaced only when all the new ones are complete.
+    with tempfile.TemporaryDirectory(prefix="unfinished-", dir=args.out) as unfinished:
+        new = Path(unfinished)
+        if args.preview:
+            pictures = previews(script, camera, bands)
+        else:
+            write_videos(script, camera, bands, new / "demo-captioned.mp4", new / "demo-clean.mp4")
+            (new / "demo.srt").write_text(srt(script), encoding="utf-8")
+            pictures = frames_of(new / "demo-captioned.mp4", script)
+        contact_sheet(pictures, new / "contact-sheet.jpg")
+        for file in sorted(new.iterdir()):
+            file.replace(args.out / file.name)
     print(f"written to {args.out}")
 
 

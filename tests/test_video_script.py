@@ -127,6 +127,26 @@ def test_folding_the_walkthroughs_keeps_headings_and_drops_only_update_bodies():
         assert f"#### Update 1: ev-{n}" in folded
         assert f"seen {n}" in folded
         assert f"- **Walkthrough {n}: case-000{n}**: a reason {n}" in folded
+    assert "Changed for this video only: this list was added" in folded
+
+
+def test_a_failed_recording_keeps_the_files_of_the_last_one(tmp_path, monkeypatch):
+    names = ("demo-captioned.mp4", "demo-clean.mp4", "demo.srt", "contact-sheet.jpg")
+    for name in names:
+        (tmp_path / name).write_text("the last recording")
+
+    def fails(script, camera, bands, captioned, clean):
+        captioned.write_text("half a video")
+        raise SystemExit("ffmpeg failed")
+
+    monkeypatch.setattr(R, "prepare", lambda *_: (None, None))
+    monkeypatch.setattr(R, "write_videos", fails)
+    monkeypatch.setattr(R.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(sys, "argv", ["record_demo.py", "--out", str(tmp_path)])
+    with pytest.raises(SystemExit, match="ffmpeg failed"):
+        R.main()
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(names)
+    assert all((tmp_path / name).read_text() == "the last recording" for name in names)
 
 
 def test_the_readme_shows_the_small_loop_with_its_caption():
