@@ -170,6 +170,17 @@ ADDED = {
 }
 
 
+def added(alarm: D.FalseAlarm) -> str:
+    """Everything that memory added to the score at a false alarm, or nothing."""
+    if alarm.evidence not in ADDED:
+        return ""
+    too = " and a shared signal from another case"
+    if alarm.evidence == "indicator":
+        too = ", and code accepted a shared signal from another case"
+    also = alarm.corroborated and alarm.evidence != "corroboration"
+    return f", because {ADDED[alarm.evidence]}{too if also else ''}"
+
+
 def price(demo: D.Demo) -> str:
     """Evaluator's view: the genuine customers memory on flagged and memory off did not, and why."""
     alarms = D.extra_false_alarms(demo)
@@ -179,8 +190,7 @@ def price(demo: D.Demo) -> str:
         )
     each = "; ".join(
         f"{a.account_id} got a {D.ACTION_NAMES[a.flag.action]} at score {a.flag.score}, where memory off "
-        f"gave a {D.ACTION_NAMES[a.off_action]} at {a.off_score}"
-        + (f", because {ADDED[a.evidence]}" if a.evidence in ADDED else "")
+        f"gave a {D.ACTION_NAMES[a.off_action]} at {a.off_score}" + added(a)
         for a in alarms
     )
     more = D.plural(len(alarms), "more genuine customer")

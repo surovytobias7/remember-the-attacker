@@ -284,7 +284,7 @@ memory's 30 extra wave-2 catches in the [pilot](detection.md), 22 came from exac
 from recalled patterns and 1 from a shared signal. The demo says so beside the case. World 105 is
 also better than most for memory: 3 extra catches, where the pilot's average is 1.5 per world.
 `rta walkthrough --pick showcase` keeps a rule of its own ([walkthroughs](walkthroughs.md)), which
-picks the same case on worlds 105 and 100, but not on every world (on 112 and 114 it picks another).
+picks the same case on worlds 105 and 100, but not on every world (on 106, 112, 114, 115 and 119 it picks another).
 
 On world 105 the showcase is W2-05, a phishing-proxy takeover. Both arms missed W1-02, the first
 such attack; the analyst confirmed it, and memory on kept it as pattern-2. Eleven days after the

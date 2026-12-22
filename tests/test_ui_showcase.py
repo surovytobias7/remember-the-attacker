@@ -242,6 +242,15 @@ def test_the_extra_false_alarms_are_told_with_their_cause(demo: D.Demo, without:
         "memory off gave a step-up at 68, because code accepted a shared signal from another case. "
         + G.PILOT_PRICE
     )
+    # A recalled pattern and a shared signal can both add to the score, and then both are named.
+    both = dataclasses.replace(alarm, evidence="behaviour")
+    assert G.added(both) == ", because code accepted a recalled pattern and a shared signal from another case"
+    assert (
+        G.added(dataclasses.replace(both, corroborated=False)) == ", because code accepted a recalled pattern"
+    )
+    assert G.added(dataclasses.replace(alarm, evidence="indicator")).endswith(
+        "attack matched, and code accepted a shared signal from another case"
+    )
     same = dataclasses.replace(demo, runs={**demo.runs, D.ON: demo.runs[D.OFF]})
     assert G.price(same) == (
         f"**What memory cost here:** no genuine customer was flagged with memory on only. {G.PILOT_PRICE}"

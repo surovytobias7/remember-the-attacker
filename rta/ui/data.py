@@ -1292,7 +1292,8 @@ class FalseAlarm:
     flag: Step  # memory on's first hold or block on the customer's own activity (index: replay position)
     off_score: int  # memory off on the same event
     off_action: str
-    evidence: str  # what memory added at that flag (EVIDENCE_NAMES)
+    evidence: str  # the strongest memory evidence at that flag (EVIDENCE_NAMES)
+    corroborated: bool = False  # a verified shared signal added to the score at that flag
 
 
 def extra_false_alarms(demo: Demo) -> list[FalseAlarm]:
@@ -1320,8 +1321,10 @@ def extra_false_alarms(demo: Demo) -> list[FalseAlarm]:
             continue
         event_id, base = d["event_id"], off.decision_by_event[d["event_id"]]
         flag = Step(on.position[event_id], event_id, parse_ts(d["ts"]), int(d["score"]), d["action"])
+        trace = in_force[event_id]
+        shared = bool(trace and trace.get("corroboration"))
         alarms.append(
-            FalseAlarm(account_id, flag, int(base["score"]), base["action"], classify(in_force[event_id]))
+            FalseAlarm(account_id, flag, int(base["score"]), base["action"], classify(trace), shared)
         )
     return alarms
 
