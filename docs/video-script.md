@@ -147,7 +147,7 @@ summary, and the two boxes side by side at step 5: 76 and a block with all confi
 step-up without confirmed-2. The demo replays the world with the shorter analyst feed; it does not
 filter the results.
 
-**Narration:** "What if the analyst had not confirmed that attack? In that replay, the block is gone: the
+**Narration:** "What if the analyst never confirmed the earlier attack? In that replay, the block is gone: the
 score is 64, not 76." (22 words)
 
 ### 7. The honest note (1:56-2:11)
@@ -229,7 +229,9 @@ The video does not mention it, because that sentence would be out of date when t
   a command or the demo, and never generate or replay a reported world for the recording.
 - Do not show any panel that runs live Meko, a model, or reads a settings file. The demo needs none.
   Shot 10 shows a page with the counts of runs that ended on 16 December 2026.
-- Keep an "evaluator's view" label in the picture when showing campaigns, crews, rings or outcomes.
+- Where a picture of the demo shows a campaign, crew, ring or outcome, keep an evaluator mark in it:
+  "evaluator's view", "(evaluator)" or "evaluator's choice". The cards and the results pages (shots 1, 9, 10
+  and 11) show published totals; their captions say where these come from.
 - Every shot keeps its lower-third caption: "Development world 105 · FakeMeko · not a result" in shots
   2-5, 7 and 8, "What-if on development world 105 · FakeMeko · not a result" in shot 6, "Frozen v1 study ·
   worlds 3-22 · FakeMeko, not live Meko" in shots 1, 9 and 11, "Tuning worlds 0-1 · live Meko · a check, not

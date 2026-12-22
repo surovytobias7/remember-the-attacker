@@ -288,7 +288,7 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (5, "three patterns came back", "hard case", ("The patterns datapack returned 3 patterns",)),
     (5, "accepted one and rejected two", "hard case", ("Code accepted pattern-2 and rejected the other 2",)),
     (5, "The search score plays no part", "hard case", ("the search score plays no part",)),
-    (6, "What if the analyst had not confirmed", "what-if", ("What if the analyst had not confirmed it?",)),
+    (6, "What if the analyst never confirmed", "what-if", ("What if the analyst had not confirmed it?",)),
     (6, "In that replay", "what-if", ("memory on was replayed without confirmed-2",)),
     (6, "the block is gone", "what-if", ("Never flagged: the score peaks at 71", "code accepted none")),
     (6, "64, not 76", "what-if", ("Step 5: score 76, block.", "Step 5: score 64, step-up.")),

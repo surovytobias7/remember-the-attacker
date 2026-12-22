@@ -122,7 +122,7 @@ def test_the_figures_of_the_readme_loop_are_checked_against_the_same_page():
         r"pattern-\d+|\d+ min before the harm|peaks at \d+, \d+ points? under the cutoff", told
     )
     assert len(figures) == 4
-    assert [f for f in figures if f not in checked] == []
+    assert [f for f in figures if not re.search(rf"(?<![\w-]){re.escape(f)}(?!\w)", checked)] == []
     # No other figure is in the loop: only the numbers of the two waves are left.
     assert re.findall(r"\w+ \d+", re.sub("|".join(figures), "", told)) == ["Wave 1", "Wave 2"]
 
