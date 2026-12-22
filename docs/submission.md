@@ -296,8 +296,7 @@ change the frozen v1 findings.
 uv sync --extra ui
 uv run --extra ui rta demo                 # development world 100, opens http://127.0.0.1:8501
 uv run --extra ui rta demo --seed 107      # another development world (100-119)
-uv run rta walkthrough data/generated/demo/demo-seed-100-memory-patterns-rules \
-                       data/generated/demo/demo-seed-100-memory-off-rules
+uv run rta walkthrough data/generated/demo/demo-seed-100-memory-patterns-rules data/generated/demo/demo-seed-100-memory-off-rules
 uv run pytest -m "not live"                # the tests; nothing calls Meko, AMP or a model
 ```
 
