@@ -497,9 +497,8 @@ def statements(report: dict[str, Any]) -> list[str]:
     weight, strict = d["memory_weight"], strict_cutoffs(report)
     flags, delay = weight["first_flag"], weight["delay"]
     assert flags["none"] == 0  # "all 108 catches would still have come before the harm"
-    assert (
-        weight["later_by_evidence"]["indicator"] == flags["later"]
-    )  # "All 61 cases had an exact identifier"
+    # "All 61 cases had an exact identifier ... and its points alone put the flag where C had it"
+    assert weight["later_by_evidence"]["indicator"] == weight["later_identifier_enough"] == flags["later"]
     ours, theirs = weight["time_early"]["recorded"], d["time_early"]["A"]["2"]
     bare = weight["time_early"]["without_points"]
     lead = {key: (ours[key] - bare[key], ours[key] - theirs[key]) for key in ("mean_steps", "mean_minutes")}
@@ -611,8 +610,8 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" {high:.0%} flagged, {strict['C'][mid]['wave2']} against {strict['A'][mid]['wave2']} at most"
         f" {mid:.0%}, and {strict['C'][low]['wave2']} against {strict['A'][low]['wave2']} at most {low:.0%}."
         f" The cutoffs for {high:.0%} are the frozen ones",
-        f"At C's cutoff of {strictest}, {left} of its {strict['C'][low]['wave2']} catches would be left"
-        f" without them. C without the points, at its own cutoff for {low:.0%}, catches {own}",
+        f"At C's cutoff for {low:.0%} ({strictest}), {left} of its {strict['C'][low]['wave2']} catches would"
+        f" be left without them. C without the points, at its own cutoff for {low:.0%}, catches {own}",
         f"in arm C's {worlds} reported runs, {weight['genuine_customers_with_exact_match']} genuine customers"
         " had one",
         f"{len(paused)} of the {used} runs paused once each at a usage limit:"

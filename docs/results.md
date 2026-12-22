@@ -38,8 +38,8 @@ come from the same saved runs. No number published before changed.
 - **It also flagged them earlier.** On average over the 120 campaigns, C's first flag came **3.48 steps**
   and 49.3 minutes before the harm, A's **1.68 steps** and 13.5 minutes (a miss counts as 0). Half of that
   lead in steps, and about three quarters of it in minutes, goes away without the points that the code adds
-  to the score for a memory match. Every flag that these points made earlier had an exact identifier in the
-  case, which needs no Meko. This is [a description without a
+  to the score for a memory match. The points for an exact identifier, which needs no Meko, are enough for
+  every flag that they made earlier. This is [a description without a
   test](#how-much-earlier-the-points-for-memory-make-the-flags-description-no-test).
 - **Most of the extra catches had an exact identifier, which needs no Meko.** Of the 35 campaigns that
   only C caught early, 30 had an exact identifier of a confirmed attack in the case, which the code
@@ -49,8 +49,8 @@ come from the same saved runs. No number published before changed.
 - **At stricter cutoffs the gap is wider, with two caveats.** Where each arm flags at most 1% of genuine
   customers, C still catches 96 of 120 campaigns and A 27. This is
   [exploratory](#at-stricter-cutoffs-exploratory-no-test): the cutoffs are read off these same worlds. And
-  genuine customers here never touch a remembered attacker's account, device or number, so an exact match
-  raises no false alarm; in a real bank it can.
+  genuine customers here never touch a remembered attacker's account, device, phone number or server address,
+  so an exact match raises no false alarm; in a real bank it can.
 - **Memory did not help against new attacks.** On wave 3 (new playbooks on new infrastructure), C
   caught **2 of 100** against A's **10 of 100**. This is H2, a secondary test: raw p = 0.0215,
   **Holm-adjusted p = 0.0645**, so the study does not establish a difference in either direction,
@@ -225,10 +225,9 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
 - **At C's cutoff the points do not decide whether a campaign is caught, but often when.** Without them all
   108 catches would still have come before the harm. At 61 of the 108 the first flag would have come later,
   by 1.77 steps and 51.9 minutes on average (median 2 steps and 36.7 minutes); at 47 it is the same event.
-  The first [reported walkthrough](walkthroughs-reported.md) shows one of the later ones.
 - **A good part of C's lead over A is these points:** 0.90 of the 1.80 steps, and 26.4 of the 35.8 minutes.
 - **What they add at this cutoff needs no Meko.** All 61 cases had an exact identifier of a confirmed attack at C's
-  first flag, which the code matches itself.
+  first flag, which the code matches itself, and its points alone put the flag where C had it.
 - **"Without the points" is not "without memory".** The channel agents are told which confirmed patterns the
   code found in the case, by identifier or by steps, before they give their risks. So the rest of C's lead
   can be memory's effect on their answers, but also the difference between two runs of a model. This count
@@ -237,8 +236,8 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
   [whether a campaign is caught](#at-stricter-cutoffs-exploratory-no-test).
 - This was counted after the results were known, by a rule that was
   [committed before the count](protocol-changes/2026-12-22-t3-results-weight-and-strict-cutoffs.md). Added
-  after it were only the evidence in the 61 cases and the number of genuine customers with an exact match
-  (none, see the [limitations](#limitations)).
+  after it were only the evidence in the 61 cases, whether the identifier's points alone are enough, and the
+  number of genuine customers with an exact match (none, see the [limitations](#limitations)).
 
 ## Secondary tests H2-H6
 
@@ -424,11 +423,12 @@ _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397cee
 - **First caveat: this is exploratory.** The cutoffs are read off the same worlds on which they are scored,
   after the results were known. No cutoff of the study was chosen from this table, and it changes no test.
 - **Second caveat: this world makes it easier for memory.** Genuine customers never touch a remembered
-  attacker's account, device or number ([`docs/world.md`](world.md#oracle-check)), so an exact match with a
-  confirmed attack raises no false alarm. In a real bank it can, so the gap there may be smaller.
-- **The points for memory decide more here.** At C's cutoff of 97, 62 of its 96 catches would be left without
-  them. C without the points, at its own cutoff for 1%, catches 73: more than A, B and B0, but its model
-  had been told the confirmed patterns that the code found.
+  attacker's account, device or phone number ([`docs/world.md`](world.md#oracle-check)) or server address, so
+  an exact match with a confirmed attack raises no false alarm. In a real bank it can, so the gap there may
+  be smaller.
+- **The points for memory decide more here.** At C's cutoff for 1% (97), 62 of its 96 catches would be left
+  without them. C without the points, at its own cutoff for 1%, catches 73: more than A, B and B0, but its
+  model had been told the confirmed patterns that the code found.
 - **Without memory the rules do better than the model agents** at all three shares (B0 against A).
 
 ### Per-world spread
@@ -523,11 +523,11 @@ The protocol asks for these too, and the evaluator's report does not have them:
 - **Synthetic worlds.** One generator (world-v1.1), one fictional bank of 150 customers per world,
   30 days, three attack waves. The effect size is the one observed in these worlds.
 - **This world is easier for memory than a real bank.** Genuine customers share payees, devices and phone
-  numbers with each other, but never with a remembered attacker ([`docs/world.md`](world.md#oracle-check)).
-  So an exact match with a confirmed attack cannot raise a false alarm here: in arm C's 20 reported runs, 0
-  genuine customers had one. In a real bank it can (a mule account that also receives genuine payments, a
-  shared VPN exit), and memory's false alarms would have to be measured there. That C flags no more genuine
-  customers than A rests partly on this.
+  numbers with each other, but never with a remembered attacker ([`docs/world.md`](world.md#oracle-check)),
+  and none uses an attacker's server address. So an exact match with a confirmed attack cannot raise a false
+  alarm here: in arm C's 20 reported runs, 0 genuine customers had one. In a real bank it can (a mule account
+  that also receives genuine payments, a shared VPN exit), and memory's false alarms would have to be
+  measured there. That C flags no more genuine customers than A rests partly on this.
 - **Wave 3 weakness.** C caught 2/100 wave-3 campaigns against A's 10/100; memory of confirmed
   campaigns does not generalise to new playbooks on new infrastructure here (see above).
 - **Budget overruns per world.** Pooled benign rates are under 5%, but arms A, B and C each exceed
