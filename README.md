@@ -40,13 +40,13 @@ Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef
 - **The main test,** fixed before these runs, rejects "memory makes no difference" for returning campaigns here:
   +27.5 percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm guard passed.
 - **New attacks:** memory did not help, although we expected it to: 2 of 100, against 10 without it.
-  The secondary test does not confirm that difference.
+  Its secondary test does not confirm that difference.
 - **What evidence the catches had:** 35 campaigns were caught in time only with memory, 2 only without it. Of
   the 35, 30 had an exact identifier of a confirmed attack, which code matches without Meko; 3 had a recalled
   pattern and no exact identifier, 2 had neither
   ([counted after the results](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
-  In a stress test where returning attackers reuse no identifier, memory caught 58 of 120, against 2 without
-  it, nearly all of them [help-desk resets](docs/no-reuse.md)
+  In a stress test with no reused identifiers, memory caught 58 of 120, against 2 without it, nearly all of
+  them [help-desk resets](docs/no-reuse.md)
   ([development worlds](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026), rules agents,
   FakeMeko; **not a study result**).
 - **Limits:** one generator, with [far more attacks](docs/world.md) than a real bank. Genuine customers never
@@ -59,20 +59,20 @@ Stricter cutoffs, planted memories and more: [the longer story](docs/submission.
 ### What ran on live Meko
 
 On 15-16 December 2026 the detector with memory and the same model agents ran on live Meko, on the two
-tuning worlds, where the cutoffs were fitted. The two runs that count caught and flagged as many as on
-FakeMeko, with about 500 turns, 500 writes and 1,000 searches ([counts](docs/tuning-results.md)).
+tuning worlds, where the cutoffs were fitted. The two runs that count made about 500 turns, 500 writes and
+1,000 searches ([counts](docs/tuning-results.md)). They caught and flagged as many as on FakeMeko.
 
 **On live Meko, 99.5% of events got the same action as on FakeMeko (two tuning worlds, not a result of the
 study).** Most events are quiet; where the agents were asked, it was 97.0%. The differences come from the
-model, not from Meko. But live Meko almost never returned a signal that holds every word of the search
-question (1 of 89 times, FakeMeko 98 of 98). [Limits and one live decision](docs/live-evidence.md).
+model, not from Meko. But live Meko almost never returned another case's signal that holds every word of the
+search question (1 of 89 times, FakeMeko 98 of 98). [Limits and one live decision](docs/live-evidence.md).
 
 Planned, not run yet: a [live replication](docs/live-january.md) on three study worlds (January 2027) and a
-[live showcase](docs/live-showcase.md) of the features used only on FakeMeko so far.
+[live showcase](docs/live-showcase.md) of the Meko features used only on FakeMeko so far.
 
 ## See it
 
-You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13 or newer.
+You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13+.
 
 ```sh
 git clone https://github.com/surovytobias7/remember-the-attacker.git
@@ -87,10 +87,10 @@ Recall is the rarer kind: of the 35 campaigns that only memory caught early in t
 identifier of a confirmed attack, 3 a recalled pattern instead and 2 neither._
 
 Without memory the bank still asked for more proof five times here (a step-up). The study counts only holds
-and blocks as catches, not whether a step-up would have stopped the attacker.
+and blocks as catches. It does not count whether a step-up would have stopped the attacker.
 
-The demo replays waves 1 and 2 of one development world (`--seed`, 100-119) with memory off and on, rules
-agents on FakeMeko: no API key or quota. More: [demo guide](docs/ui.md),
+The demo replays waves 1 and 2 of a development world (`--seed`, 100-119), memory off and on, rules agents
+on FakeMeko: no API key or quota. More: [demo guide](docs/ui.md),
 [print a trace](docs/submission.md#try-it), [video script](docs/video-script.md).
 
 ## Read more
