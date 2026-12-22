@@ -426,7 +426,7 @@ def statements(report: dict[str, Any]) -> list[str]:
     counts = ", ".join(map(str, citing["D-naive"]))
     only = d["memory_evidence"]["only_treatment"]
     had = only["by_evidence"]
-    assert had["indicator"] > only["campaigns"] / 2  # "most of that", "most of the extra catches"
+    assert had["indicator"] > only["campaigns"] / 2  # "Most of the extra catches"
     for group in ("only_treatment", "all_caught"):  # "No catch needed the weight"
         assert not any(d["memory_evidence"][group]["missed_without_memory"].values())
     found = [
@@ -459,8 +459,9 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" {of['2'] // worlds} wave-2 campaigns caught early",
         # the tests
         primary["verdict"],
-        f"stood behind most of the extra catches, {had['indicator']} of {only['campaigns']}, and Meko's"
-        f" recall alone (here its stand-in's) behind {had['behaviour'] + had['corroboration']}",
+        f"{had['indicator']} of the {only['campaigns']} extra catches had an exact identifier, which a list"
+        " kept next to the detector gives without Meko, and in"
+        f" {had['behaviour'] + had['corroboration']} only Meko's recall (here its stand-in's) had found",
         f"A caught {primary['cells']['both']} of the {k['C', '2']} too",
         f"the observed direction favours the rules ({k['B0', '2']} against {k['A', '2']})",
         f"C caught {k['C', '3']} of {of['3']} wave-3 campaigns early, A {k['A', '3']} of {of['3']}"

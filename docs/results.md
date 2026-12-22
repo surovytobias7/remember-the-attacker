@@ -34,9 +34,9 @@ runs. No number published before changed.
   sign-flip **p = 0.000015** over the 20 worlds, with about the same share of genuine customers
   flagged (A 126, C 125 of 2,680: **4.7%** for both after rounding). This is the primary endpoint;
   it is tested on its own, not Holm-adjusted.
-- **Exact identifiers stood behind most of that, not recall.** Of the 35 campaigns that only C caught
-  early, 30 had an exact identifier of a confirmed attack in the case, which the code matches without
-  Meko, and 3 had only a recalled pattern ([a description without a
+- **Most of the extra catches had an exact identifier, not only recall.** Of the 35 campaigns that only
+  C caught early, 30 had an exact identifier of a confirmed attack in the case, which the code matches
+  without Meko, and 3 had only a recalled pattern ([a description without a
   test](#what-memory-evidence-the-catches-had-description-no-test)).
 - **Memory did not help against new attacks.** On wave 3 (new playbooks on new infrastructure), C
   caught **2 of 100** against A's **10 of 100**. This is H2, a secondary test: raw p = 0.0215,
@@ -161,9 +161,9 @@ and names the strongest evidence in the case, as the
 
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
-- **What this means for the use of Meko:** in these runs a list of confirmed identifiers kept next to
-  the detector stood behind most of the extra catches, 30 of 35, and Meko's recall alone (here its
-  stand-in's) behind 3.
+- **What this means for the use of Meko:** in these runs 30 of the 35 extra catches had an exact
+  identifier, which a list kept next to the detector gives without Meko, and in 3 only Meko's recall
+  (here its stand-in's) had found something.
 - **The table says what the case had, not what the model relied on.** No catch needed the weight that the
   code adds for memory: the model's own channel risks reached the cutoff without it. Arms A and C differ
   only in memory and in their own cutoffs, so memory's effect lies in the model's answers. The channel
