@@ -6,8 +6,8 @@ there on 15-16 Dec ([results](tuning-results.md)). So **the quota ledger and the
 the server**. Step 6's freeze was made on 17 Dec 2026 (PR #81, tag `tuning-freeze`,
 [`rta/tuning-freeze.json`](../rta/tuning-freeze.json)); its reservation (item 5) and step 7, the
 live replication of arm C on worlds 3-5 planned for January 2027, run on the server too, on the
-owner's go. Where a step says
-"the owner's computer", read the server. The steps follow the [evaluation protocol](evaluation-protocol.md) and items L5-L8, B1-B2 and B11 of
+owner's go ([runbook](live-january.md)). Where a step says "the owner's computer", read the server.
+The steps follow the [evaluation protocol](evaluation-protocol.md) and items L5-L8, B1-B2 and B11 of
 [`docs/tuning-freeze.md`](tuning-freeze.md). The code is described in
 [`docs/live-runs.md`](live-runs.md) (live runs), [`docs/live-tuning.md`](live-tuning.md) (the
 guided tuning runs), [`docs/time-to-searchable.md`](time-to-searchable.md) and
@@ -166,8 +166,8 @@ command wrote (a failed run and its repeat both).
 
 **Done on 17 Dec 2026** for items 1-4: the record-only freeze PR is PR #81, tagged
 `tuning-freeze`. Whether the reservation of item 5 was made is not recorded in the repository;
-check it in January with `rta usage`, which shows the month's reservations, before the first live
-world. The items are kept as they were planned.
+[`docs/live-january.md`](live-january.md) makes and checks it before the first live world. The items
+are kept as they were planned.
 
 After the last live tuning run (its repeat or a rerun included), when no live tuning run will be
 measured any more:
@@ -193,24 +193,11 @@ measured any more:
 
 **Send:** `searchable.json`, and the output of `rta live reserve` and `rta usage` after it.
 
-## 7. In January 2027: before each live world
+## 7. In January 2027: the live replication
 
 The freeze record names the replication: arm C on worlds 3-5, planned for January 2027, before
-the end date 10 Jan 2027, 23:59 UTC. Before each live world of the replication, with no other Meko
-traffic:
+the end date 10 Jan 2027, 23:59 UTC. Its runbook is a page of its own,
+**[`docs/live-january.md`](live-january.md)**: what must hold before the first world, the commands of
+each world in order, the days, what to do when something fails, and what to publish afterwards.
 
-1. Portal reading.
-2. `uv run rta budget reconcile --budget budget.json --ledger <ledger file> --portal turns=<t> --portal memory_search=<s> --portal context_search=<c> --portal memory_add=<a> --worlds-done <worlds already run> --repeats-used <repeat allocations spent> --out reconcile-<seed>.json`
-   with the ledger file `~/.rta/meko-ledger.jsonl` (or `RTA_LEDGER_FILE`). It writes nothing to the
-   ledger.
-3. If it prints `Do not start the world.`, stop and tell the coordinator. Otherwise it prints the
-   `--cost` and `--portal` options for the world's run.
-
-4. Run the world (arm C, model agents; the cutoff is read from the freeze record):
-   `uv run rta run --seed <n> --memory patterns --agents model --live-confirm --out data/generated/live-runs <the --cost and --portal options that reconcile printed>`
-   It is refused before anything is spent unless the freeze record lists the seed, the run starts
-   in January 2027 before the end date, the costs are the record's and the `study` reservation
-   holds ([`docs/live-runs.md`](live-runs.md), "The live replication on the reported worlds (step 6)"). It waits the record's
-   settle time (or 20 minutes) after each write and turn, so one world takes many hours.
-
-**Send:** each `reconcile-<seed>.json` and the command's output.
+**Send:** each `reconcile-<seed>.json`, the command's output and the portal readings before and after.

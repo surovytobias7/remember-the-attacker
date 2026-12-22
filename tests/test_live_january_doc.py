@@ -1,0 +1,58 @@
+"""The commands of the January runbook, docs/live-january.md, are commands this ``rta`` takes, with
+the freeze record's costs: a mistyped or outdated option would be found on the day of a run."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import shlex
+from pathlib import Path
+
+from rta.commands import register_all
+from rta.detect.live import RUN_BUCKETS
+from rta.freeze import REPEAT_ALLOCATIONS, load_record
+
+ROOT = Path(__file__).parents[1]
+TEXT = (ROOT / "docs" / "live-january.md").read_text("utf-8")
+RECORD = ROOT / "rta" / "tuning-freeze.json"
+OPTIONS = [f"--cost={bucket}=1" for bucket in RUN_BUCKETS] + [
+    f"--portal={bucket}=0" for bucket in RUN_BUCKETS
+]
+
+
+def commands() -> list[list[str]]:
+    """Every ``rta`` command of the page, in its blocks and its tables, without ``rta``."""
+    blocks = "\n".join(re.findall(r"^ *```sh\n(.*?)^ *```", TEXT, re.DOTALL | re.MULTILINE))
+    lines = [re.sub(r"\s#.*", "", line) for line in re.sub(r"\\\n\s*", " ", blocks).splitlines()]
+    lines += re.findall(r"`(uv run rta [^`]*)`", TEXT)
+    found = [match[1] for line in lines if (match := re.search(r'(?:uv run rta|/rta") (.*)', line))]
+    filled = [command.replace("<options>", " ".join(OPTIONS)) for command in found]
+    return [shlex.split(re.sub(r"<[^>]*>", "1", command)) for command in filled]
+
+
+def parsed() -> list[argparse.Namespace]:
+    parser = argparse.ArgumentParser(prog="rta")
+    register_all(parser.add_subparsers(dest="command", required=True))
+    return [parser.parse_args(argv) for argv in commands()]
+
+
+def test_every_command_of_the_runbook_is_one_rta_takes():
+    given = parsed()  # an option rta does not have ends the parser
+    assert {args.command for args in given} >= {"agreement", "budget", "live", "model", "run", "usage"}
+    (run,) = [args for args in given if args.command == "run"]
+    assert (run.seed, run.memory, run.agents, run.live_confirm) == (3, "patterns", "model", True)
+    assert run.live_rerun is None
+    assert run.cutoff is None  # read from the freeze record
+
+
+def test_the_reservation_is_the_freeze_record_s():
+    record = load_record(RECORD)
+    assert record is not None
+    assert record.live_replication is not None
+    (reserve,) = [args for args in parsed() if args.command == "live" and hasattr(args, "repeats")]
+    assert reserve.month == record.named_month
+    assert reserve.worlds == len(record.live_replication.seeds)
+    assert reserve.repeats == REPEAT_ALLOCATIONS
+    assert dict(item.split("=") for item in reserve.cost) == {
+        bucket: str(record.costs[bucket].cost) for bucket in RUN_BUCKETS
+    }
