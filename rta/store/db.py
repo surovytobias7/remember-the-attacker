@@ -26,6 +26,11 @@ from psycopg import sql
 from rta.config import AMP_SSL_MODES, SCHEMA_NAME, DatabaseTarget, Settings, amp_host_port
 
 CONNECT_TIMEOUT_S = 20
+# A run keeps one connection, and between two of its queries many minutes can pass (a live run waits
+# before each memory read). Probes keep a firewall or load balancer on the way from dropping it as idle,
+# and a dead one is noticed within two minutes instead of the system's hours. No effect on a socket.
+KEEPALIVE = {"keepalives": 1, "keepalives_idle": 60, "keepalives_interval": 15, "keepalives_count": 4,
+             "tcp_user_timeout": 60_000}  # fmt: skip
 # A world or run id: letters, digits, '.', '_' and '-', at most 64 characters (matches the CHECK
 # constraints of migration 0001).
 WORLD_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -133,7 +138,11 @@ def connect(settings: Settings, *, schema: str | None = None) -> psycopg.Connect
     quiet_driver_logs()
     try:
         conn = psycopg.connect(
-            **params, connect_timeout=CONNECT_TIMEOUT_S, application_name="rta-store", autocommit=True
+            **params,
+            **KEEPALIVE,
+            connect_timeout=CONNECT_TIMEOUT_S,
+            application_name="rta-store",
+            autocommit=True,
         )
     except psycopg.Error as exc:
         raise StoreError(f"Database: {describe(exc)}.") from None

@@ -93,7 +93,8 @@ jobs:
         shell: bash
         run: |
           uv run pytest -m "not live" -rs tests/test_store.py tests/test_store_db.py \
-            tests/test_detect_store.py tests/test_detect_store_db.py | tee store.log
+            tests/test_detect_store.py tests/test_detect_store_db.py \
+            tests/test_showcase_store_db.py | tee store.log
           ! grep -q SKIPPED store.log
       - name: Load and time a world from the command line
         shell: bash

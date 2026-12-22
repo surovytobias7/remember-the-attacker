@@ -11,8 +11,10 @@ import pytest
 import rta
 from rta.config import Settings
 from rta.detect import showcase
+from rta.detect.store_backend import world_id_for
 from rta.freeze import load_record
 from rta.memory.ledger import MONTHLY_CAPS
+from rta.world import generate
 from tests.test_live_january_doc import parsed
 
 TEXT = (Path(__file__).parents[1] / "docs" / "live-showcase.md").read_text("utf-8")
@@ -20,14 +22,29 @@ TEXT = (Path(__file__).parents[1] / "docs" / "live-showcase.md").read_text("utf-
 
 def test_every_command_of_the_page_is_one_rta_takes():
     given = parsed(TEXT)  # an option rta does not have ends the parser
-    assert {args.command for args in given} == {"live", "run", "showcase", "store"}
+    assert {args.command for args in given} == {"live", "showcase", "store"}
     showcases = [args for args in given if args.command == "showcase"]
-    assert [(args.check, args.live_confirm) for args in showcases] == [
-        (False, False), (True, False), (False, True),
-    ]  # fmt: skip
-    assert "\nRTA_MEKO_MODE=live uv run rta showcase --check" in TEXT  # else its first line says NO
+    dry, check, live = (False, False), (True, False), (False, True)
+    assert [(args.store, (args.check, args.live_confirm)) for args in showcases] == [
+        *[("postgres", step) for step in (dry, check, live)],  # the first choice
+        *[("memory", step) for step in (dry, check, live)],  # the fallback: live Meko alone,
+        ("postgres", dry),  # and the database alone
+    ]
+    assert TEXT.count("\nRTA_MEKO_MODE=live uv run rta showcase --check") == 2  # else its first line says NO
     assert {args.seed for args in showcases} == {showcase.SEED}
-    assert {args.seed for args in given if args.command == "run"} == {0}  # all the event store takes
+
+
+def test_the_world_the_page_drops_is_the_showcase_s():
+    dropped = {args.world_id for args in parsed(TEXT) if getattr(args, "store_command", None) == "drop"}
+    assert dropped == {world_id_for(generate(showcase.SEED))}
+
+
+def test_the_service_gets_the_database_the_shell_has():
+    """The live run of the first choice reads the same settings file as the commands before it."""
+    first, fallback = (part.split("```sh", 1)[1] for part in TEXT.split("## Fallback: two runs"))
+    assert '. "$AMP"' in first
+    assert '--property=EnvironmentFile="$AMP"' in first
+    assert "$AMP" not in fallback
 
 
 def test_its_numbers_are_the_dry_run_s(monkeypatch, tmp_path):

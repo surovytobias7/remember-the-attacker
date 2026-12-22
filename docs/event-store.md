@@ -100,6 +100,20 @@ confirmed, the feed item, signals, indicators, events) is in `pattern_registry.e
 integer score and the evidence ids in `decisions.evidence`. The run on Meko AMP is still to be
 measured (the endpoint is down); local timings are in the detection docs.
 
+**Which worlds.** A detection run on the store is one of the tuning worlds 0 and 1 or of the development
+worlds 100-119 (`check_store_seed`), before any connection is made. The burned seed 2, the reported worlds
+3-22 and v2's scenarios are refused, whatever the freeze record unlocks. `rta run --store postgres` takes the
+tuning worlds, and `rta showcase --store postgres` the development worlds.
+
+**Beside live Meko.** Only [the showcase](live-showcase.md) uses the store in a run on live Meko, and only when
+asked with `--store postgres` ([`rta/detect/showcase_store.py`](../rta/detect/showcase_store.py)). Such a run is
+paid for, so it does not end with its database: it is refused before the start without a ready one, and from a
+failure in the middle on the in-process joins answer. `rta run` still fails when its database does.
+
+**One connection** serves a run from its start to its end. It sends TCP keepalives after a minute of silence,
+because a live run can go many minutes between two statements, and a dead connection is noticed within about
+two minutes.
+
 ## Commands
 
 ```sh
@@ -151,7 +165,8 @@ machine and for synthetic data only. `stop` stops it.
 ## Tests and the gate
 
 `tests/test_store.py` needs no database (settings, file checks, migrations, error messages).
-`tests/test_store_db.py` and `tests/test_detect_store_db.py` (the detector on the store) run when `RTA_TEST_DATABASE_URL` is set and names a server on this
+`tests/test_store_db.py`, `tests/test_detect_store_db.py` (the detector on the store) and
+`tests/test_showcase_store_db.py` (the showcase on it) run when `RTA_TEST_DATABASE_URL` is set and names a server on this
 machine (a numeric loopback address or a socket; the tests create and drop schemas, so they
 skip a remote URL). The check follows libpq: a `hostaddr` (or `PGHOSTADDR`) must be a loopback
 address, `PGHOST` counts when the URL names no host (a value the URL gives, even an empty one,

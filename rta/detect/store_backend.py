@@ -46,8 +46,10 @@ from rta.config import Settings
 from rta.detect.agents import PatternMatch
 from rta.detect.features import WINDOW_SECONDS, behaviour
 from rta.detect.feed import FeedItem
-from rta.detect.memory import Pattern, SharedMemory
+from rta.detect.memory import MemoryMode, Pattern, SharedMemory
 from rta.detect.pipeline import RunResult
+from rta.detect.poisoning import Poisoning
+from rta.detect.run import RUNNABLE_SEEDS
 from rta.store import StoreError, connect, load_world, migrate, read_world
 from rta.store.queries import indicator_hits, reuse_as_of
 from rta.store.results import CaseRow, DecisionRow, abandon_run, begin_run, confirm_pattern, finish_run
@@ -62,6 +64,17 @@ CONFIRMED_BY = "analyst feed"
 
 def _ts(text: str) -> datetime:
     return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+
+
+def check_store_seed(seed: int) -> None:
+    """A run on the event store is one of a tuning world (0, 1) or a development world (100-119). The
+    burned seed 2, the reported worlds (3-22), whatever the freeze record unlocks, and the scenarios of
+    v2 (negative seeds) are refused: none of them runs on a database."""
+    if seed not in RUNNABLE_SEEDS:
+        raise StoreError(
+            "The event store takes runs of the tuning worlds 0 and 1 and of the development worlds 100-119"
+            " only."
+        )
 
 
 def world_id_for(world: WorldData) -> str:
@@ -216,6 +229,7 @@ class StoreBackend:
         """Connect (``RTA_DATABASE``: a URL or Meko AMP), bring the schema up to date, load the
         world if it is not there yet and start the run under a staging id. ``run_id`` is the
         output directory's; the store keeps it with the world's digest (``store_run_id``)."""
+        check_store_seed(world.seed)
         conn = connect(settings)
         try:
             migrate(conn)
@@ -229,6 +243,10 @@ class StoreBackend:
         backend = cls(conn, world_id, final, staging, batch=batch)
         backend.loaded = loaded
         return backend
+
+    def memory(self, mode: MemoryMode, gateways: Mapping[str, Any], poisoning: Poisoning) -> StoreMemory:
+        """The run's shared memory, with its confirmed indicators in this store."""
+        return StoreMemory(mode, gateways, poisoning=poisoning, registry=self.registry)
 
     def finish(self, result: RunResult) -> dict[str, Any]:
         """Write the run's cases and decisions; returns what was written and how many queries the
