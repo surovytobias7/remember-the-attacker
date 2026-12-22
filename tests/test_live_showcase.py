@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import psycopg
 import pytest
 from pydantic import SecretStr
 
@@ -501,3 +502,29 @@ def test_fakemeko_keeps_what_the_showcase_stores(frozen, tmp_path):
     assert isinstance(there.fake, FakeMeko)
     assert len(there.fake.tokens) == 4
     assert {(row["input_tokens"], row["output_tokens"]) for row in there.fake.tokens} == {(0, 0)}
+
+
+# ----- the event store, without a database (with one: tests/test_showcase_store_db.py) --------------
+
+
+def test_without_store_no_database_is_touched(frozen, tmp_path, monkeypatch):
+    monkeypatch.setattr(psycopg, "connect", lambda *a, **k: pytest.fail("a database was called"))
+    record = go(tmp_path)
+    assert "event_store" not in record
+    assert "store" not in record["stats"]
+
+
+def test_store_postgres_needs_a_database_that_answers(frozen, tmp_path, capsys, monkeypatch):
+    command = ["showcase", "--store", "postgres", "--out", str(tmp_path / "out")]
+    assert main(command) == 2
+    assert "refused (nothing was spent): the event store is not ready: Database 'url' needs: RTA_" in (
+        capsys.readouterr().out
+    )
+    # Nothing listens on port 1.
+    monkeypatch.setenv("RTA_DATABASE_URL", "postgresql://someone:hunter2@127.0.0.1:1/rta")
+    assert main(command) == 2
+    printed = capsys.readouterr().out
+    assert "the event store is not ready: Database: could not connect" in printed
+    assert not [word for word in ("someone", "hunter2", "127.0.0.1") if word in printed]
+    assert not (tmp_path / "out").exists()
+    refused(tmp_path, "the event store is not ready", replace(OPTIONS, postgres=True))

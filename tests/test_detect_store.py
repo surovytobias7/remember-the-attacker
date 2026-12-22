@@ -15,6 +15,7 @@ from rta.detect import store_backend
 from rta.detect.pipeline import RunResult
 from rta.detect.run import replay_world
 from rta.detect.store_backend import StoreBackend, StoreRegistry, result_rows, store_run_id
+from rta.store import StoreError
 from rta.store.queries import IndicatorHit
 
 
@@ -51,6 +52,32 @@ def test_a_database_error_is_reported_by_category_only(tmp_path, monkeypatch, ca
     assert main(["run", "--memory", "off", "--store", "postgres", "--out", str(tmp_path)]) == 2
     out = capsys.readouterr().out
     assert out.strip() == "Event store: database: database error 42501 (InsufficientPrivilege)."
+
+
+def test_only_tuning_and_development_worlds_run_on_the_store(monkeypatch):
+    """The gate comes before any connection, and no freeze record opens it. No world is built here."""
+    asked = []
+
+    def connect(settings):
+        asked.append(settings)
+        raise StoreError("no database here")
+
+    monkeypatch.setattr(store_backend, "connect", connect)
+    monkeypatch.setattr("rta.freeze.unlocked_seeds", lambda *a, **k: frozenset(range(3, 23)))
+
+    def start(seed: int) -> None:
+        world = SimpleNamespace(seed=seed, manifest={"sha256": {"events.jsonl": "a" * 64}})
+        StoreBackend.open(None, world, "r", arm="patterns", meko_mode="fake", config={})
+
+    for seed in (0, 1, *range(100, 120)):
+        with pytest.raises(StoreError, match="no database here"):
+            start(seed)
+    assert len(asked) == 22
+    # Seed 2 and the reported seeds, the seeds next to the development worlds, and v2's scenarios.
+    for seed in (*range(2, 23), 99, 120, -20001, -21001, -21020):
+        with pytest.raises(StoreError, match="the development worlds 100-119 only"):
+            start(seed)
+    assert len(asked) == 22
 
 
 def test_the_stored_run_id_names_the_world():

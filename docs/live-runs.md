@@ -22,7 +22,8 @@ run live without it: the live development measurement of step 4 of the freeze pl
 takes any of these seeds.
 Live runs also refuse `--fit`, `--poisoning` and `--store postgres`: τ(C, live) is fitted from
 live tuning runs' records afterwards (`rta tau`, [`docs/live-tau.md`](live-tau.md)), and the
-poisoning arms and the event store run on FakeMeko.
+poisoning arms run on FakeMeko, as does `rta run` on the event store. Only
+[the showcase](live-showcase.md) can use the event store beside live Meko.
 
 ## The live replication on the reported worlds (step 6)
 
