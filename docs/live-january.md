@@ -141,12 +141,16 @@ Never stop the service by hand: a stopped run is a failed run.
    ([why](agreement.md#what-hit3-cannot-say)): say so beside it, and give every measure of live Meko's
    own search that the same report prints, whatever it shows.
 3. In the same pull request, the sentences that still call the replication planned: `README.md`
-   ("Results"), [`docs/submission.md`](submission.md) (one place),
+   ("What ran on live Meko"), [`docs/submission.md`](submission.md) (one place),
    [`docs/results.md`](results.md) ("Limitations" and the list of what was not run),
    [`docs/walkthroughs-reported.md`](walkthroughs-reported.md), [`docs/video-script.md`](video-script.md)
    (the narration), [`docs/live-day.md`](live-day.md) (its introduction and section 7),
    [`docs/tuning-freeze.md`](tuning-freeze.md) ("Current state" and row L1),
    [`docs/meko-usage.md`](meko-usage.md) and the results page of the demo (`rta/ui/results_app.py`).
-   `git grep -n "lanned for January\|January 2027"` finds them.
+   `git grep -n "lanned for January\|January 2027"` finds them. Judging is 18-24 January, so merge this
+   before it. Once the [live showcase](live-showcase.md) has run, these change too: `README.md` ("Not run
+   yet"), its own page, [`docs/meko-usage.md`](meko-usage.md), [`docs/detection.md`](detection.md),
+   [`docs/playbooks.md`](playbooks.md) and [`docs/retrieval-gaps.md`](retrieval-gaps.md)
+   (`git grep -n "live-showcase.md"`).
 
 The submission is due on 17 January, 23:59 PT (18 January, 07:59 UTC), a week after the end date.
