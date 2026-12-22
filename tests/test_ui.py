@@ -156,7 +156,7 @@ def test_the_demo_never_replaces_a_directory_it_did_not_make(tmp_path: Path) -> 
         asyncio.run(prepare(tmp_path, SEED))
     assert (foreign / "notes.txt").read_text("utf-8") == "keep me\n"
     assert (other / "decisions.jsonl").read_text("utf-8") == "mine\n"
-    assert main(["demo", "--prepare-only", "--runs", str(tmp_path)]) == 2
+    assert main(["demo", "--prepare-only", "--seed", str(SEED), "--runs", str(tmp_path)]) == 2
 
 
 def test_demo_settings_are_fake_whatever_the_environment_says(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -415,6 +415,7 @@ def _views(demo: D.Demo) -> list:
         D.campaign_rows(demo),
         D.showcase_candidates(demo),
         D.first_confirmation(demo),
+        D.extra_false_alarms(demo),
         *(D.activity_feed(demo, arm) for arm in D.ARMS),
         *(D.learning(demo, arm) for arm in D.ARMS),
     ]
@@ -474,7 +475,7 @@ def test_showcase_is_a_deterministic_memory_win(demo: D.Demo, runs: Path) -> Non
 def test_showcase_ranking_prefers_decisive_then_lead_then_id(demo: D.Demo) -> None:
     candidates = D.showcase_candidates(demo)
     assert candidates
-    keys = [(not s.decisive, -s.lead.minutes, s.campaign.campaign_id) for s in candidates]
+    keys = [(not s.carried, not s.decisive, -s.lead.minutes, s.campaign.campaign_id) for s in candidates]
     assert keys == sorted(keys)
     for s in candidates:
         assert s.decisive == (s.on.outcome == "before" and s.off.outcome != "before")
@@ -935,7 +936,7 @@ def test_the_data_layer_imports_no_ui_library() -> None:
 def test_demo_prepare_only_needs_no_streamlit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     runs = tmp_path / "runs"
     assert main(["demo", "--prepare-only", "--runs", str(runs)]) == 0
-    assert "replayed off, patterns" in capsys.readouterr().out
+    assert f"world {D.DEFAULT_SEED}: replayed off, patterns" in capsys.readouterr().out
     assert main(["demo", "--prepare-only", "--runs", str(runs)]) == 0
     assert "both replays are current" in capsys.readouterr().out
 

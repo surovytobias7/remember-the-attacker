@@ -2,19 +2,24 @@
 
 `rta demo` replays one development world twice, with memory off (arm A's shape) and memory on
 (arm C's shape: shared signals plus confirmed patterns), and opens a Streamlit app that tells the
-story in under five minutes: the analyst confirms a wave-1 campaign, a wave-2 campaign reuses
-some of its infrastructure (on world 100, another crew of the same ring on the same device), and
-the memory arm, which knows only that the case matches the confirmed pattern, flags it earlier
-than the arm without memory.
+story in under five minutes: the analyst confirms a wave-1 campaign, a wave-2 campaign follows its
+steps or reuses some of its infrastructure, and the memory arm, which knows only that the case
+matches the confirmed pattern, flags it earlier than the arm without memory. The default is world
+105, chosen because the story there is a recall from Meko's memory that counted; most of memory's
+extra catches are not of that kind ([The showcase campaign](#the-showcase-campaign)).
 
 ```
-uv run --extra ui rta demo                  # world 100, opens http://127.0.0.1:8501
+uv run --extra ui rta demo                  # world 105, opens http://127.0.0.1:8501
 uv run --extra ui rta demo --seed 107       # another development world (100-119)
 uv run rta demo --prepare-only              # only produce the two replays (no Streamlit needed)
 uv run --extra ui rta demo --refresh        # replay both arms again
 # the app alone; replays if needed
-uv run --extra ui streamlit run rta/ui/app.py --server.showEmailPrompt false -- --seed 100
+uv run --extra ui streamlit run rta/ui/app.py --server.showEmailPrompt false -- --seed 105
 ```
+
+The sidebar opens any other development world, and so does the page's address:
+`http://127.0.0.1:8501/?world=100` shows world 100 whatever the default is. The address follows the
+sidebar.
 
 It needs no API key and spends no Meko quota: both replays use rules agents on FakeMeko through
 `rta.detect.run.run_world`, as `rta run` and `rta pilot` do, at the default cutoff 72 (the
@@ -55,22 +60,31 @@ Streamlit never ran, the terminal would wait for an answer, with no app served u
 ## What it shows
 
 The header has four figures: wave-2 campaigns caught before the harm with memory on, against
-memory off; how much earlier memory on flagged the showcase campaign, and against what (memory
-off's first flag, or the harm when memory off never flags it); genuine customers flagged before
-wave 3 per arm; and the patterns memory on learned from the analyst. The first three are the
-evaluator's view and say so. Above them, an open expander **What am I looking at?** gives a
+memory off; how much earlier memory on flagged the showcase campaign, and against what ("flagged
+earlier" than memory off's first flag, or "flagged before harm" when memory off never flags it);
+genuine customers flagged before wave 3 per arm; and the patterns memory on learned from the
+analyst. The first three are the evaluator's view and say so. Above them, an open expander **What am I looking at?** gives a
 first-time viewer five lines: a development world (not a result), the two arms and the actions,
 what memory adds, the two views kept apart, and where to start. 🧠 marks memory on recognising
 a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts come from [`rta/ui/guide.py`](../rta/ui/guide.py). Then six tabs:
 
-1. **From wave 1 to wave 2.** Four beats (the confirmed wave-1 campaign, the analyst's
-   confirmation, the wave-2 campaign memory on recognised, the earlier flag). The beats say what
+1. **From wave 1 to wave 2.** First a blue **Why this case?** box: why this case is shown (a
+   recalled pattern carried the catch; or none did on this world, and memory on caught it before the harm
+   and memory off did not; or neither, and it has the longest lead), what
+   carried memory's 30 extra catches in the pilot (22 exact identifiers, 7 recalled patterns, 1 shared
+   signal; the generator links the ring's later campaigns to wave 1 by construction), memory's gain on this world against the pilot's average, that it is a development world and
+   not a result, and what memory cost here: each genuine customer flagged with memory on only, with
+   both arms' scores and what memory added, with the pilot's figures (102 of 2,680 genuine customers
+   flagged with memory on, 93 with memory off). Then four beats (the confirmed wave-1 campaign, the analyst's
+   confirmation, the wave-2 campaign memory on recognised, the earlier flag; where memory off never
+   flags the campaign, how close its score came to the cutoff). The beats say what
    memory on itself knew (the identifier or the behaviour that matched the confirmed pattern) and,
    marked as the evaluator's view, who ran each campaign: a reused identifier does not mean the
    same attacker, since the generator gives a ring's crews shared infrastructure. A green
    **Attack pattern remembered** box then says, in the arm's view only, which case memory on
    recognised as which confirmed pattern, learned from which analyst feed item, by what (the
-   matched identifier or the behaviour), and what it did; a caption under it, marked as the
+   matched identifier or the behaviour), what it did and, for a behaviour match, how many patterns the
+   search returned, where this one ranked and what code accepted; a caption under it, marked as the
    evaluator's view, names the confirmed wave-1 campaign the pattern came from and how the crews
    and the ring relate; only for an exact indicator match across two crews of one ring does it add
    that the identifier is infrastructure the ring's crews share (world 100's case).
@@ -104,7 +118,9 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
 2. **Memory on vs off.** Campaigns caught before the harm per wave and arm (waves 1 and 2), the
    genuine customers flagged and stepped up per arm before wave 3, and every wave-1 and wave-2
    campaign with each arm's outcome, first flag and lead (with what the lead is measured
-   against). A genuine customer is any customer who
+   against) and what carried the lead: the strongest memory evidence at memory on's first flag, in the
+   classes of `rta recall` (exact identifier, recalled pattern, shared signal). The genuine customers
+   flagged with memory on only are named with the cause. A genuine customer is any customer who
    is not the victim of a wave-1 or wave-2 campaign; they count as flagged (or stepped up) when an
    event of theirs before wave 3, not labelled as an attack, got a hold or block (or a step-up).
    This is not the protocol's whole-month benign figure in `summary.json`, which reaches into
@@ -128,7 +144,9 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
    often other cases recalled them.
 6. **Meko context.** What a judge scores under "Use of Meko", per run and per case. A notice
    heads the tab: these are FakeMeko replays (an in-process stand-in that answers the same tools
-   as Meko) of a development world, waves 1 and 2, so no figure is a live Meko result.
+   as Meko) of a development world, waves 1 and 2, so no figure is a live Meko result. Where a recalled
+   pattern carried the showcase, a line under it says that the case was chosen for that, with the
+   pilot's split.
    - **What the system learned, and who confirmed it.** Four boxes tell one pattern's story in
      the arm's view: the analyst's feed item that confirmed the attack, the pattern code built from
      it and the card it wrote to the knowledge base, a later case that matched the pattern and
@@ -231,8 +249,11 @@ neither the tuning worlds nor the reported worlds are shown; the reported study 
 
 `pick_showcase` chooses deterministically among the wave-2 campaigns on which memory on counted a
 confirmed pattern no later than its first flag (hold or block), so the story can credit the
-pattern, and flagged earlier than memory off. It prefers, in this order: a campaign memory on
-caught before the harm and memory off did not; the longest lead; the campaign id. The lead runs
+pattern, and flagged earlier than memory off. It prefers, in this order: a campaign that memory on
+caught before the harm and memory off did not, where a recalled pattern carried the flag (the flagged
+case counts a pattern that `context_search` returned and code verified, and no exact identifier of a
+confirmed attack); any other campaign that memory on caught before the harm and memory off did not;
+the longest lead; the campaign id. The lead runs
 from memory on's first flag to memory off's, or to the harm when memory off never flagged the
 campaign, and the app says which. The
 pattern's source is the feed item it was learned from (`summary.json`'s feed log), matched to the
@@ -241,6 +262,27 @@ identifiers the arm matched, derived from the events it saw as the detector deri
 identifiers on the matched event that the confirmed events also used). The crews and the ring
 come from `campaigns.json`, so the story marks them as the evaluator's view. When memory gains
 nothing on a world, the app says so and still shows any campaign.
+
+**The rule and the default world were chosen for what they show.** The first preference was added on
+22 Dec 2026, after a look at waves 1 and 2 of all twenty development worlds, because on world 100,
+the default until then, no recalled pattern carried a catch. This is the rarer kind of catch: of
+memory's 30 extra wave-2 catches in the [pilot](detection.md), 22 came from exact identifiers, 7
+from recalled patterns and 1 from a shared signal. The demo says so beside the case. World 105 is
+also better than most for memory: 3 extra catches, where the pilot's average is 1.5 per world.
+`rta walkthrough --pick showcase` keeps a rule of its own ([walkthroughs](walkthroughs.md)), which
+picks the same case on worlds 105 and 100, but not on every world (on 112 and 114 it picks another).
+
+On world 105 the showcase is W2-05, a phishing-proxy takeover. Both arms missed W1-02, the first
+such attack; the analyst confirmed it, and memory on kept it as pattern-2. Eleven days after the
+confirmation the same crew (evaluator's view) attacks another customer with a new device, payee and IP
+address, so no exact identifier matches. At step 5 of 6 the patterns search returns three patterns,
+pattern-2 first (search score 0.907); code accepts pattern-2, because the case follows its ordered
+steps, and rejects the other two. Memory on blocks at score 76, 13 minutes before the cash-out. Memory off comes close and does not
+flag it: 64 at that step and 71 at the cash-out, one point under the cutoff of 72, with a step-up each
+time. Memory on catches 6 of 6 wave-2 campaigns before the harm, memory off 3; of the three extra
+catches, W2-05 and W2-06 were carried by a recalled pattern and W2-02 by an exact identifier. Before
+wave 3 memory on flags 4 of 139 genuine customers, one more than memory off (3): on C0059's case code
+accepted a shared signal from another case, which turned a step-up (68) into a hold (74).
 
 On world 100 the showcase is W2-02, a credential-stuffing takeover: memory on matches pattern-1
 by an exact indicator (device fp-d6c71945d150, which the confirmed help-desk takeover W1-04 also
@@ -273,8 +315,9 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   [`rta/ui/gaps_app.py`](../rta/ui/gaps_app.py) lays it out. Tested in
   [`tests/test_ui_gaps.py`](../tests/test_ui_gaps.py), with held-out inputs scrambled.
 - [`rta/ui/guide.py`](../rta/ui/guide.py): the reading aids, pure Python like `data.py`: the
-  intro, the "memory recognised" texts (the arm's view, which never names a campaign, crew or
-  ring) and their evaluator's-view captions, and the Meko context's case labels. Tested in
+  intro, why the case is shown and what memory cost, the "memory recognised" texts (the arm's view,
+  which never names a campaign, crew or ring) and their evaluator's-view captions, and the Meko
+  context's case labels. Tested in
   [`tests/test_ui_guide.py`](../tests/test_ui_guide.py), with held-out inputs scrambled.
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
   each in a temporary directory that is stamped and then moved into place. The replays carry the
@@ -289,6 +332,9 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
 - [`tests/test_ui_meko.py`](../tests/test_ui_meko.py): the Meko context tab's data layer on real
   replays of world 100 (counts, case context, labels kept out, held-out inputs scrambled, the
   walkthrough export) and the tab through `AppTest` (skipped without the `ui` extra).
+- [`tests/test_ui_showcase.py`](../tests/test_ui_showcase.py): the default world and its showcase on
+  real replays of worlds 105 and 100, the statement of why it is shown (its figures are compared with
+  [`docs/detection.md`](detection.md)), and the page's address.
 - [`tests/test_ui.py`](../tests/test_ui.py): the data layer on real replays of world 100, the
   command, and the app through Streamlit's `AppTest` (skipped without the `ui` extra; run it with
   `uv run --extra ui pytest tests/test_ui.py`).

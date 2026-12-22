@@ -240,7 +240,8 @@ def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
     st.caption(
         "`rta walkthrough --pick showcase` over these two replays: a case caught earlier thanks to a "
         "recalled confirmed pattern, a genuine customer blocked, held or stepped up, and a "
-        "cross-channel case. Each walkthrough ends with its evaluator's view under its own heading."
+        "cross-channel case. The command has a rule of its own, so on some worlds its first case is not the "
+        "demo's. Each walkthrough ends with its evaluator's view under its own heading."
     )
     st.download_button(
         "Download the showcase walkthroughs (Markdown)",
@@ -256,6 +257,9 @@ def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
 def meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
     st.subheader("Meko context")
     st.info(M.FAKE_MEKO_NOTE)
+    note = G.choice_note(demo, show)
+    if note:
+        st.caption(note)
     try:
         loaded = st.cache_resource(show_spinner=False)(_load)(str(runs), demo.seed)
     except D.DemoDataError as exc:
