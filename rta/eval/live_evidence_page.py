@@ -353,8 +353,8 @@ question with one more word that no memory holds. We have not run it.
 
 The issue also says that `selflearning_verify` always reports `no_change`. No arm of our study calls that
 tool, and no decision depends on it. Only our opt-in explanation of [retrieval gaps](retrieval-gaps.md) shows
-its verdict. The one verdict that we recorded, on 8 December, was `improved`, for a score that went from 0.3999 to
-0.4 ([recorded reply](../spikes/meko/out/09_promoted_and_verify.json)).
+its verdict. The one verdict that we recorded, on 8 December, was `improved`, for a score that went from
+0.3999 to 0.4 ([recorded reply](../spikes/meko/out/09_promoted_and_verify.json)).
 
 **What it means for our system.** Live Meko left out the signals that name everything the current case shows.
 Signals that name nearly the same came back instead. Our code uses a recalled signal only as a
