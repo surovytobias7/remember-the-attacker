@@ -2535,6 +2535,411 @@
       "B0": 0.765625,
       "C": 0.7961783439490446
     },
+    "memory_evidence": {
+      "all_caught": {
+        "by_evidence": {
+          "behaviour": 5,
+          "corroboration": 0,
+          "indicator": 99,
+          "none": 4
+        },
+        "campaigns": 108,
+        "indicator_and_pattern": 7,
+        "indicator_and_recall": 9,
+        "missed_without_memory": {
+          "behaviour": 0,
+          "corroboration": 0,
+          "indicator": 0,
+          "none": 0
+        },
+        "worlds": [
+          {
+            "by_evidence": {
+              "behaviour": 1,
+              "corroboration": 0,
+              "indicator": 3,
+              "none": 1
+            },
+            "seed": 3
+          },
+          {
+            "by_evidence": {
+              "behaviour": 1,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 0
+            },
+            "seed": 4
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 0
+            },
+            "seed": 5
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 0
+            },
+            "seed": 6
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 0
+            },
+            "seed": 7
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 1
+            },
+            "seed": 8
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 4,
+              "none": 0
+            },
+            "seed": 9
+          },
+          {
+            "by_evidence": {
+              "behaviour": 1,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 0
+            },
+            "seed": 10
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 0
+            },
+            "seed": 11
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 0
+            },
+            "seed": 12
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 6,
+              "none": 0
+            },
+            "seed": 13
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 6,
+              "none": 0
+            },
+            "seed": 14
+          },
+          {
+            "by_evidence": {
+              "behaviour": 1,
+              "corroboration": 0,
+              "indicator": 4,
+              "none": 1
+            },
+            "seed": 15
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 6,
+              "none": 0
+            },
+            "seed": 16
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 1
+            },
+            "seed": 17
+          },
+          {
+            "by_evidence": {
+              "behaviour": 1,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 0
+            },
+            "seed": 18
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 4,
+              "none": 0
+            },
+            "seed": 19
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 6,
+              "none": 0
+            },
+            "seed": 20
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 0
+            },
+            "seed": 21
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 5,
+              "none": 0
+            },
+            "seed": 22
+          }
+        ]
+      },
+      "asked_only_by_treatment": 0,
+      "baseline": "A",
+      "cutoff": 89,
+      "only_treatment": {
+        "by_evidence": {
+          "behaviour": 3,
+          "corroboration": 0,
+          "indicator": 30,
+          "none": 2
+        },
+        "campaigns": 35,
+        "indicator_and_pattern": 5,
+        "indicator_and_recall": 7,
+        "missed_without_memory": {
+          "behaviour": 0,
+          "corroboration": 0,
+          "indicator": 0,
+          "none": 0
+        },
+        "worlds": [
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 0,
+              "none": 0
+            },
+            "seed": 3
+          },
+          {
+            "by_evidence": {
+              "behaviour": 1,
+              "corroboration": 0,
+              "indicator": 2,
+              "none": 0
+            },
+            "seed": 4
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 1,
+              "none": 0
+            },
+            "seed": 5
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 2,
+              "none": 0
+            },
+            "seed": 6
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 1,
+              "none": 0
+            },
+            "seed": 7
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 1,
+              "none": 1
+            },
+            "seed": 8
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 2,
+              "none": 0
+            },
+            "seed": 9
+          },
+          {
+            "by_evidence": {
+              "behaviour": 1,
+              "corroboration": 0,
+              "indicator": 2,
+              "none": 0
+            },
+            "seed": 10
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 1,
+              "none": 0
+            },
+            "seed": 11
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 0,
+              "none": 0
+            },
+            "seed": 12
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 1,
+              "none": 0
+            },
+            "seed": 13
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 1,
+              "none": 0
+            },
+            "seed": 14
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 3,
+              "none": 0
+            },
+            "seed": 15
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 4,
+              "none": 0
+            },
+            "seed": 16
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 1,
+              "none": 1
+            },
+            "seed": 17
+          },
+          {
+            "by_evidence": {
+              "behaviour": 1,
+              "corroboration": 0,
+              "indicator": 1,
+              "none": 0
+            },
+            "seed": 18
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 3,
+              "none": 0
+            },
+            "seed": 19
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 1,
+              "none": 0
+            },
+            "seed": 20
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 1,
+              "none": 0
+            },
+            "seed": 21
+          },
+          {
+            "by_evidence": {
+              "behaviour": 0,
+              "corroboration": 0,
+              "indicator": 2,
+              "none": 0
+            },
+            "seed": 22
+          }
+        ]
+      },
+      "treatment": "C",
+      "wave": 2
+    },
     "per_world": {
       "A": {
         "spread": {
