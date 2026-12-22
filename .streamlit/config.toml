@@ -10,6 +10,10 @@ serverAddress = "127.0.0.1"
 # Streamlit sends usage statistics unless told not to; the demo sends nothing anywhere.
 gatherUsageStats = false
 
+[client]
+# No "Deploy" button and no developer menu: they are Streamlit's, not the demo's.
+toolbarMode = "minimal"
+
 [secrets]
 # Read no secrets file: Streamlit would copy its top-level values into the environment.
 files = []

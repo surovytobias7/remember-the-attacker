@@ -50,22 +50,26 @@ statistics off and with its secrets search pointed at a file name in a new priva
 directory, which is empty and removed when the app stops, so Streamlit reads no `~/.streamlit/secrets.toml` or `.streamlit/secrets.toml`
 (it would otherwise copy their values into the environment). A set address also keeps a headless
 Streamlit from looking up the machine's external IP address online. `.streamlit/config.toml`
-sets the same for a direct `streamlit run` from the repository root (`[secrets] files = []`).
+sets the same for a direct `streamlit run` from the repository root (`[secrets] files = []`). Both
+also hide Streamlit's "Deploy" button and developer menu.
 `rta demo` also turns off Streamlit's first-run question for an email address: on a machine where
 Streamlit never ran, the terminal would wait for an answer, with no app served until then. A direct
 `streamlit run` needs `--server.showEmailPrompt false` for that, as in the command above.
 
-![The demo on development world 100: the wave-3 notice, the header figures, the six tabs and the story cards of the first tab](images/ui-journey.png)
+![The first screen of the demo on development world 105: what the page is, the four header figures, the wave-3 notice, the six tabs and the box that says why this case is shown](images/ui-journey.png)
 
 ## What it shows
 
-The header has four figures: wave-2 campaigns caught before the harm with memory on, against
+The header says first what the page is: a replay of one development world with rules agents on
+FakeMeko, the same detector run twice, and not a result. Then it has four figures: wave-2 campaigns caught before the harm with memory on, against
 memory off; how much earlier memory on flagged the showcase campaign, and against what ("flagged
 earlier" than memory off's first flag, or "flagged before harm" when memory off never flags it);
 genuine customers flagged before wave 3 per arm; and the patterns memory on learned from the
-analyst. The first three are the evaluator's view and say so. Above them, an open expander **What am I looking at?** gives a
-first-time viewer five lines: a development world (not a result), the two arms and the actions,
-what memory adds, the two views kept apart, and where to start. 🧠 marks memory on recognising
+analyst. The first three are the evaluator's view and say so. Under them, one line says that wave 3 is
+held out, and a folded box, **What am I looking at?**, gives a first-time viewer five lines: a
+development world (not a result), the two arms and the actions, what memory adds, the two views kept
+apart, and where to start. The figures and the tabs are in sight without scrolling on a screen of
+1440 x 900. 🧠 marks memory on recognising
 a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts come from [`rta/ui/guide.py`](../rta/ui/guide.py). Then six tabs:
 
 1. **From wave 1 to wave 2.** First a blue **Why this case?** box: why this case is shown (a
@@ -95,7 +99,9 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
    one, opens with a green 🧠 **Memory recognised a confirmed attack pattern** line naming the
    pattern, its feed item and how it matched): score
    and action, the guard's verdict, confirmed-pattern matches, the four channel
-   agents' observations, the memories used with their verification verdicts and writers, the
+   agents' observations, the memories used with their verification verdicts and writers (how many code
+   accepted, then those it accepted, then the patterns it rejected; the recalled signals that are only
+   listed are folded into one line with their number and best search score), the
    memories written, the evidence ids and the best-matching fraud-playbook section with its text
    (explanation only; [`docs/playbooks.md`](playbooks.md)). A pattern match says how it was found (an exact
    indicator looked up in process, or a search candidate code verified because the case follows
@@ -125,8 +131,9 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
    wave 3 and leaves out wave-3 victims.
 3. **Analyst queue.** Every case an arm opened before wave 3, in the order it opened (the
    protocol's analyst cases are alerts for review whatever the cutoff), with the most severe
-   action so far, first hold or block, peak score, updates, the confirmed patterns memory
-   recognised (🧠 with the match kind) and signals. A
+   action so far, first hold or block, peak score, the confirmed patterns memory
+   recognised (🧠 with the match kind), the first two signals with the number of the others, and
+   updates. A
    toggle keeps only the cases with a hold or block, another only the cases where memory
    recognised a confirmed pattern, another adds the evaluator's verdict (the
    campaigns among the case's events, or "no labelled attack events in this case", which may still
@@ -138,8 +145,10 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
    counted for the first time in a case.
 5. **What memory learned.** Each pattern: when it was learned, in how many cases it counted (by
    indicator or behaviour), and how many search candidates code verified or rejected; the case
-   updates that counted a pattern over time; and how many signals each channel agent wrote and how
-   often other cases recalled them.
+   updates that counted a pattern over time; and how many signals each channel agent wrote, how
+   often other cases recalled them and how often code accepted one as a corroboration. A line under the
+   charts gives both rates: on world 105 code accepted 38 of 623 recalled signals and 12 of 408 pattern
+   candidates, on world 100 21 of 685 and 30 of 488. Most of what a search returns changes nothing.
 6. **Meko context.** What a judge scores under "Use of Meko", per run and per case. A notice
    heads the tab: these are FakeMeko replays (an in-process stand-in that answers the same tools
    as Meko) of a development world, waves 1 and 2, so no figure is a live Meko result. Where a recalled
@@ -158,7 +167,8 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
      first a gap that a confirmation was checked against, before and after (what was searched and came
      back then, what the confirmation added, what the same search finds now, whether code accepts it,
      and Meko's own verdict with its caveat), then every gap not closed, the most severe first, with
-     what came back, why code accepted none of it and what would close the gap. Cases that a pattern
+     what came back, why code accepted none of it and what would close the gap. Five are in sight and the
+     others in a fold; another fold has what each case searched for and the search log's rating. Cases that a pattern
      explained at a later update are counted, not listed, unless a confirmation had already been checked
      against their gap. A note says that a gap is not a missed attack: the arm cannot know that.
    - **How Meko is used.** One row per Meko feature, with its tools, its datapack and each arm's
@@ -186,14 +196,18 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
      each case is labelled with its account, its most severe action and, after 🧠, the confirmed
      patterns memory recognised in it, a legend above the picker says what a case update does in
      the chosen arm (with memory off: no Meko call at all), and each update's fold title counts its
-     memory reads, the hits code accepted and the memories written.
+     memory reads, the hits code accepted and the memories written. A line under the picker counts the
+     recalled memories code accepted in the case; where it accepted none although the case matched a
+     confirmed pattern, the line says that the match was an exact identifier looked up in process, not
+     a recall.
      A table lists the case's decision trace: each update with its score, action, conversation
      turn id and case-file artifact (none with memory off, and the tab says why); each update
      also names its case file's sha256. Each update then shows its
      memory reads (`memory_search` in the signals datapack and `context_search` in the patterns
      datapack, by `rta-decider`, with the query and every hit's memory id, search score, writer or
      pattern, and whether code verification accepted it, written out as "✓ accepted" or
-     "✗ not accepted" and why), the knowledge-base playbook section attached to it with its text, the
+     "✗ not accepted" and why; the search with an accepted hit first, its accepted hits before the
+     others, and the signals that are only listed in a fold), the knowledge-base playbook section attached to it with its text, the
      pattern cards it names, its retrieval gap if it has one, and the memories written with their agent, channel and datapack. The update of the case's first hold
      or block is open; the others are folded. The evaluator's verdict on the case sits in its own
      expander, marked as the evaluator's view.

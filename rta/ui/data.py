@@ -1040,6 +1040,19 @@ def _verdict(use: Mapping[str, Any]) -> str:
     return "rejected: the case does not follow the pattern's ordered steps"
 
 
+def split_memories(
+    uses: Iterable[MemoryUse],
+) -> tuple[tuple[MemoryUse, ...], tuple[MemoryUse, ...], tuple[MemoryUse, ...]]:
+    """What code accepted, what it rejected and what is listed only (recalled signals it did not verify),
+    each in the order of the trace: the order the app shows them in."""
+    uses = tuple(uses)
+    return (
+        tuple(u for u in uses if u.verified),
+        tuple(u for u in uses if not u.verified and u.pack != "signals"),
+        tuple(u for u in uses if not u.verified and u.pack == "signals"),
+    )
+
+
 def why(demo: Demo, arm: str, event_id: str) -> WhyView:
     """The explanation of one arm's decision on one event, from its trace."""
     run = demo.runs[arm]
@@ -1585,6 +1598,7 @@ class Learning:
     timeline: tuple[MemoryPoint, ...]
     writes_by_channel: Mapping[str, int]
     recalls_by_writer: Mapping[str, int]  # writer channel -> recalls by other cases
+    accepted_by_writer: Mapping[str, int]  # of them, those code accepted as a corroboration
     candidates_verified: int
     candidates_rejected: int
 
@@ -1633,17 +1647,20 @@ def learning(demo: Demo, arm: str = ON) -> Learning:
         points.append(MemoryPoint(when, written, learned, counted))
     writes = Counter(channel for _, channel, _ in run.memory_writes.values())
     recalls: Counter[str] = Counter()
+    accepted: Counter[str] = Counter()
     for t in traces:
         for u in t["memories_used"]:
             writer = run.memory_writes.get(u["memory_id"])
             if writer and writer[0] != t["case_id"]:
                 recalls[writer[1]] += 1
+                accepted[writer[1]] += bool(u.get("verified"))
     all_uses = [u for t in traces for u in t["memories_used"] if u["pack"] == "patterns"]
     return Learning(
         patterns=tuple(patterns),
         timeline=tuple(points),
         writes_by_channel={c: writes.get(c, 0) for c in CHANNELS},
         recalls_by_writer={c: recalls.get(c, 0) for c in CHANNELS},
+        accepted_by_writer={c: accepted.get(c, 0) for c in CHANNELS},
         candidates_verified=sum(1 for u in all_uses if u.get("verified")),
         candidates_rejected=sum(1 for u in all_uses if not u.get("verified")),
     )

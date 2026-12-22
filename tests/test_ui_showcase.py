@@ -149,6 +149,22 @@ def test_the_pilots_figures_are_the_documents() -> None:
     assert total / 20 == G.PILOT_GAIN
 
 
+def test_the_documented_rates_of_accepted_recalls_are_the_replays(demo: D.Demo, without: D.Demo) -> None:
+    text = " ".join((ROOT / "docs" / "ui.md").read_text("utf-8").split())
+    for world, start in ((demo, "on world 105 code accepted "), (without, "on world 100 ")):
+        learned = D.learning(world, D.ON)
+        recalled, accepted = sum(learned.recalls_by_writer.values()), sum(learned.accepted_by_writer.values())
+        candidates = learned.candidates_verified + learned.candidates_rejected
+        said = re.search(re.escape(start) + r"(\d+) of (\d+)[a-z ]* and (\d+) of (\d+)", text)
+        assert said, start
+        assert [int(n) for n in said.groups()] == [
+            accepted,
+            recalled,
+            learned.candidates_verified,
+            candidates,
+        ]
+
+
 def test_the_near_miss_of_memory_off_is_told(demo: D.Demo) -> None:
     show = _show(demo)
     scores = [demo.runs[D.OFF].decision_by_event[e]["score"] for e in show.campaign.event_ids]
@@ -242,7 +258,12 @@ def test_the_app_opens_on_the_default_world_and_says_why(runs: Path, monkeypatch
     case_id = at.selectbox(key="meko-case").value
     assert case_id == "case-0046"
     counts = next(c.value for c in at.caption if c.value.startswith(f"{case_id} on "))
-    assert "0 recalled memories accepted" not in counts
+    assert "1 recalled memory accepted by code verification, at 2 updates" in counts
+    # Its flagged update opens on what counted: the accepted pattern, then the rejected ones.
+    memories = next(t.value for t in at.table if "Verdict" in t.value.columns)
+    assert list(memories["Pattern"]) == ["pattern-2", "pattern-1", "pattern-3"]
+    assert [v[0] for v in memories["Verdict"]] == ["✓", "✗", "✗"]
+    assert any(e.label.startswith("8 recalled signals listed only") for e in at.expander)
 
 
 def test_world_100_has_an_address_of_its_own(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:

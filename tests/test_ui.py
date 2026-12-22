@@ -661,6 +661,19 @@ def test_why_lists_memories_with_their_verdicts_and_writers(demo: D.Demo) -> Non
     assert all(not v.memories_used and not v.memories_written and not v.pattern_matches for v in off)
 
 
+def test_memories_are_shown_accepted_first_then_rejected_then_listed_only(demo: D.Demo) -> None:
+    views = [D.why(demo, D.ON, t["event_id"]) for t in demo.runs[D.ON].traces]
+    kinds = set()
+    for view in views:
+        accepted, rejected, listed = D.split_memories(view.memories_used)
+        assert sorted((*accepted, *rejected, *listed), key=repr) == sorted(view.memories_used, key=repr)
+        assert all(u.verified for u in accepted)
+        assert all(u.verdict.startswith("rejected") for u in rejected)
+        assert all(u.verdict.startswith("listed only") for u in listed)
+        kinds |= {u.pack for u in accepted}
+    assert kinds == {"signals", "patterns"}  # an accepted memory of either kind comes first
+
+
 def test_pattern_matches_say_where_they_were_counted_and_whether_they_score(demo: D.Demo) -> None:
     run = demo.runs[D.ON]
     views = [D.why(demo, D.ON, t["event_id"]) for t in run.traces if t["guard"]["pattern_matches"]]
@@ -851,6 +864,12 @@ def test_learning_counts_patterns_writes_and_verification(demo: D.Demo) -> None:
     uses = [u for t in run.traces for u in t["memories_used"] if u["pack"] == "patterns"]
     assert learned.candidates_verified + learned.candidates_rejected == len(uses)
     assert sum(learned.writes_by_channel.values()) == len(run.memory_writes)
+    # Of the signals recalled by other cases, the ones code accepted, by the agent that wrote them.
+    signals = [u for t in run.traces for u in t["memories_used"] if u["pack"] == "signals"]
+    accepted = [u for u in signals if u["verified"]]
+    assert sum(learned.recalls_by_writer.values()) == len(signals)
+    assert sum(learned.accepted_by_writer.values()) == len(accepted) > 0
+    assert all(learned.accepted_by_writer[c] <= n for c, n in learned.recalls_by_writer.items())
     counts = [(p.signals_written, p.patterns_learned, p.patterns_counted) for p in learned.timeline]
     for before, after in itertools.pairwise(counts):
         assert all(a >= b for a, b in zip(after, before, strict=True))
@@ -973,6 +992,7 @@ def test_demo_launches_streamlit_without_usage_statistics(
     flags = dict(zip(command[5:end:2], command[6:end:2], strict=True))
     assert flags["--browser.gatherUsageStats"] == "false"
     assert flags["--server.headless"] == "true"
+    assert flags["--client.toolbarMode"] == "minimal"  # no "Deploy" button
     # A first-ever start must not wait in the terminal for an email address (seen on a clean HOME).
     assert flags["--server.showEmailPrompt"] == "false"
     assert flags["--server.port"] == "9001"
@@ -994,6 +1014,7 @@ def test_the_streamlit_config_reads_no_secrets_and_stays_on_loopback() -> None:
     assert config["secrets"]["files"] == []
     assert config["server"]["address"] == config["browser"]["serverAddress"] == "127.0.0.1"
     assert config["browser"]["gatherUsageStats"] is False
+    assert config["client"]["toolbarMode"] == "minimal"  # no "Deploy" button here either
 
 
 def test_demo_explains_how_to_get_the_ui_extra(
@@ -1023,9 +1044,10 @@ def _app(runs: Path, monkeypatch: pytest.MonkeyPatch):
 
 
 def _rendered(at) -> dict[str, list[str]]:
-    """Everything the app showed: text, tables and the Plotly figures' specs."""
+    """Everything the app showed: text, fold titles, tables and the Plotly figures' specs."""
     return {
         "text": [str(e.value) for e in (*at.markdown, *at.caption, *at.info, *at.subheader)],
+        "folds": [e.label for e in at.expander],
         "metrics": [f"{m.label}|{m.value}|{m.delta}" for m in at.metric],
         "tables": [t.value.to_csv() for t in (*at.dataframe, *at.table)],
         "charts": [chart.proto.spec for chart in at.get("plotly_chart")],
@@ -1052,6 +1074,9 @@ def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytes
     shown = _rendered(at)
     assert "W3-" not in repr(shown)
     assert "Wave 3 is held out" in at.info[0].value
+    # The first screen: what the page is stays in sight, and the longer explanation is folded.
+    assert any("A development world, not a result" in c.value for c in at.caption)
+    assert not next(e for e in at.expander if e.label == "What am I looking at?").proto.expanded
 
 
 def test_held_out_inputs_change_nothing_the_app_shows(
