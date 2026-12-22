@@ -114,6 +114,9 @@ class SharedPatterns:
     def __post_init__(self) -> None:
         if len(self.key) < MIN_KEY_CHARS:
             raise ValueError(f"the pattern key must have at least {MIN_KEY_CHARS} characters")
+        for name in ("run", "agent", "datapack"):  # now, and not at the first confirmation
+            if not _ID.fullmatch(getattr(self, name)):
+                raise ValueError(f"shared patterns: the {name} id needs 1 to 128 of A-Z a-z 0-9 . _ : -")
 
     # ----- writing -------------------------------------------------------------------------------
 
@@ -184,6 +187,8 @@ def attach_shared(memory: SharedMemory, key: bytes | None = None) -> SharedPatte
     """Turn the mode on for one detector, before its first event. ``key`` replaces ``RTA_PATTERN_KEY``."""
     if memory.mode is not MemoryMode.PATTERNS or type(memory) is not SharedMemory:
         raise ValueError("shared patterns need memory 'patterns' with the in-process store")
+    if memory.gaps is not None:  # their explanation knows the patterns of its own process only
+        raise ValueError("shared patterns do not go together with the retrieval gaps")
     if memory.patterns:
         raise ValueError("shared patterns are turned on before the detector learns its first pattern")
     decider = memory.gateways["decider"]

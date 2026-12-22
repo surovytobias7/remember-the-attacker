@@ -188,11 +188,11 @@ class SharedMemory:
         ``RECALL_LIMIT``. Three metadata fields are read. A signal hit's case id only drops the
         case's own signals, which are left out of the memories used; its event id is only a pointer
         into the pipeline's own case ledger. A pattern candidate's pattern id only looks up a
-        pattern this run learned; its steps, kept in process, decide (with ``shared``, the signed
-        steps of the memory itself: ``rta.detect.shared_patterns``). The decision logic, the
-        verification and the scoring never use a hit's text or search score: the score is only
-        recorded in the trace, and the text only cited there in the poisoning arms
-        (``_cited``)."""
+        pattern this run learned; its steps, kept in process, decide. (With ``shared``, a pattern
+        candidate's signed content and signature are read too, and the signed steps decide:
+        ``rta.detect.shared_patterns``.) The decision logic, the verification and the scoring never
+        use a hit's text or search score: the score is only recorded in the trace, and the text only
+        cited there in the poisoning arms (``_cited``)."""
         self.knowledge, self.searched = (), False
         if not self.on or not names:
             return [], [], None

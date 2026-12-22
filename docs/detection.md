@@ -283,9 +283,11 @@ feeds back into a score or an action. Three metadata fields are read: on a signa
 only to drop the case's own signals (as before; a forged one can only hide a hit), and the event
 id, only as a pointer into in-process state; on a pattern candidate the pattern id, only to look up
 a pattern this run learned, whose steps are kept in process (a forged id names no pattern or
-another learned pattern, which must still match the case). Everything that counts is recomputed
-from the pipeline's own signals. An extracted turn or an injected claim carries no metadata, so it can never verify. Every
-memory contribution is a factor below one on the remaining doubt, so a score with memory is never
+another learned pattern, which must still match the case). With the opt-in
+[shared patterns](shared-memory.md), off in every arm, a candidate's signed content and signature are read
+too: the pattern's steps then come from the memory, once the signature is checked. Everything that counts is
+recomputed from the pipeline's own signals. An extracted turn or an injected claim carries no metadata, so it
+can never verify. Every memory contribution is a factor below one on the remaining doubt, so a score with memory is never
 below the score the same case has without it, and no memory text can lower a score directly. A
 memory can still change a decision without its text being read: by being in the datapack it can
 take a place in the recalled hits that genuine evidence would have had ("Tied hits" below).

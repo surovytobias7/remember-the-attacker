@@ -44,13 +44,14 @@ the reason for each memory that is not accepted as a pattern (`rejected`), and t
 | `other_datapack` | A genuine pattern, copied here from another datapack. |
 | `text_changed` | The memory's text is not the one that was signed. |
 | `malformed: …` | Something in it has the wrong form: an unknown signal or channel, steps out of order, a missing or an extra field. |
-| `too_few_steps` | Genuine, but too short for any case to match it. |
+| `too_few_steps` | Genuine, but no case can match it: fewer than four steps, or fewer than three channels. |
 | `not_a_pattern` | Another kind of memory: a fact that Meko took from a conversation, or a passage of a document. |
 
-Tests plant such memories beside the genuine ones ([`tests/test_shared_patterns.py`](../tests/test_shared_patterns.py)).
-One plants the steps of a genuine customer as a "confirmed attack" in an empty datapack. Unsigned, or signed with
-another key, it changes no decision. Signed with our key it gets that customer flagged, so the signature is what
-stops it.
+Tests plant such memories ([`tests/test_shared_patterns.py`](../tests/test_shared_patterns.py)). One plants the
+steps of a genuine customer as a "confirmed attack" in an empty datapack. Unsigned, or signed with another key, it
+changes no decision. Signed with our key it gets that customer flagged, so the signature is what stops it. Another
+test plants the same steps beside three genuine patterns: the searches return both, the planted one never counts,
+and the genuine ones still do.
 
 ## What a signature does not do
 
@@ -73,5 +74,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
 Every detector needs a run id of its own, a restarted one too. A pattern of another run is named after it, for example
-`detector-1/pattern-2`, because each detector counts its own patterns from `pattern-1`. The mode works with the
-in-process store, not yet with `--store postgres`.
+`detector-1/pattern-2`, because each detector counts its own patterns from `pattern-1`. A run id has at most 128
+letters, digits, dots, underscores, colons and hyphens. The mode works with the in-process store, not yet with
+`--store postgres`, and not together with the [retrieval gaps](retrieval-gaps.md). A confirmed attack of more than
+64 steps cannot be signed, and stops the detector with an error; in the development worlds none has more than six.

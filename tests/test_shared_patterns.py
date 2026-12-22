@@ -22,6 +22,7 @@ from rta.detect.feed import FeedItem, feed_from_campaigns
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.noreuse import CUTOFF, World, read_world
 from rta.detect.pipeline import Pipeline, RunResult
+from rta.detect.retrieval_gaps import attach_gaps
 from rta.detect.run import AGENT_NAMES
 from rta.detect.shared_patterns import PatternKeySettings, SharedPatterns, attach_shared, canonical
 from rta.memory import FakeMeko, MemoryGateway, MemoryHit
@@ -263,6 +264,29 @@ def test_a_planted_pattern_counts_only_with_our_key(world: World, key: bytes | N
     assert result.decisions == second(world, FakeMeko()).decisions
 
 
+def test_a_planted_pattern_beside_the_genuine_ones_does_not_stop_them(world: World) -> None:
+    fake = FakeMeko()
+    first(world, fake)
+    _, steps = genuine_behaviour(world)
+    content = {
+        "pattern_id": "pattern-9",
+        "signals": sorted({n for _, s, _ in steps for n in s}),
+        "steps": steps,
+    }
+    text = "confirmed account takeover pattern: " + behaviour(content["signals"])
+    signed = SharedPatterns(PATTERNS, "planted", "rta-decider", OTHER_KEY).sign("confirmed-1", text, content)
+    asyncio.run(plant(fake, text, signed, FAKE_DATAPACKS))
+    result = second(world, fake)
+    together = [
+        [m.get("rejected") for m in line["memories_used"] if m["pack"] == "patterns"]
+        for line in result.traces
+    ]
+    assert any("bad_signature" in search and None in search for search in together)
+    assert counted(result)
+    assert all(p.startswith("one/pattern-") for p in counted(result))
+    assert {m["verified"] for m in recalled(result) if m.get("rejected")} == {False}
+
+
 def test_a_pattern_copied_into_another_datapack_is_rejected(world: World) -> None:
     fake = FakeMeko()
     first(world, fake, datapacks=ELSEWHERE)  # genuine, signed with our key, for another datapack
@@ -471,9 +495,12 @@ def test_a_signature_on_something_else_is_not_one_on_a_pattern() -> None:
 
 
 def test_a_pattern_no_detector_would_read_is_never_signed(monkeypatch: pytest.MonkeyPatch) -> None:
-    writer = SharedPatterns(PATTERNS, "a run with spaces", "rta-decider", KEY)
-    with pytest.raises(ValueError, match="cannot be signed: run"):
-        writer.sign("confirmed-1", TEXT, CONTENT)
+    writer = SharedPatterns(PATTERNS, "one", "rta-decider", KEY)
+    with pytest.raises(ValueError, match="cannot be signed: feed_id"):
+        writer.sign("a feed id with spaces", TEXT, CONTENT)
+    long = {**CONTENT, "steps": [CONTENT["steps"][0]] * 65}
+    with pytest.raises(ValueError, match="cannot be signed: steps"):
+        writer.sign("confirmed-1", TEXT, long)
     size = len(genuine()["signed"])
     monkeypatch.setattr(shared_patterns, "MAX_CHARS", size)
     assert why(genuine()) is None
@@ -482,7 +509,30 @@ def test_a_pattern_no_detector_would_read_is_never_signed(monkeypatch: pytest.Mo
         genuine()
 
 
+def test_a_confirmation_without_a_signal_is_signed_and_says_why_it_matches_nothing() -> None:
+    writer = SharedPatterns(PATTERNS, "one", "rta-decider", KEY)
+    empty = writer.sign("confirmed-1", TEXT, {"pattern_id": "pattern-1", "signals": [], "steps": []})
+    assert why(empty) == "too_few_steps"
+
+
 # ----- the key and the switch ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("run_id", ["my run", "a/b", "x" * 129, ".one"])
+def test_a_run_id_that_no_pattern_could_name_is_refused_at_once(run_id: str) -> None:
+    with pytest.raises(ValueError, match="the run id needs 1 to 128 of"):
+        detector(FakeMeko(), run_id, KEY)
+    detector(FakeMeko(), run_id, None)  # without the mode it is a run id like any other
+
+
+def test_the_mode_and_the_retrieval_gaps_refuse_each_other() -> None:
+    curator = {"curator": MemoryGateway(FakeMeko(), FAKE_DATAPACKS, agent_id="rta-curator", run_id="one")}
+    with_gaps = detector(FakeMeko(), "one", None)
+    attach_gaps(with_gaps, curator)
+    with pytest.raises(ValueError, match="do not go together with the retrieval gaps"):
+        attach_shared(with_gaps, KEY)
+    with pytest.raises(ValueError, match="do not go together with shared patterns"):
+        attach_gaps(detector(FakeMeko(), "one", KEY), curator)
 
 
 def test_the_key_is_a_setting_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
