@@ -308,7 +308,7 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (7, "The card changes no score", "meko", ("a card changes no score, action or guard verdict",)),
     (8, "35 campaigns", "results", ("Only C caught early (35)",)),
     (8, "30 had an exact identifier", "results", ("Exact identifier of a confirmed attack 30 ",)),
-    (8, "3 only a recalled pattern", "results", ("Recalled pattern, verified by its steps 3 ",)),
+    (8, "3 a recalled pattern instead", "results", ("Recalled pattern, verified by its steps 3 ",)),
     (8, "2 neither", "results", (" None 2 ",)),
     (
         8,
@@ -1246,8 +1246,8 @@ def film(
 
     c.cut(s8.start, study, study["evidence"], study["what it is"], study["splits"], top=True)
     c.highlight(s8.when("35 campaigns"), s8.when("For a bank"), study.at["35"])
-    c.mark(s8.when("30 had an"), s8.when("3 only"), study.at["exact"])
-    c.mark(s8.when("3 only"), s8.when("2 neither"), study.at["recalled"])
+    c.mark(s8.when("30 had an"), s8.when("3 a recalled"), study.at["exact"])
+    c.mark(s8.when("3 a recalled"), s8.when("2 neither"), study.at["recalled"])
     c.mark(s8.when("2 neither"), s8.when("For a bank"), study.at["none"])
     c.move(s8.when("For a bank") + 0.8, study, study["splits"], study["meaning"], over=1.2)
     c.highlight(s8.when("a plain list"), s8.when("In a few"), study.at["a list"])

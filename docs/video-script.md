@@ -170,7 +170,7 @@ identifier in the case is no proof that it caused the catch, so do not say that 
 without), then the new-attacks card.
 
 **Narration:** "In the study, 35 campaigns were caught early only with memory. 30 had an exact
-identifier, 3 only a recalled pattern, 2 neither. For a bank: a plain list of confirmed attacks matches
+identifier, 3 a recalled pattern instead, 2 neither. For a bank: a plain list of confirmed attacks matches
 most of them. In a few, only recall found something. False alarms stayed about the same. Against new
 attacks, memory did not help: 2 of 100 caught, against 10 without it." (64 words)
 
