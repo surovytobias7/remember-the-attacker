@@ -3,10 +3,14 @@ hit@3 cannot fail in these worlds, and that these can. Hand-made traces, and Fak
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
+from rta.detect.features import epoch
+from rta.detect.feed import feed_from_campaigns
 from rta.detect.memory import RECALL_LIMIT
+from rta.detect.run import replay_world
 from rta.eval.agreement import hit_at_3, render
 from rta.eval.live_retrieval import live_retrieval, render_live_retrieval
 from tests.test_agreement import accepted, agree, built, edit_trace, read_jsonl, runs  # noqa: F401
@@ -90,17 +94,19 @@ def test_fakemeko_returns_every_stored_pattern_so_hit_at_3_cannot_fail(runs):  #
     """The statement of docs/agreement.md, on a whole world: at each search FakeMeko returns exactly the
     patterns confirmed by then, and no more are confirmed than the search asks for."""
     fake, _ = runs
-    confirmed = json.loads((fake / "summary.json").read_text("utf-8"))["stats"]["feed_items"]
-    assert len(confirmed) == RECALL_LIMIT
-    sizes = []
+    summary = json.loads((fake / "summary.json").read_text("utf-8"))
+    world, _ = asyncio.run(replay_world(summary["seed"]))
+    confirmed = [item.confirmed_at for item in feed_from_campaigns(world.campaigns)]
+    assert len(confirmed) == len(summary["stats"]["feed_items"]) == RECALL_LIMIT
+    sizes = set()
     for trace in read_jsonl(fake / "trace.jsonl"):
-        if not trace["memories_used"]:
-            continue  # it searched nothing, or found neither a signal nor a pattern
-        found = {m["pattern_id"] for m in trace["memories_used"] if m["pack"] == "patterns"}
-        assert found == {f"pattern-{n + 1}" for n in range(len(found))}  # the first ones, none skipped
-        sizes.append(len(found))
-    assert sizes == sorted(sizes)  # one that came back once comes back on every later search
-    assert set(sizes) == {0, 1, 2, 3}
+        if not any(o["signals"] for o in trace["observations"]):
+            continue  # an exact identifier alone: it searched nothing
+        found = [m["pattern_id"] for m in trace["memories_used"] if m["pack"] == "patterns"]
+        stored = sum(at < epoch(trace["ts"]) for at in confirmed)
+        assert sorted(found) == [f"pattern-{n + 1}" for n in range(stored)]
+        sizes.add(stored)
+    assert sizes == {0, 1, 2, 3}
 
 
 def test_the_report_carries_them_beside_the_protocol_s_two_numbers(runs):  # noqa: F811

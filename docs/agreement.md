@@ -70,10 +70,10 @@ run is kept as it ran (step 7).
 The analyst feed confirms three patterns per world, and every pattern search asks for three. FakeMeko's
 context search has no score floor, so it returns every stored pattern on every search: its top 3 is the
 whole library (`tests/test_live_retrieval.py` checks this on a whole world). Every pattern that live
-Meko's run accepted is therefore in it. **A hit@3 of 1 says that both runs stored the same patterns. It
-says nothing about how well live Meko searches**: a live search that returns nothing is left out of it,
-not counted against it. The protocol's measure stays as it is and is reported. The following stand next
-to it.
+Meko's run accepted is therefore in it. **So a hit@3 of 1 holds by construction. It says nothing about how
+well live Meko searches, not even that live Meko stored or returned every pattern**: a live search that
+returns nothing is left out of it, not counted against it. The protocol's measure stays as it is and is
+reported. The following stand next to it.
 
 ### Measures that can fail
 
@@ -93,9 +93,9 @@ are the ones that a search should bring back. For the same updates, the report c
 
 A search that live Meko's run did not make counts as one that returned nothing. The last measure counts
 searches, not seconds: the traces hold no clock, and the seconds until a write is searchable were measured
-in the tuning runs ([`docs/time-to-searchable.md`](time-to-searchable.md)). With more stored patterns than
-the search asks for, FakeMeko's answer is no longer the whole library, and the report says that these
-measures are not defined.
+in the tuning runs ([`docs/tuning-results.md`](tuning-results.md#time-to-searchable)). When FakeMeko's
+searches return more than three different patterns, its answer is no longer the whole library, and the
+report says that these measures are not defined. No world of the study gets there: each confirms three.
 
 Three patterns are also too few to show how a search does in a library of a realistic size. No run of the
 study can show that.

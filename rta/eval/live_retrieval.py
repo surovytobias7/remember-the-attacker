@@ -18,8 +18,9 @@ then asked, on the same case updates:
 - ``first_found``: for each pattern, how many searches after it was stored live Meko first returned it.
 
 They are computed from the two runs' traces only, and like hit@3 they are no test. They need at most
-``TOP_K`` patterns in the run: with more, what FakeMeko returned is no longer all that was stored, and
-the report says so instead (``defined`` is False).
+``RECALL_LIMIT`` patterns in the run. When FakeMeko's searches return more different ones, what one of them
+returned is no longer all that was stored, and the report says so instead (``defined`` is False). A stored
+pattern that FakeMeko never returned would go unnoticed, but every world of the study confirms three.
 """
 
 from __future__ import annotations
