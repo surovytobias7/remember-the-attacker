@@ -506,8 +506,8 @@ def usage(meko: MekoRun) -> MekoUsage:
 
 def showcase_walkthroughs(runs: Mapping[str, MekoRun]) -> str:
     """``rta walkthrough --pick showcase`` over both replays (memory on is the primary run, memory
-    off its comparison), as Markdown. Each walkthrough ends with its evaluator's view, under its
-    own heading."""
+    off its comparison), as Markdown. Each walkthrough starts with the evaluator's short table and
+    ends with the evaluator's view, both under headings of their own."""
     loaded = [runs[ON].run, runs[OFF].run]
     return W.render(loaded, W.pick_showcase(loaded), note=WALKTHROUGH_NOTE)
 

@@ -102,8 +102,11 @@ adds points to the case's score. The report says what they do to arm C's wave-2 
 scores every decision of arm C again from the same recorded channel risks without them, and compares the
 two scores: at how many of the catches the first flag stays, comes later or is gone, how much later in
 steps and minutes, the mean time early of both, and, at every cutoff, the campaigns caught early and the
-genuine customers flagged. The model had been told the verified patterns when it gave those risks, so this
-is not arm C without memory. It needs arm C only, with its traces, read and checked as above. It is a
+genuine customers flagged. It also splits the later first flags by the strongest memory evidence at arm
+C's own flag, and counts at how many of them the points for an exact identifier alone put the flag where arm
+C had it, and how many genuine customers had an exact match with a confirmed attack. The model had been
+told the verified patterns when it gave those risks, so this is not arm C without memory. It needs arm C
+only, with its traces, read and checked as above. It is a
 description without a test, added after the reported results were known
 ([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-results-weight-and-strict-cutoffs.md)).
 

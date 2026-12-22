@@ -98,15 +98,17 @@ decision is:
 
 - for a returning campaign, its first hold or block;
 - for a missed wave-3 campaign, the event of the harm (if the harm is in another case, the campaign's
-  highest score up to it);
+  highest score up to it; if the case shown has no event of the campaign up to the harm, the rule for
+  any other case);
 - for a poisoning attempt, the first decision that cited the claim in D-naive, else the first case
   update after the contact;
 - for a cross-channel case, the update with risk in the most channels, then the highest score;
 - for any other case, its first hold or block, else its highest score.
 
 The last row is what the memory-off run recorded at that same event, never at a neighbouring one. When
-that run made no case update there, the row says so. For an attack it adds when that run first
-flagged it.
+that run made no case update there, the row says so. For an event of a campaign it adds when that run
+first flagged the campaign; an attack attempt outside a campaign, such as one of credential stuffing, gets
+no such sentence.
 
 **The detector's view** follows and holds only what the arm saw or produced: the accounts and
 events, the analyst feed, the decisions, the trace and its Meko reads and writes. In time order:

@@ -507,7 +507,7 @@ def statements(report: dict[str, Any]) -> list[str]:
     assert weight["genuine_customers_with_exact_match"] == 0  # so other points "did cost false alarms"
     flagged = round(weight["sweep_without_points"][tau["C"] - 1]["benign_fp_rate"] * total)
     low, mid, high = SHARES
-    for name in ALL:  # "The cutoffs for 5% are the frozen ones."
+    for name in ALL:  # "The cutoffs for 5% coincide with the frozen ones"
         assert strict[name][high]["cutoff"] == tau[name]
     for share in SHARES:  # "Without memory the rules do better than the model agents"
         assert strict["B0"][share]["wave2"] > strict["A"][share]["wave2"]
@@ -615,9 +615,9 @@ def statements(report: dict[str, Any]) -> list[str]:
         f"C catches {strict['C'][high]['wave2']} against A's {strict['A'][high]['wave2']} at most"
         f" {high:.0%} flagged, {strict['C'][mid]['wave2']} against {strict['A'][mid]['wave2']} at most"
         f" {mid:.0%}, and {strict['C'][low]['wave2']} against {strict['A'][low]['wave2']} at most {low:.0%}."
-        f" The cutoffs for {high:.0%} are the frozen ones",
-        f"At C's cutoff for {low:.0%} ({strictest}), {left} of its {strict['C'][low]['wave2']} catches would"
-        f" be left without them. C without the points, at its own cutoff for {low:.0%}, catches {own}",
+        f" The cutoffs for {high:.0%} coincide with the frozen ones, which were fitted on the tuning worlds",
+        f"At C's cutoff for {low:.0%} ({strictest}), only {left} of its {strict['C'][low]['wave2']} catches"
+        f" would remain without them. C without the points, at its own cutoff for {low:.0%}, catches {own}",
         f"in arm C's {worlds} reported runs, {weight['genuine_customers_with_exact_match']} genuine customers"
         " had one",
         f"{len(paused)} of the {used} runs paused once each at a usage limit:"
