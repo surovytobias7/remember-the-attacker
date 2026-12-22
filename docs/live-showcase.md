@@ -5,7 +5,8 @@ run on FakeMeko only: the fraud playbooks and the pattern cards in the knowledge
 decision as an artifact, the token-usage calls and the retrieval gaps, next to the shared signals, the
 confirmed patterns and the decision turns of arm C. The agents are the rules, so no model is called.
 With `--store postgres` the same run also keeps its events, exact joins, confirmed patterns, cases and
-decisions in PostgreSQL, on Meko's AMP: one run then shows both halves of the design together.
+decisions in PostgreSQL, on Meko's AMP or any other server: one run then shows both halves of the design
+together.
 **It has not run yet. Every number on this page is counted on FakeMeko, measured on a local database or
 calculated.** The code is
 [`rta/detect/showcase.py`](../rta/detect/showcase.py) and, for the database,
@@ -13,10 +14,14 @@ calculated.** The code is
 
 | | What runs | What it shows |
 |---|---|---|
-| **First choice** | [One run](#first-choice-one-run-with-both) of world 105 on live Meko and on AMP | Every part, together |
-| **Fallback**, if there is no database | [Two runs](#fallback-two-runs) of world 105: live Meko without AMP, and, on any other day, AMP with FakeMeko | Every part, but never together |
+| **First choice** | [One run](#first-choice-one-run-with-both) of world 105 on live Meko and on AMP | Every part, together, all of it Meko's |
+| **Without AMP** | The same one run, with [any other PostgreSQL](#without-amp-any-other-postgresql) | Every part, together, but the database is not Meko's |
+| **Fallback** | [Two runs](#fallback-two-runs) of world 105: live Meko without a database, and, on any other day, a database with FakeMeko | Every part, but never together |
 
-Whether AMP is used at all is the owner's decision. Both need the same quota.
+All three need the same quota, and all three need Meko to make two new datapacks. On 22 December 2026 it made
+none ([yugabyte/meko#589](https://github.com/yugabyte/meko/issues/589)). Start only once that works again: the
+run makes them after its first line in the live-run log, so a failure there is a failed run, and the next
+start needs `--again`.
 
 ## When
 
@@ -73,8 +78,13 @@ took 108 ms from a home connection; from the server nobody has measured it, and 
 
 ### 1. A database that the server may reach
 
+**First look whether Meko offers AMP at all:** the tool list of an MCP client connected to Meko (`tools/list`,
+no quota) must hold the `amp_*` tools. On 22 December 2026 they were missing
+([yugabyte/meko#589](https://github.com/yugabyte/meko/issues/589)). While they are, no AMP database can be made
+or reached this way: take [another PostgreSQL](#without-amp-any-other-postgresql) or the fallback.
+
 AMP fixes the allowed addresses when an endpoint is made, and the old endpoint is down. So make a second
-database, beside `rta-events-spike`, which stays. From an MCP client connected to Meko:
+database, beside `rta-events-spike`, which stays. From that client:
 
 - `amp_core_budget` shows whether 0.5 vCPU is free.
 - `amp_cluster_create` with a `name`, `datapack_id=<the development signals datapack>`,
@@ -94,6 +104,19 @@ AMP_USER=admin
 AMP_PASSWORD='<password>'
 AMP_SSLMODE=require
 ```
+
+#### Without AMP: any other PostgreSQL
+
+Any PostgreSQL that the server can reach will do (the tests use version 16), for example the local one of
+[`docs/event-store.md`](event-store.md#local-postgresql). Put these two lines into the same file instead, and
+the commands below stay as they are:
+
+```
+RTA_DATABASE=url
+RTA_DATABASE_URL='<the URL>'
+```
+
+The log then says `(the server of RTA_DATABASE_URL)` in place of `(Meko AMP)`.
 
 ### 2. The commands
 
@@ -151,8 +174,8 @@ systemd-run --user --collect --unit=rta-showcase --working-directory="$PWD" \
   "$PWD/.venv/bin/rta" showcase --live-confirm --datapacks <n> --out "$RUNS"
 ```
 
-**The database without live Meko**, on any day and from any computer that the endpoint allows. It spends no
-quota. With the settings of step 1:
+**The database without live Meko**, on any day and from any computer that the database allows. It spends no
+quota. With the settings of step 1, for AMP or another PostgreSQL:
 
 ```sh
 uv run rta store migrate
@@ -160,8 +183,8 @@ uv run rta showcase --store postgres           # must say: events decided otherw
 uv run rta store status                        # the world's id and its 2,087 events
 ```
 
-On the computer where the AMP spike ran (it has `spikes/meko/out/.state.local.json`), step 1 can be this
-instead, in `spikes/meko` with its environment: `RTA_SPIKES_LIVE=1 python test_10_amp.py
+On the computer where the AMP spike ran (it has `spikes/meko/out/.state.local.json`), the AMP database of step
+1 can be this instead, once the `amp_*` tools are back, in `spikes/meko` with its environment: `RTA_SPIKES_LIVE=1 python test_10_amp.py
 --recreate-endpoint` (in PowerShell: `$env:RTA_SPIKES_LIVE=1; python test_10_amp.py --recreate-endpoint`).
 It retires the old writer of `rta-events-spike`, makes one of 0.5 vCPU for this computer's public address,
 writes its address to the secrets file and connects. The password stays the old one. Set `RTA_DATABASE=amp`
@@ -207,7 +230,7 @@ such a run yet.
    Screenshot: one search of a case that the log names. Not the list: its newest searches are from wave 3's
    days.
 5. **The database** has no page here that we know of. The log counts what this run committed there, from the
-   line `stored in PostgreSQL ... (Meko AMP)` on. Screenshot: these lines.
+   line `stored in PostgreSQL ...` on. Screenshot: these lines.
 
 If the log does not name `case-0046`, look for `INCOMPLETE` lines first: a gateway that stopped, for
 example at a used-up quota, searches no more. Without one, live Meko did not bring its pattern back for
@@ -235,6 +258,8 @@ Only for a completed run, with the numbers of its own log, and without the parts
 
 > In a second run of the same world, with FakeMeko in place of Meko's memory, Meko's PostgreSQL (AMP) kept its
 > events, confirmed patterns, cases and decisions and answered the exact joins.
+
+**With another PostgreSQL** both sentences say "in PostgreSQL" and nothing of Meko or AMP beside it.
 
 AMP is a database of its own. Our code brings its rows and Meko's memories together: do not say that Meko
 joins them.
