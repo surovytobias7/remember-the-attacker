@@ -1,0 +1,15 @@
+# 2026-12-22: exploratory, a pattern library larger than the search limit
+
+After the tuning freeze and the reported results. The protocol does not ask for it. No arm, prompt, rule,
+cutoff, search limit, test or published number changes, and no reported world is read or run.
+
+- **Why.** Every world of the study confirms three patterns and every pattern search asks for three, so the
+  search never has to choose. Nothing in the entry says how it does in a library of a realistic size.
+- **What.** The 60 patterns of the development worlds 100-119 go into one patterns datapack, and the case
+  updates that accepted a pattern in their own world's replay (rules agents, before wave 3) search it with
+  their own query and limit. The rule, with what counts as relevant, the two references (a random pick, and
+  no search at all) and the live run's sample, is in [`docs/pattern-library.md`](../pattern-library.md),
+  "The rule". It was committed before anything was counted.
+- **What informed it.** The development worlds have been looked at before: the pilot and the ring-link
+  sweep ran on them, so this is exploratory by itself. Known were the number of patterns, the text they are
+  written with, FakeMeko's ranking and its order among ties. Not known was any count of the rule.
