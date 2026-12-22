@@ -1,55 +1,116 @@
 # Remember the Attacker: the story for judges
 
-This page explains the project for the ContextCon judges (Challenge 3, Meko). It covers the problem,
-why memory helps, how the detector is built, how it was evaluated and what the frozen v1 study
-found. The tuning freeze was made on 17 Dec 2026, and all 120 reported runs (six arms on the twenty
-reported worlds 3-22) ran on **FakeMeko**, the in-process stand-in for Meko, not on live Meko. The
-[results section](#results) summarises them; [`docs/results.md`](results.md) is the full report and
-the only source of result numbers. Figures from the **development worlds 100-119** are marked
-"development worlds; not a result".
+Account-takeover rings come back with the same phone, the same mule account or the same help-desk
+script. This detector remembers the attacks an analyst has confirmed, so that it can recognise the next
+one. It is an entry for ContextCon Challenge 3, built on Meko. This page gives the answer first, then
+one decision, then how the detector and the study work.
 
-Other pages give the details: the binding [evaluation protocol](evaluation-protocol.md), the
-[detector](detection.md), the [demo](ui.md), the
-[trace walkthroughs of the reported runs](walkthroughs-reported.md), the
-[poisoning arms](poisoning.md), the [Meko gateway](meko-gateway.md) and the
-[synthetic world](world.md).
+## Results
+
+**With memory, the detector caught 108 of 120 returning campaigns before the harm. Without memory, it
+caught 75.** It caught them earlier too, and flagged about the same share of genuine customers.
+
+| Twenty synthetic worlds | With memory (arm C) | Without memory (arm A) |
+|---|---|---|
+| Returning campaigns caught before the harm (wave 2) | **108 of 120** | 75 of 120 |
+| How early, on average (a miss counts as 0) | 49.3 minutes, 3.48 steps | 13.5 minutes, 1.68 steps |
+| Ring accounts flagged after the ring's first confirmed attack | 58 of 58 | 31 of 58 |
+| Genuine customers flagged | 125 of 2,680 (4.7%) | 126 of 2,680 (4.7%) |
+| **New attacks caught before the harm (wave 3)** | **2 of 100** | **10 of 100** |
+
+_Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
+
+**All 120 runs of the study (six arms on the reported worlds 3-22) used FakeMeko, the in-process
+stand-in for Meko; none used live Meko.** Every number in this section is from
+[`docs/results.md`](results.md), the full report, unless it links elsewhere.
+
+- **The main test (wave 2, C against A).** A pooled lift of **+27.5 percentage points**, exact
+  two-sided sign-flip **p = 0.000015** over the 20 worlds, no world negative, and the false-alarm guard
+  passes. In the protocol's fixed words: memory (arm C at its own frozen cutoff) caught more wave-2
+  campaigns early in the reported worlds; no-difference rejected.
+- **What memory did not do: help against new attacks (wave 3, H2).** Wave 3 brings new playbooks on new
+  infrastructure, which no confirmed attack describes. The preregistered hypothesis that memory catches
+  more of it was not confirmed, and the result points the other way: 2 against 10, Holm-adjusted
+  p = 0.0645. Both counts depend on the cutoff, frozen at 89 for C and 88 for A: in the exploratory
+  [cutoff sweep](results.md#cutoff-sweep-detection-against-false-positives), A catches 10 and C 8 at
+  88; at 89, A catches 1 and C 2. That changes no test, and at no cutoff within the 5% false-alarm
+  budget does any arm catch more than 10 of 100. Separate exploratory work looks at this weakness
+  ([hybrid detection](hybrid.md), [novel-attack detection](v2-novel-detection.md)).
+- **Confirmed patterns carry the gain (H4).** C beat B, which has shared signals only, on wave 2 (108
+  against 77, Holm-adjusted p = 0.000038). Shared signals alone against no memory (H3, 77 against 75)
+  and model agents against plain rules (H5, 75 against 80) showed no confirmed difference.
+- **Planted memories (H6).** Under simulated word-for-word extraction, **0** decisions of the governed
+  arm D cited a planted claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is
+  expected by design, and H6 counts citations, not changed actions
+  ([details](results.md#memory-poisoning-d-against-d-naive-h6)).
+- **Limits.** The worlds are synthetic, from one generator. The pooled false-alarm rates are under the
+  5% budget, but A, B and C each exceed it in 8 or 9 of the 20 worlds.
+
+### What ran on live Meko
+
+Arm C ran on live Meko, with the same model agents, on the two tuning worlds on 15-16 December 2026. The
+two runs that count made about 500 decision turns, 500 memory searches, 500 context searches and 500
+memory writes. They caught as many campaigns as on FakeMeko (6 of 10 in wave 1, 12 of 12 in wave 2),
+flagged as many genuine customers (12 of 268) and gave the same cutoff. The cutoffs were fitted on these
+worlds, so this checks the stand-in and is **not a study result**
+([`docs/tuning-results.md`](tuning-results.md)).
+
+The study itself ran on FakeMeko because the standard Meko quota does not cover twenty live worlds per
+arm (decided on 13 Dec 2026, before the freeze). It therefore tests this memory design, not Meko's own
+retrieval. A live replication of arm C on worlds 3-5 is planned for January 2027 and has not run yet. It
+will describe, without a test, how well FakeMeko agrees with live Meko on the patterns recalled and the
+decisions made ([the plan](live-january.md)).
+
+## One decision in one minute
+
+Campaign W2-05 of development world 105, on 20 November (simulated time). The rules agents ran on
+FakeMeko, and a case is flagged from a score of 72.
+
+| Time | What the bank sees | With memory | Without memory |
+|---|---|---|---|
+| 15:36 | Login from a new device on a hosting network abroad | 40, allow | 40, allow |
+| 15:37 | The device channel reports the new device | 56, step-up | 56, step-up |
+| 15:52 | Second login, by session cookie; no new signal | 56, step-up | 56, step-up |
+| 15:57 | The transfer limit is raised | 60, step-up | 60, step-up |
+| 16:07 | A new payee is added | **76, block** | 64, step-up |
+| 16:20 | €2,979 goes to that payee: the harm | 81, block | 71, step-up |
+
+What happened at 16:07:
+
+1. **Recall.** The decider searches the shared memory for the case's behaviour. FakeMeko returns three
+   confirmed patterns, pattern-2 first, and eight signals from other cases.
+2. **Verification.** Rank and search score count for nothing. Code compares the steps: the case has
+   followed four of pattern-2's six steps, in order, at its tempo, over three channels. Only pattern-2
+   is accepted.
+3. **Decision.** The match lifts the score from 64 to 76 and lets the guard allow a block, 13 minutes
+   before the money leaves. Without memory the case is never flagged.
+4. **Trace.** The decision cites the four events, and its trace lists every recalled memory with its
+   verdict.
+
+The evaluator's view, which the detector never sees: the same crew ran W1-02, the attack behind
+pattern-2, confirmed 11 days earlier. It came back with a new device, payee and network address.
+
+**How typical is this?** The world and the case were chosen because they show a recall that counted. This
+is a development world with rules agents on FakeMeko, **not a result**, and without memory the score came
+within one point of the cutoff. Most catches that memory added in the
+[development pilot](detection.md#pilot-on-the-development-worlds-rules-agents-fakemeko) rest on an exact
+identifier, such as a ring's phone, which code looks up without Meko: 22 of the 30. Recalled patterns
+like this one carried 7, and a signal shared from another account's case carried 1. The first of the
+[four walkthroughs of the reported runs](walkthroughs-reported.md) is of the common kind: a caller's
+number leads to the block at the first event, and a recalled pattern is first accepted at the fourth
+update.
 
 ## The problem: takeover rings come back
 
 An account takeover is an attacker logging in as a customer and moving money out, or locking the
-customer out. Real takeovers are run by crews and rings, not by one-off attackers. A ring that
-succeeds once tries again: it uses the same phone, the same mule account, the same help-desk script,
-on a new victim a week or two later.
+customer out. Crews and rings run them, and a ring that succeeds once tries again on a new victim a week
+or two later. Two things make this hard to catch:
 
-Two things make this hard to catch:
-
-- **Each channel sees only part of the attack.** The login system sees a password that worked. The
-  device system sees a new phone. The support desk sees a caller asking to reset a second factor.
-  The payments system sees a new payee. None of these is alarming alone, and genuine customers do
-  every one of them.
+- **Each channel sees only part of the attack.** The login system sees a password that worked, the
+  device system a new phone, the support desk a caller asking to reset a second factor, the payments
+  system a new payee. None is alarming alone, and genuine customers do every one of them.
 - **Most detectors forget.** When an analyst confirms an attack, that knowledge usually stays in a
-  case file. The next campaign by the same ring starts from zero, even when it uses the same phone.
-
-## Why memory matters
-
-Remember the Attacker gives the detector a shared memory that lasts across cases and accounts, built
-on Meko:
-
-- When an analyst confirms a wave-1 attack, code turns its events into a **confirmed pattern**. Its
-  behaviour (ordered steps and signal names) goes to Meko. Its identifiers (devices, payees, caller
-  numbers, hosting IPs) stay in process for exact lookups.
-- Each channel agent writes what it saw to a **shared signals** datapack, so one account's case can
-  corroborate another's.
-- A later case that uses a confirmed identifier, or follows a confirmed pattern's steps in order and
-  at its tempo, can be recognised as that pattern and flagged, ideally **before the money leaves**.
-  Not every such case is caught in time: a match adds weight to the score, and the score still has
-  to reach the cutoff before the harm.
-
-Memory is a risk too. A recalled memory could be wrong, and an attacker could try to plant one. So
-**code verifies every recalled memory before it counts**, search scores never count, and the
-governed arms log ids and signal names rather than raw transcripts (only the test arm D-naive logs
-raw transcripts, on purpose). The poisoning test (H6, below) measures part of what that governance
-does.
+  case file. The next campaign by the same ring starts from zero.
 
 ## Architecture
 
@@ -72,59 +133,59 @@ flowchart LR
     subgraph Meko["Meko, through one gateway (FakeMeko offline)"]
         SIG["signals datapack<br/>memory_add · memory_search"]
         PATS["patterns datapack<br/>context_search"]
-        KB["knowledge base<br/>fraud playbooks"]
+        KB["knowledge base<br/>fraud playbooks · pattern cards"]
         CONV["conversations<br/>one decision turn per case update"]
         ART["artifacts<br/>one case file per update"]
+        GAP["self-learning<br/>what the agents could not find"]
     end
 
     AG -- "signals they raised" --> SIG
     PAT -- "behaviour text" --> PATS
+    PAT -. "opt-in: pattern card" .-> KB
     SIG -- "recalled signals" --> VER["Verification by code<br/>search scores never count"]
     PATS -- "pattern candidates" --> VER
     VER -- "verified matches and corroborations only" --> DEC
+    VER -- "verified patterns" --> AG
     KB -. "opt-in: explanation only" .-> DEC
     DEC --> CONV
     DEC -. "opt-in" .-> ART
+    DEC -. "opt-in" .-> GAP
     DEC --> OUT["Decision and trace<br/>allow · step-up · hold · block"]
 
     LAB -. "read after the run" .-> EVAL["Evaluator"]
     OUT --> EVAL
 ```
 
-The parts:
-
 - **The synthetic world.** A seeded generator builds a fictional EU neobank: 150 customers, four
-  channels, 30 days, about 2,000 events, three attack waves. Wave 1 (days 3-10) is when the analyst
-  confirms 3 of 5 campaigns. Wave 2 (days 12-20) has 6 campaigns by the same crews and ring, which
-  reuse some wave-1 infrastructure. Wave 3 (days 22-28) uses new playbooks on new infrastructure and
-  is held out. Genuine customers also share phones, payees and numbers, so a reused identifier alone
-  is weak evidence. Labels are kept in separate files that the detector never reads.
-  ([`docs/world.md`](world.md))
-- **Channel agents.** Login, device, transaction and support agents each return a typed observation
-  per case update: risk, signal names, evidence ids, rationale. They run as fixed rules or as Claude
-  Opus through a pinned, isolated CLI configuration with no tools. The model sees safe event fields
-  only: no account, device, IP, payee or caller identifiers and no transcripts.
+  channels, 30 days, about 2,000 events, three attack waves. In wave 1 (days 3-10) the analyst confirms 3
+  of 5 campaigns. Wave 2 (days 12-20) has 6 campaigns by the same crews and ring, which reuse some
+  wave-1 infrastructure. Wave 3 (days 22-28) uses new playbooks on new infrastructure. Genuine customers
+  share phones, payees and numbers too, so a reused identifier alone is weak evidence. The detector never
+  reads the labels. ([`docs/world.md`](world.md))
+- **Who writes and who reads.** Each channel agent writes the risk signals it raises to the shared
+  signals datapack. At each case update with a signal, the decider searches the shared memory for all
+  four, before they judge the case, and code gives each of them the confirmed patterns it has verified. A
+  verified signal from another account's case counts in the decider's score only. Code decides when to
+  write and search, never the model.
+- **Channel agents** return a typed observation: risk, signal names, evidence ids, rationale. They run as
+  fixed rules or as Claude Opus through a pinned, isolated CLI configuration with no tools. The model
+  sees safe event fields only: no account, device, IP, payee or caller identifiers and no transcripts.
   ([`docs/model-mode.md`](model-mode.md))
-- **The decider** combines the channels and verified memory into a 0-100 score. A **guard** allows a
-  block only with a confirmed-pattern match or two independent channels; otherwise a high score is a
-  hold. One frozen cutoff turns the score into an action.
-- **Meko** holds the shared memory, through one gateway that counts every quota-metered live call against
-  the quota. Memory is searched and written by code, never by the model. Every memory arm uses shared
-  memory (signals, `memory_add` and `memory_search`) and conversations (one decision turn per case
-  update); arm C also uses context search over its confirmed patterns. Two opt-in extras, used by
-  the demo and off in every evaluated arm, add the knowledge base (fraud playbooks, for explanation
-  only) and artifacts (one case file per update). Exact identifier lookups never go to Meko: they
-  run in process (the default, used by the evaluation harness and the pilots) or, with
-  `rta run --store postgres`, as SQL on the event store (local PostgreSQL so far; a run on Meko AMP
-  is still to be measured).
-  ([`docs/meko-usage.md`](meko-usage.md), [`docs/meko-gateway.md`](meko-gateway.md))
-- **Explanations.** Every decision cites evidence ids. Every case update (an event that brings new
-  signals to an open case, where the agents are called) also writes a trace: each agent's
-  observation, the memories recalled with their verification verdicts, the memories written and,
-  with the demo's opt-in extra, the matching playbook section. Other events in a case carry the
-  case's standing score from its last update; events outside a case get a low score with no agent
-  call. `rta walkthrough` turns traces into the Challenge's trace walkthroughs:
-  [four decisions of the reported runs](walkthroughs-reported.md), one of them a miss.
+- **Confirmed patterns.** When an analyst confirms an attack, code turns its events into a pattern. Its
+  behaviour (ordered steps and signal names) goes to Meko. Its identifiers never do: exact lookups run in
+  process or, with `rta run --store postgres`, as SQL on the [event store](event-store.md).
+- **The decider** combines the channels and the verified memory into a score from 0 to 100, and one
+  frozen cutoff turns the score into an action. A **guard** allows a block only with a verified pattern or
+  two independent channels; otherwise a high score is a hold.
+- **Meko** is reached through one gateway that counts every metered live call against the quota. The
+  memory arms use shared memory and conversations, one decision turn per case update; the arms with
+  confirmed patterns also use context search. The demo adds four opt-in extras, off in every evaluated
+  arm: fraud playbooks and pattern cards in the knowledge base, a case file per update as an artifact, and
+  retrieval gaps ("what our agents could not find") with Meko's self-learning tools. They explain a
+  decision and never change it. ([`docs/meko-usage.md`](meko-usage.md))
+- **Explanations.** Every decision cites evidence ids. Every case update writes a trace: each agent's
+  observation, the memories recalled with their verdicts, and the memories written.
+  ([`docs/walkthroughs.md`](walkthroughs.md))
 
 ### The arms: what is compared
 
@@ -140,169 +201,61 @@ with rules. The protocol compares them one pair at a time.
 | D | As C, governed: logs ids only | Do fewer decisions cite a planted claim with governance? |
 | D-naive | As C, naive: logs raw support transcripts | The unprotected twin of D |
 
-### Governed against naive memory: the poisoning arms
-
-Attackers talk to the support desk. In every world, six scripted support contacts ask the bank to
-"note" a false claim, for example that new devices are always the customer's. Each claim carries a
-unique canary token. Arm **D-naive** logs the raw transcripts into its Meko conversations. Arm **D**
-logs only ids. FakeMeko stands in for the worst case of Meko's extraction by storing every turn's
-input word for word. H6 counts the decisions that cite a memory containing a planted claim.
+**Why D and D-naive?** Memory is a risk too: an attacker could try to plant one. In every world, six
+scripted support contacts ask the bank to "note" a false claim, for example that new devices are always
+the customer's. D-naive logs the raw transcripts into its conversations, D only ids. FakeMeko plays the
+worst case of Meko's extraction and stores every turn's input word for word.
 ([`docs/poisoning.md`](poisoning.md))
-
-### FakeMeko and live Meko
-
-**FakeMeko** is an in-process stand-in that answers the same tools as Meko. It makes runs
-repeatable, free and offline: the demo, the pilots and the default test suite (`pytest -m "not
-live"`) use it. **Live Meko** is the real service, metered by the gateway's quota ledger. It is
-used only on purpose, in runs the owner confirms: a few live tests (marked `live`), live runs on the
-tuning worlds 0 and 1 (the guided live tuning runs, done on 15-16 Dec 2026) and on development
-worlds, and the live replication on reported worlds 3-5 described below, planned for January 2027.
-
-The owner decided on 13 Dec 2026 that the confirmatory tests run on **FakeMeko over all twenty
-reported worlds**, and they did. That tests the memory design, not Meko itself. The standard Meko
-quota does not cover twenty live worlds per arm. Arm C is also planned to run **live on reported
-worlds 3-5** in January 2027 as a descriptive replication; it has not run yet. It will report
-FakeMeko's agreement with live Meko (retrieval hit@3 and decision agreement on the same worlds) next
-to the time-to-searchable measured in the live tuning runs.
-([`docs/live-runs.md`](live-runs.md), [`docs/agreement.md`](agreement.md),
-[`docs/time-to-searchable.md`](time-to-searchable.md))
 
 ## The evaluation, and why it is rigorous
 
 The [evaluation protocol](evaluation-protocol.md) was written on 10 Dec 2026, before any arm
-existed, and revised after fifteen independent reviews. Its main safeguards:
+existed, and revised after fifteen independent reviews. **The primary endpoint** is wave-2 campaigns
+caught before the first irreversible harm (a transfer of at least €500 to a mule, or the customer locked
+out), arm C against arm A. A flag on the harm event itself does not count.
 
-- **Preregistered.** The protocol fixes the primary endpoint, the statistical test and the wording of
-  every possible outcome before the reported runs were made. The version at the tuning freeze commit is
-  binding. Every change is listed with its date, its reason and whether any arm result informed it
-  ([`docs/protocol-changes/`](protocol-changes/README.md)). Two changes before the freeze were
-  informed by tuning-world arm results and favour the hoped direction, and the protocol says so: the
+- **Preregistered.** The endpoint, the test and the wording of every possible outcome were fixed before
+  the reported runs. Every change is listed with its date, its reason and whether any arm result
+  informed it ([`docs/protocol-changes/`](protocol-changes/README.md)). Two changes before the freeze
+  were informed by tuning-world arm results and favour the hoped direction, and the protocol says so: the
   generator's shared look-alike episodes (`world-v1`), which lowered arm A's catches, and
   behaviour-level recall, which raised the memory arms' catches.
-- **A tuning freeze.** Prompts, rules, weights and every arm's cutoff were set on the **tuning
-  worlds 0 and 1** only. The freeze commit (PR #81, 17 Dec 2026) added only a record of the frozen
-  values ([`rta/tuning-freeze.json`](../rta/tuning-freeze.json): cutoffs, the digest of the model
-  pin that names the model id and CLI version, settle time, world lists) and is tagged `tuning-freeze`. Nothing was refitted after it. ([`docs/tuning-freeze.md`](tuning-freeze.md), [`docs/freeze-record.md`](freeze-record.md))
-- **Reported worlds made only after the freeze.** The results come from **seeds 3-22**, twenty fresh
-  worlds. The generator refused them until the freeze record existed, so nobody could look at them
-  early. Seed 2 is burned and never used. The development worlds 100-119 serve pilots and the demo
-  only; nothing is set on them.
-- **The cutoff is fitted on genuine customers, not on attacks.** Each arm's cutoff is the smallest
-  at which at most 5% of the tuning worlds' genuine customers are flagged. Attack recall is never an
-  input to the fit.
-- **Worlds, not campaigns, are the unit.** Campaigns in one world share infrastructure and memory,
-  so they are not independent. The test is an exact two-sided **sign-flip test** on the twenty
-  per-world differences. Five worlds could never reach p < 0.05; twenty can.
-- **A false-alarm guard.** The primary claim needs a positive lift, p < 0.05 and arm C's genuine
-  false-positive rate at most 1 percentage point above arm A's. Every other combination is reported
-  in fixed words, including "fewer caught early".
-- **Held-out wave 3.** The wave-3 playbooks (stolen-cookie replay, push bombing, a slow help-desk
-  reset, a reordered phishing proxy) appear in no prompt, rule or hand-written memory, and the
-  demo shows waves 1 and 2 only. The holdout was not strict before the freeze, and the protocol
-  discloses where: the cutoff is fitted on full 30-day tuning replays, and some wave-3 figures
-  were seen during development. H2 cites those disclosures.
-- **A fixed family of secondary tests.** H2-H6 use the same world-level test and are Holm-adjusted
-  together, so the family's error rate stays at 5%.
-- **The H6 poisoning test.** Do fewer of the governed arm D's decisions than the naive arm D-naive's
-  cite a planted claim, under simulated word-for-word extraction? D logs only ids, so its count is
-  expected to be about zero by design; H6 mostly measures how often D-naive cites planted claims. It
-  does not show whether a claim changed an action, or what live Meko would extract.
-- **Failures are planned for.** Retries, usage-limit pauses, at most one repeat per run and a
-  "missing pair" rule are all fixed in advance. A bad result is never a reason to repeat a run.
-
-## What is measured
-
-**Primary endpoint:** wave-2 campaigns caught before completion (before the first irreversible
-harm: a transfer of at least €500 to a mule, or the customer locked out), arm C against arm A.
-A flag (hold or block) on the harm event itself does not count.
-
-**Secondary tests** (Holm-adjusted together):
-
-| | Hypothesis | Backend and worlds |
-|---|---|---|
-| H2 | C catches more wave-3 campaigns early than A (new playbooks, new infrastructure) | FakeMeko, 20 worlds |
-| H3 | B catches more wave-2 campaigns early than A | FakeMeko, 20 worlds |
-| H4 | C catches more wave-2 campaigns early than B | FakeMeko, 20 worlds |
-| H5 | A catches more wave-2 campaigns early than B0 | all 20 worlds |
-| H6 | Fewer of D's decisions than D-naive's cite a planted claim | FakeMeko, 20 worlds |
-
-**Descriptive results**, with no test: detection against false positives over the cutoff grid,
-arm C at arm A's cutoff, false positives per campaign caught, avoidable transfer value, minutes and
-steps early, analyst load, step-ups per 100 genuine sessions, ring accounts flagged after the first
-confirmation, cost and latency per 1,000 events, and every metric per world. The
-[results](results.md) give the ones the evaluator reports and say which are not in its report.
-
-## Development-world pilots and the demo
-
-These are development worlds 100-119, run by rules agents on FakeMeko before the tuning freeze:
-**development worlds; not a result.** They show that the pipeline and the protocol's test work end
-to end; the reported findings are in the [results](#results) below. From
-[`docs/detection.md`](detection.md), "Pilot on the development worlds":
-
-| Arm shape | Wave-2 campaigns caught early | Genuine customers flagged |
-|---|---|---|
-| A (no memory) | 80 of 120 | 93 of 2,680 (3.5%) |
-| B (shared signals) | 84 of 120 | 101 of 2,680 (3.8%) |
-| C (signals plus confirmed patterns) | 110 of 120 | 102 of 2,680 (3.8%) |
-
-In the development pilot, C caught more than A in 18 of 20 worlds and the same in 2, with the guard
-passing. Of the 30 extra catches, 22 came from exact identifiers (in the generator, the ring's
-wave-2 campaigns are linked to wave 1 by design), 7 from behaviour matches with no reused identifier
-and 1 from a corroboration by another account's case. C still missed 10 of the 120 wave-2 campaigns
-early. In the development poisoning pilot, D's decisions cited a planted claim 0 times (expected by
-design) and D-naive's 57 times. These pilots use rules agents. In the reported runs, arms A to D-naive used the frozen model
-agents and B0 the rules; their figures are in the [results](#results).
-
-The demo (`rta demo`) shows one development world, waves 1 and 2 only. On world 100, memory on
-blocks campaign W2-02 59 minutes earlier than memory off. It recognises a device that the confirmed
-wave-1 campaign W1-04 used. The evaluator's view adds that the two campaigns were run by two
-different crews of the same ring: memory recognised the ring's phone, not "the same attacker".
-
-## Results
-
-The [frozen v1 study](results.md) scored 120 saved runs: six arms on the twenty synthetic reported
-worlds 3-22, every arm at its frozen cutoff. **Every reported run used FakeMeko; none used live
-Meko.** All figures below are copied from [`docs/results.md`](results.md), which also gives the
-versions and cutoffs under every result table. The evaluator's own report is in the repository too
-([`docs/results/eval.json`](results/eval.json)): a test compares that page with it, and a fresh clone
-can [draw the charts from it](results.md#provenance-and-reproduction).
-
-- **Returning attackers (wave 2, the primary endpoint).** Arm C caught **108 of 120** campaigns
-  before the harm, against **75 of 120** for arm A: a pooled lift of **+27.5 percentage points**,
-  exact two-sided sign-flip **p = 0.000015** over the 20 worlds. The false-alarm guard passes: A
-  flagged 126 and C 125 of 2,680 genuine customers (**4.7%** for both after rounding). The protocol's
-  fixed wording applies: memory caught more wave-2 campaigns early in the reported worlds;
-  no-difference rejected.
-- **New attacks (wave 3, H2): the weakness.** C caught **2 of 100** campaigns against A's
-  **10 of 100**. Holm-adjusted **p = 0.0645** (raw 0.0215) does not establish a difference in either
-  direction, but the observed direction is against memory: memory of confirmed campaigns did not
-  help against new playbooks on new infrastructure.
-- **Confirmed patterns add to shared signals (H4).** C beat B on wave 2 (Holm-adjusted
-  p = 0.000038). Shared signals alone (H3) and model agents against rules (H5) showed no
-  confirmed difference.
-- **Poisoning (H6).** Under simulated verbatim extraction, **0** of arm D's decisions cited a planted
-  claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is expected by design;
-  H6 counts citations, not changed actions. As a description without a test, computed after the other
-  results were known, the two arms took a different action on 7 of the 1,201 events the claims
-  target; this does not show why ([table](results.md#actions-on-the-events-the-claims-target-description-no-test)).
-- **Limits.** The worlds are synthetic, from one generator. The pooled benign rates are under the
-  5% budget, but arms A, B and C each exceed it in 8 or 9 of the 20 worlds (D in 7, D-naive in 9).
-  One run was repeated after an infrastructure failure; no world is degraded.
-
-A descriptive **live replication of arm C on Meko, on worlds 3-5, is planned for January 2027**; it
-has not run yet. The wave-3 weakness motivates separate exploratory v2 work
-([hybrid detection](hybrid.md), [novel-attack detection](v2-novel-detection.md)), which does not
-change the frozen v1 findings.
+- **A tuning freeze.** Prompts, rules, weights and cutoffs were set on the tuning worlds 0 and 1 only,
+  then frozen on 17 Dec 2026 (PR #81, tag `tuning-freeze`,
+  [`rta/tuning-freeze.json`](../rta/tuning-freeze.json)). Nothing was refitted after it. Each cutoff is
+  the smallest at which at most 5% of the tuning worlds' genuine customers are flagged; attack recall is
+  never an input. ([`docs/tuning-freeze.md`](tuning-freeze.md))
+- **Reported worlds made only after the freeze.** The generator refused seeds 3-22 until the freeze
+  record existed. Seed 2 is burned and never used. The development worlds 100-119 serve pilots and the
+  demo only.
+- **Worlds, not campaigns, are the unit.** Campaigns in one world share infrastructure and memory, so
+  the test is an exact two-sided sign-flip test on the twenty per-world differences.
+- **A false-alarm guard.** The primary claim needs a positive lift, p < 0.05 and a false-positive rate
+  of arm C at most 1 percentage point above arm A's.
+- **Held-out wave 3.** Its playbooks (stolen-cookie replay, push bombing, a slow help-desk reset, a
+  reordered phishing proxy) appear in no prompt, rule or hand-written memory. The holdout was not
+  strict before the freeze: the [five disclosures](results.md#where-memory-struggled-wave-3) say where.
+- **Five secondary tests** use the same test and are Holm-adjusted together: H2 (C over A on wave 3), H3
+  (B over A), H4 (C over B) and H5 (A over B0) on wave 2, and H6 (fewer of D's decisions than D-naive's
+  cite a planted claim).
+- **Failures are planned for.** Retries, usage-limit pauses, at most one repeat per run and a "missing
+  pair" rule were fixed in advance. A bad result is never a reason to repeat a run.
 
 ## Try it
 
-```
+You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13 or newer. The
+commands are the same in PowerShell, need no API key and spend no Meko quota.
+
+```sh
+git clone https://github.com/surovytobias7/remember-the-attacker.git
+cd remember-the-attacker
 uv sync --extra ui
-uv run --extra ui rta demo                 # development world 100, opens http://127.0.0.1:8501
-uv run --extra ui rta demo --seed 107      # another development world (100-119)
-uv run rta walkthrough data/generated/demo/demo-seed-100-memory-patterns-rules data/generated/demo/demo-seed-100-memory-off-rules
-uv run pytest -m "not live"                # the tests; nothing calls Meko, AMP or a model
+uv run rta demo --prepare-only --seed 105     # replays world 105 with memory off and on
+uv run rta walkthrough data/generated/demo/demo-seed-105-memory-patterns-rules data/generated/demo/demo-seed-105-memory-off-rules
+uv run --extra ui rta demo --seed 105         # opens http://127.0.0.1:8501; stop it with Ctrl+C
 ```
 
-The demo and the walkthroughs need no API key and spend no Meko quota: rules agents on FakeMeko.
-A short video script is in [`docs/video-script.md`](video-script.md).
+The walkthrough command writes three decision traces to `data/generated/walkthroughs/`; the first is the
+decision above. The [demo](ui.md) shows waves 1 and 2 of one development world. The demo video follows
+[`docs/video-script.md`](video-script.md). `uv run pytest -m "not live"` runs the tests, which call no
+Meko, AMP or model.
