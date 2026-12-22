@@ -30,7 +30,7 @@ def learning_section(meko: M.MekoRun, show: D.Showcase | None) -> None:
             )
             st.write(step.text)
     st.markdown("**Pattern cards in the knowledge base (memory on)**")
-    st.dataframe(
+    st.table(
         [
             {
                 "Card": c.filename,
@@ -48,8 +48,7 @@ def learning_section(meko: M.MekoRun, show: D.Showcase | None) -> None:
             }
             for c in meko.cards
         ],
-        hide_index=True,
-        width="stretch",
+        hide_header=False,
     )
     st.caption(L.CARD_NOTE)
     for c in meko.cards:

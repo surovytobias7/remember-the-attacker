@@ -58,9 +58,9 @@ uv run --extra ui rta demo --seed 100        # opens http://127.0.0.1:8501 (loca
 
 ## Shots
 
-Times are cumulative. The narration is about 330 words, about 2 minutes 25 seconds at a calm pace
+Times are cumulative. The narration is about 350 words, about 2 minutes 35 seconds at a calm pace
 of about 135 words a minute; the shots last 2 minutes 52 seconds, at most about 130 words a minute
-in any shot. Shots 5 to 7 are slower, because there is more to read on the screen.
+in any shot. Shot 5 is slower, because there is more to read on the screen.
 
 Two cards frame the shots. Each shows the project's name and one line:
 
@@ -113,7 +113,7 @@ but first flags the cash-out itself, fifty-nine minutes later. The evaluator's v
 detail: this is another crew of the same ring, sharing its phone. Memory recognised the phone, not
 the same attacker." (63 words)
 
-### 5. Why? The decision trace (1:26-1:46)
+### 5. Why? The decision trace (1:26-1:42)
 
 **Screen:** start on "Why? The decision trace" at step 3, with nothing above its heading in the
 picture: the end of the step table is there, and it shows an outcome without its "(evaluator)"
@@ -127,19 +127,23 @@ process, not by search.
 agent saw, which memories were recalled, and whether code verified each one. Search scores never
 count." (30 words)
 
-### 6. Meko context (1:46-2:11)
+### 6. Meko context (1:42-2:13)
 
-**Screen:** tab "Meko context". Show the "How Meko is used" table and the bar chart of Meko calls
-per tool, then the case section, which opens on the showcase case with its first update expanded
-(memory reads, memories written, the conversation turn and the case file). Every hit of this case
-reads "✗ not accepted" (see shot 5). There is no time for a second case; one with "✓ accepted" is
-case-0035, update 4.
+**Screen:** tab "Meko context". Start on "What the system learned, and who confirmed it": its boxes
+(the analyst's confirmation, the pattern card that code wrote to the knowledge base, the later case
+that matched the pattern), the table of the three cards and the line "Explanation only". Then the
+open card pattern-1.md under that line, with its ordered steps. End on the table "How Meko is used".
+The cards are written in the demo only, on FakeMeko; every arm of the study ran without them.
+The case section below ("A case's Meko context": what each update read, what code accepted, what it
+wrote) has no time in this shot.
 
-**Narration:** "Here is how the detector uses Meko: shared signals, confirmed-pattern search, one
-conversation turn per case update, and in this demo a playbook knowledge base and case files. For
-any case: what it read, what code accepted, what it wrote." (40 words)
+**Narration:** "In this demo, when the analyst confirms an attack, code writes a pattern card to the
+knowledge base, and a later case that matches names it. The card only explains: it changes no score
+and no action. Here is how the detector uses Meko: shared signals, confirmed-pattern search, one
+conversation turn per case update, and in this demo a playbook knowledge base and case files."
+(65 words)
 
-### 7. Trace walkthroughs (2:11-2:27)
+### 7. Trace walkthroughs (2:13-2:27)
 
 **Screen:** the walkthrough Markdown. The file is about a thousand lines, too long to scroll through
 in this shot, so the recorder's page folds each case update to its heading and lists the three

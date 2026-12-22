@@ -33,7 +33,6 @@ import base64
 import contextlib
 import html
 import io
-import itertools
 import os
 import re
 import shutil
@@ -230,6 +229,15 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (4, "first flags the cash-out itself", "journey", ("Memory off: caught at the harm", "cash-out")),
     (4, "fifty-nine minutes later", "journey", ("Flagged 59 min earlier",)),
     (4, "another crew of the same ring", "journey", ("Wave 2 · another crew of the same ring",)),
+    (6, "the analyst confirms an attack", "meko", ("1 · An analyst confirmed it", "as a confirmed attack")),
+    (6, "code writes a pattern card", "meko", ("wrote the card pattern-1.md to Meko's knowledge base",)),
+    (
+        6,
+        "a later case that matches names it",
+        "meko",
+        ("matched pattern-1", "Its decision trace names the card"),
+    ),
+    (6, "it changes no score and no action", "meko", ("a card changes no score, action or guard verdict",)),
     (7, "One shows a false alarm", "walkthroughs", ("a genuine customer blocked", "is a false positive")),
     (7, "memory on flags five", "journey", ("5 of 139",)),
     (7, "memory off four", "journey", ("+1 vs memory off (4)",)),
@@ -277,8 +285,8 @@ class View:
 
 # Finds a place by its text among the visible text of the page and returns page rectangles. ``after``
 # narrows the search to what follows other texts. Tables, charts, images and select boxes are found as
-# the next one after a text; a table's rows come from its accessibility tree, a chart's points from its
-# data.
+# the next one after a text. The rows of a table drawn on a canvas come from its accessibility tree, a
+# chart's points from its data.
 LOCATE = r"""
 ({kind, text, after = [], row = null, trace = null, actions = null}) => {
   const chars = [], from = [];
@@ -337,6 +345,12 @@ LOCATE = r"""
   const next = [...document.querySelectorAll(what[kind])].find(e => !e.parentElement.closest('canvas')
     && e.checkVisibility() && node.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
   if (!next) return null;
+  if (row !== null && next.tagName === 'TABLE') {
+    const found = [...next.rows].find(r => r.textContent.includes(row));
+    if (!found) return null;
+    const box = own(found);  // a little lower than the row, so that its outline hides no other row's text
+    return [{x: box.x, y: box.y + 6, w: box.w, h: box.h - 12}];
+  }
   if (row !== null) {
     const found = [...next.querySelectorAll('[role=row]')].find(r => r.textContent.includes(row));
     if (!found) return null;
@@ -661,7 +675,18 @@ INTRO = {
     "rules agents": place("with rules agents on FakeMeko: no API keys, no Meko quota", "text"),
     "held out": place("Wave 3 is held out of the demo", "card"),
 }
+CARD = "pattern-1.md"  # the card of the pattern in shots 3 and 4
 MEKO = {
+    "learned": place("What the system learned, and who confirmed it"),
+    "confirmed": place("1 · An analyst confirmed it", "card"),
+    "written down": place("2 · The system wrote it down", "card"),
+    "matched": place("3 · A later case matched it", "card"),
+    "cards": place("Pattern cards in the knowledge base (memory on)", "table"),
+    "note": place("Explanation only: a card changes no score"),
+    "only explains": place("a card changes no score, action or guard verdict", "text"),
+    "card": place(f"Read the card {CARD}"),
+    "steps": place("Ordered steps", "block", f"Read the card {CARD}"),
+    "tempo": place("Tempo", "block", f"Read the card {CARD}"),
     "used": place("How Meko is used"),
     "features": place("How Meko is used", "table"),
     "signals": place("How Meko is used", "table", row="Shared memory"),
@@ -669,14 +694,6 @@ MEKO = {
     "turns": place("How Meko is used", "table", row="Conversations as decision traces"),
     "playbooks": place("How Meko is used", "table", row="Knowledge base"),
     "case files": place("How Meko is used", "table", row="Artifacts"),
-    "calls": place("Meko calls per tool (memory on)", "plot"),
-    "update": place("Update 1:"),
-    "accepted": place("0 accepted by code", "text", "Update 1:"),
-    "read signals": place("Memory reads", "table", "Update 1:"),
-    "read patterns": place("in the patterns datapack", "table", "Update 1:"),
-    "written": place("Memories written", "block", "Update 1:"),
-    "writes": place("Memories written", "table", "Update 1:"),
-    "trace": place("Decision trace.", "block", "Update 1:", "Memories written"),
 }
 WALKTHROUGHS = {
     "title": place("Trace walkthroughs: world 100"),
@@ -770,6 +787,8 @@ def photograph_all(browser: Browser, url: str, runs: Path, work: Path) -> dict[s
     views["journey"] = _photograph(page, "journey", 2, JOURNEY)
     page.get_by_role("tab", name="Meko context").click()
     page.get_by_role("heading", name="A case's Meko context").wait_for()
+    page.get_by_text(f"Read the card {CARD}").click()
+    page.get_by_text(f"Pattern card {CARD.removesuffix('.md')}", exact=True).wait_for()
     _lay_out(page, 1600)
     views["meko"] = _photograph(page, "meko", 2, MEKO)
     page.close()
@@ -1044,29 +1063,28 @@ def film(
         s5.when("what each channel"),
         [journey["guard"], *journey.at["recognised"]],
     )
-    lower = [
-        _wide(journey, journey[n]) for n in ("observed", "observations", "used", "memories", "no scores")
-    ]
+    lower = [_wide(journey, journey[n]) for n in ("observed", "observations", "used", "memories")]
     c.move(s5.when("channel agent saw"), journey, *lower, over=1.2)
     c.mark(s5.when("channel agent saw"), s5.when("which memories"), journey.at["observations"])
     c.mark(s5.when("which memories"), s5.when("Search scores"), journey.at["memories"])
-    c.highlight(s5.when("Search scores"), s5.end, journey.at["no scores"])
+    last = [_wide(journey, journey[n]) for n in ("used", "memories", "no scores")]
+    c.move(s5.when("scores never"), journey, *last, over=1)
+    c.highlight(s5.when("scores never"), s5.end, journey.at["no scores"])
 
-    c.cut(s6.start, meko, meko["used"], meko["features"], _part(meko["calls"], 0, 0, 1, 0.6))
+    boxes = [meko[n] for n in ("learned", "confirmed", "written down", "matched")]
+    c.cut(s6.start, meko, *boxes, meko["cards"], meko["note"])
+    c.mark(s6.when("when the analyst"), s6.when("code writes"), meko.at["confirmed"])
+    c.mark(s6.when("code writes"), s6.when("and a later case"), meko.at["written down"])
+    c.mark(s6.when("and a later case"), s6.when("The card only"), meko.at["matched"])
+    c.move(s6.when("only explains"), meko, meko["note"], meko["card"], meko["steps"], meko["tempo"], over=1.2)
+    c.highlight(s6.when("only explains"), s6.when("Here is how"), meko.at["only explains"])
+    c.move(s6.when("shared signals"), meko, meko["used"], meko["features"], over=1.4)
     rows = [("signals", "shared signals"), ("patterns", "confirmed-pattern search"),
             ("turns", "one conversation turn"), ("playbooks", "a playbook knowledge"),
-            ("case files", "and case files"), ("", "For any case")]  # fmt: skip
-    for (row, said), (_, until) in itertools.pairwise(rows):
-        c.mark(s6.when(said), s6.when(until), meko.at[row])
-    c.move(
-        s6.when("what it read"), meko, meko["update"], meko["read signals"], meko["read patterns"], over=1.8
-    )
-    c.mark(
-        s6.when("what it read"), s6.when("what code accepted"), [meko["read signals"], meko["read patterns"]]
-    )
-    c.highlight(s6.when("what code accepted"), s6.when("what it wrote"), meko.at["accepted"])
-    c.move(s6.when("it wrote"), meko, meko["written"], meko["writes"], meko["trace"], over=0.8)
-    c.mark(s6.when("it wrote"), s6.end, [meko["writes"], meko["trace"]])
+            ("case files", "and case files")]  # fmt: skip
+    ends = [*(s6.when(said) for _, said in rows[1:]), s6.end]
+    for (row, said), end in zip(rows, ends, strict=True):
+        c.mark(s6.when(said), end, meko.at[row])
 
     c.cut(s7.start, walk, walk["title"], walk["contents"])
     c.highlight(s7.when("generated from"), s7.when("One shows"), walk.at["generated"])

@@ -165,13 +165,19 @@ def update_counts(reads: int, accepted: int, written: int) -> str:
     return f"{D.plural(reads, 'memory read')}, {accepted} accepted by code, {wrote}"
 
 
-def playbook_where(source: str, arm: str) -> str:
-    """Where a case update's playbook section came from, true to what the arm does."""
+def playbook_origin(source: str, arm: str, score: float | None) -> str:
+    """Where a case update's playbook section came from, true to what the arm does. Only a passage that
+    a search returned has a search score; a section ranked in process has a ranking score."""
     if source == "meko":
-        return "a passage of Meko's knowledge base returned by this update's own pattern search"
-    if arm == D.OFF:
-        return "ranked on this machine (this arm makes no pattern search)"
-    return "ranked on this machine (this update's own pattern search returned no playbook passage)"
+        found = "" if score is None else f", search score {score:.3f}"
+        return f"A passage of Meko's knowledge base returned by this update's own pattern search{found}."
+    ranked = "" if score is None else f" (ranking score {score:.3f})"
+    why = (
+        "this arm makes no pattern search"
+        if arm == D.OFF
+        else "this update's own pattern search returned no playbook passage"
+    )
+    return f"The best-ranked section of the local playbook files{ranked}: {why}."
 
 
 def queue_index(run: D.Run) -> Mapping[str, D.QueueItem]:
