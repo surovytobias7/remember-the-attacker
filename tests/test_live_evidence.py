@@ -427,12 +427,16 @@ def test_the_report_of_a_pair_labels_every_memory(pair):
         assert q["every_word"]["returned"] == q["every_word"]["questions"] > 0
 
 
-def test_an_id_in_the_model_s_text_stops_the_report(pair):
+def test_an_id_or_an_address_in_the_model_s_text_stops_the_report(pair):
     changed = copy.deepcopy(pair)
     trace = changed.live_retraced.asked[0].trace
     trace["observations"][0].update(risk=50, rationale=f"customer {pair.world.accounts[0]['account_id']}")
-    with pytest.raises(LiveEvidenceError, match="an account id"):
-        report([changed], 80, Shown(SEED, trace["case_id"], (trace["event_id"],)))
+    shown = Shown(SEED, trace["case_id"], (trace["event_id"],))
+    with pytest.raises(LiveEvidenceError, match="an id of a memory, turn, datapack or account"):
+        report([changed], 80, shown)
+    trace["observations"][0]["rationale"] = "see someone@example.org"
+    with pytest.raises(LiveEvidenceError, match="an email address"):
+        report([changed], 80, shown)
 
 
 # ----- what is refused ------------------------------------------------------------------------------

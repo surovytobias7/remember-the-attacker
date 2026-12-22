@@ -60,7 +60,7 @@ The attacks of wave 3 are left out, as everywhere on a tuning world.
 
 **One trace** (``shown_case``): two updates of one case, with the memories that live Meko returned. Meko's
 memory ids are replaced by labels; the ids of the account, the datapacks, the conversation and the turn are
-left out. ``private`` finds what must not be published.
+left out. ``report`` refuses to hold any of these ids, or anything of the shapes in ``PRIVATE``.
 """
 
 from __future__ import annotations
@@ -737,9 +737,23 @@ def report(pairs: Sequence[Pair], tau: int, shown: Shown = SHOWN) -> dict[str, A
         "points": [{"seed": p.seed, **points(p, tau)} for p in pairs],
         "trace": next(shown_case(p, tau, shown) for p in pairs if p.seed == shown.seed),
     }  # fmt: skip
-    if found := private(json.dumps(out, ensure_ascii=False)):
+    text = json.dumps(out, ensure_ascii=False)
+    if any(i in text for pair in pairs for i in _ids(pair)):
+        raise LiveEvidenceError("the report holds an id of a memory, turn, datapack or account")
+    if found := private(text):
         raise LiveEvidenceError(f"the report holds {', '.join(found)}: nothing is written")
     return out
+
+
+def _ids(pair: Pair) -> set[str]:
+    """Every id of the two runs that is not published."""
+    out = {a["account_id"] for a in pair.world.accounts}
+    for run in (pair.fake, pair.live):
+        out.update(str(i) for i in ((run.live or {}).get("datapacks") or {}).values())
+        for t in run.traces:
+            out.update((*(m["memory_id"] for m in t["memories_used"]), *t["memories_written"]))
+            out.add(t["turn_message_id"] or "")
+    return out - {""}
 
 
 def private(text: str) -> list[str]:
