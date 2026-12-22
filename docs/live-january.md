@@ -32,9 +32,9 @@ unreachable Meko or a world started out of turn from costing a run.
 - **Any other Meko traffic** on the account: another checkout, a live test, the demo on live Meko, the
   portal's own tools.
 - **Any `rta` command that empties the same `RTA_CLAUDE_HOME`.** That is every start of a model run, and
-  also every `rta model` command, `rta model check` included, although it calls no model. It would take
-  the folder away from the run and fail it. January has a folder of its own for this reason; while a
-  world runs, give no `rta model` command with it.
+  also `rta model check`, `rta model pin` and `rta model smoke`, although the first two call no model.
+  It would take the folder away from the run and fail it. January has a folder of its own for this
+  reason; while a world runs, give no `rta model` command with it.
 - **Any other live run between a failed run and its repeat.** `rta run` refuses it.
 - **Agents, test suites and recordings.** Everything started from a T3 session shares one memory
   limit. The service below is outside it, but it shares the processors, the disk and, with other
@@ -100,7 +100,7 @@ reading, a new `rta budget reconcile` and a new unit name (`rta-live-3-2`).
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `Do not start the world.` from `rta budget reconcile` | Nothing was written or spent. The `Refused:` line says why. | Do not start it. Check the reading and the time, and reconcile again. If a balance is short or a bucket is used up, tell the owner. |
+| `Do not start the world.` from `rta budget reconcile` | The ledger is unchanged and nothing was spent. The `Refused:` line says why, and the `--out` file holds the refused result. | Do not start it. Check the reading and the time, and reconcile again. If a balance is short or a bucket is used up, tell the owner. |
 | `live run refused (nothing was spent)`: the model is not ready, Meko does not answer, a file or a setting, another live run is going | No run started. The world still has its run or its repeat. | Mend what the line names, then start the same world again. |
 | The same, with `failed and its repeat comes first` | Another world's repeat is waiting. | Start the world that the line names, not this one. |
 | The same, with `already has a complete live run` | The world is done. | Go on with the next world. |
