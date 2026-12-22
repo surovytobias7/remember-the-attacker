@@ -243,7 +243,12 @@ def test_a_confirmation_settles_each_open_gap_by_codes_own_check() -> None:
         short = _pattern(2, third)
         await gaps.confirm(FeedItem("confirmed-2", 1_793_987_914, short.event_ids), short)
         assert gaps.gaps["case-unrelated"].status == CONFIRMED
-        # A later confirmation of the look-again case itself closes it; a closed gap stays closed.
+        # The look-again case matches the first pattern already, so a confirmation of its own that does not
+        # fit its steps must not say that code cannot recognise it.
+        part = _pattern(3, other[2:])
+        await gaps.confirm(FeedItem("confirmed-2b", 1_793_988_914, part.event_ids), part)
+        assert gaps.gaps["case-like-it"].status == LOOK_AGAIN
+        # One that fits closes it; a closed gap stays closed.
         same = _pattern(3, other)
         await gaps.confirm(FeedItem("confirmed-3", 1_793_997_914, same.event_ids), same)
         await gaps.confirm(FeedItem("confirmed-4", 1_793_998_914, first.event_ids), first)

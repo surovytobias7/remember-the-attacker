@@ -14,7 +14,8 @@ then and the rule every recall uses (``rta.detect.behaviour``):
 - ``confirmed``: it names events of this case, but the case's steps do not match the pattern as the rule
   needs, usually because they cross too few channels (a later case can still match one of its
   identifiers exactly);
-- ``look_again``: it names another case, but this case's steps match the new pattern.
+- ``look_again``: it names another case, but this case's steps match the new pattern. It stays so until
+  a confirmation of this case fits its steps too.
 
 Nothing recorded before is changed: a past decision, score or trace line stays as it was.
 
@@ -137,7 +138,10 @@ class RetrievalGaps:
             own = {s.event_id for s in self.shared.ledger.steps_of(gap.case_id)} & set(pattern.event_ids)
             matched = match(pattern.steps, gap.steps)
             fits = verified(matched)
-            status = (CLOSED if fits else CONFIRMED) if own else LOOK_AGAIN if fits else gap.status
+            if fits:
+                status = CLOSED if own else LOOK_AGAIN
+            else:  # a look-again gap already matches an earlier pattern, so it is never "cannot recognise"
+                status = CONFIRMED if own and gap.status == OPEN else gap.status
             if status == gap.status:
                 continue
             gap.status = status

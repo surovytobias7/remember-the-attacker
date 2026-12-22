@@ -16,7 +16,7 @@ except ModuleNotFoundError:  # the ui extra is missing: the module imports, but 
 
 
 def learning_section(meko: M.MekoRun, show: D.Showcase | None) -> None:
-    """Confirmed, written down, used again, and what is still unknown; then every card with its text and
+    """Confirmed, written down, matched again, and what is still unknown; then every card with its text and
     uses, and the retrieval gaps."""
     st.markdown("#### What the system learned, and who confirmed it")
     card = L.featured(meko.cards, show.pattern_id if show is not None else None)

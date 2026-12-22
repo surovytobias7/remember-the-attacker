@@ -43,8 +43,11 @@ the rule every recall uses. The run statistics (`retrieval_gaps`) record each ga
 | `confirmed` | yes | no: code still cannot recognise it by behaviour |
 | `look_again` | no | yes: another case was confirmed, and this one went through the same steps |
 
+A `look_again` gap closes when a confirmation of the case itself fits its steps. One that does not fit
+leaves the status, because code already accepts the earlier pattern for the case.
+
 `closed` shows that the lesson was stored and is found: the pattern was built from this very case.
-Whether it helps a later case is a separate question, which the pattern cards' uses answer
+Whether it helps a later case is a separate question, which the pattern cards' later matches answer
 ([`docs/playbooks.md`](playbooks.md#pattern-cards-what-the-system-learned-written-down)). No past
 decision, score or trace line changes.
 

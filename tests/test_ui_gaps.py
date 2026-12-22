@@ -212,5 +212,5 @@ def test_the_section_is_in_the_meko_tab(runs: Path, monkeypatch: pytest.MonkeyPa
         "It does not mean that the case is an attack",
     ):
         assert expected in text, expected
-    assert text.index("3 · A later case used it") < text.index("4 · What it still does not know")
+    assert text.index("3 · A later case matched it") < text.index("4 · What it still does not know")
     assert text.index("What our agents could not find") < text.index("How Meko is used")
