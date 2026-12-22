@@ -45,11 +45,24 @@ agent, never a decision, score, label or campaign. Code is in [`rta/eval/`](../r
 of the protocol: its own τ on FakeMeko from its own tuning runs, the same fit as `rta run --fit
 --poisoning governed|naive`) and replays every evaluation world once at that τ. From the
 evaluation replays the harness reads only the count of decisions citing an injected claim
-(`rta.detect.poisoning`, the same count as `rta poisoning`). No citation depends on τ, but an arm
+(`rta.detect.poisoning`, the same count as `rta poisoning`) and, for a description, the actions on the
+targeted events (below). No citation depends on τ, but an arm
 infeasible at the budget (τ = 101) makes H6 enter the family with p = 1. Their τ is in the result
-header. They have no row in the arms table, and the actions on the events the claims target (the protocol's description
-next to H6) are not reported here yet. The count reads no label and covers every decision of the world, as the
+header. They have no row in the arms table. The count reads no label and covers every decision of the world, as the
 protocol defines it; it is not a campaign outcome, so the wave-3 rule below does not apply to it.
+
+**Actions on the targeted events.** Next to H6 the report describes the actions each of the two arms
+took on the events the claims target (`rta/eval/targeted.py`; `descriptive.targeted_actions` in
+`eval.json`), as the protocol asks. A claim targets the world events of its account after its
+injection, by the definition in the freeze commit (`rta.detect.poisoning.targeted_actions`). Per arm
+and claim the report counts the actions recorded at the arm's own τ (allow, step-up, hold, block),
+and it counts the events on which the two arms' actions differ, paired by world and event as in
+`rta poisoning`. It is a description: no test, no p-value, and no statement about why an action
+differs. On development worlds, wave-3 attack events and every event of a customer who is a victim in
+wave 3 only are left out (see "Wave 3 is withheld before the freeze"), so the counts there can be
+lower than those of `rta poisoning`; on the reported worlds nothing is left out. This part was added
+after the freeze and after the reported results were known
+([`docs/protocol-changes/`](protocol-changes/2026-12-22-t3-report-targeted-actions.md)).
 
 **Rules shape (the default).** Model agents run through the developer's Claude Code subscription
 and take hours over twenty worlds, so by default every arm uses the rules agents instead
@@ -181,9 +194,8 @@ not in the record, so the pauses table can show 0, and the latency row less time
 that did pause. The attempt logs under `data/generated/model-calls` keep every pause of every
 process. The report says so under the pauses table whenever an answer came from the cache.
 
-The live-Meko machinery (allocations, probes and Meko's retries) is not covered yet, nor are the
-actions on the events D's and D-naive's claims target (above). Retries and usage-limit pauses of model calls are in
-place ([`docs/model-mode.md`](model-mode.md)).
+The live-Meko machinery (allocations, probes and Meko's retries) is not covered yet. Retries and
+usage-limit pauses of model calls are in place ([`docs/model-mode.md`](model-mode.md)).
 
 ## Frozen mode: `rta eval --frozen`
 
