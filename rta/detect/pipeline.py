@@ -35,6 +35,11 @@ recorded after the score, the action and the guard are set, and nothing reads it
 confirmed pattern is also written down as a knowledge-base card, and each case update's trace line and
 decision turn name the cards of the patterns it counts. Explanation only, as above.
 
+**Retrieval gaps** (opt-in, off in every arm): with ``memory.gaps`` (``rta.detect.retrieval_gaps``), the
+trace line of a flagged or stepped-up update without a confirmed pattern says what was searched, what
+came back, why code rejected it and what would close the gap, and each confirmation is checked against
+the open gaps. Recorded last; nothing reads it back.
+
 **Case files and token usage** (opt-in, off in every arm): with a ``trace`` (``rta.detect.meko_trace``),
 each case update also stores a case file as a Meko artifact and names its sha256 in the decision
 turn's metadata and trace line, and model agents' token counts go to ``track_token_usage``. It
@@ -215,6 +220,8 @@ class Pipeline:
             stats["playbooks"] = {**self.memory.playbooks.summary(), "explained_updates": explained}
         if self.memory.cards is not None:  # every arm's statistics stay as they were
             stats["pattern_cards"] = self.memory.cards.summary()
+        if self.memory.gaps is not None:  # every arm's statistics stay as they were
+            stats["retrieval_gaps"] = self.memory.gaps.summary()
         if self.trace is not None:  # every arm's statistics stay as they were
             stats["meko_trace"] = await self.trace.finish()
             return RunResult(self.decisions, self.traces, stats, case_files=self.trace.files)
@@ -230,6 +237,8 @@ class Pipeline:
                                   "pattern_id": pattern.pattern_id if pattern else None})  # fmt: skip
             if self.memory.cards is not None and pattern is not None:
                 await self.memory.cards.write(pattern, item)
+            if self.memory.gaps is not None and pattern is not None:
+                await self.memory.gaps.confirm(item, pattern)
 
     async def handle(self, event: Mapping[str, Any]) -> None:
         await self._handle(event)
@@ -379,6 +388,10 @@ class Pipeline:
             self.traces[-1]["playbook"] = playbook
         if self.memory.cards is not None:  # every arm's trace stays as it was
             self.traces[-1]["pattern_cards"] = cited
+        if self.memory.gaps is not None:  # every arm's trace stays as it was
+            self.traces[-1]["retrieval_gap"] = await self.memory.gaps.observe(
+                case.case_id, decision, names, case_steps, memories, patterns
+            )
         if self.trace is not None:  # every arm's trace stays as it was
             self.traces[-1]["case_file"] = case_file
             self.traces[-1]["token_records"] = self.trace.update_tokens()
