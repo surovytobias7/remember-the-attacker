@@ -285,8 +285,8 @@ class View:
 
 # Finds a place by its text among the visible text of the page and returns page rectangles. ``after``
 # narrows the search to what follows other texts. Tables, charts, images and select boxes are found as
-# the next one after a text. The rows of a table drawn on a canvas come from its accessibility tree, a
-# chart's points from its data.
+# the next one after a text, a chart's points from its data. A row is found in an HTML table only, not
+# in one that is drawn on a canvas.
 LOCATE = r"""
 ({kind, text, after = [], row = null, trace = null, actions = null}) => {
   const chars = [], from = [];
@@ -345,18 +345,11 @@ LOCATE = r"""
   const next = [...document.querySelectorAll(what[kind])].find(e => !e.parentElement.closest('canvas')
     && e.checkVisibility() && node.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
   if (!next) return null;
-  if (row !== null && next.tagName === 'TABLE') {
-    const found = [...next.rows].find(r => r.textContent.includes(row));
+  if (row !== null) {
+    const found = [...(next.rows || [])].find(r => r.textContent.includes(row));
     if (!found) return null;
     const box = own(found);  // a little lower than the row, so that its outline hides no other row's text
     return [{x: box.x, y: box.y + 6, w: box.w, h: box.h - 12}];
-  }
-  if (row !== null) {
-    const found = [...next.querySelectorAll('[role=row]')].find(r => r.textContent.includes(row));
-    if (!found) return null;
-    const count = Number(next.querySelector('[role=grid]').getAttribute('aria-rowcount'));
-    const box = own(next), h = box.h / count, above = Number(found.getAttribute('aria-rowindex')) - 1;
-    return [{x: box.x, y: box.y + h * above, w: box.w, h}];
   }
   if (trace !== null) {
     const n = next.data.findIndex(t => t.name === trace);
@@ -693,7 +686,7 @@ MEKO = {
     "signals": place("How Meko is used", "table", row="Shared memory"),
     "patterns": place("How Meko is used", "table", row="Confirmed-pattern memory"),
     "turns": place("How Meko is used", "table", row="Conversations as decision traces"),
-    "playbooks": place("How Meko is used", "table", row="Knowledge base"),
+    "playbooks": place("How Meko is used", "table", row="Knowledge base (fraud playbooks)"),
     "case files": place("How Meko is used", "table", row="Artifacts"),
 }
 WALKTHROUGHS = {
@@ -1079,7 +1072,8 @@ def film(
     c.mark(s6.when("and a later case"), s6.when("The card only"), meko.at["matched"])
     c.move(s6.when("only explains"), meko, meko["note"], meko["card"], meko["steps"], meko["tempo"], over=1.2)
     c.highlight(s6.when("only explains"), s6.when("Here is how"), meko.at["only explains"])
-    c.move(s6.when("shared signals"), meko, meko["used"], meko["features"], over=1.4)
+    # A fade: scrolling would run through "What our agents could not find", which the shot leaves out.
+    c.move(s6.when("shared signals"), meko, meko["used"], meko["features"], over=0.8, fade=True)
     rows = [("signals", "shared signals"), ("patterns", "confirmed-pattern search"),
             ("turns", "one conversation turn"), ("playbooks", "a playbook knowledge"),
             ("case files", "and case files")]  # fmt: skip

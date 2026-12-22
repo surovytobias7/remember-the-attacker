@@ -60,7 +60,7 @@ uv run --extra ui rta demo --seed 100        # opens http://127.0.0.1:8501 (loca
 
 Times are cumulative. The narration is about 350 words, about 2 minutes 35 seconds at a calm pace
 of about 135 words a minute; the shots last 2 minutes 52 seconds, at most about 130 words a minute
-in any shot. Shot 5 is slower, because there is more to read on the screen.
+in any shot. Shots 5 and 8 are slower, because there is more to read on the screen.
 
 Two cards frame the shots. Each shows the project's name and one line:
 
