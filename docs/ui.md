@@ -125,7 +125,8 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
      memory on had (a confirmed attack with the same steps or the same identifier, a signal from another
      customer's case, or nothing that mattered), names a confirmed attack both as the analyst's
      confirmation and as memory's pattern (confirmed-2 and pattern-2), and compares the two scores at
-     memory on's first flag. For an attack that memory on never flags, it gives only the two peak scores.
+     memory on's first flag. For an attack that memory on never flags, it gives the two peak scores
+     and the score that a hold or block needs, and says nothing about what memory had.
    - **The timeline** of the attack's events with each run's score (line) and action (marker shape:
      ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the step-up level, the harm (marked as the
      evaluator's), both scores and actions at memory on's first flag and, for the chosen example, the update
