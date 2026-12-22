@@ -29,26 +29,26 @@ PILOT_PRICE = "In the pilot memory on flagged 102 of 2,680 genuine customers, me
 
 
 OPENING = (
-    "Four channel agents (login, device, transaction, support) share what they see through **Meko** shared "
-    "memory. When an analyst confirms an attack, the memory arm keeps it as a pattern, and recognises a "
-    "later campaign that reuses its identifiers or follows its steps."
+    "Four fraud agents share one memory on **Meko**: what an analyst confirmed once, the detector can "
+    "recognise the next time."
 )
 
 
 def status_line(demo: D.Demo) -> str:
-    """What the page is, always in sight under the title: the world, the two arms, and that it is no
-    result."""
+    """What the page is, always in sight under the title: a chosen example and no result, synthetic data,
+    two runs, a stand-in for Meko, and wave 3 held out."""
     return (
-        f"Replay of development world {demo.seed} with rules agents on FakeMeko: no API keys, no Meko quota. "
-        "The same detector runs twice on the same events, with memory off and on. A development world, not a "
-        "result: the frozen study's results are in docs/results.md."
+        f"**One chosen example, not a result**: a synthetic bank (development world {demo.seed}). The same "
+        "detector runs twice on the same events, without and with memory, with rule-based agents and with "
+        "FakeMeko, a stand-in for Meko. Wave 3 of the attacks is not shown."
     )
 
 
 def holdout_line(demo: D.Demo) -> str:
     return (
         "**Wave 3 is held out of the demo**: every view ends when it begins, "
-        f"{D.fmt_ts(demo.world.holdout_start)}. Its results are in docs/results.md."
+        f"{D.fmt_ts(demo.world.holdout_start)}. The results of the study, wave 3 included, are in "
+        "docs/results.md."
     )
 
 
@@ -59,19 +59,20 @@ def intro(demo: D.Demo) -> list[str]:
         f"{len(demo.world.accounts)} customers and {len(demo.world.events):,} events, waves 1 and 2 of three "
         "attack waves. A development world, not a result: the frozen study ran on other worlds, and its "
         "results are in docs/results.md.",
-        f"**Two arms**: {D.ARM_NAMES[D.OFF].lower()} ({D.ARM_SHAPES[D.OFF]}) and "
-        f"{D.ARM_NAMES[D.ON].lower()} ({D.ARM_SHAPES[D.ON]}), both at the cutoff {demo.cutoff} fitted on the "
-        "tuning worlds. Every event gets a risk score and an action: ○ allow, ◆ step-up, ■ hold or ✕ block. "
-        "An event with new signals in an open case calls the four channel agents, and the decider scores the "
-        "case; other events in a case keep its score, and events outside a case get a low score with no "
-        "agent call. Rules agents on FakeMeko: no API key, no Meko quota.",
+        f"**Two runs of one detector**: {D.ARM_NAMES[D.OFF].lower()} ({D.ARM_SHAPES[D.OFF]}, arm A's setting "
+        f"in the study) and {D.ARM_NAMES[D.ON].lower()} ({D.ARM_SHAPES[D.ON]}, arm C's), both at the cutoff "
+        f"{demo.cutoff} fitted on the tuning worlds. Every event gets a risk score and an action: ○ allow, "
+        "◆ step-up, ■ hold or ✕ block. An event with new signals in an open case calls the four agents "
+        "(login, device, transaction, support), and the decider scores the case; other events in a case keep "
+        "its score, and events outside a case get a low score with no agent call. Rules agents on FakeMeko: "
+        "no API key, no Meko quota.",
         "**What memory adds**: in wave 1 the analyst confirms some attacks. Memory on keeps each one "
         "as a confirmed pattern, and in wave 2 it can recognise a case that reuses a confirmed "
         f"identifier or follows the confirmed steps. {RECOGNISED} marks a recognition in the "
         "highlights, the *Why?* panels, the analyst queue and the Meko context.",
         "**Two views, kept apart**: everything marked *evaluator's view* (campaigns, crews, rings, "
         "victims, outcomes) comes from the labels, read after the run. The agents never saw it.",
-        "**Where to start**: the first tab tells one campaign's story; *Why?* explains any decision; "
+        "**Where to start**: the first tab follows one attack step by step; *Why?* explains any decision; "
         "*Meko context* shows what each case read from memory, what code accepted and what it wrote. "
         "**Try it**: switch off an analyst confirmation in the sidebar, and the world is replayed "
         "without it.",
@@ -146,10 +147,14 @@ def choice(demo: D.Demo, show: D.Showcase) -> str:
             f"extra wave-2 catches (world {D.DEFAULT_SEED} has such a case)"
         )
         often = f"{PILOT_SPLIT[0].upper()}{PILOT_SPLIT[1:]}; {PILOT_LINK}. {gain_text(demo)}"
-    return (
-        f"**Why this case?** {why}. {often}. Rules agents on FakeMeko, a development world: an "
-        "illustration, not a result."
-    )
+    return f"{why}. {often}. Rules agents on FakeMeko, a development world: an illustration, not a result."
+
+
+def choice_title(demo: D.Demo) -> str:
+    """The fold's title says what memory cost on this world, so that folding does not hide it."""
+    extra = len(D.extra_false_alarms(demo))
+    cost = D.plural(extra, "more genuine customer") if extra else "no more genuine customers"
+    return f"Why this case? And what memory cost here: {cost} flagged"
 
 
 def choice_note(demo: D.Demo, show: D.Showcase | None) -> str | None:
@@ -372,7 +377,7 @@ def playbook_origin(source: str, arm: str, score: float | None) -> str:
         return f"A passage of Meko's knowledge base returned by this update's own pattern search{found}."
     ranked = "" if score is None else f" (ranking score {score:.3f})"
     why = (
-        "this arm makes no pattern search"
+        "memory off makes no pattern search"
         if arm == D.OFF
         else "this update's own pattern search returned no playbook passage"
     )
