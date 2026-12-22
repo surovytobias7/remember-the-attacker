@@ -29,8 +29,15 @@ def register(commands: argparse._SubParsersAction) -> None:
         help="a case to walk through (repeatable); without a run id, in the primary run",
     )  # fmt: skip
     walk.add_argument(
+        "--missed-wave-3", action="store_true",
+        help="add a new attack that memory missed: the first wave-3 campaign, by id, that the primary "
+        "run flagged neither before nor at the harm and searched Meko on; only for a reported world "
+        "that the tuning freeze record unlocks (wave 3 is held out everywhere else)",
+    )  # fmt: skip
+    walk.add_argument(
         "--world", type=Path, default=None,
-        help="the world directory, for a run that has none of its own (a model run)",
+        help="the world directory, for a run that has none of its own (a model run); it must hold the "
+        "events the run decided",
     )  # fmt: skip
     walk.add_argument(
         "--out", type=Path, default=None,
@@ -40,7 +47,15 @@ def register(commands: argparse._SubParsersAction) -> None:
 
 
 def _walkthrough(args: argparse.Namespace) -> int:
-    from rta.detect.walkthrough import WalkthroughError, load_run, pick_cases, pick_showcase, roles, write
+    from rta.detect.walkthrough import (
+        WalkthroughError,
+        load_run,
+        pick_cases,
+        pick_missed_wave_3,
+        pick_showcase,
+        roles,
+        write,
+    )
 
     try:
         runs = [load_run(directory, args.world) for directory in args.runs]
@@ -48,7 +63,16 @@ def _walkthrough(args: argparse.Namespace) -> int:
         if args.pick == "showcase" or not args.case:
             picks += pick_showcase(runs)
         picks += pick_cases(runs, args.case)
-        primary = roles(runs)["primary"]
+        role = roles(runs)
+        primary = role["primary"]
+        if args.missed_wave_3:
+            # Loaded a second time, with wave 3: the other walkthroughs keep it held out.
+            directory = {r.run_id: d for r, d in zip(runs, args.runs, strict=True)}
+            on, off = (
+                load_run(directory[r.run_id], args.world, wave_3=True) if r is not None else None
+                for r in (primary, role["off"])
+            )
+            picks.append(pick_missed_wave_3(on, off))
         name = primary.run_id if primary is not None else "walkthroughs"
         out = args.out or Path("data/generated/walkthroughs") / f"{name}.md"
         write(runs, picks, out)
