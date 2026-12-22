@@ -141,7 +141,7 @@ def load_cards(run: W.Run, stats: Mapping[str, Any]) -> tuple[CardView, ...]:
 
 def featured(cards: Sequence[CardView], pattern_id: str | None = None) -> CardView | None:
     """The card the story tells: the showcase's pattern if it has one, else the first card that a
-    later case used, else the first card."""
+    later case matched, else the first card."""
     return (
         next((c for c in cards if c.pattern_id == pattern_id), None)
         or next((c for c in cards if c.uses), None)
@@ -150,7 +150,7 @@ def featured(cards: Sequence[CardView], pattern_id: str | None = None) -> CardVi
 
 
 def story(card: CardView, case_id: str | None = None) -> list[StoryStep]:
-    """Confirmed, written down, used again: three steps in the arm's view. ``case_id`` prefers the
+    """Confirmed, written down, matched again: three steps in the arm's view. ``case_id`` prefers the
     showcase's case among the card's uses."""
     use = next((u for u in card.uses if u.case_id == case_id), next(iter(card.uses), None))
     wrote = (

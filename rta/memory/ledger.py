@@ -67,7 +67,9 @@ POLL_BUCKETS: Mapping[str, str] = MappingProxyType(
 )
 
 # Metered tools and the allowance each one draws on. ``selflearning_verify`` replays a saved
-# search and counts as a context search; ``memory_update`` is counted as an add to be safe.
+# search and counts as a context search; reading the search log (``selflearning_query_log``) is counted
+# as one too, to be safe, because whether Meko meters it is not known; ``memory_update`` is counted as
+# an add to be safe.
 # Whether Meko meters a knowledge-base upload or a status poll is not known: an upload is counted
 # in a bucket of its own (``kb_upload``, as the research spikes counted it), and a status poll
 # as a knowledge-base search, to be safe.
@@ -76,6 +78,7 @@ TOOL_BUCKETS: Mapping[str, str] = MappingProxyType(
         "conversation_add_message": "turns",
         "memory_search": "memory_search",
         "context_search": "context_search",
+        "selflearning_query_log": "context_search",
         "selflearning_verify": "context_search",
         "knowledgebase_search": "kb_search",
         "knowledgebase_document_status": "kb_search",

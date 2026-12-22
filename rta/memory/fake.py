@@ -22,6 +22,9 @@ markdown file at once by its ``#`` and ``##`` sections, and returns each section
 ``knowledgebase_search`` and in ``context_search``'s ``knowledge_base`` bucket. A datapack without
 documents answers that bucket empty, as before.
 
+Every ``context_search`` is also logged for the self-learning tools ``selflearning_query_log`` and
+``selflearning_verify`` (``rta.memory.fake_selflearning``); the log changes no answer and no id.
+
 Ranking is a plain bag-of-words cosine, so FakeMeko measures the pipeline, not Meko's retrieval.
 Results from FakeMeko must be calibrated against live Meko before they are reported (research
 report, "Evaluation").
@@ -41,6 +44,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from rta.memory.errors import MekoError, QuotaExhausted
+from rta.memory.fake_selflearning import SearchLog
 from rta.memory.ledger import TOOL_BUCKETS, Reservation
 from rta.memory.pack_names import MAX_NAME_LENGTH
 from rta.memory.transport import require_datapack
@@ -126,6 +130,7 @@ class FakeMeko:
     tokens: list[dict[str, Any]] = field(default_factory=list)
     datapacks: dict[str, str] = field(default_factory=dict)  # name -> id, made by datapack_create
     calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    searches: SearchLog = field(default_factory=SearchLog)  # each context_search, for self-learning
     _used: Counter[str] = field(default_factory=Counter)
     _counter: int = 0
 
@@ -250,7 +255,7 @@ class FakeMeko:
             raise MekoError("memory_get_by_id", '{"error": "memory_not_found"}', "memory_not_found")
         return self._row(memory, None)
 
-    def _ranked(self, args: dict[str, Any], floor: float) -> list[dict[str, Any]]:
+    def _ranked(self, args: Mapping[str, Any], floor: float) -> list[dict[str, Any]]:
         query = _vector(args["query"])
         ranked: list[tuple[float, _Memory]] = []
         for memory in self.memories.get(args["datapack_id"], {}).values():
@@ -271,6 +276,17 @@ class FakeMeko:
         return {"results": self._ranked(args, SEARCH_FLOOR)}
 
     def _context_search(self, args: dict[str, Any]) -> dict[str, Any]:
+        results = self._buckets(args)
+        self.searches.record(args, results)
+        return {"results": results}
+
+    def _selflearning_query_log(self, args: dict[str, Any]) -> dict[str, Any]:
+        return self.searches.query_log(args)
+
+    def _selflearning_verify(self, args: dict[str, Any]) -> dict[str, Any]:
+        return self.searches.verify(args, self._buckets)  # a replay is not logged
+
+    def _buckets(self, args: Mapping[str, Any]) -> dict[str, Any]:
         source = args.get("force_source") or "auto"
         memory = (
             self._ranked(args, SEARCH_FLOOR if source == "memory" else 0.0)
@@ -278,9 +294,9 @@ class FakeMeko:
             else []
         )
         knowledge = self._passages(args) if source in ("auto", "knowledge_base") else []
-        return {"results": {"conversation": [], "memory": memory, "knowledge_base": knowledge}}
+        return {"conversation": [], "memory": memory, "knowledge_base": knowledge}
 
-    def _passages(self, args: dict[str, Any]) -> list[dict[str, Any]]:
+    def _passages(self, args: Mapping[str, Any]) -> list[dict[str, Any]]:
         """Indexed passages of the datapack by cosine with the query, best first; ties keep upload
         and section order. Passages that share no word with the query are left out."""
         query = _vector(args["query"])
