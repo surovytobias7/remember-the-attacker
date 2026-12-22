@@ -137,8 +137,8 @@ seeds 3-22 stay ungenerated until the freeze (seed 2 is burned and never generat
 examines the wave-3 campaign events of
 the tuning seeds 0-1 while preparing or checking a change.
 
-Order is by how much each change matters to a judge's first question, "would memory help on real
-data?", weighed against cost. The effects on detectors are expectations from reading the code
+Order is by how much each change matters to the question "would memory help on real data?",
+weighed against cost. The effects on detectors are expectations from reading the code
 (`rta/world/oracle.py`, `rta/detect/features.py`); any change in measured lift or false positives
 is a hypothesis until measured.
 
@@ -159,7 +159,7 @@ hit and a new way to be wrong, and P8 gives it more caller links to recall. A wo
 memory less to recall exactly and more chances to recall wrongly: the setting in which governance
 (confirmation status, scope, revocation) has to earn its place, which is the project's claim.
 
-## 3. Quotable facts for the README and video
+## 3. Quotable facts
 
 Each item is either a verbatim excerpt (in quotation marks) or a plain restatement of one quoted
 number, with its source.

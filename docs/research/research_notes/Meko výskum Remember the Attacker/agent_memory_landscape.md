@@ -47,7 +47,7 @@ The commodity layer is per-user/per-agent fact extraction plus hybrid retrieval:
 - Mem0 itself says independent runs vary widely with dataset revision, answer model, top-k, reranking, prompts and judge. — [Mem0 blog](https://mem0.ai/blog/state-of-ai-agent-memory-2026)
 
 ### Inferences
-- "Agents share a memory" is already a commodity. Letta shared blocks, Mem0 `org_id` and Claude memory stores all do it. A demo that only shows agent A writing and agent B reading will not look innovative.
+- "Agents share a memory" is already a commodity. Letta shared blocks, Mem0 `org_id` and Claude memory stores all do it. A demo that only shows agent A writing and agent B reading shows nothing new.
 - Claude Managed Agents memory has the most similar governance primitives: read-only and read-write scopes plus version history. But it is a file store with no retrieval scoring, no decision traces and no promotion workflow.
 - Graphiti's bi-temporal invalidation is the proven idea worth borrowing for "attack pattern was valid from T1 until it was disproven at T2."
 - Mem0 weights agent-inferred facts equally to user-stated ones by default. That is exactly the weakness an attacker can exploit, and a fraud project should contrast with it.
@@ -102,7 +102,7 @@ Its weaker points: its LoCoMo numbers are self-run; its approval and governance 
   3. Approval/HITL governance is not documented in the primary sources.
   4. Roles/RBAC are Pro-only.
   5. The product is early-stage (no Windows binary; Discord "early builds").
-- **The hackathon project can fill Meko's documented gaps:** evidence-backed HITL promotion, conflict and contradiction handling, and trust/provenance-weighted retrieval. Built on top of datapacks and traces, these show "Use of Meko" while adding innovation.
+- **The project can fill Meko's documented gaps:** evidence-backed HITL promotion, conflict and contradiction handling, and trust/provenance-weighted retrieval, built on top of datapacks and traces.
 
 ### Gaps
 - The actual MCP tool list and API for private vs. shared memory and promotion in Meko were not verified; check the GitHub repo.
@@ -197,10 +197,10 @@ In an ATO system, shared "confirmed attack patterns" are a high-value target. An
 - I found no published fraud- or ATO-specific study of agent memory poisoning. The evidence is from generic QA/workflow benchmarks, so transfer to fraud is inferred.
 - I found no data on analyst workload for HITL promotion in fraud operations.
 
-## Q5. Most compelling demoable innovation angle (~5 weeks, solo)
+## Q5. What to build beyond shared memory (~5 weeks, solo)
 
 ### Takeaway
-The strongest angle combines what Meko already uniquely offers (one datapack with memory, knowledge and decision traces, plus relevance scoring) with what neither Meko's docs nor the competitors provide: **"poison-resistant collective memory"**. Agents across channels propose attack-pattern learnings with evidence. Learnings are promoted to shared memory only after human or corroborated approval. Each pattern carries provenance and a validity window, and revocations propagate through traces. A live red-team poisoning attempt gets caught.
+The proposed design combines what Meko already uniquely offers (one datapack with memory, knowledge and decision traces, plus relevance scoring) with what neither Meko's docs nor the competitors provide: **"poison-resistant collective memory"**. Agents across channels propose attack-pattern learnings with evidence. Learnings are promoted to shared memory only after human or corroborated approval. Each pattern carries provenance and a validity window, and revocations propagate through traces. A live red-team poisoning attempt gets caught.
 
 ### Cited Findings
 - Commodity baseline that is *not* novel: shared blocks/stores and scoped IDs. — [Letta docs](https://docs.letta.com/guides/agents/multi-agent-shared-memory); [Mem0 blog](https://mem0.ai/blog/state-of-ai-agent-memory-2026); [Claude Managed Agents memory](https://claude.com/blog/claude-managed-agents-memory)
@@ -210,16 +210,15 @@ The strongest angle combines what Meko already uniquely offers (one datapack wit
 - Meko's Search → Score → Explain → Ask → Ingest loop exists and can show "what the agent didn't know". — [mekodata.ai](https://mekodata.ai/)
 
 ### Inferences
-Ranked candidate angles, by value relative to effort for one person in about 5 weeks:
+Candidate ideas, ranked by value relative to effort for one person in about 5 weeks:
 
 1. **Evidence-gated promotion + poisoning red-team (highest value).**
    - Build it as a proposal → review → promote state machine on top of Meko private/shared memory and traces. Add a small analyst approval UI.
    - Run one scripted poisoning attack via the support channel and show it being quarantined.
-   - This maps directly to the judging criteria: Use of Meko (datapack, traces, shared memory) and Innovation (safe collective learning).
 2. **Provenance-weighted, risk-tiered retrieval.** Attach a trust score from source channel, corroboration count and approval status. Gate actions as allow / step-up / block / ask-analyst using MAP-Graph-like thresholds. Low incremental cost if (1) exists.
-3. **Pattern lifecycle with validity windows and revocation taint.** When analysts mark a pattern as a false positive, it is invalidated (not deleted), and past decisions that relied on it are flagged in the traces. This is strong for "explain decisions via traces".
+3. **Pattern lifecycle with validity windows and revocation taint.** When analysts mark a pattern as a false positive, it is invalidated (not deleted), and past decisions that relied on it are flagged in the traces. This supports "explain decisions via traces".
 4. **Use Meko's relevance score/shortfall loop as an early-warning signal.** For example, when the device agent's context search scores low ("no history for this device in the pack"), that gap itself becomes a risk feature. This is novel but depends on how exposed the Meko scoring API is; verify in the repo.
-5. **Avoid:** a generic "4 agents share one memory" chat demo; building a custom vector/graph store (it duplicates Meko and loses Use-of-Meko points); chasing LoCoMo numbers (judges and benchmarks are unreliable).
+5. **Avoid:** a generic "4 agents share one memory" chat demo; building a custom vector/graph store (it duplicates Meko); chasing LoCoMo numbers (LLM judges and benchmarks are unreliable).
 
 - Suggested evaluation to show (small, self-built): a scripted scenario set of N ATO sequences plus K poisoning attempts. Metrics:
   - time-to-detect with shared memory vs. isolated agents;
@@ -228,5 +227,5 @@ Ranked candidate angles, by value relative to effort for one person in about 5 w
   - false-positive suppression via analyst overrides.
 
 ### Gaps
-- Not verified: whether Meko's open-source build exposes the private/shared promotion APIs and relevance scores programmatically (vs. only via MCP tools or the portal). This determines how much of angles 1, 2 and 4 is native Meko vs. custom code.
+- Not verified: whether Meko's open-source build exposes the private/shared promotion APIs and relevance scores programmatically (vs. only via MCP tools or the portal). This determines how much of ideas 1, 2 and 4 is native Meko vs. custom code.
 - Not verified: whether Meko runs natively on Windows (the FAQ lists only Linux/macOS). The developer may need WSL or Meko Cloud.

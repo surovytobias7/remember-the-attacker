@@ -167,8 +167,8 @@ All three return differently shaped results. `context_search` returns three labe
 - REST `GET /datapacks/{id}/search-log` (undocumented) returns the same rows, with `elapsed_ms` per search — [out/08_artifacts_selflearning.json](../../../../spikes/meko/out/08_artifacts_selflearning.json)
 
 ### Inferences
-- **Don't use `memory_promote` for confirmed attack patterns right now.** Store confirmed patterns with `memory_add` in the dedicated patterns datapack, where `memory_search` finds them well. If the promotion story is shown for the judges, also keep a plain memory copy.
-- The search log and self-learning to-dos are a ready-made "what our agents couldn't find" panel. That is good material for the "learnings" judging criterion.
+- **Don't use `memory_promote` for confirmed attack patterns right now.** Store confirmed patterns with `memory_add` in the dedicated patterns datapack, where `memory_search` finds them well. If promotion is shown, also keep a plain memory copy.
+- The search log and self-learning to-dos are a ready-made "what our agents couldn't find" panel.
 
 ### Gaps
 - Whether the bad promoted-vector distance is a bug or a different embedding space (and whether it heals later) is unknown. It was re-checked about 15 minutes after promotion with the same result.
@@ -187,7 +187,7 @@ The upload flow works as documented: an MCP call for a presigned URL, then an S3
 - The server's own instructions ask you to check that S3 is reachable first, because an issued URL holds quota for up to 15 minutes. Free tier allows 5 MB per file and 100 MB in total — [out/server_instructions.md](../../../../spikes/meko/out/server_instructions.md); [Datapack API](https://docs.mekodata.ai/reference/datapack-api/)
 
 ### Inferences
-- Put the static fraud playbook (policies, required steps) in the patterns datapack's KB. Then one `context_search` returns similar confirmed cases from memory and policy text from the KB side by side. That is a strong "knowledge plus memory blending" story.
+- Put the static fraud playbook (policies, required steps) in the patterns datapack's KB. Then one `context_search` returns similar confirmed cases from memory and policy text from the KB side by side.
 
 ### Gaps
 - PDF and large-file indexing times were not tested.
@@ -211,8 +211,8 @@ The upload flow works as documented: an MCP call for a presigned URL, then an S3
 - Responses carry a `langfuse_project_id` per datapack, which confirms Langfuse is the trace backend — [out/07_conversations_traces.json](../../../../spikes/meko/out/07_conversations_traces.json)
 
 ### Inferences
-- Use one conversation per case, `title = case id`. For each decision, write one turn: `input` = the evidence summary, `output` = the decision, `reasoning`, `plan` = the actions taken, `metadata` = the matched pattern ids and evidence memory ids. Our UI reads it back with `conversation_get` and links the evidence ids to `memory_get_by_id`. Show the portal's Langfuse trace as a bonus for the judges.
-- Auto-extraction is double-edged. It shows off "learning from conversations", but it duplicates signals and mislabels the source agent. Keep raw signals out of turn `input` (reference ids instead), or keep decision conversations in a separate datapack. Alternatively, `datapack_update(conversation_search_opt_out=…)` may control it (untested).
+- Use one conversation per case, `title = case id`. For each decision, write one turn: `input` = the evidence summary, `output` = the decision, `reasoning`, `plan` = the actions taken, `metadata` = the matched pattern ids and evidence memory ids. Our UI reads it back with `conversation_get` and links the evidence ids to `memory_get_by_id`. Link the portal's Langfuse trace for the full technical view.
+- Auto-extraction is double-edged. It learns from conversations, but it duplicates signals and mislabels the source agent. Keep raw signals out of turn `input` (reference ids instead), or keep decision conversations in a separate datapack. Alternatively, `datapack_update(conversation_search_opt_out=…)` may control it (untested).
 
 ### Gaps
 - Whether `track_token_usage` data can be read back anywhere except the portal is unknown.
@@ -249,8 +249,8 @@ The upload flow works as documented: an MCP call for a presigned URL, then an S3
 - Other useful REST endpoints that worked: `GET /datapacks/{id}` (counts), `/datapacks/{id}/conversations`, `/datapacks/{id}/search-log`, `/datapacks/{id}/artifacts`, `/datapacks/{id}/knowledge-bases/documents`, `/memories?scope=learnings`, `/promoted-memories`, and `/agents` — [ledger](../../../../spikes/meko/out/ledger_snapshot.jsonl)
 
 ### Inferences
-- "Postgres blending" for the judges likely means AMP Postgres as the system of record (customers, devices, transactions as synthetic tables) next to datapack memory. A free 0.5 vCPU AMP cluster with a public endpoint restricted to the dev machine's IP looks feasible. The orchestrator would join SQL facts with `memory_search` hits in code. This is not verified: creating one needs the user's IP, and the user should decide.
-- Alternatively, keep a local Postgres or SQLite as the store and use Meko only for memory, KB and traces. That is cheaper and risks no quota, but it scores less on "Postgres blending".
+- "Postgres blending" likely means AMP Postgres as the system of record (customers, devices, transactions as synthetic tables) next to datapack memory. A free 0.5 vCPU AMP cluster with a public endpoint restricted to the dev machine's IP looks feasible. The orchestrator would join SQL facts with `memory_search` hits in code. This is not verified: creating one needs the user's IP, and the user should decide.
+- Alternatively, keep a local Postgres or SQLite as the store and use Meko only for memory, KB and traces. That is cheaper and risks no quota, but it blends Postgres less.
 
 ### Gaps
 - Still unknown: whether a free-tier AMP endpoint stays up for days (a next-day `--check` is pending), and what happens when the home IP changes.
@@ -267,7 +267,7 @@ Script: `spikes/meko/test_10_amp.py`; output: [out/10_amp.json](../../../../spik
 - The free budget's whole 0.5 vCPU is now used by this cluster's writer endpoint (`budget_after` in the output: `at_limit: true`). Another cluster can still be created without a writer, and deleting just this endpoint (`amp_compute_delete`) frees the budget; per the AMP docs a re-created writer on the same root keeps the original password.
 - **TLS identity is not verifiable with public CAs.** `sslmode=verify-full` with the system CA store failed with "certificate verify failed", so the connection uses `sslmode=require` (encrypted, but the server's identity is not checked). Ask Meko for its CA certificate; `test_10_amp.py` switches to `verify-full` when `AMP_SSLMODE` and `AMP_SSLROOTCERT` are set.
 - The benchmark table now lives in its own schema, `spike.events`, so a rerun can never truncate a project table (the original load used `public.events`; it was moved with `ALTER TABLE ... SET SCHEMA`, and a later `--check` again counted 2,000 rows).
-- Conclusion: AMP is fast enough to be the project's event store and the "Postgres inside the context" story. Plan for a fresh IP allow-list if the home IP changes (an endpoint setting is create-time only, so that means a new writer or cluster), and keep the identical SQL runnable against a local Postgres as a fallback.
+- Conclusion: AMP is fast enough to be the project's event store and the "Postgres inside the context". Plan for a fresh IP allow-list if the home IP changes (an endpoint setting is create-time only, so that means a new writer or cluster), and keep the identical SQL runnable against a local Postgres as a fallback.
 - The portal was not inspected.
 
 ## 11. Latency, quota ledger, quirks and bugs
@@ -341,7 +341,7 @@ Build on `memory_add` + `memory_search` across two datapacks, one conversation p
 4. **Correlation step:** for each new signal, run `memory_search` in signals with the customer id plus the behavior, and in patterns with a behavior-only description. Accept a pattern when top-1 is ≥ about 0.40 with a margin over 2nd (calibrate on synthetic data). Ignore `agent_hint`. **Superseded by phase 2:** customer lookups go to SQL, and recalled patterns are candidates checked by rules plus the model, not accepted by score ([research_phase_2.md](research_phase_2.md), section 1).
 5. **Confirmed pattern loop:** on analyst confirmation, `memory_add` the new or updated pattern to `rta-patterns` (metadata `pattern_id`, `confirmed_cases`), or `memory_update` the existing one. Do not `memory_promote` until the vector issue is fixed. If promotion is shown, keep a memory copy.
 6. **Explainability:** one conversation per case. Each decision is one turn with `reasoning`, `plan`, and metadata holding `matched_patterns`, `evidence_memory_ids` and `artifact_hash`. The UI renders it from `conversation_get` and `memory_get_by_id`. Link the Meko portal trace for the deep Langfuse view.
-7. **Auto-extraction:** don't paste raw signal text into turn `input`; reference ids instead. Otherwise Meko creates paraphrased duplicate memories attributed to `decision_agent`. Use extraction deliberately for analyst feedback ("customer always logs in from Bratislava"), which then becomes a reusable baseline memory. That is a nice "learning" demo.
+7. **Auto-extraction:** don't paste raw signal text into turn `input`; reference ids instead. Otherwise Meko creates paraphrased duplicate memories attributed to `decision_agent`. Use extraction deliberately for analyst feedback ("customer always logs in from Bratislava"), which then becomes a reusable baseline memory.
 8. **Knowledge:** upload the playbook markdown to the KB. One `context_search` per decision shows memory and KB side by side and feeds the self-learning panel.
 9. **Postgres blending:** optionally provision one free AMP cluster (0.5 vCPU, `ingress_external` with the dev IP) for synthetic customers, devices and transactions. The orchestrator joins SQL rows with Meko memory hits. Ask the user before creating it. (**Historical; superseded:** the cluster exists since 2026-12-09 and AMP is the core event store with a local Postgres fallback, report decision 2.)
 10. **Client plumbing:** one MCP session per agent process; a wrapper that unwraps `{"result": …}` and raises on in-band errors; a 1.1 s throttle or a token bucket; a client-side quota ledger; scrub `user_email` and `user_name` from anything shown in the UI.
