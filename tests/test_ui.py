@@ -1069,6 +1069,12 @@ def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytes
     # Interact: the evaluator's verdict and flagged cases in the queue, another campaign.
     at.toggle(key="queue-truth").set_value(True).run()
     at.toggle(key="queue-flagged").set_value(True).run()
+    # The queue's table shortens a long list of signals; the opened case names them all.
+    opened = next(
+        i for i in D.analyst_queue(D.load_demo(runs, SEED).runs[D.ON]) if len(i.signals) > 2 and i.flagged
+    )
+    at.selectbox(key="queue-case").set_value(opened).run()
+    assert "; ".join(D.signal_phrase(s) for s in opened.signals) in "".join(m.value for m in at.markdown)
     at.selectbox(key="campaign").select_index(0).run()
     assert not at.exception, [e.value for e in at.exception]
     shown = _rendered(at)

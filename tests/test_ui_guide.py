@@ -179,7 +179,8 @@ def test_case_labels_and_update_counts() -> None:
 
 def test_the_short_texts_for_memories_and_signals() -> None:
     assert G.accepted_text(1, 11) == "Code accepted 1 of 11 recalled memories."
-    assert G.accepted_text(0, 1) == "Code accepted none of the 1 recalled memory."
+    assert G.accepted_text(0, 1) == "Code did not accept the one recalled memory."
+    assert G.accepted_text(0, 6) == "Code accepted none of the 6 recalled memories."
     assert G.listed_text(8, 0.8804) == (
         "8 recalled signals listed only (best search score 0.880): not verified, no effect on the score"
     )

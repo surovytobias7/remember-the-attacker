@@ -141,7 +141,8 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
    campaigns among the case's events, or "no labelled attack events in this case", which may still
    be ordinary activity on a victim's account) and, for each recognised pattern, the wave-1
    campaign it came from with its crew and ring; a case
-   opens in the Why panel at its first hold or block, or at its highest-scoring update.
+   opens with all its signals and in the Why panel at its first hold or block, or at its
+   highest-scoring update.
 4. **Activity feed.** What an arm did, newest first: analyst confirmations (kept as a pattern, or
    "nowhere to keep it" with memory off), cases opened, actions raised and confirmed patterns
    counted for the first time in a case.

@@ -615,6 +615,7 @@ def queue_tab(demo: D.Demo) -> None:
             format_func=lambda i: f"{i.case_id} · {i.account_id} · {D.ACTION_NAMES[i.status]}",
             key="queue-case",
         )
+        st.markdown(G.all_signals(chosen))
         render_why(demo, D.why(demo, arm, chosen.focus_event))
 
 

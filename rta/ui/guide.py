@@ -314,8 +314,18 @@ def short_signals(signals: Sequence[str], keep: int = 2) -> str:
     return f"{words}; and {len(signals) - keep} more" if len(signals) > keep else words
 
 
+def all_signals(item: D.QueueItem) -> str:
+    """Every signal of the case opened from the queue, whose table names only the first few."""
+    if not item.signals:
+        return f"{item.case_id} has no signals."
+    words = "; ".join(D.signal_phrase(s) for s in item.signals)
+    return f"**{D.plural(len(item.signals), 'signal')} in {item.case_id}:** {words}."
+
+
 def accepted_text(accepted: int, recalled: int) -> str:
     """The first line under "Memories used": how much of what came back counted."""
+    if not accepted and recalled == 1:
+        return "Code did not accept the one recalled memory."
     if not accepted:
         return f"Code accepted none of the {D.plural(recalled, 'recalled memory', 'recalled memories')}."
     return f"Code accepted {accepted} of {D.plural(recalled, 'recalled memory', 'recalled memories')}."
