@@ -28,8 +28,9 @@ for the tests that open the app or draw the result charts.
 
 **Only complete, current replays are shown.** Each replay is written to a temporary directory,
 stamped (`demo-stamp.json`: seed, arm, rules agents, cutoff, the playbook explanation, the case
-files and, with memory on, the pattern cards being on, generator version and a SHA-256 of the code
-that produces a replay: `rta/world`, `rta/detect`, `rta/memory`, `rta/playbooks` and `rta/replay.py`) and
+files and, with memory on, the pattern cards and the retrieval gaps being on, generator version and a
+SHA-256 of the code that produces a replay: `rta/world`, `rta/detect`, `rta/memory`, `rta/playbooks`
+and `rta/replay.py`) and
 only then moved into place, so a replay that stopped half-way is never shown; the previous
 replay is kept until its replacement is in place. The app refuses a replay that lacks any file
 the loader reads (the stamp, `summary.json`, `decisions.jsonl`, `trace.jsonl` and the world's
@@ -128,21 +129,30 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
 6. **Meko context.** What a judge scores under "Use of Meko", per run and per case. A notice
    heads the tab: these are FakeMeko replays (an in-process stand-in that answers the same tools
    as Meko) of a development world, waves 1 and 2, so no figure is a live Meko result.
-   - **What the system learned, and who confirmed it.** Three boxes tell one pattern's story in
+   - **What the system learned, and who confirmed it.** Four boxes tell one pattern's story in
      the arm's view: the analyst's feed item that confirmed the attack, the pattern code built from
-     it and the card it wrote to the knowledge base, and a later case that matched the pattern and
-     names the card in its trace. The story follows the showcase's pattern and case. A table then lists every
+     it and the card it wrote to the knowledge base, a later case that matched the pattern and
+     names the card in its trace, and how many flagged or stepped-up cases still have no confirmed
+     pattern behind them. The story follows the showcase's pattern and case. A table then lists every
      pattern card: its feed item, steps, upload state, the cases that matched its pattern (by
      indicator or behaviour) and in how many of them the case's own search also returned the card. Each card
      opens as the text that was uploaded. The cards are explanation only
      ([`docs/playbooks.md`](playbooks.md#pattern-cards-what-the-system-learned-written-down)).
+   - **What our agents could not find.** The [retrieval gaps](retrieval-gaps.md), in the arm's view:
+     first a gap that a confirmation was checked against, before and after (what was searched and came
+     back then, what the confirmation added, what the same search finds now, whether code accepts it,
+     and Meko's own verdict with its caveat), then every gap not closed, the most severe first, with
+     what came back, why code accepted none of it and what would close the gap. Cases that a pattern
+     explained at a later update are counted, not listed, unless a confirmation had already been checked
+     against their gap. A note says that a gap is not a missed attack: the arm cannot know that.
    - **How Meko is used.** One row per Meko feature, with its tools, its datapack and each arm's
      count: shared memory (signals written to the signals datapack, behaviour searches, hits from
      other cases and how many code accepted as a corroboration), confirmed-pattern memory
      (patterns written from the analyst feed, pattern searches, candidates returned and verified,
      case updates that counted a pattern), the knowledge base (playbooks uploaded and their
      sections, case updates explained by a passage of their own pattern search), the pattern cards
-     (cards written, case updates that name one), conversations as
+     (cards written, case updates that name one), self-learning (the retrieval gaps, their searches
+     looked up in Meko's search log and replayed after a confirmation), conversations as
      decision traces (one turn per case update), artifacts (one case file per case update,
      stored by the decider; its sha256 is in the turn's metadata; [`docs/detection.md`](detection.md),
      "Case files and token usage") and token-usage tracking, which says 0 and why: rules agents
@@ -150,7 +160,8 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
      reads or writes which datapack (each channel agent `rta-<channel>` writes the signals it
      raised; `rta-decider` searches both datapacks, writes the confirmed patterns, uploads the
      playbooks, checks each upload's indexing state once, logs the turns and stores the case files;
-     `rta-curator` uploads the pattern cards and checks each one once; the gateway opens one
+     `rta-curator` uploads the pattern cards, checks each one once and makes the retrieval gaps'
+     calls; the gateway opens one
      conversation per agent and datapack on FakeMeko, which never loses one), and a bar chart of memory on's Meko calls per tool has
      a table of both arms' calls beside it. Memory off makes no Meko call, and the rows say so. A
      test checks that these calls, with nothing held out, equal tool by tool what FakeMeko
@@ -167,7 +178,7 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
      datapack, by `rta-decider`, with the query and every hit's memory id, search score, writer or
      pattern, and whether code verification accepted it, written out as "✓ accepted" or
      "✗ not accepted" and why), the knowledge-base playbook section attached to it with its text, the
-     pattern cards it names, and the memories written with their agent, channel and datapack. The update of the case's first hold
+     pattern cards it names, its retrieval gap if it has one, and the memories written with their agent, channel and datapack. The update of the case's first hold
      or block is open; the others are folded. The evaluator's verdict on the case sits in its own
      expander, marked as the evaluator's view.
    - **Showcase trace walkthroughs.** One button downloads `rta walkthrough --pick showcase` over
@@ -181,9 +192,10 @@ a confirmed pattern in the highlights, the Why panels, the analyst queue and the
    `rta walkthrough` read the same files the same way. It loads only replays that `stale_reason`
    accepts, as the rest of the app does, and drops every event after the last shown one before it
    derives the queries, so no held-out event is read. Every count comes from the shown trace
-   lines except three from `summary.json`: the confirmed patterns written, one per item of its
-   analyst-feed log (wave-1 confirmations), the pattern cards written with them, and the playbook
-   uploads, made before the first event. Its whole-month counts (writes, recalls, turns, explained updates) reach into wave 3 and are not
+   lines except four from `summary.json`: the confirmed patterns written, one per item of its
+   analyst-feed log (wave-1 confirmations), the pattern cards written with them, the checks of the
+   retrieval gaps made at each confirmation, and the playbook uploads, made before the first event.
+   Its whole-month counts (writes, recalls, turns, explained updates) reach into wave 3 and are not
    shown, but a test checks that the tab's counts equal them when nothing is held out.
 
 ## Two views, kept apart
@@ -253,17 +265,22 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   showcase walkthroughs. [`rta/ui/meko_app.py`](../rta/ui/meko_app.py) lays the tab out; the
   only bar chart has its numbers on the bars and a table beside it.
 - [`rta/ui/learning.py`](../rta/ui/learning.py): that tab's "What the system learned" section, pure
-  Python: the pattern cards, their uses in the shown traces and the three-step story, in the arm's
-  view only. [`rta/ui/learning_app.py`](../rta/ui/learning_app.py) lays it out. Tested in
+  Python: the pattern cards, their uses in the shown traces and the story's first three boxes, in the
+  arm's view only. [`rta/ui/learning_app.py`](../rta/ui/learning_app.py) lays it out. Tested in
   [`tests/test_ui_learning.py`](../tests/test_ui_learning.py), with held-out inputs scrambled.
+- [`rta/ui/gaps.py`](../rta/ui/gaps.py): that tab's "What our agents could not find" section and the
+  story's fourth box, pure Python, in the arm's view only.
+  [`rta/ui/gaps_app.py`](../rta/ui/gaps_app.py) lays it out. Tested in
+  [`tests/test_ui_gaps.py`](../tests/test_ui_gaps.py), with held-out inputs scrambled.
 - [`rta/ui/guide.py`](../rta/ui/guide.py): the reading aids, pure Python like `data.py`: the
   intro, the "memory recognised" texts (the arm's view, which never names a campaign, crew or
   ring) and their evaluator's-view captions, and the Meko context's case labels. Tested in
   [`tests/test_ui_guide.py`](../tests/test_ui_guide.py), with held-out inputs scrambled.
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
   each in a temporary directory that is stamped and then moved into place. The replays carry the
-  opt-in playbook explanation, the case files and, with memory on, the pattern cards, which change
-  no decision; the stamp records all three, and the code digest covers the playbooks' files.
+  opt-in playbook explanation, the case files and, with memory on, the pattern cards and the
+  retrieval gaps, which change no decision; the stamp records all four, and the code digest covers
+  the playbooks' files.
 - [`rta/ui/app.py`](../rta/ui/app.py): the Streamlit app, a layout over the view models.
   Colours follow the arms (memory off blue, memory on orange); lines also differ by dash and
   actions by marker shape, so colour never carries meaning alone, and every chart has a table or

@@ -59,6 +59,7 @@ DATAPACK_TOOLS = frozenset(
         "memory_get_by_id",
         "memory_search",
         "memory_update",
+        "selflearning_query_log",
         "selflearning_verify",
         "track_token_usage",
     }
@@ -80,12 +81,21 @@ REPEATABLE_TOOLS = frozenset(
         "memory_get_all",
         "memory_get_by_id",
         "memory_search",
+        "selflearning_query_log",
         "selflearning_verify",
     }
 )
 # Tools whose input schema has no ``agent_id`` (and refuses unknown fields): the gateway keys their
 # calls by its agent like every other call, but does not send it.
-AGENTLESS_TOOLS = frozenset({"datapack_create", "datapack_describe", "track_token_usage"})
+AGENTLESS_TOOLS = frozenset(
+    {
+        "datapack_create",
+        "datapack_describe",
+        "selflearning_query_log",
+        "selflearning_verify",
+        "track_token_usage",
+    }
+)
 # Loggers that see raw MCP traffic: whole requests and SSE messages at DEBUG, and response bodies in
 # the tracebacks of parse errors at ERROR (``logger.exception``), all before scrubbing. The MCP
 # session logs under the bare name ``client`` (for example a notification that fails validation),
@@ -363,6 +373,42 @@ def _knowledgebase_search(data: Mapping[str, Any]) -> dict[str, Any] | None:
     return None if kept is None else {"results": kept}
 
 
+def _selflearning_query_log(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``{"rows": [row, ...]}`` (spike test_08), each row with its ``id``, ``query`` and ``band``
+    (non-empty strings), its ``best_score`` (a finite number, or null for no result) and its
+    ``reason`` (a string or null)."""
+    rows = data.get("rows")
+    if not isinstance(rows, list):
+        return None
+    kept: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, dict) or not all(_name(row.get(f)) for f in ("id", "query", "band")):
+            return None
+        score, reason = row.get("best_score"), row.get("reason")
+        if (score is not None and not _finite(score)) or (reason is not None and not _unicode(reason)):
+            return None
+        kept.append({f: row.get(f) for f in ("id", "query", "band", "best_score", "reason")})
+    return {"rows": kept}
+
+
+def _selflearning_verify(data: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``{"outcome": ..., "before": {...}, "after": {...}}`` (spike test_09): the verdict (a non-empty
+    string) and, before and after the fix, the ``band`` (a non-empty string) and the ``best_score``
+    (a finite number or null)."""
+    if not _name(data.get("outcome")):
+        return None
+    kept: dict[str, Any] = {"outcome": data["outcome"]}
+    for side in ("before", "after"):
+        run = data.get(side)
+        if not isinstance(run, dict) or not _name(run.get("band")):
+            return None
+        score = run.get("best_score")
+        if score is not None and not _finite(score):
+            return None
+        kept[side] = {"band": run["band"], "best_score": score}
+    return kept
+
+
 def _rerank_as_score(rows: list[Any]) -> list[Any]:
     """Knowledge-base rows, each without ``score`` given its ``rerank_score`` as ``score``."""
     return [
@@ -388,6 +434,8 @@ REPLY_FORMS: dict[str, Callable[[Mapping[str, Any]], dict[str, Any] | None]] = {
     "memory_add": _memory_add,
     "memory_get_all": _memory_get_all,
     "memory_search": _memory_search,
+    "selflearning_query_log": _selflearning_query_log,
+    "selflearning_verify": _selflearning_verify,
     "track_token_usage": _track_token_usage,
 }
 

@@ -5,7 +5,8 @@ and ``rta pilot`` do, at the default cutoff (72, the pilot's fitted cutoff for b
 the opt-in fraud-playbook explanation (docs/playbooks.md), which adds a section to each case view
 and changes no decision, and the opt-in case-file artifacts (docs/detection.md, "Case files and
 token usage"), which change no decision either. The memory arm also writes the opt-in pattern cards
-(docs/playbooks.md, "Pattern cards"), explanation only too. The settings are built here, not read: FakeMeko
+(docs/playbooks.md, "Pattern cards") and records the opt-in retrieval gaps (docs/retrieval-gaps.md),
+explanation only too. The settings are built here, not read: FakeMeko
 needs no other setting, so the demo reads no settings file, needs no key and can never spend Meko
 quota, whatever ``RTA_MEKO_MODE`` says.
 
@@ -58,6 +59,7 @@ async def replay(runs: Path, seed: int, arm: str) -> Path:
             playbooks=True,
             meko_trace=True,
             pattern_cards=arm == ON,  # memory off learns no pattern, so it has no card to write
+            retrieval_gaps=arm == ON,  # and searches nothing, so it has no gap
         )
         made = Path(result["directory"])
         (made / STAMP).write_text(json.dumps(run_stamp(seed, arm), indent=2) + "\n", "utf-8")

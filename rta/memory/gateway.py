@@ -53,6 +53,7 @@ from rta.memory.errors import (
 )
 from rta.memory.ledger import TOOL_BUCKETS, QuotaLedger, Reservation, file_lock, heal_torn_tail
 from rta.memory.scrub import scrub
+from rta.memory.selflearning import LoggedSearch, ReplayVerdict, newest_for, verdict_of
 from rta.memory.throttle import TokenBucket
 from rta.memory.transport import (
     AGENTLESS_TOOLS,
@@ -857,6 +858,30 @@ class MemoryGateway:
         except _Degraded:
             return Recall(degraded=True)
         return Recall(tuple(_hit(row, "knowledge_base") for row in data["results"]))
+
+    async def logged_search(self, query: str) -> LoggedSearch | None:
+        """The newest search for exactly ``query`` on the first page (ten rows, every band) of the
+        patterns datapack's search log (``selflearning_query_log``; ``context_search`` only). ``None``
+        if the page does not hold it, or in degraded mode. Metered as a context search, to be safe."""
+        try:
+            reply = await self._call(
+                "selflearning_query_log", "patterns", {"band": "all"}, with_conversation=True
+            )
+        except _Degraded:
+            return None
+        return newest_for(query, reply)
+
+    async def verify_search(self, log_id: str) -> ReplayVerdict | None:
+        """Replay a logged search of the patterns datapack and read Meko's verdict on it
+        (``selflearning_verify``). The verdict compares scores: it is no proof that the search now
+        finds the right thing. ``None`` in degraded mode. Metered as a context search."""
+        try:
+            reply = await self._call(
+                "selflearning_verify", "patterns", {"log_id": log_id}, with_conversation=True
+            )
+        except _Degraded:
+            return None
+        return verdict_of(reply)
 
     async def aclose(self) -> None:
         await self.transport.aclose()

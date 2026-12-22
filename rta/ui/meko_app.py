@@ -93,7 +93,7 @@ def usage_section(runs: dict[str, M.MekoRun]) -> None:
         st.caption(
             "Every channel agent writes the signals it raised; the decider reads both datapacks, "
             "writes the confirmed patterns and logs one decision turn per case update; the curator "
-            "writes each confirmed pattern's card. Memory off "
+            "writes each confirmed pattern's card and looks into the retrieval gaps. Memory off "
             "makes no Meko call at all."
         )
     with b:
@@ -157,6 +157,8 @@ def _update(n: int, update: M.UpdateContext, flagged: bool, arm: str) -> None:
             st.caption(f"{origin} Explanation only: it changes no score or action.")
         for ref in update.cards:
             st.markdown(f"**Pattern card.** {L.card_ref_text(ref)}")
+        if update.gap is not None:
+            st.markdown(f"**Retrieval gap.** {update.gap}")
         st.markdown("**Memories written**")
         if update.written:
             st.dataframe(
