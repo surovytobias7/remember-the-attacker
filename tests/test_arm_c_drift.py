@@ -13,9 +13,12 @@ the freeze record, this test compares four things with their digests at the tag 
   replay. The plan answers each case with the rules, so these are not the exact inputs of a run in
   which the model answered and its own answers went into the memory.
 
-What it does not see: code that only a model's answer or a live run reaches (the live path, the
-settle waits, the transport), and the model's id, effort, flags and answer schema. The last four are
-the model pin's (tests/test_model_mode.py, tests/test_freeze.py); the live path has its own tests.
+The model's settings are guarded by its pin. A changed system prompt or answer schema fails here (the
+client checks both against rta/detect/model_pin.json when it plans), and so does a rewritten pin (the
+freeze record holds its digest). A changed model id, effort or flag with the pin left as it was fails
+tests/test_model_mode.py instead. What this test does not see at all is code that only a model's
+answer or a live run reaches: the live path, the settle waits, the transport. They have tests of
+their own.
 
 A digest that differs means that the arm changed, or something the replay needs did (FakeMeko's
 ranking, the form of a trace line). For the arm: undo the change, or put it behind an option that is
