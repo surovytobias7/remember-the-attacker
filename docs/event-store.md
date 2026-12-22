@@ -14,7 +14,7 @@ The SQL is plain PostgreSQL, so the same schema runs in three places:
 |---|---|---|
 | Local PostgreSQL 16 | development | `scripts/dev_postgres.py` (no Docker, no installer) |
 | CI service container (`postgres:16`) | the store tests on every push | `.github/workflows/ci.yml`, job `store` |
-| Meko AMP | production runs and the demo | `RTA_DATABASE=amp`, decision 2 of the research report |
+| Meko AMP | the load benchmark of 11 Dec 2026 ([below](#tests-and-the-gate)); no detection run yet | `RTA_DATABASE=amp`, decision 2 of the research report |
 
 ## Tables
 
