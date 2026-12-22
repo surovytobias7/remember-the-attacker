@@ -47,13 +47,13 @@ def _recognised_views(demo: D.Demo) -> list[D.WhyView]:
 def test_the_intro_says_development_world_and_not_a_result(demo: D.Demo) -> None:
     for line in (G.status_line(demo), " ".join(G.intro(demo))):  # in sight, and in the folded box
         assert f"development world {SEED}" in line
-        assert "A development world, not a result" in line
-        assert "docs/results.md" in line
+        assert "not a result" in line
         assert "FakeMeko" in line
-        assert "no Meko quota" in line
         assert not EVALUATOR_ONLY.search(line)
     assert "The same detector runs twice on the same events" in G.status_line(demo)
+    assert "Wave 3 of the attacks is not shown" in G.status_line(demo)
     assert D.fmt_ts(demo.world.holdout_start) in G.holdout_line(demo)
+    assert "docs/results.md" in G.holdout_line(demo)
     text = " ".join(G.intro(demo))
     assert f"development world {SEED}" in text
     assert "not a result" in text
@@ -259,8 +259,8 @@ def test_the_playbook_caption_says_where_the_section_came_from() -> None:
     )
     off = G.playbook_origin("local", D.OFF, 0.5581)
     assert off == (
-        "The best-ranked section of the local playbook files (ranking score 0.558): this arm makes no "
-        "pattern search."
+        "The best-ranked section of the local playbook files (ranking score 0.558): memory off makes "
+        "no pattern search."
     )
     # Memory on did search; the search only returned no playbook passage.
     on = G.playbook_origin("local", D.ON, None)
@@ -284,7 +284,7 @@ def test_the_app_shows_the_intro_highlights_and_case_labels(
 ) -> None:
     at = _app(runs, monkeypatch)
     assert G.INTRO_TITLE in [e.label for e in at.expander]
-    assert at.info[0].value.startswith("**Wave 3 is held out")
+    assert any(c.value.startswith("**Wave 3 is held out") for c in at.sidebar.caption)
     successes = [s.value for s in at.success]
     assert any("Attack pattern remembered" in s for s in successes)
     assert any("Memory recognised a confirmed attack pattern" in s for s in successes)

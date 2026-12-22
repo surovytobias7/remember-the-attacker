@@ -305,10 +305,13 @@ def test_the_app_opens_on_the_default_world_and_says_why(runs: Path, monkeypatch
     at = _app(runs, monkeypatch)
     assert at.selectbox(key="world").value == D.DEFAULT_SEED
     metrics = {m.label: (m.value, m.delta) for m in at.metric}
-    assert metrics["W2-05 flagged before harm"] == ("13 min", "memory off never flags it")
-    assert metrics["Wave 2 caught early"] == ("6 of 6", "+3 vs memory off (3)")
+    assert metrics["Later attacks (wave 2) caught before the harm"] == ("6 of 6", "+3 vs memory off (3)")
     assert metrics["Genuine customers flagged"] == ("4 of 139", "+1 vs memory off (3)")
-    told = next(i.value for i in at.info if "Why this case?" in i.value)
+    # Why it was chosen is folded; the fold's title already says what memory cost.
+    fold = next(e for e in at.expander if e.label.startswith("Why this case?"))
+    assert fold.label == "Why this case? And what memory cost here: 1 more genuine customer flagged"
+    assert not fold.proto.expanded
+    told = fold.markdown[0].value
     assert G.PILOT_SPLIT in told
     assert "What memory cost here" in told
     assert any(G.PILOT_SPLIT in c.value and "This tab opens on case-0046" in c.value for c in at.caption)
@@ -330,10 +333,10 @@ def test_the_app_opens_on_the_default_world_and_says_why(runs: Path, monkeypatch
 def test_world_100_has_an_address_of_its_own(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch, world=str(WITHOUT))
     assert at.selectbox(key="world").value == WITHOUT
-    assert any(m.label == "W2-02 flagged earlier" for m in at.metric)
+    assert at.selectbox(key="campaign").value.campaign_id == "W2-02"
     at.selectbox(key="world").set_value(D.DEFAULT_SEED).run()  # the address follows the picker
     assert not at.exception, [e.value for e in at.exception]
     assert at.query_params["world"] in ("105", ["105"])
-    assert any(m.label == "W2-05 flagged before harm" for m in at.metric)
+    assert at.selectbox(key="campaign").value.campaign_id == "W2-05"
     at = _app(runs, monkeypatch, "--seed", str(WITHOUT), world="22")  # no development world: ignored
     assert at.selectbox(key="world").value == WITHOUT

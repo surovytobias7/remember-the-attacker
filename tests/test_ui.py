@@ -552,7 +552,7 @@ def test_the_story_never_calls_another_crew_the_same_attacker(demo: D.Demo) -> N
     assert show.matched == (("device", "fp-d6c71945d150"),)
     beats = D.story(demo, show)
     wave2 = beats[2]
-    assert wave2.title.startswith("Wave 2 · another crew of the same ring")
+    assert wave2.title.startswith("Later attack (wave 2) · another crew of the same ring")
     arm_part, evaluator_part = wave2.text.split("Evaluator's view:")
     assert "device fp-d6c71945d150" in arm_part
     assert "pattern-1" in arm_part
@@ -582,9 +582,9 @@ def test_the_story_says_how_crews_relate(demo: D.Demo) -> None:
         "other": D.story(demo, dataclasses.replace(show, campaign=other))[2].title,
         "unknown": D.story(demo, dataclasses.replace(show, source=None))[-2].title,  # no wave-1 beat
     }
-    assert titles["same"].startswith("Wave 2 · the same crew again")
-    assert titles["other"].startswith("Wave 2 · another crew (")
-    assert titles["unknown"].startswith("Wave 2 · a campaign memory on recognises")
+    assert titles["same"].startswith("Later attack (wave 2) · the same crew again")
+    assert titles["other"].startswith("Later attack (wave 2) · another crew (")
+    assert titles["unknown"].startswith("Later attack (wave 2) · one that memory on recognises")
 
 
 # ----- timeline and "Why?" ---------------------------------------------------------------------------
@@ -1060,11 +1060,8 @@ def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytes
     # The world picker points to the published results instead of showing a reported world.
     assert "docs/results.md" in at.sidebar.selectbox[0].help
     labels = [m.label for m in at.metric]
-    assert "Wave 2 caught early" in labels
+    assert "Later attacks (wave 2) caught before the harm" in labels
     assert "Genuine customers flagged" in labels
-    show = D.pick_showcase(D.load_demo(runs, SEED))
-    assert show is not None
-    assert any(m.label == f"{show.campaign.campaign_id} flagged earlier" for m in at.metric)
     assert len(at.get("plotly_chart")) >= 3
     # Interact: the evaluator's verdict and flagged cases in the queue, another campaign.
     at.toggle(key="queue-truth").set_value(True).run()
@@ -1079,9 +1076,9 @@ def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytes
     assert not at.exception, [e.value for e in at.exception]
     shown = _rendered(at)
     assert "W3-" not in repr(shown)
-    assert "Wave 3 is held out" in at.info[0].value
+    assert any(c.value.startswith("**Wave 3 is held out") for c in at.sidebar.caption)
     # The first screen: what the page is stays in sight, and the longer explanation is folded.
-    assert any("A development world, not a result" in c.value for c in at.caption)
+    assert "One chosen example, not a result" in at.main.caption[0].value
     assert not next(e for e in at.expander if e.label == "What am I looking at?").proto.expanded
 
 
