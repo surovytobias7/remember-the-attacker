@@ -202,29 +202,35 @@ again before its repeat, the command checks what the run is about to need
 - the write index can be read, and the output folder can be written;
 - the configured development datapacks served no run;
 - with model agents: the CLI's isolated configuration is restored, the CLI and the code match the
-  pin, and the pinned model answers one small call that holds no case. A call that fails with a
-  transport error, a timeout or a server error is retried on the schedule every model call has. The
-  call is no part of the run: it is not in the run's counts or its cache, and only the model-call
-  log keeps it (`rta-live-preflight`);
+  pin, and the pinned model answers one small made-up case, of no world. The call takes the same
+  path as a run's calls, so it is retried on the same schedule, and it waits for a usage limit to
+  reset or for a login about to run out to be renewed. It is no part of the run: it is not in the
+  run's counts or its cache, and it has a model-call log of its own (`<run id>-preflight.jsonl`);
 - Meko answers and takes the key: a set-up gateway opens a conversation in the signals development
   datapack. That is not metered and writes nothing into a datapack.
+
+The replication's time window is read once more after these checks, because they can wait for long.
 
 **Refused before the first run,** the world has lost nothing: no run is logged and no quota is spent.
 Mend the fault and give the same command again. **Refused before the repeat,** the command ends with
 the failed run in the log and says that the repeat is still to run. The next start of that world is
 the repeat, as after a process that died, and it must come before any other live run.
 
-A usage limit in the middle of a run is no fault: the run waits for the reset and goes on. Reached
-before the run starts, it refuses the start and names the time of the reset, if the CLI gave one.
-
-**`rta live check --seed N`** goes through the other refusals of a replication world ahead of time,
-from the settings and the local files alone, and names all of them at once: the settings, the freeze
-record with the study's reservation, the live-run log (which run this would be), the development
-datapacks and the write index, the time window and the month's balance. It writes no record, makes no
-Meko or model call, and can be given at any time, also while a live run goes on. Exit code 0 means
+**`rta live check --seed N`** goes through what the settings and the local records would refuse a
+replication world for, ahead of time and all at once: the settings, the freeze record with the
+study's reservation, the live-run log (which run this would be), the development datapacks and the
+write index, the time window and the month's balance. It logs no run, writes no ledger record, makes
+no Meko or model call, and can be given at any time, also while a live run goes on. Exit code 0 means
 that nothing it looks at would refuse the world, or only that the window is not open yet; 1 that
-`rta run` would refuse it; 2 that the settings cannot be read. It leaves the portal to
-`rta budget reconcile` and the model to `rta model check`.
+`rta run` would refuse it; 2 that the settings cannot be read. The portal's reading is left to
+`rta budget reconcile`.
+
+With **`--connect`** it then makes the checks of this section for real, with no run after them: one
+small model call, one Meko conversation, and the output folder (`--out`, default
+`data/generated/live-runs`). It spends no Meko quota. So the login, the CLI and the key can be tried
+days before the first world. It is refused while a live run goes on, because restoring the model
+client's configuration would disturb that run. Like every live command, it logs the end of a run
+whose process died.
 
 ## The live-run log and retired datapacks
 

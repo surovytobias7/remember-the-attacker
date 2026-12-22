@@ -9,61 +9,72 @@ a run is logged and before anything is spent:
 
 - the write index can be read, and the run's folder can be written;
 - the development datapacks that route ``datapack_create`` served no run;
-- the model client is ready: its isolated configuration is restored, the installed CLI and the code
-  match the pin, and the pinned model answers one small call with no case in it, under the retry
-  schedule every model call has. The call is no part of the run: it goes past the client's answer
-  cache and its run records, and only the model-call log keeps it (scope :data:`SCOPE`);
+- the model answers: one case of the ordinary kind (:data:`CASE`, made up) goes through the client's
+  own call path, so the isolated configuration is restored, the installed CLI and the code are
+  checked against the pin, a call is retried on the schedule, and a stale login or a usage limit is
+  waited for, all as in the run. It has a scope of its own (``<run id>-preflight``), so it is in no
+  run's counts, cache or log;
 - Meko answers and takes the key: a set-up gateway opens a conversation in the signals development
   datapack, as the run's own set-up will. It is not metered and stores nothing in a datapack.
 
-Any of them failing refuses the start (``LiveRunRefused``, fixed text). The live path calls it before
-a world's run and again before its repeat; a repeat refused here has not started, so the next start
-of the world, before any other live run, is still that repeat.
+Any of them failing refuses the start (``LiveRunRefused``; the text holds no secret). The live path
+calls it before a world's run and again before its repeat; a repeat refused here has not started, so
+the next start of the world, before any other live run, is still that repeat.
 
-``rta live check`` (:func:`report`) goes through the other refusals of a replication world ahead of
-time, from files and settings alone.
+``rta live check`` (:func:`report`) goes through the refusals of a replication world that the
+settings and the local records show, ahead of time.
 """
 
 from __future__ import annotations
 
 import asyncio
 import tempfile
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from rta.config import Settings
-from rta.detect import model_pin
-from rta.detect.agents import MODEL, SCHEMA, CaseView, case_prompt, system_prompt
+from rta.detect.agents import CaseView, ModelAgent
 from rta.detect.claude_cli import ModelRunFailed
-from rta.detect.features import CHANNELS
+from rta.detect.features import Signal
 from rta.detect.live_log import LiveLog, LiveRunRefused
 from rta.freeze import REPEAT_ALLOCATIONS, FreezeRecordError, load_record
 from rta.memory import Datapacks, MekoError, MemoryGateway, WriteIndex
 from rta.memory.errors import LedgerCorrupt, StorageFailed
 from rta.memory.factory import WRITE_INDEX
 
-SCOPE = "rta-live-preflight"  # the model client's scope and log for the check's call
+# A login from a new device: a case as the runs have many, of no world and no customer.
+CASE = CaseView(
+    "preflight", "login", (Signal("new_device", "login", "ev-00001", 0),),
+    {"ev-00001": {
+        "asn_type": "residential", "channel": "login", "event_type": "login", "geo_country": "SK",
+        "os": "Windows", "ts": "2026-11-03T12:00:00Z", "ua_family": "Edge",
+        "payload": {"auth_method": "password+sms", "failed_attempts_last_hour": 0,
+                    "mfa_prompts_count": 0, "result": "success", "rtt_ms": 90},
+    }},
+)  # fmt: skip
 RETIRED = "the configured development datapacks served a run; they are never used again"
 
 
 async def check(
     *,
+    scope: str,
     out: Path,
     log: LiveLog,
     write_index: Path,
     setup_packs: Datapacks,
     open_setup: Callable[[], MemoryGateway],
     runner: Any,
-    sleep: Callable[[float], Awaitable[None]],
 ) -> None:
-    """Refuse the start (``LiveRunRefused``) if the run would meet one of the faults above."""
+    """Refuse the start (``LiveRunRefused``) if the run would meet one of the faults above. ``scope``
+    is this check's own, never used before: the model client restores and checks its configuration
+    for a scope it has not just served."""
     _files(out, write_index)
     refuse_retired(log, setup_packs)
     if getattr(runner, "cli", None) is not None:  # rules agents and the tests' bare runners have none
-        await _model(runner, sleep)
+        await _model(runner, scope)
     await _meko(open_setup)
 
 
@@ -89,32 +100,19 @@ def _files(out: Path, write_index: Path) -> None:
         raise LiveRunRefused("the output folder (--out) cannot be written") from None
 
 
-async def _model(client: Any, sleep: Callable[[float], Awaitable[None]]) -> None:
+async def _model(client: Any, scope: str) -> None:
+    from rta.detect.live import _model_reason
+
+    agent = ModelAgent(CASE.channel, client, scope)
     try:
-        client.begin_run(SCOPE)  # restores the isolated configuration and checks the pin: no call
-        channel = CHANNELS[0]
-        prompt = case_prompt(CaseView("preflight", channel, ()))
-        for wait in (*model_pin.RETRY_WAITS_SECONDS, None):
-            reply = await asyncio.to_thread(client.cli.call, system_prompt(channel), prompt, SCHEMA)
-            if client.log is not None:
-                at = datetime.now(UTC).isoformat(timespec="seconds")
-                client.log.write(SCOPE, {"event": "preflight", "at": at, "kind": reply.kind,
-                                         "detail": reply.detail, "usage": reply.usage})  # fmt: skip
-            if reply.kind == "ok" and reply.model == MODEL:
-                return
-            if reply.kind != "transient" or wait is None:
-                break
-            await sleep(wait)
-    except ModelRunFailed as exc:  # the pin, the isolated configuration, a CLI that does not start
-        raise LiveRunRefused(f"the model client is not ready: {exc}") from None
+        client.begin_run(scope)  # restores the isolated configuration and checks the pin: no call
+        await agent.observe(CASE)
+    except ModelRunFailed as exc:
+        raise LiveRunRefused(f"the model is not ready: {_model_reason(exc)}") from None
     except OSError as exc:
-        raise LiveRunRefused(f"the model client is not ready: {type(exc).__name__}") from None
-    why = "wrong_model" if reply.kind == "ok" else reply.kind
-    if reply.resets_at:
-        why += f", resets at {datetime.fromtimestamp(reply.resets_at, UTC):%Y-%m-%d %H:%M} UTC"
-    raise LiveRunRefused(
-        f"the pinned model does not answer ({why}{f': {reply.detail}' if reply.detail else ''})"
-    )
+        raise LiveRunRefused(f"the model is not ready: {type(exc).__name__}") from None
+    if agent.fallbacks:  # a client that is not strict; the live path's always is
+        raise LiveRunRefused("the model is not ready: it gave no valid answer")
 
 
 async def _meko(open_setup: Callable[[], MemoryGateway]) -> None:
@@ -146,9 +144,10 @@ class Line:
 
 def report(seed: int, settings: Settings, now: datetime) -> list[Line]:
     """What ``rta run --live-confirm`` would refuse a world of the live replication for, asked of the
-    same code, all at once and at any time before the run. Files and settings only: no Meko or model
-    call, no record written, and safe while a live run goes on. The portal's reading, the model and
-    Meko itself are left to ``rta budget reconcile`` and to :func:`check`."""
+    same code, all at once and at any time before the run. The settings and the local records only: no
+    Meko or model call, no record written, and safe while a live run goes on. The portal's reading is
+    left to ``rta budget reconcile``; the output folder, the model and Meko itself to :func:`check`
+    (``rta live check --connect``)."""
     from rta.detect import live, replication
 
     lines: list[Line] = []

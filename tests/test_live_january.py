@@ -34,13 +34,15 @@ import pytest
 import rta
 from rta.cli import main
 from rta.config import Settings
-from rta.detect import live, preflight, replication
+from rta.detect import live, preflight, replication, tuning
 from rta.detect.claude_cli import CliReply
 from rta.detect.live import RUN_BUCKETS, STUDY_POOL, LiveOptions, LiveRunFailed, run_live_world
 from rta.detect.live_log import LiveLog, LiveRunRefused
+from rta.detect.model_client import ModelClient
 from rta.detect.run import run_id_for, run_world
 from rta.freeze import load_record
-from rta.memory import FakeMeko, MekoError, QuotaLedger, TransportFailed
+from rta.memory import FakeMeko, MekoError, MemoryGateway, QuotaLedger, TransportFailed
+from rta.memory.factory import datapacks_from
 from tests.test_model_mode import FakeCli, client
 
 RECORD = Path(rta.__file__).with_name("tuning-freeze.json")
@@ -109,7 +111,7 @@ def rta_command(capsys, *argv: str) -> tuple[int, str]:
 
 
 def reserve(capsys) -> None:
-    """The command docs/live-january.md gives, from the frozen costs."""
+    """The study's reservation ("The study's reservation", docs/live-runs.md), at the frozen costs."""
     months = ["--month", "2027-01", "--worlds", "3", "--repeats", "2"]
     code, out = rta_command(capsys, "live", "reserve", *months, *COSTED)
     assert code == 0, out
@@ -146,6 +148,17 @@ def fail_once(monkeypatch, tool: str, error: BaseException, *, at: int = 1) -> N
         return original(self, args)
 
     monkeypatch.setattr(FakeMeko, f"_{tool}", patched)
+
+
+def fail_first_probe(monkeypatch) -> None:
+    """The first memory-count probe finds a memory in the new datapack, so the first run fails."""
+    original, seen = FakeMeko._datapack_describe, []
+
+    def patched(self, args):
+        seen.append(args)
+        return {**original(self, args), **({"memory_count": 1} if len(seen) == 1 else {})}
+
+    monkeypatch.setattr(FakeMeko, "_datapack_describe", patched)
 
 
 # ----- the three worlds ---------------------------------------------------------------------------
@@ -344,14 +357,11 @@ def test_a_development_world_s_failed_run_holds_nothing_up(tmp_path):
 
 COSTS = dict.fromkeys(RUN_BUCKETS, 300)
 BROKEN = {
-    "another CLI version": (FakeCli(version="9.9.9"), "differs from rta/detect/model_pin.json"),
-    "no login": (FakeCli(default=CliReply("login", detail="the CLI is not logged in")), r"answer \(login"),
-    "an outage": (FakeCli(default=CliReply("transient", detail="cli_error_529")), "cli_error_529"),
-    "the usage limit": (
-        FakeCli(default=CliReply("usage_limit", resets_at=1_798_900_000.0)),
-        r"usage_limit, resets at 2027-01-02 14:26 UTC",
-    ),
-    "another model": (FakeCli(default=CliReply("ok", model="another-model")), "wrong_model"),
+    "another CLI version": (lambda: FakeCli(version="9.9.9"), "differs from rta/detect/model_pin.json"),
+    "no login": (lambda: FakeCli(default=CliReply("login", detail="not logged in")), "could not log in"),
+    "an outage": (lambda: FakeCli(default=CliReply("transient", detail="cli_error_529")), "cli_error_529"),
+    "a refusal": (lambda: FakeCli(default=CliReply("refusal")), "refusal"),
+    "another model": (lambda: FakeCli(default=CliReply("ok", model="another-model")), "wrong_model"),
 }
 
 
@@ -368,22 +378,37 @@ def runs_of(tmp_path: Path) -> list[Any]:
 
 @pytest.mark.parametrize("fault", BROKEN)
 def test_a_model_that_does_not_answer_costs_no_run(tmp_path, fault):
-    cli, match = BROKEN[fault]
-    made, _ = client(cli)
-    with pytest.raises(LiveRunRefused, match=match):
+    make, match = BROKEN[fault]
+    made, _ = client(make(), strict=True)
+    with pytest.raises(LiveRunRefused, match=match) as refused:
         run_100(tmp_path, made)
+    assert "cached answers" not in str(refused.value)  # a live run has none
     assert runs_of(tmp_path) == []  # no run, no datapack, no quota: the world still has both its runs
     assert not (tmp_path / "dry" / "ledger.jsonl").exists()
 
 
 def test_the_model_s_check_is_one_call_that_is_no_part_of_the_run(tmp_path):
     cli = FakeCli([CliReply("transient", detail="timeout")], by_input=True)  # retried as every call is
-    made, _ = client(cli, tmp_path)
+    made, _ = client(cli, tmp_path, strict=True)
     result = run_100(tmp_path, made)
-    assert [json.loads(prompt)["case_id"] for prompt in cli.calls[:3]].count("preflight") == 2
-    asked = [prompt for prompt in cli.calls if json.loads(prompt)["case_id"] != "preflight"]
-    assert result["stats"]["model"]["cli_calls"] == len(asked)
+    asked = [json.loads(prompt)["case_id"] for prompt in cli.calls]
+    assert asked[:2] == ["preflight", "preflight"]
+    assert "preflight" not in asked[2:]
+    assert result["stats"]["model"]["cli_calls"] == len(asked) - 2
     assert result["stats"]["model"]["retries"] == 0
+
+
+def test_what_the_run_waits_for_the_check_waits_for_too(tmp_path):
+    """A usage limit or a login about to run out refuses nothing: the check waits, and the run starts."""
+    made, clock = client(FakeCli(by_input=True), strict=True)
+    made.cli.login_waits = [60.0]
+    made.cli.replies = [CliReply("usage_limit", resets_at=clock.now + 3600)]
+    start_of_run = clock.now
+    result = run_100(tmp_path, made)
+    assert result["status"] == "completed"
+    assert len(result["runs"]) == 1
+    assert clock.now - start_of_run >= 3660
+    assert result["stats"]["model"]["pauses"] == []  # they came before the run
 
 
 def test_a_failed_run_whose_repeat_would_meet_the_same_fault_keeps_its_repeat(tmp_path):
@@ -410,6 +435,56 @@ def test_a_failed_run_whose_repeat_would_meet_the_same_fault_keeps_its_repeat(tm
     cli.call = original  # logged in again
     result = run_100(tmp_path, client(cli, strict=True)[0])
     assert (result["status"], result["repeat_of"]) == ("completed", first.run_id)
+
+
+def test_each_check_restores_the_model_client_first(tmp_path, monkeypatch):
+    """Also when the failed run never reached the model, so the check before it was the last to ask."""
+    fail_first_probe(monkeypatch)
+    cli, seen = FakeCli(by_input=True), []
+    restore, call = cli.restore, cli.call
+    cli.restore = lambda: (seen.append("restore"), restore())[1]
+    cli.call = lambda system, prompt, schema: (
+        seen.append("check" if '"preflight"' in prompt else "case"),
+        call(system, prompt, schema),
+    )[1]
+    made, _ = client(cli, strict=True)
+    result = run_100(tmp_path, made)
+    assert [run["status"] for run in result["runs"]] == ["failed", "completed"]
+    assert seen[:6] == ["restore", "check", "restore", "check", "restore", "case"]
+
+
+@pytest.mark.parametrize("late", [1, 2])  # the check before the run, or the one before its repeat
+def test_no_run_starts_after_a_check_that_passed_the_end_date(january, capsys, monkeypatch, late):
+    """The check can wait for the model for long, so the time is read again after it."""
+    reserve(capsys)
+    options = reconcile(capsys, january)
+    move_clock(monkeypatch.setattr, datetime(2027, 1, 10, 23, 0, tzinfo=UTC))
+    fail_first_probe(monkeypatch)
+    clock_for, check, clocks, checks = tuning.clock_for, preflight.check, [], []
+
+    def kept(*args: Any) -> Any:
+        clocks.append(clock_for(*args))
+        return clocks[-1]
+
+    async def slow(**kwargs: Any) -> None:
+        await check(**kwargs)
+        checks.append(kwargs["scope"])
+        if len(checks) == late:
+            _, sleep = clocks[0]  # the run's own clock
+            await sleep(3600)
+
+    monkeypatch.setattr(tuning, "clock_for", kept)
+    monkeypatch.setattr(preflight, "check", slow)
+    code, out = start(capsys, january, WORLDS[0], options)
+    assert "the live replication does not run past the end date" in out
+    assert len(set(checks)) == late
+    if late == 1:
+        assert code == 2
+        assert log(january).runs() == []
+    else:
+        assert code == 3
+        assert "not repeated:" in out
+        assert [run.status for run in log(january).runs()] == ["failed"]
 
 
 def test_a_meko_that_does_not_answer_costs_no_run(tmp_path, monkeypatch):
@@ -526,3 +601,39 @@ def test_rta_live_check_sees_the_log_the_settings_and_the_seed(january, live_set
     assert found["settings"] == found["freeze record"] == "NO"
     assert found["metering"] == "note"
     assert "not-a-key" not in out
+
+
+def test_rta_live_check_can_ask_the_model_and_meko(january, live_settings, capsys, monkeypatch, tmp_path):
+    """``--connect``, here with the tests' CLI and a FakeMeko in the places of the real ones."""
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")
+    move_clock(monkeypatch.setattr, datetime(2026, 12, 22, 9, 0, tzinfo=UTC))
+    meko, cli = FakeMeko(spends_quota=True), FakeCli()
+
+    def gateway(settings: Settings, *, agent_id: str, run_id: str, **_: Any) -> MemoryGateway:
+        packs = datapacks_from(settings)
+        assert packs is not None
+        return MemoryGateway(meko, packs, agent_id=agent_id, run_id=run_id,
+                             ledger=QuotaLedger(settings.ledger_file))  # fmt: skip
+
+    monkeypatch.setattr(live, "open_gateway", gateway)
+    monkeypatch.setattr(ModelClient, "from_settings", lambda **kwargs: client(cli, **kwargs)[0])
+    command = ("live", "check", "--seed", "100", "--connect", "--out", str(tmp_path / "live"))
+    assert rta_command(capsys, *command)[0] == 1  # no reservation: it asks nobody
+    assert (cli.calls, meko.calls) == ([], [])
+    reserve(capsys)
+    before = ledger_file(january).read_bytes()
+    code, out = rta_command(capsys, *command)
+    assert code == 0, out
+    assert states(out)["connection"] == "ok"
+    assert len(cli.calls) == 1
+    assert [tool for tool, _ in meko.calls] == ["conversation_create"]
+    assert ledger_file(january).read_bytes() == before  # no quota
+    assert log(january).runs() == []
+    cli.default = CliReply("login", detail="not logged in")
+    code, out = rta_command(capsys, *command)
+    assert code == 1
+    assert "NO    connection: the model is not ready: the isolated CLI could not log in" in out
+    with log(january).running():  # a live run goes on: its model client is left alone
+        restores = cli.restores
+        assert rta_command(capsys, *command)[0] == 1
+        assert cli.restores == restores

@@ -452,23 +452,38 @@ async def run_live_world(
             raise
 
         async def ready() -> None:  # before the run, and again before its repeat
-            await _ready(seed, memory, agents, out, backend, log, runner, sleep)
+            await _ready(seed, memory, agents, out, backend, log, runner)
 
         await ready()
+        if reported is not None:  # the model's retries and waits can take long
+            reported.check_time()
         return await _world(seed, out, backend, log, slot, world, allocation, pool, reconciliation,
                             ready, memory=memory, agents=agents, cutoff=cutoff, runner=runner,
                             options=options, reported=reported)  # fmt: skip
 
 
 async def _ready(seed: int, memory: str, agents: str, out: Path, backend: _Backend, log: LiveLog,
-                 runner: Any, sleep: Any) -> None:  # fmt: skip
+                 runner: Any) -> None:  # fmt: skip
     """Refuse a start (nothing is logged) unless the model and Meko answer (``rta.detect.preflight``)."""
     packs = backend.setup_datapacks()
     run_id = f"{new_run_id(seed, memory, agents)}-preflight"  # its own: the run's id is not made yet
     await preflight.check(
-        out=out, log=log, write_index=backend.ledger_file.with_name(WRITE_INDEX), setup_packs=packs,
-        open_setup=lambda: backend.open("rta-setup", run_id, packs), runner=runner, sleep=sleep,
+        scope=run_id, out=out, log=log, write_index=backend.ledger_file.with_name(WRITE_INDEX),
+        setup_packs=packs, open_setup=lambda: backend.open("rta-setup", run_id, packs), runner=runner,
     )  # fmt: skip
+
+
+async def connect(seed: int, out: Path, settings: Settings, runner: Any) -> None:
+    """``rta live check --connect``: the checks made right before arm C's live run of ``seed``, made
+    for real with no run after them (``LiveRunRefused`` if one fails). Not while a live run goes on:
+    restoring the model client's configuration would pull it from under that run."""
+    portal = dict.fromkeys(RUN_BUCKETS, 0)  # no reading is needed: nothing metered is called
+    options = LiveOptions(costs=portal, portal=portal, confirmed=True)
+    check_live_allowed(seed, replication.MEMORY, settings, options, runner)
+    backend = _Backend(settings, None)
+    log = backend.log()
+    with log.running():
+        await _ready(seed, replication.MEMORY, replication.AGENTS, out, backend, log, runner)
 
 
 def _check_repeat_allocation(log: LiveLog, failed: str, allocation: Mapping[str, int]) -> None:
@@ -542,6 +557,13 @@ async def _world(
                 " fixed, start the world again, before any other live run",
                 repeatable=False, runs=runs,
             ) from None  # fmt: skip
+        try:
+            if run["reported"] is not None:  # again: the checks can wait for the model
+                run["reported"].check_time()
+        except LiveRunRefused as exc:
+            raise LiveRunFailed(
+                f"{record['reason']}; not repeated: {exc}", repeatable=False, runs=runs
+            ) from None
 
 
 async def _one_run(
