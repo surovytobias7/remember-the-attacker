@@ -1,0 +1,714 @@
+{
+  "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119
+  ],
+  "limit": 3,
+  "patterns": 60,
+  "different_texts": 16,
+  "updates_that_searched": 3263,
+  "updates_asked": 224,
+  "attack_updates_asked": 206,
+  "different_queries_asked": 42,
+  "left_out_own_case": 18,
+  "worlds": {
+    "100": {
+      "searched": 172,
+      "asked": 12,
+      "left_out": 3
+    },
+    "101": {
+      "searched": 160,
+      "asked": 13,
+      "left_out": 2
+    },
+    "102": {
+      "searched": 168,
+      "asked": 13,
+      "left_out": 1
+    },
+    "103": {
+      "searched": 139,
+      "asked": 13,
+      "left_out": 0
+    },
+    "104": {
+      "searched": 152,
+      "asked": 11,
+      "left_out": 0
+    },
+    "105": {
+      "searched": 160,
+      "asked": 12,
+      "left_out": 0
+    },
+    "106": {
+      "searched": 164,
+      "asked": 16,
+      "left_out": 0
+    },
+    "107": {
+      "searched": 153,
+      "asked": 9,
+      "left_out": 2
+    },
+    "108": {
+      "searched": 152,
+      "asked": 10,
+      "left_out": 0
+    },
+    "109": {
+      "searched": 154,
+      "asked": 7,
+      "left_out": 0
+    },
+    "110": {
+      "searched": 208,
+      "asked": 16,
+      "left_out": 2
+    },
+    "111": {
+      "searched": 191,
+      "asked": 12,
+      "left_out": 0
+    },
+    "112": {
+      "searched": 153,
+      "asked": 11,
+      "left_out": 2
+    },
+    "113": {
+      "searched": 155,
+      "asked": 11,
+      "left_out": 2
+    },
+    "114": {
+      "searched": 141,
+      "asked": 10,
+      "left_out": 0
+    },
+    "115": {
+      "searched": 148,
+      "asked": 11,
+      "left_out": 2
+    },
+    "116": {
+      "searched": 181,
+      "asked": 8,
+      "left_out": 2
+    },
+    "117": {
+      "searched": 142,
+      "asked": 7,
+      "left_out": 0
+    },
+    "118": {
+      "searched": 193,
+      "asked": 17,
+      "left_out": 0
+    },
+    "119": {
+      "searched": 177,
+      "asked": 5,
+      "left_out": 0
+    }
+  },
+  "sizes": {
+    "3": {
+      "hit_at_3": {
+        "updates": {
+          "found": 224,
+          "of": 224
+        },
+        "cases": {
+          "found": 110,
+          "of": 110
+        }
+      },
+      "rank": {
+        "updates": {
+          "1": 206,
+          "2": 17,
+          "3": 1
+        },
+        "cases": {
+          "1": 106,
+          "2": 4,
+          "3": 0
+        }
+      },
+      "missed": {
+        "updates": 0,
+        "ranks_in_the_whole_list": []
+      },
+      "random_pick": {
+        "updates": 224.0,
+        "cases": 110.0
+      },
+      "accepted_patterns_mean": 1.4,
+      "own_crew": {
+        "updates": {
+          "found": 206,
+          "of": 206
+        },
+        "cases": {
+          "found": 96,
+          "of": 96
+        }
+      },
+      "right_playbook": {
+        "updates": {
+          "found": 177,
+          "of": 206
+        },
+        "cases": {
+          "found": 79,
+          "of": 96
+        }
+      },
+      "opposite_order": {
+        "hit_at_3": {
+          "updates": {
+            "found": 224,
+            "of": 224
+          },
+          "cases": {
+            "found": 110,
+            "of": 110
+          }
+        },
+        "rank": {
+          "updates": {
+            "1": 206,
+            "2": 17,
+            "3": 1
+          },
+          "cases": {
+            "1": 106,
+            "2": 4,
+            "3": 0
+          }
+        },
+        "own_crew": {
+          "updates": {
+            "found": 206,
+            "of": 206
+          },
+          "cases": {
+            "found": 96,
+            "of": 96
+          }
+        },
+        "right_playbook": {
+          "updates": {
+            "found": 177,
+            "of": 206
+          },
+          "cases": {
+            "found": 79,
+            "of": 96
+          }
+        }
+      },
+      "everyone": {
+        "attack": {
+          "cases": 170,
+          "search": 110,
+          "check_all": 110
+        },
+        "genuine": {
+          "cases": 917,
+          "search": 19,
+          "check_all": 19
+        }
+      }
+    },
+    "6": {
+      "hit_at_3": {
+        "updates": {
+          "found": 223,
+          "of": 224
+        },
+        "cases": {
+          "found": 110,
+          "of": 110
+        }
+      },
+      "rank": {
+        "updates": {
+          "1": 198,
+          "2": 18,
+          "3": 7
+        },
+        "cases": {
+          "1": 107,
+          "2": 3,
+          "3": 0
+        }
+      },
+      "missed": {
+        "updates": 1,
+        "ranks_in_the_whole_list": [
+          4
+        ]
+      },
+      "random_pick": {
+        "updates": 189.7,
+        "cases": 103.4
+      },
+      "accepted_patterns_mean": 2.6,
+      "own_crew": {
+        "updates": {
+          "found": 198,
+          "of": 206
+        },
+        "cases": {
+          "found": 91,
+          "of": 96
+        }
+      },
+      "right_playbook": {
+        "updates": {
+          "found": 183,
+          "of": 206
+        },
+        "cases": {
+          "found": 85,
+          "of": 96
+        }
+      },
+      "opposite_order": {
+        "hit_at_3": {
+          "updates": {
+            "found": 223,
+            "of": 224
+          },
+          "cases": {
+            "found": 110,
+            "of": 110
+          }
+        },
+        "rank": {
+          "updates": {
+            "1": 199,
+            "2": 17,
+            "3": 7
+          },
+          "cases": {
+            "1": 107,
+            "2": 3,
+            "3": 0
+          }
+        },
+        "own_crew": {
+          "updates": {
+            "found": 201,
+            "of": 206
+          },
+          "cases": {
+            "found": 93,
+            "of": 96
+          }
+        },
+        "right_playbook": {
+          "updates": {
+            "found": 183,
+            "of": 206
+          },
+          "cases": {
+            "found": 85,
+            "of": 96
+          }
+        }
+      },
+      "everyone": {
+        "attack": {
+          "cases": 170,
+          "search": 125,
+          "check_all": 125
+        },
+        "genuine": {
+          "cases": 917,
+          "search": 24,
+          "check_all": 24
+        }
+      }
+    },
+    "15": {
+      "hit_at_3": {
+        "updates": {
+          "found": 222,
+          "of": 224
+        },
+        "cases": {
+          "found": 110,
+          "of": 110
+        }
+      },
+      "rank": {
+        "updates": {
+          "1": 197,
+          "2": 12,
+          "3": 13
+        },
+        "cases": {
+          "1": 105,
+          "2": 5,
+          "3": 0
+        }
+      },
+      "missed": {
+        "updates": 2,
+        "ranks_in_the_whole_list": [
+          6,
+          7
+        ]
+      },
+      "random_pick": {
+        "updates": 177.0,
+        "cases": 100.7
+      },
+      "accepted_patterns_mean": 6.4,
+      "own_crew": {
+        "updates": {
+          "found": 112,
+          "of": 206
+        },
+        "cases": {
+          "found": 58,
+          "of": 96
+        }
+      },
+      "right_playbook": {
+        "updates": {
+          "found": 198,
+          "of": 205
+        },
+        "cases": {
+          "found": 93,
+          "of": 96
+        }
+      },
+      "opposite_order": {
+        "hit_at_3": {
+          "updates": {
+            "found": 222,
+            "of": 224
+          },
+          "cases": {
+            "found": 110,
+            "of": 110
+          }
+        },
+        "rank": {
+          "updates": {
+            "1": 199,
+            "2": 10,
+            "3": 13
+          },
+          "cases": {
+            "1": 106,
+            "2": 4,
+            "3": 0
+          }
+        },
+        "own_crew": {
+          "updates": {
+            "found": 132,
+            "of": 206
+          },
+          "cases": {
+            "found": 62,
+            "of": 96
+          }
+        },
+        "right_playbook": {
+          "updates": {
+            "found": 198,
+            "of": 205
+          },
+          "cases": {
+            "found": 93,
+            "of": 96
+          }
+        }
+      },
+      "everyone": {
+        "attack": {
+          "cases": 170,
+          "search": 134,
+          "check_all": 134
+        },
+        "genuine": {
+          "cases": 917,
+          "search": 27,
+          "check_all": 28
+        }
+      }
+    },
+    "30": {
+      "hit_at_3": {
+        "updates": {
+          "found": 223,
+          "of": 224
+        },
+        "cases": {
+          "found": 110,
+          "of": 110
+        }
+      },
+      "rank": {
+        "updates": {
+          "1": 204,
+          "2": 15,
+          "3": 4
+        },
+        "cases": {
+          "1": 104,
+          "2": 5,
+          "3": 1
+        }
+      },
+      "missed": {
+        "updates": 1,
+        "ranks_in_the_whole_list": [
+          5
+        ]
+      },
+      "random_pick": {
+        "updates": 173.8,
+        "cases": 99.8
+      },
+      "accepted_patterns_mean": 12.5,
+      "own_crew": {
+        "updates": {
+          "found": 47,
+          "of": 206
+        },
+        "cases": {
+          "found": 24,
+          "of": 96
+        }
+      },
+      "right_playbook": {
+        "updates": {
+          "found": 204,
+          "of": 205
+        },
+        "cases": {
+          "found": 95,
+          "of": 96
+        }
+      },
+      "opposite_order": {
+        "hit_at_3": {
+          "updates": {
+            "found": 223,
+            "of": 224
+          },
+          "cases": {
+            "found": 110,
+            "of": 110
+          }
+        },
+        "rank": {
+          "updates": {
+            "1": 213,
+            "2": 8,
+            "3": 2
+          },
+          "cases": {
+            "1": 107,
+            "2": 2,
+            "3": 1
+          }
+        },
+        "own_crew": {
+          "updates": {
+            "found": 68,
+            "of": 206
+          },
+          "cases": {
+            "found": 36,
+            "of": 96
+          }
+        },
+        "right_playbook": {
+          "updates": {
+            "found": 204,
+            "of": 205
+          },
+          "cases": {
+            "found": 95,
+            "of": 96
+          }
+        }
+      },
+      "everyone": {
+        "attack": {
+          "cases": 170,
+          "search": 133,
+          "check_all": 134
+        },
+        "genuine": {
+          "cases": 917,
+          "search": 28,
+          "check_all": 28
+        }
+      }
+    },
+    "60": {
+      "hit_at_3": {
+        "updates": {
+          "found": 219,
+          "of": 224
+        },
+        "cases": {
+          "found": 110,
+          "of": 110
+        }
+      },
+      "rank": {
+        "updates": {
+          "1": 195,
+          "2": 14,
+          "3": 10
+        },
+        "cases": {
+          "1": 101,
+          "2": 6,
+          "3": 3
+        }
+      },
+      "missed": {
+        "updates": 5,
+        "ranks_in_the_whole_list": [
+          4,
+          4,
+          4,
+          5,
+          5
+        ]
+      },
+      "random_pick": {
+        "updates": 171.2,
+        "cases": 99.5
+      },
+      "accepted_patterns_mean": 24.7,
+      "own_crew": {
+        "updates": {
+          "found": 20,
+          "of": 206
+        },
+        "cases": {
+          "found": 12,
+          "of": 96
+        }
+      },
+      "right_playbook": {
+        "updates": {
+          "found": 201,
+          "of": 201
+        },
+        "cases": {
+          "found": 96,
+          "of": 96
+        }
+      },
+      "opposite_order": {
+        "hit_at_3": {
+          "updates": {
+            "found": 219,
+            "of": 224
+          },
+          "cases": {
+            "found": 110,
+            "of": 110
+          }
+        },
+        "rank": {
+          "updates": {
+            "1": 214,
+            "2": 0,
+            "3": 5
+          },
+          "cases": {
+            "1": 108,
+            "2": 0,
+            "3": 2
+          }
+        },
+        "own_crew": {
+          "updates": {
+            "found": 30,
+            "of": 206
+          },
+          "cases": {
+            "found": 17,
+            "of": 96
+          }
+        },
+        "right_playbook": {
+          "updates": {
+            "found": 201,
+            "of": 201
+          },
+          "cases": {
+            "found": 96,
+            "of": 96
+          }
+        }
+      },
+      "everyone": {
+        "attack": {
+          "cases": 170,
+          "search": 134,
+          "check_all": 134
+        },
+        "genuine": {
+          "cases": 917,
+          "search": 28,
+          "check_all": 28
+        }
+      }
+    }
+  },
+  "shuffled_orders": {
+    "orders": 30,
+    "patterns": 60,
+    "hit_at_3": [
+      211,
+      219
+    ],
+    "hit_at_3_cases": [
+      107,
+      110
+    ],
+    "rank_1": [
+      192,
+      217
+    ],
+    "own_crew": [
+      19,
+      35
+    ]
+  }
+}

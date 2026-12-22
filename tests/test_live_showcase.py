@@ -61,14 +61,15 @@ def backend(tmp_path: Path) -> Any:
     return live._Backend(Settings(), tmp_path / "dry")
 
 
+def one_run(seed: int, out: Path, there: Any, allocation: Any, options: ShowcaseOptions) -> Any:
+    body = showcase._body(seed, options, None)
+    return showcase.guarded(showcase.kind_of(seed), body, out, there, allocation, options, refuse=True)
+
+
 def go(tmp_path: Path, options: ShowcaseOptions = OPTIONS, seed: int = 100, **changes: Any) -> dict[str, Any]:
     """The live run's path with every refusal, on FakeMeko."""
     allocation = changes.get("allocation", ALLOCATION)
-    return asyncio.run(
-        showcase._guarded(
-            seed, tmp_path / "out", backend(tmp_path), allocation, options, None, refuse=True
-        )
-    )  # fmt: skip
+    return asyncio.run(one_run(seed, tmp_path / "out", backend(tmp_path), allocation, options))
 
 
 def refused(tmp_path: Path, why: str, options: ShowcaseOptions = OPTIONS) -> None:
@@ -230,8 +231,10 @@ def test_a_second_showcase_needs_a_reason(frozen, tmp_path):
 def test_datapack_slots_are_kept_for_the_replication(frozen, tmp_path):
     refused(tmp_path, "give --datapacks N", ShowcaseOptions(confirmed=True))
     # Two for the showcase, and ten for three worlds and two repeats.
-    refused(tmp_path, "39 datapacks, 2 new ones and 10 kept", ShowcaseOptions(confirmed=True, datapacks=39))
-    checks = showcase.Checks(100, backend(tmp_path), ShowcaseOptions(datapacks=38), ALLOCATION, DECEMBER)
+    refused(tmp_path, "39 datapacks, 2 new and 10 kept", ShowcaseOptions(confirmed=True, datapacks=39))
+    checks = showcase.Checks(
+        showcase.kind_of(100), backend(tmp_path), ShowcaseOptions(datapacks=38), ALLOCATION, DECEMBER
+    )
     assert checks.slots() == "38 of 50 used, 2 needed, 10 kept for the live replication"
 
 
@@ -263,7 +266,7 @@ def test_a_write_in_doubt_fails_it_and_nothing_is_repeated(frozen, tmp_path):
     with pytest.raises(LiveRunFailed, match="write in doubt"):
         go(tmp_path)
     (run,) = backend(tmp_path).log().runs()
-    assert run.status == "failed"
+    assert (run.status, run.repeatable) == ("failed", False)
     refused(tmp_path, "the showcase ran before")
 
 
@@ -359,7 +362,7 @@ def test_january_runs_as_if_no_showcase_had_run(monkeypatch, tmp_path, capsys, e
     if ending == "died":
         there.log().start("showcase-died", "showcase/seed-100/rules/live", Slot(None, None))
     else:
-        asyncio.run(showcase._guarded(105, out, there, ALLOCATION, OPTIONS, None, refuse=True))
+        asyncio.run(one_run(105, out, there, ALLOCATION, OPTIONS))
     enter_january(monkeypatch.setattr)
     reserve(capsys)
     code, printed = start(capsys, out, WORLDS[0], reconcile(capsys, out))
@@ -370,7 +373,7 @@ def test_january_runs_as_if_no_showcase_had_run(monkeypatch, tmp_path, capsys, e
     # And in January another showcase is refused until the other worlds are complete.
     monkeypatch.setattr(showcase, "load_record", replication.load_record)
     with pytest.raises(LiveRunRefused, match=f"its worlds {WORLDS[1]}, {WORLDS[2]} have no complete run"):
-        asyncio.run(showcase._guarded(105, out, there, ALLOCATION, OPTIONS, None, refuse=True))
+        asyncio.run(one_run(105, out, there, ALLOCATION, OPTIONS))
 
 
 # ----- the command --------------------------------------------------------------------------------
@@ -478,7 +481,7 @@ def test_the_check_looks_at_everything_and_writes_nothing(frozen, capsys):
     assert "NO    time: from 2026-12-31 18:00 to 2027-01-10 23:59 UTC" in capsys.readouterr().out
     assert not settings.ledger_file.exists()
     assert LiveLog.beside(settings.ledger_file).runs() == []
-    assert report(105, Settings(), OPTIONS, ALLOCATION)  # the same lines as a list
+    assert report(showcase.kind_of(105), Settings(), OPTIONS, ALLOCATION)  # the same lines as a list
 
 
 def test_only_the_explicit_argument_takes_extras_on_a_run_s_own_gateways():
@@ -494,7 +497,7 @@ def test_only_the_explicit_argument_takes_extras_on_a_run_s_own_gateways():
 
 def test_fakemeko_keeps_what_the_showcase_stores(frozen, tmp_path):
     there = backend(tmp_path)
-    asyncio.run(showcase._guarded(100, tmp_path / "out", there, ALLOCATION, OPTIONS, None, refuse=True))
+    asyncio.run(one_run(100, tmp_path / "out", there, ALLOCATION, OPTIONS))
     assert isinstance(there.fake, FakeMeko)
     assert len(there.fake.tokens) == 4
     assert {(row["input_tokens"], row["output_tokens"]) for row in there.fake.tokens} == {(0, 0)}
