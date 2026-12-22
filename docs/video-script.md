@@ -54,8 +54,8 @@ uv run rta demo --prepare-only --seed 105    # the two replays, a few seconds
 uv run --extra ui rta demo --seed 105        # opens http://127.0.0.1:8501 (local only); runs until Ctrl+C
 ```
 
-- Use a browser window of about 1100 × 900 with the sidebar closed, zoom 100%, light theme; for shots 3
-  to 5 a wider one, about 1600 × 900.
+- Use a browser window of about 1100 × 900 with the sidebar closed, zoom 100%, light theme. Two places need
+  a wider one, about 1600 × 900: shot 3 from "When an analyst confirms", with the sidebar open, and shot 5.
 - The figures below are what world 105 showed when they were last checked, on 22 Dec 2026: W2-05 blocked at
   step 5, 13 minutes before the cash-out, never flagged with memory off, whose score peaks at 71; W2-05
   without the analyst's confirmation "confirmed-2": a step-up at 64 instead of a block at 76 at step 5, never
@@ -84,7 +84,7 @@ Six cards fill six of the shots. Four show two figures as bars, each bar when it
   the help-desk reset. Genuine customers flagged: 102 of 2,680 with memory, 93 without."
 - **Early card** (shot 9): "How early the first flag comes, on average over 120 returning campaigns: 3.48 steps
   with shared memory, 1.68 steps without shared memory. A miss counts as 0. Half of the lead comes from the
-  points for an exact identifier."
+  points for an exact identifier. This is a description, not a test."
 - **New-attacks card** (shot 12): "New attack campaigns caught before the harm: 2 of 100 with shared memory,
   10 of 100 without shared memory. The study's own test does not confirm a difference."
 
@@ -104,10 +104,10 @@ And one card is a table, on the screen for the whole of its shot:
 | Learning | A confirmed attack becomes a pattern | in the detector |
 | Knowledge | Fraud playbooks explain a decision | by hand: one playbook |
 | Artifacts | One case file per case update | by hand: one file |
-| Postgres | Events, cases, exact identifiers in SQL | by hand: a load test |
+| Postgres | Optional store: events, cases, identifiers | by hand: a load test |
 
 - **Meko card's note:** "In the detector: on two tuning worlds. By hand: with a script; the detector has used
-  these three only offline."
+  these parts only offline. Pattern cards have run only offline."
 
 ### 1. One attack, twice (0:00-0:13)
 
@@ -194,12 +194,12 @@ caught 58 of 120. Without memory, 2. Their steps gave them away." (28 words)
 flag came early.
 
 **Narration:** "In the study, memory's first flag came 3.48 steps before the harm, on average. Without memory,
-1.68. Half of that lead comes from exact identifiers, which need no Meko." (29 words)
+1.68. Half of that lead is points for exact identifiers: no Meko needed." (29 words)
 
 ### 10. What Meko does (2:37-2:57)
 
 **Screen:** the Meko card, all six rows from the first to the last picture of the shot. An outline goes round
-each row as it is named.
+each row as it is named. The card leaves out Meko's self-learning tools, which ran live only by hand.
 
 **Narration:** "Meko has six jobs here. Three ran on live Meko inside the detector: shared memory, decision
 traces, and learning from confirmed attacks. Three ran live only by hand: a playbook, a case file, and a load
@@ -233,25 +233,36 @@ help." (18 words)
 Shot 11 is ten seconds long and stands on its own. After a run on live Meko, one to three screenshots of
 Meko's own portal can take its place:
 
-1. Take only pictures of a run that completed, whose outcome is on a page of `docs/`. Which places of the portal
-   to show, and what may be said about them, is in [`docs/live-showcase.md`](live-showcase.md).
+1. Take only pictures of a completed run of the detector whose outcome is on a page of `docs/`, not of a
+   script that was run by hand. Which places of the portal to show, and what may be said about them, is in
+   [`docs/live-showcase.md`](live-showcase.md).
 2. **Cut out the account's name, its email address and every id of the account** before the pictures leave your
    computer. The recorder does not look for them.
 3. Put them into a folder as PNG or JPEG files, named in their order (`1.png`, `2.png`, `3.png`), and add
    `--portal <folder>` to the recorder's command. It fits each into the picture and gives each the same time.
    Crop them to the part that matters: a full page is not readable in a few seconds.
-4. The recorder then takes these two texts instead of the shot's own. They are written for any such run; when
-   the pictures show less, say less.
+4. The recorder then takes these two texts instead of the shot's own. They are written for the live showcase,
+   which runs world 105 with rules agents. For another run, name its world and its agents in the caption.
+   When the pictures show less, say less.
 
-**Caption with portal pictures:** "Live Meko, seen in Meko's own portal · one run · not a result"
+**Caption with portal pictures:** "Live Meko's own portal · development world 105, a chosen example · rules agents ·
+not a result"
 
 **Narration with portal pictures:** "And this is live Meko: what one run of the detector left there, as Meko's
 own portal shows it." (19 words)
 
-No other shot moves, so a voice that was recorded over the rest still fits. The Meko card does change: after
-such a run the scorecard in [`docs/meko-usage.md`](meko-usage.md#scorecard) says that more ran on live Meko, and
-the recorder stops until the card, its note and shot 10's narration say the same. Do not say that live Meko
-finds the same memories as FakeMeko, that the study used it, or what it costs.
+No other shot moves, so a voice that was recorded over the rest still fits. Do not say that live Meko finds the
+same memories as FakeMeko, that the study used it, or what it costs.
+
+**The Meko card and shot 10 do change,** with or without pictures: after such a run the scorecard in
+[`docs/meko-usage.md`](meko-usage.md#scorecard) says that more ran on live Meko.
+
+- The recorder stops until three things agree with the scorecard: its own `SCORECARD`, the last column of the
+  card, and the two counts in shot 10's narration ("Three ran on live Meko inside the detector", "Three ran live
+  only by hand").
+- It does not check the rest. Read these against the scorecard yourself: the parts that the narration names
+  after each count, the card's note, and the dates in shot 10's caption. In the recorder, `film` ties the
+  outlines to the words of shot 10, and `FIGURES` has a row for each count.
 
 ## One more sentence after the January run
 
@@ -264,9 +275,10 @@ The video does not mention it, because that sentence would be out of date when t
   2:37-3:02 and every later shot starts 5 seconds later, so the video ends at 3:28.
 - For example: "In January, three study worlds also ran on live Meko." Say only what the page says, name
   only the worlds that finished, and say so when the live counts were worse.
-- Change in this page shot 10's narration and word count, the times of shots 10 to 13, and shot 10's caption,
-  which names only December (the rules below and `tests/test_video_script.py` repeat it). In the recorder,
-  `FIGURES` needs a row that ties the sentence to its page.
+- Change in this page shot 10's narration and word count, the times of shots 10 to 13, the Meko card's note,
+  which names only the tuning worlds, and shot 10's caption, which names only December (the rules below and
+  `tests/test_video_script.py` repeat it). In the recorder, `FIGURES` needs a row that ties the sentence to its
+  page.
 
 ## Rules for the recording
 
@@ -284,10 +296,12 @@ The video does not mention it, because that sentence would be out of date when t
   result" in shot 6, "Frozen v1 study · 20 synthetic worlds · FakeMeko, not live Meko" in shots 2, 9, 12 and
   13, "A test on 20 development worlds · rules agents · FakeMeko · not a study result" in shot 8, "What ran on
   live Meko, 8-16 December 2026 · not a study result" in shot 10.
-- Say each caveat once, beside its figure: in the caption, on the card or in the voice.
+- Write each caveat once into the picture, beside its figure: in the caption or on the card. The voice, and so
+  its subtitle, repeats three of them for whoever only listens: FakeMeko (shot 2), a chosen example (shot 3)
+  and development worlds (shot 8).
 - Do not say or imply that the study's results come from live Meko, and keep the wave-3 result (fewer
   caught than without memory) in the narration.
 - Keep the honest note: the case was chosen (the caption), and most of memory's extra catches in the study had
-  an exact identifier (shot 7), which also gives half of the lead in steps (shot 9).
+  an exact identifier (shot 7), whose points also make half of the lead in steps (shot 9).
 - Do not call a wave-2 campaign "the same crew coming back" unless the evaluator's view says it is the same
   crew. On world 105 it says so of W2-05: crew "static" also ran W1-02, the confirmed attack that it resembles.

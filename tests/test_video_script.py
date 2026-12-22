@@ -4,6 +4,7 @@ import importlib.util
 import re
 import sys
 from collections import defaultdict
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
@@ -117,12 +118,7 @@ def test_the_meko_card_is_readable_and_agrees_with_the_scorecard():
     assert len(SCRIPT.meko) == 6
     assert all(len(row.what) <= 45 and len(row.live) <= 25 for row in SCRIPT.meko)
     usage = R.SOURCES["meko usage"].read_text(encoding="utf-8")
-    R.check_meko(SCRIPT.meko, usage)
-    # The voice counts them as the card does.
-    live = [row.live == "in the detector" for row in SCRIPT.meko]
-    assert live == [True] * 3 + [False] * 3
-    shot.when("Three ran on live Meko inside the detector")
-    shot.when("Three ran live only by hand")
+    R.check_meko(SCRIPT, usage)
 
 
 def test_the_shot_without_identifiers_does_not_credit_meko():
@@ -141,14 +137,29 @@ def test_the_recorder_stops_when_the_scorecard_and_the_card_disagree():
     )
     assert after_a_live_run != usage
     with pytest.raises(SystemExit, match="'Yes, by the detector' of 'Knowledge'"):
-        R.check_meko(SCRIPT.meko, after_a_live_run)
+        R.check_meko(SCRIPT, after_a_live_run)
     with pytest.raises(SystemExit, match="says None of 'Memory'"):
-        R.check_meko(SCRIPT.meko, usage.replace("| **Memory** |", "| **Recall** |"))
+        R.check_meko(SCRIPT, usage.replace("| **Memory** |", "| **Recall** |"))
     *others, last = SCRIPT.meko
-    with pytest.raises(SystemExit, match="'in the detector' of 'Postgres'"):
-        R.check_meko([*others, R.MekoRow(last.part, last.what, "in the detector")], usage)
+    for said in ("in the detector", "by hand: three load tests"):
+        changed = replace(SCRIPT, meko=(*others, replace(last, live=said)))
+        with pytest.raises(SystemExit, match=f"'{said}' of 'Postgres'"):
+            R.check_meko(changed, usage)
     with pytest.raises(SystemExit, match="rows are not"):
-        R.check_meko(others, usage)
+        R.check_meko(replace(SCRIPT, meko=tuple(others)), usage)
+
+
+def test_the_voice_must_count_the_parts_of_meko_as_the_card_does(monkeypatch):
+    """The scorecard, the recorder's copy of it and the card's row follow a live run, the voice does not."""
+    usage = R.SOURCES["meko usage"].read_text(encoding="utf-8")
+    after = usage.replace("| Yes, by hand (one file) |", "| Yes, by the detector |")
+    assert after != usage
+    monkeypatch.setitem(R.SCORECARD, "Artifacts", ("in the detector", {"Artifacts": "Yes, by the detector"}))
+    rows = tuple(
+        replace(row, live="in the detector") if row.part == "Artifacts" else row for row in SCRIPT.meko
+    )
+    with pytest.raises(SystemExit, match=r"Four ran on live Meko inside the detector.+Two ran live only"):
+        R.check_meko(replace(SCRIPT, meko=rows), after)
 
 
 @SHOTS
@@ -195,8 +206,8 @@ def test_pictures_of_the_portal_change_only_the_words_of_their_shot():
     slot = WITH_PORTAL.shots[slot]
     assert 9 <= slot.end - slot.start <= 11
     assert not NUMBER.search(slot.narration.replace("one run", ""))
-    assert "live Meko" in slot.lower_third or "Live Meko" in slot.lower_third
-    assert "not a result" in slot.lower_third
+    for words in ("Live Meko", f"development world {R.SEED}, a chosen example", "not a result"):
+        assert words in slot.lower_third
     with pytest.raises(SystemExit, match="for the portal's pictures"):
         R.parse_script(TEXT.replace("**Caption with portal pictures:**", "**Caption:**"), portal=True)
 
@@ -235,14 +246,31 @@ def test_the_figures_of_the_study_and_the_test_are_on_their_pages():
     assert [(words, t) for _, words, page, found in rows for t in found if t not in PAGES[page]] == []
 
 
+AHEAD = re.compile(r"\b(planned|will|soon|yet)\b", re.I)
+
+
 def test_nothing_in_the_video_goes_out_of_date_with_the_january_run():
-    """The video is watched after the replication on live Meko: neither the voice nor a card may call it
-    planned."""
+    """The video is watched after the replication on live Meko: neither the voice nor a card may speak of
+    something that is still to come."""
     said = " ".join(shot.narration for shot in (*SCRIPT.shots, *WITH_PORTAL.shots))
     rows = " ".join(f"{row.what} {row.live}" for row in SCRIPT.meko)
     for text in (said, rows, *SCRIPT.cards.values()):
-        assert "planned" not in text
-        assert "January" not in text
+        assert AHEAD.search(text) is None
+
+
+def test_the_sentence_after_the_january_run_fits_as_the_script_says():
+    section = TEXT.split("## One more sentence after the January run")[1].split("\n## ")[0]
+    section = re.sub(r"\s+", " ", section)
+    sentence = re.search(r'For example: "([^"]+)"', section)[1]
+    assert AHEAD.search(sentence) is None
+    assert sum(R.spoken(w) for w in sentence.split()) <= 10
+    shot, last = SCRIPT.shots[R.CARDS["Meko card"] - 1], SCRIPT.shots[-1]
+    longer = replace(shot, end=shot.end + 5, narration=f"{shot.narration} {sentence}")
+    assert sum(R.spoken(w) for w in longer.words) / (longer.end - longer.start) * 60 <= 125
+    clock = [f"{int(t) // 60}:{int(t) % 60:02d}" for t in (longer.start, longer.end, last.end + 5)]
+    assert f"Shot 10 then runs {clock[0]}-{clock[1]}" in section
+    assert f"the video ends at {clock[2]}" in section
+    assert last.end + 5 < 210
 
 
 def test_a_change_of_the_narration_stops_the_recorder():

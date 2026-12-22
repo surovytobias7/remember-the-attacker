@@ -400,7 +400,7 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     ),
     (9, "Without memory, 1.68", "results", ("before the harm, A's 1.68 steps",)),
     (9, "Half of that lead", "results", ("0.90 of the 1.80 steps",)),
-    (9, "which need no Meko", "results", ("The points behind the earlier flags need no Meko.",)),
+    (9, "no Meko needed", "results", ("The points behind the earlier flags need no Meko.",)),
     (10, "Meko has six jobs", "meko usage", ("What we do with it",)),
     (
         10,
@@ -447,6 +447,12 @@ ON_CARDS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
         "results",
         ("0.90 of the 1.80 steps", "its points alone put the flag where C had it"),
     ),
+    (
+        "Early card",
+        "a description, not a test",
+        "results",
+        ("How much earlier the points for memory make the flags (description, no test)",),
+    ),
     ("New-attacks card", "2 of 100", "results", ("caught 2 of 100 against",)),
     ("New-attacks card", "10 of 100", "results", ("against A's 10 of 100",)),
     (
@@ -456,33 +462,44 @@ ON_CARDS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
         ("the study does not establish a difference in either direction",),
     ),
 )
-# The rows of the Meko card, the rows of the scorecard in docs/meko-usage.md that each stands for, and what
-# the scorecard says there under "Ran on live Meko?". When the scorecard changes, look at the card again.
-SCORECARD: dict[str, dict[str, str]] = {
-    "Shared memory": {
-        "Memory": "Yes, by the detector",
-        "Sharing context to improve it": "Yes, by the detector",
-    },
-    "Conversations": {
-        "Conversations": "Yes, by the detector",
-        "Decision traces": "Yes, by the detector",
-    },
-    "Learning": {
-        "Learning": "Patterns: yes, by the detector. Self-learning tools: yes, by hand",
-    },
-    "Knowledge": {"Knowledge": "Playbook: yes, by hand (one file). Cards: no"},
-    "Artifacts": {"Artifacts": "Yes, by hand (one file)"},
-    "Postgres": {
-        "Postgres inside the context": "Yes, by hand: a load test on Meko AMP. "
-        "The detector: no, only on local PostgreSQL",
-    },
+# The rows of the Meko card: what each says in its last column, the rows of the scorecard in
+# docs/meko-usage.md that it stands for, and what the scorecard says there under "Ran on live Meko?". When the
+# scorecard changes, look at the card, its note and shot 10 again.
+SCORECARD: dict[str, tuple[str, dict[str, str]]] = {
+    "Shared memory": (
+        "in the detector",
+        {"Memory": "Yes, by the detector", "Sharing context to improve it": "Yes, by the detector"},
+    ),
+    "Conversations": (
+        "in the detector",
+        {"Conversations": "Yes, by the detector", "Decision traces": "Yes, by the detector"},
+    ),
+    "Learning": (
+        "in the detector",
+        {"Learning": "Patterns: yes, by the detector. Self-learning tools: yes, by hand"},
+    ),
+    "Knowledge": (
+        "by hand: one playbook",
+        {"Knowledge": "Playbook: yes, by hand (one file). Cards: no"},
+    ),
+    "Artifacts": ("by hand: one file", {"Artifacts": "Yes, by hand (one file)"}),
+    "Postgres": (
+        "by hand: a load test",
+        {
+            "Postgres inside the context": "Yes, by hand: a load test on Meko AMP. "
+            "The detector: no, only on local PostgreSQL"
+        },
+    ),
 }
+COUNTS = ("None", "One", "Two", "Three", "Four", "Five", "Six")
 
 
-def check_meko(rows: Sequence[MekoRow], usage: str) -> None:
-    """Stop unless the Meko card says of every part what the scorecard of ``docs/meko-usage.md`` says."""
+def check_meko(script: Script, usage: str) -> None:
+    """Stop unless the Meko card says of every part what the scorecard of ``docs/meko-usage.md`` says, and its
+    shot counts them so. The card's note and the parts that the voice names are for a person to check."""
+    rows = script.meko
     found = {row[0]: row[2] for row in _table(usage)}
-    expected = {part: live for parts in SCORECARD.values() for part, live in parts.items()}
+    expected = {part: live for _, parts in SCORECARD.values() for part, live in parts.items()}
     wrong = [
         f"the scorecard says {found.get(part)!r} of {part!r}, not {expected.get(part)!r}"
         for part in {**found, **expected}
@@ -490,11 +507,19 @@ def check_meko(rows: Sequence[MekoRow], usage: str) -> None:
     ]
     if [row.part for row in rows] != list(SCORECARD):
         wrong.append(f"the Meko card's rows are not {', '.join(SCORECARD)}")
+    counted = {"ran on live Meko inside the detector": 0, "ran live only by hand": 0}
     for row in rows:
-        live = SCORECARD.get(row.part, {}).values()
-        in_detector = all("yes, by the detector" in answer.lower() for answer in live)
-        if not row.live.startswith("in the detector" if in_detector else "by hand: "):
+        live, parts = SCORECARD.get(row.part, ("", {}))
+        in_detector = all("yes, by the detector" in answer.lower() for answer in parts.values())
+        counted[list(counted)[0 if in_detector else 1]] += 1
+        if row.live != live or not live.startswith("in the detector" if in_detector else "by hand: "):
             wrong.append(f"the Meko card says {row.live!r} of {row.part!r}")
+    said = script.shots[CARDS["Meko card"] - 1].narration
+    wrong += [
+        f"shot 10 does not say '{COUNTS[n]} {how}'"
+        for how, n in counted.items()
+        if n and f"{COUNTS[n]} {how}" not in said
+    ]
     if wrong:
         raise SystemExit("look at the Meko card and shot 10 again: " + "; ".join(wrong))
 
@@ -559,12 +584,11 @@ class View:
 
 
 # Finds a place by its text among the visible text of the page and returns page rectangles. ``after``
-# narrows the search to what follows other texts. Tables, charts, images and select boxes are found as
-# the next one after a text, a chart's points from its data. A row is found in an HTML table only, not
-# in one that is drawn on a canvas: the one whose first cell is ``row``, else the first that has it.
-# ``cells`` narrows it to the cells from the first to the second of two numbers.
+# narrows the search to what follows other texts. Tables and charts are found as the next one after a text,
+# a chart's points from its data. A row is found in an HTML table only, not in one that is drawn on a canvas:
+# the one whose first cell is ``row``, else the first that has it.
 LOCATE = r"""
-({kind, text, after = [], row = null, cells = null, trace = null, actions = null}) => {
+({kind, text, after = [], row = null, trace = null, actions = null}) => {
   const chars = [], from = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let space = true;
@@ -616,8 +640,7 @@ LOCATE = r"""
     }
     return null;
   }
-  const what = {table: '[data-testid="stDataFrame"] canvas, table', plot: '.js-plotly-plot', image: 'img',
-    choice: '[role=group]:has([role=combobox])'};
+  const what = {table: '[data-testid="stDataFrame"] canvas, table', plot: '.js-plotly-plot'};
   const next = [...document.querySelectorAll(what[kind])].find(e => !e.parentElement.closest('canvas')
     && e.checkVisibility() && node.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
   if (!next) return null;
@@ -626,7 +649,6 @@ LOCATE = r"""
     const found = rows.find(r => r.cells[0].textContent.trim() === row)
       || rows.find(r => r.textContent.includes(row));
     if (!found) return null;
-    if (cells !== null) return found.cells[cells[1]] ? cells.map(n => own(found.cells[n])) : null;
     const box = own(found);  // a little lower than the row, so that its outline hides no other row's text
     return [{x: box.x, y: box.y + 6, w: box.w, h: box.h - 12}];
   }
@@ -766,7 +788,7 @@ body {{margin: 0; font: 16px/1.6 Demo, sans-serif; color: #191919; background: #
 .card .track .off {{background: #8b95a3}}
 .card .count {{width: 250px; text-align: left; color: #d7dce3}}
 .card .count b {{font-size: 76px; line-height: 1; color: #fff}}
-.card .note {{font-size: 36px; margin-top: 28px; max-width: 1560px}}
+.card .note {{font-size: 40px; margin-top: 28px; max-width: 1640px}}
 .card .early div {{margin-left: auto}}
 .card .axis {{height: 40px; margin: -20px 0 0; font-size: 32px; color: #d7dce3}}
 .card .axis .track {{height: 40px; background: none; border-radius: 0; overflow: visible; position: relative}}
@@ -776,14 +798,14 @@ body {{margin: 0; font: 16px/1.6 Demo, sans-serif; color: #191919; background: #
 .card .row + hr {{margin: 16px 0 32px}}
 .card table {{border-collapse: collapse; width: 1800px; color: #fff; text-align: left;
               font-size: 40px; line-height: 1.2}}
-.card td, .card th {{padding: 0 28px; height: 104px; border-top: 2px solid #38414e}}
-.card th {{height: 56px; border: 0; font-size: 30px; font-weight: 400; color: #9aa4b1}}
+.card td, .card th {{padding: 0 28px; height: 100px; border-top: 2px solid #38414e}}
+.card th {{height: 60px; border: 0; font-weight: 400; color: #c3cad4}}
 .card td:first-child {{font-weight: 700; font-size: 46px; white-space: nowrap}}
 .card td:nth-child(2) {{color: #d7dce3}}
 .card td:last-child {{white-space: nowrap; color: #d7dce3}}
 .card td.live {{font-weight: 700; color: {ON}}}
 .card .meko-title {{font-size: 52px; margin: 0 0 14px}}
-.card .meko-note {{font-size: 32px; margin: 18px 0 0; max-width: 1800px}}
+.card .meko-note {{font-size: 40px; line-height: 1.25; margin: 18px 0 0; max-width: 1800px}}
 .band {{background: {DARK}; color: #fff; overflow: hidden}}
 .band .lower {{white-space: nowrap; font-weight: 600; color: #ffb48c}}
 .band .lower span {{border-left: 0.3em solid {ON}; padding-left: 0.5em}}
@@ -1005,8 +1027,8 @@ MEKO = {
 PICKER = "Attack in the chart"
 
 
-# The demo's first screen without its sidebar fills the picture in large letters. The story cards and the
-# decision trace need a wider window.
+# The demo's first screen and its story without the sidebar fill the picture in large letters. The sidebar
+# and the decision trace need a wider window.
 NARROW, WIDTH = 1100, 1600
 
 
@@ -1067,7 +1089,7 @@ def check_figures(script: Script, views: dict[str, View], portal: bool = False) 
         ]
     if wrong:
         raise SystemExit("\n".join(wrong))
-    check_meko(script.meko, SOURCES["meko usage"].read_text(encoding="utf-8"))
+    check_meko(script, SOURCES["meko usage"].read_text(encoding="utf-8"))
 
 
 # ----- the camera ----------------------------------------------------------------------------------
