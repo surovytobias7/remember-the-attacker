@@ -7,6 +7,7 @@ import dataclasses
 import hashlib
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -96,8 +97,13 @@ def test_structure_of_each_walkthrough(document: str) -> None:
     sections = re.split(r"^## ", document, flags=re.MULTILINE)[1:]
     assert len(sections) == 3
     for section in sections:
-        detector, evaluator = section.split(W.EVALUATOR_HEADING)
-        assert W.DETECTOR_HEADING in detector
+        glance, rest = section.split(W.DETECTOR_HEADING)
+        assert W.GLANCE_HEADING in glance
+        assert re.findall(r"^\| \*\*(.+?)\*\* \|", glance, flags=re.MULTILINE) == [
+            "What happened", "What memory gave", "Score", "Action", "Time before the harm",
+            "The same event without memory",
+        ]  # fmt: skip
+        detector, evaluator = rest.split(W.EVALUATOR_HEADING)
         assert "Why this case:" in evaluator
         for part in (
             "**Channel agents' observations**",
@@ -137,6 +143,10 @@ def test_no_label_in_the_detector_view(document: str, runs: dict[str, Path]) -> 
         for token in tokens:
             assert not re.search(rf"(?<![\w-]){re.escape(token)}(?![\w-])", part), token
     assert all(W.EVALUATOR_HEADING not in part for part in parts)
+    # The evaluator's table at the top is left out, and nothing of the detector's view with it.
+    assert all(W.GLANCE_HEADING not in part and "**What happened**" not in part for part in parts)
+    assert all(part.split("\n")[2] == W.DETECTOR_HEADING for part in parts)
+    assert sum(part.count("\n#### Update ") for part in parts) == document.count("\n#### Update ")
     assert re.search(r"\bW[12]-\d\d\b", document)  # the evaluator's views do name campaigns
 
 
@@ -309,6 +319,193 @@ def test_the_headline_follows_how_the_attack_was_matched(
         assert pick.why.startswith(f"Showcase 1, {start} a confirmed attack {words}")
 
 
+def _cells(pick: W.Pick, off: W.Run | None) -> dict[str, str]:
+    lines = W.render_glance(pick, off)
+    assert lines[0] == W.GLANCE_HEADING
+    return dict(re.findall(r"^\| \*\*(.+?)\*\* \| (.+) \|$", "\n".join(lines), flags=re.MULTILINE))
+
+
+def _with_decision(run: W.Run, event_id: str, *, update: bool = True, **changes: object) -> W.Run:
+    """``run`` with one recorded decision changed, and without its case update unless ``update``."""
+    decision = {**run.decision_by_event[event_id], **changes}
+    return dataclasses.replace(
+        run,
+        decisions=[decision if d["event_id"] == event_id else d for d in run.decisions],
+        decision_by_event={**run.decision_by_event, event_id: decision},
+        trace_by_event={k: t for k, t in run.trace_by_event.items() if update or k != event_id},
+    )
+
+
+def test_the_glance_shows_the_decision_the_case_was_picked_for(loaded: dict[str, W.Run]) -> None:
+    on, off, naive = loaded["on"], loaded["off"], loaded["naive"]
+    recall, fp, poison = W.pick_showcase(list(loaded.values()))
+    c = recall.campaign
+    assert c is not None
+    event_id = W.glance_event(recall)
+    assert event_id == next(i for i in c.event_ids if on.decision_by_event[i]["action"] in W.FLAGS)
+    assert on.decision_by_event[event_id]["case_id"] == recall.case_id
+    cells = _cells(recall, off)
+    mine, theirs = on.decision_by_event[event_id], off.decision_by_event[event_id]
+    place = f"event {c.event_ids.index(event_id) + 1} of {len(c.event_ids)}"
+    assert cells["What happened"].startswith(
+        f"Returning attack {c.campaign_id} ({c.playbook_name}) on {c.victim}, {place}: "
+    )
+    assert "of a confirmed attack (pattern-" in cells["What memory gave"]
+    assert cells["Score"] == f"{mine['score']} against a cutoff of {on.cutoff}."
+    assert cells["Action"].lower().startswith(W.ACTION_NAMES[mine["action"]])
+    seconds = (
+        W._ts(on.event_by_id[c.completion_event_id]["ts"]) - W._ts(on.event_by_id[event_id]["ts"])
+    ).total_seconds()
+    assert cells["Time before the harm"].startswith(f"{round(seconds / 60)} minute")
+    assert cells["The same event without memory"].startswith(
+        f"{theirs['score']} against a cutoff of {off.cutoff}: {W.ACTION_NAMES[theirs['action']]}."
+    )
+
+    # A genuine customer: its first hold or block, called a false alarm, and no harm.
+    rows = fp.run.case_decisions(str(fp.case_id))
+    flags = [d["event_id"] for d in rows if d["action"] in W.FLAGS]
+    assert W.glance_event(fp) == flags[0]
+    cells = _cells(fp, off)
+    assert cells["What happened"].startswith(f"Genuine activity of customer {rows[0]['account_id']}: ")
+    assert cells["Action"].endswith(": a false alarm.")
+    assert cells["Time before the harm"] == "No harm: the activity is genuine."
+
+    # A planted claim: the first decision that cited it in D-naive, shown as arm D made it.
+    cited = [d["event_id"] for d in naive.citing if poison.claim_key in d["claims"]]
+    shown = [d["event_id"] for d in poison.run.case_decisions(str(poison.case_id))]
+    event_id = W.glance_event(poison)
+    assert event_id in shown
+    cells = _cells(poison, off)
+    assert str(poison.contact_id) in cells["What happened"]
+    assert "The claim is not in memory" in cells["What memory gave"]
+    assert ("there this decision cites the claim" in cells["What memory gave"]) == (event_id in cited)
+    assert (event_id in cited) == bool(set(cited) & set(shown))
+
+
+def test_the_glance_reads_the_same_event_without_memory_and_no_other(loaded: dict[str, W.Run]) -> None:
+    off = loaded["off"]
+    recall = W.pick_showcase(list(loaded.values()))[0]
+    c = recall.campaign
+    event_id = W.glance_event(recall)
+    assert c is not None
+    assert event_id is not None
+    row = "The same event without memory"
+    # No case update there: the table says so and gives that event's own recorded score.
+    quiet = _with_decision(off, event_id, update=False, score=7, action="allow")
+    assert _cells(recall, quiet)[row].startswith(
+        f"No case update at this event. Its recorded score: 7 against a cutoff of {off.cutoff}: allow."
+    )
+    # A flag at this event needs no word on the first one; no run and the run itself say so.
+    held = _with_decision(off, event_id, score=99, action="hold")
+    assert _cells(recall, held)[row] == f"99 against a cutoff of {off.cutoff}: hold."
+    assert _cells(recall, None)[row] == "Not compared: no memory-off run was given."
+    own = dataclasses.replace(recall, run=held, case_id=held.decision_by_event[event_id]["case_id"])
+    cells = _cells(own, held)
+    assert cells[row] == "This is the run without memory."
+    assert cells["What memory gave"] == "Nothing: this run has no memory."
+    # D-naive has a memory: it is the poisoning case's comparison, never the run without memory.
+    governed, naive = loaded["governed"], loaded["naive"]
+    text = W.render([governed, naive], [W.pick_poisoning(governed, naive)])
+    assert f"| **{row}** | Not compared: no memory-off run was given. |" in text
+
+
+def test_the_glance_says_when_the_flag_came(loaded: dict[str, W.Run]) -> None:
+    recall = W.pick_showcase(list(loaded.values()))[0]
+    run, c = recall.run, recall.campaign
+    assert c is not None
+
+    def quiet_but(flagged: str | None) -> W.Run:
+        changed = run
+        for i in c.event_ids:
+            changed = _with_decision(changed, i, score=99, action="hold" if i == flagged else "step_up")
+        return changed
+
+    harm = c.event_ids.index(c.completion_event_id)
+    assert W._first_flag(quiet_but(None), c) == "The attack is never flagged"
+    at = W._first_flag(quiet_but(c.completion_event_id), c)
+    assert at == f"First flag at event {harm + 1} of {len(c.event_ids)}, at the harm"
+    early = W._first_flag(quiet_but(c.event_ids[0]), c)
+    assert re.fullmatch(rf"First flag at event 1 of {len(c.event_ids)}, \d+ minutes? before the harm", early)
+    if harm + 1 < len(c.event_ids):
+        late = W._first_flag(quiet_but(c.event_ids[harm + 1]), c)
+        assert late.endswith(" after the harm")
+    # A step-up is not called a flag, and the table says that the attack never was one.
+    chosen = dataclasses.replace(recall, kind="chosen")
+    missed = quiet_but(None)
+    for d in run.case_decisions(str(recall.case_id)):
+        if d["event_id"] not in c.event_ids:
+            missed = _with_decision(missed, d["event_id"], score=0, action="allow")
+    cells = _cells(dataclasses.replace(chosen, run=missed), None)
+    assert cells["Action"] == "Step-up: the customer must prove who they are. Only a hold or block is a flag."
+    assert cells["Time before the harm"].endswith("The attack is never flagged.")
+    # A flag on the victim's own event, in the attack's case, is not called a false alarm.
+    own = next(
+        d["event_id"] for d in run.case_decisions(str(recall.case_id)) if d["event_id"] not in c.event_ids
+    )
+    cells = _cells(
+        dataclasses.replace(chosen, run=_with_decision(missed, own, score=99, action="block")), None
+    )
+    assert "in a case that also holds an attack" in cells["What happened"]
+    assert cells["Action"] == "Block."
+    assert cells["Time before the harm"] == "No harm from this event: the activity is genuine."
+
+
+def test_the_glance_names_what_memory_gave(loaded: dict[str, W.Run]) -> None:
+    recall = W.pick_showcase(list(loaded.values()))[0]
+    run, c = recall.run, recall.campaign
+    event_id = W.glance_event(recall)
+    assert event_id is not None
+    trace = run.trace_by_event[event_id]
+    match = trace["guard"]["pattern_matches"][0]
+    candidate = {"pack": "patterns", "memory_id": "m", "score": 0.5, "pattern_id": "pattern-1",
+                 "verified": False}  # fmt: skip
+
+    def gave(matches: list[dict], used: list[dict], corroboration: dict | None = None, **run_: object) -> str:
+        changed = {**trace, "guard": {**trace["guard"], "pattern_matches": matches}, "memories_used": used,
+                   "corroboration": corroboration}  # fmt: skip
+        other = dataclasses.replace(run, trace_by_event={**run.trace_by_event, event_id: changed}, **run_)
+        return W._what_memory_gave(other, event_id, c)
+
+    exact = gave([{**match, "how": "indicator"}], [candidate])
+    assert exact.endswith("matched exactly by code, not by Meko")
+    assert f"of a confirmed attack ({match['pattern_id']}, " in exact
+    steps = gave([{**match, "how": "behaviour"}], [candidate])
+    assert steps.startswith("The steps of a confirmed attack (")
+    assert steps.endswith("recalled from Meko and checked by code")
+    assert gave([], [candidate] * 3) == (
+        "Nothing that counted: Meko returned 3 candidate patterns, code accepted none"
+    )
+    assert gave([], []) == "Nothing that counted: no confirmed pattern came back"
+    assert gave([], [], memory="signals") == "Nothing that counted: this arm keeps no confirmed patterns"
+    assert gave([], [candidate], {"matched_steps": 4}).startswith("Another account's recent case")
+
+
+def test_the_glance_of_the_other_kinds(loaded: dict[str, W.Run]) -> None:
+    on, off, governed = loaded["on"], loaded["off"], loaded["governed"]
+    cross = W.pick_cross_channel(on, set())
+    assert cross is not None
+    event_id = W.glance_event(cross)
+    assert event_id is not None
+    risky = {
+        t["event_id"]: sum(1 for o in t["observations"] if o["risk"] > 0)
+        for t in on.traces
+        if t["case_id"] == cross.case_id
+    }
+    assert risky[event_id] == max(risky.values())
+    # A case with no hold or block: its highest score, the earliest one.
+    flagged = {d["case_id"] for d in on.decisions if d["action"] in W.FLAGS}
+    case_id = next(t["case_id"] for t in on.traces if t["case_id"] not in flagged)
+    rows = on.case_decisions(case_id)
+    top = max(d["score"] for d in rows)
+    (chosen,) = W.pick_cases([on], [case_id])
+    assert W.glance_event(chosen) == next(d["event_id"] for d in rows if d["score"] == top)
+    # A contact after which the walkthrough can show no case.
+    alone = dataclasses.replace(W.pick_poisoning(governed, None), case_id=None)
+    cells = _cells(alone, off)
+    assert str(alone.contact_id) in cells["What happened"]
+    assert cells["Score"] == "No case update followed."
+
+
 def test_the_example_page_is_what_the_command_writes(document: str) -> None:
     page = (DOCS / "walkthroughs.md").read_text("utf-8")
     first = document[document.index("## Walkthrough 1") : document.index("## Walkthrough 2")]
@@ -323,6 +520,33 @@ def test_the_reported_page_states_the_hash_of_its_generated_text() -> None:
     )
     assert line
     assert f"The generated text has sha256\n  `{hashlib.sha256(text.encode()).hexdigest()}`" in head
+
+
+def test_the_reported_pages_tables_agree_with_their_own_traces() -> None:
+    """Score, action and time of every table, against the timeline of the same walkthrough."""
+    page = (DOCS / "walkthroughs-reported.md").read_text("utf-8")
+    sections = re.split(r"^## Walkthrough \d+: ", page, flags=re.MULTILINE)[1:]
+    assert len(sections) == 4
+    for section in sections:
+        glance, rest = section.split(W.DETECTOR_HEADING)
+        cells = dict(re.findall(r"^\| \*\*(.+?)\*\* \| (.+) \|$", glance, flags=re.MULTILINE))
+        found = re.search(r"\((ev-\d+), (\S+ \S+) UTC\)\.$", cells["What happened"])
+        assert found, cells["What happened"]
+        event_id, at = found.groups()
+        update = re.search(
+            rf"^#### Update \d+: {event_id} at {at} UTC, score (\d+), (.+)$", rest, re.MULTILINE
+        )
+        cutoff = re.search(r"^Run `.+`: .+, cutoff (\d+)\.$", rest, re.MULTILINE)
+        assert update
+        assert cutoff
+        assert cells["Score"] == f"{update[1]} against a cutoff of {cutoff[1]}."
+        assert re.split(r"[:.]", cells["Action"])[0].lower() == update[2]
+        left = re.match(r"(\d+) minutes \(\S+ at (ev-\d+)\)", cells["Time before the harm"])
+        if left:
+            harm = re.search(rf"^\| (\S+ \S+) \| {left[2]} \|", rest, re.MULTILINE)
+            assert harm
+            seconds = (datetime.fromisoformat(harm[1]) - datetime.fromisoformat(at)).total_seconds()
+            assert int(left[1]) == round(seconds / 60)
 
 
 def test_model_run_summary_without_outcomes(runs: dict[str, Path], tmp_path: Path) -> None:
@@ -576,6 +800,18 @@ def test_missed_wave_3_is_added_and_changes_nothing_else(
     assert [s.rstrip() for s in after[1:4]] == [s.rstrip() for s in before[1:]]
     assert "no event from its first day on is shown." in before[0]
     assert "Walkthrough 4 also shows events from the first day of wave 3 on" in after[0]
+    # The table is about the harm (or, when it is in another case, the highest score up to it).
+    (on, off) = _load(reported, "on", "off", wave_3=True)
+    miss = W.pick_missed_wave_3(on, off)
+    c = miss.campaign
+    assert c is not None
+    event_id = W.glance_event(miss)
+    assert event_id in c.event_ids[: c.event_ids.index(c.completion_event_id) + 1]
+    if on.decision_by_event[c.completion_event_id]["case_id"] == miss.case_id:
+        assert event_id == c.completion_event_id
+    glance = after[4].split(W.DETECTOR_HEADING)[0]
+    assert "\n".join(W.render_glance(miss, off)) in glance
+    assert f"| New attack {c.campaign_id} (" in glance
     detector, evaluator = after[4].split(W.EVALUATOR_HEADING)
     assert "**Meko reads**" in detector
     for part in (

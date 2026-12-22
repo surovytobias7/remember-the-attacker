@@ -57,8 +57,10 @@ the same model agents ([full results](docs/results.md)).
 - **Planted memories:** under simulated word-for-word extraction, no decision with governed memory cited a
   planted claim, as designed; 42 with ungoverned memory did.
 - **Limits:** one generator of synthetic worlds, with [far more attacks](docs/world.md) than a real bank
-  sees (about 11% of events). With or without memory, the detector goes over the 5% false-alarm budget in
-  8 or 9 of the 20 worlds.
+  sees (about 11% of events). Genuine customers here never use an attacker's account, device or number, so
+  an exact match with a confirmed attack cannot raise a false alarm;
+  [in a real bank it can](docs/world.md#oracle-check). With or without memory, the detector goes over the
+  5% false-alarm budget in 8 or 9 of the 20 worlds.
 
 ### What ran on live Meko
 
