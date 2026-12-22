@@ -734,6 +734,15 @@ class MemoryGateway:
             if not rows or page >= data["total_pages"]:
                 return Listing(tuple(memories), data["total"], page)
 
+    async def reach(self) -> bool:
+        """Open this gateway's conversation in the signals datapack: Meko answers, takes the key and
+        knows the datapack. Not metered. False in degraded mode."""
+        try:
+            await self._conversation("signals")
+        except _Degraded:
+            return False
+        return True
+
     async def create_datapack(self, name: str) -> UUID | None:
         """Create a new datapack named ``name`` (unique across Meko) and return its id, or ``None``
         in degraded mode. The call is routed through this gateway's signals datapack and

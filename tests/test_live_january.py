@@ -1,0 +1,528 @@
+"""The live replication of January 2027 rehearsed offline, as docs/live-day.md, section 7, has it.
+
+Development worlds 100, 101 and 102 stand in for the reported worlds 3, 4 and 5 (``enter_january``):
+the committed freeze record with its frozen costs, allocation, settle time and τ, but with the stand-ins
+as its live replication, and rules agents in place of the model. Everything else is the code that
+runs in January, called through the real ``rta`` commands: the reservation, ``rta live check``,
+``rta budget reconcile`` and the options it prints, and the run through its dry run on FakeMeko, with
+the clock moved into January.
+
+It rehearses what could lose a world without anything being wrong with it: a failure in the middle, a
+process killed in the middle, the first minutes of 1 January, the end date, another world started
+before a waiting repeat, and a model or a Meko that does not answer.
+
+No Meko or model call, no quota, no seed 2-22 (tests/reported_guard.py would stop one).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import rta
+from rta.cli import main
+from rta.config import Settings
+from rta.detect import live, preflight, replication
+from rta.detect.claude_cli import CliReply
+from rta.detect.live import RUN_BUCKETS, STUDY_POOL, LiveOptions, LiveRunFailed, run_live_world
+from rta.detect.live_log import LiveLog, LiveRunRefused
+from rta.detect.run import run_id_for, run_world
+from rta.freeze import load_record
+from rta.memory import FakeMeko, MekoError, QuotaLedger, TransportFailed
+from tests.test_model_mode import FakeCli, client
+
+RECORD = Path(rta.__file__).with_name("tuning-freeze.json")
+WORLDS = (100, 101, 102)  # development worlds standing in for the reported worlds 3, 4 and 5
+START = datetime(2027, 1, 2, 9, 0, tzinfo=UTC)
+CLOCK_MODULES = ("rta.commands.budget", "rta.commands.live", "rta.detect.live", "rta.detect.live_log",
+                 "rta.detect.tuning", "rta.memory.gateway", "rta.memory.ledger")  # fmt: skip
+COSTED = ["--cost", "turns=273", "--cost", "memory_search=273", "--cost", "context_search=273",
+          "--cost", "memory_add=275"]  # fmt: skip
+PORTAL = [f"--portal={bucket}=0" for bucket in RUN_BUCKETS]  # what the portal has always shown
+
+
+def enter_january(patch: Callable[[Any, str, Any], None], start: datetime = START) -> None:
+    """The stand-ins and the clock, set with ``patch`` (``monkeypatch.setattr``, or ``setattr`` in a
+    process of its own)."""
+    record = load_record(RECORD)
+    assert record is not None
+    assert record.live_replication is not None
+    worlds = record.live_replication.model_copy(update={"seeds": list(WORLDS)})
+    stand_in = record.model_copy(update={"live_replication": worlds})
+    budget = importlib.import_module("rta.commands.budget")
+    for module in (replication, preflight, budget):
+        patch(module, "load_record", lambda: stand_in)
+    for module in (replication, budget):
+        patch(module, "REPORTED_SEEDS", WORLDS)
+    patch(replication, "AGENTS", "rules")
+    patch(replication, "refuse_dry_run", lambda seed, dry_run: None)
+    patch(live, "pool_for", lambda seed: STUDY_POOL)
+    move_clock(patch, start)
+
+
+def move_clock(patch: Callable[[Any, str, Any], None], start: datetime) -> None:
+    origin = time.monotonic()
+
+    class Moved(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            moment = start + timedelta(seconds=time.monotonic() - origin)
+            return moment.astimezone(tz) if tz is not None else moment.replace(tzinfo=None)
+
+    for name in CLOCK_MODULES:
+        patch(importlib.import_module(name), "datetime", Moved)
+
+
+@pytest.fixture
+def january(monkeypatch, tmp_path) -> Path:
+    """The folder of the rehearsal's runs. Its dry run's ledger stands in for the real one."""
+    enter_january(monkeypatch.setattr)
+    out = tmp_path / "runs"
+    monkeypatch.setenv("RTA_LEDGER_FILE", str(ledger_file(out)))
+    return out
+
+
+def ledger_file(out: Path) -> Path:
+    return out / "live-dry-run" / "ledger.jsonl"
+
+
+def log(out: Path) -> LiveLog:
+    return LiveLog.beside(ledger_file(out))
+
+
+def rta_command(capsys, *argv: str) -> tuple[int, str]:
+    capsys.readouterr()
+    code = main(list(argv))
+    return code, capsys.readouterr().out
+
+
+def reserve(capsys) -> None:
+    """The command docs/live-january.md gives, from the frozen costs."""
+    months = ["--month", "2027-01", "--worlds", "3", "--repeats", "2"]
+    code, out = rta_command(capsys, "live", "reserve", *months, *COSTED)
+    assert code == 0, out
+    assert "memory_search: 1710 held for pool study in 2027-01" in out
+
+
+def reconcile(capsys, out: Path, *extra: str) -> list[str]:
+    """``rta budget reconcile`` from the freeze record, and the options it prints for the run."""
+    code, shown = rta_command(
+        capsys, "budget", "reconcile", "--ledger", str(ledger_file(out)), *PORTAL, *extra
+    )
+    assert code == 0, shown
+    assert "The world may start" in shown
+    return shown.strip().splitlines()[-1].split()
+
+
+def start(capsys, out: Path, seed: int, options: list[str]) -> tuple[int, str]:
+    return rta_command(capsys, "run", "--seed", str(seed), "--memory", "patterns", "--live-dry-run",
+                       "--out", str(out), *options)  # fmt: skip
+
+
+def saved(out: Path, run_id: str) -> dict[str, Any]:
+    return json.loads((out / run_id / "live.json").read_text("utf-8"))
+
+
+def fail_once(monkeypatch, tool: str, error: BaseException, *, at: int = 1) -> None:
+    """FakeMeko answers call number ``at`` of ``tool`` with ``error``, and every other as usual."""
+    original, seen = getattr(FakeMeko, f"_{tool}"), {"n": 0}
+
+    def patched(self, args):
+        seen["n"] += 1
+        if seen["n"] == at:
+            raise error
+        return original(self, args)
+
+    monkeypatch.setattr(FakeMeko, f"_{tool}", patched)
+
+
+# ----- the three worlds ---------------------------------------------------------------------------
+
+
+def test_the_three_worlds_run_with_a_failure_and_its_repeat(january, tmp_path, capsys, monkeypatch):
+    reserve(capsys)
+    # World one. A write's answer is lost in the middle of the run: it fails and is repeated at once.
+    options = reconcile(capsys, january)
+    assert options[:8] == COSTED
+    fail_once(monkeypatch, "memory_add", TransportFailed("memory_add", "connection lost"), at=120)
+    code, out = start(capsys, january, WORLDS[0], options)
+    assert code == 0, out
+    failed, repeat = log(january).runs()
+    assert "write in doubt" in failed.reason
+    assert (repeat.status, repeat.repeat_of) == ("completed", failed.run_id)
+    # The run is the frozen arm's: τ, allocation, pool and settle time come from the freeze record.
+    record = saved(january, repeat.run_id)
+    assert record["pool"] == STUDY_POOL
+    assert record["replication"]["cutoff"] == 89
+    assert record["replication"]["settle_seconds"] == 14
+    assert record["replication"]["waits"] > 200  # one before the next read or model call after a write
+    assert record["replication"]["waited_seconds"] <= 14 * record["replication"]["waits"]
+    assert {b: record["allocation"][b] for b in RUN_BUCKETS} == {
+        "turns": 342, "memory_search": 342, "context_search": 342, "memory_add": 344,
+    }  # fmt: skip
+    # Worlds two and three, each after its own reconciliation.
+    for done, seed in enumerate(WORLDS[1:], 1):
+        options = reconcile(capsys, january, "--worlds-done", str(done), "--repeats-used", "1")
+        code, out = start(capsys, january, seed, options)
+        assert code == 0, out
+    assert [run.status for run in log(january).runs()] == ["failed", "completed", "completed", "completed"]
+    # No world runs a second time.
+    code, out = start(capsys, january, WORLDS[0], options)
+    assert code == 2
+    assert "already has a complete live run" in out
+
+    # Afterwards: FakeMeko's run of the first world next to its live run (docs/agreement.md). The
+    # settle waits, the failure before it and the live path change no decision.
+    asyncio.run(run_world(WORLDS[0], tmp_path / "fake", memory="patterns", agents="rules", cutoff=89))
+    fake, lived = tmp_path / "fake" / run_id_for(WORLDS[0], "patterns", "rules"), january / repeat.run_id
+    assert (fake / "decisions.jsonl").read_bytes() == (lived / "decisions.jsonl").read_bytes()
+    code, out = rta_command(capsys, "agreement", "--fake", str(fake), "--live", str(lived), "--seed",
+                            str(WORLDS[0]), "--agents", "rules", "--tau-fake", "89", "--tau-live", "89",
+                            "--stand-in", "--out", str(tmp_path / "agreement"))  # fmt: skip
+    assert code == 0, out
+    (report,) = (tmp_path / "agreement").glob("*.json")
+    agreement = json.loads(report.read_text("utf-8"))
+    assert agreement["retrieval"]["hit_at_3"] == agreement["decisions"]["agreement"] == 1.0
+
+
+KILLED = """
+import os, sys
+from rta.cli import main
+from rta.memory import FakeMeko
+from tests.test_live_january import enter_january
+enter_january(setattr)
+original, seen = FakeMeko._memory_add, []
+def die(self, args):
+    seen.append(1)
+    if len(seen) == 60:
+        os._exit(9)  # as SIGKILL or a restarted server: no handler runs, nothing is logged
+    return original(self, args)
+FakeMeko._memory_add = die
+sys.exit(main(sys.argv[1:]))
+"""
+
+
+def test_a_killed_run_is_repeated_by_the_same_command(january, capsys):
+    reserve(capsys)
+    options = reconcile(capsys, january)
+    argv = ["run", "--seed", "100", "--memory", "patterns", "--live-dry-run", "--out", str(january), *options]
+    root = str(Path(rta.__file__).parents[1])
+    env = {**os.environ, "PYTHONPATH": root}
+    done = subprocess.run(  # noqa: S603 - this interpreter, this test's own code
+        [sys.executable, "-c", KILLED, *argv], env=env, capture_output=True, timeout=300, check=False
+    )
+    assert done.returncode == 9, done.stderr.decode()
+    (dead,) = log(january).runs()
+    assert dead.status is None  # it never ended
+    code, out = rta_command(capsys, "live", "runs")
+    assert "its process died" in out
+    # Another world first would take the repeat away: refused, and nothing is lost by asking.
+    code, out = start(capsys, january, WORLDS[1], options)
+    assert code == 2
+    assert f"run {dead.run_id} failed and its repeat comes first" in out
+    # No lock was left behind. The same command is the repeat; the dead run ends with the write it
+    # had sent and never saw answered.
+    code, out = start(capsys, january, WORLDS[0], options)
+    assert code == 0, out
+    first, second = log(january).runs()
+    assert first.reason == "crash: the run started and never ended, with a memory write in doubt"
+    assert (second.status, second.repeat_of) == ("completed", dead.run_id)
+    assert start(capsys, january, WORLDS[1], options)[0] == 0  # now the next world may run
+
+
+# ----- the clock ----------------------------------------------------------------------------------
+
+
+def test_no_world_starts_in_the_first_ten_minutes_of_january(january, capsys, monkeypatch):
+    """Until 00:10 the ledger counts a call in December as well. With December's searches used up, a
+    run started then would degrade at its first probe, and so would its repeat a moment later."""
+    move_clock(monkeypatch.setattr, datetime(2026, 12, 31, 12, 0, tzinfo=UTC))
+    december = QuotaLedger(ledger_file(january))
+    december.reconcile("memory_search", 2500)  # December's cap is used up
+    move_clock(monkeypatch.setattr, datetime(2027, 1, 1, 0, 3, tzinfo=UTC))
+    reserve(capsys)
+    code, out = rta_command(capsys, "budget", "reconcile", "--ledger", str(ledger_file(january)), *PORTAL)
+    assert code == 1
+    assert "Refused: a live world of the study starts from 2027-01-01T00:10:00Z on" in out
+    code, out = start(capsys, january, WORLDS[0], [*COSTED, *PORTAL])
+    assert code == 2
+    assert "starts from 2027-01-01 00:10 UTC on" in out
+    assert log(january).runs() == []  # nothing is lost
+    move_clock(monkeypatch.setattr, datetime(2027, 1, 1, 0, 10, tzinfo=UTC))
+    code, out = start(capsys, january, WORLDS[0], reconcile(capsys, january))
+    assert code == 0, out
+
+
+def test_the_window_opens_ten_minutes_into_the_month_and_ends_at_the_end_date(january):
+    def refusal(now: datetime) -> str:
+        plan = replication.gate(
+            100, memory="patterns", agents="rules", cutoff=None,
+            costs={"turns": 273, "memory_search": 273, "context_search": 273, "memory_add": 275},
+            buckets=RUN_BUCKETS, rerun=None, measure=False, clock=lambda: now, sleep=asyncio.sleep,
+            ledger=lambda: held,
+        )  # fmt: skip
+        assert plan is not None
+        return "none"
+
+    held = QuotaLedger(ledger_file(january))
+    held.reserve_pool(STUDY_POOL, "2027-01", dict.fromkeys(RUN_BUCKETS, 1720))
+    for now, match in (
+        (datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC), "named month"),
+        (datetime(2027, 1, 1, 0, 0, tzinfo=UTC), "00:10 UTC on"),
+        (datetime(2027, 1, 1, 0, 9, 59, tzinfo=UTC), "00:10 UTC on"),
+        (datetime(2027, 1, 10, 23, 59, tzinfo=UTC), "past the end date"),
+    ):
+        with pytest.raises(LiveRunRefused, match=match):
+            refusal(now)
+    assert refusal(datetime(2027, 1, 1, 0, 10, tzinfo=UTC)) == "none"
+    assert refusal(datetime(2027, 1, 10, 23, 58, 59, tzinfo=UTC)) == "none"
+
+
+def test_a_run_that_reaches_the_end_date_stops_and_is_not_repeated(january, capsys, monkeypatch):
+    reserve(capsys)
+    options = reconcile(capsys, january)
+    move_clock(monkeypatch.setattr, datetime(2027, 1, 10, 23, 30, tzinfo=UTC))  # settle waits alone pass it
+    assert start(capsys, january, WORLDS[0], options)[0] == 3
+    (run,) = log(january).runs()
+    assert run.reason.startswith("the end date 2027-01-10 23:59 UTC passed before the run completed")
+    assert not run.repeatable
+
+
+# ----- another world before a waiting repeat ------------------------------------------------------
+
+
+def waiting(out: Path, seed: int = 100, *, repeats: int = 0) -> LiveLog:
+    """A live-run log whose last run, of world ``seed``, failed and may be repeated."""
+    made = log(out)
+    for n in range(repeats):
+        world = live.world_key(WORLDS[n + 1], "patterns", "rules")
+        for part in ("first", "repeat"):
+            made.start(f"{world}-{part}", world, made.slot(world))
+            made.end(f"{world}-{part}", "failed", reason="x", repeatable=True)
+    world = live.world_key(seed, "patterns", "rules")
+    made.start("run-1", world, made.slot(world))
+    made.end("run-1", "failed", reason="x", repeatable=True)
+    return made
+
+
+def test_any_other_live_run_waits_for_the_repeat(january):
+    made, now = waiting(january), START
+    for world in (live.world_key(101, "patterns", "rules"), live.world_key(119, "signals", "rules")):
+        with pytest.raises(LiveRunRefused, match="its repeat comes first"):
+            replication.refuse_before_a_waiting_repeat(made, world, now)
+    # Its own world is not held up, and neither is anything once the repeat can no longer run.
+    replication.refuse_before_a_waiting_repeat(made, live.world_key(100, "patterns", "rules"), now)
+    other = live.world_key(101, "patterns", "rules")
+    replication.refuse_before_a_waiting_repeat(made, other, datetime(2027, 1, 10, 23, 59, tzinfo=UTC))
+    made.no_repeat("run-1", "the balance is short")
+    replication.refuse_before_a_waiting_repeat(made, other, now)
+
+
+def test_a_repeat_the_study_has_no_allocation_for_holds_nothing_up(january):
+    made = waiting(january, repeats=2)
+    replication.refuse_before_a_waiting_repeat(made, live.world_key(119, "patterns", "rules"), START)
+
+
+def test_a_development_world_s_failed_run_holds_nothing_up(tmp_path):
+    made = waiting(tmp_path)  # no stand-ins here: world 100 is a development world
+    replication.refuse_before_a_waiting_repeat(made, live.world_key(101, "patterns", "rules"), START)
+
+
+# ----- a model or a Meko that does not answer -----------------------------------------------------
+
+COSTS = dict.fromkeys(RUN_BUCKETS, 300)
+BROKEN = {
+    "another CLI version": (FakeCli(version="9.9.9"), "differs from rta/detect/model_pin.json"),
+    "no login": (FakeCli(default=CliReply("login", detail="the CLI is not logged in")), r"answer \(login"),
+    "an outage": (FakeCli(default=CliReply("transient", detail="cli_error_529")), "cli_error_529"),
+    "the usage limit": (
+        FakeCli(default=CliReply("usage_limit", resets_at=1_798_900_000.0)),
+        r"usage_limit, resets at 2027-01-02 14:26 UTC",
+    ),
+    "another model": (FakeCli(default=CliReply("ok", model="another-model")), "wrong_model"),
+}
+
+
+def run_100(tmp_path: Path, runner: Any = None, **kwargs: Any) -> dict[str, Any]:
+    options = LiveOptions(costs=COSTS, portal=None, dry_run=True, dry_dir=tmp_path / "dry")
+    agents = "rules" if runner is None else "model"
+    return asyncio.run(run_live_world(100, tmp_path / "out", options, settings=Settings(), agents=agents,
+                                      runner=runner, **kwargs))  # fmt: skip
+
+
+def runs_of(tmp_path: Path) -> list[Any]:
+    return LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl").runs()
+
+
+@pytest.mark.parametrize("fault", BROKEN)
+def test_a_model_that_does_not_answer_costs_no_run(tmp_path, fault):
+    cli, match = BROKEN[fault]
+    made, _ = client(cli)
+    with pytest.raises(LiveRunRefused, match=match):
+        run_100(tmp_path, made)
+    assert runs_of(tmp_path) == []  # no run, no datapack, no quota: the world still has both its runs
+    assert not (tmp_path / "dry" / "ledger.jsonl").exists()
+
+
+def test_the_model_s_check_is_one_call_that_is_no_part_of_the_run(tmp_path):
+    cli = FakeCli([CliReply("transient", detail="timeout")], by_input=True)  # retried as every call is
+    made, _ = client(cli, tmp_path)
+    result = run_100(tmp_path, made)
+    assert [json.loads(prompt)["case_id"] for prompt in cli.calls[:3]].count("preflight") == 2
+    asked = [prompt for prompt in cli.calls if json.loads(prompt)["case_id"] != "preflight"]
+    assert result["stats"]["model"]["cli_calls"] == len(asked)
+    assert result["stats"]["model"]["retries"] == 0
+
+
+def test_a_failed_run_whose_repeat_would_meet_the_same_fault_keeps_its_repeat(tmp_path):
+    """The login fails in the middle of the run. Its repeat, at once, would fail at its first call and
+    leave the world with nothing; it does not start, and the next command runs it."""
+    cli = FakeCli(by_input=True)
+    made, _ = client(cli, strict=True)
+    original, seen = cli.call, []
+
+    def call(system, prompt, schema):
+        seen.append(prompt)
+        return (
+            CliReply("login", detail="the CLI is not logged in")
+            if len(seen) > 50
+            else original(system, prompt, schema)
+        )
+
+    cli.call = call
+    with pytest.raises(LiveRunFailed, match="its repeat has not started and is still to run") as failed:
+        run_100(tmp_path, made)
+    assert len(failed.value.runs) == 1
+    (first,) = runs_of(tmp_path)
+    assert (first.status, first.repeatable) == ("failed", True)
+    cli.call = original  # logged in again
+    result = run_100(tmp_path, client(cli, strict=True)[0])
+    assert (result["status"], result["repeat_of"]) == ("completed", first.run_id)
+
+
+def test_a_meko_that_does_not_answer_costs_no_run(tmp_path, monkeypatch):
+    """Without the check, the run's own set-up would meet the fault: its datapacks could not be made,
+    and such a run is never repeated ("Runs and reruns")."""
+    fail_once(monkeypatch, "conversation_create", MekoError("conversation_create", "details withheld"))
+    with pytest.raises(LiveRunRefused, match="Meko does not answer: MekoError"):
+        run_100(tmp_path)
+    assert runs_of(tmp_path) == []
+    assert run_100(tmp_path)["repeat_of"] is None
+
+
+def test_local_faults_cost_no_run(tmp_path, monkeypatch):
+    (tmp_path / "out").write_text("a file where the folder belongs", "utf-8")
+    with pytest.raises(LiveRunRefused, match="output folder"):
+        run_100(tmp_path)
+    (tmp_path / "out").unlink()
+    (tmp_path / "dry" / "meko-writes.jsonl").write_text("not json\n", "utf-8")
+    with pytest.raises(LiveRunRefused, match="write index cannot be read"):
+        run_100(tmp_path)
+    (tmp_path / "dry" / "meko-writes.jsonl").unlink()
+    made = LiveLog(tmp_path / "dry" / "meko-live-runs.jsonl")
+    made.start("old", "w", made.slot("w"))
+    made.add_datapack("old", str(live.FAKE_DATAPACKS.signals))
+    made.end("old", "completed")
+    with pytest.raises(LiveRunRefused, match="development datapacks served a run"):
+        run_100(tmp_path)
+    assert [run.run_id for run in runs_of(tmp_path)] == ["old"]
+
+
+def test_a_usage_limit_in_the_middle_only_pauses_the_run(tmp_path):
+    cli = FakeCli(by_input=True)
+    made, clock = client(cli, strict=True)
+    original, seen = cli.call, []
+
+    def call(system, prompt, schema):
+        seen.append(prompt)
+        if len(seen) == 50:
+            return CliReply("usage_limit", resets_at=clock.now + 3 * 3600)
+        return original(system, prompt, schema)
+
+    cli.call = call
+    result = run_100(tmp_path, made)
+    assert result["status"] == "completed"
+    assert len(result["runs"]) == 1
+    (pause,) = result["stats"]["model"]["pauses"]
+    assert pause["reason"] == "usage limit"
+    assert pause["seconds"] >= 3 * 3600
+
+
+# ----- rta live check -----------------------------------------------------------------------------
+
+
+@pytest.fixture
+def live_settings(monkeypatch) -> None:
+    """Settings a live run would accept, invented. ``rta live check`` opens no connection."""
+    for name, value in {
+        "RTA_MEKO_MODE": "live", "MEKO_API_KEY": "not-a-key", "MEKO_MCP_URL": "http://127.0.0.1:9/mcp",
+        "RTA_DATAPACK_SIGNALS": "00000000-0000-4000-8000-000000000001",
+        "RTA_DATAPACK_PATTERNS": "00000000-0000-4000-8000-000000000002",
+        "RTA_MEKO_METER_DATAPACK_DESCRIBE": "false", "RTA_MEKO_METER_MEMORY_GET_ALL": "false",
+    }.items():  # fmt: skip
+        monkeypatch.setenv(name, value)
+
+    def no_gateway(*_: Any, **__: Any) -> Any:
+        raise AssertionError("rta live check opens no gateway")
+
+    monkeypatch.setattr(live, "open_gateway", no_gateway)
+
+
+def states(out: str) -> dict[str, str]:
+    return {name: state for state, name in re.findall(r"^(ok|later|note|NO) +([a-z -]+):", out, re.MULTILINE)}
+
+
+def test_rta_live_check_names_what_would_refuse_a_world(january, live_settings, capsys, monkeypatch):
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")  # the live path refuses every test
+    move_clock(monkeypatch.setattr, datetime(2026, 12, 22, 9, 0, tzinfo=UTC))
+    code, out = rta_command(capsys, "live", "check", "--seed", "100")
+    assert code == 1  # weeks before the run: the reservation is missing
+    assert "run rta live reserve first" in out
+    assert "rta run would refuse world 100; nothing would be spent." in out
+    reserve(capsys)
+    before = ledger_file(january).read_bytes()
+    code, out = rta_command(capsys, "live", "check", "--seed", "100")
+    assert code == 0, out
+    assert states(out) == {"settings": "ok", "freeze record": "ok", "live-run log": "ok", "files": "ok",
+                           "time and balance": "later"}  # fmt: skip
+    assert "2027-01-01 00:10 UTC" in out
+    move_clock(monkeypatch.setattr, START)
+    code, out = rta_command(capsys, "live", "check", "--seed", "100")
+    assert code == 0, out
+    assert "memory_search 2500 left, 342 needed" in out
+    assert ledger_file(january).read_bytes() == before  # it writes nothing
+    assert not log(january).path.exists()
+
+
+def test_rta_live_check_sees_the_log_the_settings_and_the_seed(january, live_settings, capsys, monkeypatch):
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")  # the live path refuses every test
+    reserve(capsys)
+    waiting(january)
+    code, out = rta_command(capsys, "live", "check", "--seed", "101")
+    assert code == 1
+    assert "its repeat comes first" in out
+    code, out = rta_command(capsys, "live", "check", "--seed", "100")
+    assert code == 0, out
+    assert "the one repeat of run-1" in out
+    with log(january).running():
+        assert "another live run is going" in rta_command(capsys, "live", "check", "--seed", "100")[1]
+    monkeypatch.setenv("RTA_MEKO_MODE", "fake")
+    monkeypatch.delenv("RTA_MEKO_METER_MEMORY_GET_ALL")
+    code, out = rta_command(capsys, "live", "check", "--seed", "119")
+    assert code == 1
+    found = states(out)
+    assert found["settings"] == found["freeze record"] == "NO"
+    assert found["metering"] == "note"
+    assert "not-a-key" not in out

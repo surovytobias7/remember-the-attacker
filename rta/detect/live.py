@@ -7,7 +7,8 @@ reruns" and "How many worlds run live" (steps 2, 3 and 7). One world goes like t
 1. **Refusals first** (nothing is created or spent): the live-run log says what this run is (the
    first run of the world, its one repeat, or a declared rerun; ``rta.detect.live_log``); the
    month's balance must hold the run's full allocation in every bucket (a repeat gets a full
-   allocation or none).
+   allocation or none); and, right before the run and before its repeat, the model and Meko must
+   answer (``rta.detect.preflight``), so a fault that was there all along costs no run.
 2. **Reconciliation** (B11): the ledger's and the owner's portal counts, per bucket, before the
    world; the ledger takes the larger. Both are logged.
 3. **A new run id** and **a new datapack pair** (W5, decision 6 (a)): ``datapack_create``, routed
@@ -47,7 +48,7 @@ import os
 import secrets
 import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -55,7 +56,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from rta.config import MekoMode, Settings
-from rta.detect import replication, tuning
+from rta.detect import preflight, replication, tuning
 from rta.detect.live_log import LiveLog, LiveRunRefused, Slot
 from rta.detect.memory import MemoryMode
 from rta.detect.pipeline import DEFAULT_CUTOFF, write_jsonl
@@ -432,6 +433,7 @@ async def run_live_world(
     log = backend.log()
     # One live world at a time per ledger, its repeat included (see LiveLog.running).
     with log.running():
+        replication.refuse_before_a_waiting_repeat(log, world, clock())
         slot = log.slot(world, rerun=options.rerun)
         # Reconciled first, so the balance check sees what the portal says was spent.
         try:
@@ -448,9 +450,25 @@ async def run_live_world(
             if slot.repeat_of is not None:  # the protocol: no full allocation, no repeat, ever
                 log.no_repeat(slot.repeat_of, str(exc))
             raise
+
+        async def ready() -> None:  # before the run, and again before its repeat
+            await _ready(seed, memory, agents, out, backend, log, runner, sleep)
+
+        await ready()
         return await _world(seed, out, backend, log, slot, world, allocation, pool, reconciliation,
-                            memory=memory, agents=agents, cutoff=cutoff, runner=runner,
+                            ready, memory=memory, agents=agents, cutoff=cutoff, runner=runner,
                             options=options, reported=reported)  # fmt: skip
+
+
+async def _ready(seed: int, memory: str, agents: str, out: Path, backend: _Backend, log: LiveLog,
+                 runner: Any, sleep: Any) -> None:  # fmt: skip
+    """Refuse a start (nothing is logged) unless the model and Meko answer (``rta.detect.preflight``)."""
+    packs = backend.setup_datapacks()
+    run_id = f"{new_run_id(seed, memory, agents)}-preflight"  # its own: the run's id is not made yet
+    await preflight.check(
+        out=out, log=log, write_index=backend.ledger_file.with_name(WRITE_INDEX), setup_packs=packs,
+        open_setup=lambda: backend.open("rta-setup", run_id, packs), runner=runner, sleep=sleep,
+    )  # fmt: skip
 
 
 def _check_repeat_allocation(log: LiveLog, failed: str, allocation: Mapping[str, int]) -> None:
@@ -479,6 +497,7 @@ async def _world(
     allocation: Mapping[str, int],
     pool: str | None,
     reconciliation: Mapping[str, Any],
+    ready: Callable[[], Awaitable[None]],
     **run: Any,
 ) -> dict[str, Any]:
     """A world's run and, after an infrastructure failure, its one repeat at once."""
@@ -515,6 +534,14 @@ async def _world(
             raise LiveRunFailed(
                 f"{record['reason']}; not repeated: {exc}", repeatable=False, runs=runs
             ) from None
+        try:
+            await ready()
+        except LiveRunRefused as exc:  # nothing is logged, so the world's next start is the repeat
+            raise LiveRunFailed(
+                f"{record['reason']}; its repeat has not started and is still to run: {exc}. Once that is"
+                " fixed, start the world again, before any other live run",
+                repeatable=False, runs=runs,
+            ) from None  # fmt: skip
 
 
 async def _one_run(
@@ -693,8 +720,7 @@ async def _new_datapacks(
     id in that slot, derived from the run id and never created; signals memory never calls it."""
     setup_packs = backend.setup_datapacks()
     setup_ids = {str(setup_packs.signals), str(setup_packs.patterns)}
-    if setup_ids & log.retired():
-        raise LiveRunRefused("the configured development datapacks served a run; they are never used again")
+    preflight.refuse_retired(log, setup_packs)
     record["datapacks"] = dict.fromkeys(("signals", "patterns"))
     made: dict[str, UUID] = {}
     # Its own run id: a recording keeps one manifest of datapacks per run id, and the set-up

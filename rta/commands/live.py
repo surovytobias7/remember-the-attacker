@@ -1,9 +1,11 @@
-"""``rta live``: the study's reservation in the quota ledger, and the live-run log
-(docs/live-runs.md). ``rta run --live-confirm`` runs a world live; this command only books and lists."""
+"""``rta live``: the study's reservation in the quota ledger, the check before a replication world,
+and the live-run log (docs/live-runs.md). ``rta run --live-confirm`` runs a world live; this command
+only books, checks and lists."""
 
 from __future__ import annotations
 
 import argparse
+from datetime import UTC, datetime
 
 
 def register(commands: argparse._SubParsersAction) -> None:
@@ -22,6 +24,13 @@ def register(commands: argparse._SubParsersAction) -> None:
     )  # fmt: skip
     reserve.add_argument("--repeats", type=int, default=2, help="repeat allocations held (default 2)")
     reserve.set_defaults(handler=_reserve)
+    check = sub.add_parser(
+        "check",
+        help="whether a world of the live replication could start: every refusal that needs no Meko or"
+        " model call, at once (writes nothing)",
+    )
+    check.add_argument("--seed", type=int, required=True, help="the world, one the freeze record names")
+    check.set_defaults(handler=_check)
     runs = sub.add_parser("runs", help="list the live runs, how they ended and their retired datapacks")
     runs.set_defaults(handler=_runs)
 
@@ -58,6 +67,25 @@ def _reserve(args: argparse.Namespace) -> int:
         return 2
     for bucket, calls in held.items():
         print(f"{bucket}: {calls} held for pool {STUDY_POOL} in {args.month}")
+    return 0
+
+
+def _check(args: argparse.Namespace) -> int:
+    from rta.commands import settings_or_report
+    from rta.detect.preflight import report
+
+    settings = settings_or_report()
+    if settings is None:
+        return 2
+    lines = report(args.seed, settings, datetime.now(UTC))
+    for line in lines:
+        print(f"{line.state:<6}{line.name}: {line.detail}")
+    states = {line.state for line in lines}
+    if "NO" in states:
+        print(f"rta run would refuse world {args.seed}; nothing would be spent.")
+        return 1
+    print(f"World {args.seed} may start{' then' if 'later' in states else ''}. Still to check: the portal"
+          " (rta budget reconcile) and the model (rta model check).")  # fmt: skip
     return 0
 
 
