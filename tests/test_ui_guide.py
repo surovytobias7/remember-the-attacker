@@ -44,6 +44,11 @@ def _recognised_views(demo: D.Demo) -> list[D.WhyView]:
     return [D.why(demo, D.ON, t["event_id"]) for t in run.traces if t["guard"]["pattern_matches"]]
 
 
+def test_the_first_sentence_does_not_say_that_the_demo_runs_on_meko() -> None:
+    assert "**Meko** (here a stand-in)" in G.OPENING
+    assert "on **Meko**" not in G.OPENING
+
+
 def test_the_intro_says_development_world_and_not_a_result(demo: D.Demo) -> None:
     for line in (G.status_line(demo), " ".join(G.intro(demo))):  # in sight, and in the folded box
         assert f"development world {SEED}" in line

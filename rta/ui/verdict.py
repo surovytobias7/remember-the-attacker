@@ -29,6 +29,18 @@ def outcome_line(demo: D.Demo, arm: str, campaign: D.Campaign) -> str:
     return f"{DONE[flag.action]} only {'at' if side.outcome == 'at' else 'after'} the {harm}"
 
 
+def step_ups(demo: D.Demo, arm: str, campaign: D.Campaign) -> str:
+    """The step-ups an attack got: all of them if it was never held or blocked, else those before the first
+    hold or block. A step-up asks for one more proof; whether that stops an attacker is not counted."""
+    side = D.arm_on_campaign(demo.runs[arm], campaign)
+    actions = [str(demo.runs[arm].decision_by_event[e]["action"]) for e in campaign.event_ids]
+    if side.first_flag is None:
+        asked = actions.count("step_up")
+        return f"{asked or 'None'} of its {len(actions)} events got a step-up (one more proof asked)"
+    earlier = actions[: side.first_flag.index - 1].count("step_up")
+    return f"{D.plural(earlier, 'step-up') if earlier else 'No step-up'} before that"
+
+
 def reason(demo: D.Demo, campaign: D.Campaign) -> str:
     """Why memory on did what it did with this attack, and how the two scores compare there."""
     on, off = demo.runs[D.ON], demo.runs[D.OFF]

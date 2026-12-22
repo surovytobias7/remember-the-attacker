@@ -29,8 +29,8 @@ PILOT_PRICE = "In the pilot memory on flagged 102 of 2,680 genuine customers, me
 
 
 OPENING = (
-    "Four fraud agents share one memory on **Meko**: what an analyst confirmed once, the detector can "
-    "recognise the next time."
+    "Four fraud agents share a memory built for **Meko** (here a stand-in): an attack confirmed once can be "
+    "recognised again."
 )
 
 
@@ -74,8 +74,8 @@ def intro(demo: D.Demo) -> list[str]:
         "victims, outcomes) comes from the labels, read after the run. The agents never saw it.",
         "**Where to start**: the first tab follows one attack step by step; *Why?* explains any decision; "
         "*Meko context* shows what each case read from memory, what code accepted and what it wrote. "
-        "**Try it**: switch off an analyst confirmation in the sidebar, and the world is replayed "
-        "without it.",
+        "**Try it**: press *Teach the detector yourself*, or switch off any analyst confirmation in the "
+        "sidebar, and the world is replayed without it.",
     ]
 
 

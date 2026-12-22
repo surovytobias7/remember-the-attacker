@@ -57,21 +57,24 @@ also hide Streamlit's "Deploy" button and developer menu.
 Streamlit never ran, the terminal would wait for an answer, with no app served until then. A direct
 `streamlit run` needs `--server.showEmailPrompt false` for that, as in the command above.
 
-![The first screen of the demo on development world 105: what the page is, the six tabs, one attack's result without memory (never flagged) and with memory (blocked 13 minutes before the cash-out), the sentence on why, the timeline of both runs' scores, and the switches for the analyst's confirmations in the sidebar](images/ui-journey.png)
+![The first screen of the demo on development world 105: what the page is, the button to teach the detector, the six tabs, one attack's result without memory (never flagged, with 5 step-ups) and with memory (blocked 13 minutes before the cash-out), the sentence on why, the timeline of both runs' scores, and the switches for the analyst's confirmations in the sidebar](images/ui-journey.png)
 
 ## What you can try in one minute
 
-Everything else in the demo is a replay to watch. This part lets you cause something: take one analyst
-confirmation away and see which catches depended on it.
+Everything else in the demo is a replay to watch. Here you are the analyst: you confirm an attack and see
+what the detector does with it.
 
 1. Open the demo (world 105). The attack in the chart is W2-05: memory on blocks it 13 minutes before
    the harm, and memory off never flags it.
-2. In the sidebar, under **Analyst confirmations**, switch **confirmed-2** off (or press **Replay without
-   confirmed-2** under the chart). After a few seconds the chart, in the same place, compares memory on
-   with all confirmations and without this one, and the block is gone: at step 5 the score
-   is 64 instead of 76, a step-up, and it peaks at 71, one point under the cutoff. Memory on now scores
-   every event of W2-05 as memory off does. The other five catches stay.
-3. Press **Put it back**, then switch off another one, or open world 100 in the sidebar:
+2. Press **Teach the detector yourself**, beside the title. The world is replayed in a few seconds without
+   confirmed-2, the confirmation that the example matched. In the same place, the block is gone: at step 5
+   the score is 64 instead of 76, a step-up, and it peaks at 71, one point under the cutoff. Memory on now
+   scores every event of W2-05 as memory off does. A yellow line under the title says which earlier attack
+   nobody has told the detector of, and a fold under the chart lists its seven events.
+3. Press **Confirm this attack**. The block appears, and a green line says what your confirmation changed.
+   **Start again** takes the confirmation away again.
+4. The switches under **Analyst confirmations** in the sidebar do the same for any confirmation, or for
+   several. Try the others, or open world 100 in the sidebar:
 
 | World | Withheld | Wave 2 caught before the harm | What changes |
 |---|---|---|---|
@@ -87,6 +90,11 @@ In each of these cases the genuine customers flagged are the same as with all co
 world 105 and 5 of 139 on world 100. These are two development worlds with rules agents on FakeMeko, an
 illustration and not a result.
 
+On 8 of the 20 development worlds the attack in the chart is flagged at the same step without the
+confirmation: on seven another confirmed attack takes over (worlds 101, 104, 112, 113, 114, 116 and 117),
+and the green line says that the result is the same either way; on world 103 a shared signal gives a hold
+instead of a block.
+
 **It is a real replay with a shorter feed, not a filter on the results.** The app builds the same
 pipeline as for the saved memory-on replay (same events, accounts, rules agents, cutoff and extras, a
 new FakeMeko) and gives it the analyst feed without the withheld item, so the arm never learns that
@@ -94,14 +102,17 @@ pattern. It gets nothing from the labels and is not told that anything was withh
 withheld it writes the saved replay's decisions and trace lines, field by field, and with a confirmation
 withheld every decision and trace line before that confirmation is the saved one too; tests check both.
 What-if replays stay in the app's memory: they are never written to disk and never replace the saved
-replays, which stay the default. Wave 3 stays held out.
+replays, which stay the default. Wave 3 stays held out. After **Confirm this attack** the page shows the
+saved replay again, the one with every confirmation; a test compares its charts, tables and figures with
+those that the page opened with.
 
 While a confirmation is withheld, a yellow line under the title takes the place of the line that says what
 the page is: it says what is missing and repeats that this is no result, a synthetic world, FakeMeko and
-no wave 3. The three figures
-compare with all confirmations instead of with memory off, and the first tab shows before and after: the
-attack that was selected, in the chart and step by step, every wave-2 campaign with why its catch is lost or stays (another pattern, an
-exact identifier of another confirmed attack, a shared signal, or the channels alone), any wave-1
+no wave 3. The green line after a confirmation repeats it too. The result lines and the chart show memory
+off in every state, so only memory on changes. The three figures compare with all confirmations instead
+of with memory off, and the rest of the first tab shows before and after: the attack that was selected,
+step by step, every wave-2 campaign with why its catch is lost or stays (another pattern, an exact
+identifier of another confirmed attack, a shared signal, or the channels alone), any wave-1
 campaign that changed, the genuine customers, and both replays' reasons at one step. Tabs 2 to 5 show
 the what-if replay too, and each says so. The Meko context tab stays on the replay with all
 confirmations and says so. A pattern keeps the number it has with all confirmations, so one number means
@@ -110,18 +121,24 @@ one attack on both sides.
 ## What it shows
 
 The header is short, so that the default attack's result and its whole chart are in sight without
-scrolling in a browser window with room for 1280 x 720 pixels of page. It says what the project is in one sentence and what the page is in a second:
-one chosen example and not a result, a synthetic bank, the same detector run twice with rules agents on
+scrolling in a browser window with room for 1280 x 720 pixels of page. It says what the project is in one
+sentence, with the words that the memory is built for Meko and that a stand-in answers here, and what the
+page is in a second: one chosen example and not a result, a synthetic bank, the same detector run twice with rules agents on
 FakeMeko, wave 3 not shown. The sidebar has the world, what memory off and memory on mean, the switches
 for the analyst's confirmations, how to read the actions, the two views, and the line that says wave 3 is
 held out, with the date and where the results are. 🧠 marks memory on recognising
 a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts
-come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason) and
+come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason),
+[`rta/ui/lesson.py`](../rta/ui/lesson.py) (the button beside the title and what it says) and
 [`rta/ui/guide.py`](../rta/ui/guide.py). Then six tabs:
 
 1. **One attack, step by step.** In this order:
    - **The result**, one line for each run: how long before the harm it held or blocked the attack, that
-     it did so only at or after the harm, or that it never flagged it. Under it, one sentence says what
+     it did so only at or after the harm, or that it never flagged it. A small line under each result
+     counts the step-ups: all that the attack got if it was never flagged (5 of W2-05's 6 events without
+     memory), else those before the first hold or block. A step-up asks for one more proof. The demo and
+     the study do not count whether that stops an attacker ([results](results.md#still-not-reported)).
+     Then one sentence says what
      memory on had (a confirmed attack with the same steps or the same identifier, a signal from another
      customer's case, or nothing that mattered), names a confirmed attack both as the analyst's
      confirmation and as memory's pattern (confirmed-2 and pattern-2), and compares the two scores at
@@ -131,8 +148,7 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
      ○ allow, ◆ step-up, ■ hold, ✕ block), the cutoff, the step-up level, the harm (marked as the
      evaluator's), both scores and actions at memory on's first flag and, for the chosen example, the update
      where memory on first counted the confirmed pattern.
-   - **The attack in the chart** can be changed under it, and **Replay without confirmed-2** withholds the
-     confirmation that the chosen example matched.
+   - **The attack in the chart** can be changed under it.
    - **Three figures of the whole world**, memory on against memory off: wave-2 campaigns caught before
      the harm, genuine customers flagged before wave 3, and the confirmed attacks memory on kept. The
      first two are the evaluator's view and say so.
@@ -217,12 +233,42 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    often other cases recalled them and how often code accepted one as a corroboration. A line under the
    charts gives both rates: on world 105 code accepted 38 of 623 signal recalls and 12 of 408 pattern
    candidates, on world 100 21 of 685 and 30 of 488. Most of what a search returns changes nothing.
-6. **Meko context.** What the system read from Meko and wrote to it, per run and per case. A notice
-   heads the tab: these are FakeMeko replays (an in-process stand-in that answers the same tools
-   as Meko) of a development world, waves 1 and 2, so no figure is a live Meko result. Where a recalled
-   pattern carried the showcase, a line under it says that the case was chosen for that, with the
-   pilot's split.
-   - **What the system learned, and who confirmed it.** Four boxes tell one pattern's story in
+6. **Meko context.** What one case stored in Meko and read from it. In a window of 1440 x 900 pixels the
+   tab is one screen: a notice, the case, six boxes and four folds with the details. The notice says that
+   this is a FakeMeko replay and no live result, and where the live runs are listed. FakeMeko is an
+   in-process stand-in that answers the same tools as Meko. The figures cover waves 1 and 2 of the
+   development world.
+   - **The case.** Pick a run and a case. It opens on the chosen example's case with memory on. Each case is
+     labelled with its account, its most severe action and, after 🧠, the confirmed patterns memory
+     recognised in it.
+   - **The six parts of Meko**, one box each, in the order of [the scorecard](meko-usage.md#scorecard):
+     conversations, memory, learning, knowledge, artifacts and decision traces. A box says what is stored for
+     this case, how much there is in the whole replay, and the Meko tools behind it. For W2-05's case: 5
+     conversation turns; 5 signals written, 18 memories found by its searches (a memory found twice counts
+     once), of which code accepted pattern-2; the match with pattern-2, learned from confirmed-2; the
+     playbook and the pattern card that explain it; 5 case files; and the score of its first block. Where a
+     case matched by an exact identifier, the memory box says that this needed no search. With memory off
+     the boxes say that nothing is in Meko.
+   - **This case, update by update** (fold). Where a recalled pattern carried the chosen example, its first
+     line says that the case was chosen for that, with the pilot's split. A legend says what a case update
+     does in the chosen run (with memory off: no Meko call at all), and each update's fold title counts its
+     memory reads, the hits code accepted and the memories written. A line counts the
+     recalled memories code accepted in the case; where it accepted none although the case matched a
+     confirmed pattern, the line says that the match was an exact identifier looked up in process, not
+     a recall.
+     A table lists the case's decision trace: each update with its score, action, conversation
+     turn id and case-file artifact (none with memory off, and the tab says why); each update
+     also names its case file's sha256. Each update then shows its
+     memory reads (`memory_search` in the signals datapack and `context_search` in the patterns
+     datapack, by `rta-decider`, with the query and every hit's memory id, search score, writer or
+     pattern, and whether code verification accepted it, written out as "✓ accepted" or
+     "✗ not accepted" and why; the search with an accepted hit first, its accepted hits before the
+     others, and the signals that are only listed in a fold), the knowledge-base playbook section attached to it with its text, the
+     pattern cards it names, its retrieval gap if it has one, and the memories written with their agent, channel and datapack. The update of the case's first hold
+     or block is open; the others are folded. The evaluator's verdict on the case sits in its own
+     expander, marked as the evaluator's view.
+   - **What the system learned, and what it could not find** (fold), in two parts. *What the system
+     learned, and who confirmed it*: four boxes tell one pattern's story in
      the arm's view: the analyst's feed item that confirmed the attack, the pattern code built from
      it and the card it wrote to the knowledge base, a later case that matched the pattern and
      names the card in its trace, and how many flagged or stepped-up cases still have no confirmed
@@ -231,7 +277,8 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
      indicator or behaviour) and in how many of them the case's own search also returned the card. Each card
      opens as the text that was uploaded. The cards are explanation only
      ([`docs/playbooks.md`](playbooks.md#pattern-cards-what-the-system-learned-written-down)).
-   - **What our agents could not find.** The [retrieval gaps](retrieval-gaps.md), in the arm's view:
+
+     *What our agents could not find*: the [retrieval gaps](retrieval-gaps.md), in the arm's view:
      first a gap that a confirmation was checked against, before and after (what was searched and came
      back then, what the confirmation added, what the same search finds now, whether code accepts it,
      and Meko's own verdict with its caveat), then every gap not closed, the most severe first, with
@@ -239,7 +286,8 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
      others in a fold; another fold has what each case searched for and the search log's rating. Cases that a pattern
      explained at a later update are counted, not listed, unless a confirmation had already been checked
      against their gap. A note says that a gap is not a missed attack: the arm cannot know that.
-   - **How Meko is used.** One row per Meko feature, with its tools, its datapack and each arm's
+   - **How Meko is used: every feature, agent and call** (fold). One row per Meko feature, with its tools,
+     its datapack and each arm's
      count: shared memory (signals written to the signals datapack, behaviour searches, hits from
      other cases and how many code accepted as a corroboration), confirmed-pattern memory
      (patterns written from the analyst feed, pattern searches, candidates returned and verified,
@@ -259,30 +307,11 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
      conversation per agent and datapack on FakeMeko, which never loses one), and a bar chart of memory on's Meko calls per tool has
      a table of both arms' calls beside it. Memory off makes no Meko call, and the rows say so. A
      test checks that these calls, with nothing held out, equal tool by tool what FakeMeko
-     received in the replays. The two tables and the chart of the calls are in a fold, **Every Meko
-     call, by agent, datapack and tool**.
-   - **A case's Meko context.** Pick an arm and a case (it opens on the showcase campaign's case);
-     each case is labelled with its account, its most severe action and, after 🧠, the confirmed
-     patterns memory recognised in it, a legend above the picker says what a case update does in
-     the chosen arm (with memory off: no Meko call at all), and each update's fold title counts its
-     memory reads, the hits code accepted and the memories written. A line under the picker counts the
-     recalled memories code accepted in the case; where it accepted none although the case matched a
-     confirmed pattern, the line says that the match was an exact identifier looked up in process, not
-     a recall.
-     A table lists the case's decision trace: each update with its score, action, conversation
-     turn id and case-file artifact (none with memory off, and the tab says why); each update
-     also names its case file's sha256. Each update then shows its
-     memory reads (`memory_search` in the signals datapack and `context_search` in the patterns
-     datapack, by `rta-decider`, with the query and every hit's memory id, search score, writer or
-     pattern, and whether code verification accepted it, written out as "✓ accepted" or
-     "✗ not accepted" and why; the search with an accepted hit first, its accepted hits before the
-     others, and the signals that are only listed in a fold), the knowledge-base playbook section attached to it with its text, the
-     pattern cards it names, its retrieval gap if it has one, and the memories written with their agent, channel and datapack. The update of the case's first hold
-     or block is open; the others are folded. The evaluator's verdict on the case sits in its own
-     expander, marked as the evaluator's view.
-   - **Showcase trace walkthroughs.** One button downloads `rta walkthrough --pick showcase` over
+     received in the replays.
+   - **Trace walkthroughs, to read or download** (fold). One button downloads
+     `rta walkthrough --pick showcase` over
      the two replays (memory on as the primary run, memory off as its comparison) as Markdown,
-     with a note that it is a FakeMeko development illustration; an expander shows the same text
+     with a note that it is a FakeMeko development illustration; a scrolling box shows the same text
      in the app. Each walkthrough starts with the evaluator's short table and ends with the
      evaluator's view, both under headings of their own, as in
      [`docs/walkthroughs.md`](walkthroughs.md).
@@ -386,7 +415,9 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
   comparison, the queue, the activity feed and the learning summary.
 - [`rta/ui/meko.py`](../rta/ui/meko.py): the Meko context tab's data layer, pure Python like
   `data.py`: per-feature and per-datapack counts, a case's Meko reads and writes, and the
-  showcase walkthroughs. [`rta/ui/meko_app.py`](../rta/ui/meko_app.py) lays the tab out; the
+  showcase walkthroughs. [`rta/ui/parts.py`](../rta/ui/parts.py) says what a case has in each of the
+  six parts of Meko, tested in [`tests/test_ui_parts.py`](../tests/test_ui_parts.py) on worlds 105 and
+  100. [`rta/ui/meko_app.py`](../rta/ui/meko_app.py) lays the tab out; the
   only bar chart has its numbers on the bars and a table beside it.
 - [`rta/ui/learning.py`](../rta/ui/learning.py): that tab's "What the system learned" section, pure
   Python: the pattern cards, their uses in the shown traces and the story's first three boxes, in the
@@ -408,6 +439,9 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
 - [`rta/ui/whatif.py`](../rta/ui/whatif.py): the what-if replay without some analyst confirmations and
   the texts that compare it with the full one, pure Python like `data.py`. Tested in
   [`tests/test_ui_whatif.py`](../tests/test_ui_whatif.py) on worlds 105 and 100.
+- [`rta/ui/lesson.py`](../rta/ui/lesson.py): the button beside the title: the words of its three states and
+  the events that the viewer confirms, pure Python like `data.py`. Tested in
+  [`tests/test_ui_lesson.py`](../tests/test_ui_lesson.py), with the whole way through the app.
 - [`rta/ui/runs.py`](../rta/ui/runs.py): produces the replays when they are missing or stale,
   each in a temporary directory that is stamped and then moved into place. The replays carry the
   opt-in playbook explanation, the case files and, with memory on, the pattern cards and the

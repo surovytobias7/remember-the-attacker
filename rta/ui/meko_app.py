@@ -1,4 +1,5 @@
-"""The demo's "Meko context" tab: a layout over ``rta.ui.meko``'s view models.
+"""The demo's "Meko context" tab: a layout over ``rta.ui.meko``'s and ``rta.ui.parts``' view models. The six
+parts of Meko for one case are in sight; every detail is in a fold.
 
 ``rta.ui.app`` calls :func:`meko_tab` from its tab list; everything shown comes from ``rta.ui.meko``
 (the counts and the case context) and ``rta.ui.data`` (the evaluator's verdict on a case).
@@ -13,6 +14,7 @@ from rta.ui import data as D
 from rta.ui import guide as G
 from rta.ui import learning as L
 from rta.ui import meko as M
+from rta.ui import parts as P
 from rta.ui.learning_app import learning_section
 
 try:
@@ -61,7 +63,6 @@ def calls_figure(calls: dict[str, int]) -> go.Figure:
 
 
 def usage_section(runs: dict[str, M.MekoRun]) -> None:
-    st.markdown("#### How Meko is used")
     used = {arm: M.usage(runs[arm]) for arm in D.ARMS}
     rows = []
     for off, on in zip(used[D.OFF].features, used[D.ON].features, strict=True):
@@ -79,12 +80,12 @@ def usage_section(runs: dict[str, M.MekoRun]) -> None:
     with st.container(key="meko-usage"):  # the app's style gives its last column more room
         st.table(rows, hide_header=False)  # it wraps the long details instead of cutting them off
     calls, off_calls = used[D.ON].calls(), used[D.OFF].calls()
-    with st.expander("Every Meko call, by agent, datapack and tool"):
-        _calls_section(used, calls, off_calls)
+    st.markdown("##### Every Meko call, by agent, datapack and tool")
+    _calls_section(used, calls, off_calls)
 
 
 def _calls_section(used: dict[str, M.MekoUsage], calls: dict[str, int], off_calls: dict[str, int]) -> None:
-    a, b = st.columns([3, 2], gap="large")
+    a, b = st.columns([4, 3], gap="medium")
     with a:
         st.markdown("**Who reads and writes which datapack (memory on)**")
         st.table(  # like the table beside it: it wraps, and shows every row
@@ -190,35 +191,56 @@ def _update(n: int, update: M.UpdateContext, flagged: bool, arm: str) -> None:
         st.markdown(f"**Decision trace.** Conversation turn {turn}. Case-file artifact: {artifacts}.{sha}")
 
 
-def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | None) -> None:
-    st.markdown("#### A case's Meko context")
+def pick_case(
+    demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | None
+) -> tuple[str, M.CaseContext | None]:
+    """The arm and the case that the tab shows: with memory on and the chosen example's case at first."""
+    left, right = st.columns([3, 1], vertical_alignment="bottom")
     arm = (
-        st.segmented_control("Arm", D.ARMS, default=D.ON, format_func=D.ARM_NAMES.get, key="meko-arm") or D.ON
+        right.segmented_control("Arm", D.ARMS, default=D.ON, format_func=D.ARM_NAMES.get, key="meko-arm")
+        or D.ON
     )
     meko = runs[arm]
     cases = M.case_ids(meko)
     if not cases:
-        st.caption("This run opened no case with an update.")
-        return
-    default = M.first_flag_case(meko, [show.flag.event_id]) if show is not None else None
-    index = cases.index(default) if default in cases else 0
+        left.caption("This run opened no case with an update.")
+        return arm, None
+    default = demo.runs[arm].decision_by_event[show.flag.event_id]["case_id"] if show is not None else None
     queue = G.queue_index(demo.runs[arm])
     recognised = G.recognised_cases(demo.runs[arm])
-    st.caption(G.case_section_note(arm))
-    case_id = st.selectbox(
+    case_id = left.selectbox(
         "Case (account · most severe action · recognised patterns)",
         cases,
-        index=index,
-        key="meko-case",
+        index=cases.index(default) if default in cases else 0,
+        key="meko-case" if arm == D.ON else "meko-case-off",  # one key would keep the other run's label
         format_func=lambda c: G.case_label(c, queue.get(c), recognised.get(c, ())),
-        help="Opens on the showcase campaign's case when there is one (see the first tab).",
+        help="Opens on the case of the chosen example when there is one (see the first tab).",
     )
-    context = M.case_context(meko, case_id)
-    st.caption(
-        f"{context.case_id} on {context.account_id}, run `{context.run_id}`: "
-        f"{D.plural(len(context.updates), 'case update')}, {M.accepted_text(context)}"
-        f"{'' if context.accepted else G.in_process_text(recognised.get(case_id, ()))}."
-    )
+    return arm, M.case_context(meko, case_id)
+
+
+def parts_section(meko: M.MekoRun, context: M.CaseContext, pairs: Sequence[tuple[str, str]]) -> None:
+    """The six parts of Meko, three in a row: what is stored for the case, and in the whole replay."""
+    parts = P.parts(meko, context, pairs)
+    for row in (parts[:3], parts[3:]):
+        for col, part in zip(st.columns(3), row, strict=True):
+            with col.container(border=True, height="stretch", key=f"meko-part-{part.name.replace(' ', '-')}"):
+                st.markdown(
+                    f'<div class="rta-step-title">{part.name}</div>'
+                    f'<div class="rta-part">{part.case}</div>'
+                    f'<div class="rta-part-more">Whole replay: {part.replay}<br>{part.tools}</div>',
+                    unsafe_allow_html=True,
+                )
+
+
+def case_section(
+    demo: D.Demo, arm: str, context: M.CaseContext, pairs: Sequence[tuple[str, str]], note: str | None
+) -> None:
+    """The case update by update: what each one read, wrote and logged."""
+    if note:
+        st.caption(note)
+    st.caption(G.case_section_note(arm))
+    st.caption(P.case_line(context, pairs))
     st.markdown("**Decision trace: one conversation turn per case update**")
     st.dataframe(
         [
@@ -243,11 +265,10 @@ def case_section(demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | No
     for n, update in enumerate(context.updates, start=1):
         _update(n, update, update.event_id == first_flag, arm)
     with st.expander("Evaluator's view: what this case really was (labels, after the run)"):
-        st.markdown(D.queue_truth(demo, demo.runs[arm], case_id))
+        st.markdown(D.queue_truth(demo, demo.runs[arm], context.case_id))
 
 
 def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
-    st.markdown("#### Showcase trace walkthroughs")
     markdown = M.showcase_walkthroughs(runs)
     st.caption(
         "`rta walkthrough --pick showcase` over these two replays: a wave-2 campaign, if there is one, that "
@@ -265,22 +286,31 @@ def walkthrough_section(runs: dict[str, M.MekoRun], seed: int) -> None:
         mime="text/markdown",
         key="meko-walkthroughs",
     )
-    with st.expander("Show the walkthroughs here"):
+    with st.container(height=600):  # they are long: they scroll in a box of their own
         st.markdown(markdown)
 
 
 def meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
-    st.subheader("Meko context")
+    with st.container(gap="xsmall"):  # the notice, the case, its six parts and the folds fill one screen
+        _meko_tab(demo, runs, show)
+
+
+def _meko_tab(demo: D.Demo, runs: Path, show: D.Showcase | None) -> None:
     st.info(M.FAKE_MEKO_NOTE)
-    note = G.choice_note(demo, show)
-    if note:
-        st.caption(note)
     try:
         loaded = st.cache_resource(show_spinner=False)(_load)(str(runs), demo.seed)
     except D.DemoDataError as exc:
         st.error(f"The replays cannot be shown: {exc}")
         return
-    learning_section(loaded[D.ON], show)
-    usage_section(loaded)
-    case_section(demo, loaded, show)
-    walkthrough_section(loaded, demo.seed)
+    arm, context = pick_case(demo, loaded, show)
+    if context is not None:
+        pairs = G.recognised_cases(demo.runs[arm]).get(context.case_id, ())
+        parts_section(loaded[arm], context, pairs)
+        with st.expander("This case, update by update", key="meko-fold-case"):
+            case_section(demo, arm, context, pairs, G.choice_note(demo, show))
+    with st.expander("What the system learned, and what it could not find", key="meko-fold-learned"):
+        learning_section(loaded[D.ON], show)
+    with st.expander("How Meko is used: every feature, agent and call", key="meko-fold-usage"):
+        usage_section(loaded)
+    with st.expander("Trace walkthroughs, to read or download", key="meko-fold-walkthroughs"):
+        walkthrough_section(loaded, demo.seed)

@@ -166,25 +166,17 @@ def switch_text(show: D.Showcase | None) -> str:
     return text
 
 
-def invitation(show: D.Showcase) -> str:
-    """The help of the button under the chart: what it does."""
-    return (
-        f"Memory on matched {show.campaign.campaign_id} to {show.pattern_id}, which it learned from "
-        f"{show.feed_id}. Take that confirmation away and see what is left: the world is replayed without "
-        "it, in a few seconds. The switches in the sidebar do the same for any confirmation."
-    )
-
-
 # ----- what changed --------------------------------------------------------------------------------
 
 
-def _and(words: Sequence[str], last: str = "and") -> str:
+def and_words(words: Sequence[str], last: str = "and") -> str:
+    """``a``, ``a and b``, ``a, b and c``."""
     return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} {last} {words[-1]}"
 
 
 def without(wi: WhatIf) -> str:
     """``without confirmed-2``: the short name of the what-if."""
-    return f"without {_and(wi.feed_ids)}"
+    return f"without {and_words(wi.feed_ids)}"
 
 
 def _capital(text: str) -> str:
@@ -201,7 +193,7 @@ def carried_by(run: D.Run, event_id: str) -> str:
     if kind == "corroboration":
         return "a shared signal from another case"
     patterns = [m["pattern_id"] for m in trace["guard"]["pattern_matches"] if m["how"] == kind]
-    named = _and([f"{p} ({run.pattern_feed[p]})" for p in dict.fromkeys(patterns)])
+    named = and_words([f"{p} ({run.pattern_feed[p]})" for p in dict.fromkeys(patterns)])
     return f"an exact identifier of {named}" if kind == "indicator" else f"recalled {named}"
 
 
@@ -322,12 +314,11 @@ def genuine_text(wi: WhatIf) -> str:
 
 
 def banner(wi: WhatIf) -> str:
-    """What stands under the title in place of the status line: a what-if and no result, what was withheld,
-    and the same caveats."""
-    it = "it" if len(wi.feed_ids) == 1 else "them"
+    """What the page is while a confirmation is withheld, in place of the status line: a what-if and no
+    result, what was withheld, and the same caveats."""
     return (
-        f"**What-if, not a result** (synthetic world {wi.demo.seed}): memory on was replayed {without(wi)}, "
-        f"as if the analyst had never confirmed {it}. Rules agents on FakeMeko; wave 3 not shown."
+        f"**What-if, not a result** (synthetic world {wi.demo.seed}): memory on was replayed {without(wi)}. "
+        "Rules agents on FakeMeko; wave 3 not shown."
     )
 
 
@@ -346,7 +337,7 @@ def summary(wi: WhatIf) -> str:
         f"{_capital(without(wi))}, memory on catches **{after} of {len(second)}** wave-2 campaigns before "
         f"the harm, against {before} {EVERY}. "
     )
-    text += f"Lost: {_and(lost)}." if lost else "No catch is lost."
+    text += f"Lost: {and_words(lost)}." if lost else "No catch is lost."
     moved = sum(
         a["score"] != b["score"]
         for a, b in zip(wi.base.runs[D.ON].decisions, wi.demo.runs[D.ON].decisions, strict=True)
@@ -384,7 +375,7 @@ def side(demo: D.Demo, campaign: D.Campaign, event_id: str) -> str:
     if trace is not None:
         hits = [u for u in trace["memories_used"] if u["pack"] == "patterns"]
         kept = [u["pattern_id"] for u in hits if u.get("verified")]
-        code = f"code accepted {_and(kept)}" if kept else "code accepted none"
+        code = f"code accepted {and_words(kept)}" if kept else "code accepted none"
         text += f"The search returned {D.plural(len(hits), 'pattern')}; {code}.  \n" if hits else ""
     if flag is None:
         peak = result.peak
