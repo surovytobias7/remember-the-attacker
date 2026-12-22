@@ -49,7 +49,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from rta.detect.score import shown_world
 
@@ -75,6 +75,7 @@ class Evidence:
     recalled: bool  # a recalled memory was verified in this case, here or at an earlier update
     pattern: bool  # a recalled pattern was (``recalled`` also holds for a corroboration)
     without_memory: int  # the score of the same channel risks without the points for memory
+    identifier_only: int  # and with the points for an exact identifier alone, not a recalled memory's
 
 
 @dataclass(frozen=True)
@@ -105,8 +106,13 @@ def of_run(
         if trace.get("corroboration"):
             others.add(case)
         pattern = case in patterns
-        without = _score(trace, memory=False)[0]
-        found[trace["event_id"]] = Evidence(classify(trace), pattern or case in others, pattern, without)
+        found[trace["event_id"]] = Evidence(
+            classify(trace),
+            pattern or case in others,
+            pattern,
+            without_memory=_score(trace, points="none")[0],
+            identifier_only=_score(trace, points="identifier")[0],
+        )
     at = evidence_at(traces, decisions)
     return {event: found[trace["event_id"]] for event, trace in at.items() if trace is not None}
 
@@ -147,20 +153,22 @@ def read[T](
         raise TraceError(f"its traces cannot be read ({exc.__class__.__name__}: {exc})") from None
 
 
-def _score(trace: Mapping[str, Any], *, memory: bool = True) -> tuple[int, bool]:
-    """The pipeline's score and guard for a trace's observations, with or without its memory evidence."""
+def _score(
+    trace: Mapping[str, Any], *, points: Literal["all", "identifier", "none"] = "all"
+) -> tuple[int, bool]:
+    """The pipeline's score and guard for a trace's observations, with all of its memory evidence, with
+    its exact identifiers alone or with none."""
     from rta.detect.agents import Observation, PatternMatch
     from rta.detect.behaviour import Corroboration
     from rta.detect.pipeline import score_case
 
     observations = [Observation.model_validate(o) for o in trace["observations"]]
-    if not memory:
-        return score_case(observations, [])
     matches = [
         PatternMatch(p["pattern_id"], p["how"], tuple(p["evidence_ids"]))
         for p in trace["guard"]["pattern_matches"]
+        if points == "all" or (points == "identifier" and p["how"] == "indicator")
     ]
-    other = trace.get("corroboration")
+    other = trace.get("corroboration") if points == "all" else None
     case = Corroboration(tuple(other["evidence_ids"]), other["matched_steps"]) if other else None
     return score_case(observations, matches, case)
 
@@ -206,7 +214,8 @@ def _catch(run: Any, campaign: Mapping[str, Any], cutoff: int) -> _Catch:
     before = ids[: ids.index(campaign["completion"]["event_id"])]
 
     def at(event: str) -> Evidence:  # outside a case update's score there is no memory evidence
-        return run.evidence.get(event) or Evidence("none", False, False, run.scores[run._index[event]])
+        score = run.scores[run._index[event]]
+        return run.evidence.get(event) or Evidence("none", False, False, score, score)
 
     first = at(ids[run.first_flag(campaign, cutoff)])
     missed = max(at(event).without_memory for event in before) < cutoff

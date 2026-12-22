@@ -50,6 +50,9 @@ def test_the_catches_are_arm_cs_and_the_lost_ones_those_of_the_memory_evidence(r
     delay = d["memory_weight"]["delay"]
     assert sum(row["count"] for row in delay["by_steps"]) == flags["later"] > 0
     assert sum(d["memory_weight"]["later_by_evidence"].values()) == flags["later"]
+    assert (
+        d["memory_weight"]["later_identifier_enough"] <= d["memory_weight"]["later_by_evidence"]["indicator"]
+    )
     assert d["memory_weight"]["genuine_customers_with_exact_match"] == 0  # by the world's design
 
 
@@ -83,11 +86,12 @@ def test_the_markdown_report_has_the_section_with_the_version_line(report):
 # ----- made-up runs --------------------------------------------------------------------------------
 
 
-def world_run(campaigns, genuine=((0, None),), withheld=(), kinds=None) -> WorldRun:
+def world_run(campaigns, genuine=((0, None),), withheld=(), kinds=None, identifier=None) -> WorldRun:
     """Campaigns of wave 2 (wave 3 for ``withheld``), each a list of (minute, score, score without the
     points) with the completion event last, and the single events of ``genuine`` customers. An event whose
     last value is None has no evidence: it lies outside a case. The evidence is an exact identifier in a
-    campaign and a recalled pattern for a genuine customer, unless ``kinds`` names another."""
+    campaign and a recalled pattern for a genuine customer, unless ``kinds`` names another. All points are
+    the exact identifier's, unless ``identifier`` gives the score with its points alone."""
     events, labels, decisions, made, found = [], [], [], [], {}
 
     def add(event, account, minute, score, bare, attack):
@@ -97,7 +101,8 @@ def world_run(campaigns, genuine=((0, None),), withheld=(), kinds=None) -> World
         decisions.append({"event_id": event, "score": score})
         if bare is not None:
             kind = (kinds or {}).get(event, "indicator" if attack else "behaviour")
-            found[event] = Evidence(kind, False, False, bare)
+            alone = (identifier or {}).get(event, score if kind == "indicator" else bare)
+            found[event] = Evidence(kind, False, False, bare, alone)
 
     for name, rows in campaigns.items():
         ids = [f"{name}-{i}" for i in range(len(rows))]
@@ -133,6 +138,7 @@ def test_the_first_flag_is_the_first_event_before_completion_that_reaches_the_cu
     found = described(world_run(CAMPAIGNS, withheld=("wave-3",), kinds=kinds))
     assert found["first_flag"] == {"same": 2, "later": 2, "none": 1}
     assert found["later_by_evidence"] == {"indicator": 1, "behaviour": 1, "corroboration": 0, "none": 0}
+    assert found["later_identifier_enough"] == 1
     assert found["delay"] == {
         "mean_steps": 1.5, "median_steps": 1.5, "mean_minutes": 15.0, "median_minutes": 15.0,
         "by_steps": [{"steps": 1, "count": 1}, {"steps": 2, "count": 1}],
@@ -144,6 +150,16 @@ def test_the_first_flag_is_the_first_event_before_completion_that_reaches_the_cu
         "recorded": {"campaigns": 6, "mean_minutes": round(160 / 6, 1), "mean_steps": round(10 / 6, 2)},
         "without_points": {"campaigns": 6, "mean_minutes": round(110 / 6, 1), "mean_steps": round(5 / 6, 2)},
     }
+
+
+def test_a_flag_that_also_needed_the_points_of_a_recalled_signal_is_not_the_identifiers():
+    runs = [
+        world_run({"later": CAMPAIGNS["later"]}, identifier={"later-0": 88, "later-1": 95}),
+        world_run({"later": CAMPAIGNS["later"]}, identifier={"later-0": 89}),
+    ]
+    found = described(*runs)
+    assert found["later_by_evidence"]["indicator"] == found["first_flag"]["later"] == 2
+    assert found["later_identifier_enough"] == 1
 
 
 def test_the_sweep_rescores_campaigns_and_genuine_customers():

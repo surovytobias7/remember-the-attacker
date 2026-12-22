@@ -14,7 +14,10 @@ nothing about any cutoff but arm C's own. This module answers both, for wave 2, 
   first flagged event before completion is the same without the points, at how many a later one, and at how
   many there is none left. ``delay`` says how much later, over the later ones only, in steps (events of the
   campaign) and minutes; ``later_by_evidence`` names the strongest memory evidence at their first flag
-  (the classes of ``rta.eval.evidence``).
+  (the classes of ``rta.eval.evidence``). A case can have the points for a recalled signal on top of those
+  for an exact identifier, so ``later_identifier_enough`` counts the ones whose flag the identifier's
+  points alone put where arm C had it (``Evidence.identifier_only``): there no recalled memory's points
+  were needed.
 - **Time early**, by the harness's own measure (``_time_early``): the mean minutes and steps from the first
   flag to completion over every campaign, where a miss counts as zero, as recorded and without the points.
 - **The sweep** of the rescored run: at every cutoff, the campaigns caught early and the share of genuine
@@ -58,6 +61,7 @@ def describe(by_arm: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
     flags: Counter[str] = Counter()
     kinds: Counter[str] = Counter()
     delays: list[tuple[int, float]] = []
+    enough = 0
     for run, bare in zip(worlds, rescored, strict=True):
         for campaign in run.world.campaigns:
             if run.campaign_wave.get(campaign["campaign_id"]) != WAVE:
@@ -72,6 +76,7 @@ def describe(by_arm: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
                 delays.append((then - first, harness._minutes(start, end)))
                 found = (run.evidence or {}).get(campaign["event_ids"][first])
                 kinds[found.kind if found else "none"] += 1
+                enough += found is not None and found.identifier_only >= cutoff
     cohort = sum(run.cohort for run in worlds)
     return {
         "arm": ARM,
@@ -79,6 +84,7 @@ def describe(by_arm: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
         "cutoff": cutoff,
         "first_flag": {kind: flags[kind] for kind in ("same", "later", "none")},
         "later_by_evidence": {kind: kinds[kind] for kind in CLASSES},
+        "later_identifier_enough": enough,
         "delay": _delay(delays),
         "time_early": {
             name: harness._time_early(runs, cutoff, frozenset({WAVE}))[str(WAVE)]
@@ -161,7 +167,8 @@ def render(report: Mapping[str, Any], stamp: str) -> list[str]:
         + (
             f" Where it is later, it is by {delay['mean_steps']} steps and {delay['mean_minutes']} minutes on"
             f" average (median {delay['median_steps']:g} and {delay['median_minutes']:g});"
-            f" {d['later_by_evidence']['indicator']} of them had an exact identifier in the case."
+            f" {d['later_by_evidence']['indicator']} of them had an exact identifier in the case, and at"
+            f" {d['later_identifier_enough']} its points alone put the flag where arm {ARM} had it."
             if delay
             else ""
         )

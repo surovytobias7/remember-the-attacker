@@ -60,20 +60,21 @@ _KEYS = """
     fp_per_campaign_caught fresh from_cache from_run gateways generator_version
     genuine_customers_with_exact_match guard_passes header hold indicator indicator_and_pattern
     indicator_and_recall inputTokens input_tokens invalid_answer landlord_payee later later_by_evidence
-    lift_pp login mean mean_minutes mean_steps median_minutes median_steps median_stored memory memory_calls
-    memory_evidence memory_searches memory_weight missed_without_memory misses mode model model_call_seconds
-    model_calls model_fallbacks most_held most_returned n_live name neither new_devices no_fallback none
-    only_baseline only_treatment outputTokens output_tokens p p_holm parallel password_resets patterns
-    pause_seconds pauses per_100_sessions per_arm per_world pin pins planned_until poisoning poisoning_arms
-    prefetch primary reason reasons recorded records repeat_of repeats restores retries retry_reasons returned
-    ring_accounts_flagged_share ring_after_confirmation role run run_id runnable runs runs_used same
-    schema_sha256 sd seconds seed seeds share share_with_campaign_events shared_devices signals spread started
-    status step_up step_ups step_ups_per_100_benign_sessions steps strict sum_d support sweep
-    sweep_without_points system_prompt_sha256 targeted_actions tau this_run time_early tokens total total_eur
-    transaction treatment tuning_benign_fp tuning_freeze_commit unused updates verdict views views_asked wave
-    wave1_caught_before wave1_minutes_early wave1_steps_early wave2_caught_before wave2_caught_before_at_a
-    wave2_caught_before_at_c wave2_minutes_early wave2_steps_early wave3_caught_before wave3_minutes_early
-    wave3_steps_early waves_shown without_points worlds worlds_over_budget worlds_over_guard_margin
+    later_identifier_enough lift_pp login mean mean_minutes mean_steps median_minutes median_steps
+    median_stored memory memory_calls memory_evidence memory_searches memory_weight missed_without_memory
+    misses mode model model_call_seconds model_calls model_fallbacks most_held most_returned n_live name
+    neither new_devices no_fallback none only_baseline only_treatment outputTokens output_tokens p p_holm
+    parallel password_resets patterns pause_seconds pauses per_100_sessions per_arm per_world pin pins
+    planned_until poisoning poisoning_arms prefetch primary reason reasons recorded records repeat_of repeats
+    restores retries retry_reasons returned ring_accounts_flagged_share ring_after_confirmation role run
+    run_id runnable runs runs_used same schema_sha256 sd seconds seed seeds share share_with_campaign_events
+    shared_devices signals spread started status step_up step_ups step_ups_per_100_benign_sessions steps
+    strict sum_d support sweep sweep_without_points system_prompt_sha256 targeted_actions tau this_run
+    time_early tokens total total_eur transaction treatment tuning_benign_fp tuning_freeze_commit unused
+    updates verdict views views_asked wave wave1_caught_before wave1_minutes_early wave1_steps_early
+    wave2_caught_before wave2_caught_before_at_a wave2_caught_before_at_c wave2_minutes_early
+    wave2_steps_early wave3_caught_before wave3_minutes_early wave3_steps_early waves_shown without_points
+    worlds worlds_over_budget worlds_over_guard_margin
 """
 # Every key of the report. "usage limit" is a pause's reason, counted by reason.
 KEYS = frozenset({"usage limit", *_KEYS.split()})

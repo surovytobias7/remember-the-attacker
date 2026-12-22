@@ -24,10 +24,12 @@ was missing.
     (first flag to completion; a miss counts as zero), next to arm A's published one;
   - **every cutoff**: the campaigns caught early and the share of genuine customers flagged, without the
     points.
-- **Two additions after the count.** The later flags are split by the strongest memory evidence at the first
-  flag, because an exact identifier needs no Meko; and the report counts the genuine customers whose case had
-  an exact match with a confirmed attack (none, as [`docs/world.md`](../world.md) says of the world). No
-  other count or definition changed.
+- **Three additions after the count.** The later flags are split by the strongest memory evidence at the
+  first flag, because an exact identifier needs no Meko. The report counts the genuine customers whose case
+  had an exact match with a confirmed attack (none, as [`docs/world.md`](../world.md) says of the world). And,
+  after a review: a case with an exact identifier can also have the points for a recalled signal, so the
+  report counts at how many of the later flags the identifier's points alone put the flag where arm C had
+  it. No other count or definition changed.
 - **What it cannot say.** The model had been told the confirmed patterns that the code had verified in the
   case when it gave its risks. So the score without the points is not arm C without memory, and what is left
   of arm C's lead over arm A mixes memory's effect on the answers with the difference between two runs of a
@@ -51,4 +53,4 @@ first block has a score of 91 at a cutoff of 89, and 80 without the points. Not 
 flags come, the mean time early without the points, and anything about the other cutoffs without them. With
 the rules agents, whose risks do not depend on memory, the rescored arm C must be arm A, and on two
 development worlds it is, at every cutoff and in its time early; a test holds that. The rule, the code, its
-tests and this entry, without the two additions, were committed before the saved runs were read for it.
+tests and this entry, without the three additions, were committed before the saved runs were read for it.
