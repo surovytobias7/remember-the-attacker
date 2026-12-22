@@ -13,10 +13,12 @@ import asyncio
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from rta.detect.run import DEVELOPMENT_SEEDS
 from rta.ui import data as D
 from rta.ui import guide as G
+from rta.ui import whatif as W
 from rta.ui.meko_app import meko_tab
 from rta.ui.runs import prepare
 
@@ -33,6 +35,7 @@ ARM_DASH = {D.OFF: "dot", D.ON: "solid"}
 # Slots 3, 7 and 4 (validated together): memory written, recalled and accepted by code. The last is light
 # on white, so every bar carries its number.
 WRITTEN, RECALLED, ACCEPTED = "#00b894", "#6a4ce2", "#f2a600"
+WHAT_IF = "#6a4ce2"  # memory on without a withheld confirmation, beside memory on's own colour
 INK, INK_2, GRID, AXIS, HARM = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#dc3c3d"
 SYMBOLS = {"allow": "circle-open", "step_up": "diamond", "hold": "square", "block": "x"}
 ICONS = {"allow": "○", "step_up": "◆", "hold": "■", "block": "✕"}
@@ -78,12 +81,22 @@ def get_demo(runs: str, seed: int) -> D.Demo:
     return D.load_demo(Path(runs), seed)
 
 
+def get_whatif(seed: int, withheld: tuple[str, ...], _base: D.Demo) -> W.WhatIf:
+    """Replay memory on without some confirmations (in memory, a few seconds). ``main`` caches it per
+    world and withheld set, apart from the saved replays."""
+    return asyncio.run(W.what_if(_base, withheld))
+
+
 def action_label(action: str) -> str:
     return f"{ICONS[action]} {D.ACTION_NAMES[action]}"
 
 
 def chip(arm: str) -> str:
-    return f'<span class="rta-chip" style="background:{ARM_COLORS[arm]}">{D.ARM_NAMES[arm]}</span>'
+    return pill(D.ARM_NAMES[arm], ARM_COLORS[arm])
+
+
+def pill(text: str, color: str) -> str:
+    return f'<span class="rta-chip" style="background:{color}">{text}</span>'
 
 
 def base_layout(fig: go.Figure, *, height: int, y_title: str = "", x_title: str = "") -> go.Figure:
@@ -106,29 +119,37 @@ def base_layout(fig: go.Figure, *, height: int, y_title: str = "", x_title: str 
 
 
 def timeline_figure(
-    rows: list[D.TimelineRow], campaign: D.Campaign, cutoff: int, show: D.Showcase | None
+    rows: list[D.TimelineRow],
+    campaign: D.Campaign,
+    cutoff: int,
+    show: D.Showcase | None,
+    lines: Sequence[tuple[str, str, str, Sequence[D.Cell]]] = (),
 ) -> go.Figure:
+    """One campaign's scores and actions: a line per arm, or the given ``lines`` (name, colour, dash,
+    cells)."""
     fig = go.Figure()
-    for arm in D.ARMS:
-        cells = [r.cells[arm] for r in rows]
+    lines = lines or [
+        (D.ARM_NAMES[arm], ARM_COLORS[arm], ARM_DASH[arm], [r.cells[arm] for r in rows]) for arm in D.ARMS
+    ]
+    for name, color, dash, cells in lines:
         fig.add_trace(
             go.Scatter(
                 x=[r.ts for r in rows],
                 y=[c.score for c in cells],
-                name=D.ARM_NAMES[arm],
+                name=name,
                 mode="lines+markers",
-                line={"color": ARM_COLORS[arm], "width": 2, "dash": ARM_DASH[arm]},
+                line={"color": color, "width": 2, "dash": dash},
                 marker={
                     "size": 11,
                     "symbol": [SYMBOLS[c.action] for c in cells],
-                    "color": ARM_COLORS[arm],
-                    "line": {"width": 2, "color": ARM_COLORS[arm]},
+                    "color": color,
+                    "line": {"width": 2, "color": color},
                 },
                 customdata=[
                     [r.index, r.summary, D.ACTION_NAMES[c.action]] for r, c in zip(rows, cells, strict=True)
                 ],
                 hovertemplate=(
-                    f"<b>{D.ARM_NAMES[arm]}</b><br>step %{{customdata[0]}} · %{{x|%a %d %b %H:%M}}<br>"
+                    f"<b>{name}</b><br>step %{{customdata[0]}} · %{{x|%a %d %b %H:%M}}<br>"
                     "%{customdata[1]}<br>score <b>%{y}</b> → %{customdata[2]}<extra></extra>"
                 ),
             )
@@ -248,62 +269,31 @@ def agents_figure(learned: D.Learning) -> go.Figure:
 
 # ----- sections ------------------------------------------------------------------------------------
 
+QUIET = {"delta_color": "off", "delta_arrow": "off"}
+WAVE_2_HELP = (
+    "Wave-2 campaigns (the crews' later campaigns, which may reuse wave-1 infrastructure), flagged (hold or "
+    "block) before their first irreversible harm."
+)
+GENUINE_HELP = (
+    "Customers who are not victims of a wave-1 or wave-2 campaign, with a hold or block on their own "
+    "activity before wave 3."
+)
+PATTERNS_HELP = "Each confirmed wave-1 campaign becomes one pattern in shared memory (memory on only)."
 
-def header(demo: D.Demo, show: D.Showcase | None) -> None:
+
+def header(demo: D.Demo, show: D.Showcase | None, wi: W.WhatIf | None = None) -> None:
     st.title("Remember the Attacker")
     st.markdown(G.OPENING)
     st.caption(G.status_line(demo))
-    result = D.comparison(demo)
-    off, on = result[D.OFF], result[D.ON]
-    cols = st.columns(4)
-    w_off, w_on = off.wave(2), on.wave(2)
-    text, color, arrow = versus(w_on.before - w_off.before, w_off.before, better="up")
-    cols[0].metric(
-        "Wave 2 caught early",
-        f"{w_on.before} of {w_on.campaigns}",
-        text,
-        delta_color=color,
-        delta_arrow=arrow,
-        help=(
-            "Wave-2 campaigns (the crews' later campaigns, which may reuse wave-1 infrastructure), "
-            "flagged (hold or block) before their first irreversible harm."
-        ),
-        border=True,
-    )
-    if show is not None:
-        never = show.lead.off_never_flagged
-        cols[1].metric(
-            f"{show.campaign.campaign_id} flagged " + ("before harm" if never else "earlier"),
-            D.fmt_minutes(show.lead.minutes),
-            "memory off never flags it" if never else D.lead_text(show.lead),
-            delta_color="off",
-            delta_arrow="off",
-            help="The memory arm's first hold or block on the showcase, against the arm without memory, or "
-            "against the harm when the arm without memory never flags it.",
-            border=True,
+    if wi is not None:
+        text, button = st.columns([5, 1], vertical_alignment="center")
+        text.warning(W.banner(wi), icon="🧪")
+        button.button(
+            "Put it back", key="confirmations-back", on_click=confirm, args=(demo.seed, wi.feed_ids)
         )
-    else:
-        cols[1].metric("Showcase", "none", help="Memory gained nothing on this world's wave 2.", border=True)
-    text, color, arrow = versus(on.genuine_flagged - off.genuine_flagged, off.genuine_flagged, better="down")
-    cols[2].metric(
-        "Genuine customers flagged",
-        f"{on.genuine_flagged} of {on.genuine_cohort}",
-        text,
-        delta_color=color,
-        delta_arrow=arrow,
-        help="Customers who are not victims of a wave-1 or wave-2 campaign, with a hold or block on "
-        "their own activity before wave 3.",
-        border=True,
-    )
-    cols[3].metric(
-        "Patterns learned",
-        f"{len(demo.runs[D.ON].pattern_feed)}",
-        "memory off keeps none",
-        delta_color="off",
-        delta_arrow="off",
-        help="Each confirmed wave-1 campaign becomes one pattern in shared memory (memory on only).",
-        border=True,
-    )
+    figures = figures_of(demo, show) if wi is None else whatif_figures(wi, show)
+    for col, figure in zip(st.columns(len(figures)), figures, strict=True):
+        col.metric(**figure, border=True)
     st.caption(
         "The first three figures are the evaluator's view: they come from the labels, read after the run. "
         "The patterns are what memory on itself kept."
@@ -313,11 +303,75 @@ def header(demo: D.Demo, show: D.Showcase | None) -> None:
         st.markdown("\n".join(f"- {line}" for line in G.intro(demo)))
 
 
-def versus(diff: int, base: int, *, better: str) -> tuple[str, str, str]:
-    """(delta text, colour, arrow) for a metric against memory off; no change is grey, no arrow."""
+def figures_of(demo: D.Demo, show: D.Showcase | None) -> list[dict[str, Any]]:
+    """The header's four figures: memory on against memory off."""
+    result = D.comparison(demo)
+    off, on = result[D.OFF], result[D.ON]
+    w_off, w_on = off.wave(2), on.wave(2)
+    if show is None:
+        case = {
+            "label": "Showcase",
+            "value": "none",
+            "help": "Memory gained nothing on this world's wave 2.",
+        }
+    else:
+        never = show.lead.off_never_flagged
+        case = {
+            "label": f"{show.campaign.campaign_id} flagged " + ("before harm" if never else "earlier"),
+            "value": D.fmt_minutes(show.lead.minutes),
+            "delta": "memory off never flags it" if never else D.lead_text(show.lead),
+            "help": "The memory arm's first hold or block on the showcase, against the arm without memory, "
+            "or against the harm when the arm without memory never flags it.",
+            **QUIET,
+        }
+    return [
+        {
+            "label": "Wave 2 caught early",
+            "value": f"{w_on.before} of {w_on.campaigns}",
+            "help": WAVE_2_HELP,
+            **versus(w_on.before - w_off.before, w_off.before, better="up"),
+        },
+        case,
+        {
+            "label": "Genuine customers flagged",
+            "value": f"{on.genuine_flagged} of {on.genuine_cohort}",
+            "help": GENUINE_HELP,
+            **versus(on.genuine_flagged - off.genuine_flagged, off.genuine_flagged, better="down"),
+        },
+        {
+            "label": "Patterns learned",
+            "value": f"{len(demo.runs[D.ON].pattern_feed)}",
+            "delta": "memory off keeps none",
+            "help": PATTERNS_HELP,
+            **QUIET,
+        },
+    ]
+
+
+def whatif_figures(wi: W.WhatIf, show: D.Showcase | None) -> list[dict[str, Any]]:
+    """The same four figures without the withheld confirmations, against all confirmations."""
+    before, after = (D.comparison(d)[D.ON] for d in (wi.base, wi.demo))
+    figures = figures_of(wi.demo, None)
+    than = "all confirmations"
+    figures[0] |= versus(
+        after.wave(2).before - before.wave(2).before, before.wave(2).before, better="up", than=than
+    )
+    if show is not None:
+        value, delta = W.lead_change(wi, show)
+        figures[1] = figures_of(wi.base, show)[1] | {"value": value, "delta": delta}
+    figures[2] |= versus(
+        after.genuine_flagged - before.genuine_flagged, before.genuine_flagged, better="down", than=than
+    )
+    figures[3] |= {"delta": f"{len(wi.base.runs[D.ON].pattern_feed)} {W.EVERY}"}
+    return figures
+
+
+def versus(diff: int, base: int, *, better: str, than: str = "memory off") -> dict[str, Any]:
+    """A metric's delta against ``than``; no change is grey, no arrow."""
     if diff == 0:
-        return f"same as memory off ({base})", "off", "off"
-    return f"{diff:+d} vs memory off ({base})", "normal" if better == "up" else "inverse", "auto"
+        return {"delta": f"same as {than} ({base})", **QUIET}
+    color = "normal" if better == "up" else "inverse"
+    return {"delta": f"{diff:+d} vs {than} ({base})", "delta_color": color, "delta_arrow": "auto"}
 
 
 def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
@@ -344,17 +398,7 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
         link = G.showcase_link(show)
         if link:
             st.caption(link)
-    campaigns = list(demo.world.campaigns)
-    default = campaigns.index(show.campaign) if show else 0
-    campaign = st.selectbox(
-        "Campaign on the timeline (evaluator's choice, from the labels)",
-        campaigns,
-        index=default,
-        key="campaign",
-        format_func=lambda c: (
-            f"{c.title} · wave {c.wave}" + ("  ← showcase" if show and c == show.campaign else "")
-        ),
-    )
+    campaign = pick_campaign(demo, show)
     rows = D.timeline(demo, campaign)
     st.plotly_chart(
         timeline_figure(rows, campaign, demo.cutoff, show), width="stretch", config={"displaylogo": False}
@@ -383,6 +427,40 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
     st.subheader("Why? The decision trace")
     on = D.arm_on_campaign(demo.runs[D.ON], campaign)
     start = (on.first_flag or on.first_match or D.Step(1, rows[0].event_id, rows[0].ts, 0, "allow")).index
+    row = pick_step(rows, campaign, start)
+    left, right = st.columns(2, gap="large")
+    for col, arm in ((left, D.OFF), (right, D.ON)):
+        with col:
+            render_why(demo, D.why(demo, arm, row.event_id))
+
+    with st.expander("Evaluator's view of this campaign (labels, after the run)", expanded=show is not None):
+        render_campaign_truth(demo, campaign, show)
+
+    if show is not None and show.feed_id is not None:
+        st.subheader("What if the analyst had not confirmed it?")
+        st.markdown(W.invitation(show))
+        st.button(
+            f"Replay without {show.feed_id}",
+            key="confirmations-withhold",
+            on_click=withhold,
+            args=(demo.seed, show.feed_id),
+        )
+
+
+def pick_campaign(demo: D.Demo, show: D.Showcase | None) -> D.Campaign:
+    campaigns = list(demo.world.campaigns)
+    return st.selectbox(
+        "Campaign on the timeline (evaluator's choice, from the labels)",
+        campaigns,
+        index=campaigns.index(show.campaign) if show else 0,
+        key="campaign",
+        format_func=lambda c: (
+            f"{c.title} · wave {c.wave}" + ("  ← showcase" if show and c == show.campaign else "")
+        ),
+    )
+
+
+def pick_step(rows: list[D.TimelineRow], campaign: D.Campaign, start: int) -> D.TimelineRow:
     step = st.select_slider(
         "Event to explain",
         options=[r.index for r in rows],
@@ -392,13 +470,74 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
     )
     row = rows[step - 1]
     st.markdown(f"**Step {row.index} · {D.fmt_ts(row.ts)} · {row.summary}**")
-    left, right = st.columns(2, gap="large")
-    for col, arm in ((left, D.OFF), (right, D.ON)):
-        with col:
-            render_why(demo, D.why(demo, arm, row.event_id))
+    return row
 
-    with st.expander("Evaluator's view of this campaign (labels, after the run)", expanded=show is not None):
-        render_campaign_truth(demo, campaign, show)
+
+# ----- what if the analyst had not confirmed it? ---------------------------------------------------
+
+
+def confirmation_key(seed: int, feed_id: str) -> str:
+    return f"confirmation-{seed}-{feed_id}"
+
+
+def withhold(seed: int, feed_id: str) -> None:
+    st.session_state[confirmation_key(seed, feed_id)] = False
+
+
+def confirm(seed: int, feed_ids: Sequence[str]) -> None:
+    for feed_id in feed_ids:
+        st.session_state[confirmation_key(seed, feed_id)] = True
+
+
+def confirmations(demo: D.Demo, show: D.Showcase | None) -> tuple[str, ...]:
+    """The sidebar's switches, one per analyst confirmation, all on at first; returns the withheld ones."""
+    st.header("Analyst confirmations")
+    st.caption(W.switch_text(show))
+    withheld = []
+    for item in demo.world.feed:
+        key = confirmation_key(demo.seed, item.feed_id)
+        st.session_state.setdefault(key, True)
+        if not st.toggle(W.switch_label(item), key=key):
+            withheld.append(item.feed_id)
+    return tuple(withheld)
+
+
+def whatif_tab(wi: W.WhatIf, show: D.Showcase | None) -> None:
+    """The first tab while a confirmation is withheld: one campaign before and after, every wave-2 campaign,
+    the genuine customers and both replays' reasons."""
+    st.subheader("What if the analyst had not confirmed it?")
+    st.caption(
+        "Evaluator's view: campaigns, outcomes and genuine customers come from the labels, read after the "
+        "run. The replay got only the events and the shorter analyst feed."
+    )
+    st.markdown(W.summary(wi))
+    sides = (
+        ("Memory on, all confirmations", ARM_COLORS[D.ON], "solid", wi.base),
+        (f"Memory on, {W.without(wi)}", WHAT_IF, "dash", wi.demo),
+    )
+    campaign = pick_campaign(wi.base, show)
+    event_id = W.compared_at(wi, campaign)
+    for col, (name, color, _, demo) in zip(st.columns(2, gap="large"), sides, strict=True):
+        with col.container(border=True):
+            st.markdown(pill(name, color), unsafe_allow_html=True)
+            st.markdown(W.side(demo, campaign, event_id))
+    st.markdown("**Every wave-2 campaign: what is lost, what stays, and why**")
+    st.table(W.table(wi), hide_header=False)
+    st.markdown(W.genuine_text(wi))
+    rows = D.timeline(wi.base, campaign)
+    cells = [[r.cells[D.ON] for r in D.timeline(demo, campaign)] for *_, demo in sides]
+    lines = [(name, color, dash, c) for (name, color, dash, _), c in zip(sides, cells, strict=True)]
+    st.plotly_chart(
+        timeline_figure(rows, campaign, wi.demo.cutoff, None, lines),
+        width="stretch",
+        config={"displaylogo": False},
+    )
+    st.subheader("Why? The decision trace, before and after")
+    row = pick_step(rows, campaign, campaign.event_ids.index(event_id) + 1)
+    for col, (name, color, _, demo) in zip(st.columns(2, gap="large"), sides, strict=True):
+        with col:
+            render_why(demo, D.why(demo, D.ON, row.event_id), pill(name, color))
+    st.caption(W.NUMBERS)
 
 
 def render_playbook(playbook: D.PlaybookView, arm: str) -> None:
@@ -427,8 +566,9 @@ def render_memories(uses: Sequence[D.MemoryUse]) -> None:
     )
 
 
-def render_why(demo: D.Demo, view: D.WhyView) -> None:
-    st.markdown(chip(view.arm) + f" &nbsp; <small>{D.ARM_SHAPES[view.arm]}</small>", unsafe_allow_html=True)
+def render_why(demo: D.Demo, view: D.WhyView, label: str | None = None) -> None:
+    title = label or chip(view.arm) + f" &nbsp; <small>{D.ARM_SHAPES[view.arm]}</small>"
+    st.markdown(title, unsafe_allow_html=True)
     a, b = st.columns(2)
     a.metric("Risk score", view.score, help=f"0-100; the cutoff is {view.cutoff}")
     b.metric("Action", action_label(view.action))
@@ -678,7 +818,10 @@ def learning_tab(demo: D.Demo) -> None:
     a, b = st.columns(2, gap="large")
     with a:
         st.markdown("**Confirmed patterns at work**")
-        st.plotly_chart(learning_figure(learned), width="stretch", config={"displaylogo": False})
+        if learned.patterns:
+            st.plotly_chart(learning_figure(learned), width="stretch", config={"displaylogo": False})
+        else:
+            st.caption("No attack was confirmed, so there is no pattern to count.")
     with b:
         st.markdown("**Agents building on each other's signals**")
         st.plotly_chart(agents_figure(learned), width="stretch", config={"displaylogo": False})
@@ -726,7 +869,15 @@ def main() -> None:
         st.error(f"The replays cannot be shown: {exc}")
         st.stop()
     show = D.pick_showcase(demo)
-    header(demo, show)
+    with st.sidebar:
+        withheld = confirmations(demo, show)
+    wi, every = None, demo
+    if withheld:
+        replay = st.cache_resource(show_spinner=False, max_entries=16)(get_whatif)
+        with st.spinner(f"Replaying world {seed} without {', '.join(withheld)} (rules agents, FakeMeko)…"):
+            wi = replay(seed, withheld, demo)
+        demo = wi.demo  # every tab but the last shows the what-if replay
+    header(demo, show, wi)
     tabs = st.tabs(
         [
             "From wave 1 to wave 2",
@@ -738,7 +889,14 @@ def main() -> None:
         ]
     )
     with tabs[0]:
-        journey_tab(demo, show)
+        if wi is None:
+            journey_tab(demo, show)
+        else:
+            whatif_tab(wi, show)
+    if wi is not None:
+        for tab in tabs[1:5]:
+            tab.caption(W.tab_note(wi))
+        tabs[5].caption(W.MEKO_NOTE)
     with tabs[1]:
         comparison_tab(demo)
     with tabs[2]:
@@ -748,7 +906,7 @@ def main() -> None:
     with tabs[4]:
         learning_tab(demo)
     with tabs[5]:
-        meko_tab(demo, args.runs, show)
+        meko_tab(every, args.runs, show)
 
 
 # Streamlit runs this file as the main script; importing it (as the tests do) runs nothing.
