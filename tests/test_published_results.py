@@ -504,6 +504,8 @@ def statements(report: dict[str, Any]) -> list[str]:
     lead = {key: (ours[key] - bare[key], ours[key] - theirs[key]) for key in ("mean_steps", "mean_minutes")}
     assert round(lead["mean_steps"][0] / lead["mean_steps"][1], 2) == 0.5  # "Half of that lead in steps"
     assert 0.7 < lead["mean_minutes"][0] / lead["mean_minutes"][1] < 0.8  # "about three quarters of it"
+    assert weight["genuine_customers_with_exact_match"] == 0  # so other points "did cost false alarms"
+    flagged = round(weight["sweep_without_points"][tau["C"] - 1]["benign_fp_rate"] * total)
     low, mid, high = SHARES
     for name in ALL:  # "The cutoffs for 5% are the frozen ones."
         assert strict[name][high]["cutoff"] == tau[name]
@@ -571,6 +573,8 @@ def statements(report: dict[str, Any]) -> list[str]:
         f" {delay['mean_steps']} steps and {delay['mean_minutes']} minutes on average (median"
         f" {delay['median_steps']:g} steps and {delay['median_minutes']:g} minutes); at {flags['same']} it is"
         " the same event",
+        f"they did cost false alarms: {c['benign_fp_customers']} genuine customers flagged instead of"
+        f" {flagged}",
         f"{lead['mean_steps'][0]:.2f} of the {lead['mean_steps'][1]:.2f} steps, and"
         f" {lead['mean_minutes'][0]:.1f} of the {lead['mean_minutes'][1]:.1f} minutes",
         f"All {flags['later']} cases had an exact identifier of a confirmed attack at C's first flag",
