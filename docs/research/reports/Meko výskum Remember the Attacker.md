@@ -40,7 +40,7 @@ No search in any test reached the "high" band. An agent that obeyed Meko's `agen
 
 ### Every relevant feature has a job, a verified status and a workaround
 
-The table maps each Meko feature to its role in the detector. "Core" features carry real weight in detection or explanation. "Showcase" features are cheap and visible, but do not carry that weight.
+The table maps each Meko feature to its role in the detector. "Core" features carry real weight in detection or explanation. "Showcase" features are cheap additions that do not carry that weight.
 
 | Meko feature | Role in Remember the Attacker | How to use it | Verified status and workaround |
 |---|---|---|---|
@@ -150,7 +150,7 @@ The pipeline is deterministic. A seeded generator writes events into Postgres. A
 
 The fixed Meko protocol per case is: an exact SQL lookup of the case's entities (customer, device, payee, caller number) in Postgres, because in the phase 2 noise test a query naming a customer, device or payee identifier ranked an expected planted row first in only 2 of 10 such queries ([research_phase_2.md](../research_notes/Meko%20výskum%20Remember%20the%20Attacker/research_phase_2.md), section 1); cross-customer joins (shared device, payee) also stay in SQL; a `memory_search` in `rta-signals` only for behavior-level recall across channels, optionally narrowed with `run_id` if signals are written under one conversation per customer (a semantic filter, not an exact lookup; to be tested in the build); one `context_search` in `rta-patterns` with a behavior-only description, whose top results are candidates for the verification step, not accepted by score; one `memory_add` per channel that actually raised a risk signal; one coordinator-owned `conversation_add_message` per decision, with ids instead of raw text in `input`; one `artifact_put` for the final case file; and one `track_token_usage`. Conversations are owned by the agent that created them (`agent_id_mismatch` otherwise), so the case manager owns the case conversation and specialists pass its `conversation_id` on their reads so their spans nest under the case trace ([agent-id conventions](https://github.com/yugabyte/meko-skills/blob/main/skills/meko-mcp-tools/references/tools-agent-id-conventions.md)). Whether a read under another agent's conversation id is accepted is untested.
 
-### The innovation is governance that Meko does not ship and attackers would exploit
+### Governance that Meko does not ship and attackers would exploit
 
 The goal is more than shared memory: **agents learn from each other without letting the attacker teach them**. Five mechanisms, each mapped to a Meko primitive, serve it.
 
@@ -186,7 +186,7 @@ Primary metrics are **campaigns caught before completion** (completion = money l
 
 Required trace walkthroughs: a wave-2 help-desk attack caught at the support call because of a wave-1 pattern, a benign "new phone" customer stepped up and then allowed, and a held-out infostealer case caught (or honestly missed) at the payee add. The UI is Streamlit with Plotly (timeline lanes per channel, agent activity feed, "Why?" panel with SQL evidence, Meko memories and matched pattern side by side, memory on/off chart, analyst queue), reading precomputed runs so the recording never waits on Meko.
 
-The README should contain a demo GIF, a results table, a Mermaid architecture diagram, a **"How we use Meko" table** with one row per feature linking to the exact code line, a five-minute quickstart that works without keys (precomputed `demo_runs/`), reproduction commands, cost, and limitations and ethics (synthetic data only; fraud detection is carved out of the EU AI Act's Annex III credit-scoring category, so the project should not claim "high-risk AI" compliance ([EU AI Act Annex III](https://ai-act-service-desk.ec.europa.eu/en/ai-act/annex-3))). A suggested layout:
+The README should contain a badge row, a demo GIF, a results table, a Mermaid architecture diagram, a **"How we use Meko" table** with one row per feature linking to the exact code line, a five-minute quickstart that works without keys (precomputed `demo_runs/`), reproduction commands, cost, and limitations and ethics (synthetic data only; fraud detection is carved out of the EU AI Act's Annex III credit-scoring category, so the project should not claim "high-risk AI" compliance ([EU AI Act Annex III](https://ai-act-service-desk.ec.europa.eu/en/ai-act/annex-3))). A suggested repository layout:
 
 ```
 rta/
@@ -261,4 +261,4 @@ The concrete next steps, in order, are: (1) Meko granted the Standard plan on 20
 
 The research changed the picture of Meko in a useful direction. Meko is faster and more literal than its docs say, so it can serve as an in-line shared signal log, but it is also less curated: it does not deduplicate, filter by metadata, audit edits or keep promoted patterns searchable, and it quietly converts conversation text into memory. Those gaps are not obstacles to hide; they are the project's thesis. A detector that remembers attackers has to decide what deserves to be remembered, by whom, and for how long, and Meko's own primitives (separate datapacks, traces, a KB, self-learning, artifacts) are enough to build that governance on top.
 
-The decisive work is therefore not agent prompting but measurement discipline. If the generator gives memory a real signal, the per-case protocol keeps quota spend fixed, FakeMeko is calibrated against live Meko, and the poisoning arm reports safety next to recall, the entry can show something no vendor or memory library currently shows: collective memory that gets smarter across campaigns without letting the attacker write the lessons.
+The decisive work is therefore not agent prompting but measurement discipline. If the generator gives memory a real signal, the per-case protocol keeps quota spend fixed, FakeMeko is calibrated against live Meko, and the poisoning arm reports safety next to recall, the project can show something no vendor or memory library currently shows: collective memory that gets smarter across campaigns without letting the attacker write the lessons.

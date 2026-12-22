@@ -47,7 +47,7 @@ The commodity layer is per-user/per-agent fact extraction plus hybrid retrieval:
 - Mem0 itself says independent runs vary widely with dataset revision, answer model, top-k, reranking, prompts and judge. — [Mem0 blog](https://mem0.ai/blog/state-of-ai-agent-memory-2026)
 
 ### Inferences
-- "Agents share a memory" is already a commodity. Letta shared blocks, Mem0 `org_id` and Claude memory stores all do it. A demo that only shows agent A writing and agent B reading shows nothing new.
+- "Agents share a memory" is already a commodity. Letta shared blocks, Mem0 `org_id` and Claude memory stores all do it. A demo that only shows agent A writing and agent B reading adds nothing new.
 - Claude Managed Agents memory has the most similar governance primitives: read-only and read-write scopes plus version history. But it is a file store with no retrieval scoring, no decision traces and no promotion workflow.
 - Graphiti's bi-temporal invalidation is the proven idea worth borrowing for "attack pattern was valid from T1 until it was disproven at T2."
 - Mem0 weights agent-inferred facts equally to user-stated ones by default. That is exactly the weakness an attacker can exploit, and a fraud project should contrast with it.

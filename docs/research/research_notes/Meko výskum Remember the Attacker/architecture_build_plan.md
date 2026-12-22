@@ -290,7 +290,7 @@ Most code (generator, features, rules, guardrails, metrics) is deterministic and
 README order: problem → demo GIF → architecture → **Meko feature-by-feature table** → results → 5-minute quickstart → limitations.
 
 ### Cited Findings
-- Meko's `knowledgebase_search` is hybrid (semantic + keyword), and `context_search` merges memory, knowledge base and conversations in one call. — [Meko MCP server reference](https://docs.mekodata.ai/reference/mcp-server/)
+- For the Meko feature table: Meko's `knowledgebase_search` is hybrid (semantic + keyword), and `context_search` merges memory, knowledge base and conversations in one call. — [Meko MCP server reference](https://docs.mekodata.ai/reference/mcp-server/)
 
 ### Inferences
 - **README structure**:
@@ -377,4 +377,4 @@ Total ≈ 25 dev-days; trim #8 KB upload, AMP and the investigator chat if behin
 ### Gaps
 - Effort estimates are judgment-based, for a solo developer using Claude/ChatGPT coding assistants. No source.
 - Whether HackerEarth/Yugabyte offer raised Meko quotas for participants was not researched; ask in the hackathon Discord ([Meko Discord linked from docs](https://docs.mekodata.ai/)).
-- Meko "Learnings", "Self-learning" and "Trace and resume" pages exist in the docs navigation but were not fetched. They may offer extra Meko-feature hooks (e.g. a self-learning shortfalls report as a "memory quality" slide). — [Meko docs navigation](https://docs.mekodata.ai/)
+- Meko "Learnings", "Self-learning" and "Trace and resume" pages exist in the docs navigation but were not fetched. They may offer extra Meko-feature hooks (e.g. a self-learning shortfalls report as a "memory quality" measure). — [Meko docs navigation](https://docs.mekodata.ai/)
