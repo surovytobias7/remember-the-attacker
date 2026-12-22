@@ -247,9 +247,9 @@ because each arm's own agents' runs are read. The development mode above is unch
 
 **Where a run is found.** Under `<dir>`, an arm's run of world `s` is the directory named by the
 arm's fixed id, `run_id_for(s, memory, agents, poisoning)` (for example
-`seed-3-memory-patterns-model`), holding `summary.json` and `decisions.jsonl` (for arm C also
-`trace.jsonl`, read only for the memory evidence). Its one allowed repeat is the same arm's run
-written under `<dir>/repeat/<arm id>`. Every run and repeat has a run
+`seed-3-memory-patterns-model`), holding `summary.json` and `decisions.jsonl` (each run writes a
+`trace.jsonl` too; only arm C's is read, for the memory evidence). Its one allowed repeat is the same
+arm's run written under `<dir>/repeat/<arm id>`. Every run and repeat has a run
 id of its own (W5, F8 of [`docs/tuning-freeze.md`](tuning-freeze.md)): the arm's fixed id, the UTC
 start and a random suffix; a failed run's `failure.json` (or `run.json`) names its run id and
 reason. `summary.json` holds the arm's `memory` and `poisoning`, the `cutoff` its actions used, the

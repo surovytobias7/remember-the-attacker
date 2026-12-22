@@ -49,11 +49,12 @@ the same model agents. The study's numbers are from [`docs/results.md`](docs/res
   no memory 10 at cutoff 88 (where memory flags 5.3% of genuine customers, over the 5% budget), and 2
   and 1 at 89. At no cutoff within the budget does any arm catch more than 10 of 100.
 - **What made the difference:** remembering confirmed attacks. Shared signals alone caught 77 returning
-  campaigns; shared signals and confirmed patterns together caught 108 (H4). With memory, the detector
-  caught 35 campaigns that it did not catch without; the reverse happened twice. Of the 35, 30 had an
-  exact identifier of a confirmed attack in the case, such as a caller's phone number. Code matches these
-  without Meko; in 7 of the 30, a recalled memory had been verified too. Another 3 had only a pattern
-  recalled from memory (on FakeMeko), and 2 had no memory evidence
+  campaigns; shared signals and confirmed patterns together caught 108 (H4). The detector with
+  memory caught 35 returning campaigns before the harm that the detector without memory did not; the
+  reverse happened twice. Of the 35, 30 had an exact identifier of a confirmed attack in the case, such
+  as a caller's phone number. Code matches these without Meko; in 7 of the 30, a recalled memory had been
+  verified too. Another 3 had no exact identifier, but a pattern recalled from memory (on FakeMeko), and
+  2 had no memory evidence
   ([a description counted after the results, no test](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
 - **No confirmed difference:** shared signals alone against no memory (H3), and model agents without
   memory against plain rules (H5, 75 against 80).

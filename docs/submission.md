@@ -98,9 +98,12 @@ within one point of the cutoff.
 Most catches in the study had other evidence. Memory caught 35 returning campaigns early that arm A did
 not; the reverse happened twice. Of the 35, 30 had an exact identifier of a confirmed attack in the case,
 such as a caller's phone number, which code matches without Meko. In 7 of the 30, a recalled memory had
-been verified too. Only 3 had nothing but a recalled pattern, like the case above (on FakeMeko), and 2 had
-no memory evidence
+been verified too. Only 3 had a recalled pattern and no exact identifier, like the case above (on
+FakeMeko), and 2 had no memory evidence
 ([a description counted after the results, no test](results.md#what-memory-evidence-the-catches-had-description-no-test)).
+There is one more difference. The case above needed the points that code adds to the score for memory.
+None of arm C's 108 catches did: the model agents' own risks reached the cutoff. Memory reaches those
+agents through the confirmed patterns that code tells them about.
 
 The first of the [four walkthroughs of the reported runs](walkthroughs-reported.md) shows the common
 evidence: a caller's number leads to the block at the first event, and a recalled pattern is first
