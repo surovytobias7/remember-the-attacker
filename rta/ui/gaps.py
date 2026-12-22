@@ -296,8 +296,8 @@ def resolution_story(view: GapView) -> list[str]:
         lines.append(f"**Meko's self-learning verdict:** none ({meko['state']}).")
     if check["own_events"]:
         lines.append(
-            "The pattern was built from this very case, so this only shows that the lesson was stored and is "
-            "found. Which later cases matched it is in the table of cards above."
+            "The pattern was built from this very case, so this says nothing about a later one. Which later "
+            "cases matched it is in the table of cards above."
         )
     lines.append("The decision made then was not changed.")
     return lines
