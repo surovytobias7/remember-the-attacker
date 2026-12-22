@@ -48,8 +48,9 @@ the reason for each memory that is not accepted as a pattern (`rejected`), and t
 | `not_a_pattern` | Another kind of memory: a fact that Meko took from a conversation, or a passage of a document. |
 
 Tests plant such memories beside the genuine ones ([`tests/test_shared_patterns.py`](../tests/test_shared_patterns.py)).
-One plants the steps of a genuine customer as a "confirmed attack". Unsigned, or signed with another key, it
-changes no decision. Signed with our key it gets that customer flagged, so the signature is what stops it.
+One plants the steps of a genuine customer as a "confirmed attack" in an empty datapack. Unsigned, or signed with
+another key, it changes no decision. Signed with our key it gets that customer flagged, so the signature is what
+stops it.
 
 ## What a signature does not do
 
