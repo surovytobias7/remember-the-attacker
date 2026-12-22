@@ -279,13 +279,9 @@ def test_no_repeat_starts_from_the_end_date_on(record_path, tmp_path):
     date has passed, so the world is not repeated."""
 
     class Clock:
-        def __init__(self) -> None:
-            self.times = [datetime(2027, 1, 10, 23, 30, tzinfo=UTC)]
-
         def __call__(self) -> datetime:
-            now = self.times[-1]
-            self.times.append(now + timedelta(hours=1))  # each reading an hour later
-            return now
+            started = any(line["event"] == "start" for line in log_lines(tmp_path))
+            return datetime(2027, 1, 10, 23, 30, tzinfo=UTC) + timedelta(hours=started)
 
         async def sleep(self, seconds: float) -> None:
             return None
