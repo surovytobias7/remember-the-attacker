@@ -26,7 +26,7 @@ caught 75.** It also caught them earlier and flagged about the same share of gen
 | Twenty synthetic worlds | With memory (arm C) | Without memory (arm A) |
 |---|---|---|
 | Returning campaigns caught before the harm (wave 2) | **108 of 120** | 75 of 120 |
-| How early, on average (a miss counts as 0) | 49.3 minutes, 3.48 steps | 13.5 minutes, 1.68 steps |
+| How early in wave 2, on average (a miss counts as 0) | 49.3 minutes, 3.48 steps | 13.5 minutes, 1.68 steps |
 | Genuine customers flagged | 125 of 2,680 (4.7%) | 126 of 2,680 (4.7%) |
 | **New attacks caught before the harm (wave 3)** | **2 of 100** | **10 of 100** |
 
@@ -37,35 +37,36 @@ the same model agents ([full results](docs/results.md)).
 
 ![Campaigns caught before the harm, per wave and arm: C catches 108 of 120 wave-2 campaigns against A's 75; on wave 3 C catches 2 of 100 against A's 10](docs/images/results/early-catches.png)
 
-- **The main test,** fixed before any of these runs, rejects "memory makes no difference" in these
-  worlds: +27.5 percentage points, p = 0.000015.
-- **Memory did not help against new attacks:** it caught 2, against 10 without it, a difference the test
-  does not confirm. At no cutoff within the false-alarm budget does any arm
-  [catch more than 10 of 100](docs/results.md#cutoff-sweep-detection-against-false-positives).
-- **What made the difference:** remembering confirmed attacks. Memory added 35 returning campaigns
-  and lost 2. In 30 of the 35, the case had an exact identifier of a confirmed attack, such as a caller's
-  phone number, which code matches without Meko; in 3, a recalled pattern and no exact identifier; in 2,
-  no memory evidence
+- **The main test,** fixed before any of these runs, rejects "memory makes no difference" on wave 2: +27.5
+  percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm guard passed.
+- **Memory did not help against new attacks,** although the study expected it to: 2 caught, against 10
+  without it. The test for this confirms no difference. At no cutoff within the false-alarm budget does any
+  arm [catch more than 10 of 100](docs/results.md#cutoff-sweep-detection-against-false-positives).
+- **What made the difference:** remembering confirmed attacks: 108, against 77 with shared signals alone.
+  Compared with no memory, that is 35 more and 2 lost. In 30 of the 35, the case had an exact identifier
+  of a confirmed attack, such as a caller's phone number, which code matches without Meko; in 3, a
+  recalled pattern and no exact identifier; in 2, no memory evidence
   ([counted after the results, no test](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
-- **When returning attackers repeat only their steps** and reuse no exact identifier, memory catches 58 of
-  120 and the detector without memory 2, with 102 against 93 of 2,680 genuine customers flagged
-  ([development worlds](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026), rules agents,
-  FakeMeko; **not a study result**).
-- **No gain was confirmed** for shared signals alone (77 against 75 without memory) or for model agents
-  over plain rules (75 against 80, both without memory).
-- **Planted memories:** under simulated word-for-word extraction, no decision of the governed memory cited
-  a planted claim, as designed, against 42 of the ungoverned one.
+- **In a stress variant where returning attackers reuse no exact identifier,** memory catches 58 of 120
+  before the harm and the detector without memory 2, with 102 against 93 of 2,680 genuine customers
+  flagged ([development worlds](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026), rules
+  agents, FakeMeko; **not a study result**).
+- **Not confirmed as gains:** shared signals alone (77 against 75 without memory), and model agents over
+  plain rules (75 against 80, both without memory).
+- **Planted memories:** under simulated word-for-word extraction, no decision with governed memory cited a
+  planted claim, as designed; 42 with ungoverned memory did.
 - **Limits:** one generator of synthetic worlds, with [far more attacks](docs/world.md) than a real bank
-  sees. With or without memory, it goes over the 5% false-alarm budget in 8 or 9 of the 20 worlds.
+  sees (about 11% of events). With or without memory, the detector goes over the 5% false-alarm budget in
+  8 or 9 of the 20 worlds.
 
 ### What ran on live Meko
 
-On 15-16 December 2026 the detector with memory ran on live Meko on the two tuning worlds: about 500 each
-of decision turns, memory searches, context searches and memory writes. It caught and flagged as many as
-on FakeMeko. The cutoffs were fitted on these worlds, so this is **not a study result**
-([details](docs/tuning-results.md)). Not run yet: a [live replication](docs/live-january.md) on three study
-worlds, planned for January 2027, and a [live showcase](docs/live-showcase.md) of the Meko features used
-only on FakeMeko so far.
+On 15-16 December 2026 the detector with memory and the same model agents ran on live Meko, on the two
+tuning worlds. The two runs that count made about 500 each of decision turns, memory searches, context
+searches and memory writes, and caught and flagged as many as on FakeMeko. The cutoffs were fitted on
+these worlds, so this is **not a study result** ([details](docs/tuning-results.md)). Not run yet: a
+[live replication](docs/live-january.md) on three study worlds, planned for January 2027, and a
+[live showcase](docs/live-showcase.md) of the Meko features that the detector has used only on FakeMeko.
 
 ## See it
 

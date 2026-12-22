@@ -54,7 +54,8 @@ run). A memory-off run, if given, is the comparison for the first walkthrough; a
 1. **A campaign caught earlier thanks to a confirmed attack**, recalled by its steps or remembered by
    an exact identifier (the text says which). Among the wave-2 campaigns where the case of the memory
    arm's first hold or block counted a confirmed pattern no later than that flag, and, when a
-   memory-off run is given, that the memory arm flagged earlier than it (any flag counts as earlier when the memory-off arm never flagged the campaign):
+   memory-off run is given, that the memory arm flagged earlier than it (any flag counts as earlier
+   when the memory-off arm never flagged the campaign):
    preferred one memory caught before the harm and the memory-off arm did not, then a first match
    by behaviour (a Meko candidate that code verified) over an exact indicator, then caught before
    the harm, then never flagged without memory, then the longest lead in events, then the campaign

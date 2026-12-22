@@ -59,7 +59,8 @@ before any decision, trace, event or label of a reported world was read for this
    governance. A failed run is represented by its one repeat, as in the evaluation.
 2. **The three cases** are the ones the tool picks in that world. Its rules are in
    [`docs/walkthroughs.md`](walkthroughs.md), "Which cases". They were written on 14 Dec 2026,
-   before the tuning freeze and before any reported world existed, and have not changed since.
+   before the tuning freeze and before any reported world existed, and the way they pick has not
+   changed since.
 3. **One miss**, because memory did not help on new attacks: in the same world, the first wave-3
    campaign, in the order of the campaign ids, that arm C flagged neither before nor at its harm
    and that has at least one event at which arm C searched Meko. The case shown is the case of the
