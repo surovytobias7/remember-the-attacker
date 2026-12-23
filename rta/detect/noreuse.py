@@ -66,16 +66,23 @@ class World:
 def read_world(seed: int) -> World:
     if seed not in SEEDS:
         raise ValueError("a development world only: a seed from 100 to 119")
-    world = generate_stress(seed, VARIANT)
-    end = wave_3_starts(world)
+    world = up_to_wave_3(generate_stress(seed, VARIANT))
+    if any(
+        c["wave"] == 2 and any(c["reused_indicators"][k] for k in EXACT_KINDS) for c in world.truth.campaigns
+    ):
+        raise NoReuseError(f"seed {seed}: a wave-2 campaign reuses an exact identifier of wave 1")
+    return world
+
+
+def up_to_wave_3(world: WorldData) -> World:
+    """The world without anything from the first second of wave 3 on."""
+    seed, end = world.seed, wave_3_starts(world)
     events = [e for e in world.events if e["ts"] < end]
     truth = shown_world(world, PRE_FREEZE_WAVES)
     pairs = [(e, r) for e, r in zip(truth.events, truth.labels, strict=True) if e["ts"] < end]
     ids = {e["event_id"] for e, _ in pairs}
     if any(set(c["event_ids"]) - ids for c in truth.campaigns):
         raise NoReuseError(f"seed {seed}: a campaign of waves 1 and 2 is not over when wave 3 begins")
-    if any(c["wave"] == 2 and any(c["reused_indicators"][k] for k in EXACT_KINDS) for c in truth.campaigns):
-        raise NoReuseError(f"seed {seed}: a wave-2 campaign reuses an exact identifier of wave 1")
     truth = WorldData(
         seed, truth.accounts, [e for e, _ in pairs], [r for _, r in pairs], truth.campaigns,
         truth.manifest, truth.config,
