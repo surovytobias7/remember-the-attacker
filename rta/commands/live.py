@@ -1,6 +1,7 @@
 """``rta live``: the study's reservation in the quota ledger, the check before a replication world,
 and the live-run log (docs/live-runs.md). ``rta run --live-confirm`` runs a world live; this command
-books, checks and lists, and only ``check --connect`` calls the model and Meko."""
+books, checks and lists, and only ``check --connect`` calls the model and Meko (with
+``--try-datapacks`` it also makes two datapacks)."""
 
 from __future__ import annotations
 
@@ -43,6 +44,11 @@ def register(commands: argparse._SubParsersAction) -> None:
     check.add_argument(
         "--out", type=Path, default=Path("data/generated/live-runs"),
         help="with --connect: the folder the run will write to, checked too (default %(default)s)",
+    )  # fmt: skip
+    check.add_argument(
+        "--try-datapacks", action="store_true",
+        help="with --connect: also have Meko make two datapacks that nothing uses, as a run does. A run"
+        " whose datapacks cannot be made is lost for good. No quota, but two of the plan's datapacks",
     )  # fmt: skip
     check.set_defaults(handler=_check)
     runs = sub.add_parser("runs", help="list the live runs, how they ended and their retired datapacks")
@@ -88,6 +94,9 @@ def _check(args: argparse.Namespace) -> int:
     from rta.commands import settings_or_report
     from rta.detect.preflight import report
 
+    if args.try_datapacks and not args.connect:
+        print("--try-datapacks goes with --connect")
+        return 2
     settings = settings_or_report()
     if settings is None:
         return 2
@@ -100,7 +109,11 @@ def _check(args: argparse.Namespace) -> int:
         return 1
     if args.connect and not _connect(args, settings):
         return 1
+    if args.try_datapacks and not _try_datapacks(settings):
+        print(f"Do not start world {args.seed}: a run whose datapacks cannot be made is lost for good.")
+        return 1
     left = "the portal (rta budget reconcile)" + ("" if args.connect else ", the model and Meko (--connect)")
+    left += "" if args.try_datapacks else ", new datapacks (--connect --try-datapacks)"
     print(f"World {args.seed} may start{' then' if 'later' in states else ''}. Still to check: {left}.")
     return 0
 
@@ -121,6 +134,24 @@ def _connect(args: argparse.Namespace, settings: Settings) -> bool:
         print(f"NO    connection: {type(exc).__name__}")
     else:
         print(f"ok    connection: the model and Meko answered, and {args.out} can be written")
+        return True
+    return False
+
+
+def _try_datapacks(settings: Settings) -> bool:
+    import asyncio
+
+    from rta.detect.datapack_check import try_datapacks
+    from rta.detect.live_log import LiveRunRefused
+
+    try:
+        made = asyncio.run(try_datapacks(settings))
+    except LiveRunRefused as exc:
+        print(f"NO    new datapacks: {exc}")
+    except Exception as exc:
+        print(f"NO    new datapacks: {type(exc).__name__}")
+    else:
+        print(f"ok    new datapacks: Meko made {' and '.join(made)}")
         return True
     return False
 
