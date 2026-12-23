@@ -14,7 +14,9 @@ if TYPE_CHECKING:
     from rta.detect.preflight import Line
 
 
-def add_options(parser: argparse.ArgumentParser, name: str, *, again: str = "an earlier one") -> None:
+def add_options(
+    parser: argparse.ArgumentParser, name: str, *, again: str = "an earlier one", new_datapacks: bool = True
+) -> None:
     parser.add_argument(
         "--check", action="store_true",
         help="only say what would refuse the live run now: no Meko call, and no record written",
@@ -23,10 +25,11 @@ def add_options(parser: argparse.ArgumentParser, name: str, *, again: str = "an 
         "--live-confirm", action="store_true",
         help="run on live Meko (RTA_MEKO_MODE=live): spends quota. Without it nothing leaves the machine",
     )  # fmt: skip
-    parser.add_argument(
-        "--datapacks", type=_count, default=None, metavar="N",
-        help="how many datapacks the Meko portal lists now (needed for the live run)",
-    )  # fmt: skip
+    if new_datapacks:
+        parser.add_argument(
+            "--datapacks", type=_count, default=None, metavar="N",
+            help="how many datapacks the Meko portal lists now (needed for the live run)",
+        )  # fmt: skip
     parser.add_argument(
         "--portal", action="append", default=[], type=_reading, metavar="BUCKET=N",
         help="the portal's count this month for a bucket, if it shows one: the ledger takes the larger",
