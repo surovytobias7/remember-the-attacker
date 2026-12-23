@@ -9,9 +9,9 @@
 | **Learning** | An analyst's confirmation becomes a pattern that later cases are compared with. Meko's self-learning tools list the searches that found little. | Patterns: yes, by the detector. Self-learning tools: yes, by hand | [live runs](tuning-results.md#the-live-runs-of-arm-c), [one live decision](live-evidence.md#one-live-decision-step-by-step), recorded replies: [weak searches](../spikes/meko/out/08_artifacts_selflearning.json), [one asked again](../spikes/meko/out/09_promoted_and_verify.json) |
 | **Knowledge** | Fraud playbooks, and one card per confirmed pattern, explain a decision to the analyst. | Playbook: yes, by hand (one file). Cards: no | [recorded reply](../spikes/meko/out/06_knowledge_base.json), [test of the cards](../tests/test_pattern_cards.py) |
 | **Artifacts** | One case file per case update. Its sha256 goes into the turn. | Yes, by hand (one file) | [recorded reply](../spikes/meko/out/08_artifacts_selflearning.json) |
-| **Decision traces** | The turn holds the evidence ids, the signals, the score and the reasoning. | Yes, by the detector | [live runs](tuning-results.md#the-live-runs-of-arm-c), [one live decision](live-evidence.md#one-live-decision-step-by-step) (from the run's own trace, not the logged turn), [recorded reply](../spikes/meko/out/07_conversations_traces.json), [four traces to read](walkthroughs-reported.md) (FakeMeko) |
+| **Decision traces** | The turn holds the evidence ids, the signals, the score and the reasoning. | Yes, by the detector | [live runs](tuning-results.md#the-live-runs-of-arm-c), [one live decision](live-evidence.md#one-live-decision-step-by-step) (from the run's own trace, not the logged turn), [recorded reply](../spikes/meko/out/07_conversations_traces.json), [five traces to read](walkthroughs-reported.md) (FakeMeko) |
 | **Postgres inside the context** | An optional store (`--store postgres`): events, cases, decisions and the pattern registry, with the exact identifier joins in SQL. | Yes, by hand: a load test on Meko AMP. The detector: no, only on local PostgreSQL | recorded replies: [load test](../spikes/meko/out/10_amp.json), [features](../spikes/meko/out/12_amp_features.json); [test of the detector](../tests/test_detect_store_db.py) |
-| **Sharing context to improve it** | Four agents share one memory. An attack confirmed on one customer helps to judge the next. | Yes, by the detector | [live runs](tuning-results.md#the-live-runs-of-arm-c), [one live decision](live-evidence.md#one-live-decision-step-by-step), [recorded reply](../spikes/meko/out/04_sharing.json), [live smoke test](../tests/test_memory_live.py) |
+| **Sharing context to improve it** | Four agents write to one memory. The decider searches it for all of them, and code gives each agent the confirmed patterns it has verified. An attack confirmed on one customer helps to judge the next. | Yes, by the detector | [live runs](tuning-results.md#the-live-runs-of-arm-c), [one live decision](live-evidence.md#one-live-decision-step-by-step), [recorded reply](../spikes/meko/out/04_sharing.json), [live smoke test](../tests/test_memory_live.py) |
 
 - **By the detector:** arm C with the model agents, on the two tuning worlds, 15-16 December 2026.
   [Tuning results](tuning-results.md#the-live-runs-of-arm-c) has the counts of calls.
@@ -22,6 +22,12 @@
   and realistic-looking sample identifiers replaced with [reserved example values](../spikes/meko/README.md).
   The detector uses knowledge, artifacts and self-learning only in the demo, on FakeMeko.
 - **The study used FakeMeko:** all 120 reported runs, so no row above is a study result.
+
+## What Meko adds over a list in the process
+
+**For one detector in one process: no extra catches.** It keeps every confirmed pattern and every case in its own process, to check what a search returns. In a [stress test without reused identifiers](no-reuse.md#is-it-really-the-search), code that goes through these records with no search catches 61 of 120 returning attacks, and the searches bring 58 (development worlds, rules agents, FakeMeko; not a study result).
+
+**What Meko adds is a memory outside the process.** It outlasts a restart, more than one detector can read it, and every case update is logged there. By default our detector accepts a recalled pattern only if the same process learned it, so a restarted or a second detector rejects what Meko returns. With the opt-in [signed shared patterns](shared-memory.md) it takes the pattern from Meko itself, and rejects one that is unsigned, changed or copied from another datapack. That mode is off in the study, in `rta run` and in the demo, and has been tested on FakeMeko only.
 
 ## Who does what: SQL and Meko
 
