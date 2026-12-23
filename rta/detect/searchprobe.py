@@ -229,11 +229,15 @@ def _under_floor(seen: Seen) -> bool | None:
     full, returned = seen.row(CONTEXT, FULL), seen.answers[QUESTION.name]
     if full is None:
         return None if seen.cut(CONTEXT) else False
-    scores, cosines = [r.score for r in returned], [r.raw for r in returned]
-    return any(
-        value is not None and all(other is not None and value < other for other in others)
-        for value, others in ((full.score, scores), (full.raw, cosines))
-    )
+    below = []
+    for value, others in (
+        (full.score, [r.score for r in returned]),
+        (full.raw, [r.raw for r in returned]),
+    ):
+        known = [other for other in others if other is not None]
+        if value is not None and len(known) == len(others):
+            below.append(_below(value, known))
+    return True if True in below else None if None in below or not below else False
 
 
 def _floor(seen: Seen, _: Sequence[Seen]) -> bool | None:
@@ -258,7 +262,8 @@ def _near_copy(seen: Seen, _: Sequence[Seen]) -> bool | None:
 
 
 def _cap(seen: Seen, _: Sequence[Seen]) -> bool | None:
-    """The short answer is not the top of the long one: a better memory is missing from it."""
+    """The short answer is not the top of the long one: a better memory is missing from it, or it is shorter
+    than it could be. A memory about as good as the last one may be missing: only one of them fits."""
     if not (seen.fresh and seen.has(SEARCH_SHORT)):
         return None
     short, wide = seen.answers[SEARCH_SHORT.name], seen.answers[QUESTION.name]

@@ -101,7 +101,7 @@ of these two is not always the same.
 ### The rule, fixed before any live run
 
 For each topic every cause has one signature. "Lost" means that the full memory is not in the answer, or scores
-below all near ones. Values within 0.005 of each other are too close to tell.
+below all near ones. Where a rule says "below", a difference of up to 0.005 is too close to tell.
 
 | Possible cause | Its signature |
 |---|---|
@@ -109,17 +109,22 @@ below all near ones. Values within 0.005 of each other are too close to tell.
 | The similarity itself is low | Meko's similarity of the full memory is below that of every near one. (If a reply does not give it: the full memory's score is the lowest with "ocarina" too.) |
 | A score floor | `memory_search` leaves the full memory out, and `context_search` returns it with a score or a similarity below all that `memory_search` returned. |
 | A filter against repeats | The full memory is stored, but `memory_search` returns it for neither order of the words, and no floor explains it. |
-| A cap before the ranking | A memory of the long answer scores higher than one in the answer of three, but is missing there. |
+| A cap before the ranking | A memory of the long answer scores more than 0.005 higher than one in the answer of three, but is missing there. Or that answer has fewer than three, although the long one has more. |
 | The stored text is changed or merged | A memory is missing from the list, or its text is not the one sent. |
 | The asker's own memories are left out | The agent that stored the memories does not get one that the other agent gets. |
 | The form of the search text | The question loses the full memory, and the same words without semicolons do not. |
-| An old answer | The question that was asked before does not return new memories. The other two do. |
+| An old answer | The question that was asked before does not return new memories. The questions of the other topics do. |
 
 - **Shown:** the signature is there for every topic that can tell. **Ruled out:** for none of them. **In part:**
   for some. **Cannot tell:** no topic can tell, for example because a search had no answer.
 - Two causes can both be shown: a lowered score can then fall under a floor.
-- An answer with 30 memories is full. A memory that is not in it may only have ranked too low, so it does not
-  count as filtered or under a floor.
+- The first two causes are read from `memory_search`. If it does not return the memories they need, they are read
+  from `context_search`.
+- The floor, the filter, the cap, the asker's own memories and the form need all three near memories of this run
+  in the long answer. The floor and the filter also need all four texts stored as sent. Otherwise they cannot
+  tell.
+- An answer with 30 memories is full. If the full memory is not in it, it may only have ranked too low. That alone
+  does not show a floor, a filter, an old answer or a left-out own memory.
 - If the loss is there and every cause is ruled out, the cause is not on this list. We say that. If some cause
   "cannot tell", we say that instead.
 - If the full memory is in all three answers of three, the loss did not show, and the probe explains nothing.

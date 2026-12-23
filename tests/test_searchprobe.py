@@ -408,6 +408,28 @@ def test_a_full_answer_does_not_pass_for_a_filter_or_a_floor():
     assert told(room, cut) == {"score_floor": OPEN, "near_copy_filter": OPEN}
     assert told(room, (*near, full)) == {"score_floor": SHOWN, "near_copy_filter": RULED_OUT}
     assert told(room, room) == {"score_floor": RULED_OUT, "near_copy_filter": SHOWN}
+    # As good as the last one returned, or a little below it: too close to tell.
+    for score in (0.5, 0.4994):
+        tied = Row("lighthouse/full", "lighthouse", FULL, score, 0.88)
+        assert told(room, (*near, tied)) == {"score_floor": OPEN, "near_copy_filter": OPEN}
+
+
+def test_the_cap_needs_a_clearly_better_memory_or_a_short_answer():
+    topic, ids = TOPICS[0], dict.fromkeys(KINDS, True)
+    rows = {
+        kind: Row(f"lighthouse/{kind}", "lighthouse", kind, score)
+        for kind, score in zip(KINDS, (0.89, 0.861, 0.861, 0.86), strict=True)
+    }
+
+    def told(*kinds: str) -> str:
+        answers = {"question": tuple(rows.values()), "short": tuple(rows[kind] for kind in kinds)}
+        return read([Seen(topic, answers, ids, ids)])["causes"]["early_cap"]["state"]
+
+    assert told("full", "near-1", "near-2") == RULED_OUT
+    assert told("full", "near-1", "near-3") == RULED_OUT  # near-2 is only 0.001 better
+    assert told("near-1", "near-2", "near-3") == SHOWN
+    assert told("full", "near-1") == SHOWN
+    assert told() == SHOWN
 
 
 def older_first(ranked: Any, fake: Any, args: Any, floor: float) -> Any:
