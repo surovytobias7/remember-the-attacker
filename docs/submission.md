@@ -36,8 +36,8 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   campaigns early in the reported worlds; no-difference rejected.
 - **New attacks (wave 3, H2).** Wave 3 brings new playbooks on new infrastructure, which no confirmed attack
   describes. The preregistered hypothesis that memory catches more of it was not confirmed, and the result
-  points the other way: 2 against 10, Holm-adjusted p = 0.0645. At no cutoff within the 5% false-alarm budget
-  does any arm catch more than 10 of 100
+  points the other way: 2 against 10, Holm-adjusted p = 0.0645. Both counts depend strongly on the cutoff.
+  At no cutoff within the 5% false-alarm budget does any arm catch more than 10 of 100
   ([cutoff sweep](results.md#cutoff-sweep-detection-against-false-positives)). Separate exploratory work
   looks at this weakness ([hybrid detection](hybrid.md), [novel-attack detection](v2-novel-detection.md)).
 - **What made the difference: confirmed attacks (H4).** C beat B, which has shared signals only, on wave 2
@@ -84,7 +84,23 @@ two runs that count made about 500 decision turns, 500 memory searches, 500 cont
 memory writes. They caught as many campaigns as on FakeMeko (6 of 10 in wave 1, 12 of 12 in wave 2),
 flagged as many genuine customers (12 of 268) and gave the same cutoff. The cutoffs were fitted on these
 worlds, so this checks the stand-in and is **not a study result**
-([`docs/tuning-results.md`](tuning-results.md)).
+([`docs/tuning-results.md`](tuning-results.md)). What the two runs show was counted afterwards, on 22
+December ([the live runs, next to FakeMeko](live-evidence.md)):
+
+- **On live Meko, 99.5% of events got the same action as on FakeMeko** (4,266 of 4,287). Most events are
+  quiet and open no case; of the case updates, where the agents are asked, 483 of 498 did (97.0%). The model
+  was asked afresh in each run. With its answers held, live Meko's evidence changes no action, so the
+  differences are the model's and not Meko's.
+- **Live Meko almost never returned another case's signal that holds every word of the question:** for 1 of
+  89 such questions, FakeMeko for 98 of 98. Patterns that hold every word also had a lower median score than
+  the others. In these two worlds no action depended on it. We do not know the cause and have not tested it on
+  purpose ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
+- **We saw no old answers to repeated questions,** which another team reported
+  ([yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588)), but few were repeated within minutes.
+- **[One live decision, step by step](live-evidence.md#one-live-decision-step-by-step):** a returning attack
+  is blocked before the cash-out. Code accepted two of the three patterns that live Meko returned, and no
+  exact identifier matched. The points for these memories did not decide it: without them, and with the
+  same agent risks, it is still a block.
 
 The study itself ran on FakeMeko because the standard Meko quota does not cover twenty live worlds per
 arm. It therefore tests this memory design, not Meko's own retrieval: the pattern search asks for three
