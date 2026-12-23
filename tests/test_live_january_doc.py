@@ -21,11 +21,16 @@ OPTIONS = [f"--cost={bucket}=1" for bucket in RUN_BUCKETS] + [
 
 
 def commands(text: str) -> list[list[str]]:
-    """Every ``rta`` command of a page, in its blocks and its tables, without ``rta``."""
+    """Every ``rta`` command of a page, in its blocks and its tables, without ``rta``. A shell variable of
+    one capital word has the value that the page gives it, and ``$(tail -n 1 …)`` the options that
+    ``rta budget reconcile`` prints."""
     blocks = "\n".join(re.findall(r"^ *```sh\n(.*?)^ *```", text, re.DOTALL | re.MULTILINE))
     lines = [re.sub(r"\s#.*", "", line) for line in re.sub(r"\\\n\s*", " ", blocks).splitlines()]
     lines += re.findall(r"`((?:RTA_\w+=\w+ )*uv run rta [^`]*)`", text)
     found = [match[1] for line in lines if (match := re.search(r'(?:uv run rta|/rta") (.*)', line))]
+    given = dict(re.findall(r"\b([A-Z]+)=(\d+)\b", "\n".join(lines)))
+    found = [re.sub(r"\$([A-Z]+)\b", lambda name: given.get(name[1], name[0]), line) for line in found]
+    found = [re.sub(r"\$\(tail -n 1 [^)]*\)", "<options>", line).split(" | ")[0] for line in found]
     filled = [command.replace("<options>", " ".join(OPTIONS)) for command in found]
     return [shlex.split(re.sub(r"<[^>]*>", "1", command)) for command in filled]
 
@@ -56,3 +61,33 @@ def test_the_reservation_is_the_freeze_record_s():
     assert dict(item.split("=") for item in reserve.cost) == {
         bucket: str(record.costs[bucket].cost) for bucket in RUN_BUCKETS
     }
+
+
+def test_the_steps_of_the_day_fit_together():
+    """A world is never started without the check that makes new datapacks, and the run takes its options from
+    the file that the reconciliation just before it wrote."""
+    day = TEXT.split("\n## On the day\n", 1)[1].split("\n## ", 1)[0]
+    given = parsed(day)
+    assert [args.command for args in given] == ["live", "live", "budget", "run", "live"]
+    check, reconcile, run = given[1:4]
+    assert (check.seed, check.connect, check.try_datapacks) == (3, True, True)
+    assert (reconcile.worlds_done, reconcile.repeats_used) == (0, 0)
+    assert (str(reconcile.out), str(run.out)) == ("$RUNS/reconcile-3-1.json", "$RUNS")
+    assert f'RUNS="$PWD/{check.out.as_posix()}"' in day  # the folder that the check tried
+    written, read = re.search(r"\| tee (\S+)", day), re.search(r"\$\(tail -n 1 (\S+)\)", day)
+    assert written is not None
+    assert read is not None
+    assert written[1] == read[1]
+
+
+def test_the_page_names_every_place_that_calls_the_replication_planned():
+    """ "What to publish" lists them, so none is left behind after the runs."""
+    listed = TEXT.split("still call the replication planned:", 1)[1].split("\n4. ", 1)[0]
+    apart = {"protocol-changes", "research"}
+    files = [path for kind in ("docs/**/*.md", "rta/**/*.py") for path in ROOT.glob(kind)
+             if path.parent.name not in apart]  # fmt: skip
+    planned = {path.relative_to(ROOT).as_posix() for path in files
+               if "lanned for January" in " ".join(path.read_text("utf-8").split())}  # fmt: skip
+    planned.discard("docs/live-january.md")
+    assert planned
+    assert not {name for name in planned if name.removeprefix("docs/") not in listed}
