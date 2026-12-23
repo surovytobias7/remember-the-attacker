@@ -32,16 +32,19 @@ from typing import Any
 import pytest
 
 import rta
+import rta.freeze
 from rta.cli import main
 from rta.config import Settings
-from rta.detect import live, preflight, replication, tuning
+from rta.detect import datapack_check, live, preflight, replication, tuning
 from rta.detect.claude_cli import CliReply
 from rta.detect.live import RUN_BUCKETS, STUDY_POOL, LiveOptions, LiveRunFailed, run_live_world
 from rta.detect.live_log import LiveLog, LiveRunRefused
 from rta.detect.model_client import ModelClient
+from rta.detect.model_runs import run_world_model
 from rta.detect.run import run_id_for, run_world
 from rta.freeze import load_record
 from rta.memory import FakeMeko, MekoError, MemoryGateway, QuotaLedger, TransportFailed
+from rta.memory.errors import LedgerCorrupt
 from rta.memory.factory import datapacks_from
 from tests.test_model_mode import FakeCli, client
 
@@ -603,10 +606,9 @@ def test_rta_live_check_sees_the_log_the_settings_and_the_seed(january, live_set
     assert "not-a-key" not in out
 
 
-def test_rta_live_check_can_ask_the_model_and_meko(january, live_settings, capsys, monkeypatch, tmp_path):
-    """``--connect``, here with the tests' CLI and a FakeMeko in the places of the real ones."""
-    monkeypatch.delenv("PYTEST_CURRENT_TEST")
-    move_clock(monkeypatch.setattr, datetime(2026, 12, 22, 9, 0, tzinfo=UTC))
+@pytest.fixture
+def connected(live_settings, monkeypatch) -> tuple[FakeMeko, FakeCli]:
+    """``--connect`` with a FakeMeko and the tests' CLI in the places of the real ones."""
     meko, cli = FakeMeko(spends_quota=True), FakeCli()
 
     def gateway(settings: Settings, *, agent_id: str, run_id: str, **_: Any) -> MemoryGateway:
@@ -617,6 +619,13 @@ def test_rta_live_check_can_ask_the_model_and_meko(january, live_settings, capsy
 
     monkeypatch.setattr(live, "open_gateway", gateway)
     monkeypatch.setattr(ModelClient, "from_settings", lambda **kwargs: client(cli, **kwargs)[0])
+    return meko, cli
+
+
+def test_rta_live_check_can_ask_the_model_and_meko(january, connected, capsys, monkeypatch, tmp_path):
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")  # the live path refuses every test
+    move_clock(monkeypatch.setattr, datetime(2026, 12, 22, 9, 0, tzinfo=UTC))
+    meko, cli = connected
     command = ("live", "check", "--seed", "100", "--connect", "--out", str(tmp_path / "live"))
     assert rta_command(capsys, *command)[0] == 1  # no reservation: it asks nobody
     assert (cli.calls, meko.calls) == ([], [])
@@ -639,3 +648,108 @@ def test_rta_live_check_can_ask_the_model_and_meko(january, live_settings, capsy
         with pytest.raises(LiveRunRefused, match="another live run is going"):  # its own lock, too
             asyncio.run(live.connect(100, tmp_path / "live", Settings(), client(cli, strict=True)[0]))
         assert cli.restores == restores
+
+
+def test_rta_live_check_can_try_the_call_that_loses_a_world(january, connected, capsys, monkeypatch):
+    """``--try-datapacks`` meets the fault that no check right before a run meets: a run whose
+    datapacks cannot be made is lost for good."""
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")  # the live path refuses every test
+    meko, _ = connected
+    command = ("live", "check", "--seed", "100", "--connect", "--out", str(january), "--try-datapacks")
+    reserve(capsys)
+    before = ledger_file(january).read_bytes()
+    code, out = rta_command(capsys, *command)
+    assert code == 0, out
+    assert states(out)["new datapacks"] == "ok"
+    assert "Still to check: the portal (rta budget reconcile)." in out
+    assert [name.rsplit("-", 1)[1] for name in meko.datapacks] == ["1", "2"]
+    assert all(name.startswith("rta-check-") and name in out for name in meko.datapacks)
+    assert ledger_file(january).read_bytes() == before  # no quota
+    assert log(january).runs() == []
+
+    fail_once(monkeypatch, "datapack_create", MekoError("datapack_create", "details withheld"), at=2)
+    code, out = rta_command(capsys, *command)
+    assert code == 1
+    assert "NO    new datapacks: 1 of 2 made: MekoError" in out
+    assert "Do not start world 100" in out
+    assert "may start" not in out
+    assert log(january).runs() == []  # the world still has its run
+
+    made = len(meko.datapacks)
+    with log(january).running(), pytest.raises(LiveRunRefused, match="another live run is going"):
+        asyncio.run(datapack_check.try_datapacks(Settings()))
+    assert len(meko.datapacks) == made
+
+
+def test_new_datapacks_are_tried_only_after_the_other_checks(january, connected, capsys, monkeypatch):
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")  # the live path refuses every test
+    meko, cli = connected
+    assert rta_command(capsys, "live", "check", "--seed", "100", "--try-datapacks")[0] == 2
+    command = ("live", "check", "--seed", "100", "--connect", "--out", str(january), "--try-datapacks")
+    assert rta_command(capsys, *command)[0] == 1  # no reservation
+    reserve(capsys)
+    cli.default = CliReply("login", detail="not logged in")
+    code, out = rta_command(capsys, *command)
+    assert code == 1
+    assert "NO    connection: the model is not ready" in out
+    assert meko.datapacks == {}
+
+
+# ----- what the runbook says of a run that went wrong ---------------------------------------------
+
+
+def test_a_world_whose_datapacks_cannot_be_made_is_lost_and_the_next_may_start(january, capsys, monkeypatch):
+    reserve(capsys)
+    options = reconcile(capsys, january)
+    fail_once(monkeypatch, "datapack_create", MekoError("datapack_create", "details withheld"))
+    code, out = start(capsys, january, 100, options)
+    assert code == 3
+    assert "new datapacks could not be made: MekoError" in out
+    code, out = start(capsys, january, 100, options)
+    assert code != 0
+    assert len(log(january).runs()) == 1  # the world has no other run
+    assert start(capsys, january, 101, reconcile(capsys, january, "--worlds-done", "1"))[0] == 0
+
+
+def test_a_fault_of_the_ledger_degrades_a_run_that_completes(january, capsys, monkeypatch):
+    """The page tells the two kinds of degraded gateway apart by the text in ``live.json``."""
+    reserve(capsys)
+    options = reconcile(capsys, january)
+    original, seen = QuotaLedger.reserve, []
+
+    def once(self, *args, **kwargs):
+        seen.append(args)
+        if len(seen) == 40:
+            raise LedgerCorrupt("ledger")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(QuotaLedger, "reserve", once)
+    code, out = start(capsys, january, 100, options)
+    assert code == 0, out
+    (run,) = log(january).runs()
+    assert run.status == "completed"
+    found = saved(january, run.run_id)["degradations"]
+    assert "the quota ledger is unreadable or cannot be written" in json.dumps(found)
+
+
+def test_the_agreement_reads_a_model_run_of_the_live_path(january, tmp_path, capsys, monkeypatch):
+    """The page's last command, ``rta agreement --frozen``, on what a run with model agents writes."""
+    monkeypatch.setattr(replication, "AGENTS", "model")
+    monkeypatch.setattr(rta.freeze, "load_record", replication.load_record)
+    monkeypatch.chdir(tmp_path)
+    reserve(capsys)
+    options = reconcile(capsys, january)
+    model, _ = client(FakeCli(by_input=True), tmp_path / "live-model", strict=True)
+    monkeypatch.setattr(ModelClient, "from_settings", lambda **_: model)
+    assert start(capsys, january, 100, ["--agents", "model", *options])[0] == 0
+    (run,) = log(january).runs()
+    folder = january / run.run_id
+    record = {**saved(january, run.run_id), "backend": "live"}  # the dry run says it was one
+    (folder / "live.json").write_text(json.dumps(record), "utf-8")
+    stored, _ = client(FakeCli(by_input=True), tmp_path / "fake-model", strict=True)
+    asyncio.run(run_world_model(100, tmp_path / "fake", stored, memory="patterns", cutoff=89))
+    fake = tmp_path / "fake" / "seed-100-memory-patterns-model"
+    code, out = rta_command(capsys, "agreement", "--frozen", "--seed", "100", "--live", str(folder),
+                            "--fake", str(fake))  # fmt: skip
+    assert code == 0, out
+    assert "hit@3" in out

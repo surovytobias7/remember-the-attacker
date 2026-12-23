@@ -200,4 +200,4 @@ the end date 10 Jan 2027, 23:59 UTC. Its runbook is a page of its own,
 **[`docs/live-january.md`](live-january.md)**: what must hold before the first world, the commands of
 each world in order, the days, what to do when something fails, and what to publish afterwards.
 
-**Send:** each `reconcile-<seed>.json`, the command's output and the portal readings before and after.
+**Send:** each `reconcile-<seed>-<try>.json`, the command's output and the portal readings before and after.
