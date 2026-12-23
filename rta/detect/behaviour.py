@@ -179,6 +179,9 @@ class CaseLedger:
     def case_of(self, event_id: str) -> str | None:
         return self._case_of.get(event_id)
 
+    def account_of(self, case_id: str) -> str | None:
+        return self._account.get(case_id)
+
     def steps_of(self, case_id: str) -> tuple[Step, ...]:
         return tuple(sorted(self._steps.get(case_id, {}).values(), key=lambda s: (s.t, s.event_id)))
 

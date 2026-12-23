@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from rta.config import MekoMode, Settings
 from rta.detect.agents import Runner, make_agents, model_stats
+from rta.detect.decision_record import open_records
 from rta.detect.feed import feed_from_campaigns
 from rta.detect.meko_trace import open_trace
 from rta.detect.memory import MemoryMode, SharedMemory
@@ -131,6 +132,7 @@ async def replay_world(
     on_agents: Callable[[Mapping[str, Any]], None] | None = None,
     extras_on_own_gateways: bool = False,
     event_store: KeptStore | None = None,
+    complete_turns: bool = False,
 ) -> tuple[WorldData, RunResult]:
     """Replay one world in memory and write no file (with the default ``store="memory"``, nothing
     at all; ``store="postgres"`` writes the run to the event store, see below). The detector gets
@@ -187,7 +189,11 @@ async def replay_world(
     (``rta.detect.showcase``, docs/live-showcase.md): no arm, and not ``rta run``.
 
     ``event_store`` is the live showcase's too (``rta.detect.showcase_store``): an event store opened for
-    this run before its datapacks were made, used and closed as ``store="postgres"``'s own."""
+    this run before its datapacks were made, used and closed as ``store="postgres"``'s own.
+
+    ``complete_turns`` (opt-in, off in every arm; ``rta.detect.decision_record``) logs the whole decision
+    in each decision turn, in conversations of 40 turns. Only the live showcase asks for it.
+    Decisions and metered calls are the same either way."""
     check_runnable(seed)
     mode = MemoryMode(memory)
     arm = Poisoning(poisoning)
@@ -250,6 +256,7 @@ async def replay_world(
             attach_cards(shared, gateways)
         if retrieval_gaps:
             attach_gaps(shared, gateways)
+        records = await open_records(run_id, shared, gateways, enabled=complete_turns)
         channel_agents = make_agents(agents, runner, run_id=run_id)  # model: restores and checks the pin
         if on_agents is not None:
             on_agents(channel_agents)
@@ -265,7 +272,7 @@ async def replay_world(
     trace = open_trace(run_id, gateways, client, enabled=meko_trace)
     pipeline = Pipeline(
         accounts, channel_agents, shared, feed, run_id=run_id, cutoff=cutoff,
-        reuse=backend.reuse if backend else None, trace=trace,
+        reuse=backend.reuse if backend else None, trace=trace, records=records,
     )  # fmt: skip
     try:
         result = await pipeline.run([*events, *injected])

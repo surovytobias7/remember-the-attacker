@@ -233,6 +233,8 @@ class Checks:
 
     def slots(self) -> str:
         """The new datapacks fit, and so do the pairs of the replication and its repeats after them."""
+        if not self.kind.packs:
+            return "it makes no new datapack"
         worlds = self._open_worlds(_record())
         new, kept = len(self.kind.packs), 2 * (len(worlds) + REPEAT_ALLOCATIONS) if worlds else 0
         there = self.options.datapacks
@@ -540,7 +542,7 @@ def _body(seed: int, options: ShowcaseOptions, offline: Mapping[str, Any] | None
             gateways=tuning.held(run.gateways, hold),  # type: ignore[arg-type]
             on_agents=tuning.hold_agents(hold),  # type: ignore[arg-type]
             playbooks=True, meko_trace=True, pattern_cards=True, retrieval_gaps=options.gaps,
-            extras_on_own_gateways=True, event_store=kept,
+            extras_on_own_gateways=True, event_store=kept, complete_turns=True,
         )  # fmt: skip
         seconds = time.perf_counter() - start
         answered = await run.counted()
@@ -609,15 +611,19 @@ def _shown(
         "updates_naming_a_card": stats["pattern_cards"]["updates_citing"],
         "updates_whose_search_returned_the_card": stats["pattern_cards"]["updates_returned"],
     }
+    seen["decision_turns_shortened_for_length"] = stats["decision_records"]["turns_shortened"]
     incomplete = [f"{d['agent']} stopped calling Meko ({d['reason']})" for d in degradations]
     incomplete += [f"playbooks not indexed: {n} ({state})" for state, n in books.items() if state != STORED]
     incomplete += [f"cards not indexed: {n} ({state})" for state, n in cards.items() if state != STORED]
     lost = {
         "decision turns": stats["case_updates"] - stored["decision_turns"],
+        "complete decision turns": stats["decision_records"]["turns_not_complete"],
         "case files": trace["case_files"] - trace["artifacts_stored"],
         "token records": tokens["failed"],
     }
     incomplete += [f"{what} not stored: {n}" for what, n in lost.items() if n]
+    if n := stats["decision_records"]["conversations_not_opened"]:
+        incomplete.append(f"new conversations not opened: {n} (their turns are in the one before)")
     if "retrieval_gaps" in stats:
         changed = stats["retrieval_gaps"]["resolutions"]
         logs = [gap["log"] for line in result.traces if (gap := line["retrieval_gap"]) and gap["log"]]
@@ -670,6 +676,7 @@ def _look_at(world: Any, result: Any) -> list[dict[str, Any]]:
                 "case_id": line["case_id"],
                 "event_id": line["event_id"],
                 "turn": turn,  # one decision turn per case update, in this order
+                "conversation": line["decision_record"]["conversation"],  # the one that holds it
                 "attack": label[line["event_id"]].get("campaign_id"),
                 "action": line["action"],
                 "score": line["score"],

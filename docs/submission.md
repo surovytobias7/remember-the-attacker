@@ -96,8 +96,9 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   differences are the model's and not Meko's.
 - **Live Meko almost never returned another case's signal that holds every word of the question:** for 1 of
   89 such questions, FakeMeko for 98 of 98. On live Meko, patterns that hold every word also had a lower
-  median score than the others. In these two worlds no action depended on it. We do not know the cause and have not tested it on
-  purpose ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
+  median score than the others. In these two worlds no action depended on it. We suspect that a match of
+  every word lowers the score. A [small test](search-probe.md) of that is ready and has not run live
+  ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
 - **We saw no old answers to repeated questions,** which another team reported
   ([yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588)), but few were repeated within minutes.
 - **[One live decision, step by step](live-evidence.md#one-live-decision-step-by-step):** a returning attack
@@ -123,6 +124,13 @@ restarted or a second detector rejects what Meko returns. An opt-in mode changes
 an attack signs its pattern, and another one takes the pattern from Meko and checks the signature first, so a
 planted "confirmed attack" without the key is rejected ([shared memory](shared-memory.md)). It is off in the
 study, in `rta run` and in the demo, and has been tested on FakeMeko only.
+
+On the 20 development worlds, with rules agents on FakeMeko, a second detector that starts empty catches 71 of
+120 returning attacks with the signed patterns, 49 with Meko but without them (only its own memory), and 41
+without Meko. Where the attackers reuse no identifier it is 57, 27 and 0. It flags 42, 40 and 38 of 2,680 genuine
+customers. The detector that ran all the time catches 110 and 58, and flags 58. Nearly all that the patterns add
+is one attack, the help-desk reset, and a plain shared list would do as well
+([a second detector](second-detector.md)). It is not a study result.
 
 ## One decision in one minute
 

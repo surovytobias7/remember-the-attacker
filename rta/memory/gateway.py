@@ -57,6 +57,7 @@ from rta.memory.selflearning import LoggedSearch, ReplayVerdict, newest_for, ver
 from rta.memory.throttle import TokenBucket
 from rta.memory.transport import (
     AGENTLESS_TOOLS,
+    RAW_SCORE,
     REPEATABLE_TOOLS,
     WRITE_CLAIM,
     Cassette,
@@ -107,6 +108,7 @@ class MemoryHit:
     score: float | None
     metadata: Mapping[str, Any]
     source: str  # "memory", "knowledge_base" or "conversation"
+    raw: float | None = field(default=None, compare=False)  # the cosine alone, if Meko says it (searchprobe)
 
 
 @dataclass(frozen=True)
@@ -617,6 +619,7 @@ class MemoryGateway:
         self._turns_in_doubt: dict[tuple[str, str], InDoubt] = {}
         self._conversations: dict[Pack, str] = {}
         self._renewals: dict[Pack, int] = {}  # conversations opened in place of one Meko lost
+        self._titles: dict[Pack, str] = {}  # set by start_conversation only
         self._conversation_locks: dict[Pack, asyncio.Lock] = {}
         self._write_locks: dict[tuple[str, str], asyncio.Lock] = {}
 
@@ -702,6 +705,23 @@ class MemoryGateway:
         self._turns_in_doubt.pop(turn, None)  # stored once, whatever an earlier attempt did
         message_id: str = data["message_id"]
         return message_id
+
+    async def start_conversation(self, title: str, pack: Pack = "signals") -> bool:
+        """Go on in ``pack`` in a new conversation called ``title``. If Meko does not open it, the calls go on
+        in the one before, so this never fails a run. Without one before, the next call opens it. Opt-in,
+        in no arm: ``rta.detect.decision_record`` keeps its conversations short with it."""
+        before, name = self._conversations.get(pack), self._titles.get(pack)
+        self._titles[pack] = title
+        if before is None:
+            return True
+        self._forget_conversation(pack, before)
+        try:
+            await self._conversation(pack)
+        except (MekoError, _Degraded):
+            self._conversations[pack] = before
+            self._titles[pack] = name or f"{self.agent_id} {self.run_id or 'session'}"
+            return False
+        return True
 
     async def count_memories(self, pack: Pack = "signals") -> int | None:
         """The datapack's memory count (``datapack_describe``'s ``memory_count``), or ``None`` in
@@ -969,7 +989,7 @@ class MemoryGateway:
             if pack not in self._conversations:
                 args: dict[str, Any] = {
                     "agent_id": self.agent_id,
-                    "title": f"{self.agent_id} {self.run_id or 'session'}",
+                    "title": self._titles.get(pack) or f"{self.agent_id} {self.run_id or 'session'}",
                     # Stable, so a restarted run reconnects to its conversation instead of a new one.
                     "session_id": f"rta:{self.agent_id}:{self.run_id or 'session'}:{pack}",
                 }
@@ -1348,11 +1368,12 @@ def _hit(row: Mapping[str, Any], source: str) -> MemoryHit:
     # Memories carry their text as ``memory`` (or ``text``/``content``), knowledge-base passages as
     # ``chunk_text`` (context_search's knowledge_base bucket).
     text = row.get("memory") or row.get("text") or row.get("content") or row.get("chunk_text") or ""
-    score = row.get("score")
+    score, raw = row.get("score"), row.get(RAW_SCORE)
     return MemoryHit(
         id=str(row.get("id", "")),
         text=str(text),
         score=float(score) if isinstance(score, int | float) else None,
         metadata=metadata if isinstance(metadata, Mapping) else {},
         source=source,
+        raw=float(raw) if isinstance(raw, int | float) else None,
     )

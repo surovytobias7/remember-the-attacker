@@ -44,6 +44,10 @@ the open gaps. Recorded last; nothing reads it back.
 each case update also stores a case file as a Meko artifact and names its sha256 in the decision
 turn's metadata and trace line, and model agents' token counts go to ``track_token_usage``. It
 runs after the score, the action and the guard are set, and nothing reads it back.
+
+**Complete decision turns** (opt-in, off in every arm): with ``records`` (``rta.detect.decision_record``),
+the decision turn holds the whole decision, with the reason for each recalled memory, and the trace line
+gets these reasons too. It runs after the score, the action and the guard are set, as above.
 """
 
 from __future__ import annotations
@@ -56,7 +60,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from rta.detect.agents import CaseView, ChannelAgent, Observation, PatternMatch, safe_facts
 from rta.detect.behaviour import Corroboration, steps
@@ -75,6 +79,9 @@ from rta.detect.feed import FeedItem
 from rta.detect.meko_trace import MekoTrace, build_case_file
 from rta.detect.memory import SharedMemory
 from rta.replay import END, Bus, Replayer
+
+if TYPE_CHECKING:
+    from rta.detect.decision_record import DecisionRecords
 
 # The smallest cutoff at which arms A and C (rules agents, FakeMeko) each flag at most 5% of the
 # pooled benign cohort of the tuning worlds (docs/detection.md). Provisional: the evaluation
@@ -171,6 +178,7 @@ class Pipeline:
         cutoff: int = DEFAULT_CUTOFF,
         reuse: ReuseLookup | None = None,  # the cross-account joins; None = in process
         trace: MekoTrace | None = None,  # the opt-in case files and token usage; None in every arm
+        records: DecisionRecords | None = None,  # the opt-in complete decision turns; None in every arm
     ) -> None:
         self.features = Features(accounts, reuse=reuse)
         self.agents = agents
@@ -187,6 +195,7 @@ class Pipeline:
         self._agent_calls = 0
         self._playbook_sources: Counter[str] = Counter()
         self.trace = trace
+        self.records = records
 
     async def run(self, events: list[Mapping[str, Any]]) -> RunResult:
         bus = Bus()
@@ -222,6 +231,8 @@ class Pipeline:
             stats["pattern_cards"] = self.memory.cards.summary()
         if self.memory.gaps is not None:  # every arm's statistics stay as they were
             stats["retrieval_gaps"] = self.memory.gaps.summary()
+        if self.records is not None:  # every arm's statistics stay as they were
+            stats["decision_records"] = self.records.summary()
         if self.trace is not None:  # every arm's statistics stay as they were
             stats["meko_trace"] = await self.trace.finish()
             return RunResult(self.decisions, self.traces, stats, case_files=self.trace.files)
@@ -347,7 +358,13 @@ class Pipeline:
                 score=score, action=decision["action"], guard_ok=guard_ok, independent=independent,
             ))  # fmt: skip
             metadata["case_file"] = case_file
-        message_id = await self.memory.log_turn(
+        log_turn = self.memory.log_turn
+        if self.records is not None:  # every arm's turn stays as it was
+            memories, log_turn = self.records.turn(
+                self.memory, case, case_steps, t, self.cutoff, decision, memories, observations, patterns,
+                independent,
+            )  # fmt: skip
+        message_id = await log_turn(
             f"{self.run_id}:{event_id}",
             turn,
             {"score": score, "guard_allows_block": guard_ok},
@@ -395,6 +412,8 @@ class Pipeline:
         if self.trace is not None:  # every arm's trace stays as it was
             self.traces[-1]["case_file"] = case_file
             self.traces[-1]["token_records"] = self.trace.update_tokens()
+        if self.records is not None:  # every arm's trace stays as it was
+            self.traces[-1]["decision_record"] = self.records.lines[event_id]
 
     def _playbook(self, names: set[str]) -> dict[str, Any] | None:
         """The playbook explanation of this update (see the module docstring), or None."""

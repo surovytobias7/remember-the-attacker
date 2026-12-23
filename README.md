@@ -60,10 +60,19 @@ Built for [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon), Ch
 
 ## What Meko adds
 
-For one detector in one process, a list would do: see the 61 above. Meko keeps the memory outside the process,
-where a restarted or a second detector can read it. By default ours accepts only patterns it learned itself. An
-opt-in mode takes [signed patterns](docs/shared-memory.md) from Meko and rejects any without our signature
-(FakeMeko only so far; off in study and demo).
+For one detector in one process, a list would do: see the 61 above. A second detector was not there when the
+analyst confirmed the attacks. Counted after the last confirmation, of 120 attacks and 2,680 genuine customers:
+
+| [The detector](docs/second-detector.md) | Caught | Caught, no identifier reused | Customers flagged |
+|---|---|---|---|
+| Second, [signed patterns](docs/shared-memory.md) from Meko | **71** | **57** | 42 and 42 |
+| Second, Meko without them: only its own memory | 49 | 27 | 40 and 40 |
+| Second, no Meko | 41 | 0 | 38 and 38 |
+| First, never stopped | 110 | 58 | 58 and 58 |
+
+The signed patterns add 22 and 30, nearly all help-desk resets; another shared store would do as well. This
+opt-in mode rejects patterns without our signature. Development worlds, rules agents, FakeMeko;
+**not a study result**.
 
 ## What ran on live Meko
 
@@ -73,7 +82,8 @@ were fitted: in the two runs that count, about 500 turns, 500 writes and 1,000 s
 
 **99.5% of events got the same action as on FakeMeko (not a study result);** where the agents were asked, 97.0%.
 The differences come from the model, not from Meko. But live Meko almost never returned another case's signal
-that holds every word of the search question (1 of 89 times, FakeMeko 98 of 98); we do not know why.
+that holds every word of the search question (1 of 89 times, FakeMeko 98 of 98); we have
+[a suspect and a test](docs/search-probe.md), not yet run live.
 [Limits and one live decision](docs/live-evidence.md).
 
 ## See it

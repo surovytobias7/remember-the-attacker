@@ -240,6 +240,12 @@ client's configuration would disturb that run. The other way round, a live run i
 `--connect` still waits for a login or a usage limit: stop it with Ctrl-C first, which costs nothing.
 Like every live command, it logs the end of a run whose process died.
 
+With **`--connect --try-datapacks`** it then also has Meko make two datapacks, through the same set-up gateway
+as a run (`rta.detect.datapack_check`). None of the checks above tries `datapack_create`, so a run can pass them
+all and still be lost at that call, for good. The two are named `rta-check-<time>-<id>-1` and `-2`. Nothing uses
+them, no quota bucket counts them and no log keeps them, but each takes one of the plan's 50 datapacks. If Meko
+makes fewer than two, the exit code is 1. It is a check that the operator gives; `rta run` does not make it.
+
 ## The live-run log and retired datapacks
 
 `meko-live-runs.jsonl`, next to the quota ledger (in a dry run, next to the dry run's own ledger

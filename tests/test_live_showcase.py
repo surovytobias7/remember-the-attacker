@@ -528,3 +528,20 @@ def test_store_postgres_needs_a_database_that_answers(frozen, tmp_path, capsys, 
     assert not [word for word in ("someone", "hunter2", "127.0.0.1") if word in printed]
     assert not (tmp_path / "out").exists()
     refused(tmp_path, "the event store is not ready", replace(OPTIONS, postgres=True))
+
+
+def test_the_log_names_the_conversation_that_holds_the_turn(frozen, tmp_path):
+    create = FakeMeko._conversation_create
+
+    def lost(self, args):
+        if args["title"].endswith(", turns 121-160") or args["title"].endswith(", turns 1-40"):
+            raise TransportFailed("conversation_create", "no answer")
+        return create(self, args)
+
+    frozen.setattr(FakeMeko, "_conversation_create", lost)
+    record = go(tmp_path, seed=105)
+    (case,) = [c for c in record["look_at"] if c["case_id"] == "case-0046"]
+    assert (case["turn"], case["conversation"].partition(", ")[2]) == (140, "turns 81-120")
+    first = json.loads((Path(record["directory"]) / "trace.jsonl").read_text("utf-8").splitlines()[0])
+    assert first["decision_record"]["conversation"] == f"rta-decider {record['run_id']}"  # the probes' own
+    assert "new conversations not opened: 2 (their turns are in the one before)" in record["incomplete"]
