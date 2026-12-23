@@ -192,6 +192,7 @@ def decode(
 _UNEXPECTED = "unexpected reply (details withheld)"
 # The fields of a row (a memory, or a knowledge base passage) the gateway reads (``gateway._hit``).
 ROW_FIELDS = ("id", "memory", "text", "content", "chunk_text", "score", "metadata")
+RAW_SCORE = "raw_similarity_score"  # the cosine beside Meko's fused score; only ``rta searchprobe`` reads it
 _SURROGATE = re.compile("[\ud800-\udfff]")
 
 
@@ -445,7 +446,8 @@ def _rows(value: Any) -> list[dict[str, Any]] | None:
     string), and where present its text (``memory``, ``text``, ``content`` or, for a
     knowledge-base passage, ``chunk_text``: a string or null), its ``score`` (a number that is
     finite as a float, or null) and its ``metadata`` (a JSON object or null). None if ``value``
-    is anything else."""
+    is anything else. Its :data:`RAW_SCORE` is kept if it is such a number; anything else there is
+    left out and refuses nothing."""
     if not isinstance(value, list):
         return None
     rows: list[dict[str, Any]] = []
@@ -462,6 +464,8 @@ def _rows(value: Any) -> list[dict[str, Any]] | None:
         metadata = kept.get("metadata")
         if metadata is not None and not (isinstance(metadata, dict) and _plain(metadata)):
             return None
+        if _finite(row.get(RAW_SCORE)):
+            kept[RAW_SCORE] = row[RAW_SCORE]
         rows.append(kept)
     return rows
 

@@ -57,6 +57,7 @@ from rta.memory.selflearning import LoggedSearch, ReplayVerdict, newest_for, ver
 from rta.memory.throttle import TokenBucket
 from rta.memory.transport import (
     AGENTLESS_TOOLS,
+    RAW_SCORE,
     REPEATABLE_TOOLS,
     WRITE_CLAIM,
     Cassette,
@@ -107,6 +108,7 @@ class MemoryHit:
     score: float | None
     metadata: Mapping[str, Any]
     source: str  # "memory", "knowledge_base" or "conversation"
+    raw: float | None = field(default=None, compare=False)  # the cosine alone, if Meko says it (searchprobe)
 
 
 @dataclass(frozen=True)
@@ -1348,11 +1350,12 @@ def _hit(row: Mapping[str, Any], source: str) -> MemoryHit:
     # Memories carry their text as ``memory`` (or ``text``/``content``), knowledge-base passages as
     # ``chunk_text`` (context_search's knowledge_base bucket).
     text = row.get("memory") or row.get("text") or row.get("content") or row.get("chunk_text") or ""
-    score = row.get("score")
+    score, raw = row.get("score"), row.get(RAW_SCORE)
     return MemoryHit(
         id=str(row.get("id", "")),
         text=str(text),
         score=float(score) if isinstance(score, int | float) else None,
         metadata=metadata if isinstance(metadata, Mapping) else {},
         source=source,
+        raw=float(raw) if isinstance(raw, int | float) else None,
     )
