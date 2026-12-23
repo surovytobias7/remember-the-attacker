@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, Any
 
 from rta.config import MekoMode, Settings
 from rta.detect import live, preflight, replication, tuning
+from rta.detect.decision_record import conversation_title
 from rta.detect.live import LiveRunFailed
 from rta.detect.live_log import LiveLog, LiveRunRefused, Slot
 from rta.detect.pattern_cards import CURATOR, STORED
@@ -540,7 +541,7 @@ def _body(seed: int, options: ShowcaseOptions, offline: Mapping[str, Any] | None
             gateways=tuning.held(run.gateways, hold),  # type: ignore[arg-type]
             on_agents=tuning.hold_agents(hold),  # type: ignore[arg-type]
             playbooks=True, meko_trace=True, pattern_cards=True, retrieval_gaps=options.gaps,
-            extras_on_own_gateways=True, event_store=kept,
+            extras_on_own_gateways=True, event_store=kept, complete_turns=True,
         )  # fmt: skip
         seconds = time.perf_counter() - start
         answered = await run.counted()
@@ -609,11 +610,13 @@ def _shown(
         "updates_naming_a_card": stats["pattern_cards"]["updates_citing"],
         "updates_whose_search_returned_the_card": stats["pattern_cards"]["updates_returned"],
     }
+    seen["decision_turns_shortened_for_length"] = stats["decision_records"]["turns_shortened"]
     incomplete = [f"{d['agent']} stopped calling Meko ({d['reason']})" for d in degradations]
     incomplete += [f"playbooks not indexed: {n} ({state})" for state, n in books.items() if state != STORED]
     incomplete += [f"cards not indexed: {n} ({state})" for state, n in cards.items() if state != STORED]
     lost = {
         "decision turns": stats["case_updates"] - stored["decision_turns"],
+        "complete decision turns": stats["decision_records"]["turns_not_complete"],
         "case files": trace["case_files"] - trace["artifacts_stored"],
         "token records": tokens["failed"],
     }
@@ -670,6 +673,7 @@ def _look_at(world: Any, result: Any) -> list[dict[str, Any]]:
                 "case_id": line["case_id"],
                 "event_id": line["event_id"],
                 "turn": turn,  # one decision turn per case update, in this order
+                "conversation": conversation_title(line["run_id"], turn),  # the one that holds it
                 "attack": label[line["event_id"]].get("campaign_id"),
                 "action": line["action"],
                 "score": line["score"],

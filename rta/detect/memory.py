@@ -57,7 +57,7 @@ from rta.detect.behaviour import (
 from rta.detect.features import PHRASES, Features, behaviour, entities
 from rta.detect.feed import FeedItem
 from rta.detect.poisoning import Poisoning
-from rta.memory import MemoryGateway
+from rta.memory import MemoryGateway, MemoryHit
 from rta.playbooks import PlaybookLibrary
 
 if TYPE_CHECKING:
@@ -102,6 +102,7 @@ class SharedMemory:
     cards: PatternCards | None = None  # opt-in explanation (None in every arm): the pattern cards
     gaps: RetrievalGaps | None = None  # opt-in explanation (None in every arm): the retrieval gaps
     shared: SharedPatterns | None = None  # opt-in (None in every arm): signed patterns, taken from Meko
+    returned: tuple[MemoryHit, ...] = ()  # the last signals search's hits; only the complete turns read it
     searched: bool = False  # whether Meko answered the last recall's pattern search; only the gaps read it
 
     def __post_init__(self) -> None:
@@ -197,7 +198,7 @@ class SharedMemory:
         With ``shared`` a pattern candidate's signed content and signature are read as well. The signed
         steps decide, and a candidate whose text is not the signed one is rejected
         (``rta.detect.shared_patterns``)."""
-        self.knowledge, self.searched = (), False
+        self.knowledge, self.searched, self.returned = (), False, ()
         if not self.on or not names:
             return [], [], None
         query = behaviour(names)
@@ -205,6 +206,7 @@ class SharedMemory:
         used: list[dict[str, Any]] = []
         limit = CORROBORATION_LIMIT if verified(case_steps) else RECALL_LIMIT
         recall = await decider.recall_behavior(query, limit)
+        self.returned = recall.hits
         self.recalls += 1
         others = []
         for hit in recall.hits:
