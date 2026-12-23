@@ -24,8 +24,9 @@ handover:
 | (c) with Meko, as the detector works in the study | 49 | 40 | 27 | 40 |
 | **(b) with Meko and the signed patterns** | **71** | **42** | **57** | **42** |
 
-The second detector never saw the confirmed attacks. With the signed patterns from Meko it catches 22 more returning
-attackers in the normal worlds and 30 more in the others, and flags 2 more genuine customers in each.
+The second detector never saw the confirmed attacks. With the signed patterns (b) it catches 22 more returning attackers
+in the normal worlds and 30 more in the others than on the same Meko without them (c), and flags 2 more genuine
+customers in each. Against no Meko at all (a) it is 30 and 57 more, and 4 more genuine customers.
 
 **What counts against the idea**, by the [rule](#the-rule) written before the count:
 
@@ -144,7 +145,8 @@ Caught, of 120, with the evidence from memory in force at the first flag:
   it catches more in 15 of 20 worlds and as many in 5; without reuse more in 16 and as many in 4.
 - **What (c) adds to (a) does not come from detector 1.** It is the second detector's own memory: a returning attack
   that follows the steps of another customer's case that this detector saw itself, in the week before. Detector 1's
-  signals come back from Meko too, but code checks them against its own cases and rejects them.
+  signals come back from Meko too, but none can count: code looks for their events in its own cases and does not find
+  them. (Both detectors number their cases from 1, so a few are left out earlier, as if they were the case's own.)
 - **The evidence is the strongest one at the first flag.** So 27 catches with a pattern are not all catches that
   need one. The 22 and 30 above are the ones that (c) does not have.
 
@@ -173,7 +175,7 @@ Two things of the first detector do not reach it.
   first 6 to 12 days of events, which the second one does not: devices, payees and numbers seen before, and older
   cases.
 
-So a second detector needs two shared places: Meko for the behaviour, and a database for the identifiers. The
+So a second detector needs both things shared: the behaviour, here through Meko, and the exact identifiers. The
 project's [event store](event-store.md) keeps the identifiers of confirmed attacks in PostgreSQL, but for the run
 that learned them. A second detector does not read them there yet.
 
@@ -194,8 +196,12 @@ The same event scores 68 without the rebuild and 68 without Meko, below the 72 t
 ## What it does not show
 
 - **Not that Meko is the only way.** A table in any shared database would carry the patterns as well, and in (e) a
-  plain list does. Meko's search does not choose here: three patterns are confirmed per world, and a search returns
-  three. How it does when it must choose is [another question](pattern-library.md).
+  plain list does. The search for patterns never has to choose here: three are confirmed per world, and a search
+  returns three. How it does when it must choose is [another question](pattern-library.md).
+- **Not that sharing the signals helps.** The search for other customers' cases does choose, among all signals of
+  both detectors, and returns at most ten. Detector 1's take some of these places and cannot count. The plain list
+  returns everything: it brings one more catch in each kind of world, by another customer's case, and flags one more
+  genuine customer in the normal worlds.
 - **Nothing about live Meko.** FakeMeko finds a memory the moment it is written, and never fails.
 - **Nothing about attacks in general, or a real bank.** The simulator's attackers repeat their playbooks, and the
   memory recognises mainly one of four.

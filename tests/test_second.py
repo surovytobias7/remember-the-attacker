@@ -228,7 +228,10 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
     assert {(flagged[kind][REBUILD], flagged[kind][TODAY]) for kind in TOTAL} == {(42, 40)}
     for said in (
         f"catches {gained[NORMAL]} more returning attackers in the normal worlds and {gained[NO_REUSE]} more"
-        " in the others, and flags 2 more genuine customers in each",
+        " in the others than on the same Meko without them (c), and flags 2 more genuine customers in each",
+        f"Against no Meko at all (a) it is {len(only(NORMAL, REBUILD, WITHOUT))} and"
+        f" {len(only(NO_REUSE, REBUILD, WITHOUT))} more, and"
+        f" {flagged[NORMAL][REBUILD] - flagged[NORMAL][WITHOUT]} more genuine customers",
         f"(b) gets {gained[NORMAL]} of the {caught[NORMAL][ONE] - caught[NORMAL][TODAY]} catches",
         f"{identifiers} of the other {lost} need exact identifiers",
         f"{resets[NORMAL]} of the {gained[NORMAL]} and {resets[NO_REUSE]} of the {gained[NO_REUSE]} are the",
@@ -247,6 +250,15 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
     ):
         assert said in TEXT, said
     assert flagged[NORMAL][IDENTIFIERS] == flagged[NORMAL][REBUILD]
+    assert flagged[NO_REUSE][REBUILD] - flagged[NO_REUSE][WITHOUT] == 4
+    # What the plain list has besides comes from the search for other customers' cases.
+    for kind in TOTAL:
+        assert [c[PLAIN_LIST] for c in only(kind, PLAIN_LIST, REBUILD)] == ["corroboration"]
+    assert [flagged[kind][PLAIN_LIST] - flagged[kind][REBUILD] for kind in TOTAL] == [1, 0]
+    assert (
+        "it brings one more catch in each kind of world, by another customer's case, and flags one more"
+        in TEXT
+    )
     assert caught[NO_REUSE][IDENTIFIERS] == caught[NO_REUSE][REBUILD]
     for kind in TOTAL:  # each row catches everything that the one before it does
         for less, greater in ((WITHOUT, TODAY), (TODAY, REBUILD), (REBUILD, IDENTIFIERS), (IDENTIFIERS, ONE),
@@ -315,3 +327,9 @@ def test_what_no_rebuild_adds_comes_from_the_second_detector_itself(runs: dict[s
     foreign = {i: ok for i, ok in recalled.items() if i not in own}
     assert foreign  # detector 1's signals do come back
     assert not any(foreign.values())
+    # They take places of a search that has to choose; the plain list returns every signal.
+    most = {
+        row: max(sum(m["pack"] == "signals" for m in t["memories_used"]) for t in runs[row].traces)
+        for row in (REBUILD, PLAIN_LIST)
+    }
+    assert most[REBUILD] <= 10 < most[PLAIN_LIST]
