@@ -125,11 +125,12 @@ an attack signs its pattern, and another one takes the pattern from Meko and che
 planted "confirmed attack" without the key is rejected ([shared memory](shared-memory.md)). It is off in the
 study, in `rta run` and in the demo, and has been tested on FakeMeko only.
 
-On the 20 development worlds, with rules agents, a second detector that starts empty catches 71 of 120 returning
-attacks with the signed patterns, 49 with Meko but without them, and 41 without Meko. Where the attackers reuse no
-identifier it is 57, 27 and 0. It flags 42, 40 and 38 of 2,680 genuine customers. The detector that ran all the
-time catches 110 and 58, and flags 58. Nearly all the gain is one attack, the help-desk reset, and a plain shared
-list would do as well ([a second detector](second-detector.md)). It is not a study result.
+On the 20 development worlds, with rules agents on FakeMeko, a second detector that starts empty catches 71 of
+120 returning attacks with the signed patterns, 49 with Meko but without them (only its own memory), and 41
+without Meko. Where the attackers reuse no identifier it is 57, 27 and 0. It flags 42, 40 and 38 of 2,680 genuine
+customers. The detector that ran all the time catches 110 and 58, and flags 58. Nearly all that the patterns add
+is one attack, the help-desk reset, and a plain shared list would do as well
+([a second detector](second-detector.md)). It is not a study result.
 
 ## One decision in one minute
 

@@ -61,16 +61,18 @@ Built for [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon), Ch
 ## What Meko adds
 
 For one detector in one process, a list would do: see the 61 above. A second detector was not there when the
-analyst confirmed the attacks. Attacks it caught, of 120, when it started empty:
+analyst confirmed the attacks. Counted after the last confirmation, of 120 attacks and 2,680 genuine customers:
 
-| [A second detector](docs/second-detector.md) | Normal | Crews reuse no identifier | Genuine customers flagged |
+| [The detector](docs/second-detector.md) | Caught | Caught, no identifier reused | Customers flagged |
 |---|---|---|---|
-| with [signed patterns](docs/shared-memory.md) from Meko | **71** | **57** | 42 and 42 |
-| without Meko | 41 | 0 | 38 and 38 |
-| the detector that never stopped | 110 | 58 | 58 and 58 |
+| Second, [signed patterns](docs/shared-memory.md) from Meko | **71** | **57** | 42 and 42 |
+| Second, Meko without them: only its own memory | 49 | 27 | 40 and 40 |
+| Second, no Meko | 41 | 0 | 38 and 38 |
+| First, never stopped | 110 | 58 | 58 and 58 |
 
-Nearly all the gain is help-desk resets, and another shared store would do as well. Patterns without our
-signature are rejected. Development worlds, rules agents, FakeMeko; opt-in and **not a study result**.
+The signed patterns add 22 and 30, nearly all help-desk resets; another shared store would do as well. This
+opt-in mode rejects patterns without our signature. Development worlds, rules agents, FakeMeko;
+**not a study result**.
 
 ## What ran on live Meko
 
