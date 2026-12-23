@@ -186,6 +186,45 @@ def test_memory_off_stores_nothing_in_meko(loaded) -> None:
     assert all(re.findall(r"\d+", p.replay) in (["0"], ["0", "0"]) for p in parts.values())
 
 
+def test_names_are_listed_with_commas() -> None:
+    assert [P._listed(names) for names in ([], ["a"], ["a", "b"], ["a", "b", "c"])] == [
+        "",
+        "a",
+        "a and b",
+        "a, b and c",
+    ]
+
+
+def test_the_knowledge_box_names_every_playbook_cited(loaded) -> None:
+    """Each playbook that an update of the case cited stands in the box, on every case of world 105."""
+    several = 0
+    for case_id in M.case_ids(loaded[105][1][D.ON]):
+        context = M.case_context(loaded[105][1][D.ON], case_id)
+        titles = {u.playbook.title.split(": ", 1)[-1] for u in context.updates if u.playbook is not None}
+        text = _parts(loaded, 105, D.ON, case_id)["Knowledge"].case
+        assert all(f"“{title}”" in text for title in titles)
+        assert text.startswith(("No playbook", "Playbook ", "Playbooks ")[min(len(titles), 2)])
+        several += len(titles) > 1
+    assert several
+
+
+def test_a_picked_case_stays_when_the_arm_changes(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    at = _app(runs, monkeypatch, 105)
+    demo = D.load_demo(runs, 105)
+    by_case = {
+        d["case_id"]: e for e, d in reversed(demo.runs[D.ON].decision_by_event.items()) if d["case_id"]
+    }
+    off = demo.runs[D.OFF].decision_by_event
+    at.selectbox(key="meko-case").set_value("case-0012").run()
+    at.segmented_control(key="meko-arm").set_value(D.OFF).run()
+    assert at.selectbox(key="meko-case-off").value == off[by_case["case-0012"]]["case_id"]
+    at.segmented_control(key="meko-arm").set_value(D.ON).run()
+    assert at.selectbox(key="meko-case").value == "case-0012"
+    at.selectbox(key="meko-case").set_value("case-0046").run()  # back to the chosen example
+    at.segmented_control(key="meko-arm").set_value(D.OFF).run()
+    assert at.selectbox(key="meko-case-off").value == off[by_case["case-0046"]]["case_id"]
+
+
 def test_the_tab_shows_the_parts_and_folds_the_rest(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch, 105)
     tab = at.tabs[5]

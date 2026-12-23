@@ -3,8 +3,9 @@
 # The live runs, next to FakeMeko
 
 Every reported number of the study comes from FakeMeko, our local stand-in for Meko ([results](results.md)).
-Arm C, the full system, also ran on **live Meko**: on the two tuning worlds, on 16 December 2026. This page
-shows what those two runs say, and one of their decisions step by step.
+Arm C, the full system, also ran on **live Meko**: on the two tuning worlds. The two runs that count began
+on 16 December 2026, earlier ones on 15 December. This page shows what those two runs say, and one of their
+decisions step by step.
 
 **It is not a result of the study.** The cutoffs were fitted on these two worlds
 ([tuning results](tuning-results.md)), and one pair of runs counts for each. All of it was counted after the
