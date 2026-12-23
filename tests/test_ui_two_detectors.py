@@ -205,9 +205,13 @@ def test_the_counts_on_the_page_are_the_studys() -> None:
     total = COUNTED["total"]
     caught, flagged = total["caught"], total["genuine_flagged"]
     assert f"B caught {caught['rebuild']} of {total['campaigns']} later attacks" in T.COUNTS
-    assert f"and {caught['without_meko']} without Meko" in T.COUNTS
+    assert (
+        f"{caught['no_rebuild']} with Meko but without them, {caught['without_meko']} without Meko"
+        in T.COUNTS
+    )
     assert f"a plain shared list does as well ({caught['plain_list']})" in T.COUNTS
-    assert f"{flagged['rebuild']} genuine customers were flagged, not {flagged['without_meko']}" in T.COUNTS
+    rows = (flagged["rebuild"], flagged["no_rebuild"], flagged["without_meko"])
+    assert "more genuine customers were flagged: {}, {} and {}.".format(*rows) in T.COUNTS
     assert f"On {total['worlds']} development worlds" in T.COUNTS
     limits = " ".join(T.LIMITS)
     gained = total["rebuild_against_no_rebuild"]
