@@ -77,8 +77,10 @@ You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0
 ```sh
 git clone https://github.com/surovytobias7/remember-the-attacker.git
 cd remember-the-attacker
-uv run --extra ui rta demo      # opens http://127.0.0.1:8501
+uv run --extra ui rta demo      # opens http://127.0.0.1:8501; Ctrl+C stops it
 ```
+
+The first run also downloads the packages and, if it is missing, Python 3.13.
 
 ![The demo in four steps. One attack, replayed twice: without memory it is never flagged, with memory it is blocked 13 minutes before the cash-out. Why: an analyst had confirmed an earlier attack, and memory on kept it as pattern-2. The same crew came back and reused no identifier, only the steps. Code checked the steps: at step 5 of 6 the score is 76 with memory and 64 without; a block needs 72](docs/images/demo.gif)
 
@@ -111,7 +113,7 @@ on FakeMeko: no API key or quota. More: [demo guide](docs/ui.md),
 ```sh
 uv sync
 uv run rta --help
-uv run pytest -m "not live"    # offline
+uv run pytest -m "not live" -n auto    # offline, several minutes
 ```
 
 Settings: [`.env.example`](.env.example). Nothing calls Meko unless `RTA_MEKO_MODE` is `record` or `live`.
