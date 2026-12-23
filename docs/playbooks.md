@@ -151,7 +151,8 @@ The playbooks are written before any attack. A **pattern card** is written after
 analyst feed confirms an attack and code has built the confirmed pattern, code also writes a short
 Markdown card and uploads it to the same knowledge base ([`rta/detect/pattern_cards.py`](../rta/detect/pattern_cards.py)).
 A later case update that counts the pattern names its card in the trace line and in the decision
-turn. It is opt-in (`replay_world(..., pattern_cards=True)`), off in every arm, and only the demo
+turn. It is opt-in (`replay_world(..., pattern_cards=True)`; not together with the
+[shared patterns](shared-memory.md)), off in every arm, and only the demo
 turns it on, and the [live showcase](live-showcase.md), which is prepared but has not run live. So far no
 card has been uploaded to live Meko.
 

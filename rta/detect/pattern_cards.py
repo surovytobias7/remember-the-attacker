@@ -251,4 +251,6 @@ def check_cards(memory: str, own_gateways: bool) -> None:
 
 def attach_cards(shared: SharedMemory, gateways: Mapping[str, MemoryGateway]) -> None:
     """Turn the cards on for a run's memory, uploaded through its curator gateway."""
+    if shared.shared is not None:  # a pattern of another detector would have no card, without a word
+        raise ValueError("the pattern cards do not go together with shared patterns")
     shared.cards = PatternCards(gateways[CURATOR])
