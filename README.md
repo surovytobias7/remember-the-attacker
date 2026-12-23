@@ -73,7 +73,7 @@ were fitted: in the two runs that count, about 500 turns, 500 writes and 1,000 s
 
 **99.5% of events got the same action as on FakeMeko (not a study result);** where the agents were asked, 97.0%.
 The differences come from the model, not from Meko. But live Meko almost never returned another case's signal
-that holds every word of the search question (1 of 89 times, FakeMeko 98 of 98).
+that holds every word of the search question (1 of 89 times, FakeMeko 98 of 98); we do not know why.
 [Limits and one live decision](docs/live-evidence.md).
 
 ## See it
@@ -83,8 +83,10 @@ You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0
 ```sh
 git clone https://github.com/surovytobias7/remember-the-attacker.git
 cd remember-the-attacker
-uv run --extra ui rta demo      # opens http://127.0.0.1:8501
+uv run --extra ui rta demo      # opens http://127.0.0.1:8501; Ctrl+C stops it
 ```
+
+The first run also downloads the packages and, if it is missing, Python 3.13.
 
 ![The demo in four steps. One attack, replayed twice: without memory it is never flagged, with memory it is blocked 13 minutes before the cash-out. Why: an analyst had confirmed an earlier attack, and memory on kept it as pattern-2. The same crew came back and reused no identifier, only the steps. Code checked the steps: at step 5 of 6 the score is 76 with memory and 64 without; a block needs 72](docs/images/demo.gif)
 
@@ -95,15 +97,15 @@ identifier of a confirmed attack, 3 a recalled pattern instead and 2 neither._
 "Never flagged" was close: without memory the score peaks at 71, and a hold or block needs 72. The bank still
 asked for more proof five times; whether that stops an attacker, the study does not count.
 
-A Meko key is not needed; with one, [a check on live Meko](docs/submission.md#with-a-meko-key) costs four metered
-calls. More: [demo guide](docs/ui.md), [video script](docs/video-script.md), [the detector](docs/detection.md),
+If you have a Meko key, [a check on live Meko](docs/submission.md#with-a-meko-key) costs four metered calls.
+More: [demo guide](docs/ui.md), [video script](docs/video-script.md), [the detector](docs/detection.md),
 [protocol](docs/evaluation-protocol.md), [all pages](docs/).
 
 ## Development
 
 ```sh
 uv sync
-uv run pytest -m "not live"    # offline
+uv run pytest -m "not live" -n auto    # offline, several minutes
 ```
 
 Settings: [`.env.example`](.env.example). Nothing calls Meko unless `RTA_MEKO_MODE` is `record` or `live`.

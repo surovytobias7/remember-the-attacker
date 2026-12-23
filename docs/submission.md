@@ -95,8 +95,8 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   was asked afresh in each run. With its answers held, live Meko's evidence changes no action, so the
   differences are the model's and not Meko's.
 - **Live Meko almost never returned another case's signal that holds every word of the question:** for 1 of
-  89 such questions, FakeMeko for 98 of 98. Patterns that hold every word also had a lower median score than
-  the others. In these two worlds no action depended on it. We do not know the cause and have not tested it on
+  89 such questions, FakeMeko for 98 of 98. On live Meko, patterns that hold every word also had a lower
+  median score than the others. In these two worlds no action depended on it. We do not know the cause and have not tested it on
   purpose ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
 - **We saw no old answers to repeated questions,** which another team reported
   ([yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588)), but few were repeated within minutes.

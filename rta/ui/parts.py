@@ -1,4 +1,4 @@
-"""The six parts of Meko for one case: what is stored there for it, and how much in the whole replay.
+"""The six parts of Meko for one case: what is stored for it, and how much in the replay (waves 1 and 2).
 
 Pure Python, like ``rta.ui.data``: no Streamlit or Plotly import. It opens the demo's "Meko context" tab;
 the names and their order are those of the scorecard in ``docs/meko-usage.md``. Everything is the
@@ -26,7 +26,12 @@ class Part:
     name: str
     tools: str
     case: str  # what is stored for the case
-    replay: str  # and in the whole replay
+    replay: str  # and in the whole replay, waves 1 and 2
+
+
+def _listed(names: Sequence[str]) -> str:
+    """The names in a sentence: ``a``, ``a and b``, ``a, b and c``."""
+    return " and ".join(part for part in (", ".join(names[:-1]), names[-1]) if part) if names else ""
 
 
 def _memory(context: M.CaseContext, pairs: Sequence[tuple[str, str]]) -> str:
@@ -48,11 +53,11 @@ def _memory(context: M.CaseContext, pairs: Sequence[tuple[str, str]]) -> str:
     else:
         text += (
             f"Its searches found {D.plural(found, 'memory', 'memories')}; code accepted "
-            f"{' and '.join(kept) or 'none'}."
+            f"{_listed(kept) or 'none'}."
         )
     exact = [p for p in dict.fromkeys(p for p, how in pairs if how == "indicator") if p not in patterns]
     if exact:
-        text += f" {' and '.join(exact)} matched by an exact identifier, which needs no search."
+        text += f" {_listed(exact)} matched by an exact identifier, which needs no search."
     return text
 
 
@@ -83,13 +88,16 @@ def _later(check: Mapping[str, Any]) -> str:
 
 
 def _knowledge(context: M.CaseContext) -> str:
-    update = next((u for u in context.updates if u.action in D.FLAGS), context.updates[-1])
-    title = update.playbook.title.split(": ", 1)[-1] if update.playbook is not None else None  # no code
-    playbook = f"Playbook “{title}”" if title else "No playbook"
+    """The playbooks (without their codes) and cards that the case's updates cited, each once, in order."""
+    titles = list(
+        dict.fromkeys(u.playbook.title.split(": ", 1)[-1] for u in context.updates if u.playbook is not None)
+    )
+    playbook = _listed([f"“{title}”" for title in titles])
+    playbook = f"{'Playbook' if len(titles) == 1 else 'Playbooks'} {playbook}" if titles else "No playbook"
     cards = list(dict.fromkeys(ref.filename for u in context.updates for ref in u.cards))
     if not cards:
         return f"{playbook}."
-    return f"{playbook}, and {'card' if len(cards) == 1 else 'cards'} {' and '.join(cards)}."
+    return f"{playbook}, and {'card' if len(cards) == 1 else 'cards'} {_listed(cards)}."
 
 
 def _trace(context: M.CaseContext) -> str:
