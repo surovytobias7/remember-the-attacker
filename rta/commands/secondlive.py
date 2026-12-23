@@ -109,6 +109,8 @@ def _print_run(record: Mapping[str, Any], *, live: bool) -> None:
         for who in catch["brought_by"]:
             print(f"  {who['confirmed_by']['feed_id']}, signed by {who['confirmed_by']['run']}:"
                   f" memory {who['memory_id']}, turn {who['turn']}")  # fmt: skip
+        if turn := catch["turn"]:
+            print(f"  open the turn of {turn['event_id']} in the conversation {turn['conversation']}")
     _print_returned(record, live=live)
     _print_planted(record["planted"])
     events = record["events"]

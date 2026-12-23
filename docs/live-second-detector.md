@@ -85,7 +85,8 @@ most its allocation, a quarter more than its count, over all detectors together.
 | `memory_add` | 179 | 224 | 30,000 |
 
 About 56 minutes, by calculation: a wait of 14 seconds after the writes of each case update and about 1.2 seconds per
-call. It makes two datapacks, which stay used, of the plan's 50.
+call. It makes two datapacks, which stay used, of the plan's 50. It also opens 26 conversations; no quota counts
+them.
 
 ### What December holds
 
@@ -122,6 +123,10 @@ else:
 - **The next start is the same command**, without `--again`. Any other failed run needs a reason.
 - What stays: a line in the live-run log, and one used datapack if the first was made and the second was not. The log
   says how many were made. Count them again for `--datapacks`.
+
+`rta live check --connect --try-datapacks` ([for January](live-january.md#on-the-day)) makes two datapacks that
+nothing uses, to see whether Meko makes any. It is not needed here: this run's own start is that test, it is as free,
+and a pass would use up two more of the 50 without promising the next two.
 
 **It cannot do with fewer.** The signals and the patterns need a datapack each: in one, signals would take the three
 places of the pattern search, and the gateway refuses it. It cannot take existing ones either. The probes ask for
@@ -171,10 +176,22 @@ was paid for is written first, after each detector.
 
 The log names the two datapacks, the catches, and the id of each memory.
 
-1. **Patterns datapack, memories:** three patterns of `rta-decider` with `signed` and `signature` in their metadata,
+1. **Signals datapack, conversations:** `rta-decider second-100-<start>-detector-2, turns 81-120`. Open the turn of
+   `ev-01545` (campaign W2-03; the log names the conversation). It says `BLOCK`, and that two patterns were accepted:
+   which detector's they are, which confirmation they were signed for, and their memory ids. Screenshot: this turn.
+2. **The same with `-detector-3, turns 1-40`:** each of its four turns names the planted memory and why it was
+   rejected: it `carries no signature of our detectors`. Screenshot: one of them.
+3. **Patterns datapack, memories:** three patterns of `rta-decider` with `signed` and `signature` in their metadata,
    and one of `not-a-detector` without them. Screenshot: a signed one beside the planted one.
-2. **Signals datapack, conversations:** `rta-decider second-100-<start>` is detector 1, and the same name with
-   `-detector-2` is detector 2. Open the turn that the log names for `W2-03`. Screenshot: this turn.
+
+The turns hold [the whole decision](live-showcase.md#the-decision-turn), as in the showcase, 40 to a conversation. To
+show that a turn needs none of our files, save its conversation as that page describes. This prints the decision from
+it alone, or compares all its turns with the run's own trace:
+
+```sh
+uv run rta decision conversation.json --event ev-01545
+uv run rta decision conversation.json --trace "$RUNS"/<run id>/detector-2.trace.jsonl
+```
 
 Nobody has opened these pages for such a run yet. Before anything is published, cut out the account's name, email
 address and ids.

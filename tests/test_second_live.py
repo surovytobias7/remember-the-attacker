@@ -17,6 +17,7 @@ import pytest
 from rta.cli import main
 from rta.config import Settings
 from rta.detect import live, replication, second, second_live, showcase
+from rta.detect.decision_record import differences, read_turn
 from rta.detect.live import LiveRunFailed
 from rta.detect.live_log import LiveRunRefused
 from rta.detect.second_live import FIRST, SECOND, THIRD, WORLD, december
@@ -162,6 +163,43 @@ def test_the_planted_pattern_comes_back_and_is_rejected(frozen, go, world, bait)
     assert len(bait.events(world)) == 8
 
 
+def test_the_turns_on_meko_hold_the_whole_decision_with_the_signer_or_the_reason(frozen, go):
+    record = go()
+    fake, ids = record["fake"], record["run_ids"]
+    titles = {key: conversation["title"] for key, conversation in fake.conversations.items()}
+    turns: dict[str, list[Any]] = {}
+    for message in fake.messages.values():
+        turns.setdefault(titles[message["conversation_id"]], []).append(message)
+    # No conversation grows past 40 turns, and each detector has its own.
+    assert {title: len(kept) for title, kept in turns.items()} == {
+        f"rta-decider {ids[FIRST]}, turns 1-40": 40, f"rta-decider {ids[FIRST]}, turns 41-80": 7,
+        f"rta-decider {ids[SECOND]}, turns 1-40": 40, f"rta-decider {ids[SECOND]}, turns 41-80": 40,
+        f"rta-decider {ids[SECOND]}, turns 81-120": 40, f"rta-decider {ids[SECOND]}, turns 121-160": 4,
+        f"rta-decider {ids[THIRD]}, turns 1-40": 4,
+    }  # fmt: skip
+    traces = {
+        (line["run_id"], line["event_id"]): line
+        for path in Path(record["directory"]).glob("*.trace.jsonl")
+        for line in map(json.loads, path.read_text("utf-8").splitlines())
+    }
+    read = [read_turn(message) for kept in turns.values() for message in kept]
+    assert len(read) == len(traces) == COUNTED["turns"]
+    assert not [d for d in read if differences(d, traces[d["run_id"], d["event_id"]])]
+    # The turn that the log names for the example: accepted, and whose confirmation it is.
+    (example,) = [c for c in record["catches"] if c["campaign_id"] == "W2-03"]
+    (message,) = [m for m in turns[example["turn"]["conversation"]]
+                  if read_turn(m)["event_id"] == example["turn"]["event_id"]]  # fmt: skip
+    for who in example["brought_by"]:
+        feed_id = who["confirmed_by"]["feed_id"]
+        said = f"- ACCEPTED: {who['pattern_id']}, signed for {feed_id}, memory {who['memory_id']}"
+        assert said in message["output"]
+        assert who["pattern_id"].startswith(f"{ids[FIRST]}/pattern-")
+    # Detector 3's: the planted one, with the reason.
+    for message in turns[f"rta-decider {ids[THIRD]}, turns 1-40"]:
+        assert f"- rejected: memory {record['planted']['memory_id']} in the patterns" in message["output"]
+        assert "but carries no signature of our detectors" in message["output"]
+
+
 def test_the_key_is_written_nowhere(frozen, go, tmp_path):
     made = []
     original = second_live.secrets.token_bytes
@@ -189,6 +227,24 @@ def test_the_detectors_share_one_allocation(frozen, go):
 def of_the_run(monkeypatch, tool: str, answer: Any) -> None:
     original = getattr(FakeMeko, tool)
     monkeypatch.setattr(FakeMeko, tool, lambda self, args: answer(args, original(self, args)))
+
+
+def test_a_conversation_that_meko_does_not_open_is_said(frozen, go):
+    opened = []
+    original = FakeMeko._conversation_create
+
+    def patched(self, args):
+        if args["title"].endswith("detector-2, turns 41-80"):
+            raise MekoError("conversation_create", "no", "INTERNAL")
+        opened.append(args["title"])
+        return original(self, args)
+
+    frozen.setattr(FakeMeko, "_conversation_create", patched)
+    record = go()
+    assert record["incomplete"] == ["new conversations not opened: 1 (their turns are in the one before)"]
+    # The log names the conversation that holds the turn.
+    first = record["catches"][0]
+    assert first["turn"]["conversation"].endswith("detector-2, turns 1-40")
 
 
 def test_a_planted_pattern_that_never_comes_back_shows_nothing(frozen, go):
@@ -296,6 +352,12 @@ def test_the_dry_run_prints_the_result_and_what_december_holds(frozen, tmp_path,
     ):
         assert line in printed, line
     assert "live Meko, " not in printed
+    opened = re.search(r"conversation_create (\d+)", printed)
+    assert opened is not None
+    assert f"It also opens {opened[1]} conversations" in WORDS
+    assert re.search(
+        r"open the turn of ev-01545 in the conversation .*-detector-2, turns 81-120$", printed, re.M
+    )
     assert "DOES NOT FIT" not in printed
     assert re.search(r"^\(b\) on this run +3 +4$", printed, re.MULTILINE)
     # The page has the same numbers.
@@ -407,9 +469,10 @@ def test_one_datapack_is_not_enough():
 
 def test_every_command_of_the_page_is_one_rta_takes():
     given = parsed(TEXT)
-    assert {args.command for args in given} == {"secondlive"}
-    assert [(args.check, args.live_confirm) for args in given] == [
+    runs = [args for args in given if args.command == "secondlive"]
+    assert [(args.check, args.live_confirm) for args in runs] == [
         (False, False),
         (True, False),
         (False, True),
     ]
+    assert [args.event for args in given if args.command == "decision"] == ["ev-01545", None]

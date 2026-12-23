@@ -26,6 +26,7 @@ from typing import Any
 from rta.config import Settings
 from rta.detect import live, replication, tuning
 from rta.detect.behaviour import verified
+from rta.detect.decision_record import DecisionRecords, open_records
 from rta.detect.features import behaviour
 from rta.detect.feed import feed_from_campaigns
 from rta.detect.live_log import LiveLog, RunEntry
@@ -262,15 +263,17 @@ class _Detectors:
             )
         return tuning.held(opened, self.hold)  # type: ignore[arg-type]
 
-    def start(self, who: str) -> SharedMemory:
-        """An empty detector: the run's first gateways are detector 1's."""
+    async def start(self, who: str) -> tuple[SharedMemory, str, DecisionRecords | None]:
+        """An empty detector, its run id, and what logs its complete decision turns
+        (``rta.detect.decision_record``). The run's first gateways are detector 1's."""
         if who == FIRST:
             gateways = tuning.held(self.run.gateways, self.hold)  # type: ignore[arg-type]
         else:
             gateways = self.open(who, {name: f"rta-{name}" for name in AGENT_NAMES})
         self.answers[who] = []
         gateways["decider"] = _Watched(gateways["decider"], self.answers[who])
-        return new_detector(gateways, self.key)
+        memory, run_id = new_detector(gateways, self.key), self.ids[who]
+        return memory, run_id, await open_records(run_id, memory, gateways, enabled=True)
 
 
 def _body(world: World, offline: Mapping[str, RunResult], bait: Bait, dry: Mapping[str, Any] | None) -> Body:
@@ -289,7 +292,7 @@ def _body(world: World, offline: Mapping[str, RunResult], bait: Bait, dry: Mappi
 
         try:
             for who, part in ((FIRST, replay_first), (SECOND, replay_second)):
-                keep(who, await part(world, detectors.start(who), detectors.ids[who]))
+                keep(who, await part(world, *await detectors.start(who)))
             done = len(run.backend.attempts.records())
             try:
                 planted = await _plant(world, bait, detectors, keep)
@@ -335,8 +338,8 @@ async def _plant(
     and then asks once more with a place for every pattern there is."""
     stranger = detectors.open(STRANGER, {"stranger": STRANGER})["stranger"]
     memory_id = await stranger.write_pattern(PLANTED, bait.text, bait.content)
-    memory = detectors.start(THIRD)
-    result = await replay(world, memory, detectors.ids[THIRD], bait.events(world), [])
+    memory, run_id, records = await detectors.start(THIRD)
+    result = await replay(world, memory, run_id, bait.events(world), [], records)
     keep(THIRD, result)
     asked = [found for pack, found in detectors.answers[THIRD] if pack == "patterns"]
     last = await memory.gateways["decider"].recall_pattern_candidates(bait.text, PLACES)
@@ -432,6 +435,10 @@ def _catches(world: World, result: RunResult, offline: Mapping[str, RunResult]) 
             "campaign_id": campaign["campaign_id"], "playbook": campaign["playbook"], "event_id": flag,
             "case_id": case_id, "score": decided[flag]["score"], "action": decided[flag]["action"],
             "scores": {row: of[flag] for row, of in scores.items()}, "brought_by": list(brought.values()),
+            # The decision turn to open on Meko: the one that the flag rests on.
+            "turn": line and {"event_id": line["event_id"], **{
+                key: line["decision_record"][key] for key in ("conversation", "cut")
+            }},
         })  # fmt: skip
     return found
 
@@ -442,12 +449,18 @@ def _missing(
 ) -> list[str]:  # fmt: skip
     """What Meko did not store or answer, over all detectors, and what the run therefore does not show."""
     asked: Counter[str] = Counter()
+    turns: Counter[str] = Counter()
     for result in results:
         asked.update({k: result.stats[k] for k in ("memory_recalls", "memory_writes", "turns_logged")})
+        turns.update(result.stats["decision_records"])
     if "error" in planted:
         lines = [f"the planted pattern's part ended early (a Meko call failed: {planted['error']})"]
     else:
         asked.update(memory_recalls=1, memory_writes=1)  # the last search, the planted pattern
         back = planted["came_back"] or any(row["planted"] for row in planted["last_search"])
         lines = [] if back else ["the planted pattern never came back, so its rejection is not shown"]
+    if n := turns["turns_not_complete"]:
+        lines.append(f"decision turns logged without the whole decision: {n}")
+    if n := turns["conversations_not_opened"]:
+        lines.append(f"new conversations not opened: {n} (their turns are in the one before)")
     return _incomplete(SimpleNamespace(stats=asked), answered, degradations) + lines  # type: ignore[arg-type]

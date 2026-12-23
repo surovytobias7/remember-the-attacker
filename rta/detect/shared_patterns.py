@@ -111,6 +111,8 @@ class SharedPatterns:
     run: str  # this detector's run id
     agent: str  # the agent that writes its patterns
     key: bytes = field(repr=False)
+    # The patterns rebuilt so far, by the name in the trace. Only the complete decision turns read them.
+    recalled: dict[str, Pattern] = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
         if len(self.key) < MIN_KEY_CHARS:
@@ -184,7 +186,8 @@ class SharedPatterns:
         note: dict[str, Any] = {"confirmed_by": {k: signed[k] for k in ("agent", "run", "feed_id")}}
         if not verified(steps):
             note["rejected"] = TOO_FEW_STEPS
-        return Pattern(name, frozenset(signed["signals"]), frozenset(), (), steps), note
+        pattern = self.recalled[name] = Pattern(name, frozenset(signed["signals"]), frozenset(), (), steps)
+        return pattern, note
 
 
 def attach_shared(memory: SharedMemory, key: bytes | None = None) -> SharedPatterns:
