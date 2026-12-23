@@ -242,15 +242,16 @@ come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason
    development world.
    - **The case.** Pick a run and a case. It opens on the chosen example's case with memory on. Each case is
      labelled with its account, its most severe action and, after 🧠, the confirmed patterns memory
-     recognised in it. Where a recalled pattern carried the chosen example, a line under the picker says
+     recognised in it. A case picked for one run stays, found again by its first event, when the other run is
+     chosen. Where a recalled pattern carried the chosen example, a line under the picker says
      that the case was chosen for that, and how rare such a catch was in the pilot. The line stands there
      for this case with memory on only.
    - **The six parts of Meko**, one box each, in the order of [the scorecard](meko-usage.md#scorecard):
      conversations, memory, learning, knowledge, artifacts and decision traces. A box says what is stored for
-     this case, how much there is in the whole replay, and the Meko tools behind it. For W2-05's case: 5
+     this case, how much there is in waves 1 and 2 of the replay, and the Meko tools behind it. For W2-05's case: 5
      conversation turns; 5 signals written, 18 memories found by its searches (a memory found twice counts
      once), of which code accepted pattern-2; the match with pattern-2, learned from confirmed-2; the
-     playbook and the pattern card that explain it; 5 case files; and the score of its first block. Where a
+     playbook and the pattern card that its updates cited; 5 case files; and the score of its first block. Where a
      case matched a pattern by an exact identifier and code accepted that pattern from none of the case's
      searches, the memory box says that the match needed no search. Where no confirmed
      attack explained a case that was stepped up, held or blocked, the learning box says so, and what a later

@@ -194,7 +194,10 @@ def _update(n: int, update: M.UpdateContext, flagged: bool, arm: str) -> None:
 def pick_case(
     demo: D.Demo, runs: dict[str, M.MekoRun], show: D.Showcase | None
 ) -> tuple[str, M.CaseContext | None]:
-    """The arm and the case that the tab shows: with memory on and the chosen example's case at first."""
+    """The arm and the case that the tab shows: with memory on and the chosen example's case at first.
+
+    A case that the viewer picked stays when the arm changes. The two runs number their cases on their own,
+    so it is found again by its first event."""
     left, right = st.columns([5, 2], vertical_alignment="bottom")
     arm = (
         right.segmented_control("Arm", D.ARMS, default=D.ON, format_func=D.ARM_NAMES.get, key="meko-arm")
@@ -205,24 +208,30 @@ def pick_case(
     if not cases:
         left.caption("This run opened no case with an update.")
         return arm, None
-    default = demo.runs[arm].decision_by_event[show.flag.event_id]["case_id"] if show is not None else None
+    by_event = demo.runs[arm].decision_by_event
+    default = by_event[show.flag.event_id]["case_id"] if show is not None else None
+    picked = by_event.get(st.session_state.get(f"meko-picked-{demo.seed}"), {}).get("case_id")
+    opens_on = picked if picked in cases else default
     queue = G.queue_index(demo.runs[arm])
     recognised = G.recognised_cases(demo.runs[arm])
     case_id = left.selectbox(
         "Case (account · most severe action · recognised patterns)",
         cases,
-        index=cases.index(default) if default in cases else 0,
+        index=cases.index(opens_on) if opens_on in cases else 0,
         key="meko-case" if arm == D.ON else "meko-case-off",  # one key would keep the other run's label
         format_func=lambda c: G.case_label(c, queue.get(c), recognised.get(c, ())),
         help="Each label gives the case's account, its most severe action and, after "
         f"{G.RECOGNISED}, the confirmed patterns memory recognised in it. The tab opens on the case of the "
         "chosen example when there is one (see the first tab).",
     )
-    return arm, M.case_context(meko, case_id)
+    context = M.case_context(meko, case_id)
+    if case_id != opens_on:
+        st.session_state[f"meko-picked-{demo.seed}"] = context.updates[0].event_id
+    return arm, context
 
 
 def parts_section(meko: M.MekoRun, context: M.CaseContext, pairs: Sequence[tuple[str, str]]) -> None:
-    """The six parts of Meko, three in a row: what is stored for the case, and in the whole replay."""
+    """The six parts of Meko, three in a row: what is stored for the case, and in waves 1 and 2."""
     parts = P.parts(meko, context, pairs)
     for row in (parts[:3], parts[3:]):
         for col, part in zip(st.columns(3), row, strict=True):
@@ -230,7 +239,7 @@ def parts_section(meko: M.MekoRun, context: M.CaseContext, pairs: Sequence[tuple
                 st.markdown(
                     f'<div class="rta-step-title">{part.name}</div>'
                     f'<div class="rta-part">{part.case}</div>'
-                    f'<div class="rta-part-more">Whole replay: {part.replay}<br>{part.tools}</div>',
+                    f'<div class="rta-part-more">Replay, waves 1-2: {part.replay}<br>{part.tools}</div>',
                     unsafe_allow_html=True,
                 )
 
