@@ -24,12 +24,14 @@ turn is cut in fixed steps (:func:`fit`), an accepted memory never, and ``cut`` 
 
 **One conversation per ``TURNS_PER_CONVERSATION`` turns.** Meko loses a conversation whose trace grows too
 large (docs/meko-gateway.md, "A lost conversation"), and then its turns may not open any more. So the
-decider starts a new conversation before that. Opening one is not metered.
+decider starts a new conversation before that. Opening one is not metered. If Meko does not open one, the
+turns go on in the one before.
 """
 
 from __future__ import annotations
 
 import ast
+import contextlib
 import json
 import shlex
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
@@ -90,7 +92,7 @@ REASONS: Mapping[str, Mapping[str, str]] = {
         FOLLOWS: "the case follows its steps",
         UNKNOWN: "it names no pattern that this run learned from an analyst",
         NOT_OPENED: "the case does not show its first step",
-        TOO_FEW: "the case follows too few of its steps",
+        TOO_FEW: "the case follows too few of its steps, or over too few channels",
     },
 }
 
@@ -432,8 +434,8 @@ def _parts(decision: Mapping[str, Any]) -> list[str]:
         weight = decision["pattern_weight"]
         lines.append(f"  All confirmed patterns together count once, with weight {weight}.")
     if seen := decision["corroboration"]:
-        lines.append(f"- another account's case, not confirmed: {seen['steps']} of the same steps, with"
-                     f" weight {seen['weight']}{_events(seen['evidence_ids'])}")  # fmt: skip
+        lines.append(f"- another account's case, no proof on its own: {seen['steps']} of the same steps,"
+                     f" with weight {seen['weight']}{_events(seen['evidence_ids'])}")  # fmt: skip
     factors = [f"{(100 - c['risk']) / 100:.2f}" for c in decision["channels"] if c["risk"]]
     weights = [decision["pattern_weight"], seen["weight"] if seen else 0]
     factors += [f"0.9^{weight}" for weight in weights if weight]
@@ -511,7 +513,7 @@ def look_at(decision: Mapping[str, Any]) -> list[str]:
         card = f" (card {cards[p['pattern_id']]})" if p["pattern_id"] in cards else ""
         steps.append(f"Analyst: open {', '.join(p['evidence_ids'][:4])} and {what} {p['pattern_id']}{card}.")
     elif decision["corroboration"]:
-        steps.append("Analyst: compare with the other account's case. Neither of the two is confirmed.")
+        steps.append("Analyst: compare with the other account's case. This match alone confirms nothing.")
     if book := decision["playbook"]:
         steps.append(f"Analyst: read playbook {book['playbook_id']}, section {book['section']}.")
     if file := decision["case_file"]:
@@ -539,12 +541,12 @@ class DecisionRecords:
     longest: int = 0  # characters of the longest turn's output, plan and metadata
     shortened: int = 0  # turns with something cut
     failed: int = 0  # turns logged as an arm's, because this module could not write them
+    not_opened: int = 0  # new conversations that Meko did not open
 
-    def __post_init__(self) -> None:
-        self._open()
-
-    def _open(self) -> None:
-        self.decider.start_conversation(conversation_title(self.run_id, self.turns + 1))
+    async def open(self) -> None:
+        """Go on in the conversation of the next turn."""
+        opened = await self.decider.start_conversation(conversation_title(self.run_id, self.turns + 1))
+        self.not_opened += not opened
 
     def turn(
         self, memory: SharedMemory, case: Any, case_steps: tuple[Step, ...], t: int, cutoff: int,
@@ -553,7 +555,10 @@ class DecisionRecords:
     ) -> tuple[list[dict[str, Any]], Callable[..., Awaitable[str | None]]]:  # fmt: skip
         """The update's recalled memories with their reasons, and what logs its turn in place of
         ``SharedMemory.log_turn``, with the same arguments."""
-        memories, own = explain(memory, case.case_id, case.account_id, case_steps, t, memories)
+        own: int | None = None
+        # A paid live run never fails on its explanation: without one an arm's turn is logged.
+        with contextlib.suppress(Exception):
+            memories, own = explain(memory, case.case_id, case.account_id, case_steps, t, memories)
 
         async def log_turn(
             seed: str, turn_input: Mapping[str, Any], output: Mapping[str, Any], reasoning: str,
@@ -566,6 +571,8 @@ class DecisionRecords:
             seen: Corroboration | None = case.corroboration
             complete: dict[str, Any]
             try:
+                if own is None:
+                    raise ValueError("the recalled memories have no reasons")
                 whole = from_trace({
                     **{key: decision[key] for key in ("case_id", "event_id", "score", "action")},
                     **(metadata or {}), "run_id": self.run_id, "decision_record": more,
@@ -587,7 +594,7 @@ class DecisionRecords:
                 text = render(kept)
                 self.longest = max(self.longest, _length(kept))
                 self.shortened += bool(kept["cut"])
-            except Exception:  # a paid live run never fails on its explanation: an arm's turn instead
+            except Exception:  # as above
                 self.failed += 1
                 complete, text = {"metadata": metadata}, json.dumps(output, sort_keys=True)
             memory.turns += 1
@@ -596,18 +603,22 @@ class DecisionRecords:
             )
             self.turns += 1
             if self.turns % TURNS_PER_CONVERSATION == 0:
-                self._open()
+                await self.open()
             return message_id
 
         return memories, log_turn
 
     def summary(self) -> dict[str, Any]:
-        conversations = -(-self.turns // TURNS_PER_CONVERSATION)
-        return {"turns": self.turns, "conversations": conversations, "longest_turn_chars": self.longest,
-                "turns_shortened": self.shortened, "turns_not_complete": self.failed}  # fmt: skip
+        return {
+            "turns": self.turns,
+            "conversations_not_opened": self.not_opened,
+            "longest_turn_chars": self.longest,
+            "turns_shortened": self.shortened,
+            "turns_not_complete": self.failed,
+        }
 
 
-def open_records(
+async def open_records(
     run_id: str, memory: SharedMemory, gateways: Mapping[str, MemoryGateway], *, enabled: bool
 ) -> DecisionRecords | None:
     """The run's complete turns, or None when they are off."""
@@ -615,7 +626,9 @@ def open_records(
         return None
     if not memory.on or memory.shared is not None:
         raise ValueError("complete decision turns need memory on, and no shared patterns")
-    return DecisionRecords(run_id, gateways["decider"])
+    records = DecisionRecords(run_id, gateways["decider"])
+    await records.open()
+    return records
 
 
 # ----- turns saved from Meko ------------------------------------------------------------------------------

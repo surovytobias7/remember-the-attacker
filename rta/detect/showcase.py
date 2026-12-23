@@ -621,6 +621,8 @@ def _shown(
         "token records": tokens["failed"],
     }
     incomplete += [f"{what} not stored: {n}" for what, n in lost.items() if n]
+    if n := stats["decision_records"]["conversations_not_opened"]:
+        incomplete.append(f"new conversations not opened: {n} (their turns are in the one before)")
     if "retrieval_gaps" in stats:
         changed = stats["retrieval_gaps"]["resolutions"]
         logs = [gap["log"] for line in result.traces if (gap := line["retrieval_gap"]) and gap["log"]]

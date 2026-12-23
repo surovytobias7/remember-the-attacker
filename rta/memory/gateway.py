@@ -704,12 +704,22 @@ class MemoryGateway:
         message_id: str = data["message_id"]
         return message_id
 
-    def start_conversation(self, title: str, pack: Pack = "signals") -> None:
-        """Let the next call in ``pack`` open a new conversation called ``title``, as after a lost one.
-        Opt-in, in no arm: ``rta.detect.decision_record`` keeps its conversations short with it."""
+    async def start_conversation(self, title: str, pack: Pack = "signals") -> bool:
+        """Go on in ``pack`` in a new conversation called ``title``. If Meko does not open it, the calls go on
+        in the one before, so this never fails a run. Without one before, the next call opens it. Opt-in,
+        in no arm: ``rta.detect.decision_record`` keeps its conversations short with it."""
+        before, name = self._conversations.get(pack), self._titles.get(pack)
         self._titles[pack] = title
-        if current := self._conversations.get(pack):
-            self._forget_conversation(pack, current)
+        if before is None:
+            return True
+        self._forget_conversation(pack, before)
+        try:
+            await self._conversation(pack)
+        except (MekoError, _Degraded):
+            self._conversations[pack] = before
+            self._titles[pack] = name or f"{self.agent_id} {self.run_id or 'session'}"
+            return False
+        return True
 
     async def count_memories(self, pack: Pack = "signals") -> int | None:
         """The datapack's memory count (``datapack_describe``'s ``memory_count``), or ``None`` in

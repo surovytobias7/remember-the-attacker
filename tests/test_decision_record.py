@@ -40,7 +40,7 @@ from rta.detect.decision_record import (
 from rta.detect.pipeline import action_for
 from rta.detect.retrieval_gaps import TOO_FEW
 from rta.detect.run import replay_world
-from rta.memory import FakeMeko
+from rta.memory import FakeMeko, TransportFailed
 from rta.memory.ledger import TOOL_BUCKETS
 from tests.test_meko_trace import dump, recording
 
@@ -303,6 +303,40 @@ def test_a_turn_it_cannot_write_is_logged_as_an_arm_s(plain, monkeypatch):
         assert [message[key] for message in mine] == [message[key] for message in thin]
 
 
+def test_a_failed_explanation_costs_only_the_complete_turn(plain, monkeypatch):
+    monkeypatch.setattr("rta.detect.decision_record.explain", lambda *_: 1 / 0)
+    _, result, fake = replayed(**EXTRAS, complete_turns=True)
+    assert result.stats["decision_records"]["turns_not_complete"] == len(result.traces)
+    assert dump(result.decisions) == dump(plain[1].decisions)
+    assert {m["output"] for m in fake.messages.values()} == {m["output"] for m in plain[2].messages.values()}
+
+
+def test_a_conversation_meko_does_not_open_leaves_the_turns_in_the_one_before(complete, monkeypatch):
+    original, opened = Sized.call, []
+
+    async def call(self: Any, tool: str, args: Any, **options: Any) -> Any:
+        if tool == "conversation_create" and "turns 41-80" in args["title"]:
+            opened.append(args["title"])
+            raise TransportFailed(tool, "no answer")  # its outcome is unknown, so it is not sent again
+        return await original(self, tool, args, **options)
+
+    monkeypatch.setattr(Sized, "call", call)
+    _, result, fake = replayed(**EXTRAS, complete_turns=True)
+    assert len(opened) == 1
+    assert dump(result.decisions) == dump(complete[1].decisions)
+    held = Counter(m["conversation_id"] for m in fake.messages.values())
+    assert list(held.values()) == [80, 40, 40, 40, 33]
+    assert result.stats["decision_records"]["conversations_not_opened"] == 1
+    assert result.stats["decision_records"]["turns_not_complete"] == 0
+
+
+def test_a_match_over_too_few_channels_is_said_so(complete):
+    decision = from_trace(next(x for x in complete[1].traces if x["event_id"] == "ev-01236"))
+    (memory,) = [m for m in decision["memories"] if m["why"] == TOO_FEW]
+    assert (memory["steps"], memory["channels"]) == (4, 2)  # enough steps, too few channels
+    assert "or over too few channels (4 steps over 2 channels)" in render(decision)
+
+
 # ----- the reader -----------------------------------------------------------------------------------------
 
 
@@ -350,6 +384,9 @@ def test_the_command_prints_the_turn_and_compares_the_trace(complete, plain, tmp
     assert main(["decision", str(saved), "--case", "case-0046", "--trace", str(trace)]) == 1
     assert "case-0046 ev-01299: score" in capsys.readouterr().out
     assert main(["decision", str(saved), "--case", "case-9999"]) == 2
+    saved.write_text(json.dumps({"messages": [turns[0], as_thin(plain)]}), "utf-8")
+    assert main(["decision", str(saved), "--trace", str(trace)]) == 1
+    assert "not read: 1 of 2 turns" in capsys.readouterr().out
     saved.write_text(json.dumps(as_thin(plain)), "utf-8")
     assert main(["decision", str(saved)]) == 2
     assert f"no complete decision ({RECORD})" in capsys.readouterr().out

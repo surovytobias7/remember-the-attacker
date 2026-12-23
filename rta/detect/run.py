@@ -256,7 +256,7 @@ async def replay_world(
             attach_cards(shared, gateways)
         if retrieval_gaps:
             attach_gaps(shared, gateways)
-        records = open_records(run_id, shared, gateways, enabled=complete_turns)
+        records = await open_records(run_id, shared, gateways, enabled=complete_turns)
         channel_agents = make_agents(agents, runner, run_id=run_id)  # model: restores and checks the pin
         if on_agents is not None:
             on_agents(channel_agents)

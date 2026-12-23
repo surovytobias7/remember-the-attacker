@@ -295,7 +295,10 @@ it:
   ([why](meko-gateway.md#retries-the-attempt-log-and-writes-in-doubt)), and we do not know whether the portal
   still opens one. Counted on FakeMeko, they had grown to about 655 and 774 KB. With its case files this run
   would pass the smaller size before turn 140 even with the short turns. Forty complete turns stay below
-  400 KB. The gateway still replaces a conversation that Meko loses, under the same title.
+  400 KB. If Meko does not open a new one, the turns go on in the one before, and the log says so. The gateway
+  still replaces a conversation that Meko loses, under the same title. This is about the conversations with
+  turns: the decider's searches in the patterns datapack stay in one conversation there, which grows larger.
+  So far Meko has refused only turns for a lost conversation, no search.
 
 **The proof that the turn is complete:** `rta decision` prints a decision from the stored turn and nothing
 else, and compares it with the run's own trace. On FakeMeko all 233 turns hold the same decision as the trace
@@ -308,7 +311,9 @@ uv run rta decision conversation.json --event ev-01299                      # th
 uv run rta decision conversation.json --trace "$RUNS"/<run id>/trace.jsonl  # all its turns, against the trace
 ```
 
-This reader calls nothing. A run started from a commit without this module logged the short turns in one
+This reader calls nothing. One saved conversation holds at most 40 turns, so all 233 need the six of them (the
+command takes several files). An answer of 40 turns is large: if the client cuts it, ask for fewer with
+`limit` and `offset`. A run started from a commit without this module logged the short turns in one
 conversation: the command then says that they hold no complete decision, and nothing of this section
 may be said of that run.
 

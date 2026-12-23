@@ -31,7 +31,15 @@ def _decision(args: argparse.Namespace) -> int:
 
     try:
         turns = [m for path in args.files for m in messages(json.loads(path.read_text("utf-8")))]
-        found = [read_turn(message) for message in turns]
+        found, thin = [], None
+        for message in turns:
+            try:
+                found.append(read_turn(message))
+            except NotADecision as exc:
+                thin = exc
+        if thin is not None and not found:
+            raise thin
+        without = len(turns) - len(found)
         lines = [] if args.trace is None else args.trace.read_text("utf-8").splitlines()
         trace = {(line["case_id"], line["event_id"]): line for line in map(json.loads, lines)}
     except NotADecision as exc:
@@ -53,6 +61,8 @@ def _decision(args: argparse.Namespace) -> int:
         print("\nFor the analyst:")
         for step in look_at(found[0]):
             print(f"- {step.removeprefix('Analyst: ')}")
+    if without:
+        print(f"\nnot read: {without} of {len(turns)} turns, for example: {thin}")
     if args.trace is None:
         return 0
     other = 0
@@ -68,4 +78,5 @@ def _decision(args: argparse.Namespace) -> int:
             other += 1
             print(f"differs from the trace: {d['case_id']} {d['event_id']}: {', '.join(fields)}")
     print(f"turns that hold the same decision as the run's own trace: {len(found) - other} of {len(found)}")
-    return 1 if other else 0
+    whole = args.event is None and args.case is None
+    return 1 if other or (whole and without) else 0
