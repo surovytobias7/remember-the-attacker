@@ -3,7 +3,8 @@
 For the owner. `rta showcase` runs one development world on live Meko with everything on that has so far
 run on FakeMeko only: the fraud playbooks and the pattern cards in the knowledge base, a case file per
 decision as an artifact, the token-usage calls and the retrieval gaps, next to the shared signals, the
-confirmed patterns and the decision turns of arm C. The agents are the rules, so no model is called.
+confirmed patterns and the decision turns of arm C, which here hold
+[the whole decision](#the-decision-turn). The agents are the rules, so no model is called.
 With `--store postgres` the same run also keeps its events, exact joins, confirmed patterns, cases and
 decisions in PostgreSQL, on Meko's AMP or any other server: one run then shows both halves of the design
 together.
@@ -46,8 +47,8 @@ the dry run needs one for each.
 | `kb_upload` | 9 | 12 | 50 |
 | `memory_add` | 236 | 295 | 30,000 |
 
-It also stores 233 artifacts and makes two datapacks; the ledger does not meter those. Two datapacks of
-the plan's 50 stay used.
+It also stores 233 artifacts, makes two datapacks and opens some more conversations; the ledger does not
+meter those. Two datapacks of the plan's 50 stay used.
 
 **What December has left** is in the ledger on the server; the `balance` line of `--check` prints it. By
 the published counts, about 580 memory searches and 625 context searches are left after the tuning runs
@@ -247,9 +248,10 @@ such a run yet.
 
 1. **Patterns datapack, knowledge base:** the six playbooks (`pb-*.md`) and the three cards
    (`pattern-1.md` to `pattern-3.md`). Screenshot: the list, with one card open.
-2. **Signals datapack, Conversations, `rta-decider showcase-105-...`:** one decision turn per case update.
-   Open the turn that the log names for `case-0046` (offline it is turn 140 of 233), and its **Decision
-   trace**. Its metadata names the playbook, the card and the case file's SHA-256. Screenshot: this turn.
+2. **Signals datapack, Conversations, `rta-decider showcase-105-..., turns 121-160`:** one decision turn
+   per case update, 40 to a conversation. The log names the conversation and the turn of `case-0046`
+   (offline it is turn 140 of 233, the 20th of this one). Open it, and its **Decision trace**.
+   [The turn](#the-decision-turn) holds the whole decision. Screenshot: this turn.
 3. **Signals datapack, Artifacts:** `case-0046.ev-01299.json`. Its SHA-256 is the one in the turn.
    Screenshot: the artifact next to the turn's hash.
 4. **Patterns datapack, Self-learning:** the logged pattern searches with Meko's own quality bands.
@@ -264,6 +266,56 @@ that update. Say which of the two it was, and show another case of the list or n
 
 Before anything is published, cut out the account's name, email address and ids. The four token records
 say 0 in and 0 out, because rules agents call no model: they show that the call works, not a cost.
+
+## The decision turn
+
+In every arm of the study a decision turn holds ids, signal names, the score, what the guard allows and a
+short reasoning. In this run it holds the whole decision
+([`rta/detect/decision_record.py`](../rta/detect/decision_record.py)), so that nobody needs our files to read
+it:
+
+| Part of the turn | What it holds |
+|---|---|
+| `input` | As in every arm: the case, the event, the evidence ids, the signals, the patterns counted |
+| `output` | For a person: the action and why, the score against the cutoff, what each channel, pattern and other case gave to the score with the formula, every recalled memory with *accepted* or the reason of its rejection, the playbook, the cards and the case file |
+| `reasoning` | As in every arm |
+| `plan` | What the analyst should look at, two to four points |
+| `metadata` | The same decision for a program: strings, numbers and lists of strings, the only types in our [recorded reply](../spikes/meko/out/07_conversations_traces.json) |
+
+- **Not in it:** the event's time, the agents' rationale, the text of a memory, any account, device, payee,
+  phone or network identifier, any label. Run, event, case, pattern, memory and artifact ids are.
+- **Meko extracts memories from a turn's `input`**, which is unchanged. In our hands-on test nothing came
+  from an `output`. If Meko does that here, such a memory names no event of ours and code rejects it, but it
+  can take a place in a search.
+- **Length:** our own limit is 12,000 characters for output, plan and metadata together, since Meko documents
+  none. The longest turn of world 105 has about 7,300. In a longer one the event ids of each part
+  are cut first (the input has them all), then rejected memories, an accepted one never, and the turn says
+  what was left out. The log counts such turns.
+- **Forty turns to a conversation.** Live Meko has lost long conversations of ours
+  ([why](meko-gateway.md#retries-the-attempt-log-and-writes-in-doubt)), and we do not know whether the portal
+  still opens one. Counted on FakeMeko, they had grown to about 655 and 774 KB. With its case files this run
+  would pass the smaller size before turn 140 even with the short turns. Forty complete turns stay below
+  400 KB. If Meko does not open a new one, the turns go on in the one before, and the log says so. The gateway
+  still replaces a conversation that Meko loses, under the same title. This is about the conversations with
+  turns: the decider's searches in the patterns datapack stay in one conversation there, which grows larger.
+  So far Meko has refused only turns for a lost conversation, no search.
+
+**The proof that the turn is complete:** `rta decision` prints a decision from the stored turn and nothing
+else, and compares it with the run's own trace. On FakeMeko all 233 turns hold the same decision as the trace
+([test](../tests/test_decision_record.py)). After the live run, ask an MCP client connected to Meko for
+`conversation_get` with the `conversation_id` (`conversation_list` shows it beside the title),
+`agent_id="rta-decider"`, the signals `datapack_id` and `include_messages=true`, save the answer, and in the shell of step 1:
+
+```sh
+uv run rta decision conversation.json --event ev-01299                      # the decision, from the turn alone
+uv run rta decision conversation.json --trace "$RUNS"/<run id>/trace.jsonl  # all its turns, against the trace
+```
+
+This reader calls nothing. One saved conversation holds at most 40 turns, so all 233 need the six of them (the
+command takes several files). An answer of 40 turns is large: if the client cuts it, ask for fewer with
+`limit` and `offset`. A run started from a commit without this module logged the short turns in one
+conversation: the command then says that they hold no complete decision, and nothing of this section
+may be said of that run.
 
 ## What may be said afterwards
 

@@ -119,6 +119,7 @@ def _print(record: dict[str, Any], *, live: bool) -> None:
               f" at score {case['score']}, {', '.join(case['patterns'])}, {case['playbook']}")  # fmt: skip
         print(f"    decision turn {case['turn']} of {record['stats']['case_updates']}, artifact"
               f" {case['case_file']}, card {', '.join(case['cards']) or 'none'}")  # fmt: skip
+        print(f"    in the conversation {case['conversation']}")
     print("\nOne development world with rules agents: a demonstration, not a result.")
     print(f"written to {record['directory']}")
 
