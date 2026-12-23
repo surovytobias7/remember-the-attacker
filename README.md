@@ -63,7 +63,7 @@ Built for [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon), Ch
 For one detector in one process, a list would do: see the 61 above. Meko keeps the memory outside the process,
 where a restarted or a second detector can read it. By default ours accepts only patterns it learned itself. An
 opt-in mode takes [signed patterns](docs/shared-memory.md) from Meko and rejects any without our signature
-(FakeMeko only so far; off in study and demo).
+(FakeMeko only so far; off in the study).
 
 ## What ran on live Meko
 

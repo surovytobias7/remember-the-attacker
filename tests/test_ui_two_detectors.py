@@ -64,7 +64,7 @@ def test_it_is_the_studys_replay(seed: int, meetings: dict[int, T.Meeting]) -> N
     world = S.read(S.NORMAL, seed)
     ours = meeting.demo.runs
     for row, arm in ((S.REBUILD, D.ON), (S.WITHOUT, D.OFF)):
-        theirs = asyncio.run(S.replay_offline(world, row))
+        theirs = asyncio.run(S.replay_offline(world, row))  # for (a) this is the call the tab makes too
         assert list(ours[arm].decisions) == theirs.decisions
         assert list(ours[arm].traces) == theirs.traces
     later = [e["event_id"] for e in S.after(world, world.events)]

@@ -122,12 +122,13 @@ one attack on both sides.
 ## Why Meko? A second detector
 
 One detector keeps what it learns in its own process, so it could do without Meko. The second tab shows a
-detector that could not. Three steps, on one screen in a window of 1440 x 900 pixels, each with its one button
-in the same place:
+detector that could not: it was not there when A learned. Three steps, each on one screen in a window of
+1440 x 900 pixels (two folds with more are below it), and each with its one button in the same place:
 
 1. **Detector A is off.** It wrote the steps of three confirmed attacks to Meko, each with a signature. Press
-   **Start detector B**. B is a new process with no events, no cases and no patterns. It replays everything
-   that comes after A, once without Meko and once with it.
+   **Start detector B**. B starts empty: no events, no cases and no patterns. With A it shares Meko and the
+   key that signs patterns, and nothing else. It replays everything that comes after A, once without Meko and
+   once with it.
 2. **B meets the attack of the first tab.** Without Meko it never flags it. With Meko it blocks it 13 minutes
    before the cash-out: at step 5 of 6 the score is 76 instead of 64, and 72 is needed. Beside the chart stands
    what B got from Meko at that step: confirmed-2, its signature checked, and which of its six steps the case

@@ -1,4 +1,4 @@
-"""Why Meko? A second detector that starts empty and shares nothing with the first one but Meko.
+"""Why Meko? A second detector that starts empty: what the first one learned reaches it through Meko only.
 
 Pure Python, like ``rta.ui.data``: no Streamlit or Plotly import. ``rta.ui.two_detectors_app`` lays it out.
 
@@ -17,8 +17,8 @@ number, else none, and the page says so.
 
 **The rule for the forgery** (:func:`target`). It has the steps of a genuine customer's own case: of the
 genuine customers whom B does not flag and whose case is long enough to be matched, the one with the highest
-score. So believing it would do harm. The control writes the same memory signed with our key: what differs is
-the signature alone.
+score. So believing it would raise that customer's score. The control writes the same memory signed with our
+key: what differs is the signature alone.
 """
 
 from __future__ import annotations
@@ -344,7 +344,10 @@ def players(base: D.Demo, forged: bool = False) -> tuple[tuple[str, str], ...]:
             f"Keeps A's {D.plural(count, 'signed pattern')}. No device, payee, phone number or customer is "
             f"in them.{planted}",
         ),
-        ("Detector B", "A new process: no events, no cases, no patterns. It shares only Meko with A."),
+        (
+            "Detector B",
+            "Starts empty: no events, no cases, no patterns. With A it shares Meko and the signing key.",
+        ),
     )
 
 
@@ -421,7 +424,6 @@ class Forged:
 
     kind: str
     target: Target
-    text: str  # the forged memory's
     score: int  # the customer's, at the update that brought the forged pattern back
     action: str
     before: int  # at the same event, without the forged pattern
@@ -509,7 +511,6 @@ async def forge(meeting: Meeting, whose: Target, kind: str) -> Forged | None:
     return Forged(
         kind=kind,
         target=whose,
-        text=forgery(whose, NOBODY)(b.store, b"")[0],
         score=score,
         action=action,
         before=_score(meeting.b.result, event_id)[0],
@@ -552,7 +553,7 @@ def trick(forged: Forged) -> str:
 
 def same(forged: Forged) -> str:
     was = "the same score as before" if forged.score == forged.before else f"was {forged.before}"
-    return f"genuine customer {forged.target.customer}: {was}"
+    return f"genuine customer {forged.target.customer} (evaluator's view): {was}"
 
 
 def unchanged(forged: Forged) -> str:

@@ -27,7 +27,7 @@
 
 **For one detector in one process: no extra catches.** It keeps every confirmed pattern and every case in its own process, to check what a search returns. In a [stress test without reused identifiers](no-reuse.md#is-it-really-the-search), code that goes through these records with no search catches 61 of 120 returning attacks, and the searches bring 58 (development worlds, rules agents, FakeMeko; not a study result).
 
-**What Meko adds is a memory outside the process.** It outlasts a restart, more than one detector can read it, and every case update is logged there. By default our detector accepts a recalled pattern only if the same process learned it, so a restarted or a second detector rejects what Meko returns. With the opt-in [signed shared patterns](shared-memory.md) it takes the pattern from Meko itself, and rejects one that is unsigned, changed or copied from another datapack. That mode is off in the study, in `rta run` and in the demo, and has been tested on FakeMeko only.
+**What Meko adds is a memory outside the process.** It outlasts a restart, more than one detector can read it, and every case update is logged there. By default our detector accepts a recalled pattern only if the same process learned it, so a restarted or a second detector rejects what Meko returns. With the opt-in [signed shared patterns](shared-memory.md) it takes the pattern from Meko itself, and rejects one that is unsigned, changed or copied from another datapack. That mode is off in the study and in `rta run`, and has run on FakeMeko only. The demo's tab [Why Meko? A second detector](ui.md#why-meko-a-second-detector) shows it.
 
 ## Who does what: SQL and Meko
 
