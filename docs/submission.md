@@ -6,10 +6,12 @@ Two things make this hard to catch. Each channel sees only its part: a password 
 call to the help desk, a new payee, and genuine customers do all of these. And most detectors forget: what
 an analyst confirms stays in a case file, and the ring's next campaign starts from zero.
 
-This detector remembers the attacks an analyst has confirmed, so that it can recognise the next one. It is an
-entry for ContextCon Challenge 3, built on Meko. The page has the [results](#results),
-[one decision](#one-decision-in-one-minute), the [architecture](#architecture), the
-[test plan](#the-evaluation-and-why-it-is-rigorous) and [how to try it](#try-it).
+This detector remembers the attacks an analyst has confirmed, so that it can recognise the next one: by an
+identifier that comes back, or by the order of the steps. Of a support call it reads facts such as the kind of
+request and the caller's number, never the words. It is an entry for ContextCon Challenge 3, built on Meko.
+The page has the [results](#results), [one decision](#one-decision-in-one-minute), the
+[architecture](#architecture), the [test plan](#the-evaluation-and-why-it-is-rigorous) and
+[how to try it](#try-it).
 
 ## Results
 
@@ -64,9 +66,10 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   of the development worlds, returning attackers repeat an earlier playbook but reuse no device, payee,
   caller number or server. With rules agents on FakeMeko, memory caught **58 of 120** before the harm and
   the detector without memory **2**, with 102 against 93 of 2,680 genuine customers flagged
-  ([design, results and limits](stress-worlds.md#breaking-the-rings-link)). Of the 56 extra catches, 54 are
-  one attack, the help-desk reset. Code that goes through its own records, without any search, catches 61
-  ([a closer look](no-reuse.md#is-it-really-the-search)).
+  ([design, results and limits](stress-worlds.md#breaking-the-rings-link)). **No search is needed for this:**
+  code that goes through the detector's own records catches **61**
+  ([a closer look](no-reuse.md#is-it-really-the-search)). Of the 56 extra catches, 54 are one attack, the
+  help-desk reset.
 - **Planted memories (H6).** Under simulated word-for-word extraction, **0** decisions of the governed
   arm D cited a planted claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is
   expected by design, and H6 counts citations, not changed actions
@@ -109,6 +112,18 @@ patterns and a world has only three, so it
 worlds 3-5 is [planned for January 2027](live-january.md) and has not run yet. It will describe, without a
 test, how well FakeMeko agrees with live Meko.
 
+### What Meko adds
+
+The study does not show that Meko is needed. Its agents run in one process, and a list in that process would do
+as well: in the stress test above it does slightly better, 61 against 58. What Meko adds is a memory outside
+the process. It outlasts a restart, more than one detector can read it, and every case update is logged there.
+
+By default our detector does not use this fully: it accepts only patterns that the same process learned, so a
+restarted or a second detector rejects what Meko returns. An opt-in mode changes that. The detector that learns
+an attack signs its pattern, and another one takes the pattern from Meko and checks the signature first, so a
+planted "confirmed attack" without the key is rejected ([shared memory](shared-memory.md)). It is off in the
+study, in `rta run` and in the demo, and has been tested on FakeMeko only.
+
 ## One decision in one minute
 
 Campaign W2-05 of development world 105, on 20 November (simulated time). The rules agents ran on
@@ -135,17 +150,18 @@ What happened at 16:07:
 4. **Trace.** The decision cites the four events, and its trace lists every recalled memory with its
    verdict.
 
-**Without memory the case is never flagged,** but the bank does ask for more proof (a step-up) at five of the
-six events, the payment included. The study counts only a hold or a block as a catch. It
-[does not count](results.md#still-not-reported) whether a step-up would have stopped the attacker.
+**Without memory the case is never flagged,** but only just: the score peaks at 71 and the cutoff is 72. The
+bank does ask for more proof (a step-up) at five of the six events, the payment included. The study counts
+only a hold or a block as a catch. It [does not count](results.md#still-not-reported) whether a step-up would
+have stopped the attacker.
 
 The evaluator's view, which the detector never sees: the same crew ran W1-02, the attack behind
 pattern-2, confirmed 11 days earlier. It came back with a new device, payee and network address.
 
 **How typical is this?** The world and the case were chosen because they show a recall that counted. This
-is a development world with rules agents on FakeMeko, **not a result**, and without memory the score came
-within one point of the cutoff. Most catches in the study had an exact identifier instead; the
-[four walkthroughs of the reported runs](walkthroughs-reported.md) show one of these first.
+is a development world with rules agents on FakeMeko, **not a result**. Most catches in the study had an exact
+identifier instead. [The full trace](walkthroughs-reported.md) of this case comes with four decisions of the
+study; the first of those has an exact identifier.
 
 ## Architecture
 
@@ -287,3 +303,22 @@ The walkthrough command writes three decision traces to `data/generated/walkthro
 decision above. The [demo](ui.md) shows waves 1 and 2 of one development world. The demo video follows
 [`docs/video-script.md`](video-script.md). `uv run pytest -m "not live"` runs the tests, which call no
 Meko, AMP or model.
+
+### With a Meko key
+
+Nothing here needs one. If you have a key and two datapacks, this checks the detector's way to live Meko in one
+short test: one agent writes a memory and logs a turn, and a second agent finds the memory.
+
+```sh
+uv run pytest --live -m live
+```
+
+- **Settings,** as environment variables: `MEKO_API_KEY`, `RTA_DATAPACK_SIGNALS` and `RTA_DATAPACK_PATTERNS` (the
+  ids of the two datapacks). Without them the test is skipped. The test does not read a `.env` file in this
+  folder.
+- **Cost:** one memory write, one memory search, one context search and one conversation turn. The memory and the
+  turn stay in the first datapack. Use one made for this: among many similar memories the new one may not be
+  found.
+
+A whole world on live Meko takes about an hour or more and hundreds of searches, and nothing here needs it. What
+our own live runs showed is in [the live runs, next to FakeMeko](live-evidence.md).
