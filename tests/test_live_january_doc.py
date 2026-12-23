@@ -86,8 +86,9 @@ def test_the_page_names_every_place_that_calls_the_replication_planned():
     apart = {"protocol-changes", "research"}
     files = [path for kind in ("docs/**/*.md", "rta/**/*.py") for path in ROOT.glob(kind)
              if path.parent.name not in apart]  # fmt: skip
-    planned = {path.relative_to(ROOT).as_posix() for path in files
-               if "lanned for January" in " ".join(path.read_text("utf-8").split())}  # fmt: skip
+    says = re.compile(r"lanned for January|Planned, not run yet: a \[live replication\]")
+    planned = {path.relative_to(ROOT).as_posix() for path in [*files, ROOT / "README.md"]
+               if says.search(" ".join(path.read_text("utf-8").split()))}  # fmt: skip
     planned.discard("docs/live-january.md")
     assert planned
     assert not {name for name in planned if name.removeprefix("docs/") not in listed}

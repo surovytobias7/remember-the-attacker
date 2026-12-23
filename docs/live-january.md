@@ -77,8 +77,8 @@ tail -n 5 "$RUNS/live-$SEED-$TRY.log"
 cp -r "$RUNS" "$HOME/live-january-copy-$SEED-$TRY"
 ```
 
-- The world is `completed`, perhaps after one failed run and its repeat. If so, set `SEED`, `DONE` and `REPEATS`
-  and go on with step 1 for the next world.
+- The world is `completed`, perhaps after one failed run and its repeat. If so, set `SEED`, `DONE` and `REPEATS`,
+  and `TRY=1`, and go on with step 1 for the next world.
 
 After the third world, read the portal once more and go to
 ["what to publish"](#the-same-day-what-to-publish).
@@ -186,11 +186,11 @@ exists: systemd drops it after every ending, a good one too. Every new start goe
 | `differs from rta/detect/model_pin.json` | The installed CLI or the checkout is not the frozen one. | Put the pinned CLI ([`docs/model-mode.md`](model-mode.md), "Keeping the CLI fixed during the study") or the right commit back. Never `rta model pin`, whatever the message says: a new pin is not the frozen arm. |
 | A failed run, then its repeat `completed` | The world is complete. One of the two repeats is used. | Go on. Add 1 to `REPEATS`. |
 | `its repeat has not started and is still to run` | The model or Meko stopped answering. | Mend it, then start the same world again before any other live run. That is the repeat. |
-| `never ended` in `rta live runs` | The process died: it was killed, or the server restarted. The run counts as failed. No lock is left behind. | If the log ends with `No space left on device`, free space first (`df -h ~ /tmp`). If the line says `first`, start the same world again: that is its repeat. If it says `repeat of`, the world has no complete run. |
+| `never ended` in `rta live runs` | The process died: it was killed, or the server restarted. The run counts as failed. No lock is left behind. | Look at `df -h ~ /tmp` first, whatever the log says: a full disk also stops the log. Free space if one is full. If the line says `first`, start the same world again: that is its repeat. If it says `repeat of`, the world has no complete run. |
 | `rta live runs` shows the world's `first` run as `failed` and no repeat after it, and neither it nor the log has a message of the next two rows | The run has had no repeat yet: it was interrupted, its process died during it or after it, or the repeat was refused before it started. | Mend what the log names, if it names anything, then start the same world again before any other live run. That is its repeat. If `rta run` refuses it, nothing is spent, and the rows above say whether the refusal is final. |
 | A failed run with `new datapacks could not be made` | Final. The world has no complete run. | Do **not** go on yet: the next world would meet the same fault. [Wait](#if-meko-makes-no-new-datapacks), and report this world as incomplete. |
 | In the log or in `rta live runs`, a failed run with `already served another run`, `the end date` or `not repeated:`; or a run and its repeat both `failed` | Final. The world has no complete run. | Go on with the next world, if there is time, and report this one as incomplete. |
-| A failed run with `a Meko call failed:` or a write in doubt | Meko refused or lost a call. The command repeats the world once by itself. | Nothing until the repeat has ended. A conversation that Meko loses is opened again without a failure and shows nowhere in the log. |
+| A failed run with `a Meko call failed:` or a write in doubt | Meko refused or lost a call. The command repeats the world once by itself, unless the log says `its repeat has not started` or `not repeated:`. | Nothing until the repeat has ended; with one of those two messages, see its row. A conversation that Meko loses is opened again without a failure and shows nowhere in the log. |
 | A pause for the usage limit in the log | The run waits for the reset and goes on. | Nothing, if it can still finish: a pause that ends after 20:00 on 10 January probably costs the world, so tell the owner. |
 | A refusal by Meko's own quota | Meko closed that bucket. The ledger keeps it closed for every world until the month ends. | Stop and tell the owner. |
 | The portal shows **more** than the ledger | Something else used the account, or Meko counts something that the ledger does not. | Read the portal again, look for other traffic and tell the owner. If `rta budget reconcile` still says that the world may start, it may: the protocol takes the larger count. `rta run` writes that count into the ledger for the whole month and nothing takes it back, so never give it a number you have not checked. |
@@ -220,6 +220,7 @@ Never stop the service by hand: a stopped run is a failed run.
 
    | Where | What |
    |---|---|
+   | `README.md` | "What ran on live Meko", if it still says "Planned, not run yet" |
    | [`docs/submission.md`](submission.md) | one sentence |
    | [`docs/results.md`](results.md) | "Limitations" and the list of what was not run |
    | [`docs/meko-usage.md`](meko-usage.md) | the paragraph on live Meko |
@@ -235,7 +236,8 @@ Never stop the service by hand: a stopped run is a failed run.
 
    `git grep -n "lanned for January\|January 2027"` finds them, and also lines that stay true.
    Judging is 18-24 January, so merge this before it.
-4. Once the [live showcase](live-showcase.md) has run, these change too: the showcase's own page,
+4. Once the [live showcase](live-showcase.md) has run, these change too: `README.md`, if it still names the showcase,
+   the showcase's own page,
    [`docs/meko-usage.md`](meko-usage.md), [`docs/detection.md`](detection.md),
    [`docs/playbooks.md`](playbooks.md) and [`docs/retrieval-gaps.md`](retrieval-gaps.md)
    (`git grep -n "live-showcase.md"`).
