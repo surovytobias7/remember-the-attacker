@@ -5,7 +5,7 @@ It is a run outside the study, in the frame of ``rta.detect.showcase``: its lock
 traffic pool, its dry run that counts the calls, its log lines. One thing differs: it makes **no new
 datapack**. Its twelve memories go into the development signals datapack, which serves no run, and stay there.
 Nothing else in that datapack is changed, and of the memories there that are not the probe's own no text and
-no id is kept, only their place and score in an answer. No model is called.
+no id is kept, only their place, score and similarity in an answer. No model is called.
 
 ``memory_search`` reads the signals datapack and ``context_search`` the patterns datapack of a gateway, so a
 second gateway with the two swapped asks ``context_search`` where the memories are.
@@ -29,6 +29,7 @@ from rta.world.generator import dumps_json
 
 NAME = "searchprobe"
 KIND = Kind(NAME, NAME, f"{NAME}/live", (), {})
+TEXTS = {text: (topic.name, kind) for topic in TOPICS for kind, text in topic.memories.items()}
 READER, WRITER, CONTEXT = "reader", "writer", "context"  # the gateways; the third is the reader's too
 
 
@@ -61,10 +62,11 @@ async def _body(run: Run) -> dict[str, Any]:
             if memory_id is None:
                 raise LiveRunFailed("a memory of the probe was not stored", repeatable=False)
             asked.own[memory_id] = (topic.name, kind)
-    listing = await _listing(gateways[READER])
     for number, topic in enumerate(TOPICS):
         for ask in order(number):
             await asked.ask(topic, ask)
+    # Last: if the listing has more pages than the allocation holds, every question is already answered.
+    listing = await _listing(gateways[READER])
     await run.counted()
     seen = [_seen(topic, asked, listing) for topic in TOPICS]
     run.record.update(read(seen))
@@ -126,6 +128,9 @@ class _Asked:
             topic, kind = self.own[hit.id]
             return Row(f"{topic}/{kind}", topic, kind, hit.score, hit.raw)
         label = self.others.setdefault(hit.id, f"other-{len(self.others) + 1}")
+        if hit.text in TEXTS:  # an earlier run of the probe left it
+            topic, kind = TEXTS[hit.text]
+            return Row(f"{label} = {topic}/{kind}", topic, kind, hit.score, hit.raw, earlier=True)
         return Row(label, "", "", hit.score, hit.raw)
 
 

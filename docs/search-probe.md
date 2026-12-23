@@ -101,14 +101,14 @@ of these two is not always the same.
 ### The rule, fixed before any live run
 
 For each topic every cause has one signature. "Lost" means that the full memory is not in the answer, or scores
-below all near ones.
+below all near ones. Values within 0.005 of each other are too close to tell.
 
 | Possible cause | Its signature |
 |---|---|
-| Holding every word lowers the score | With "ocarina" the full memory's score goes up: without it, it is at most 0.6 of that, and at most 0.6 of its own similarity. The near ones keep at least 0.8. |
+| Holding every word lowers the score | Compared with the near ones, the full memory scores lower for the question than for the question with "ocarina". We compare score divided by similarity, and more than 1% lower counts. If a reply does not give the similarity, we compare the scores: at least 10% lower counts, and between 1% and 10% cannot tell. |
 | The similarity itself is low | Meko's similarity of the full memory is below that of every near one. (If a reply does not give it: the full memory's score is the lowest with "ocarina" too.) |
-| A score floor | `memory_search` leaves the full memory out, and `context_search` returns it. |
-| A filter against repeats | The full memory is stored, but neither tool returns it, in either form of the question, although worse memories came back. |
+| A score floor | `memory_search` leaves the full memory out, and `context_search` returns it with a score or a similarity below all that `memory_search` returned. |
+| A filter against repeats | The full memory is stored, but `memory_search` returns it for neither order of the words, and no floor explains it. |
 | A cap before the ranking | A memory of the long answer scores higher than one in the answer of three, but is missing there. |
 | The stored text is changed or merged | A memory is missing from the list, or its text is not the one sent. |
 | The asker's own memories are left out | The agent that stored the memories does not get one that the other agent gets. |
@@ -118,14 +118,18 @@ below all near ones.
 - **Shown:** the signature is there for every topic that can tell. **Ruled out:** for none of them. **In part:**
   for some. **Cannot tell:** no topic can tell, for example because a search had no answer.
 - Two causes can both be shown: a lowered score can then fall under a floor.
-- If none is shown and the loss is there, the cause is not on this list. We say that.
+- An answer with 30 memories is full. A memory that is not in it may only have ranked too low, so it does not
+  count as filtered or under a floor.
+- If the loss is there and every cause is ruled out, the cause is not on this list. We say that. If some cause
+  "cannot tell", we say that instead.
 - If the full memory is in all three answers of three, the loss did not show, and the probe explains nothing.
 - "Ruled out" means for these twelve texts on that day, not for Meko in general.
 
-**Can it tell them apart?** [The test](../tests/test_searchprobe.py) runs the whole probe against 15 stand-ins:
-one or two for each cause, one without a loss and one that divides the whole answer, as mem0 itself does. Two of
-them are built with two causes. Each time the rule names what was built in and nothing else (the early
-cap "in part": it shows for two of the three topics).
+**Can it tell them apart?** [The test](../tests/test_searchprobe.py) runs the whole probe against 19 stand-ins:
+at least one for each cause, one without a loss and one that divides the whole answer, as mem0 itself does. Two of
+them are built with two causes. The rule names what was built in and nothing else (the early cap "in part": it
+shows for two of the three topics). In one stand-in the score is lowered only a little and the reply does not give
+the similarity: there the rule says "cannot tell" for that cause, and rules out the others.
 
 ## What it costs
 
@@ -138,11 +142,12 @@ cap "in part": it shows for two of the three topics).
 About a minute, no model call and **no new datapack** (Meko makes none at the moment,
 [yugabyte/meko#589](https://github.com/yugabyte/meko/issues/589)). The numbers are the dry run's, with both
 `RTA_MEKO_METER_*` settings `false`, as in the earlier live runs. With the default settings the list counts as one
-more memory search for every 100 memories in the datapack.
+more memory search for every 100 memories in the datapack. It comes last, so if it does not fit, only the list is
+missing.
 
 **Where the memories go.** Into the development signals datapack, which serves no run. The twelve memories stay
 there: our gateway has no call that deletes one. Of the memories that are there already, the probe keeps no text
-and no id. It writes only their place and score in an answer.
+and no id. It writes only their place, score and similarity in an answer.
 
 **It cannot disturb January.** It goes the way of [the live showcase](live-showcase.md): the same lock, ledger,
 balance check and dates (not from 31 December 18:00 UTC until the replication's worlds are complete, or its end
@@ -175,6 +180,7 @@ If the portal's usage page shows a count above 0 this month, add it to the last 
 `--portal memory_search=<count>`. The log ends with the scores and one line per cause. The run's folder holds
 `live.json` (the result) and `answers.jsonl` (each answer as it arrived). `INCOMPLETE` lines name a question
 without an answer. A failed run is not repeated on its own; `--again "<why>"` starts another.
+Another run stores the same twelve texts once more. It counts a copy from an earlier run as the memory itself.
 
 ### What may be said afterwards
 
@@ -185,7 +191,7 @@ Only for a completed run, with the numbers of its own log:
 > out for these texts: `<causes>`.
 
 Say "in part" and "cannot tell" the same way. Do not say how Meko is built inside: the probe sees answers, not
-code.
+code. "A score floor: shown" means that the answers look like one, not that Meko has it there.
 
 **If the first suspect is shown,** there is a simple way around it: add one word to the question that no memory
 holds. The probe tests exactly that. The frozen system would still ask as it does, and in the two tuning worlds

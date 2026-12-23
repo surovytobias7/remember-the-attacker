@@ -33,6 +33,9 @@ from rta.detect.searchprobe import (
     SHOWN,
     TOPICS,
     WIDE,
+    Row,
+    Seen,
+    read,
 )
 from rta.detect.showcase import ShowcaseOptions
 from rta.freeze import load_record
@@ -112,6 +115,26 @@ class EveryWordLowersUnseen(EveryWordLowers):
     shows_similarity = False
 
 
+class EveryWordLowersALittle(EveryWordLowers):
+    """The same with a word score that is not next to nothing: the loss shows, the score is not halved."""
+
+    word = 0.77
+
+    def fused(self, query, memory):
+        cosine = self.similarity(query, memory)
+        return (cosine + self.word) / 2 if words(query) <= words(memory.text) else cosine
+
+
+class ALittleUnseen(EveryWordLowersALittle):
+    """And no cosine in the replies: too little to tell from a cosine that differs."""
+
+    shows_similarity = False
+
+
+class HalfwayUnseen(ALittleUnseen):
+    word = 0.3
+
+
 class EveryoneDivided(EveryWordLowers):
     """Upstream mem0's divisor: one memory's keyword match halves the score of all."""
 
@@ -142,6 +165,20 @@ class ScoreFloor(EveryWordLowers):
 class NearCopyFilter(Backend):
     def keep(self, args, memory):
         return not words(args["query"]) - {EXTRA} <= words(memory.text)
+
+
+class FilterInOneTool(NearCopyFilter):
+    """The filter in memory_search only. context_search returns the memory with a high score: no floor."""
+
+    def _context_search(self, args):
+        self.off = True
+        try:
+            return super()._context_search(args)
+        finally:
+            self.off = False
+
+    def keep(self, args, memory):
+        return getattr(self, "off", False) or super().keep(args, memory)
 
 
 class EarlyCap(Backend):
@@ -225,11 +262,15 @@ def states(record: dict[str, Any], *wanted: str) -> set[str]:
         (Backend, set(), set()),
         (EveryWordLowers, {"every_word_lowers"}, set()),
         (EveryWordLowersUnseen, {"every_word_lowers"}, set()),
+        (EveryWordLowersALittle, {"every_word_lowers"}, set()),
+        (HalfwayUnseen, {"every_word_lowers"}, set()),
+        (ALittleUnseen, set(), {"every_word_lowers"}),
         (EveryoneDivided, set(), set()),
         (LowSimilarity, {"low_similarity"}, set()),
         (LowSimilarityUnseen, {"low_similarity"}, set()),
         (ScoreFloor, {"every_word_lowers", "score_floor"}, set()),
         (NearCopyFilter, {"near_copy_filter"}, {"every_word_lowers", "low_similarity"}),
+        (FilterInOneTool, {"near_copy_filter"}, set()),
         (EarlyCap, {"early_cap"}, set()),
         (TextChanged, {"text_changed"}, {"score_floor", "near_copy_filter"}),
         (Merged, {"text_changed"}, None),
@@ -248,7 +289,9 @@ def test_the_answers_name_the_cause_of_each_stand_in_and_no_other(
         assert states(record, OPEN) == cannot_tell
         assert len(states(record, RULED_OUT)) == len(CAUSES) - len(shown) - len(cannot_tell)
     assert record["incomplete"] == []
-    if backend in (EveryWordLowers, LowSimilarity, ScoreFloor, NearCopyFilter, FormOfQuestion):
+    if issubclass(backend, EveryWordLowers | LowSimilarity | NearCopyFilter | FormOfQuestion) and (
+        backend is not EveryoneDivided
+    ):
         assert record["loss"] == {"topics": 3, "of": 3}
     if backend in (Backend, EveryoneDivided, OwnLeftOut):
         assert record["loss"] == {"topics": 0, "of": 3}
@@ -333,6 +376,59 @@ def test_other_memories_of_the_datapack_change_nothing_and_are_not_kept(frozen, 
     ]
     assert len(kept) == 22
     assert kept[1]["answer"][0][0] == "lighthouse/near-3"
+
+
+@pytest.mark.parametrize("backend", [Backend, EveryWordLowers])
+def test_the_copies_of_earlier_runs_count_as_the_memories_themselves(frozen, tmp_path, backend):
+    """Four runs in one datapack: the first three then hold only copies of the full memory, or none."""
+    fake = backend()
+    fake._ranked = lambda args, floor: older_first(backend._ranked, fake, args, floor)
+    for n in range(4):
+        record = run(tmp_path, fake, ShowcaseOptions(confirmed=True, again=f"run {n}" if n else None))
+    lost = 0 if backend is Backend else 3
+    assert record["loss"] == {"topics": lost, "of": 3}
+    assert states(record, SHOWN, IN_PART) == ({"every_word_lowers"} if lost else set())
+
+
+def test_a_full_answer_does_not_pass_for_a_filter_or_a_floor():
+    """A lowered memory can fall out of 30 results in a datapack with many others: that is not a filter."""
+    topic, ids = TOPICS[0], dict.fromkeys(KINDS, True)
+    near = tuple(Row(f"lighthouse/{kind}", "lighthouse", kind, 0.85, 0.85) for kind in NEAR)
+    full = Row("lighthouse/full", "lighthouse", FULL, 0.44, 0.88)
+    more = tuple(Row(f"other-{n}", "", "", 0.5, 0.5) for n in range(WIDE))
+    cut, room = (near + more)[:WIDE], near + more[:5]
+
+    def told(question: Any, context: Any) -> dict[str, str]:
+        answers = {"question": question, "plain": question, "writer": question, "context": context}
+        verdicts = read([Seen(topic, answers, ids, ids)])["causes"]
+        return {name: verdicts[name]["state"] for name in ("score_floor", "near_copy_filter")}
+
+    assert told(cut, cut) == {"score_floor": OPEN, "near_copy_filter": OPEN}
+    assert told(cut, (*near, full)) == {"score_floor": OPEN, "near_copy_filter": OPEN}
+    assert told(room, cut) == {"score_floor": OPEN, "near_copy_filter": OPEN}
+    assert told(room, (*near, full)) == {"score_floor": SHOWN, "near_copy_filter": RULED_OUT}
+    assert told(room, room) == {"score_floor": RULED_OUT, "near_copy_filter": SHOWN}
+
+
+def older_first(ranked: Any, fake: Any, args: Any, floor: float) -> Any:
+    """Ties go to the memory stored first."""
+    rows = ranked(fake, {**args, "limit": 10_000}, floor)
+    seq = {m.id: m.seq for pack in fake.memories.values() for m in pack.values()}
+    return sorted(rows, key=lambda row: (-round(row["score"], 9), seq[row["id"]]))[: args["limit"]]
+
+
+def test_without_an_answer_of_three_the_loss_is_not_known(frozen, capsys):
+    from rta.commands.searchprobe import _print
+
+    record = {
+        "loss": {"topics": 0, "of": 0}, "incomplete": [], "topics": [], "directory": "d",
+        "causes": {cause.name: {"state": OPEN, "topics": 0, "of": 0} for cause in CAUSES},
+    }  # fmt: skip
+    frozen.setattr("rta.commands.searchprobe.print_calls", lambda record, live: None)
+    _print(record, live=True)
+    printed = capsys.readouterr().out
+    assert "whether the loss showed is not known" in printed
+    assert "did not show" not in printed
 
 
 def test_a_question_without_an_answer_is_named_and_the_others_still_tell(frozen, tmp_path):

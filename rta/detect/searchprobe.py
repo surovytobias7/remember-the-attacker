@@ -23,8 +23,8 @@ from typing import Any
 
 SHORT, WIDE = 3, 30  # the detector's own limit, and one that holds all twelve memories and more
 EXTRA = "ocarina"  # a word that no memory of the probe holds
-HALVED = 0.6  # a score at most this share of another one counts as lowered
-KEPT = 0.8  # and at least this share as not lowered
+SAME = 0.99  # a score that keeps at least this share of what the near ones keep is not lowered
+CLEAR = 0.9  # at most this share: lowered, even where the reply does not say Meko's cosine
 TIE = 0.005  # scores this close decide nothing (the same question and text: within 0.0006 on live Meko)
 FULL = "full"
 NEAR = ("near-1", "near-2", "near-3")
@@ -116,13 +116,15 @@ def order(topic_number: int) -> tuple[Ask, ...]:
 
 @dataclass(frozen=True)
 class Row:
-    """One memory of an answer. ``topic`` and ``kind`` are empty for a memory that is not the probe's."""
+    """One memory of an answer. ``topic`` and ``kind`` are empty for a memory that is not the probe's.
+    ``earlier``: a copy with the very same text, which an earlier run of the probe left."""
 
     label: str
     topic: str
     kind: str
     score: float | None
     raw: float | None = None  # Meko's cosine similarity alone, where the reply says it
+    earlier: bool = False
 
 
 Answer = tuple[Row, ...]
@@ -137,10 +139,11 @@ class Seen:
     stored: Mapping[str, bool] | None  # by kind: listed with the very text sent. None: no listing
     listed: Mapping[str, bool] | None = None  # by kind: listed at all
 
-    def row(self, ask: Ask, kind: str) -> Row | None:
-        return next(
-            (r for r in self.answers.get(ask.name, ()) if (r.topic, r.kind) == (self.topic.name, kind)), None
-        )
+    def row(self, ask: Ask, kind: str, *, this_run: bool = False) -> Row | None:
+        """The memory in the answer. An earlier run's copy is as good, unless ``this_run`` is asked for."""
+        rows = [r for r in self.answers.get(ask.name, ()) if (r.topic, r.kind) == (self.topic.name, kind)]
+        own = next((r for r in rows if not r.earlier), None)
+        return own or (rows[0] if rows and not this_run else None)
 
     def score(self, ask: Ask, kind: str) -> float | None:
         row = self.row(ask, kind)
@@ -149,43 +152,56 @@ class Seen:
     def has(self, ask: Ask) -> bool:
         return ask.name in self.answers
 
+    def cut(self, ask: Ask) -> bool:
+        """The answer is as long as it may be, so a memory that is not in it may only have ranked too low."""
+        return len(self.answers.get(ask.name, ())) >= ask.limit
+
     @property
     def fresh(self) -> bool:
         """The answer to the question holds all three near memories, so it was made after the writes."""
-        return all(self.row(QUESTION, kind) for kind in NEAR)
+        return all(self.row(QUESTION, kind, this_run=True) for kind in NEAR)
 
     @property
     def whole(self) -> bool:
         return self.stored is not None and all(self.stored.values())
 
     def lost(self, ask: Ask) -> bool | None:
-        """``full`` is not in the answer, or ranks below every near memory that is."""
+        """``full`` is not in the answer, or ranks below every near memory that is. None: no answer, or too
+        close to call."""
         if not self.has(ask):
             return None
         full, near = self.score(ask, FULL), [s for k in NEAR if (s := self.score(ask, k)) is not None]
-        return full is None or (bool(near) and full < min(near) - TIE)
+        return True if full is None else _below(full, near)
+
+
+def _below(value: float, others: Sequence[float]) -> bool | None:
+    """Below all the others, or None if it is too close to the lowest of them to tell."""
+    if not others or value > min(others) + TIE:
+        return False
+    return True if value < min(others) - TIE else None
 
 
 # ----- the signatures -------------------------------------------------------------------------------
 
 
 def _keyword(seen: Seen, _: Sequence[Seen]) -> bool | None:
-    """With one more word that no memory holds, ``full`` scores much higher and the near ones do not."""
+    """The question lowers ``full`` against the near ones, compared with the question and a word more that no
+    memory holds. Beside Meko's cosine every such loss counts; without it a small one may be the cosine's."""
     for question, extra in ((QUESTION, SEARCH_EXTRA), (CONTEXT, CONTEXT_EXTRA)):
-        with_all, without = seen.row(question, FULL), seen.score(extra, FULL)
-        if with_all is None or with_all.score is None or not without:
+        pairs = {kind: (seen.row(question, kind), seen.row(extra, kind)) for kind in KINDS}
+        rows = {kind: (now, then) for kind, (now, then) in pairs.items() if now and then and then.score}
+        if FULL not in rows or len(rows) < 2:
             continue  # not in both answers of this tool: ask the other one
-        near = [
-            now / then
-            for kind in NEAR
-            if (now := seen.score(question, kind)) is not None and (then := seen.score(extra, kind))
-        ]
-        if not near:
-            continue
-        lowered = with_all.score <= HALVED * without and min(near) >= KEPT
-        if with_all.raw:  # Meko's own cosine must say the same
-            lowered = lowered and with_all.score <= HALVED * with_all.raw
-        return lowered
+        cosines = all(row.raw for pair in rows.values() for row in pair)
+
+        def part(row: Row, by_cosine: bool = cosines) -> float:
+            return (row.score or 0.0) / ((row.raw or 1.0) if by_cosine else 1.0)
+
+        kept = {kind: part(now) / part(then) for kind, (now, then) in rows.items()}
+        near = min(share for kind, share in kept.items() if kind != FULL)
+        if kept[FULL] >= SAME * near:
+            return False
+        return True if cosines or kept[FULL] <= CLEAR * near else None
     return None
 
 
@@ -198,35 +214,47 @@ def _similarity(seen: Seen, _: Sequence[Seen]) -> bool | None:
         if full is None or not rows:
             continue
         if full.raw is not None and all(r.raw is not None for r in rows):
-            return full.raw < min(r.raw for r in rows if r.raw is not None) - TIE
+            return _below(full.raw, [r.raw for r in rows if r.raw is not None])
         if seen.row(extra, FULL) is not None:
-            return bool(seen.lost(question) and seen.lost(extra))
+            both = seen.lost(question), seen.lost(extra)
+            return False if False in both else None if None in both else True
     return None
 
 
+def _under_floor(seen: Seen) -> bool | None:
+    """``context_search`` returns ``full``, with a score or a cosine below all that ``memory_search``
+    returned: a floor between them would explain the gap."""
+    if not seen.has(CONTEXT) or seen.cut(QUESTION):
+        return None
+    full, returned = seen.row(CONTEXT, FULL), seen.answers[QUESTION.name]
+    if full is None:
+        return None if seen.cut(CONTEXT) else False
+    scores, cosines = [r.score for r in returned], [r.raw for r in returned]
+    return any(
+        value is not None and all(other is not None and value < other for other in others)
+        for value, others in ((full.score, scores), (full.raw, cosines))
+    )
+
+
 def _floor(seen: Seen, _: Sequence[Seen]) -> bool | None:
-    """``memory_search`` leaves ``full`` out, ``context_search`` (documented without a floor) returns it."""
+    """``memory_search`` leaves ``full`` out, and ``context_search`` (documented without a floor) returns it
+    with a value below all that ``memory_search`` returned."""
     if not (seen.whole and seen.fresh):
         return None
-    if seen.row(QUESTION, FULL):
-        return False
-    return bool(seen.row(CONTEXT, FULL)) if seen.has(CONTEXT) else None
+    return False if seen.row(QUESTION, FULL) else _under_floor(seen)
 
 
 def _near_copy(seen: Seen, _: Sequence[Seen]) -> bool | None:
-    """``full`` is stored, and no form of the question that holds the same words returns it, with either
-    tool, although worse memories came back."""
+    """``full`` is stored, and ``memory_search`` returns it for neither order of the question's words,
+    although it had room for more, and no floor explains it."""
     if not (seen.whole and seen.fresh):
         return None
-    if seen.row(QUESTION, FULL):
+    if seen.row(QUESTION, FULL) or seen.row(PLAIN, FULL):
         return False
-    if not (seen.has(CONTEXT) and seen.has(PLAIN)):
-        return None
-    if seen.row(CONTEXT, FULL) or seen.row(PLAIN, FULL):
+    floor = _under_floor(seen)
+    if floor:
         return False
-    answer = seen.answers[QUESTION.name]
-    room = len(answer) < WIDE or any(r.topic != seen.topic.name for r in answer)
-    return True if room else None
+    return None if floor is None or not seen.has(PLAIN) or seen.cut(PLAIN) else True
 
 
 def _cap(seen: Seen, _: Sequence[Seen]) -> bool | None:
@@ -249,15 +277,18 @@ def _writer(seen: Seen, _: Sequence[Seen]) -> bool | None:
     """The agent that stored the memories does not get one that the other agent gets."""
     if not (seen.fresh and seen.has(WRITER)):
         return None
-    return any(seen.row(QUESTION, kind) and not seen.row(WRITER, kind) for kind in KINDS)
+    kinds = NEAR if seen.cut(WRITER) else KINDS  # in a cut answer the full memory may have ranked too low
+    return any(seen.row(QUESTION, kind) and not seen.row(WRITER, kind) for kind in kinds)
 
 
 def _form(seen: Seen, _: Sequence[Seen]) -> bool | None:
     """The same words in another order and without semicolons do not lose ``full``."""
-    lost = seen.lost(PLAIN)
-    if not seen.fresh or lost is None:
+    if not seen.fresh or not seen.has(PLAIN):
         return None
-    return bool(seen.lost(QUESTION)) and not lost
+    asked, plain = seen.lost(QUESTION), seen.lost(PLAIN)
+    if asked is False or plain:
+        return False
+    return None if asked is None or plain is None else True
 
 
 def _old(seen: Seen, others: Sequence[Seen]) -> bool | None:
@@ -265,11 +296,12 @@ def _old(seen: Seen, others: Sequence[Seen]) -> bool | None:
     topics, not asked before, get theirs."""
     if not seen.topic.asked_before or not (seen.has(BEFORE) and seen.has(QUESTION)) or seen.listed is None:
         return None
-    missing = [kind for kind in KINDS if seen.listed[kind] and not seen.row(QUESTION, kind)]
+    kinds = NEAR if seen.cut(QUESTION) else KINDS
+    missing = [kind for kind in kinds if seen.listed[kind] and not seen.row(QUESTION, kind, this_run=True)]
     fresh = [other for other in others if other.has(QUESTION)]
     if not fresh:
         return None
-    return any(all(other.row(QUESTION, kind) for other in fresh) for kind in missing)
+    return any(all(other.row(QUESTION, kind, this_run=True) for other in fresh) for kind in missing)
 
 
 @dataclass(frozen=True)

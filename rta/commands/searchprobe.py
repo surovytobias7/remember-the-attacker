@@ -91,7 +91,9 @@ def _print(record: Mapping[str, Any], *, live: bool) -> None:
     for cause in CAUSES:
         verdict = record["causes"][cause.name]
         print(f"{cause.says:<45}{verdict['state']:<18}{verdict['topics']:>3} of {verdict['of']}")
-    if live and not loss["topics"]:
+    if live and not loss["of"]:
+        print("\nNo search for the first 3 had an answer: whether the loss showed is not known.")
+    elif live and not loss["topics"]:
         print("\nThe loss did not show here, so these answers do not explain it.")
     if not live:
         print("\nThis is FakeMeko: it shows that the probe runs, and says nothing about Meko.")
