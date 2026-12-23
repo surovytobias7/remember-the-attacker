@@ -24,7 +24,8 @@ signed pattern stays valid until its memory is gone or the key is changed: nothi
 confirmation.
 
 **One string.** The signed content is one JSON string in the memory's metadata, and the signature covers its
-exact characters. It is checked before anything is parsed, and nothing outside it is used.
+exact characters. It is checked before anything is parsed. Two things outside it are read, and only to
+reject a memory: its text and its outer pattern id must be the signed ones.
 """
 
 from __future__ import annotations
@@ -116,7 +117,10 @@ class SharedPatterns:
             raise ValueError(f"the pattern key must have at least {MIN_KEY_CHARS} characters")
         for name in ("run", "agent", "datapack"):  # now, and not at the first confirmation
             if not _ID.fullmatch(getattr(self, name)):
-                raise ValueError(f"shared patterns: the {name} id needs 1 to 128 of A-Z a-z 0-9 . _ : -")
+                raise ValueError(
+                    f"shared patterns: the {name} id needs 1 to 128 of A-Z a-z 0-9 . _ : -,"
+                    " and a letter or a digit first"
+                )
 
     # ----- writing -------------------------------------------------------------------------------
 
@@ -189,6 +193,8 @@ def attach_shared(memory: SharedMemory, key: bytes | None = None) -> SharedPatte
         raise ValueError("shared patterns need memory 'patterns' with the in-process store")
     if memory.gaps is not None:  # their explanation knows the patterns of its own process only
         raise ValueError("shared patterns do not go together with the retrieval gaps")
+    if memory.cards is not None:  # a pattern of another detector would have no card, without a word
+        raise ValueError("shared patterns do not go together with the pattern cards")
     if memory.patterns:
         raise ValueError("shared patterns are turned on before the detector learns its first pattern")
     decider = memory.gateways["decider"]

@@ -1,0 +1,3235 @@
+{
+  "cutoff": 72,
+  "kinds": {
+    "normal": {
+      "variant": {
+        "name": "main",
+        "reuse_prob": 0.5,
+        "attack_withheld_share": 0.0,
+        "attack_victim_number_share": 0.0,
+        "benign_withheld_share": 0.0
+      },
+      "total": {
+        "worlds": 20,
+        "campaigns": 120,
+        "caught": {
+          "one_detector": 110,
+          "without_meko": 41,
+          "no_rebuild": 49,
+          "rebuild": 71,
+          "rebuild_and_identifiers": 105,
+          "plain_list": 72
+        },
+        "evidence": {
+          "one_detector": {
+            "indicator": 95,
+            "behaviour": 7,
+            "corroboration": 1,
+            "none": 7
+          },
+          "without_meko": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 0,
+            "none": 41
+          },
+          "no_rebuild": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 8,
+            "none": 41
+          },
+          "rebuild": {
+            "indicator": 0,
+            "behaviour": 27,
+            "corroboration": 3,
+            "none": 41
+          },
+          "rebuild_and_identifiers": {
+            "indicator": 95,
+            "behaviour": 7,
+            "corroboration": 1,
+            "none": 2
+          },
+          "plain_list": {
+            "indicator": 0,
+            "behaviour": 27,
+            "corroboration": 4,
+            "none": 41
+          }
+        },
+        "genuine_customers": 2680,
+        "genuine_flagged": {
+          "one_detector": 58,
+          "without_meko": 38,
+          "no_rebuild": 40,
+          "rebuild": 42,
+          "rebuild_and_identifiers": 42,
+          "plain_list": 43
+        },
+        "by_playbook": {
+          "A1": {
+            "campaigns": 20,
+            "one_detector": 17,
+            "without_meko": 3,
+            "no_rebuild": 3,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 17,
+            "plain_list": 3
+          },
+          "A2": {
+            "campaigns": 20,
+            "one_detector": 17,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 13,
+            "plain_list": 3
+          },
+          "A4": {
+            "campaigns": 20,
+            "one_detector": 17,
+            "without_meko": 8,
+            "no_rebuild": 8,
+            "rebuild": 8,
+            "rebuild_and_identifiers": 16,
+            "plain_list": 8
+          },
+          "A5": {
+            "campaigns": 60,
+            "one_detector": 59,
+            "without_meko": 30,
+            "no_rebuild": 38,
+            "rebuild": 57,
+            "rebuild_and_identifiers": 59,
+            "plain_list": 58
+          }
+        },
+        "rebuild_against_no_rebuild": {
+          "worlds_with_more": 15,
+          "worlds_with_as_many": 5,
+          "worlds_with_fewer": 0,
+          "caught_only_with_it": 22,
+          "caught_only_without_it": 0,
+          "caught_only_with_it_by_playbook": {
+            "A2": 3,
+            "A5": 19
+          }
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 5,
+            "without_meko": 3,
+            "no_rebuild": 4,
+            "rebuild": 4,
+            "rebuild_and_identifiers": 4,
+            "plain_list": 4
+          }
+        },
+        {
+          "seed": 101,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "none",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "none",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 1,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1
+          }
+        },
+        {
+          "seed": 102,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 3,
+            "no_rebuild": 3,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 3,
+            "plain_list": 3
+          }
+        },
+        {
+          "seed": 103,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 104,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1
+          }
+        },
+        {
+          "seed": 105,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 3,
+            "no_rebuild": 3,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 3,
+            "plain_list": 3
+          }
+        },
+        {
+          "seed": 106,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 5,
+            "without_meko": 3,
+            "no_rebuild": 4,
+            "rebuild": 5,
+            "rebuild_and_identifiers": 5,
+            "plain_list": 5
+          }
+        },
+        {
+          "seed": 107,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 0,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0
+          }
+        },
+        {
+          "seed": 108,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "corroboration"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 109,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 3
+          }
+        },
+        {
+          "seed": 110,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 6,
+            "without_meko": 5,
+            "no_rebuild": 5,
+            "rebuild": 5,
+            "rebuild_and_identifiers": 5,
+            "plain_list": 5
+          }
+        },
+        {
+          "seed": 111,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0
+          }
+        },
+        {
+          "seed": 112,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 113,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "none",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "none",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0
+          }
+        },
+        {
+          "seed": 114,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 4,
+            "no_rebuild": 4,
+            "rebuild": 4,
+            "rebuild_and_identifiers": 4,
+            "plain_list": 4
+          }
+        },
+        {
+          "seed": 115,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 116,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "corroboration"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 117,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1
+          }
+        },
+        {
+          "seed": 118,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 1,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1
+          }
+        },
+        {
+          "seed": 119,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "corroboration"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        }
+      ]
+    },
+    "no_reuse": {
+      "variant": {
+        "name": "reuse-0-shown-ring-0",
+        "reuse_prob": 0.0,
+        "attack_withheld_share": 0.0,
+        "attack_victim_number_share": 0.0,
+        "benign_withheld_share": 0.0,
+        "ring_link_prob": 0.0
+      },
+      "total": {
+        "worlds": 20,
+        "campaigns": 120,
+        "caught": {
+          "one_detector": 58,
+          "without_meko": 0,
+          "no_rebuild": 27,
+          "rebuild": 57,
+          "rebuild_and_identifiers": 57,
+          "plain_list": 58
+        },
+        "evidence": {
+          "one_detector": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 7,
+            "none": 2
+          },
+          "without_meko": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 0,
+            "none": 0
+          },
+          "no_rebuild": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 27,
+            "none": 0
+          },
+          "rebuild": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 8,
+            "none": 0
+          },
+          "rebuild_and_identifiers": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 8,
+            "none": 0
+          },
+          "plain_list": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 9,
+            "none": 0
+          }
+        },
+        "genuine_customers": 2680,
+        "genuine_flagged": {
+          "one_detector": 58,
+          "without_meko": 38,
+          "no_rebuild": 40,
+          "rebuild": 42,
+          "rebuild_and_identifiers": 42,
+          "plain_list": 42
+        },
+        "by_playbook": {
+          "A1": {
+            "campaigns": 20,
+            "one_detector": 0,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0
+          },
+          "A2": {
+            "campaigns": 20,
+            "one_detector": 3,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          },
+          "A4": {
+            "campaigns": 20,
+            "one_detector": 0,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0
+          },
+          "A5": {
+            "campaigns": 60,
+            "one_detector": 55,
+            "without_meko": 0,
+            "no_rebuild": 27,
+            "rebuild": 55,
+            "rebuild_and_identifiers": 55,
+            "plain_list": 56
+          }
+        },
+        "rebuild_against_no_rebuild": {
+          "worlds_with_more": 16,
+          "worlds_with_as_many": 4,
+          "worlds_with_fewer": 0,
+          "caught_only_with_it": 30,
+          "caught_only_without_it": 0,
+          "caught_only_with_it_by_playbook": {
+            "A2": 2,
+            "A5": 28
+          }
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 5,
+            "without_meko": 3,
+            "no_rebuild": 4,
+            "rebuild": 4,
+            "rebuild_and_identifiers": 4,
+            "plain_list": 4
+          }
+        },
+        {
+          "seed": 101,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 1,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1
+          }
+        },
+        {
+          "seed": 102,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 3,
+            "no_rebuild": 3,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 3,
+            "plain_list": 3
+          }
+        },
+        {
+          "seed": 103,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 104,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1
+          }
+        },
+        {
+          "seed": 105,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 3,
+            "no_rebuild": 3,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 3,
+            "plain_list": 3
+          }
+        },
+        {
+          "seed": 106,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 5,
+            "without_meko": 3,
+            "no_rebuild": 4,
+            "rebuild": 5,
+            "rebuild_and_identifiers": 5,
+            "plain_list": 5
+          }
+        },
+        {
+          "seed": 107,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 0,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0
+          }
+        },
+        {
+          "seed": 108,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 109,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 110,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 6,
+            "without_meko": 5,
+            "no_rebuild": 5,
+            "rebuild": 5,
+            "rebuild_and_identifiers": 5,
+            "plain_list": 5
+          }
+        },
+        {
+          "seed": 111,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0
+          }
+        },
+        {
+          "seed": 112,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 113,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": "corroboration"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0
+          }
+        },
+        {
+          "seed": 114,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 4,
+            "no_rebuild": 4,
+            "rebuild": 4,
+            "rebuild_and_identifiers": 4,
+            "plain_list": 4
+          }
+        },
+        {
+          "seed": 115,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 116,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        },
+        {
+          "seed": 117,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1
+          }
+        },
+        {
+          "seed": 118,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 1,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1
+          }
+        },
+        {
+          "seed": 119,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2
+          }
+        }
+      ]
+    }
+  },
+  "example": {
+    "seed": 100,
+    "campaign_id": "W2-03",
+    "playbook": "A5",
+    "event_id": "ev-01545",
+    "patterns": [
+      {
+        "pattern_id": "detector-1/pattern-1",
+        "confirmed_by": {
+          "agent": "rta-decider",
+          "run": "detector-1",
+          "feed_id": "confirmed-1"
+        }
+      },
+      {
+        "pattern_id": "detector-1/pattern-3",
+        "confirmed_by": {
+          "agent": "rta-decider",
+          "run": "detector-1",
+          "feed_id": "confirmed-3"
+        }
+      }
+    ],
+    "action": "block",
+    "scores": {
+      "without_meko": 68,
+      "no_rebuild": 68,
+      "rebuild": 79
+    },
+    "minutes_before_the_harm": 8
+  }
+}

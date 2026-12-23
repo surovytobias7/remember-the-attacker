@@ -21,6 +21,7 @@ from rta.detect.features import behaviour, epoch
 from rta.detect.feed import FeedItem, feed_from_campaigns
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.noreuse import CUTOFF, World, read_world
+from rta.detect.pattern_cards import attach_cards
 from rta.detect.pipeline import Pipeline, RunResult
 from rta.detect.retrieval_gaps import attach_gaps
 from rta.detect.run import AGENT_NAMES
@@ -520,7 +521,7 @@ def test_a_confirmation_without_a_signal_is_signed_and_says_why_it_matches_nothi
 
 @pytest.mark.parametrize("run_id", ["my run", "a/b", "x" * 129, ".one"])
 def test_a_run_id_that_no_pattern_could_name_is_refused_at_once(run_id: str) -> None:
-    with pytest.raises(ValueError, match="the run id needs 1 to 128 of"):
+    with pytest.raises(ValueError, match=r"the run id needs 1 to 128 of .* a letter or a digit first"):
         detector(FakeMeko(), run_id, KEY)
     detector(FakeMeko(), run_id, None)  # without the mode it is a run id like any other
 
@@ -533,6 +534,19 @@ def test_the_mode_and_the_retrieval_gaps_refuse_each_other() -> None:
         attach_shared(with_gaps, KEY)
     with pytest.raises(ValueError, match="do not go together with shared patterns"):
         attach_gaps(detector(FakeMeko(), "one", KEY), curator)
+
+
+def test_the_mode_and_the_pattern_cards_refuse_each_other() -> None:
+    curator = {"curator": MemoryGateway(FakeMeko(), FAKE_DATAPACKS, agent_id="rta-curator", run_id="one")}
+    with_cards = detector(FakeMeko(), "one", None)
+    attach_cards(with_cards, curator)
+    with pytest.raises(ValueError, match="do not go together with the pattern cards"):
+        attach_shared(with_cards, KEY)
+    assert with_cards.shared is None
+    signing = detector(FakeMeko(), "one", KEY)
+    with pytest.raises(ValueError, match="do not go together with shared patterns"):
+        attach_cards(signing, curator)
+    assert signing.cards is None
 
 
 def test_the_key_is_a_setting_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
