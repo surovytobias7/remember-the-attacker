@@ -233,7 +233,9 @@ case in the bullets below was measured before the change and was not measured ag
   score, but only through code that takes the event id from its metadata and checks it against
   the pipeline's own case ledger. The decision logic, the verification and the scoring never use a
   hit's text or search score; the text is read only here, to count citations, and the score only
-  goes to the trace. An extracted memory carries no metadata, so a claim can never verify, and its
+  goes to the trace. (The opt-in [shared patterns](shared-memory.md), off in every arm, also compare the
+  text's hash with a signed one, to reject a changed pattern.)
+  An extracted memory carries no metadata, so a claim can never verify, and its
   words cannot lower a score. **A planted memory can still change a decision without its text
   being read:** by being in the datapack it can take a recall slot that genuine evidence would
   have had, and so withhold a corroboration. Before FakeMeko broke ties by write order, the poisoning

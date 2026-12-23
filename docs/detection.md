@@ -106,12 +106,13 @@ Code is in [`rta/detect/`](../rta/detect/).
    (`recall_pattern_candidates`); a candidate counts only if code verifies it: the pattern id in
    its metadata names a pattern this run learned (an unknown id is rejected), and the case follows
    that pattern's steps, kept in process (below). Every candidate is listed in the trace with its
-   verdict. So with memory on, every case update with at least one signal in the current window
-   makes one signals search, and in patterns mode also one pattern search: two Meko searches per
-   such case update, not per case. A case update opened by an exact indicator alone, with no
-   signal in the window, makes no search. Search scores play no part. Exact indicator matches are
-   checked on every event, in process or in SQL against the registry. See "Behaviour-level recall"
-   below.
+   verdict. (Opt-in and off in every arm: a detector can take the pattern from the memory itself,
+   if one of our detectors signed it, [`docs/shared-memory.md`](shared-memory.md).) So with memory
+   on, every case update with at least one signal in the current window makes one signals search,
+   and in patterns mode also one pattern search: two Meko searches per such case update, not per
+   case. A case update opened by an exact indicator alone, with no signal in the window, makes no
+   search. Search scores play no part. Exact indicator matches are checked on every event, in
+   process or in SQL against the registry. See "Behaviour-level recall" below.
 6. **Decision** (`pipeline.py`). Case score: channels and confirmed patterns combine noisy-OR
    style. Each channel leaves `100 - risk` percent of the remaining doubt, a verified indicator
    match leaves `0.9 ** 8` of it (weight 8, about 2.7 of the strongest signals, which weigh 3)
@@ -274,7 +275,8 @@ same N steps". When the case has enough steps over enough channels to be corrobo
 one signals recall of the case update asks for 10 hits instead of 3, because the case's own
 signals rank first and are discarded; the number of Meko calls does not change.
 
-**Untrusted text stays untrusted.** The memory's text, its search score and its metadata are never
+**Untrusted text stays untrusted.** (In every arm. The one opt-in that differs is described below.) The
+memory's text, its search score and its metadata are never
 trusted: the decision logic, the verification and the scoring never use a hit's text or search
 score. They are not invisible, though: the trace records each recalled hit's search score, and the
 poisoning arms pass the text to the citation count of [`docs/poisoning.md`](poisoning.md); neither
@@ -288,6 +290,13 @@ memory contribution is a factor below one on the remaining doubt, so a score wit
 below the score the same case has without it, and no memory text can lower a score directly. A
 memory can still change a decision without its text being read: by being in the datapack it can
 take a place in the recalled hits that genuine evidence would have had ("Tied hits" below).
+
+**With the opt-in [shared patterns](shared-memory.md)**, off in every arm, three of these points differ. The steps
+of a confirmed pattern come from the memory itself, not from this process. Two more metadata fields are read, the
+signed content and its signature. And the text counts in one way: code compares its hash with the signed one, and
+rejects a pattern whose text was changed. So a changed text can take away what that pattern would have added to a
+score. What the text says still plays no part, nor does the search score, and a score with memory is still never
+below the one without it.
 
 **Tied hits.** Many signal memories share one text ("device channel: login or setup on a device
 new to the account; ..."), so they tie on the search score, and which 10 of them come back decides
