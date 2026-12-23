@@ -113,7 +113,7 @@ below all near ones. Where a rule says "below", a difference of up to 0.005 is t
 | The stored text is changed or merged | A memory is missing from the list, or its text is not the one sent. |
 | The asker's own memories are left out | The agent that stored the memories does not get one that the other agent gets. |
 | The form of the search text | The question loses the full memory, and the same words without semicolons do not. |
-| An old answer | The question that was asked before does not return new memories. The questions of the other topics do. |
+| An old answer | The question that was asked before returns none of its new memories, although they are listed. The questions of the other topics return some of theirs. |
 
 - **Shown:** the signature is there for every topic that can tell. **Ruled out:** for none of them. **In part:**
   for some. **Cannot tell:** no topic can tell, for example because a search had no answer.
@@ -124,7 +124,7 @@ below all near ones. Where a rule says "below", a difference of up to 0.005 is t
   in the long answer. The floor and the filter also need all four texts stored as sent. Otherwise they cannot
   tell.
 - An answer with 30 memories is full. If the full memory is not in it, it may only have ranked too low. That alone
-  does not show a floor, a filter, an old answer or a left-out own memory.
+  does not show a floor, a filter or a left-out own memory.
 - If the loss is there and every cause is ruled out, the cause is not on this list. We say that. If some cause
   "cannot tell", we say that instead.
 - If the full memory is in all three answers of three, the loss did not show, and the probe explains nothing.

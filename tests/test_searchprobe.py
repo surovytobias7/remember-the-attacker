@@ -414,6 +414,26 @@ def test_a_full_answer_does_not_pass_for_a_filter_or_a_floor():
         assert told(room, (*near, tied)) == {"score_floor": OPEN, "near_copy_filter": OPEN}
 
 
+def test_an_answer_with_a_new_memory_is_not_an_old_one():
+    """Only the orchard's full memory is missing, for whatever reason: the three near ones are new."""
+    ids = dict.fromkeys(KINDS, True)
+
+    def told(orchard: tuple[str, ...], rest: tuple[str, ...] = KINDS, listed: Any = ids) -> str:
+        seen = []
+        for topic in TOPICS:
+            kinds = orchard if topic.asked_before else rest
+            answer = tuple(Row(f"{topic.name}/{kind}", topic.name, kind, 0.8) for kind in kinds)
+            seen.append(Seen(topic, {"before": (), "question": answer}, listed, listed))
+        return read(seen)["causes"]["old_answer"]["state"]
+
+    assert told(NEAR) == RULED_OUT
+    assert told(("near-1",)) == RULED_OUT
+    assert told(()) == SHOWN
+    assert told((), NEAR) == SHOWN
+    assert told((), ()) == RULED_OUT
+    assert told((), KINDS, dict.fromkeys(KINDS, False)) == OPEN
+
+
 def test_the_cap_needs_a_clearly_better_memory_or_a_short_answer():
     topic, ids = TOPICS[0], dict.fromkeys(KINDS, True)
     rows = {

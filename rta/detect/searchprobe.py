@@ -162,6 +162,11 @@ class Seen:
         return all(self.row(QUESTION, kind, this_run=True) for kind in NEAR)
 
     @property
+    def any_new(self) -> bool:
+        """The answer to the question holds a memory that this run stored for the topic."""
+        return any(self.row(QUESTION, kind, this_run=True) for kind in KINDS)
+
+    @property
     def whole(self) -> bool:
         return self.stored is not None and all(self.stored.values())
 
@@ -297,16 +302,14 @@ def _form(seen: Seen, _: Sequence[Seen]) -> bool | None:
 
 
 def _old(seen: Seen, others: Sequence[Seen]) -> bool | None:
-    """Asked before the memories were stored, the question does not return some that are there now. The other
-    topics, not asked before, get theirs."""
+    """Asked before the memories were stored, the question returns none of them, although they are there now.
+    The other topics, not asked before, get theirs. An answer with a new memory is not an old one."""
     if not seen.topic.asked_before or not (seen.has(BEFORE) and seen.has(QUESTION)) or seen.listed is None:
         return None
-    kinds = NEAR if seen.cut(QUESTION) else KINDS
-    missing = [kind for kind in kinds if seen.listed[kind] and not seen.row(QUESTION, kind, this_run=True)]
-    fresh = [other for other in others if other.has(QUESTION)]
-    if not fresh:
+    asked = [other for other in others if other.has(QUESTION)]
+    if not asked or not any(seen.listed.values()):
         return None
-    return any(all(other.row(QUESTION, kind, this_run=True) for other in fresh) for kind in missing)
+    return not seen.any_new and all(other.any_new for other in asked)
 
 
 @dataclass(frozen=True)
