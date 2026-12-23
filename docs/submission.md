@@ -314,8 +314,8 @@ uv run pytest --live -m live
 ```
 
 - **Settings,** as environment variables: `MEKO_API_KEY`, `RTA_DATAPACK_SIGNALS` and `RTA_DATAPACK_PATTERNS` (the
-  ids of the two datapacks). Without them the test is skipped. The test does not read a `.env` file in this
-  folder.
+  ids of the two datapacks), or in the secrets file that [`.env.example`](../.env.example) describes. The test
+  does not read a `.env` file in this folder. Without the three settings it is skipped.
 - **Cost:** one memory write, one memory search, one context search and one conversation turn. The memory and the
   turn stay in the first datapack. Use one made for this: among many similar memories the new one may not be
   found.

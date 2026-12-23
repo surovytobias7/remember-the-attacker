@@ -39,7 +39,7 @@ not cover so many runs. The detector also [ran on live Meko](#what-ran-on-live-m
 [what ran on live Meko](docs/live-evidence.md), [how we use Meko](docs/meko-usage.md),
 [the longer story](docs/submission.md), [the full results](docs/results.md).
 
-![Bank events go to four channel agents, which write signals to Meko. The decider searches it, code checks every hit, and every case update is logged there. PostgreSQL, or the process itself, matches exact identifiers. An analyst's confirmation feeds both](docs/images/architecture.svg)
+![Bank events go to four channel agents, which write signals to Meko. The decider searches it, code checks every hit, and every case update is logged there. PostgreSQL, or the process itself, matches exact identifiers.](docs/images/architecture.svg)
 
 Built for [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon), Challenge 3.
 
@@ -65,7 +65,7 @@ where a restarted or a second detector can read it. By default ours accepts only
 opt-in mode takes [signed patterns](docs/shared-memory.md) from Meko and rejects any without our signature
 (FakeMeko only so far; off in study and demo).
 
-### What ran on live Meko
+## What ran on live Meko
 
 On 15-16 December 2026 the detector ran with Claude agents on live Meko, on the two worlds where its cutoffs
 were fitted: in the two runs that count, about 500 turns, 500 writes and 1,000 searches
@@ -75,8 +75,6 @@ were fitted: in the two runs that count, about 500 turns, 500 writes and 1,000 s
 The differences come from the model, not from Meko. But live Meko almost never returned another case's signal
 that holds every word of the search question (1 of 89 times, FakeMeko 98 of 98).
 [Limits and one live decision](docs/live-evidence.md).
-
-Planned, not run: a [replication](docs/live-january.md) and a [showcase](docs/live-showcase.md) of more features.
 
 ## See it
 
@@ -99,13 +97,12 @@ asked for more proof five times; whether that stops an attacker, the study does 
 
 A Meko key is not needed; with one, [a check on live Meko](docs/submission.md#with-a-meko-key) costs four metered
 calls. More: [demo guide](docs/ui.md), [video script](docs/video-script.md), [the detector](docs/detection.md),
-[the study's protocol](docs/evaluation-protocol.md), [all pages](docs/).
+[protocol](docs/evaluation-protocol.md), [all pages](docs/).
 
 ## Development
 
 ```sh
 uv sync
-uv run rta --help
 uv run pytest -m "not live"    # offline
 ```
 
