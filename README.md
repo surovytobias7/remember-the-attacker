@@ -65,7 +65,7 @@ tuning worlds, where the cutoffs were fitted. The two runs that count made about
 **On live Meko, 99.5% of events got the same action as on FakeMeko (two tuning worlds, not a result of the
 study).** Most events are quiet; where the agents were asked, it was 97.0%. The differences come from the
 model, not from Meko. But live Meko almost never returned another case's signal that holds every word of the
-search question (1 of 89 times, FakeMeko 98 of 98). [Limits and one live decision](docs/live-evidence.md).
+search question (1 of 89 times, FakeMeko 98 of 98); we do not know why. [Limits and one live decision](docs/live-evidence.md).
 
 Planned, not run yet: a [live replication](docs/live-january.md) on three study worlds (January 2027) and a
 [live showcase](docs/live-showcase.md) of the Meko features used only on FakeMeko so far.

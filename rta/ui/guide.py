@@ -77,8 +77,8 @@ def intro(demo: D.Demo) -> list[str]:
         "victims, outcomes) comes from the labels, read after the run. The agents never saw it.",
         "**Where to start**: the first tab follows one attack step by step; *Why?* explains any decision; "
         "*Meko context* shows what each case read from memory, what code accepted and what it wrote. "
-        "**Try it**: press *Teach the detector yourself*, or switch off any analyst confirmation in the "
-        "sidebar, and the world is replayed without it.",
+        "**Try it**: teach the detector yourself with the button near the title, or switch off any "
+        "analyst confirmation in the sidebar, and the world is replayed without it.",
     ]
 
 
