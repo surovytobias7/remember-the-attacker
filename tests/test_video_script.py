@@ -323,7 +323,7 @@ def test_every_camera_move_and_outline_fits_its_shot(pictures):
 
     names = (
         *("first screen", "result", "wide", "trace"),
-        *("easy case", "easy result", "what-if", "meko"),
+        *("easy case", "easy result", "teach", "what-if", "taught", "meko"),
     )
     cards = ("Meko card", "End card", *(f"{name}, {shown}" for name in R.BARS for shown in range(3)))
     camera = R.film(

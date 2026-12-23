@@ -19,6 +19,7 @@ from rta.detect.pipeline import STEP_UP_AT
 from rta.detect.run import DEVELOPMENT_SEEDS
 from rta.ui import data as D
 from rta.ui import guide as G
+from rta.ui import lesson as L
 from rta.ui import verdict as V
 from rta.ui import whatif as W
 from rta.ui.meko_app import meko_tab
@@ -54,10 +55,19 @@ CSS = """
 .st-key-meko-usage td:last-child [data-testid="stMarkdownContainer"] {max-width: none;}
 .rta-step-when {color: #666666; font-size: 0.82rem; margin-bottom: 0.1rem;}
 .rta-step-title {font-weight: 650; font-size: 1.02rem; margin-bottom: 0.25rem;}
+/* The six parts of Meko: small enough that on world 105 they and the folds fill one screen
+   (1440 x 900); longer texts take more. */
+.rta-part {font-size: 0.95rem; line-height: 1.4; margin-bottom: 0.3rem;}
+.rta-part-more {color: #666666; font-size: 0.82rem; margin-bottom: 0.8rem;}
+[class*="st-key-meko-part-"] {padding: 0.45rem 1rem;}
+.st-key-meko-notice [data-testid="stAlertContainer"] {padding-top: 0.5rem; padding-bottom: 0.5rem;}
+.rta-choice {color: #666666; font-size: 0.82rem; line-height: 1.3; margin-bottom: 1rem;}
 /* One attack's result on each side, the largest words after the title. */
-.rta-verdict {font-weight: 650; font-size: 1.45rem; line-height: 1.3; margin: 0.15rem 0 0.3rem;}
+.rta-verdict {font-weight: 650; font-size: 1.45rem; line-height: 1.3; margin: 0.15rem 0 0;}
 /* Beside each result: whose view it is, in sight even where the caption under the chart is not. */
 .rta-mark {color: #666666; font-size: 0.82rem; margin-left: 0.5rem;}
+/* Under each result: the step-ups, which are no flags. */
+.rta-step-ups {color: #666666; font-size: 0.9rem; margin-bottom: 0.2rem;}
 /* A figure's label wraps instead of being cut off on a narrow screen. */
 [data-testid="stMetricLabel"] p {white-space: normal; overflow: visible;}
 .rta-chip {display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8rem;
@@ -126,7 +136,7 @@ def base_layout(fig: go.Figure, *, height: int, y_title: str = "", x_title: str 
     return fig
 
 
-TIMELINE_HEIGHT = 320  # with the page's head above it, the whole chart fits 1280 x 720 pixels of page
+TIMELINE_HEIGHT = 300  # with the page's head above it, the whole chart fits 1280 x 720 pixels of page
 
 
 # ----- charts --------------------------------------------------------------------------------------
@@ -318,17 +328,41 @@ GENUINE_HELP = (
 PATTERNS_HELP = "Each confirmed wave-1 campaign becomes one pattern in shared memory (memory on only)."
 
 
-def header(demo: D.Demo, wi: W.WhatIf | None = None) -> None:
+def header(
+    demo: D.Demo, show: D.Showcase | None, wi: W.WhatIf | None = None, taught: W.WhatIf | None = None
+) -> None:
     """The title and, always in sight above the tabs, what the page is. It stays short, so that the first
-    tab's attack and its chart need no scrolling."""
-    st.title("Remember the Attacker")
+    tab's attack and its chart need no scrolling. The lesson's one button (``rta.ui.lesson``) is here in
+    each of its three states."""
+    title, button = st.columns([3, 1], vertical_alignment="center")
+    title.title("Remember the Attacker")
     st.markdown(G.OPENING)
-    if wi is None:
+    if wi is not None:
+        text, button = st.columns([4, 1], vertical_alignment="center")
+        text.warning(f"{L.before(wi)}  \n{W.banner(wi)}", icon="🧪")
+        button.button(
+            L.confirm_label(wi.withheld),
+            key="lesson-confirm",
+            type="primary",
+            on_click=confirm,
+            args=(demo.seed, wi.feed_ids),
+        )
+    elif taught is not None:
+        campaign = st.session_state["campaign"]
+        text, button = st.columns([4, 1], vertical_alignment="center")
+        text.success(f"{L.after(taught, campaign)}  \n{L.caveat(demo)}", icon="🧠")
+        button.button(L.AGAIN, key="lesson-again", on_click=withhold, args=(demo, taught.feed_ids))
+    else:
+        if show is not None and show.feed_id is not None:
+            button.button(
+                L.TEACH,
+                key="lesson-start",
+                type="primary",
+                on_click=withhold,
+                args=(demo, (show.feed_id,), show.campaign),
+                help=L.invitation(show),
+            )
         st.caption(G.status_line(demo))
-        return
-    text, button = st.columns([6, 1], vertical_alignment="center")
-    text.warning(W.banner(wi), icon="🧪")
-    button.button("Put it back", key="confirmations-back", on_click=confirm, args=(demo.seed, wi.feed_ids))
 
 
 def figures_of(demo: D.Demo) -> list[dict[str, Any]]:
@@ -395,23 +429,35 @@ def versus(diff: int, base: int, *, better: str, than: str = "memory off") -> di
     return {"delta": f"{diff:+d} vs {than} ({base})", "delta_color": color, "delta_arrow": "auto"}
 
 
-def attack_chart(sides: Sequence[tuple[str, str, str]], why: str, figure: go.Figure) -> None:
-    """The first thing on the page: one attack's result on both sides (name, colour, result), one
-    sentence on why, and the chart. The same in both states of the first tab, so a switch in the sidebar
-    changes the picture in place."""
-    for col, (name, color, result) in zip(st.columns(2), sides, strict=True):
+def attack_chart(sides: Sequence[tuple[str, str, str, str]], why: str, figure: go.Figure) -> None:
+    """The first thing on the page: one attack's result on both sides (name, colour, result, step-ups), one
+    sentence on why, and the chart. The same in every state of the first tab: the left side is always
+    memory off, so a confirmation taken away or given changes only the right side, in place."""
+    for col, (name, color, result, step_ups) in zip(st.columns(2), sides, strict=True):
         col.markdown(
             f'<div>{pill(name, color)}<span class="rta-mark">evaluator\'s view</span>'
-            f'<div class="rta-verdict">{result}</div></div>',
+            f'<div class="rta-verdict">{result}</div><div class="rta-step-ups">{step_ups}</div></div>',
             unsafe_allow_html=True,
         )
     st.markdown(why)
     st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key="attack-chart")
     st.caption(
-        "Each point is one event of the attack with its risk score: ○ allow, ◆ step-up (ask the customer "
-        "for one more proof), ■ hold, ✕ block. Evaluator's view: which events are the attack, and when its "
-        "harm falls, come from the labels, read after the run. The detector saw these events unlabelled, "
-        "among every other customer's."
+        "Each point is one event of the attack with its risk score: ○ allow, ◆ step-up (ask for one more "
+        "proof; nothing here counts whether that stops the attacker), ■ hold, ✕ block. Evaluator's view: "
+        "which events are the attack, and when its harm falls, come from the labels, read after the run. "
+        "The detector saw these events unlabelled, among every other customer's."
+    )
+
+
+def side_of(
+    demo: D.Demo, arm: str, campaign: D.Campaign, name: str | None = None, color: str | None = None
+) -> tuple[str, str, str, str]:
+    """One side of :func:`attack_chart`."""
+    return (
+        name or D.ARM_NAMES[arm],
+        color or ARM_COLORS[arm],
+        V.outcome_line(demo, arm, campaign),
+        V.step_ups(demo, arm, campaign),
     )
 
 
@@ -421,23 +467,13 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
             "On this world memory flagged no later attack (wave 2) earlier; pick any attack under the chart."
         )
     top = st.container()
-    picker, button = st.columns([3, 2], vertical_alignment="bottom")
-    with picker:
-        campaign = pick_campaign(demo, show)
-    if show is not None and show.feed_id is not None:
-        button.button(
-            f"Replay without {show.feed_id}",
-            key="confirmations-withhold",
-            on_click=withhold,
-            args=(demo.seed, show.feed_id),
-            help=W.invitation(show),
-        )
+    campaign = pick_campaign(demo, show)
     rows = D.timeline(demo, campaign)
     flag = D.arm_on_campaign(demo.runs[D.ON], campaign).first_flag
     label_at = campaign.event_ids.index(flag.event_id) if flag is not None else None
     with top:
         attack_chart(
-            [(D.ARM_NAMES[a], ARM_COLORS[a], V.outcome_line(demo, a, campaign)) for a in D.ARMS],
+            [side_of(demo, a, campaign) for a in D.ARMS],
             V.reason(demo, campaign),
             timeline_figure(rows, campaign, demo.cutoff, show, label_at=label_at),
         )
@@ -498,12 +534,18 @@ def journey_tab(demo: D.Demo, show: D.Showcase | None) -> None:
         render_campaign_truth(demo, campaign, show)
 
 
+def keep_campaign(demo: D.Demo, show: D.Showcase | None) -> None:
+    """The attack in the chart, before its picker is drawn: the chosen example at first and on another
+    world, else the one the viewer picked."""
+    if st.session_state.get("campaign") not in demo.world.campaigns:
+        st.session_state["campaign"] = show.campaign if show is not None else demo.world.campaigns[0]
+
+
 def pick_campaign(demo: D.Demo, show: D.Showcase | None) -> D.Campaign:
-    campaigns = list(demo.world.campaigns)
-    return st.selectbox(
+    picker, _ = st.columns([3, 2])
+    return picker.selectbox(
         "Attack in the chart (evaluator's view, from the labels)",
-        campaigns,
-        index=campaigns.index(show.campaign) if show else 0,
+        list(demo.world.campaigns),
         key="campaign",
         format_func=lambda c: (
             f"{c.title} · wave {c.wave}" + ("  ← chosen example" if show and c == show.campaign else "")
@@ -531,13 +573,19 @@ def confirmation_key(seed: int, feed_id: str) -> str:
     return f"confirmation-{seed}-{feed_id}"
 
 
-def withhold(seed: int, feed_id: str) -> None:
-    st.session_state[confirmation_key(seed, feed_id)] = False
+def withhold(demo: D.Demo, feed_ids: Sequence[str], campaign: D.Campaign | None = None) -> None:
+    """Take these confirmations away, and only these; show ``campaign`` if one is given."""
+    for item in demo.world.feed:
+        st.session_state[confirmation_key(demo.seed, item.feed_id)] = item.feed_id not in feed_ids
+    if campaign is not None:
+        st.session_state["campaign"] = campaign
 
 
 def confirm(seed: int, feed_ids: Sequence[str]) -> None:
+    """Give the withheld confirmations back, and remember that the viewer did."""
     for feed_id in feed_ids:
         st.session_state[confirmation_key(seed, feed_id)] = True
+    st.session_state["taught"] = (seed, tuple(feed_ids))
 
 
 def confirmations(demo: D.Demo, show: D.Showcase | None) -> tuple[str, ...]:
@@ -554,23 +602,25 @@ def confirmations(demo: D.Demo, show: D.Showcase | None) -> tuple[str, ...]:
 
 
 def whatif_tab(wi: W.WhatIf, show: D.Showcase | None) -> None:
-    """The first tab while a confirmation is withheld: one campaign before and after, every wave-2 campaign,
-    the genuine customers and both replays' reasons."""
+    """The first tab while a confirmation is withheld: the same picture as with all of them, then what the
+    analyst would confirm, one campaign before and after, every wave-2 campaign, the genuine customers and
+    both replays' reasons."""
     sides = (
-        ("Memory on, all confirmations", ARM_COLORS[D.ON], "solid", wi.base),
-        (f"Memory on, {W.without(wi)}", WHAT_IF, "dash", wi.demo),
+        ("Memory on, all confirmations", ARM_COLORS[D.ON], wi.base),
+        (f"Memory on, {W.without(wi)}", WHAT_IF, wi.demo),
     )
     top = st.container()
-    picker, _ = st.columns([3, 2], vertical_alignment="bottom")
-    with picker:
-        campaign = pick_campaign(wi.base, show)
+    campaign = pick_campaign(wi.base, show)
     event_id = W.compared_at(wi, campaign)
-    rows = D.timeline(wi.base, campaign)
-    cells = [[r.cells[D.ON] for r in D.timeline(demo, campaign)] for *_, demo in sides]
-    lines = [(name, color, dash, c) for (name, color, dash, _), c in zip(sides, cells, strict=True)]
+    rows = D.timeline(wi.demo, campaign)
+    now = sides[1][0]
+    lines = [
+        (D.ARM_NAMES[D.OFF], ARM_COLORS[D.OFF], ARM_DASH[D.OFF], [r.cells[D.OFF] for r in rows]),
+        (now, WHAT_IF, "dash", [r.cells[D.ON] for r in rows]),
+    ]
     with top:
         attack_chart(
-            [(name, color, V.outcome_line(demo, D.ON, campaign)) for name, color, _, demo in sides],
+            [side_of(wi.demo, D.OFF, campaign), side_of(wi.demo, D.ON, campaign, now, WHAT_IF)],
             W.reason(wi, campaign),
             timeline_figure(
                 rows,
@@ -581,6 +631,9 @@ def whatif_tab(wi: W.WhatIf, show: D.Showcase | None) -> None:
                 label_at=campaign.event_ids.index(event_id),
             ),
         )
+    for item in wi.withheld:
+        with st.expander(L.evidence_title(item)):
+            st.table(L.evidence(wi.base.world, item), hide_header=False)
     show_figures(whatif_figures(wi))
     intro_fold(wi.demo)
     st.subheader("What if the analyst had not confirmed it?")
@@ -589,7 +642,7 @@ def whatif_tab(wi: W.WhatIf, show: D.Showcase | None) -> None:
         "run. The replay got only the events and the shorter analyst feed."
     )
     st.markdown(W.summary(wi))
-    for col, (name, color, _, demo) in zip(st.columns(2, gap="large"), sides, strict=True):
+    for col, (name, color, demo) in zip(st.columns(2, gap="large"), sides, strict=True):
         with col.container(border=True):
             st.markdown(pill(name, color), unsafe_allow_html=True)
             st.markdown(W.side(demo, campaign, event_id))
@@ -600,7 +653,7 @@ def whatif_tab(wi: W.WhatIf, show: D.Showcase | None) -> None:
     st.markdown(W.genuine_text(wi))
     st.subheader("Why? The decision trace, before and after")
     row = pick_step(rows, campaign, campaign.event_ids.index(event_id) + 1)
-    for col, (name, color, _, demo) in zip(st.columns(2, gap="large"), sides, strict=True):
+    for col, (name, color, demo) in zip(st.columns(2, gap="large"), sides, strict=True):
         with col:
             render_why(demo, D.why(demo, D.ON, row.event_id), pill(name, color))
     st.caption(W.NUMBERS)
@@ -939,13 +992,22 @@ def main() -> None:
             "marked as such."
         )
         st.caption(G.holdout_line(demo))
-    wi, every = None, demo
-    if withheld:
+    keep_campaign(demo, show)
+    # The confirmations the viewer has just given back, until another world or another switch.
+    if withheld or st.session_state.get("taught", (seed,))[0] != seed:
+        st.session_state.pop("taught", None)
+    _, given = st.session_state.get("taught", (seed, ()))
+    wi, taught, every = None, None, demo
+    if withheld or given:
+        without = withheld or given
         replay = st.cache_resource(show_spinner=False, max_entries=16)(get_whatif)
-        with st.spinner(f"Replaying world {seed} without {', '.join(withheld)} (rules agents, FakeMeko)…"):
-            wi = replay(seed, withheld, demo)
-        demo = wi.demo  # every tab but the last shows the what-if replay
-    header(demo, wi)
+        with st.spinner(f"Replaying world {seed} without {', '.join(without)} (rules agents, FakeMeko)…"):
+            result = replay(seed, without, demo)
+        if withheld:
+            wi, demo = result, result.demo  # every tab but the last shows the what-if replay
+        else:
+            taught = result  # what it was like without them, to say what they changed
+    header(demo, show, wi, taught)
     tabs = st.tabs(
         [
             "One attack, step by step",

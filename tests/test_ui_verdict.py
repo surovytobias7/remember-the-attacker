@@ -101,6 +101,26 @@ def test_the_result_and_its_reason(
     assert _told(demos[seed], campaign_id) == (off, on, why)
 
 
+def test_the_step_ups_stand_under_the_result(demos: dict[int, D.Demo]) -> None:
+    def lines(seed: int, campaign_id: str) -> list[str]:
+        campaign = next(c for c in demos[seed].world.campaigns if c.campaign_id == campaign_id)
+        return [V.step_ups(demos[seed], arm, campaign) for arm in D.ARMS]
+
+    never = "5 of its 6 events got a step-up (one more proof asked)"
+    assert lines(105, "W2-05") == [never, "3 step-ups before that"]
+    assert lines(105, "W2-04") == ["No step-up before that"] * 2
+    # Counted again from the decisions, for every attack and both runs.
+    for demo in demos.values():
+        for campaign in demo.world.campaigns:
+            for arm in D.ARMS:
+                actions = [demo.runs[arm].decision_by_event[e]["action"] for e in campaign.event_ids]
+                flag = next((i for i, a in enumerate(actions) if a in D.FLAGS), None)
+                asked = sum(a == "step_up" for a in actions[:flag])
+                line = V.step_ups(demo, arm, campaign)
+                assert line.startswith(str(asked) if asked else "No"), (campaign.campaign_id, arm, line)
+                assert (" of its " in line) == (flag is None)
+
+
 @pytest.mark.parametrize("seed", SEEDS)
 def test_every_campaign_has_a_result_in_plain_words(demos: dict[int, D.Demo], seed: int) -> None:
     demo = demos[seed]
@@ -142,11 +162,12 @@ def test_the_chart_comes_before_every_control_and_fold(
     results = [m.value for m in at.tabs[0].markdown[:2]]
     assert "Blocked" in results[1]
     assert all("evaluator's view" in r for r in results)  # marked where it stands, not only under the chart
-    for kind in ("selectbox", "button", "metric", "expander", "subheader", "table", "select_slider"):
+    for kind in ("selectbox", "metric", "expander", "subheader", "table", "select_slider"):
         assert chart < saved.index(kind), kind
+    assert "button" not in saved  # the one button is under the title, above the tabs
     assert not any(e.proto.expanded for e in at.tabs[0].expander[:2])  # why this case, and the introduction
     # Without a confirmation the same things stand in the same places down to the picker.
-    at.button(key="confirmations-withhold").click().run()
+    at.button(key="lesson-start").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert all("evaluator's view" in m.value for m in at.tabs[0].markdown[:2])
     whatif = _kinds(at.tabs[0])
@@ -191,9 +212,10 @@ def test_the_chart_names_the_scores_where_memory_decided(runs: Path, monkeypatch
         "cash-out (evaluator's view)",
         "memory on matches confirmed-2",
     ]
-    at.button(key="confirmations-withhold").click().run()
-    assert notes() == ["<b>76</b> block", "<b>64</b> step-up", "cash-out (evaluator's view)"]
-    at.button(key="confirmations-back").click().run()
+    at.button(key="lesson-start").click().run()
+    assert notes() == ["<b>64</b> step-up", "cash-out (evaluator's view)"]  # both runs give it 64
+    at.button(key="lesson-confirm").click().run()
+    assert notes()[:2] == ["<b>76</b> block", "<b>64</b> step-up"]
     # Another attack, one that both runs miss: its result replaces the first, with no score singled out.
     box = at.selectbox(key="campaign")
     box.select_index(next(i for i, title in enumerate(box.options) if title.startswith("W1-02"))).run()

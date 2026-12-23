@@ -226,12 +226,12 @@ def test_the_showcase_block_disappears_with_its_confirmation(one: dict[tuple[int
         "Every score is the one memory off gives."
     )
     assert W.banner(wi) == (
-        "**What-if, not a result** (synthetic world 105): memory on was replayed without confirmed-2, as if "
-        "the analyst had never confirmed it. Rules agents on FakeMeko; wave 3 not shown."
+        "**What-if, not a result** (synthetic world 105): memory on was replayed without "
+        "confirmed-2. Rules agents on FakeMeko; wave 3 not shown."
     )
     assert W.reason(wi, change.campaign) == (
-        "At step 5 of 6 the score is 64 without confirmed-2 and 76 with all confirmations; a hold or block "
-        "needs 72."
+        "At step 5 of 6 the score is 64 without confirmed-2 and 76 with all confirmations (not drawn); "
+        "a hold or block needs 72."
     )
     assert W.reason(wi, _by_id(wi)["W2-01"].campaign) == (
         "Without confirmed-2, every score of this attack stays the same."
@@ -355,8 +355,8 @@ def test_every_set_of_confirmations_can_be_withheld(seed: int, demos: dict[int, 
                 assert not run.pattern_feed
                 assert not any(t["guard"]["pattern_matches"] for t in run.traces)
                 assert (
-                    "without confirmed-1, confirmed-2 and confirmed-3, as if the analyst had never "
-                    "confirmed them. Rules agents on FakeMeko; wave 3 not shown."
+                    "without confirmed-1, confirmed-2 and confirmed-3. Rules agents on FakeMeko; wave 3 "
+                    "not shown."
                 ) in texts[0]
 
 
@@ -399,7 +399,9 @@ def test_switching_a_confirmation_off_replays_the_world(runs: Path, monkeypatch:
     assert metrics["Confirmed attacks remembered"] == ("2", "3 with all confirmations")
     assert at.selectbox(key="campaign").value.campaign_id == "W2-05"  # the case stays selected
     text = "".join(m.value for m in at.markdown)
-    assert text.index("Blocked 13 min before the cash-out") < text.index("Never flagged</div>")
+    # Memory off stays beside it, and the block is gone.
+    assert text.count("Never flagged</div>") == 2
+    assert "Blocked 13 min before the cash-out" not in text
     assert "Never flagged: the score peaks at 71" in text
     assert text.count("Every score is the one memory off gives.") == 1
     table = next(t.value for t in at.table if "What happened, and why" in t.value.columns)
@@ -410,7 +412,7 @@ def test_switching_a_confirmation_off_replays_the_world(runs: Path, monkeypatch:
         "What-if: on this tab, memory on is the replay without confirmed-2."
     )
 
-    at.button(key="confirmations-back").click().run()
+    at.sidebar.toggle(key="confirmation-105-confirmed-2").set_value(True).run()
     assert not at.exception, [e.value for e in at.exception]
     assert _rendered(at) == default  # the saved replays, as before
 
@@ -426,13 +428,14 @@ def test_another_campaign_stays_selected(runs: Path, monkeypatch: pytest.MonkeyP
         assert at.selectbox(key="campaign").value.campaign_id == "W2-06"
 
 
-def test_the_button_under_the_chart_does_the_same(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_button_under_the_title_does_the_same(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch, 100)
-    at.button(key="confirmations-withhold").click().run()
+    at.button(key="lesson-start").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert "without confirmed-1" in at.warning[0].value
     text = "".join(m.value for m in at.tabs[0].markdown)
-    assert text.index("Blocked 59 min before the cash-out") < text.index("Blocked only at the cash-out")
+    assert text.count("Blocked only at the cash-out</div>") == 2
+    assert "Blocked 59 min before the cash-out" not in text
     at.selectbox(key="world").set_value(105).run()  # another world starts with all of them
     assert not at.exception, [e.value for e in at.exception]
     assert not at.warning

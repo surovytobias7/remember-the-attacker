@@ -326,8 +326,8 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
         ("about the same share of genuine customers flagged (A 126, C 125 of 2,680: 4.7% for both",),
     ),
     (2, "FakeMeko stood in", "results", ("All runs used FakeMeko, the in-process stand-in for Meko",)),
-    (3, "Four agents", "wide", ("Four fraud agents share one memory on Meko",)),
-    (3, "When an analyst confirms an attack", "wide", ("what an analyst confirmed once",)),
+    (3, "Four agents", "wide", ("Four fraud agents share a memory built for Meko (here a stand-in)",)),
+    (3, "When an analyst confirms an attack", "wide", ("an attack confirmed once can be recognised again",)),
     (3, "one chosen example", "wide", ("One chosen example, not a result",)),
     (3, "replayed twice", "wide", ("The same detector runs twice on the same events",)),
     (4, "reuses nothing", "first screen", ("No exact identifier of a confirmed attack matched by then",)),
@@ -352,16 +352,22 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (5, "The search score plays no part", "trace", ("the search score plays no part",)),
     (
         6,
-        "What if the analyst never confirmed",
+        "What if nobody confirmed the earlier attack?",
         "what-if",
-        ("as if the analyst had never confirmed it", "memory on was replayed without confirmed-2"),
+        ("nobody told the detector", "memory on was replayed without confirmed-2"),
     ),
-    (6, "the block is gone", "what-if", ("Memory on, without confirmed-2evaluator's view Never flagged",)),
+    (6, "no block", "what-if", ("Memory on, without confirmed-2evaluator's view Never flagged",)),
     (
         6,
         "64, not 76",
         "what-if",
         ("At step 5 of 6 the score is 64 without confirmed-2 and 76 with all confirmations",),
+    ),
+    (
+        6,
+        "the block is back",
+        "taught",
+        ("You taught the detector.", "Memory onevaluator's view Blocked 13 min before the cash-out"),
     ),
     (
         7,
@@ -928,19 +934,31 @@ FLAG = ["hold", "block"]
 EVERY = ["allow", "step-up", "hold", "block"]
 CONFIRMATION = "confirmed-2"  # what the analyst confirmed, and pattern-2 came from
 WHY = "Memory recognised a confirmed attack pattern"  # only memory on's column has this sentence
+# What the recorder presses. ``tests/test_ui_recorder.py`` presses the same in the app.
+TEACH = "Teach the detector yourself"  # takes the confirmation away
+CONFIRM = "Confirm this attack"  # gives it back
+PICKER, EASY_CASE = "Attack in the chart", "W2-02"
+MEKO_TAB = "Meko context"  # the last of the tabs, which are above the results
+LEARNED_FOLD = "What the system learned, and what it could not find"
 
 
 def first_screen(
-    off: str, on: str, reason: str, off_run: str = "Memory off", on_run: str = "Memory on"
+    off: tuple[str, str],
+    on: tuple[str, str],
+    reason: str,
+    off_run: str = "Memory off",
+    on_run: str = "Memory on",
 ) -> dict[str, dict[str, Any]]:
-    """The results of two runs of an attack, each under the name of its run and "evaluator's view", the
-    reason below them and the chart, which follows the reason."""
-    tabs = "Meko context"  # the last of the tabs, which are above the results
+    """The results of two runs of an attack (each with the line on its step-ups), under the name of the run
+    and "evaluator's view", the reason below them and the chart, which follows the reason."""
+    off_name, on_name = f"{off_run}evaluator's view", f"{on_run}evaluator's view"
     return {
-        "off": place(off, "text", tabs),
-        "on": place(on, "text", tabs),
-        "off run": place(f"{off_run}evaluator's view", "text", tabs),
-        "on run": place(f"{on_run}evaluator's view", "text", tabs),
+        "off": place(off[0], "text", MEKO_TAB, off_name),
+        "on": place(on[0], "text", MEKO_TAB, on_name),  # the two results can have the same words
+        "off run": place(off_name, "text", MEKO_TAB),
+        "on run": place(on_name, "text", MEKO_TAB),
+        "off step-ups": place(off[1], "text", MEKO_TAB, off_name, off[0]),
+        "on step-ups": place(on[1], "text", MEKO_TAB, on_name, on[0]),
         "reason": place(reason),
         "timeline": place(reason, "plot"),
     }
@@ -948,12 +966,15 @@ def first_screen(
 
 RESULT = ("off run", "on run", "off", "on", "reason", "timeline")  # what a picture of it must have
 REASON = "11 days earlier an analyst had confirmed an attack"
+MISSED = ("Never flagged", "5 of its 6 events got a step-up (one more proof asked)")  # W2-05's two results
+CAUGHT = ("Blocked 13 min before the cash-out", "3 step-ups before that")
 FIRST = {
-    **first_screen("Never flagged", "Blocked 13 min before the cash-out", REASON),
+    **first_screen(MISSED, CAUGHT, REASON),
     "title": place("Remember the Attacker"),
-    "opening": place("Four fraud agents share one memory on Meko"),
+    "teach": place(TEACH, "card"),
+    "opening": place("Four fraud agents share a memory built for Meko"),
     "example": place("One chosen example, not a result"),
-    "agents": place("Four fraud agents share one memory on Meko", "text"),
+    "agents": place("Four fraud agents share a memory built for Meko (here a stand-in)", "text"),
     "matches": place(f"memory on matches {CONFIRMATION}", "text"),
     "on blocks": place(REASON, "plot", trace="Memory on", actions=FLAG),
     "off points": place(REASON, "plot", trace="Memory off", actions=EVERY),
@@ -998,22 +1019,30 @@ WHY_BLOCKED = {
     "no scores": place("the search score plays no part", "text", WHY),
 }
 EASY = {
-    **first_screen("Blocked only at the cash-out", "Blocked 34 min before the cash-out", REASON),
+    **first_screen(
+        ("Blocked only at the cash-out", "3 step-ups before that"),
+        ("Blocked 34 min before the cash-out", "No step-up before that"),
+        REASON,
+    ),
     **TRACE,
     "same device": place("used the same device", "text"),
     "no search": place("looked up in process, not by search", "text", WHY, "Guard."),
 }
 WHAT_IF = {
     **first_screen(
-        "Never flagged",
-        "Blocked 13 min before the cash-out",
+        MISSED,
+        MISSED,
         "At step 5 of 6 the score is 64",
-        off_run=f"Memory on, without {CONFIRMATION}",
-        on_run="Memory on, all confirmations",
+        on_run=f"Memory on, without {CONFIRMATION}",
     ),
     "line": place("What-if, not a result", "card"),
+    "confirm": place(CONFIRM, "card"),
     "64": place(f"64 without {CONFIRMATION}", "text"),
     "76": place("76 with all confirmations", "text"),
+}
+TAUGHT = {
+    **first_screen(MISSED, CAUGHT, REASON),
+    "line": place("You taught the detector.", "card"),
 }
 MEKO = {
     "learned": place("What the system learned, and who confirmed it"),
@@ -1023,7 +1052,6 @@ MEKO = {
     "names the card": place("Its decision trace names the card", "text"),
     "not known": place("4 · What it still does not know", "card"),
 }
-PICKER = "Attack in the chart"
 
 
 # The demo's first screen and its story without the sidebar fill the picture in large letters. The sidebar
@@ -1043,27 +1071,36 @@ def photograph_all(browser: Browser, url: str) -> dict[str, View]:
     views["first screen"] = _photograph(page, "first screen", 2, FIRST)
     views["result"] = _alone(views["first screen"], *RESULT)
     page.get_by_role("combobox", name=PICKER).click()
-    page.get_by_role("option", name="W2-02").click()
+    page.get_by_role("option", name=EASY_CASE).click()
     page.get_by_text("Blocked 34 min before the cash-out").wait_for()
     page.evaluate("() => document.activeElement.blur()")
     page.mouse.move(0, 0)  # the chart shows its tools under the mouse
     _lay_out(page, NARROW)
     views["easy case"] = _photograph(page, "easy case", 2, EASY)
     views["easy result"] = _alone(views["easy case"], *RESULT)
-    page.get_by_role("tab", name="Meko context").click()
-    page.get_by_role("heading", name="A case's Meko context").wait_for()
+    page.get_by_role("tab", name=MEKO_TAB).click()
+    page.get_by_text(LEARNED_FOLD).click()
+    page.get_by_role("heading", name=MEKO["learned"]["text"]).wait_for()
     _lay_out(page, NARROW)
     boxes = ("learned", "confirmed", "written down", "matched", "not known")
     views["meko"] = _alone(_photograph(page, "meko", 2, MEKO), *boxes)
     page.close()
 
-    # Another visit, so that the other views keep every confirmation.
+    # Another visit, as the viewer who is the analyst: the confirmation goes, and comes back.
+    views["teach"] = _alone(views["first screen"], "title", "teach", *RESULT)
     page = _open_demo(browser, url, NARROW)
-    page.get_by_role("button", name=f"Replay without {CONFIRMATION}").click()
-    page.get_by_text(f"memory on was replayed without {CONFIRMATION}").wait_for()
     _hide_sidebar(page)
-    _lay_out(page, NARROW)
-    views["what-if"] = _alone(_photograph(page, "what-if", 2, WHAT_IF), "line", *RESULT)
+    for button, name, places, below in (
+        (TEACH, "what-if", WHAT_IF, ("line", "confirm")),
+        (CONFIRM, "taught", TAUGHT, ("line",)),
+    ):
+        page.get_by_role("button", name=button).click()
+        page.get_by_text(places["line"]["text"]).wait_for()
+        page.get_by_text(places["reason"]["text"]).first.wait_for()  # it comes after the results
+        page.evaluate("() => document.activeElement.blur()")
+        page.mouse.move(0, 0)
+        _lay_out(page, NARROW)
+        views[name] = _alone(_photograph(page, name, 2, places), *below, *RESULT)
     page.close()
     return views
 
@@ -1266,7 +1303,8 @@ def film(script: Script, views: dict[str, View], cards: dict[str, View], portal:
     c = Camera(Frame())
     s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13 = script.shots
     first, result, wide, trace = views["first screen"], views["result"], views["wide"], views["trace"]
-    easy, what_if, meko = views["easy case"], views["what-if"], views["meko"]
+    easy, meko = views["easy case"], views["meko"]
+    teach, what_if, taught = views["teach"], views["what-if"], views["taught"]
 
     def card(shot: Shot, name: str, one: str, two: str) -> None:
         """The card fills the shot, and each of its bars comes with its words."""
@@ -1319,11 +1357,17 @@ def film(script: Script, views: dict[str, View], cards: dict[str, View], portal:
     c.move(s5.when("The search score") + 0.4, trace, *lower, over=0.8, zoom=2.4)
     c.highlight(s5.when("The search score") + 0.2, s5.end, trace.at["no scores"])
 
-    c.cut(s6.start, what_if, what_if["all"], zoom=4)
-    c.mark(s6.start + 0.5, s6.when("In that replay"), [_outcome(what_if, "on")])
-    c.mark(s6.when("In that replay"), s6.end, [_outcome(what_if, "off")], WITHOUT)
-    c.highlight(s6.when("the score is"), s6.end, what_if.at["64"])
-    c.highlight(s6.when("not 76"), s6.end, what_if.at["76"])
+    # The viewer presses two buttons: an outline on each, then the page that it leads to.
+    gone, press, back = (s6.when(words) for words in ("The score is", "Confirm it", "and the block"))
+    c.cut(s6.start, teach, teach["all"], zoom=4)
+    c.mark(s6.start + 0.5, gone - 0.4, teach.at["teach"])
+    c.move(gone + 0.4, what_if, what_if["all"], over=0.8, zoom=4)
+    c.highlight(gone + 0.4, press - 0.5, what_if.at["64"])
+    c.highlight(s6.when("not 76"), press - 0.5, what_if.at["76"])
+    c.mark(s6.when("no block"), press - 0.1, [_outcome(what_if, "on")], WITHOUT)
+    c.mark(press - 0.5, back - 0.1, what_if.at["confirm"])
+    c.move(back + 0.7, taught, taught["all"], over=0.8, zoom=4)
+    c.mark(back + 0.7, s6.end, [_outcome(taught, "on")])
 
     simple, turn = views["easy result"], s7.when("The device is")
     c.cut(s7.start, simple, simple["all"], zoom=4)
@@ -1365,8 +1409,9 @@ def film(script: Script, views: dict[str, View], cards: dict[str, View], portal:
 
 
 def _outcome(view: View, run: str) -> Rect:
-    """The result of a run with the line above it, whose coloured name has a margin of its own."""
-    r = around(view[f"{run} run"], view[run])
+    """The result of a run with the line above it, whose coloured name has a margin of its own, and the line
+    on its step-ups below it."""
+    r = around(view[f"{run} run"], view[run], view[f"{run} step-ups"])
     return Rect(r.x - 6, r.y - 3, r.w + 12, r.h + 3)
 
 

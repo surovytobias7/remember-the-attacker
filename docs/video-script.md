@@ -6,7 +6,8 @@ FakeMeko, so recording needs no API key and spends no Meko quota.
 
 - **Shots 1, 3 to 7 and 11** show one development world. It is an example, not a result. World 105 and its
   case W2-05 were chosen because a recalled pattern carried the catch. That is the rarer kind of catch, and
-  shot 7 says so. Shot 6 is a what-if on the same world: a replay without one confirmation.
+  shot 7 says so. Shot 6 is a what-if on the same world: a replay without one confirmation, and
+  then the replay with it again.
 - **Shots 2, 9, 12 and 13** show study results, read off [`docs/results.md`](results.md): all 120 reported
   runs, on FakeMeko, not on live Meko.
 - **Shot 8** shows a test on development worlds, read off
@@ -32,9 +33,10 @@ uv run --extra ui --with playwright --with imageio-ffmpeg python scripts/record_
 The first command downloads a headless browser, once. The second replays world 105, starts the demo
 on 127.0.0.1 and writes four files to `data/generated/demo-video/` (ignored by git; `--out` changes
 the folder). It stops with a message when a place of a shot is missing from the demo or a figure, spoken or
-on a card, is not on its page, so run it again after every change to the demo. `--preview` makes only the
-contact sheet; `--gif docs/images/demo.gif` also makes the README's loop again. A Linux server without
-emoji fonts needs `--fonts <folder>` with Noto Color Emoji and Noto Sans Symbols 2.
+on a card, is not on its page, so run it again after every change to the demo.
+[`tests/test_ui_recorder.py`](../tests/test_ui_recorder.py) looks for the same places, buttons and figures of
+the demo without a browser. `--preview` makes only the contact sheet; `--gif docs/images/demo.gif` also makes
+the README's loop again. A Linux server without emoji fonts needs `--fonts <folder>` with Noto Color Emoji and Noto Sans Symbols 2.
 
 | File | Use it for |
 |---|---|
@@ -56,7 +58,8 @@ uv run --extra ui rta demo --seed 105        # opens http://127.0.0.1:8501 (loca
 
 - Use a browser window of about 1100 × 900 with the sidebar closed, zoom 100%, light theme. Two places need
   a wider one, about 1600 × 900: shot 3 from "When an analyst confirms", with the sidebar open, and shot 5.
-- The figures below are what world 105 showed when they were last checked, on 22 Dec 2026: W2-05 blocked at
+- Reload the page after shot 6: until then a green line above the tabs says that you taught the detector.
+- The figures below are what world 105 showed when they were last checked, on 23 Dec 2026: W2-05 blocked at
   step 5, 13 minutes before the cash-out, never flagged with memory off, whose score peaks at 71; W2-05
   without the analyst's confirmation "confirmed-2": a step-up at 64 instead of a block at 76 at step 5, never
   flagged; W2-02 blocked at step 2, 34 minutes before the cash-out, with memory off only at the cash-out. If
@@ -131,9 +134,9 @@ Without memory, 75. False alarms stayed about the same. FakeMeko stood in for Me
 Then the same page in a wide window, with the sidebar: point at the three analyst confirmations, then at
 memory off and memory on.
 
-**Narration:** "Four agents watch logins, devices, transactions and support contacts. They share one memory on
-Meko. When an analyst confirms an attack, memory keeps its pattern. Here is one chosen example, replayed
-twice: memory off and memory on." (37 words)
+**Narration:** "Four agents watch logins, devices, transactions and support contacts. They share a memory
+built for Meko. When an analyst confirms an attack, memory keeps its pattern. Here is one chosen example,
+replayed twice: memory off and on." (37 words)
 
 ### 4. The hard case: only the steps are the same (0:48-1:10)
 
@@ -159,13 +162,18 @@ plays no part. Every decision keeps such a trace." (41 words)
 
 ### 6. What if the analyst had not confirmed it? (1:30-1:42)
 
-**Screen:** the first screen again with the switch **confirmed-2** off (sidebar, "Analyst confirmations"; see
-[`docs/ui.md`](ui.md#what-you-can-try-in-one-minute)): the yellow what-if line, the two results and the chart,
-now memory on with all confirmations against memory on without this one. The demo replays the world with the
-shorter analyst feed; it does not filter the results.
+**Screen:** the first screen again, now with its title and the button beside it. The viewer is the analyst (see
+[`docs/ui.md`](ui.md#what-you-can-try-in-one-minute)) and presses two buttons, each with an outline:
 
-**Narration:** "What if the analyst never confirmed the earlier attack? In that replay, the block is gone: the
-score is 64, not 76." (22 words)
+1. **Teach the detector yourself** takes the confirmation "confirmed-2" away. The yellow line says that nobody
+   told the detector of the earlier attack, and that this is a what-if. The results and the chart show memory
+   off against memory on without this confirmation: "Never flagged" twice. The demo replays the world with the
+   shorter analyst feed; it does not filter the results.
+2. **Confirm this attack** gives it back. The green line says "You taught the detector", and "Blocked 13 min
+   before the cash-out" stands in its place again.
+
+**Narration:** "What if nobody confirmed the earlier attack? The score is 64, not 76: no block. Confirm it, and
+the block is back." (22 words)
 
 ### 7. The easy case: the same device (1:42-2:04)
 
@@ -207,10 +215,10 @@ test on Postgres." (39 words)
 
 ### 11. What the memory holds (2:57-3:07)
 
-**Screen:** tab "Meko context", "What the system learned, and who confirmed it", with its four boxes: the
-analyst's confirmation, the pattern card that code wrote to the knowledge base, the later case that matched
-the pattern, and the cases with no confirmed pattern behind them. This shot is the slot for pictures of Meko's
-portal.
+**Screen:** tab "Meko context", with the fold "What the system learned, and what it could not find" opened: "What
+the system learned, and who confirmed it" and its four boxes: the analyst's confirmation, the pattern card that
+code wrote to the knowledge base, the later case that matched the pattern, and the cases with no confirmed
+pattern behind them. This shot is the slot for pictures of Meko's portal.
 
 **Narration:** "An analyst's confirmation becomes a card that people can read. The later case that matched it
 names the card." (19 words)

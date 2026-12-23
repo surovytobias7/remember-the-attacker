@@ -44,6 +44,11 @@ def _recognised_views(demo: D.Demo) -> list[D.WhyView]:
     return [D.why(demo, D.ON, t["event_id"]) for t in run.traces if t["guard"]["pattern_matches"]]
 
 
+def test_the_first_sentence_does_not_say_that_the_demo_runs_on_meko() -> None:
+    assert "**Meko** (here a stand-in)" in G.OPENING
+    assert "on **Meko**" not in G.OPENING
+
+
 def test_the_intro_says_development_world_and_not_a_result(demo: D.Demo) -> None:
     for line in (G.status_line(demo), " ".join(G.intro(demo))):  # in sight, and in the folded box
         assert f"development world {SEED}" in line
@@ -199,12 +204,16 @@ def test_the_learning_tab_says_how_much_recall_counted(demo: D.Demo) -> None:
     )
 
 
+def _note(demo: D.Demo, show: D.Showcase) -> str | None:
+    return G.choice_note(demo, show, D.ON, demo.runs[D.ON].decision_by_event[show.flag.event_id]["case_id"])
+
+
 def _guide_views(demo: D.Demo) -> list:
     show = D.pick_showcase(demo)
     views: list = [G.intro(demo)]
     if show is not None:
         views += [G.showcase_highlight(demo, show), G.showcase_link(show)]
-        views += [G.choice(demo, show), G.choice_note(demo, show), G.price(demo)]
+        views += [G.choice(demo, show), _note(demo, show), G.price(demo)]
     for run in demo.runs.values():
         recognised = G.recognised_cases(run)
         views += [recognised, [G.pattern_sources(demo, p) for p in recognised.values()]]
