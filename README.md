@@ -97,7 +97,7 @@ identifier of a confirmed attack, 3 a recalled pattern instead and 2 neither._
 "Never flagged" was close: without memory the score peaks at 71, and a hold or block needs 72. The bank still
 asked for more proof five times; whether that stops an attacker, the study does not count.
 
-If you have a Meko key, [a check on live Meko](docs/submission.md#with-a-meko-key) costs four metered calls.
+With a Meko key, [a check on live Meko](docs/submission.md#with-a-meko-key) costs four metered calls.
 More: [demo guide](docs/ui.md), [video script](docs/video-script.md), [the detector](docs/detection.md),
 [protocol](docs/evaluation-protocol.md), [all pages](docs/).
 
