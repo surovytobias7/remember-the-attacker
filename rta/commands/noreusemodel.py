@@ -67,7 +67,7 @@ def _run(args: argparse.Namespace) -> int:
 
     from rta.commands._model import client_from_args
     from rta.detect import noreuse_model as runs
-    from rta.detect.claude_cli import IsolationError, ModelRunFailed, PinMismatch
+    from rta.detect.claude_cli import ModelRunFailed, PinMismatch
 
     args.model_cache = "run"  # each run keeps its own answers: a stopped one resumes, and none are shared
     client = client_from_args(args)
@@ -82,10 +82,10 @@ def _run(args: argparse.Namespace) -> int:
                 continue
             try:
                 done = await runs.run(seed, arm, client, args.out)
-            except (PinMismatch, IsolationError) as exc:  # starting again would not help
+            except PinMismatch as exc:  # starting again would not help
                 print(f"{run_id}: refused: {exc}")
                 return 2
-            except ModelRunFailed as exc:  # an infrastructure failure; nothing of the run was written
+            except (ModelRunFailed, OSError) as exc:  # a call, the CLI's folder or the disk; may pass
                 print(f"{run_id}: failed: {exc}\nIts answers so far are kept; the same command goes on.")
                 return 3
             answers = done["model"].get("answers", {})

@@ -256,8 +256,9 @@ def log_counts(path: Path) -> dict[str, Any] | None:
     }
 
 
-def status(out: Path, logs: Path = DEFAULT_LOG_DIR) -> list[dict[str, Any]]:
+def status(out: Path, logs: Path | None = None) -> list[dict[str, Any]]:
     """Which runs are complete, and how far the others are. No outcome of a run is read."""
+    logs = DEFAULT_LOG_DIR if logs is None else logs
     rows = []
     for seed, arm in pairs():
         run_id = run_id_for(seed, arm)

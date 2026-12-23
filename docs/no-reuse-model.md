@@ -5,8 +5,8 @@
 > **The question.** When returning attackers reuse no exact identifier, does memory's lead hold with the
 > study's detector, whose agents are Claude, as it did with rules agents?
 
-Memory matters most in this case, and so far it was [counted with rules agents only](no-reuse.md#the-offline-result):
-of 120 returning campaigns they caught 58 before the harm with memory and 2 without it. They flagged 83 and
+Memory matters most in this case. It was first [counted with rules agents](no-reuse.md#the-offline-result): of 120
+returning campaigns they caught 58 before the harm with memory and 2 without it. They flagged 83 and
 76 of 2,680 genuine customers. All of this, here and there, is on FakeMeko, not on live Meko.
 
 <!-- result: written by `rta noreusemodel score` -->
@@ -118,6 +118,7 @@ uv run rta model check                               # must confirm the pin and 
 systemd-run --user --collect --unit=rta-noreuse-model --working-directory="$PWD" \
   --setenv=PATH="$PATH" --setenv=RTA_CLAUDE_HOME="$RTA_CLAUDE_HOME" \
   --property=Restart=on-failure --property=RestartSec=5min --property=RestartPreventExitStatus=2 \
+  --property="RestartForceExitStatus=SIGTERM SIGINT SIGHUP" \
   --property=StartLimitIntervalSec=1d --property=StartLimitBurst=10 \
   --property=StandardOutput=append:"$PWD/noreuse-model.log" \
   --property=StandardError=append:"$PWD/noreuse-model.log" \
@@ -127,7 +128,7 @@ systemd-run --user --collect --unit=rta-noreuse-model --working-directory="$PWD"
 - **A usage limit** needs nothing: the run waits for the reset and goes on.
 - **A failure or a kill:** the service starts again after 5 minutes, with at most 10 starts a day. After that, after
   a reboot, or after `systemctl --user stop rta-noreuse-model`, give the same command again. Exit code 2 is a
-  refusal, for example another CLI version, and is not repeated.
+  refusal, for example another CLI version than the pinned one, and is not repeated.
 - **The folder:** the runs are in `data/generated/noreuse-model/`, the answers in `data/generated/model-cache/` and
   the calls in `data/generated/model-calls/`. Keep all three until the count is published. With a scripted model they
   took about 2.5 MB per run, so 100 MB in all.

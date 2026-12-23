@@ -324,13 +324,17 @@ def _said(t: Mapping[str, Any], customers: str) -> list[str]:
         "not shown": "**These runs do not show that the lead holds with model agents.**",
         "reversed": "**With model agents memory did worse.**",
     }[t["answer"]]
-    without = t["model_agents"]["only_with_memory"]["none"]
-    luck = (
-        f"Without the {without} extra catches that had no memory evidence, the lead is"
-        f" {t['lead_with_evidence']} (95% interval {_between(spread['lead_with_evidence'])})."
-        if without
-        else "Every campaign caught only with memory had memory evidence in force."
-    )
+    extra, lost = t["model_agents"]["only_with_memory"], t["model_agents"]["only_without_memory"]
+    if not sum(extra.values()):
+        luck = "No campaign was caught only with memory."
+    elif extra["none"]:
+        luck = (
+            f"Of the {sum(extra.values())} campaigns caught only with memory, {extra['none']} had no memory"
+            f" evidence in force. Without them the lead is {t['lead_with_evidence']} (95% interval"
+            f" {_between(spread['lead_with_evidence'])})."
+        )
+    else:
+        luck = "Every campaign caught only with memory had memory evidence in force."
     against = t["against_memory"]
     lines = [
         f"{said} With memory they caught {two['memory']} of {of} returning campaigns before the harm,"
@@ -341,6 +345,13 @@ def _said(t: Mapping[str, Any], customers: str) -> list[str]:
         f" {flagged['rules_off']} genuine customers flagged. The model agents' lead is"
         + (" smaller." if against["smaller_lead_than_with_rules_agents"] else " not smaller."),
     ]
+    if spread["lead"][0] <= 0:
+        lines.append("The interval of the lead reaches zero or below.")
+    elif spread["lead_with_evidence"][0] <= 0:
+        lines.append("Without the catches that had no memory evidence, the interval of the lead reaches zero"
+                     " or below.")  # fmt: skip
+    if lost:
+        lines.append(f"Campaigns caught only without memory: {lost}.")
     if against["over_the_5_percent_limit"]:
         lines.append("With memory they flagged more than the study's limit of 5% of the genuine customers.")
     if against["over_1_point_more_false_alarms"]:

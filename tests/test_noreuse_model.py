@@ -293,6 +293,9 @@ def test_the_command_stops_at_a_failure_and_goes_on_when_started_again(tmp_path,
     assert main(["noreusemodel", "status", "--out", str(tmp_path / "runs")]) == 0
     said = capsys.readouterr().out
     assert "2 of 2 runs are complete" in said
+    answers = [line.split()[1] for line in said.splitlines() if "-seed-" in line]
+    done = [_summary(tmp_path / "runs" / runs.run_id_for(100, arm)) for arm in runs.ARMS]
+    assert answers == [str(summary["all_starts"]["answered"]) for summary in done]
     assert not re.search(r"caught|flagged", said)
 
 
@@ -304,6 +307,18 @@ def test_another_configuration_is_a_refusal_not_a_failure(tmp_path, capsys, monk
     )  # the service does not repeat it
     assert "refused" in capsys.readouterr().out
     assert not cli.calls
+
+
+def test_a_full_disk_is_a_failure_that_may_pass(tmp_path, capsys, monkeypatch):
+    client = strict_client(Cautious(), tmp_path)
+    monkeypatch.setattr("rta.commands._model.client_from_args", lambda args: client)
+
+    def full(*_):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(client.log, "write", full)
+    assert main(["noreusemodel", "run", "--out", str(tmp_path / "runs")]) == 3
+    assert "failed: No space left on device" in capsys.readouterr().out
 
 
 def test_one_process_at_a_time(tmp_path):
@@ -473,6 +488,8 @@ def test_what_counts_against_memory_is_said():
     assert "not smaller" in fine
     assert "limit" not in fine
     assert "one point" not in fine
+    assert "reaches zero" not in fine
+    assert "only without memory" not in fine
     costly = said([made_up(s, 0, ["behaviour"] * 2, (4, 6)) for s in range(20)])
     assert "lead is smaller" in costly
     assert "more than the study's limit of 5%" in costly
@@ -480,8 +497,15 @@ def test_what_counts_against_memory_is_said():
     worse = said([made_up(s, 2, []) for s in range(20)])
     assert "memory did worse" in worse
     assert "40: 40 fewer (95% interval -40 to -40)" in worse
+    assert "No campaign was caught only with memory" in worse
+    assert "The interval of the lead reaches zero or below" in worse
+    assert "Campaigns caught only without memory: 40." in worse
     lucky = said([made_up(s, 0, ["none", "behaviour"]) for s in range(20)])
-    assert "Without the 20 extra catches that had no memory evidence, the lead is 20" in lucky
+    assert "Of the 40 campaigns caught only with memory, 20 had no memory evidence in force." in lucky
+    assert "Without them the lead is 20 (95% interval 20 to 20)" in lucky
+    assert "reaches zero" not in lucky
+    chance = said([made_up(s, 0, ["none"]) for s in range(20)])
+    assert "Without the catches that had no memory evidence, the interval of the lead reaches zero" in chance
 
 
 # ----- the page -----------------------------------------------------------------------------------
