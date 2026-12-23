@@ -233,6 +233,8 @@ class Checks:
 
     def slots(self) -> str:
         """The new datapacks fit, and so do the pairs of the replication and its repeats after them."""
+        if not self.kind.packs:
+            return "it makes no new datapack"
         worlds = self._open_worlds(_record())
         new, kept = len(self.kind.packs), 2 * (len(worlds) + REPEAT_ALLOCATIONS) if worlds else 0
         there = self.options.datapacks
