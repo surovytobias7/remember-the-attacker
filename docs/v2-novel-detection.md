@@ -133,8 +133,10 @@ corrected run. The first run differed only in benign customers flagged: 169 inst
 every `reassess` and `combined` row. Command:
 
 ```sh
-uv run rta novel --runs /work/Projects/rta-reported/data/generated/reported
+uv run rta novel --runs data/generated/reported
 ```
+
+It needs the saved reported runs, which are not in the repository ([reported runs](reported-runs.md)).
 
 It read the saved runs and wrote nothing into them. File listings taken before and after each run
 were identical. Setup: FakeMeko, worlds 3–22, world-v1.1, freeze

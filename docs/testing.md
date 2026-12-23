@@ -13,7 +13,7 @@ the Claude CLI: tests marked `live` run only with `--live` (tests/conftest.py).
 
 ## Where the time goes
 
-The suite has about 2,000 tests. Measured on 14 Dec 2026 with `--durations=0` on the 4-core
+The suite has over 3,200 tests (23 Dec 2026). Measured on 14 Dec 2026, when it had about 2,000, with `--durations=0` on the 4-core
 development server, almost all of the time is in real replays of worlds through the detector and the
 memory gateway (`rta/detect/pipeline.py`), spread over many tests of one to twenty seconds each.
 World generation, fixtures and sleeps are small. The tests that replay most are in
