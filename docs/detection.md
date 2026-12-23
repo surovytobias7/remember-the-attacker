@@ -324,7 +324,7 @@ recall a different set. The new order may suit the memory arms better than the o
 tuning worlds it changed one arm-B score (seed 0, ev-01512: 74 to 79, a hold either way) and no
 arm-C decision, and the sweep chose the same setting (run 11 below).
 
-**What a SQL join could do.** Everything that counts here is recomputed from in-process state, so
+**What a SQL join could do.** Every corroboration is recomputed from in-process state, so
 a query over a table of case steps could find the same corroborating cases. Meko's part is the
 shared medium: agents write their channel's behaviour in words, and a case update finds other
 cases by behaviour, not by identifier. The difference from the old lift is what is matched: an
