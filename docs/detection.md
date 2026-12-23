@@ -178,7 +178,8 @@ and no arm, harness, pilot, stress, poisoning or model run turns it on. Only the
   no model rationale, no memory text). With memory on, the decider's gateway stores it with
   `artifact_put` in the signals datapack (`MemoryGateway.put_case_file`), and its sha256 goes into
   the decision turn's metadata (`case_file`: `filename`, `sha256`, `artifact_id`), not into its text,
-  so Meko's extraction does not see it. The trace line carries the same object. Meko addresses an
+  so Meko's extraction does not see it. (In the live showcase the turn's output
+  [names it too](live-showcase.md#the-decision-turn).) The trace line carries the same object. Meko addresses an
   artifact by the sha256 of its bytes, which are canonical JSON (`case_file_content`), so anyone
   holding a case file from `case_files.jsonl` can recompute the sha256 named in its turn
   (`case_file_sha256`). With memory off there is no Meko: the case file and its sha256 are kept

@@ -11,6 +11,7 @@ import pytest
 import rta
 from rta.config import Settings
 from rta.detect import showcase
+from rta.detect.decision_record import MAX_CHARS
 from rta.detect.store_backend import world_id_for
 from rta.freeze import load_record
 from rta.memory.ledger import MONTHLY_CAPS
@@ -22,7 +23,7 @@ TEXT = (Path(__file__).parents[1] / "docs" / "live-showcase.md").read_text("utf-
 
 def test_every_command_of_the_page_is_one_rta_takes():
     given = parsed(TEXT)  # an option rta does not have ends the parser
-    assert {args.command for args in given} == {"live", "showcase", "store"}
+    assert {args.command for args in given} == {"decision", "live", "showcase", "store"}
     showcases = [args for args in given if args.command == "showcase"]
     dry, check, live = (False, False), (True, False), (False, True)
     assert [(args.store, (args.check, args.live_confirm)) for args in showcases] == [
@@ -74,3 +75,12 @@ def test_its_numbers_are_the_dry_run_s(monkeypatch, tmp_path):
     assert f"`{case['case_file']}`" in TEXT
     assert f"turn {case['turn']} of {run['stored']['decision_turns']}" in TEXT
     assert case["attack"].startswith("W2-05")
+    assert case["conversation"].endswith(", turns 121-160")
+    assert "`rta-decider showcase-105-..., turns 121-160`" in TEXT
+    # The decision turns, as "The decision turn" gives them. The run id is a few characters longer here.
+    records = run["stats"]["decision_records"]
+    assert f"all {records['turns']} turns" in TEXT
+    assert (records["turns_shortened"], records["turns_not_complete"]) == (0, 0)
+    (longest,) = re.findall(r"longest turn of world 105 has about ([\d,]+)\.", TEXT)
+    assert records["longest_turn_chars"] == pytest.approx(int(longest.replace(",", "")), abs=100)
+    assert f"limit is {MAX_CHARS:,} characters" in TEXT
