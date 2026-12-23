@@ -25,7 +25,7 @@ The commodity layer is per-user/per-agent fact extraction plus hybrid retrieval:
 
 **Letta (ex-MemGPT)**
 - **Shared memory blocks:** attaching one block (same `block_id`) to several agents makes it shared, and edits appear for all of them. The docs suggest one owner for heavy edits while other agents append via `memory_insert`. Patterns include a supervisor writing tasks for workers to read and a shared domain-knowledge block. — [Letta docs: shared memory](https://docs.letta.com/guides/agents/multi-agent-shared-memory); [shared memory blocks guide](https://docs.letta.com/guides/agents/shared-memory-blocks) (page gone by 23 Dec 2026)
-- **Sleep-time agents:** background agents share the primary agent's memory blocks and rewrite them asynchronously. — [Letta docs: sleep-time](https://docs.letta.com/guides/agents/architectures/sleeptime)
+- **Sleep-time agents:** background agents share the primary agent's memory blocks and rewrite them asynchronously. — [Letta docs: sleep-time](https://docs.letta.com/guides/agents/architectures/sleeptime) (on 23 Dec 2026 this leads to a newer page, "Memory & dreaming"; the original page is gone)
 - LoCoMo 74.0 (gpt-4o-mini, filesystem-based storage); no published LongMemEval result. — [Mem0 blog](https://mem0.ai/blog/state-of-ai-agent-memory-2026)
 - MemGPT paper (virtual context / OS-style paging between core and archival memory): arXiv 2310.08560 [not re-verified]. — [arXiv](https://arxiv.org/abs/2310.08560)
 
