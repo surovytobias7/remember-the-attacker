@@ -14,7 +14,7 @@ results. The protocol does not ask for it, and no arm uses it.
   that only this module calls. All of it is off unless `replay_world(..., complete_turns=True)`. Without it the
   calls, the turns, the decisions and the traces are the same as before. With it the decisions and the metered
   calls are the same too.
-- **What informed it.** No arm result. The 40 come from the two conversations that live Meko lost on 15 and 16
-  December.
+- **What informed it.** No arm result. The 40 come from the sizes at which live Meko lost conversations on 15
+  and 16 December.
 
 No arm, prompt, rule, cutoff, freeze record or published number changed.
