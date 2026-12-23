@@ -24,8 +24,8 @@ signed pattern stays valid until its memory is gone or the key is changed: nothi
 confirmation.
 
 **One string.** The signed content is one JSON string in the memory's metadata, and the signature covers its
-exact characters. It is checked before anything is parsed. Two things outside it are read, and only to
-reject a memory: its text and its outer pattern id must be the signed ones.
+exact characters. It is checked before anything is parsed. Of what else the memory holds, only its text and
+its outer pattern id are compared with the signed ones, and only to reject it.
 """
 
 from __future__ import annotations

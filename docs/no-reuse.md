@@ -33,6 +33,12 @@ A world is started only when every world before it has a completed run. A comple
 and no world is left out or replaced, whatever it shows. **How many** is set by the budget alone and written on
 this page before the first live start.
 
+**Changed on 23 December 2026, before any live run:** world 100 runs on live Meko with
+[two detectors](live-second-detector.md) instead, and its result stands there. This page's worlds are therefore
+101, then 102, and so on. One world fits into December, and two detectors ask more of a shared memory than one
+does ([why](#what-the-live-run-can-show-and-what-it-cannot)). World 100 was not taken out for its counts: on
+FakeMeko it has the same catches as the four after it.
+
 This rule is not blind. The stress study published, for each of the 20 worlds, how many more campaigns arm C
 caught than arm A. The first five have 3 more each, the mean is 2.8. So the first worlds are ordinary, slightly
 above the mean.
@@ -74,20 +80,19 @@ stress study does.
 
 ### The planned worlds
 
-[Five worlds fit](#what-fits), so by the rule they are 100 to 104. Returning campaigns (wave 2) caught before
-completion, of six per world, and genuine customers flagged, of 134 per world:
+[Four worlds fit](#what-fits), so by the rule and its change they are 101 to 104. Returning campaigns (wave 2)
+caught before completion, of six per world, and genuine customers flagged, of 134 per world:
 
 | World | Memory off | FakeMeko | Brought by | Genuine customers flagged, off and FakeMeko |
 |---|---|---|---|---|
-| 100 | 0 | 3 | a recalled pattern, 3 | 4 and 5 |
 | 101 | 0 | 3 | a recalled pattern, 3 | 5 and 5 |
 | 102 | 0 | 3 | a recalled pattern, 3 | 5 and 5 |
 | 103 | 0 | 3 | a recalled pattern, 3 | 4 and 5 |
 | 104 | 0 | 3 | a recalled pattern, 3 | 4 and 4 |
 
-The five look alike. Each time memory catches the three help-desk resets (W2-01, W2-03, W2-06) and misses the
+The four look alike. Each time memory catches the three help-desk resets (W2-01, W2-03, W2-06) and misses the
 other three campaigns. No update of a wave-2 case had an exact identifier of a confirmed attack in force: 0 of
-130. In wave 1, which the variant does not change, it was 52 of 143.
+103. In wave 1, which the variant does not change, it was 33 of 116.
 
 The words of a support call can repeat: 19 of the 120 returning campaigns in all 20 worlds use a script that wave
 1 used too. The detector never reads the words.
@@ -115,7 +120,7 @@ again:
   bring among its ten.
 - **The search for patterns never has to choose.** Three are confirmed per world and three are asked for
   ([more on this](meko-usage.md#the-pattern-search-never-had-to-choose)). It brought 49 of the 56 extra catches,
-  and every one in the five planned worlds. The search for other customers' cases does choose. It brought the
+  and every one in the four planned worlds. The search for other customers' cases does choose. It brought the
   other 7, none of them in a planned world.
 - **It is nearly all one attack.** 54 of the 56 are the help-desk reset (playbook A5), 2 the phishing proxy (A2):
 
@@ -139,8 +144,8 @@ It cannot show:
 
 - that Meko is **needed**. A loop over the process's own records does the same or better. A system of several
   processes has to keep a shared memory outside each of them, and that is what Meko is used for here. But this
-  run's agents share one process, so it does not measure that either;
-- how **well** Meko's search chooses. In these five worlds it has at most three patterns to return, and is asked
+  run's agents share one process, so it does not measure that either. [Two detectors](live-second-detector.md) do;
+- how **well** Meko's search chooses. In these four worlds it has at most three patterns to return, and is asked
   for three. A result other than FakeMeko's would come from a pattern that did not come back, or from the search
   for other customers' cases. [The pattern library](pattern-library.md) asks about choosing;
 - that memory helps against **attacks in general**, or in a real bank. The simulator's returning attackers repeat
@@ -157,7 +162,6 @@ its own. It also refuses a world whose turn has not come, or one that has a comp
 
 | World | `memory_search` and `context_search`, each | Allocation, each | `turns` | `memory_add` | Minutes, about |
 |---|---|---|---|---|---|
-| 100 | 183 | 229 | 182 | 185 | 57 |
 | 101 | 174 | 218 | 173 | 176 | 54 |
 | 102 | 178 | 223 | 177 | 180 | 56 |
 | 103 | 151 | 189 | 150 | 153 | 47 |
@@ -166,17 +170,15 @@ its own. It also refuses a world whose turn has not come, or one that has a comp
 A run starts only when the month's balance holds its allocation, a quarter more than its count. Each world makes
 two datapacks. Counted with both `RTA_MEKO_METER_*` settings `false`, as in the earlier live runs.
 
-- **December: one, world 100, after the showcase and before the pattern library.** The showcase leaves about 345
-  memory searches and 290 context searches. World 100 needs 229 of each to start and leaves about 160 and 110; the
-  library then needs 67 context searches. The other way round only about 240 context searches would be left for
-  world 100, 11 more than it needs. For a second world December has too few.
+- **December: none.** After the showcase the month holds one more run of this size, and that is world 100 with
+  [two detectors](live-second-detector.md#what-december-holds).
 - **January: four, worlds 101 to 104.** Our cap is 2,500 of each search, and 1,710 are reserved for the study, so
   790 are left. The four take 660, and before the last one 287 are left for its 197. A fifth would not fit. They
   may start once worlds 3, 4 and 5 of the replication are complete, or from 11 January 00:00 UTC. The contest ends
   on 18 January at 07:59 UTC. The four take about three and a half hours.
-- **If world 100 does not run in December,** January holds 100 to 103.
+- **If the run with two detectors does not happen in December,** January holds it first and then worlds 101 to 103.
 
-So five worlds are planned, 30 returning campaigns. If the balance turns out smaller, for example after a failed
+So four worlds are planned, 24 returning campaigns. If the balance turns out smaller, for example after a failed
 run, the last ones do not run, and this page says so.
 
 ### The commands
@@ -190,7 +192,7 @@ that has this page. Not while the showcase or another run goes on in the same fo
 cd ~/live-showcase     # without that folder: the first line of the showcase's commands makes it
 git fetch origin && git checkout --detach <commit> && uv sync --frozen
 RUNS="$PWD/data/generated/noreuse"; mkdir -p "$RUNS"
-SEED=100               # then 101, 102, 103 and 104
+SEED=101               # then 102, 103 and 104
 
 uv run rta noreuse                             # the offline count and the dry run: a minute, no quota
 RTA_MEKO_MODE=live uv run rta noreuse --check --seed "$SEED" --datapacks <n>   # no Meko call; every line must say ok
@@ -218,7 +220,7 @@ Only for completed runs, all of them together, every number from their own logs:
 > customers flagged: `<n>` without memory, `<n>` with it. Exploratory, on development worlds: not a result of the
 > study.
 
-With all five worlds the FakeMeko side is 15 of 30 against 0, and 24 genuine customers against 22, of 670. Always
+With all four worlds the FakeMeko side is 12 of 24 against 0, and 19 genuine customers against 18, of 536. Always
 with it: **the same catches are possible without Meko**, by code that goes through its own records. Name what the
 logs call `INCOMPLETE`, and a failed world as failed. The numbers go on this page beside the offline ones, and
 fewer catches than on FakeMeko are said the same way.

@@ -33,8 +33,8 @@ def register(commands: argparse._SubParsersAction) -> None:
         " live run, or one world on live Meko (docs/no-reuse.md)",
     )
     noreuse.add_argument(
-        "--seed", type=int, default=100, metavar="SEED",
-        help="the world to run: 100, then 101, and so on in this order (default %(default)s)",
+        "--seed", type=int, default=101, metavar="SEED",
+        help="the world to run: 101, then 102, and so on in this order (default %(default)s)",
     )  # fmt: skip
     add_options(noreuse, "noreuse", again="a failed run of the same world")
     noreuse.set_defaults(handler=_noreuse)

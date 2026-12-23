@@ -265,7 +265,7 @@ def test_the_page_s_sentences_are_the_committed_counts():
         "in force: {} of {}. In wave 1, which the variant does not change, it was {} of {}.".format(
             *exact["2"], *exact["1"]
         ),
-        f"the FakeMeko side is {caught} of 30 against 0, and {flagged[0]} genuine customers against"
+        f"the FakeMeko side is {caught} of 24 against 0, and {flagged[0]} genuine customers against"
         f" {flagged[1]}, of {sum(row['genuine_customers'] for row in rows)}",
         f"{extra.count('A5')} of the {len(extra)} are the help-desk reset (playbook A5), "
         f"{extra.count('A2')} the phishing proxy",
@@ -312,16 +312,17 @@ def test_the_page_s_costs_are_the_dry_runs_and_they_fit(frozen, tmp_path):
     january = MONTHLY_CAPS["memory_search"] - study
     assert (study, january) == (1710, 790)
     planned = noreuse_live.PLANNED
-    assert fits(january, planned[1:]) == [101, 102, 103, 104]
-    assert fits(january, planned) == [100, 101, 102, 103]
-    assert fits(580 - 234, planned) == [100]  # December's memory searches after the showcase
+    assert fits(january, planned) == [101, 102, 103, 104]
     searches[105] = ROWS[105]["case_updates"][FAKE] + 1
-    assert fits(january, (*planned[1:], 105)) == [101, 102, 103, 104]  # no fifth one
+    assert fits(january, (*planned, 105)) == [101, 102, 103, 104]  # no fifth one
+    # With the run of two detectors first (docs/live-second-detector.md), if it was not in December.
+    searches[100] = 177
+    assert fits(january, (100, *planned)) == [100, 101, 102, 103]
 
 
 def test_every_command_of_the_page_is_one_rta_takes():
-    given = parsed(TEXT.replace('"$SEED"', "100"))
-    assert {(args.command, args.seed) for args in given} == {("noreuse", 100)}
+    given = parsed(TEXT.replace('"$SEED"', "101"))
+    assert {(args.command, args.seed) for args in given} == {("noreuse", 101)}
     assert [(args.check, args.live_confirm) for args in given] == [
         (False, False), (True, False), (False, True), (False, False),  # the last one is in a sentence
     ]  # fmt: skip
@@ -334,7 +335,7 @@ def backend(tmp_path: Path) -> Any:
     return live._Backend(Settings(), tmp_path / "dry")
 
 
-def go(tmp_path: Path, seed: int = 100, options: ShowcaseOptions = OPTIONS) -> dict[str, Any]:
+def go(tmp_path: Path, seed: int = 101, options: ShowcaseOptions = OPTIONS) -> dict[str, Any]:
     """The live run's path with every refusal."""
     there, world = backend(tmp_path), noreuse.read_world(seed)
     offline = {shape: asyncio.run(noreuse.replay_offline(world, shape)) for shape in SHAPES}
@@ -349,8 +350,8 @@ def go(tmp_path: Path, seed: int = 100, options: ShowcaseOptions = OPTIONS) -> d
 def test_a_run_compares_with_the_offline_replays_and_names_what_meko_returned(frozen, tmp_path):
     record = go(tmp_path)
     (run,) = backend(tmp_path).log().runs()
-    assert (run.world, run.status, len(run.datapacks)) == ("noreuse/seed-100/rules/live", "completed", 2)
-    assert (record["variant"], record["seed"], record["incomplete"]) == ("reuse-0-shown-ring-0", 100, [])
+    assert (run.world, run.status, len(run.datapacks)) == ("noreuse/seed-101/rules/live", "completed", 2)
+    assert (record["variant"], record["seed"], record["incomplete"]) == ("reuse-0-shown-ring-0", 101, [])
     lines = [json.loads(line) for line in backend(tmp_path).ledger_file.read_text("utf-8").splitlines()]
     assert {line["pool"] for line in lines} == {"noreuse"}
     found = record["comparison"]
@@ -366,7 +367,7 @@ def test_a_run_compares_with_the_offline_replays_and_names_what_meko_returned(fr
             (kept,) = [pack[memory["memory_id"]] for pack in stored.values() if memory["memory_id"] in pack]
             assert kept.metadata["pattern_id"] == memory["pattern_id"]
     assert record["pattern_searches"]["returned_all"] == record["pattern_searches"]["with_a_pattern"] > 100
-    assert (record["decided_otherwise"], record["events"]) == (0, len(noreuse.read_world(100).events))
+    assert (record["decided_otherwise"], record["events"]) == (0, len(noreuse.read_world(101).events))
     # One settle wait before the searches of each update that follows a write.
     assert record["waits"]["waited_seconds"] == pytest.approx(14 * record["waits"]["waits"], rel=0.05)
     saved = Path(record["directory"])
@@ -406,22 +407,23 @@ def test_a_meko_that_returns_no_pattern_is_shown_as_it_is(frozen, tmp_path):
 
 
 def test_a_used_up_quota_is_listed_and_the_rest_of_the_run_goes_on(frozen, tmp_path):
-    offline = ROWS[100]["case_updates"][FAKE]  # the FakeMeko replay's pattern searches come first
+    offline = ROWS[101]["case_updates"][FAKE]  # the FakeMeko replay's pattern searches come first
     fail_once(frozen, "context_search", QuotaExhausted("context_search", "used up"), at=offline + 51)
     record = go(tmp_path)
     asked = record["comparison"]["case_updates"]["this_run"]
     assert record["status"] == "completed"
-    stopped, searches, turns = record["incomplete"]  # the decider calls Meko no more, the others do
+    stopped, searches, memories, turns = record["incomplete"]  # the others still call Meko
     assert stopped.startswith("decider stopped calling Meko (")
     # Answered were 50 searches of signals and 49 of patterns, besides the two probes.
     assert searches == f"searches without an answer: {2 * asked - 99} of {2 * asked}"
+    assert memories == f"memories not stored: 2 of {asked + 3}"  # the last two patterns
     assert turns == f"decision turns not stored: {asked - 49} of {asked}"
     assert record["pattern_searches"]["returned_all"] <= 49
 
 
 def test_a_failed_call_fails_the_run_and_its_world_waits_for_a_reason(frozen, tmp_path):
     fail_once(frozen, "conversation_add_message", MekoError("conversation_add_message", "no", "INTERNAL"),
-              at=ROWS[100]["case_updates"][FAKE] + 5)  # fmt: skip
+              at=ROWS[101]["case_updates"][FAKE] + 5)  # fmt: skip
     with pytest.raises(LiveRunFailed, match="a Meko call failed: INTERNAL"):
         go(tmp_path)
     (run,) = backend(tmp_path).log().runs()
@@ -456,24 +458,24 @@ def test_the_worlds_run_once_each_and_in_order(frozen, tmp_path):
         log.start(run_id, kind.world, log.slot(kind.world, rerun="again"))
         log.end(run_id, status, **end)
 
-    assert checks(100).runs() == "0 noreuse runs before this one"
-    with pytest.raises(LiveRunRefused, match="noreuse/seed-100/rules/live comes first"):
-        checks(102).runs()
-    ran(100, "failed", reason="x", repeatable=False)
-    with pytest.raises(LiveRunRefused, match="noreuse/seed-100/rules/live comes first"):
-        checks(101, again="100 failed").runs()  # a failed world is not skipped
+    assert checks(101).runs() == "0 noreuse runs before this one"
+    with pytest.raises(LiveRunRefused, match="noreuse/seed-101/rules/live comes first"):
+        checks(103).runs()
+    ran(101, "failed", reason="x", repeatable=False)
+    with pytest.raises(LiveRunRefused, match="noreuse/seed-101/rules/live comes first"):
+        checks(102, again="101 failed").runs()  # a failed world is not skipped
     with pytest.raises(LiveRunRefused, match="give its reason with --again"):
-        checks(100).runs()
-    assert checks(100, again="x").runs() == "1 noreuse run before this one"
-    ran(100, "completed")
+        checks(101).runs()
+    assert checks(101, again="x").runs() == "1 noreuse run before this one"
+    ran(101, "completed")
     for again in (None, "a better number"):  # a complete one is never run again
         with pytest.raises(LiveRunRefused, match="has a complete run, and is not run again"):
-            checks(100, again=again).runs()
-    assert checks(101).runs() == "0 noreuse runs before this one"  # 100's runs are not 101's
-    with pytest.raises(LiveRunRefused, match="noreuse/seed-101/rules/live comes first"):
-        checks(102).runs()
+            checks(101, again=again).runs()
+    assert checks(102).runs() == "0 noreuse runs before this one"  # 101's runs are not 102's
+    with pytest.raises(LiveRunRefused, match="noreuse/seed-102/rules/live comes first"):
+        checks(103).runs()
     # The other kinds are no series: any earlier run of theirs counts, and none of this one's.
-    assert "0 showcase runs before" in replace(checks(101), kind=showcase.kind_of(105)).runs()
+    assert "0 showcase runs before" in replace(checks(102), kind=showcase.kind_of(105)).runs()
 
 
 def test_it_has_the_showcase_s_refusals(frozen, tmp_path):
@@ -505,8 +507,8 @@ def test_the_dry_run_prints_the_count_and_spends_nothing(frozen, tmp_path, capsy
     assert "completed on FakeMeko (a dry run)" in printed
     assert re.search(r"^W2-01 +A5 +- +a recalled pattern +a recalled pattern$", printed, re.MULTILINE)
     assert "wave 2, of 6: memory off 0, FakeMeko 3, no answers 0, no search 3, this run 3" in printed
-    assert "updates of wave-1 cases with an exact identifier of a confirmed attack: 19 of 27" in printed
-    assert "updates of wave-2 cases with an exact identifier of a confirmed attack: 0 of 27" in printed
+    assert "updates of wave-1 cases with an exact identifier of a confirmed attack: 15 of 30" in printed
+    assert "updates of wave-2 cases with an exact identifier of a confirmed attack: 0 of 24" in printed
     assert re.search(r"^  W2-01: pattern-\d, memory [0-9a-f-]{36}, turn \d+$", printed, re.MULTILINE)
     assert "not a result of the study" in printed
     counted = json.loads((tmp_path / "out" / "offline.json").read_text("utf-8"))
@@ -524,10 +526,10 @@ def test_the_check_and_the_refusals(frozen, tmp_path, capsys):
     assert main(["noreuse", "--live-confirm", "--datapacks", "10"]) == 2
     assert "--live-confirm needs RTA_MEKO_MODE=live" in capsys.readouterr().out
     for command in ([], ["--check"], ["--live-confirm"]):
-        for seed in ("3", "105"):
+        for seed in ("3", "100", "105"):
             assert main(["noreuse", "--seed", seed, *command]) == 2
             printed = capsys.readouterr().out
-            assert "refused (nothing was spent): a planned world only: a seed from 100 to 104" in printed
+            assert "refused (nothing was spent): a planned world only: a seed from 101 to 104" in printed
 
 
 def test_the_live_command_from_its_options_to_its_report(frozen, tmp_path, capsys):
@@ -537,15 +539,15 @@ def test_the_live_command_from_its_options_to_its_report(frozen, tmp_path, capsy
     for module in (showcase, noreuse_live):
         frozen.setattr(module, "check_live", lambda name, settings, options: None)
     command = ["noreuse", "--live-confirm", "--datapacks", "10", "--out", str(tmp_path / "out")]
-    assert main([*command, "--seed", "101"]) == 2
-    assert "noreuse/seed-100/rules/live comes first" in capsys.readouterr().out
+    assert main([*command, "--seed", "102"]) == 2
+    assert "noreuse/seed-101/rules/live comes first" in capsys.readouterr().out
     assert main(command) == 0
     printed = capsys.readouterr().out
     assert ": completed on live Meko" in printed
     assert re.search(r"^campaign +playbook +memory off +FakeMeko +live Meko$", printed, re.MULTILINE)
     assert re.search(r"^wave 2, of 6: .*, live Meko 3$", printed, re.MULTILINE)
     (run,) = backend(tmp_path).log().runs()  # the rehearsals before it have logs of their own
-    assert (run.world, run.status) == ("noreuse/seed-100/rules/live", "completed")
+    assert (run.world, run.status) == ("noreuse/seed-101/rules/live", "completed")
     assert main(command) == 2
     assert "has a complete run, and is not run again" in capsys.readouterr().out
     replay, calls = noreuse_live.replay, []
@@ -557,7 +559,7 @@ def test_the_live_command_from_its_options_to_its_report(frozen, tmp_path, capsy
         return await replay(world, gateways, run_id)
 
     frozen.setattr(noreuse_live, "replay", broken)
-    assert main([*command, "--seed", "101"]) == 3
+    assert main([*command, "--seed", "102"]) == 3
     printed = capsys.readouterr().out
     assert "noreuse run failed: a Meko call failed: INTERNAL. It is not repeated; see" in printed
     assert str(tmp_path / "out") in printed

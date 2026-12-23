@@ -2,6 +2,7 @@
 
 **Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it. Everything here
 runs on FakeMeko, the project's stand-in for Meko, with rules agents. **It has not run on live Meko.**
+[One live run](live-second-detector.md) of one world is prepared.
 
 One detector keeps in its own process what analysts confirmed, so it could do without a shared memory
 ([we counted that](no-reuse.md#is-it-really-the-search)). A second detector cannot: it was not there. This page
@@ -147,8 +148,8 @@ Caught, of 120, with the evidence from memory in force at the first flag:
   that follows the steps of another customer's case that this detector saw itself, in the week before. Detector 1's
   signals come back from Meko too, but none can count: code looks for their events in its own cases and does not find
   them. (Both detectors number their cases from 1, so a few are left out earlier, as if they were the case's own.)
-- **The evidence is the strongest one at the first flag.** So 27 catches with a pattern are not all catches that
-  need one. The 22 and 30 above are the ones that (c) does not have.
+- **The evidence is the strongest one at the first flag.** So the 27 catches with a pattern (49 without reuse) are
+  not all catches that need one. The 22 and 30 above are the ones that (c) does not have.
 
 ### By playbook
 
