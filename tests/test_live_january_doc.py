@@ -72,7 +72,7 @@ def test_the_steps_of_the_day_fit_together():
     check, reconcile, run = given[1:4]
     assert (check.seed, check.connect, check.try_datapacks) == (3, True, True)
     assert (reconcile.worlds_done, reconcile.repeats_used) == (0, 0)
-    assert (str(reconcile.out), str(run.out)) == ("$RUNS/reconcile-3-1.json", "$RUNS")
+    assert (reconcile.out.as_posix(), run.out.as_posix()) == ("$RUNS/reconcile-3-1.json", "$RUNS")
     assert f'RUNS="$PWD/{check.out.as_posix()}"' in day  # the folder that the check tried
     written, read = re.search(r"\| tee (\S+)", day), re.search(r"\$\(tail -n 1 (\S+)\)", day)
     assert written is not None
