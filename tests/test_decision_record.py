@@ -228,6 +228,7 @@ def test_no_conversation_grows_long(complete, plain):
         by_conversation[message["conversation_id"]].append(message)
     assert [len(turns) for turns in by_conversation.values()] == [*[TURNS_PER_CONVERSATION] * 5, 33]
     titles = [fake.conversations[cid]["title"] for cid in by_conversation]
+    assert list(dict.fromkeys(x["decision_record"]["conversation"] for x in complete[1].traces)) == titles
     run_id = complete[1].traces[0]["run_id"]
     assert titles[0] == f"rta-decider {run_id}, turns 1-40"
     assert titles[3] == f"rta-decider {run_id}, turns 121-160"
@@ -327,6 +328,10 @@ def test_a_conversation_meko_does_not_open_leaves_the_turns_in_the_one_before(co
     held = Counter(m["conversation_id"] for m in fake.messages.values())
     assert list(held.values()) == [80, 40, 40, 40, 33]
     assert result.stats["decision_records"]["conversations_not_opened"] == 1
+    # The trace, and so the showcase's log, names the conversation that a turn is really in.
+    titles = [fake.conversations[m["conversation_id"]]["title"] for m in fake.messages.values()]
+    assert [line["decision_record"]["conversation"] for line in result.traces] == titles
+    assert titles[40].endswith(", turns 1-40")
     assert result.stats["decision_records"]["turns_not_complete"] == 0
 
 

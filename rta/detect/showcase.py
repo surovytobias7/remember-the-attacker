@@ -52,7 +52,6 @@ from typing import TYPE_CHECKING, Any
 
 from rta.config import MekoMode, Settings
 from rta.detect import live, preflight, replication, tuning
-from rta.detect.decision_record import conversation_title
 from rta.detect.live import LiveRunFailed
 from rta.detect.live_log import LiveLog, LiveRunRefused, Slot
 from rta.detect.pattern_cards import CURATOR, STORED
@@ -675,7 +674,7 @@ def _look_at(world: Any, result: Any) -> list[dict[str, Any]]:
                 "case_id": line["case_id"],
                 "event_id": line["event_id"],
                 "turn": turn,  # one decision turn per case update, in this order
-                "conversation": conversation_title(line["run_id"], turn),  # the one that holds it
+                "conversation": line["decision_record"]["conversation"],  # the one that holds it
                 "attack": label[line["event_id"]].get("campaign_id"),
                 "action": line["action"],
                 "score": line["score"],

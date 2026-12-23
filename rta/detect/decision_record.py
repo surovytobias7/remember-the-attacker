@@ -525,7 +525,7 @@ def look_at(decision: Mapping[str, Any]) -> list[str]:
 
 
 def conversation_title(run_id: str, turn: int) -> str:
-    """The title of the conversation that holds a run's ``turn``-th decision turn."""
+    """The title of the conversation opened for a run's ``turn``-th decision turn."""
     first = (turn - 1) // TURNS_PER_CONVERSATION * TURNS_PER_CONVERSATION + 1
     return f"rta-decider {run_id}, turns {first}-{first + TURNS_PER_CONVERSATION - 1}"
 
@@ -536,6 +536,7 @@ class DecisionRecords:
 
     run_id: str
     decider: MemoryGateway
+    conversation: str  # the title of the conversation that the next turn goes to
     lines: dict[str, dict[str, Any]] = field(default_factory=dict)  # event id -> what its trace line gets
     turns: int = 0
     longest: int = 0  # characters of the longest turn's output, plan and metadata
@@ -545,8 +546,11 @@ class DecisionRecords:
 
     async def open(self) -> None:
         """Go on in the conversation of the next turn."""
-        opened = await self.decider.start_conversation(conversation_title(self.run_id, self.turns + 1))
-        self.not_opened += not opened
+        title = conversation_title(self.run_id, self.turns + 1)
+        if await self.decider.start_conversation(title):
+            self.conversation = title
+        else:
+            self.not_opened += 1
 
     def turn(
         self, memory: SharedMemory, case: Any, case_steps: tuple[Step, ...], t: int, cutoff: int,
@@ -566,7 +570,7 @@ class DecisionRecords:
         ) -> str | None:  # fmt: skip
             more = self.lines[decision["event_id"]] = {
                 "cutoff": cutoff, "step_up_at": STEP_UP_AT, "signals": list(turn_input["signals"]),
-                "own_case_memories": own, "cut": [],
+                "own_case_memories": own, "cut": [], "conversation": self.conversation,
             }  # fmt: skip
             seen: Corroboration | None = case.corroboration
             complete: dict[str, Any]
@@ -626,7 +630,9 @@ async def open_records(
         return None
     if not memory.on or memory.shared is not None:
         raise ValueError("complete decision turns need memory on, and no shared patterns")
-    records = DecisionRecords(run_id, gateways["decider"])
+    decider = gateways["decider"]
+    # The title of the conversation that the gateway may have opened already, for a live run's probes.
+    records = DecisionRecords(run_id, decider, f"{decider.agent_id} {decider.run_id or 'session'}")
     await records.open()
     return records
 
