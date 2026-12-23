@@ -2,77 +2,83 @@
 
 <!-- VIDEO LINK GOES HERE -->
 
-Account-takeover rings come back: the same phone, the same mule account, the same help-desk script,
-on a new victim a week or two later. This multi-agent detector remembers them.
+Criminals take over a customer's bank account and move the money out. A week or two later the same crew tries
+again on another customer, often with the same phone, receiving account or steps. A detector without memory
+starts from zero.
 
-Four channel agents (login, device, transaction, support) share one memory on
-[Meko](https://docs.mekodata.ai/). Once an analyst confirms an attack, code can recognise a later one that
-reuses an identifier, such as a phone number, or follows the same steps. Every decision cites its evidence.
+This one remembers. Four agents watch logins, devices, transactions and support calls, and write what looks
+risky to a memory on [Meko](https://docs.mekodata.ai/). When an analyst confirms an attack, its steps go there
+too. For each suspicious case a decider searches that memory, and code checks every hit. Exact identifiers,
+such as a phone number, need no Meko: code compares them. Every decision cites its evidence.
 
-![Bank events go to four channel agents and a decider. The agents write signals to Meko, the decider searches it for signals and confirmed patterns, code checks every hit and gives the agents the verified patterns, and every case update is logged there. PostgreSQL, or the process itself, matches exact identifiers. An analyst's confirmation feeds both](docs/images/architecture.svg)
+**With memory, the detector caught 108 of 120 attacks by returning crews before the harm. Without memory, the
+same agents caught 75.** Memory did not help against new attacks.
 
-Built for [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon), Challenge 3. All data is
-synthetic.
-
-**For judges:** [four traced decisions](docs/walkthroughs-reported.md) (one a miss),
-[what ran on live Meko](docs/live-evidence.md), [how we use Meko](docs/meko-usage.md),
-[the longer story](docs/submission.md), [the full results](docs/results.md).
-
-## Results
-
-**With memory, the detector caught 108 of 120 returning campaigns before the harm. Without memory, the
-same agents caught 75.** All these runs used FakeMeko, an in-process stand-in, not live Meko.
-
-| Twenty synthetic worlds | With memory (arm C) | Without memory (arm A) |
+| Study on twenty synthetic worlds | With memory | Without memory |
 |---|---|---|
-| Returning campaigns caught before the harm (wave 2) | **108 of 120** | 75 of 120 |
-| How early in wave 2, on average (a miss counts as 0) | 49.3 minutes, 3.48 steps | 13.5 minutes, 1.68 steps |
+| Attacks by returning crews caught before the harm | **108 of 120** | 75 of 120 |
 | Genuine customers flagged | 125 of 2,680 (4.7%) | 126 of 2,680 (4.7%) |
-| **New attacks caught before the harm (wave 3)** | **2 of 100** | **10 of 100** |
+| **New attacks caught before the harm** | **2 of 100** | **10 of 100** |
 
 <details>
-<summary>Versions and cutoffs behind these numbers</summary>
+<summary>The main test, versions and cutoffs</summary>
 
-Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89. ([Why this line](docs/evaluation-protocol.md#runs-and-reruns))
+With memory is arm C of the study, without memory arm A. Attacks by returning crews (the same crews, or others
+of their ring) are wave 2, new attacks wave 3. The main test, fixed beforehand, rejects "memory makes no
+difference" for wave 2 here: +27.5 percentage points, p = 0.000015, each arm at its own frozen cutoff,
+false-alarm guard passed. For wave 3 we expected memory to help; the test does not confirm a difference.
+
+Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89.
 
 </details>
 
-- **The main test,** fixed before these runs, rejects "memory makes no difference" for returning campaigns here:
-  +27.5 percentage points, p = 0.000015, each arm at its own frozen cutoff, false-alarm guard passed.
-- **New attacks:** memory did not help, although we expected it to: 2 of 100, against 10 without it.
-  Its secondary test does not confirm that difference.
-- **What evidence the catches had:** 35 campaigns were caught in time only with memory, 2 only without it. Of
-  the 35, 30 had an exact identifier of a confirmed attack, which code matches without Meko; 3 had a recalled
-  pattern and no exact identifier, 2 had neither
+All data is synthetic. The study ran on FakeMeko, our in-process stand-in, because Meko's standard quota does
+not cover so many runs. The detector also [ran on live Meko](#what-ran-on-live-meko), on two other worlds.
+
+**For judges:** [five traced decisions](docs/walkthroughs-reported.md) (one a miss),
+[what ran on live Meko](docs/live-evidence.md), [how we use Meko](docs/meko-usage.md),
+[the longer story](docs/submission.md), [the full results](docs/results.md).
+
+![Bank events go to four channel agents, which write signals to Meko. The decider searches it, code checks every hit, and every case update is logged there. PostgreSQL, or the process itself, matches exact identifiers.](docs/images/architecture.svg)
+
+Built for [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon), Challenge 3.
+
+## Behind the numbers
+
+- **What memory recognised:** 35 attacks were caught in time only with memory, 2 only without it. 30 of the 35
+  had an exact identifier of a confirmed attack, which needs no Meko
   ([counted after the results](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
-  In a stress test with no reused identifiers, memory caught 58 of 120, against 2 without it, nearly all of
-  them [help-desk resets](docs/no-reuse.md)
-  ([development worlds](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026), rules agents,
-  FakeMeko; **not a study result**).
-- **Limits:** one generator, with [far more attacks](docs/world.md) than a real bank. Genuine customers never
-  share an identifier with an attacker here, so an exact match raises no false alarm;
+- **When crews reuse no identifier,** memory caught 58 of 120, against 2 without it, nearly all help-desk
+  resets. Code that goes through the detector's own records, with no search,
+  [catches 61](docs/no-reuse.md#is-it-really-the-search).
+  ([Stress test](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026) on development worlds, rules
+  agents, FakeMeko; **not a study result**.)
+- **Limits:** one generator, with [far more attacks](docs/world.md) than a real bank. An exact match raises no
+  false alarm here, because genuine customers never share an identifier with an attacker;
   [in a real bank it can](docs/world.md#oracle-check). With or without memory, 8 or 9 of 20 worlds exceed the
   5% false-alarm budget. Claude agents did not beat plain rules (75 against 80, both without memory).
 
-Stricter cutoffs, planted memories and more: [the longer story](docs/submission.md#results).
+## What Meko adds
 
-### What ran on live Meko
+For one detector in one process, a list would do: see the 61 above. Meko keeps the memory outside the process,
+where a restarted or a second detector can read it. By default ours accepts only patterns it learned itself. An
+opt-in mode takes [signed patterns](docs/shared-memory.md) from Meko and rejects any without our signature
+(FakeMeko only so far; off in study and demo).
 
-On 15-16 December 2026 the detector with memory and the same model agents ran on live Meko, on the two
-tuning worlds, where the cutoffs were fitted. The two runs that count made about 500 turns, 500 writes and
-1,000 searches ([counts](docs/tuning-results.md)). They caught and flagged as many as on FakeMeko.
+## What ran on live Meko
 
-**On live Meko, 99.5% of events got the same action as on FakeMeko (two tuning worlds, not a result of the
-study).** Most events are quiet; where the agents were asked, it was 97.0%. The differences come from the
-model, not from Meko. But live Meko almost never returned another case's signal that holds every word of the
-search question (1 of 89 times, FakeMeko 98 of 98); we do not know why. [Limits and one live decision](docs/live-evidence.md).
+On 15-16 December 2026 the detector ran with Claude agents on live Meko, on the two worlds where its cutoffs
+were fitted: in the two runs that count, about 500 turns, 500 writes and 1,000 searches
+([counts](docs/tuning-results.md)).
 
-Planned, not run yet: a [live replication](docs/live-january.md) on three study worlds (January 2027) and a
-[live showcase](docs/live-showcase.md) of the Meko features used only on FakeMeko so far.
+**99.5% of events got the same action as on FakeMeko (not a study result);** where the agents were asked, 97.0%.
+The differences come from the model, not from Meko. But live Meko almost never returned another case's signal
+that holds every word of the search question (1 of 89 times, FakeMeko 98 of 98); we do not know why.
+[Limits and one live decision](docs/live-evidence.md).
 
 ## See it
 
-You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13+.
+You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13+, but no API key.
 
 ```sh
 git clone https://github.com/surovytobias7/remember-the-attacker.git
@@ -88,31 +94,17 @@ _One case from development world 105, chosen to show recall, with rules agents o
 Recall is the rarer kind: of the 35 campaigns that only memory caught early in the study, 30 had an exact
 identifier of a confirmed attack, 3 a recalled pattern instead and 2 neither._
 
-Without memory the bank still asked for more proof five times here (a step-up). The study counts only holds
-and blocks as catches. It does not count whether a step-up would have stopped the attacker.
+"Never flagged" was close: without memory the score peaks at 71, and a hold or block needs 72. The bank still
+asked for more proof five times; whether that stops an attacker, the study does not count.
 
-The demo replays waves 1 and 2 of a development world (`--seed`, 100-119), memory off and on, rules agents
-on FakeMeko: no API key or quota. More: [demo guide](docs/ui.md),
-[print a trace](docs/submission.md#try-it), [video script](docs/video-script.md).
-
-## Read more
-
-- **Detector:** [agents](docs/detection.md), [model mode](docs/model-mode.md),
-  [Meko gateway](docs/meko-gateway.md), [event store](docs/event-store.md),
-  [walkthroughs](docs/walkthroughs.md).
-- **Study:** [synthetic world](docs/world.md), [protocol](docs/evaluation-protocol.md),
-  [harness](docs/evaluation-harness.md), [tuning freeze](docs/tuning-freeze.md),
-  [poisoning arms](docs/poisoning.md).
-- **Exploratory v2,** not in the results above: [hybrid detection](docs/hybrid.md),
-  [customer profiles](docs/v2-protocol.md), [v2 worlds](docs/v2-worlds.md),
-  [novel attacks](docs/v2-novel-detection.md).
-- **More:** [all pages](docs/), [research](docs/research/), [experiments](spikes/).
+With a Meko key, [a check on live Meko](docs/submission.md#with-a-meko-key) costs four metered calls.
+More: [demo guide](docs/ui.md), [video script](docs/video-script.md), [the detector](docs/detection.md),
+[protocol](docs/evaluation-protocol.md), [all pages](docs/).
 
 ## Development
 
 ```sh
 uv sync
-uv run rta --help
 uv run pytest -m "not live" -n auto    # offline, several minutes
 ```
 
