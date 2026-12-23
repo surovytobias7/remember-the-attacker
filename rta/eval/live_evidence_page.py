@@ -171,7 +171,7 @@ def _head(r: Mapping[str, Any]) -> str:
 
 Every reported number of the study comes from FakeMeko, our local stand-in for Meko ([results](results.md)).
 Arm C, the full system, also ran on **live Meko**: on the two tuning worlds. The two runs that
-count began on 16 December 2026, earlier ones on 15 December. This page
+count began on 16 December 2026; the first live runs began on 15 December. This page
 shows what those two runs say, and one of their decisions step by step.
 
 **It is not a result of the study.** The cutoffs were fitted on these two worlds

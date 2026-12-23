@@ -1,4 +1,4 @@
-"""The six parts of Meko for one case: what is stored there for it, and how much in the whole replay.
+"""The six parts of Meko for one case: what is stored there for it, and how much in the replay (waves 1 and 2).
 
 Pure Python, like ``rta.ui.data``: no Streamlit or Plotly import. It opens the demo's "Meko context" tab;
 the names and their order are those of the scorecard in ``docs/meko-usage.md``. Everything is the
