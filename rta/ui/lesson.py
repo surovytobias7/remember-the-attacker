@@ -1,7 +1,7 @@
 """The lesson: the viewer is the analyst, confirms an earlier attack, and sees what the detector does with it.
 
 Pure Python, like ``rta.ui.data``: no Streamlit or Plotly import. One button leads through three states of
-the page, in the same place under the title:
+the page, beside the title at first and then beside the line under it:
 
 1. **As it opens**: every confirmation is there. ``TEACH`` takes away the one that the chosen example
    matched and shows that example.
