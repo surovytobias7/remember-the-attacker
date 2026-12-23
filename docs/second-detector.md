@@ -12,6 +12,39 @@ asks what it gets when Meko is the only thing the two share.
 > signed patterns from the memory itself ([how](shared-memory.md))? And how close does it come to a detector that
 > ran all the time?
 
+## In short
+
+Returning attackers caught before the harm, of 120, and genuine customers flagged, of 2,680. All counted after the
+handover:
+
+| | Normal worlds: caught | Genuine flagged | No reuse: caught | Genuine flagged |
+|---|---|---|---|---|
+| one detector that ran all the time | 110 | 58 | 58 | 58 |
+| (a) second detector, without Meko | 41 | 38 | 0 | 38 |
+| (c) with Meko, as the detector works in the study | 49 | 40 | 27 | 40 |
+| **(b) with Meko and the signed patterns** | **71** | **42** | **57** | **42** |
+
+The second detector never saw the confirmed attacks. With the signed patterns from Meko it catches 22 more returning
+attackers in the normal worlds and 30 more in the others, and flags 2 more genuine customers in each.
+
+**What counts against the idea**, by the [rule](#the-rule) written before the count:
+
+- **In the normal worlds most of what was learned is lost.** (b) gets 22 of the 61 catches that separate (c) from the
+  one detector. 34 of the other 39 need exact identifiers, which never go to Meko
+  ([what that costs](#what-the-second-detector-lacks)).
+- **It is nearly all one attack.** 19 of the 22 and 28 of the 30 are the help-desk reset (playbook A5).
+- **It need not be Meko.** With a plain list that both detectors can read, the second one catches 72 and 58. What
+  helps is *a* shared store. Here Meko is that store.
+- **It flags more genuine customers**, 42 against 40.
+
+The other point of the rule does not hold against it: (b) catches more than (c) in both kinds of world.
+
+To count it again, offline, in under a minute on four processor cores (a minute and a half on one):
+
+```sh
+uv run rta second
+```
+
 ## The rule
 
 Written and committed on 23 December 2026, before the code of the count existed and before anything on this page
@@ -79,3 +112,90 @@ worlds were read: in all 40 the first campaign of wave 2 begins after the handov
 detectors.
 
 **All of it is reported, whatever it shows.** The counts of every world go into a file beside this page.
+
+## The result
+
+Counted on 23 December 2026, after the rule's commit. The counts of every world are in
+[`docs/results/second-detector.json`](results/second-detector.json).
+
+### All rows
+
+Caught, of 120, with the evidence from memory in force at the first flag:
+
+| Normal worlds | Caught | Identifier | Confirmed pattern | Another customer's case | None | Genuine flagged, of 2,680 |
+|---|---|---|---|---|---|---|
+| one detector | 110 | 95 | 7 | 1 | 7 | 58 |
+| (a) without Meko | 41 | 0 | 0 | 0 | 41 | 38 |
+| (c) Meko, no rebuild | 49 | 0 | 0 | 8 | 41 | 40 |
+| (b) Meko and rebuild | 71 | 0 | 27 | 3 | 41 | 42 |
+| (d) and the identifiers | 105 | 95 | 7 | 1 | 2 | 42 |
+| (e) a plain list | 72 | 0 | 27 | 4 | 41 | 43 |
+
+| No reuse | Caught | Identifier | Confirmed pattern | Another customer's case | None | Genuine flagged, of 2,680 |
+|---|---|---|---|---|---|---|
+| one detector | 58 | 0 | 49 | 7 | 2 | 58 |
+| (a) without Meko | 0 | 0 | 0 | 0 | 0 | 38 |
+| (c) Meko, no rebuild | 27 | 0 | 0 | 27 | 0 | 40 |
+| (b) Meko and rebuild | 57 | 0 | 49 | 8 | 0 | 42 |
+| (d) and the identifiers | 57 | 0 | 49 | 8 | 0 | 42 |
+| (e) a plain list | 58 | 0 | 49 | 9 | 0 | 42 |
+
+- **The rebuild loses nothing that (c) has.** Every campaign that (c) catches, (b) catches too. In the normal worlds it catches more in 15 of 20 worlds and as many in
+  5; without reuse more in 16 and as many in 4.
+- **What (c) adds to (a) does not come from detector 1.** It is the second detector's own memory: a returning attack
+  that follows the steps of another customer's case that this detector saw itself, in the week before. Detector 1's
+  signals come back from Meko too, but code checks them against its own cases and rejects them.
+- **The evidence is the strongest one at the first flag.** So 27 catches with a pattern are not all catches that need
+  one. The 22 and 30 above are the ones that (c) does not have.
+
+### By playbook
+
+Caught by (c) and by (b):
+
+| | Campaigns | Normal: (c) | Normal: (b) | No reuse: (c) | No reuse: (b) |
+|---|---|---|---|---|---|
+| A5, help-desk reset | 60 | 38 | 57 | 27 | 55 |
+| A2, phishing proxy | 20 | 0 | 3 | 0 | 2 |
+| A1, credential stuffing | 20 | 3 | 3 | 0 | 0 |
+| A4, SIM swap | 20 | 8 | 8 | 0 | 0 |
+
+### What the second detector lacks
+
+Two things of the first detector do not reach it.
+
+- **The exact identifiers of confirmed attacks.** They never go to Meko, by design: finding an exact value
+  is a database's job, and Meko ranks queries by identifier badly ([tested](meko-usage.md#who-does-what-sql-and-meko)). In the normal worlds, where attackers come back with old devices, payees and
+  numbers, this is the larger part. Handed over outside Meko (d), they raise 71 to 105, with the same 42 genuine
+  customers flagged. Where nothing is reused they add nothing.
+- **What detector 1 saw besides.** Row (d) has everything that analysts confirmed. The one detector still catches 5
+  more in the normal worlds and 1 more in the others, and flags 58 genuine customers instead of 42. It knows
+  the first 6 to 12 days of events, which the second one does not: devices, payees and numbers seen before, and
+  older cases.
+
+So a second detector needs two shared places: Meko for the behaviour, and a database for the identifiers. The
+project's [event store](event-store.md) keeps the identifiers of confirmed attacks in PostgreSQL, but for the run
+that learned them. A second detector does not read them there yet.
+
+### One of the catches
+
+World 100, no reuse, campaign W2-03, a help-desk reset. It is the first campaign of the first world that (b) catches
+and (c) does not, so it is an example and not a typical case. At event `ev-01545` the second detector searches Meko
+and gets back two patterns whose steps the case follows. The trace names them:
+
+| Pattern | Confirmation | Signed by |
+|---|---|---|
+| `detector-1/pattern-1` | `confirmed-1` | `detector-1` |
+| `detector-1/pattern-3` | `confirmed-3` | `detector-1` |
+
+The event adds a new payee. Its score is 79, so it is blocked, 8 minutes before the first transfer to that payee.
+The same event scores 68 without the rebuild and 68 without Meko, below the 72 that flag.
+
+## What it does not show
+
+- **Not that Meko is the only way.** A table in any shared database would carry the patterns as well, and in (e) a
+  plain list does. Meko's search does not choose here: three patterns are confirmed per world, and a search returns
+  three. How it does when it must choose is [another question](pattern-library.md).
+- **Nothing about live Meko.** FakeMeko finds a memory the moment it is written, and never fails.
+- **Nothing about attacks in general, or a real bank.** The simulator's attackers repeat their playbooks, and the
+  memory recognises mainly one of four.
+- **No result of the study.** These are development worlds with rules agents, not Claude.

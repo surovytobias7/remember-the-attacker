@@ -12,6 +12,8 @@ before: the case must open like the pattern and follow at least four of its step
 order and at a similar pace. It may skip some. No score and no rule is new. For one detector on its own nothing
 changes: a test replays two development worlds and gets the same decisions.
 
+What a second detector gets from it is counted in [its own study](second-detector.md).
+
 ## Why it needs a signature
 
 Any agent of a Meko account can write a memory. It can also overwrite the text of another agent's memory, and
@@ -50,15 +52,16 @@ the reason for each memory that is not accepted as a pattern (`rejected`), and t
 Tests plant such memories ([`tests/test_shared_patterns.py`](../tests/test_shared_patterns.py)). One plants the
 steps of a genuine customer as a "confirmed attack" in an empty datapack. Unsigned, or signed with another key, it
 changes no decision. Signed with our key it gets that customer flagged, so the signature is what stops it. Another
-test plants the same steps beside three genuine patterns: the searches return both, the planted one never counts,
-and the genuine ones still do.
+test plants the same steps, signed with another key, beside three genuine patterns: the searches return both, the
+planted one never counts, and the genuine ones still do.
 
 ## What a signature does not do
 
 - **It does not say which detector signed.** All of them hold the same key, and the names in the pattern are what
   the signer wrote there. Whoever steals the key can plant patterns.
 - **It does not keep a pattern in Meko.** Somebody who can write to the account can also delete patterns, or add
-  so many memories that the genuine ones are not among the three that a search returns.
+  so many memories that the genuine ones are not among the three that a search returns. And they can switch a
+  genuine pattern off: they overwrite its text, and every detector then rejects it as `text_changed`.
 - **It does not take a confirmation back.** A signed pattern counts until its memory is deleted, and somebody who
   kept a copy can put it back into the same datapack. A new key invalidates all patterns at once.
 - **It does not judge the analyst.** A wrong confirmation is signed like a right one.
@@ -70,11 +73,12 @@ the detector's first event. The key is `RTA_PATTERN_KEY`, at least 32 characters
 shares the memory. This makes one:
 
 ```sh
-python -c "import secrets; print(secrets.token_hex(32))"
+uv run python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
 Every detector needs a run id of its own, a restarted one too. A pattern of another run is named after it, for example
 `detector-1/pattern-2`, because each detector counts its own patterns from `pattern-1`. A run id has at most 128
-letters, digits, dots, underscores, colons and hyphens. The mode works with the in-process store, not yet with
-`--store postgres`, and not together with the [retrieval gaps](retrieval-gaps.md). A confirmed attack of more than
-64 steps cannot be signed, and stops the detector with an error; in the development worlds none has more than six.
+letters, digits, dots, underscores, colons and hyphens, and starts with a letter or a digit. The mode works with
+the in-process store, not yet with `--store postgres`. It refuses the [retrieval gaps](retrieval-gaps.md) and the
+[pattern cards](playbooks.md#pattern-cards-what-the-system-learned-written-down): both know only the patterns of their own process. A confirmed attack of more than 64 steps cannot be signed, and
+stops the detector with an error; in the development worlds none has more than six.
