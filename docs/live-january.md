@@ -220,7 +220,6 @@ Never stop the service by hand: a stopped run is a failed run.
 
    | Where | What |
    |---|---|
-   | `README.md` | "What ran on live Meko", if it still says "Planned, not run yet" |
    | [`docs/submission.md`](submission.md) | one sentence |
    | [`docs/results.md`](results.md) | "Limitations" and the list of what was not run |
    | [`docs/meko-usage.md`](meko-usage.md) | the paragraph on live Meko |
@@ -236,8 +235,7 @@ Never stop the service by hand: a stopped run is a failed run.
 
    `git grep -n "lanned for January\|January 2027"` finds them, and also lines that stay true.
    Judging is 18-24 January, so merge this before it.
-4. Once the [live showcase](live-showcase.md) has run, these change too: `README.md`, if it still names the showcase,
-   the showcase's own page,
+4. Once the [live showcase](live-showcase.md) has run, these change too: the showcase's own page,
    [`docs/meko-usage.md`](meko-usage.md), [`docs/detection.md`](detection.md),
    [`docs/playbooks.md`](playbooks.md) and [`docs/retrieval-gaps.md`](retrieval-gaps.md)
    (`git grep -n "live-showcase.md"`).
