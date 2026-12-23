@@ -80,5 +80,6 @@ Every detector needs a run id of its own, a restarted one too. A pattern of anot
 `detector-1/pattern-2`, because each detector counts its own patterns from `pattern-1`. A run id has at most 128
 letters, digits, dots, underscores, colons and hyphens, and starts with a letter or a digit. The mode works with
 the in-process store, not yet with `--store postgres`. It refuses the [retrieval gaps](retrieval-gaps.md) and the
-[pattern cards](playbooks.md#pattern-cards-what-the-system-learned-written-down): both know only the patterns of their own process. A confirmed attack of more than 64 steps cannot be signed, and
-stops the detector with an error; in the development worlds none has more than six.
+[pattern cards](playbooks.md#pattern-cards-what-the-system-learned-written-down): both know only the patterns of
+their own process. A confirmed attack of more than 64 steps cannot be signed, and stops the detector with an error;
+in the development worlds none has more than six.

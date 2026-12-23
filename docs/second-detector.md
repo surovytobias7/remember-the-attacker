@@ -140,13 +140,13 @@ Caught, of 120, with the evidence from memory in force at the first flag:
 | (d) and the identifiers | 57 | 0 | 49 | 8 | 0 | 42 |
 | (e) a plain list | 58 | 0 | 49 | 9 | 0 | 42 |
 
-- **The rebuild loses nothing that (c) has.** Every campaign that (c) catches, (b) catches too. In the normal worlds it catches more in 15 of 20 worlds and as many in
-  5; without reuse more in 16 and as many in 4.
+- **The rebuild loses nothing that (c) has.** Every campaign that (c) catches, (b) catches too. In the normal worlds
+  it catches more in 15 of 20 worlds and as many in 5; without reuse more in 16 and as many in 4.
 - **What (c) adds to (a) does not come from detector 1.** It is the second detector's own memory: a returning attack
   that follows the steps of another customer's case that this detector saw itself, in the week before. Detector 1's
   signals come back from Meko too, but code checks them against its own cases and rejects them.
-- **The evidence is the strongest one at the first flag.** So 27 catches with a pattern are not all catches that need
-  one. The 22 and 30 above are the ones that (c) does not have.
+- **The evidence is the strongest one at the first flag.** So 27 catches with a pattern are not all catches that
+  need one. The 22 and 30 above are the ones that (c) does not have.
 
 ### By playbook
 
@@ -163,14 +163,15 @@ Caught by (c) and by (b):
 
 Two things of the first detector do not reach it.
 
-- **The exact identifiers of confirmed attacks.** They never go to Meko, by design: finding an exact value
-  is a database's job, and Meko ranks queries by identifier badly ([tested](meko-usage.md#who-does-what-sql-and-meko)). In the normal worlds, where attackers come back with old devices, payees and
-  numbers, this is the larger part. Handed over outside Meko (d), they raise 71 to 105, with the same 42 genuine
-  customers flagged. Where nothing is reused they add nothing.
+- **The exact identifiers of confirmed attacks.** They never go to Meko, by design: finding an exact value is a
+  database's job, and Meko ranks queries by identifier badly ([tested](meko-usage.md#who-does-what-sql-and-meko)).
+  In the normal worlds, where attackers come back with old devices, payees and numbers, this is the larger part.
+  Handed over outside Meko (d), they raise 71 to 105, with the same 42 genuine customers flagged. Where nothing is
+  reused they add nothing.
 - **What detector 1 saw besides.** Row (d) has everything that analysts confirmed. The one detector still catches 5
-  more in the normal worlds and 1 more in the others, and flags 58 genuine customers instead of 42. It knows
-  the first 6 to 12 days of events, which the second one does not: devices, payees and numbers seen before, and
-  older cases.
+  more in the normal worlds and 1 more in the others, and flags 58 genuine customers instead of 42. It knows the
+  first 6 to 12 days of events, which the second one does not: devices, payees and numbers seen before, and older
+  cases.
 
 So a second detector needs two shared places: Meko for the behaviour, and a database for the identifiers. The
 project's [event store](event-store.md) keeps the identifiers of confirmed attacks in PostgreSQL, but for the run
