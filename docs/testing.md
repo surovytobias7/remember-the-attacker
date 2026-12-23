@@ -13,12 +13,12 @@ the Claude CLI: tests marked `live` run only with `--live` (tests/conftest.py).
 
 ## Where the time goes
 
-The suite has about 2,000 tests. Measured on 14 Dec 2026 with `--durations=0` on the 4-core
-development server, almost all of the time is in real replays of worlds through the detector and the
-memory gateway (`rta/detect/pipeline.py`), spread over many tests of one to twenty seconds each.
-World generation, fixtures and sleeps are small. The tests that replay most are in
-`tests/test_live_tuning.py`, `tests/test_world.py`, `tests/test_live_runs.py`, `tests/test_detect.py`,
-`tests/test_eval.py` and `tests/test_eval_frozen.py`.
+The suite has over 3,200 tests (23 Dec 2026). Measured on 14 Dec 2026, when it had about 2,000, with
+`--durations=0` on the 4-core development server, almost all of the time is in real replays of
+worlds through the detector and the memory gateway (`rta/detect/pipeline.py`), spread over many
+tests of one to twenty seconds each. World generation, fixtures and sleeps are small. The tests that
+replay most are in `tests/test_live_tuning.py`, `tests/test_world.py`, `tests/test_live_runs.py`,
+`tests/test_detect.py`, `tests/test_eval.py` and `tests/test_eval_frozen.py`.
 
 Some test modules already share their replays through module-scoped fixtures (for example
 `small_eval` in tests/test_eval.py, `built` in tests/test_eval_frozen.py and tests/test_agreement.py,

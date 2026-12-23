@@ -130,11 +130,13 @@ Both fixes make reassessment stricter and change no parameter. Rerunning `rta no
 after the fixes gave the same choice and the same development and tuning numbers. The diagnostic
 then ran a second and final time with the corrected code (`519a6ad`). The table below shows the
 corrected run. The first run differed only in benign customers flagged: 169 instead of 167 for
-every `reassess` and `combined` row. Command:
+every `reassess` and `combined` row. The command, with the usual folder:
 
 ```sh
-uv run rta novel --runs /work/Projects/rta-reported/data/generated/reported
+uv run rta novel --runs data/generated/reported
 ```
+
+It needs the saved reported runs, which are not in the repository ([reported runs](reported-runs.md)).
 
 It read the saved runs and wrote nothing into them. File listings taken before and after each run
 were identical. Setup: FakeMeko, worlds 3–22, world-v1.1, freeze
