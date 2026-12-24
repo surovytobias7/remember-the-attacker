@@ -61,7 +61,14 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   memory still catches **96 of 120** returning campaigns and the same agents without memory **27**; with at
   most 2%, 104 and 50 ([details](results.md#at-stricter-cutoffs-exploratory-no-test)). Two caveats: the
   cutoffs are read off these same worlds, after the results were known, and this world makes exact matches
-  easy (see "Limits"), so the gap in a real bank may be smaller.
+  easy (see "Limits"), so the gap in a real bank may be smaller. Of the three limits that we counted, 1% shows
+  the widest gap: with fixed rules it is 44, at 2% the three counts are 104, 50 and 61, and at 5% 108, 75 and 80.
+- **Money sent after the first flag (a description, no test).** An early flag gives the bank time to stop later
+  transfers. Attackers were sent €1.36 million in the twenty worlds, in first, returning and new attacks together.
+  Of this, €795,000 left after the first flag with memory, €662,000 without it and €711,000 with fixed rules. This
+  is at the study's cutoffs, where the agents flag 4.7% of genuine customers and the rules 3.7%. It is what holds
+  could have stopped, if each one stopped every later transfer of its attack; a replay stops nothing
+  ([the shares](results.md#descriptive-results-no-test)).
 - **Without any reused identifier: the steps alone (a stress test, not a study result).** In one variant
   of the development worlds, returning attackers repeat an earlier playbook but reuse no device, payee,
   caller number or server. With rules agents on FakeMeko, memory caught **58 of 120** before the harm and
@@ -334,6 +341,8 @@ uv run rta demo --prepare-only --seed 105     # replays world 105 with memory of
 uv run rta walkthrough data/generated/demo/demo-seed-105-memory-patterns-rules data/generated/demo/demo-seed-105-memory-off-rules
 uv run --extra ui rta demo --seed 105         # opens http://127.0.0.1:8501; stop it with Ctrl+C
 ```
+
+The first `uv` command downloads the packages and, if it is missing, Python 3.13.
 
 The walkthrough command writes three decision traces to `data/generated/walkthroughs/`; the first is the
 decision above. The [demo](ui.md) shows waves 1 and 2 of one development world. The demo video follows
