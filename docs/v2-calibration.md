@@ -29,9 +29,11 @@ cutoffs come out as in the study, 88 for A and 89 for C.
   lower the false alarms of the hybrid.
 - **In total the hybrid has one catch and one false alarm more than C.** It never lowers an action of A, which C does on 65
   events.
-- **Memory shows the study's pattern on new worlds:** with it 43 of 48 returning attackers are caught before the
-  harm, without it 32, and four more genuine customers are flagged. The cutoffs were fitted on these same worlds,
-  so this is no test of it.
+- **On returning attackers memory helps here as in the study:** with it 43 of 48 are caught before the harm,
+  without it 32. C also catches two more first attacks (17 against 15) and the same 20 of 40 in wave 3, where in
+  the study memory caught fewer than no memory (2 against 10 of 100). It flags four more genuine customers in
+  total, where in the study it flagged one fewer. The cutoffs were fitted on these same worlds, so this is no
+  test of it.
 
 The output of `rta v2cal fit` is in [`results/v2-calibration.json`](results/v2-calibration.json).
 

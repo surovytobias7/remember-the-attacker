@@ -124,8 +124,9 @@ Every v2 test world is refused, by the command and by the Python API, before any
 built or anything is written (`rta.world.v2.gate`). A request that mixes calibration and test
 worlds is refused as a whole and writes nothing. Step 2 of the v2 plan opens the test worlds only
 after code, model, prompts, manifest, cutoffs and policy are frozen in a separate v2 record and
-calibration stayed within budget. That record will live at `rta/v2-freeze.json`. It does not exist,
-and neither does the code to verify it, so:
+calibration stayed within budget. That record would live at `rta/v2-freeze.json`. The
+calibration went over budget, so none is written for this plan. Neither the record nor the code to
+verify it exists, so:
 
 - no record: refused;
 - a record file: still refused, because nothing can verify it yet (a file alone proves nothing).

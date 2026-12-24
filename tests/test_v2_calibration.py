@@ -263,3 +263,20 @@ def test_the_published_result_and_its_page():
     sentence = f"flags {combined['false_positive_customers']} of {fit['benign_cohort']:,} genuine customers"
     assert f"{sentence}; 5% is {allowed}" in text
     assert f"which C does on {fit['results']['C']['downgrades_versus_A']} events" in text
+    a, c, h = (fit["results"][policy] for policy in ("A", "C", "hybrid"))
+    in_a, in_c, in_h = (row["caught_before_by_wave"] for row in (a, c, h))
+    assert f"with it {in_c['2']} of {waves['2']} are caught before the harm, without it {in_a['2']}." in text
+    third = f"the same {in_c['3']} of {waves['3']} in wave 3"
+    assert f"two more first attacks ({in_c['1']} against {in_a['1']}) and {third}" in text
+    assert in_c["1"] - in_a["1"] == 2
+    assert in_c["3"] == in_a["3"]
+    assert c["false_positive_customers"] - a["false_positive_customers"] == 4  # "four more"
+    assert sum(in_h.values()) - sum(in_c.values()) == 1  # "one catch"
+    assert h["false_positive_customers"] - c["false_positive_customers"] == 1  # "one false alarm"
+    assert f"| Within {allowed} |" in text
+    flagged = combined["false_positive_customers"]
+    protocol = " ".join((docs / "v2-protocol.md").read_text("utf-8").split())
+    assert f"({flagged} flagged, {allowed} allowed)" in protocol
+    change = docs / "protocol-changes" / "2026-12-24-t3-v2-calibration-result.md"
+    sentence = f"flags {flagged} of {fit['benign_cohort']:,} genuine customers, and the plan allows {allowed}"
+    assert sentence in " ".join(change.read_text("utf-8").split())

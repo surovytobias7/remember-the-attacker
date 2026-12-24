@@ -20,7 +20,7 @@ from pathlib import Path
 
 from rta.world.v2.scenarios import Scenario, is_held_out
 
-# Where the future v2 freeze record will live. It does not exist in this version.
+# Where a v2 freeze record would live. It does not exist in this version.
 V2_FREEZE_PATH = Path(__file__).resolve().parents[2] / "v2-freeze.json"
 
 
@@ -36,7 +36,7 @@ def check_generation_allowed(scenario: Scenario | str) -> None:
     if not V2_FREEZE_PATH.exists():
         reason = f"no v2 freeze record exists ({V2_FREEZE_PATH.name})"
     else:
-        reason = "the v2 freeze record cannot be verified yet: its verifier is future work"
+        reason = "the v2 freeze record cannot be verified: there is no verifier"
     raise ScenarioNotAllowedError(
         f"{sid} is reserved for the paired v2 evaluation and stays refused: {reason}. "
         "Test worlds open only after a verified v2 freeze (docs/v2-protocol.md). No world was generated."
