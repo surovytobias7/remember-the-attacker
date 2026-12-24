@@ -683,6 +683,11 @@ def test_the_published_live_run_read_again_with_the_rule():
     assert shown == {"every_word_lowers"}
     assert sum(cause["state"] == RULED_OUT for cause in found["causes"].values()) == 8
     assert found["loss"] == {"topics": 3, "of": 3}
+    loss, lowers = found["loss"], found["causes"]["every_word_lowers"]
+    assert f"every word of the question, for {loss['topics']} of {loss['of']} questions" in text
+    assert f"**Shown, {lowers['topics']} of {lowers['of']}:** holding every word lowers the score." in text
+    assert "**Ruled out** for these texts: all eight other causes below." in text
+    assert "3 of `memory_search` and 3 of `context_search`" in text
 
     lowered, first = [], 0
     for topic in TOPICS:
@@ -700,6 +705,8 @@ def test_the_published_live_run_read_again_with_the_rule():
             for row in rows:
                 if (row.topic, row.kind) == (topic.name, "full") and ask not in ("extra", "context_extra"):
                     lowered.append(2 * row.score - row.raw)
+                    near = [r.score for r in rows if r.topic == topic.name and r.kind != "full"]
+                    assert row.score < min(near)
                 else:
                     assert row.score == row.raw
     assert f"came first in {first} of 6 answers" in text

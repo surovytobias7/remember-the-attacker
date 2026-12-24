@@ -114,7 +114,7 @@ set ([details](docs/live-evidence.md); **not a study result**).
   attacks left out) changes, and that one was a mistake: a genuine customer blocked. What they add through the agents' answers is not counted.
 - **Live Meko almost always left out other cases' notes that hold every word of the question.** It returned one for 1 of 89 such
   questions, FakeMeko for 98 of 98. [A live test with made-up notes](docs/search-probe.md) showed a cause: a note with
-  every word gets about half its score (3 of 3 questions). One extra word in the question put it first again.
+  every word got about half its score (3 of 3 questions). One extra word in the question put it first again.
 
 ## Limits
 

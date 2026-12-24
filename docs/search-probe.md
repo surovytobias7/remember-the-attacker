@@ -5,8 +5,8 @@ In our two live tuning runs, live Meko returned a stored signal that holds **eve
 We did not know why. This page lists what could cause it, says which cause we suspected and on what evidence, and
 describes `rta searchprobe`, a small test that tells the causes apart with 22 searches.
 
-**On 24 December 2026 the probe ran on live Meko, once, and showed the suspected cause: a memory that holds every
-word of the question gets about half its score.** One more word in the question, which no memory holds, brought it
+**On 24 December 2026 the probe ran on live Meko, once, and showed the suspected cause: a memory that held every
+word of the question got about half its score.** One more word in the question, which no memory holds, brought it
 back to first place. The suspicion and the rule for reading the answers were written before the run. All of this
 is outside the study: no arm, reported number or demo uses it.
 
@@ -58,7 +58,7 @@ two for having it. Four public sources fit together this way:
    texts. Only the memories with every word matched, and each got 0.1. mem0's formula
    ([`scoring.py`](https://github.com/mem0ai/mem0/blob/01e71093f862b7a76d83384433f7be3a955da06e/mem0/utils/scoring.py))
    expects values around 5 to 12 and turns 0.1 into 0.003. (Note after the live run: that is
-   for more than 15 words. For 10 to 15, as here, it is 0.007.)
+   for more than 15 words, stop words not counted. For 10 to 15, as here, it is 0.007.)
 4. **Meko has seen the effect itself.** The same documentation says that in a very small datapack "a keyword hit
    lowered scores": a memory with a similarity of 0.61 scored 0.33.
 
