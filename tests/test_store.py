@@ -240,8 +240,11 @@ def test_no_table_has_a_place_for_ground_truth() -> None:
     # confirmed_at records when a run confirmed a pattern, or an identifier it shares; that is agent output.
     for name in LABEL_FIELDS - {"confirmed_at"}:
         assert not re.search(rf"\b{name}\b", code), name
-    counts = {m.name: len(re.findall(r"^[^-]*\bconfirmed_at\b", m.sql, re.MULTILINE)) for m in migrations()}
-    assert counts == {"initial": 2, "shared_identifiers": 1}  # the columns and their CHECKs only
+    counts = {
+        m.name: sum("confirmed_at" in line.split("--")[0] for line in m.sql.splitlines())
+        for m in migrations()
+    }
+    assert counts == {"initial": 2, "shared_identifiers": 1}  # lines: the columns and their CHECKs only
 
 
 def test_advisory_keys_are_stable_signed_64_bit() -> None:
