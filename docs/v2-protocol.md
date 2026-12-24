@@ -45,6 +45,8 @@ from the snapshot. Its contents cannot independently trigger a hold.
    using only the eight calibration worlds and the smallest allowed cutoff meeting the pooled
    5% benign budget. Check the combined action on calibration. If it exceeds budget, stop
    before test generation and record failure. No fallback to a different candidate.
+   **Done on 24 December 2026: it exceeded the budget by one customer (54 flagged, 53.6 allowed), so the
+   plan stopped here** ([result](v2-calibration.md#the-result)). Steps 2 to 4 were not run.
 2. Before opening test worlds, freeze code, model, prompts, manifest, cutoffs and policy in a
    separate v2 record. Do not run if any differs. Reuse no v1 decisions, fitted values or caches.
    Report missing worlds and stop on incomplete pairs. No selective retries or post-test tuning.

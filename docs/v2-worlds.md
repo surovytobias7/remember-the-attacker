@@ -144,4 +144,5 @@ even past the gate.
   is a rules-only B0 smoke check on `v2/cal/01` that checks one decision per event and reads no
   score.
 - The calibration launcher and cutoff fitting are `rta v2cal` ([v2 calibration](v2-calibration.md)).
-  The test-world launcher and the v2 freeze record and its verifier are future work.
+  Its budget check [failed on 24 December 2026](v2-calibration.md#the-result), so the plan stopped: there is no
+  test-world launcher, no v2 freeze record and no verifier, and the test worlds stay closed.

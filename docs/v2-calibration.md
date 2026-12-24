@@ -8,6 +8,33 @@ benign budget. If it exceeds the budget, the plan stops before any test world is
 This page covers the launcher, `rta v2cal`. It opens no test world, writes no v2 freeze record and
 changes no v1 module, run, cutoff or record.
 
+## The result
+
+**The combined action failed the budget check, by one customer, so the v2 plan stops here.** It flags 54 of 1,072
+genuine customers; 5% is 53.6. By the plan no test world is generated and no other candidate takes its place.
+Exploratory, on FakeMeko: not a result of the frozen study.
+
+All 16 runs were made on 24 December 2026 with commit `496ad4e`: 4,998 model calls, one retry, no fallback. The
+cutoffs come out as in the study, 88 for A and 89 for C.
+
+| Policy | Wave 1, first attacks / 40 | Wave 2, returning attackers / 48 | Wave 3, unseen behaviour / 40 | Genuine customers flagged / 1,072 | Within 53.6 |
+|---|---:|---:|---:|---:|---|
+| A, no memory | 15 | 32 | 20 | 49 | yes |
+| C, patterns memory | 17 | 43 | 20 | 53 | yes |
+| hybrid of A and C | 18 | 43 | 20 | 54 | **no** |
+| profiled, the plan's candidate | 18 | 43 | 20 | 54 | **no** |
+
+- **The profile gate changed none of these counts**, as in the
+  [diagnostic on the study's runs](v2-protocol.md#retrospective-diagnostic-on-the-existing-v1-runs). It was meant to
+  lower the false alarms of the hybrid.
+- **In total the hybrid has one catch and one false alarm more than C.** It never lowers an action of A, which C does on 65
+  events.
+- **Memory shows the study's pattern on new worlds:** with it 43 of 48 returning attackers are caught before the
+  harm, without it 32, and four more genuine customers are flagged. The cutoffs were fitted on these same worlds,
+  so this is no test of it.
+
+The output of `rta v2cal fit` is in [`results/v2-calibration.json`](results/v2-calibration.json).
+
 ## Commands
 
 ```bash
@@ -66,5 +93,4 @@ test worlds; the fit reports the calibration figures for them without deciding a
 ## Limitations
 
 - The cutoffs and the budget check are calibration results, not a test. Nothing here is a v2 claim.
-- The v2 freeze record and its verifier (step 2 of the plan) are still future work, so the test
-  worlds stay closed whatever the fit says.
+- The plan stopped at step 1, so there is no v2 freeze record, and the test worlds stay closed.

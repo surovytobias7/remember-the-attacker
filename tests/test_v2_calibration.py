@@ -3,6 +3,7 @@ A scripted runner stands in for the model; no call, no network."""
 
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 
@@ -230,3 +231,35 @@ def test_fit_refuses_a_missing_or_changed_run(runs, tmp_path):
     path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="decisions_sha256"):
         v2.fit(copy)
+
+
+def test_the_published_result_and_its_page():
+    """docs/v2-calibration.md repeats the committed output of ``rta v2cal fit``."""
+    docs = Path(__file__).parents[1] / "docs"
+    fit = json.loads((docs / "results" / "v2-calibration.json").read_text("utf-8"))
+    text = " ".join((docs / "v2-calibration.md").read_text("utf-8").split())
+    assert fit["worlds"] == list(v2.CALIBRATION)
+    assert set(fit["model_calls"]) == {v2.run_id_for(s, arm) for s in v2.CALIBRATION for arm in v2.ARMS}
+    assert f"{sum(fit['model_calls'].values()):,} model calls" in text
+    assert f"{fit['cutoffs']['A']} for A and {fit['cutoffs']['C']} for C" in text
+    waves = fit["campaigns_by_wave"]
+    assert f"first attacks / {waves['1']} | Wave 2, returning attackers / {waves['2']} |" in text
+    assert f"unseen behaviour / {waves['3']} | Genuine customers flagged / {fit['benign_cohort']:,} |" in text
+    names = {
+        "A": "A, no memory", "C": "C, patterns memory", "hybrid": "hybrid of A and C",
+        "profiled": "profiled, the plan's candidate",
+    }  # fmt: skip
+    for policy, name in names.items():
+        row = fit["results"][policy]
+        flagged = row["false_positive_customers"]
+        assert flagged == sum(world[policy] for world in fit["per_world_false_positives"])
+        within = flagged <= fit["budget_customers"]
+        assert row["within_pooled_5_percent"] is within
+        caught = " | ".join(str(row["caught_before_by_wave"][wave]) for wave in "123")
+        assert f"| {name} | {caught} | {flagged} | {'yes' if within else '**no**'} |" in text
+    assert fit["passed"] is False
+    combined = fit["results"]["profiled"]
+    allowed = f"{fit['budget_customers']:.1f}"
+    sentence = f"flags {combined['false_positive_customers']} of {fit['benign_cohort']:,} genuine customers"
+    assert f"{sentence}; 5% is {allowed}" in text
+    assert f"which C does on {fit['results']['C']['downgrades_versus_A']} events" in text
