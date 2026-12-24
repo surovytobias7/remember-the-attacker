@@ -181,19 +181,19 @@ Today's detector, the rules without memory and the blocklist give the numbers of
 | 0% | today, with memory | 110 | 163 | 102 | 88 | 14 | 555 |
 | 0% | **variant** | 107 | 160 | 102 | 88 | 14 | 555 |
 | 0% | variant without point 4 | 94 | 147 | 102 | 88 | 14 | 555 |
-| 0% | variant, one sign is enough | 109 | 162 | 102 | 88 | 14 | 555 |
+| 0% | variant, own weight 4 is enough | 109 | 162 | 102 | 88 | 14 | 555 |
 | 0% | without memory | 80 | 129 | 93 | 77 | 16 | 555 |
 | 0% | with a blocklist | 102 | 153 | 93 | 77 | 16 | 555 |
 | 1% | today, with memory | 110 | 163 | 116 | 102 | 14 | 572 |
 | 1% | **variant** | 107 | 160 | 106 | 92 | 14 | 575 |
 | 1% | variant without point 4 | 94 | 147 | 102 | 88 | 14 | 575 |
-| 1% | variant, one sign is enough | 109 | 162 | 108 | 94 | 14 | 574 |
+| 1% | variant, own weight 4 is enough | 109 | 162 | 108 | 94 | 14 | 574 |
 | 1% | without memory | 80 | 129 | 93 | 77 | 16 | 562 |
 | 1% | with a blocklist | 102 | 153 | 116 | 100 | 16 | 557 |
 | 5% | today, with memory | 110 | 163 | 170 | 157 | 13 | 640 |
 | 5% | **variant** | 107 | 160 | 124 | 110 | 14 | 655 |
 | 5% | variant without point 4 | 94 | 147 | 109 | 95 | 14 | 655 |
-| 5% | variant, one sign is enough | 109 | 162 | 128 | 114 | 14 | 649 |
+| 5% | variant, own weight 4 is enough | 109 | 162 | 128 | 114 | 14 | 649 |
 | 5% | without memory | 80 | 129 | 99 | 82 | 17 | 585 |
 | 5% | with a blocklist | 102 | 153 | 210 | 195 | 15 | 562 |
 
@@ -204,8 +204,10 @@ Today's detector, the rules without memory and the blocklist give the numbers of
   as late.
 - **Point 4 is worth 13 returning attacks.** Without the watch after the question the variant catches 94, fewer than
   the blocklist. The watch costs 15 genuine customers at 5%.
-- **The more suspicious reading of point 3 is close.** If one own sign is enough, the detector loses one attack
-  instead of three and flags 128 customers instead of 124. We do not switch to it here: it was named as secondary.
+- **The lower bar in point 3 is close.** If own signs with a total weight of 4 are enough, in any channels, the
+  detector loses one attack instead of three and flags 128 customers instead of 124. We do not switch to it here: it
+  was named as secondary. The rule calls it "one sign is enough", which is a wrong name: no sign weighs more than 3,
+  so it takes at least two. The tables call it "own weight 4 is enough".
 
 ### The customers who collide
 
@@ -214,13 +216,13 @@ Today's detector, the rules without memory and the blocklist give the numbers of
 | 1% | 23 | today, with memory | 14 | 14 | 0 | 20 | 9 |
 | 1% | 23 | **variant** | 4 | 4 | 0 | 23 | 19 |
 | 1% | 23 | variant without point 4 | 0 | 0 | 0 | 23 | 23 |
-| 1% | 23 | variant, one sign is enough | 6 | 6 | 0 | 22 | 17 |
+| 1% | 23 | variant, own weight 4 is enough | 6 | 6 | 0 | 22 | 17 |
 | 1% | 23 | without memory | 0 | 0 | 0 | 10 | 10 |
 | 1% | 23 | with a blocklist | 23 | 23 | 0 | 5 | 0 |
 | 5% | 122 | today, with memory | 74 | 73 | 1 | 106 | 48 |
 | 5% | 122 | **variant** | 28 | 26 | 2 | 121 | 94 |
 | 5% | 122 | variant without point 4 | 13 | 11 | 2 | 121 | 109 |
-| 5% | 122 | variant, one sign is enough | 32 | 30 | 2 | 115 | 90 |
+| 5% | 122 | variant, own weight 4 is enough | 32 | 30 | 2 | 115 | 90 |
 | 5% | 122 | without memory | 11 | 9 | 2 | 51 | 42 |
 | 5% | 122 | with a blocklist | 122 | 122 | 0 | 28 | 0 |
 
@@ -237,7 +239,7 @@ All 220 attacks by their first flag. The numbers are the same at every share of 
 | today, with memory | 163 | 20 | 11 | 26 |
 | **variant** | 160 | 23 | 11 | 26 |
 | variant without point 4 | 147 | 36 | 11 | 26 |
-| variant, one sign is enough | 162 | 21 | 11 | 26 |
+| variant, own weight 4 is enough | 162 | 21 | 11 | 26 |
 | without memory | 129 | 48 | 11 | 32 |
 | with a blocklist | 153 | 24 | 11 | 32 |
 
@@ -279,7 +281,7 @@ waves 1 and 2, so no number depends on it.
 | today, with memory | 111 | 171 |
 | **variant** | 108 | 168 |
 | variant without point 4 | 95 | 155 |
-| variant, one sign is enough | 110 | 170 |
+| variant, own weight 4 is enough | 110 | 170 |
 | without memory | 83 | 139 |
 | with a blocklist | 104 | 162 |
 

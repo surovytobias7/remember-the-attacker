@@ -15,7 +15,8 @@ block becomes a step-up while all of these hold for the case:
 Once one of 1-5 fails, the case is **released**: its actions are today's until it ends. Scores, cases and
 memory never change, and an action is never raised. The decision turn has no action, except with the opt-in
 complete decision turns, which then name the step-up. The own signals are weighed by the fixed rules, so the
-variant is for rules agents only, and it reads the identifiers kept in process, not the event store's.
+variant is for rules agents only, and it reads the identifiers kept in process: the opt-in shared identifiers
+(``rta.detect.shared_identifiers``) are refused beside it.
 """
 
 from __future__ import annotations
@@ -47,12 +48,12 @@ class AskRule:
 
     name: str = "variant"
     watch: bool = True  # point 4
-    one_sign: bool = False  # point 3 with OPEN_CASE_AT in any channels instead of two channels
+    weight_4: bool = False  # point 3 with OPEN_CASE_AT in any channels instead of two channels
 
 
 VARIANT = AskRule()
 NO_WATCH = AskRule("without point 4", watch=False)
-ONE_SIGN = AskRule("one sign is enough", one_sign=True)
+WEIGHT_4 = AskRule("own weight 4 is enough", weight_4=True)
 
 
 @dataclass
@@ -120,7 +121,7 @@ class AskFirst:
     def _enough(self, own: Sequence[Signal]) -> bool:
         from rta.detect.pipeline import INDEPENDENT_RISK
 
-        if self.rule.one_sign:
+        if self.rule.weight_4:
             return Features.window_score(list(own)) >= OPEN_CASE_AT
         risks = (
             risk_of_weight(sum(WEIGHTS[name] for name in {s.name for s in own if s.channel == channel}))

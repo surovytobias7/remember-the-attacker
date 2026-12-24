@@ -13,7 +13,7 @@ import pytest
 
 from rta.cli import main
 from rta.detect import asking as study
-from rta.detect.asking import ASK, ASK_NO_WATCH, ASK_ONE_SIGN, BLOCKLIST, DETECTORS, MEMORY, OFF, WHEN
+from rta.detect.asking import ASK, ASK_NO_WATCH, ASK_WEIGHT_4, BLOCKLIST, DETECTORS, MEMORY, OFF, WHEN
 from rta.detect.features import WEIGHTS, risk_of_weight
 from rta.world import generate
 
@@ -28,7 +28,7 @@ WORDS = {
     MEMORY: "today, with memory",
     ASK: "**variant**",
     ASK_NO_WATCH: "variant without point 4",
-    ASK_ONE_SIGN: "variant, one sign is enough",
+    ASK_WEIGHT_4: "variant, own weight 4 is enough",
     OFF: "without memory",
     BLOCKLIST: "with a blocklist",
 }
@@ -157,7 +157,7 @@ def test_the_statements_of_the_page_are_the_count_s():
         f"Point 4 is worth {caught[ASK] - caught[ASK_NO_WATCH]} returning attacks.",
         f"the variant catches {caught[ASK_NO_WATCH]}, fewer than the blocklist. The watch costs"
         f" {flagged[ASK] - flagged[ASK_NO_WATCH]} genuine customers at 5%.",
-        f"and flags {flagged[ASK_ONE_SIGN]} customers instead of {flagged[ASK]}.",
+        f"and flags {flagged[ASK_WEIGHT_4]} customers instead of {flagged[ASK]}.",
         f"Of the {own['flagged']} whom the variant still flags at 5%,"
         f" {still['why']['new sign after the question']}"
         " showed a new sign after the question",
@@ -180,7 +180,7 @@ def test_the_statements_of_the_page_are_the_count_s():
     assert sum(why.values()) == caught[ASK]
     assert sum(still["why"].values()) == own["flagged"]
     assert caught[ASK_NO_WATCH] < caught[BLOCKLIST]
-    assert [len(FIVE[name]["lost"]) for name in (ASK, ASK_ONE_SIGN)] == [3, 1]
+    assert [len(FIVE[name]["lost"]) for name in (ASK, ASK_WEIGHT_4)] == [3, 1]
     assert high_1["returning_caught"] > one["attacks"]["returning_caught"]
     assert high_1["all_caught"] == one["attacks"]["all_caught"]
     assert high_1["genuine_flagged"] < one["genuine"]["flagged"]

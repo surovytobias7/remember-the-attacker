@@ -13,12 +13,13 @@ from typing import Any
 import pytest
 
 from rta.detect.agents import PatternMatch, make_agents
-from rta.detect.ask_first import IMPLIED, NO_WATCH, ONE_SIGN, VARIANT, AskFirst, AskRule, own_signals
+from rta.detect.ask_first import IMPLIED, NO_WATCH, VARIANT, WEIGHT_4, AskFirst, AskRule, own_signals
 from rta.detect.extra_word import attach_extra_word
 from rta.detect.features import WEIGHTS
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import Case, Pipeline
 from rta.detect.run import replay_world
+from rta.detect.shared_identifiers import MemoryShelf, attach_identifiers
 from rta.detect.stress import replay
 from rta.memory import FakeMeko, MemoryGateway
 from rta.memory.factory import FAKE_DATAPACKS
@@ -127,7 +128,7 @@ def test_one_channel_is_enough_only_for_the_second_variant():
     one = [login(1, fp="fp-new", method="password"), money(2, "payee_add", "py-bad", fp="fp-new")]
     assert run(one, None)[0][-1] == "block"
     assert run(one, VARIANT)[0][-1] == "step_up"
-    assert run(one, ONE_SIGN)[0][-1] == "block"
+    assert run(one, WEIGHT_4)[0][-1] == "block"
 
 
 def test_what_the_rules_flag_alone_stays_flagged():
@@ -231,7 +232,7 @@ def test_without_the_variant_a_run_is_what_it_was_before(memory, sha):
     assert hashlib.sha256(text.encode()).hexdigest() == sha
 
 
-@pytest.mark.parametrize("rule", [VARIANT, NO_WATCH, ONE_SIGN])
+@pytest.mark.parametrize("rule", [VARIANT, NO_WATCH, WEIGHT_4])
 def test_it_only_turns_flags_into_questions(rule):
     world = generate(105)
     today = asyncio.run(replay(world, "patterns", "ask"))
@@ -249,6 +250,23 @@ def test_it_only_turns_flags_into_questions(rule):
         assert {k: v for k, v in b.items() if k not in ("ask_first", "action")} == {
             k: v for k, v in a.items() if k != "action"
         }
+
+
+def test_shared_identifiers_are_refused_beside_it():
+    gateway = MemoryGateway(FakeMeko(), FAKE_DATAPACKS, agent_id="rta-decider", run_id="ask")
+    memory = SharedMemory(MemoryMode.PATTERNS, {"decider": gateway})
+    early = Pipeline(ACCOUNTS, make_agents("rules"), memory, [], run_id="ask", ask=AskFirst())
+    attach_identifiers(memory, MemoryShelf(), "world", b"k" * 32)
+    with pytest.raises(ValueError, match="does not go together with the shared identifiers"):
+        Pipeline(ACCOUNTS, make_agents("rules"), memory, [], run_id="ask", ask=AskFirst())
+    with pytest.raises(ValueError, match="does not go together with the shared identifiers"):
+        asyncio.run(
+            early.run([login(1, fp="fp-new", method="password")])
+        )  # also when they are turned on after the pipeline was made
+
+
+def test_no_sign_alone_weighs_4():
+    assert max(WEIGHTS.values()) == 3
 
 
 def test_without_memory_it_does_nothing():

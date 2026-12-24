@@ -194,6 +194,8 @@ class Pipeline:
     ) -> None:
         if records is not None and memory.extra_word is not None:  # they have no place for the question
             raise ValueError("complete decision turns do not go together with the extra word")
+        if ask is not None and memory.identifiers is not None:  # it knows this process's identifiers only
+            raise ValueError("asking first does not go together with the shared identifiers")
         self.features = Features(accounts, reuse=reuse)
         self.agents = agents
         self.memory = memory

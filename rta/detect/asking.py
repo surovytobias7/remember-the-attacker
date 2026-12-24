@@ -18,7 +18,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from rta.detect.ask_first import NO_WATCH, ONE_SIGN, VARIANT, AskFirst
+from rta.detect.ask_first import NO_WATCH, VARIANT, WEIGHT_4, AskFirst
 from rta.detect.collisions import BLOCKLIST, CUTOFF, MEMORY, OFF, _with_blocklist
 from rta.detect.features import epoch
 from rta.detect.recall_report import evidence_at
@@ -29,8 +29,8 @@ from rta.world import WorldData
 from rta.world.collisions import KINDS, Collision, collide
 from rta.world.stress import DEVELOPMENT_SEEDS, MAIN, generate_stress
 
-ASK, ASK_NO_WATCH, ASK_ONE_SIGN = "variant", "variant_without_point_4", "variant_one_sign"
-RULES = {ASK: VARIANT, ASK_NO_WATCH: NO_WATCH, ASK_ONE_SIGN: ONE_SIGN}
+ASK, ASK_NO_WATCH, ASK_WEIGHT_4 = "variant", "variant_without_point_4", "variant_own_weight_4"
+RULES = {ASK: VARIANT, ASK_NO_WATCH: NO_WATCH, ASK_WEIGHT_4: WEIGHT_4}
 DETECTORS = (MEMORY, *RULES, OFF, BLOCKLIST)
 SHARES = {"0%": 0.0, "1%": 0.01, "5%": 0.05}
 WHEN = ("before", "at", "after", "never")  # an attack's first flag, relative to its harm

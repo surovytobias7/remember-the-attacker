@@ -582,7 +582,7 @@
             "why": {}
           }
         },
-        "variant_one_sign": {
+        "variant_own_weight_4": {
           "attacks": {
             "returning_caught": 109,
             "all_caught": 162,
@@ -644,7 +644,7 @@
             "later": 79,
             "median_minutes_before_the_harm": {
               "memory": 38.5,
-              "variant_one_sign": 25.0
+              "variant_own_weight_4": 25.0
             }
           },
           "why_flagged": {
@@ -763,7 +763,7 @@
             "memory": 4,
             "variant": 4,
             "variant_without_point_4": 3,
-            "variant_one_sign": 4,
+            "variant_own_weight_4": 4,
             "off": 3,
             "blocklist": 4
           },
@@ -771,7 +771,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 5
           },
@@ -779,7 +779,7 @@
             "memory": 29,
             "variant": 29,
             "variant_without_point_4": 29,
-            "variant_one_sign": 29,
+            "variant_own_weight_4": 29,
             "off": 29,
             "blocklist": 29
           }
@@ -790,7 +790,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -798,7 +798,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 5
           },
@@ -806,7 +806,7 @@
             "memory": 31,
             "variant": 31,
             "variant_without_point_4": 31,
-            "variant_one_sign": 31,
+            "variant_own_weight_4": 31,
             "off": 31,
             "blocklist": 31
           }
@@ -817,7 +817,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 4
           },
@@ -825,7 +825,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 6,
             "blocklist": 6
           },
@@ -833,7 +833,7 @@
             "memory": 31,
             "variant": 31,
             "variant_without_point_4": 31,
-            "variant_one_sign": 31,
+            "variant_own_weight_4": 31,
             "off": 31,
             "blocklist": 31
           }
@@ -844,7 +844,7 @@
             "memory": 6,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 5
           },
@@ -852,7 +852,7 @@
             "memory": 7,
             "variant": 7,
             "variant_without_point_4": 7,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 6,
             "blocklist": 6
           },
@@ -860,7 +860,7 @@
             "memory": 26,
             "variant": 26,
             "variant_without_point_4": 26,
-            "variant_one_sign": 26,
+            "variant_own_weight_4": 26,
             "off": 26,
             "blocklist": 26
           }
@@ -871,7 +871,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -879,7 +879,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 5
           },
@@ -887,7 +887,7 @@
             "memory": 23,
             "variant": 23,
             "variant_without_point_4": 23,
-            "variant_one_sign": 23,
+            "variant_own_weight_4": 23,
             "off": 23,
             "blocklist": 23
           }
@@ -898,7 +898,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 3,
             "blocklist": 4
           },
@@ -906,7 +906,7 @@
             "memory": 4,
             "variant": 4,
             "variant_without_point_4": 4,
-            "variant_one_sign": 4,
+            "variant_own_weight_4": 4,
             "off": 3,
             "blocklist": 3
           },
@@ -914,7 +914,7 @@
             "memory": 27,
             "variant": 27,
             "variant_without_point_4": 27,
-            "variant_one_sign": 27,
+            "variant_own_weight_4": 27,
             "off": 27,
             "blocklist": 27
           }
@@ -925,7 +925,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 6,
             "blocklist": 6
           },
@@ -933,7 +933,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 3,
             "blocklist": 3
           },
@@ -941,7 +941,7 @@
             "memory": 30,
             "variant": 30,
             "variant_without_point_4": 30,
-            "variant_one_sign": 30,
+            "variant_own_weight_4": 30,
             "off": 30,
             "blocklist": 30
           }
@@ -952,7 +952,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -960,7 +960,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 4
           },
@@ -968,7 +968,7 @@
             "memory": 31,
             "variant": 31,
             "variant_without_point_4": 31,
-            "variant_one_sign": 31,
+            "variant_own_weight_4": 31,
             "off": 31,
             "blocklist": 31
           }
@@ -979,7 +979,7 @@
             "memory": 5,
             "variant": 4,
             "variant_without_point_4": 3,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 2,
             "blocklist": 4
           },
@@ -987,7 +987,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 5
           },
@@ -995,7 +995,7 @@
             "memory": 28,
             "variant": 28,
             "variant_without_point_4": 28,
-            "variant_one_sign": 28,
+            "variant_own_weight_4": 28,
             "off": 28,
             "blocklist": 28
           }
@@ -1006,7 +1006,7 @@
             "memory": 6,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -1014,7 +1014,7 @@
             "memory": 3,
             "variant": 3,
             "variant_without_point_4": 3,
-            "variant_one_sign": 3,
+            "variant_own_weight_4": 3,
             "off": 3,
             "blocklist": 3
           },
@@ -1022,7 +1022,7 @@
             "memory": 28,
             "variant": 28,
             "variant_without_point_4": 28,
-            "variant_one_sign": 28,
+            "variant_own_weight_4": 28,
             "off": 28,
             "blocklist": 28
           }
@@ -1033,7 +1033,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 6
           },
@@ -1041,7 +1041,7 @@
             "memory": 7,
             "variant": 7,
             "variant_without_point_4": 7,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 7,
             "blocklist": 7
           },
@@ -1049,7 +1049,7 @@
             "memory": 25,
             "variant": 25,
             "variant_without_point_4": 25,
-            "variant_one_sign": 25,
+            "variant_own_weight_4": 25,
             "off": 25,
             "blocklist": 25
           }
@@ -1060,7 +1060,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -1068,7 +1068,7 @@
             "memory": 3,
             "variant": 3,
             "variant_without_point_4": 3,
-            "variant_one_sign": 3,
+            "variant_own_weight_4": 3,
             "off": 3,
             "blocklist": 3
           },
@@ -1076,7 +1076,7 @@
             "memory": 31,
             "variant": 31,
             "variant_without_point_4": 31,
-            "variant_one_sign": 31,
+            "variant_own_weight_4": 31,
             "off": 31,
             "blocklist": 31
           }
@@ -1087,7 +1087,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 2,
             "blocklist": 4
           },
@@ -1095,7 +1095,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 6,
             "blocklist": 6
           },
@@ -1103,7 +1103,7 @@
             "memory": 25,
             "variant": 25,
             "variant_without_point_4": 25,
-            "variant_one_sign": 25,
+            "variant_own_weight_4": 25,
             "off": 25,
             "blocklist": 25
           }
@@ -1114,7 +1114,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -1122,7 +1122,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 4
           },
@@ -1130,7 +1130,7 @@
             "memory": 29,
             "variant": 29,
             "variant_without_point_4": 29,
-            "variant_one_sign": 29,
+            "variant_own_weight_4": 29,
             "off": 29,
             "blocklist": 29
           }
@@ -1141,7 +1141,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 2,
             "blocklist": 4
           },
@@ -1149,7 +1149,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 5
           },
@@ -1157,7 +1157,7 @@
             "memory": 29,
             "variant": 29,
             "variant_without_point_4": 29,
-            "variant_one_sign": 29,
+            "variant_own_weight_4": 29,
             "off": 29,
             "blocklist": 29
           }
@@ -1168,7 +1168,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 6
           },
@@ -1176,7 +1176,7 @@
             "memory": 4,
             "variant": 4,
             "variant_without_point_4": 4,
-            "variant_one_sign": 4,
+            "variant_own_weight_4": 4,
             "off": 4,
             "blocklist": 4
           },
@@ -1184,7 +1184,7 @@
             "memory": 25,
             "variant": 25,
             "variant_without_point_4": 25,
-            "variant_one_sign": 25,
+            "variant_own_weight_4": 25,
             "off": 25,
             "blocklist": 25
           }
@@ -1195,7 +1195,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -1203,7 +1203,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 5
           },
@@ -1211,7 +1211,7 @@
             "memory": 29,
             "variant": 29,
             "variant_without_point_4": 29,
-            "variant_one_sign": 29,
+            "variant_own_weight_4": 29,
             "off": 29,
             "blocklist": 29
           }
@@ -1222,7 +1222,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -1230,7 +1230,7 @@
             "memory": 4,
             "variant": 4,
             "variant_without_point_4": 4,
-            "variant_one_sign": 4,
+            "variant_own_weight_4": 4,
             "off": 3,
             "blocklist": 3
           },
@@ -1238,7 +1238,7 @@
             "memory": 23,
             "variant": 23,
             "variant_without_point_4": 23,
-            "variant_one_sign": 23,
+            "variant_own_weight_4": 23,
             "off": 23,
             "blocklist": 23
           }
@@ -1249,7 +1249,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -1257,7 +1257,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 6,
             "blocklist": 6
           },
@@ -1265,7 +1265,7 @@
             "memory": 28,
             "variant": 28,
             "variant_without_point_4": 28,
-            "variant_one_sign": 28,
+            "variant_own_weight_4": 28,
             "off": 28,
             "blocklist": 28
           }
@@ -1276,7 +1276,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 5
           },
@@ -1284,7 +1284,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 5
           },
@@ -1292,7 +1292,7 @@
             "memory": 27,
             "variant": 27,
             "variant_without_point_4": 27,
-            "variant_one_sign": 27,
+            "variant_own_weight_4": 27,
             "off": 27,
             "blocklist": 27
           }
@@ -1864,7 +1864,7 @@
             "why": {}
           }
         },
-        "variant_one_sign": {
+        "variant_own_weight_4": {
           "attacks": {
             "returning_caught": 109,
             "all_caught": 162,
@@ -1926,7 +1926,7 @@
             "later": 79,
             "median_minutes_before_the_harm": {
               "memory": 38.5,
-              "variant_one_sign": 25.0
+              "variant_own_weight_4": 25.0
             }
           },
           "why_flagged": {
@@ -2048,7 +2048,7 @@
             "memory": 4,
             "variant": 4,
             "variant_without_point_4": 3,
-            "variant_one_sign": 4,
+            "variant_own_weight_4": 4,
             "off": 3,
             "blocklist": 4
           },
@@ -2056,7 +2056,7 @@
             "memory": 8,
             "variant": 7,
             "variant_without_point_4": 6,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 5,
             "blocklist": 7
           },
@@ -2064,7 +2064,7 @@
             "memory": 30,
             "variant": 31,
             "variant_without_point_4": 31,
-            "variant_one_sign": 31,
+            "variant_own_weight_4": 31,
             "off": 31,
             "blocklist": 30
           }
@@ -2075,7 +2075,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -2083,7 +2083,7 @@
             "memory": 7,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 7
           },
@@ -2091,7 +2091,7 @@
             "memory": 32,
             "variant": 32,
             "variant_without_point_4": 32,
-            "variant_one_sign": 32,
+            "variant_own_weight_4": 32,
             "off": 31,
             "blocklist": 31
           }
@@ -2102,7 +2102,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 4
           },
@@ -2110,7 +2110,7 @@
             "memory": 7,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 6,
             "blocklist": 10
           },
@@ -2118,7 +2118,7 @@
             "memory": 35,
             "variant": 35,
             "variant_without_point_4": 35,
-            "variant_one_sign": 35,
+            "variant_own_weight_4": 35,
             "off": 32,
             "blocklist": 31
           }
@@ -2129,7 +2129,7 @@
             "memory": 6,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 5
           },
@@ -2137,7 +2137,7 @@
             "memory": 8,
             "variant": 7,
             "variant_without_point_4": 7,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 6,
             "blocklist": 7
           },
@@ -2145,7 +2145,7 @@
             "memory": 26,
             "variant": 27,
             "variant_without_point_4": 27,
-            "variant_one_sign": 27,
+            "variant_own_weight_4": 27,
             "off": 27,
             "blocklist": 27
           }
@@ -2156,7 +2156,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -2164,7 +2164,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 5
           },
@@ -2172,7 +2172,7 @@
             "memory": 23,
             "variant": 23,
             "variant_without_point_4": 23,
-            "variant_one_sign": 23,
+            "variant_own_weight_4": 23,
             "off": 23,
             "blocklist": 23
           }
@@ -2183,7 +2183,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 3,
             "blocklist": 4
           },
@@ -2191,7 +2191,7 @@
             "memory": 6,
             "variant": 4,
             "variant_without_point_4": 4,
-            "variant_one_sign": 4,
+            "variant_own_weight_4": 4,
             "off": 3,
             "blocklist": 6
           },
@@ -2199,7 +2199,7 @@
             "memory": 29,
             "variant": 29,
             "variant_without_point_4": 29,
-            "variant_one_sign": 29,
+            "variant_own_weight_4": 29,
             "off": 27,
             "blocklist": 27
           }
@@ -2210,7 +2210,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 6,
             "blocklist": 6
           },
@@ -2218,7 +2218,7 @@
             "memory": 6,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 3,
             "blocklist": 4
           },
@@ -2226,7 +2226,7 @@
             "memory": 31,
             "variant": 31,
             "variant_without_point_4": 31,
-            "variant_one_sign": 31,
+            "variant_own_weight_4": 31,
             "off": 30,
             "blocklist": 30
           }
@@ -2237,7 +2237,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -2245,7 +2245,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 5
           },
@@ -2253,7 +2253,7 @@
             "memory": 31,
             "variant": 31,
             "variant_without_point_4": 31,
-            "variant_one_sign": 31,
+            "variant_own_weight_4": 31,
             "off": 31,
             "blocklist": 31
           }
@@ -2264,7 +2264,7 @@
             "memory": 5,
             "variant": 4,
             "variant_without_point_4": 3,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 2,
             "blocklist": 4
           },
@@ -2272,7 +2272,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 7
           },
@@ -2280,7 +2280,7 @@
             "memory": 30,
             "variant": 30,
             "variant_without_point_4": 30,
-            "variant_one_sign": 30,
+            "variant_own_weight_4": 30,
             "off": 29,
             "blocklist": 28
           }
@@ -2291,7 +2291,7 @@
             "memory": 6,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -2299,7 +2299,7 @@
             "memory": 3,
             "variant": 3,
             "variant_without_point_4": 3,
-            "variant_one_sign": 3,
+            "variant_own_weight_4": 3,
             "off": 3,
             "blocklist": 3
           },
@@ -2307,7 +2307,7 @@
             "memory": 28,
             "variant": 28,
             "variant_without_point_4": 28,
-            "variant_one_sign": 28,
+            "variant_own_weight_4": 28,
             "off": 28,
             "blocklist": 28
           }
@@ -2318,7 +2318,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 6
           },
@@ -2326,7 +2326,7 @@
             "memory": 7,
             "variant": 7,
             "variant_without_point_4": 7,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 7,
             "blocklist": 7
           },
@@ -2334,7 +2334,7 @@
             "memory": 25,
             "variant": 25,
             "variant_without_point_4": 25,
-            "variant_one_sign": 25,
+            "variant_own_weight_4": 25,
             "off": 25,
             "blocklist": 25
           }
@@ -2345,7 +2345,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -2353,7 +2353,7 @@
             "memory": 4,
             "variant": 3,
             "variant_without_point_4": 3,
-            "variant_one_sign": 4,
+            "variant_own_weight_4": 4,
             "off": 3,
             "blocklist": 6
           },
@@ -2361,7 +2361,7 @@
             "memory": 34,
             "variant": 34,
             "variant_without_point_4": 34,
-            "variant_one_sign": 34,
+            "variant_own_weight_4": 34,
             "off": 31,
             "blocklist": 31
           }
@@ -2372,7 +2372,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 2,
             "blocklist": 4
           },
@@ -2380,7 +2380,7 @@
             "memory": 7,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 6,
             "blocklist": 7
           },
@@ -2388,7 +2388,7 @@
             "memory": 26,
             "variant": 26,
             "variant_without_point_4": 26,
-            "variant_one_sign": 26,
+            "variant_own_weight_4": 26,
             "off": 25,
             "blocklist": 25
           }
@@ -2399,7 +2399,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -2407,7 +2407,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 4
           },
@@ -2415,7 +2415,7 @@
             "memory": 29,
             "variant": 29,
             "variant_without_point_4": 29,
-            "variant_one_sign": 29,
+            "variant_own_weight_4": 29,
             "off": 29,
             "blocklist": 29
           }
@@ -2426,7 +2426,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 2,
             "blocklist": 4
           },
@@ -2434,7 +2434,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 5
           },
@@ -2442,7 +2442,7 @@
             "memory": 29,
             "variant": 29,
             "variant_without_point_4": 29,
-            "variant_one_sign": 29,
+            "variant_own_weight_4": 29,
             "off": 29,
             "blocklist": 29
           }
@@ -2453,7 +2453,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 6
           },
@@ -2461,7 +2461,7 @@
             "memory": 4,
             "variant": 4,
             "variant_without_point_4": 4,
-            "variant_one_sign": 4,
+            "variant_own_weight_4": 4,
             "off": 4,
             "blocklist": 4
           },
@@ -2469,7 +2469,7 @@
             "memory": 25,
             "variant": 25,
             "variant_without_point_4": 25,
-            "variant_one_sign": 25,
+            "variant_own_weight_4": 25,
             "off": 25,
             "blocklist": 25
           }
@@ -2480,7 +2480,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -2488,7 +2488,7 @@
             "memory": 6,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 6
           },
@@ -2496,7 +2496,7 @@
             "memory": 30,
             "variant": 30,
             "variant_without_point_4": 30,
-            "variant_one_sign": 30,
+            "variant_own_weight_4": 30,
             "off": 30,
             "blocklist": 29
           }
@@ -2507,7 +2507,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -2515,7 +2515,7 @@
             "memory": 4,
             "variant": 4,
             "variant_without_point_4": 4,
-            "variant_one_sign": 4,
+            "variant_own_weight_4": 4,
             "off": 3,
             "blocklist": 3
           },
@@ -2523,7 +2523,7 @@
             "memory": 23,
             "variant": 23,
             "variant_without_point_4": 23,
-            "variant_one_sign": 23,
+            "variant_own_weight_4": 23,
             "off": 23,
             "blocklist": 23
           }
@@ -2534,7 +2534,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -2542,7 +2542,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 6,
             "blocklist": 6
           },
@@ -2550,7 +2550,7 @@
             "memory": 28,
             "variant": 28,
             "variant_without_point_4": 28,
-            "variant_one_sign": 28,
+            "variant_own_weight_4": 28,
             "off": 28,
             "blocklist": 28
           }
@@ -2561,7 +2561,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 5
           },
@@ -2569,7 +2569,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 7
           },
@@ -2577,7 +2577,7 @@
             "memory": 28,
             "variant": 29,
             "variant_without_point_4": 29,
-            "variant_one_sign": 28,
+            "variant_own_weight_4": 28,
             "off": 28,
             "blocklist": 27
           }
@@ -3155,7 +3155,7 @@
             }
           }
         },
-        "variant_one_sign": {
+        "variant_own_weight_4": {
           "attacks": {
             "returning_caught": 109,
             "all_caught": 162,
@@ -3217,7 +3217,7 @@
             "later": 79,
             "median_minutes_before_the_harm": {
               "memory": 38.5,
-              "variant_one_sign": 25.0
+              "variant_own_weight_4": 25.0
             }
           },
           "why_flagged": {
@@ -3341,7 +3341,7 @@
             "memory": 4,
             "variant": 4,
             "variant_without_point_4": 3,
-            "variant_one_sign": 4,
+            "variant_own_weight_4": 4,
             "off": 3,
             "blocklist": 4
           },
@@ -3349,7 +3349,7 @@
             "memory": 11,
             "variant": 7,
             "variant_without_point_4": 6,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 5,
             "blocklist": 14
           },
@@ -3357,7 +3357,7 @@
             "memory": 36,
             "variant": 37,
             "variant_without_point_4": 37,
-            "variant_one_sign": 37,
+            "variant_own_weight_4": 37,
             "off": 33,
             "blocklist": 31
           }
@@ -3368,7 +3368,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -3376,7 +3376,7 @@
             "memory": 10,
             "variant": 7,
             "variant_without_point_4": 7,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 6,
             "blocklist": 14
           },
@@ -3384,7 +3384,7 @@
             "memory": 38,
             "variant": 38,
             "variant_without_point_4": 38,
-            "variant_one_sign": 38,
+            "variant_own_weight_4": 38,
             "off": 32,
             "blocklist": 31
           }
@@ -3395,7 +3395,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 4
           },
@@ -3403,7 +3403,7 @@
             "memory": 9,
             "variant": 8,
             "variant_without_point_4": 7,
-            "variant_one_sign": 8,
+            "variant_own_weight_4": 8,
             "off": 7,
             "blocklist": 12
           },
@@ -3411,7 +3411,7 @@
             "memory": 35,
             "variant": 36,
             "variant_without_point_4": 36,
-            "variant_one_sign": 36,
+            "variant_own_weight_4": 36,
             "off": 32,
             "blocklist": 30
           }
@@ -3422,7 +3422,7 @@
             "memory": 6,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 5
           },
@@ -3430,7 +3430,7 @@
             "memory": 11,
             "variant": 9,
             "variant_without_point_4": 8,
-            "variant_one_sign": 9,
+            "variant_own_weight_4": 9,
             "off": 7,
             "blocklist": 11
           },
@@ -3438,7 +3438,7 @@
             "memory": 29,
             "variant": 30,
             "variant_without_point_4": 30,
-            "variant_one_sign": 30,
+            "variant_own_weight_4": 30,
             "off": 29,
             "blocklist": 27
           }
@@ -3449,7 +3449,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -3457,7 +3457,7 @@
             "memory": 6,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 8
           },
@@ -3465,7 +3465,7 @@
             "memory": 25,
             "variant": 26,
             "variant_without_point_4": 26,
-            "variant_one_sign": 26,
+            "variant_own_weight_4": 26,
             "off": 23,
             "blocklist": 23
           }
@@ -3476,7 +3476,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 3,
             "blocklist": 4
           },
@@ -3484,7 +3484,7 @@
             "memory": 11,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 14
           },
@@ -3492,7 +3492,7 @@
             "memory": 32,
             "variant": 34,
             "variant_without_point_4": 34,
-            "variant_one_sign": 33,
+            "variant_own_weight_4": 33,
             "off": 29,
             "blocklist": 28
           }
@@ -3503,7 +3503,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 6,
             "blocklist": 6
           },
@@ -3511,7 +3511,7 @@
             "memory": 7,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 3,
             "blocklist": 5
           },
@@ -3519,7 +3519,7 @@
             "memory": 31,
             "variant": 32,
             "variant_without_point_4": 32,
-            "variant_one_sign": 32,
+            "variant_own_weight_4": 32,
             "off": 31,
             "blocklist": 30
           }
@@ -3530,7 +3530,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -3538,7 +3538,7 @@
             "memory": 11,
             "variant": 8,
             "variant_without_point_4": 7,
-            "variant_one_sign": 9,
+            "variant_own_weight_4": 9,
             "off": 5,
             "blocklist": 10
           },
@@ -3546,7 +3546,7 @@
             "memory": 32,
             "variant": 34,
             "variant_without_point_4": 34,
-            "variant_one_sign": 32,
+            "variant_own_weight_4": 32,
             "off": 32,
             "blocklist": 31
           }
@@ -3557,7 +3557,7 @@
             "memory": 5,
             "variant": 4,
             "variant_without_point_4": 3,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 2,
             "blocklist": 4
           },
@@ -3565,7 +3565,7 @@
             "memory": 7,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 10
           },
@@ -3573,7 +3573,7 @@
             "memory": 33,
             "variant": 33,
             "variant_without_point_4": 33,
-            "variant_one_sign": 33,
+            "variant_own_weight_4": 33,
             "off": 30,
             "blocklist": 29
           }
@@ -3584,7 +3584,7 @@
             "memory": 6,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -3592,7 +3592,7 @@
             "memory": 6,
             "variant": 3,
             "variant_without_point_4": 3,
-            "variant_one_sign": 3,
+            "variant_own_weight_4": 3,
             "off": 3,
             "blocklist": 9
           },
@@ -3600,7 +3600,7 @@
             "memory": 34,
             "variant": 34,
             "variant_without_point_4": 34,
-            "variant_one_sign": 34,
+            "variant_own_weight_4": 34,
             "off": 30,
             "blocklist": 28
           }
@@ -3611,7 +3611,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 6
           },
@@ -3619,7 +3619,7 @@
             "memory": 12,
             "variant": 7,
             "variant_without_point_4": 7,
-            "variant_one_sign": 8,
+            "variant_own_weight_4": 8,
             "off": 7,
             "blocklist": 14
           },
@@ -3627,7 +3627,7 @@
             "memory": 29,
             "variant": 31,
             "variant_without_point_4": 31,
-            "variant_one_sign": 30,
+            "variant_own_weight_4": 30,
             "off": 26,
             "blocklist": 26
           }
@@ -3638,7 +3638,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -3646,7 +3646,7 @@
             "memory": 6,
             "variant": 4,
             "variant_without_point_4": 3,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 3,
             "blocklist": 11
           },
@@ -3654,7 +3654,7 @@
             "memory": 38,
             "variant": 38,
             "variant_without_point_4": 38,
-            "variant_one_sign": 38,
+            "variant_own_weight_4": 38,
             "off": 31,
             "blocklist": 31
           }
@@ -3665,7 +3665,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 2,
             "blocklist": 4
           },
@@ -3673,7 +3673,7 @@
             "memory": 7,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 6,
             "blocklist": 8
           },
@@ -3681,7 +3681,7 @@
             "memory": 27,
             "variant": 27,
             "variant_without_point_4": 27,
-            "variant_one_sign": 27,
+            "variant_own_weight_4": 27,
             "off": 25,
             "blocklist": 25
           }
@@ -3692,7 +3692,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 5
           },
@@ -3700,7 +3700,7 @@
             "memory": 10,
             "variant": 7,
             "variant_without_point_4": 5,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 4,
             "blocklist": 10
           },
@@ -3708,7 +3708,7 @@
             "memory": 34,
             "variant": 35,
             "variant_without_point_4": 35,
-            "variant_one_sign": 35,
+            "variant_own_weight_4": 35,
             "off": 33,
             "blocklist": 30
           }
@@ -3719,7 +3719,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 2,
             "blocklist": 4
           },
@@ -3727,7 +3727,7 @@
             "memory": 10,
             "variant": 6,
             "variant_without_point_4": 6,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 6,
             "blocklist": 11
           },
@@ -3735,7 +3735,7 @@
             "memory": 33,
             "variant": 33,
             "variant_without_point_4": 33,
-            "variant_one_sign": 33,
+            "variant_own_weight_4": 33,
             "off": 29,
             "blocklist": 29
           }
@@ -3746,7 +3746,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 4,
             "blocklist": 6
           },
@@ -3754,7 +3754,7 @@
             "memory": 6,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 4,
             "blocklist": 9
           },
@@ -3762,7 +3762,7 @@
             "memory": 30,
             "variant": 30,
             "variant_without_point_4": 30,
-            "variant_one_sign": 30,
+            "variant_own_weight_4": 30,
             "off": 27,
             "blocklist": 25
           }
@@ -3773,7 +3773,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -3781,7 +3781,7 @@
             "memory": 7,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 8
           },
@@ -3789,7 +3789,7 @@
             "memory": 30,
             "variant": 31,
             "variant_without_point_4": 31,
-            "variant_one_sign": 30,
+            "variant_own_weight_4": 30,
             "off": 30,
             "blocklist": 29
           }
@@ -3800,7 +3800,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -3808,7 +3808,7 @@
             "memory": 7,
             "variant": 5,
             "variant_without_point_4": 4,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 3,
             "blocklist": 10
           },
@@ -3816,7 +3816,7 @@
             "memory": 29,
             "variant": 30,
             "variant_without_point_4": 30,
-            "variant_one_sign": 30,
+            "variant_own_weight_4": 30,
             "off": 25,
             "blocklist": 23
           }
@@ -3827,7 +3827,7 @@
             "memory": 6,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 6
           },
@@ -3835,7 +3835,7 @@
             "memory": 8,
             "variant": 7,
             "variant_without_point_4": 6,
-            "variant_one_sign": 7,
+            "variant_own_weight_4": 7,
             "off": 6,
             "blocklist": 10
           },
@@ -3843,7 +3843,7 @@
             "memory": 32,
             "variant": 32,
             "variant_without_point_4": 32,
-            "variant_one_sign": 32,
+            "variant_own_weight_4": 32,
             "off": 29,
             "blocklist": 29
           }
@@ -3854,7 +3854,7 @@
             "memory": 5,
             "variant": 5,
             "variant_without_point_4": 5,
-            "variant_one_sign": 5,
+            "variant_own_weight_4": 5,
             "off": 5,
             "blocklist": 5
           },
@@ -3862,7 +3862,7 @@
             "memory": 8,
             "variant": 6,
             "variant_without_point_4": 5,
-            "variant_one_sign": 6,
+            "variant_own_weight_4": 6,
             "off": 5,
             "blocklist": 12
           },
@@ -3870,7 +3870,7 @@
             "memory": 33,
             "variant": 34,
             "variant_without_point_4": 34,
-            "variant_one_sign": 33,
+            "variant_own_weight_4": 33,
             "off": 29,
             "blocklist": 27
           }

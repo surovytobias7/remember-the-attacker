@@ -12,7 +12,7 @@ NAMES = {
     "memory": "today, with memory",
     "variant": "variant",
     "variant_without_point_4": "  without point 4",
-    "variant_one_sign": "  one sign is enough",
+    "variant_own_weight_4": "  own weight 4 enough",
     "off": "without memory",
     "blocklist": "with a blocklist",
 }
