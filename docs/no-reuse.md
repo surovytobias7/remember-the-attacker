@@ -147,7 +147,7 @@ It cannot show:
   a playbook, and of the four playbooks this memory recognises mainly one;
 - anything about **the study**. These are development worlds of a variant, with rules agents, not Claude.
   [The same worlds with the study's model agents](no-reuse-model.md) have a page of their own: memory caught 50 of
-  120 there, and 6 without it.
+  120 there, and 6 without it, with 88 and 96 of 2,680 genuine customers flagged (waves 1 and 2, the study's cutoffs).
 
 ## The live run
 

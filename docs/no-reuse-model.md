@@ -185,8 +185,8 @@ uv run rta noreusemodel score     # counts the 40 runs; makes no call
 ```
 
 `plan` counts **8,709 calls** before retries: 4,216 without memory and 4,493 with it. The study's reported runs took
-1.24 and 1.30 seconds per call at 4 calls at a time ([results](results.md)), which gives about 3 hours. A usage
-limit adds its pause, up to 3.2 hours in those runs.
+1.24 and 1.30 seconds per call at 4 calls at a time ([results](results.md)), which gave an estimate of about 3 hours. A usage
+limit adds its pause, up to 3.2 hours in those runs. The 40 runs took 6 hours 49 minutes, with one pause.
 
 As a service on a server that is [set up for model runs](model-mode.md#running-on-a-server), in a folder of its own
 that stays on one commit:
