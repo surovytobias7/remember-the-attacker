@@ -15,5 +15,6 @@ search limit or published number changes, and no reported world is read or run. 
   and no action changes, so the extra word has no effect on catches.
 - **What informed it.** The probe's result, and the published counts of the
   [second detector](2026-12-23-t3-second-detector-study.md) on the same worlds. The rule names both.
-- **After the count.** Two numbers were added that explain the result: how many of these questions came from a case
-  long enough for a signal to be accepted, and which question still got one back.
+- **Not in the rule.** How many of these questions were as long as the probe's was counted from the start. Two things
+  were added after the count to explain the result: what happened to the questions of cases long enough for a signal
+  to be accepted, and which question still got one back.

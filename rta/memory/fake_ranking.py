@@ -24,7 +24,8 @@ for three made-up questions with 12 to 14 words that count, in all 12 answers th
 
 ``published`` is the check of the first two points: words and numbers as mem0's public code has them
 (https://github.com/mem0ai/mem0/blob/01e71093f862b7a76d83384433f7be3a955da06e/mem0/utils, ``scoring.py`` and
-``lemmatization.py``).
+``lemmatization.py``). It assumes that PostgreSQL's own value is 0.1 for every question, as it was for the
+probe's texts.
 """
 
 from __future__ import annotations
@@ -48,7 +49,7 @@ def measured(asked: Counter[str], held: Counter[str], similarity: float) -> floa
 
 # ----- the check: words and numbers as in mem0's public code ----------------------------------------
 
-RAW = 0.1  # PostgreSQL's value for a full match, as we saw it for the probe's texts
+RAW = 0.1  # PostgreSQL's value for a full match, as we saw it for the probe's texts; taken for every question
 
 # What mem0's word reader (spaCy 3.8, en_core_web_sm) makes of the words in our signals and patterns: it
 # leaves the first ones out and changes the second. A word that is in neither table stays as it is.

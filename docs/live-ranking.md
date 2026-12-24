@@ -35,9 +35,10 @@ returning attackers reuse no identifier:
 - **Our setting shows the live loss only in part.** Live Meko returned such a signal for 1 of 89 questions, our
   setting for 246 of 1,741. By the [rule](#the-rule) it had to be at most 10% in all four groups. It is 22%, 11%,
   15% and 8%. [Why](#why-the-setting-is-still-kinder-than-live-meko).
-- **Nothing depends on these answers**, because the loss hits cases with few steps. Our code accepts another customer's signal
-  only when the case has gone through four steps in three channels, and by then hardly any single signal holds
-  every word of the question ([more](#why-no-catch-is-lost)).
+- **Nothing depended on the lost answers.** Our code accepts another customer's signal only when the case has gone
+  through four steps in three channels. By then hardly any single signal holds every word of the question: that
+  happened for 12 of the 1,741 questions. The live score lost the signal there too, all 12 times, but our code had
+  accepted none of the signals in these answers before either ([more](#why-no-catch-is-lost)).
 - **The extra word brings the signals back**, in 98 to 99% of the questions. On FakeMeko that is so by construction.
   It is off by default, and this count gives no reason to turn it on for the detector as it is.
 
@@ -165,8 +166,16 @@ The numbers are the same for all four searches, so each group has one line:
 
 A signal describes one event in one channel (login, device, transaction or support). So it can hold every word only
 of a short question. But code accepts another customer's signal only if the case in hand has at least four steps in
-three channels, and then the question has the words of all of them. Of the 1,741 questions with such a signal, 12
-came from a case that long. In the other 1,729 no signal could be accepted, whatever came back.
+three channels, and then the question has the words of all of them. So the 1,741 questions with such a signal fall
+into two parts:
+
+- **1,729 came from a shorter case.** There no signal could be accepted, whatever came back.
+- **12 came from a case that long:** three questions of world 115, in each of the four groups. As now, a signal with
+  every word came back for all 12. With the live score it came back for none. But code accepted no signal in these
+  answers, with either score, so there was nothing to lose.
+
+So the live score does reach long cases. That it cost nothing there is what these worlds show, on very few
+questions, and not a rule.
 
 For patterns it is the other way round: they are long and often hold every word (4,816 questions). There the lower
 score cannot push one out, because there are only three.
@@ -184,7 +193,7 @@ All 246 answers that kept such a signal belong to one question: "support contact
 email; support call from an unregistered number; caller number already heard about another account". On FakeMeko few
 other memories share many words with it, so even half a score is enough for a place among the best three. On live
 Meko memories on other topics are not that far away: in the probe they had a similarity of 0.33 to 0.51, and the
-halved ones scored 0.44. That is probably why live Meko loses these too.
+halved ones scored 0.44. That may be why live Meko returned fewer. We have not checked it.
 
 ## What is measured, and what is assumed
 
@@ -200,13 +209,15 @@ such a memory: the score is (similarity + 0.0070336) / 2, and every other memory
 | What | What we took | What we know |
 |---|---|---|
 | What a word is | Letters and digits, as FakeMeko reads them. "logins" is not "login", and "or" counts. | The probe's words were too plain to tell. |
-| The length of the question | The same number for every length. | The probe's questions had 12 to 14 words, small words not counted. So had 597 of the 1,741 questions here. mem0's public code has other numbers for other lengths, from 0.003 to 0.031. |
+| The length of the question | The same number for every length. | The probe's questions had 12 to 14 words, small words not counted. So had 597 of the 1,741 questions here (this number is not one of the rule's). mem0's public code has other numbers for other lengths, from 0.003 to 0.031. |
 | The similarity | FakeMeko's: how many words two texts share. | Live Meko's comes from a language model and is higher for texts on other topics. |
 | The lower limit of `memory_search` | It looks at the similarity, not at the lowered score. | Meko's documentation and mem0's public code say so. |
 | Names | Left out. | Live Meko raises some scores for named things. |
 
 The first two are what check (4) is for. It reads words as mem0's public code does and takes mem0's number for each
-length. Every count of this page is the same with it.
+length. It has an assumption of its own: mem0 makes that number from a value of the database, and we take 0.1 for
+every question, which is what [our local test](search-probe.md#the-first-suspect-a-full-match-halves-the-score) gave
+for the probe's texts. With (4) every count in the tables above is the same as with (2).
 
 ## The extra word
 
@@ -239,7 +250,7 @@ The decision turn in the Meko conversation has the same question in its metadata
 which no memory holds, was added for the search; the local trace names it". Its text is as before.
 
 It does not go together with the [retrieval gaps](retrieval-gaps.md) and the complete decision turns of the
-[live showcase](live-showcase.md) yet; both refuse it.
+[live showcase](live-showcase.md) yet: turning on both is refused.
 
 ## What this does not show
 

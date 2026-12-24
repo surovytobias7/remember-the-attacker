@@ -136,12 +136,12 @@ async def replay_with(world: World, detector: str, search: str) -> tuple[RunResu
 
 def came_back(store: Watched, events: set[str]) -> dict[str, dict[str, int]]:
     """Count 1 of the rule, for the updates of ``events``: the searches; those for which a memory of another
-    case held every word; those of them whose answer had at least one; those of them with a question as
-    long as the live probe's; and those of them whose case had enough steps for a signal to be accepted at all
-    (then a search asks for ten signals and not for three). The last one was added after the first count."""
-    names = ("searches", "one_stored", "came_back", "as_long_as_the_probe")
-    count = {SIGNALS: Counter(dict.fromkeys((*names, "case_long_enough"), 0)),
-             PATTERNS: Counter(dict.fromkeys(names, 0))}  # fmt: skip
+    case held every word; and those of them whose answer had at least one. Not in the rule: those of them with
+    a question as long as the live probe's."""
+    count = {
+        pack: Counter(searches=0, one_stored=0, came_back=0, as_long_as_the_probe=0)
+        for pack in (SIGNALS, PATTERNS)
+    }
     for event_id, (case_id, searches) in store.asked.items():
         if event_id not in events:
             continue
@@ -151,9 +151,30 @@ def came_back(store: Watched, events: set[str]) -> dict[str, dict[str, int]]:
                 searches=1, one_stored=bool(others), came_back=bool(others & search.returned),
                 as_long_as_the_probe=bool(others) and search.length in PROBED,
             )  # fmt: skip
-            if search.pack == SIGNALS:
-                count[SIGNALS]["case_long_enough"] += bool(others) and search.limit == CORROBORATION_LIMIT
     return {pack: dict(found) for pack, found in count.items()}
+
+
+def long_cases(store: Watched, result: RunResult, events: set[str]) -> dict[str, int]:
+    """Added after the count, to say why nothing changes: the questions of count 1 whose case had enough steps
+    for code to accept a signal at all (then a search asks for ten signals and not for three), how many of
+    them got a signal with every word back, and how many got any signal that code accepted."""
+    count = Counter(questions=0, came_back=0, accepted=0)
+    accepted = {
+        line["event_id"] for line in result.traces
+        if any(m["pack"] == SIGNALS and m["verified"] for m in line["memories_used"])
+    }  # fmt: skip
+    for event_id, (case_id, searches) in store.asked.items():
+        for search in searches:
+            others = {memory for memory, case in search.full.items() if case != case_id}
+            if (
+                event_id in events
+                and others
+                and (search.pack, search.limit) == (SIGNALS, CORROBORATION_LIMIT)
+            ):
+                count.update(
+                    questions=1, came_back=bool(others & search.returned), accepted=event_id in accepted
+                )
+    return dict(count)
 
 
 def questions_that_got_one(store: Watched, events: set[str]) -> dict[str, int]:
@@ -189,6 +210,7 @@ def measure(world: World, detector: str) -> dict[str, Any]:
         "genuine_flagged": compared["genuine_flagged"],
         "events": len(events),
         "every_word": {search: came_back(store, events) for search, store in stores.items()},
+        "long_cases": {search: long_cases(stores[search], run, events) for search, run in runs.items()},
         "came_back_for": questions_that_got_one(stores[MEASURED], events),
         "updates_with_an_accepted_signal": {
             search: sum(
@@ -235,6 +257,13 @@ def total(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
                     for name in rows[0]["every_word"][search][pack]
                 }
                 for pack in (SIGNALS, PATTERNS)
+            }
+            for search in SEARCHES
+        },
+        "long_cases": {
+            search: {
+                name: sum(row["long_cases"][search][name] for row in rows)
+                for name in ("questions", "came_back", "accepted")
             }
             for search in SEARCHES
         },

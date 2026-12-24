@@ -88,8 +88,7 @@
                 "searches": 2266,
                 "one_stored": 478,
                 "came_back": 470,
-                "as_long_as_the_probe": 174,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 174
               },
               "patterns": {
                 "searches": 2266,
@@ -103,8 +102,7 @@
                 "searches": 2266,
                 "one_stored": 478,
                 "came_back": 105,
-                "as_long_as_the_probe": 174,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 174
               },
               "patterns": {
                 "searches": 2266,
@@ -118,8 +116,7 @@
                 "searches": 2266,
                 "one_stored": 478,
                 "came_back": 470,
-                "as_long_as_the_probe": 174,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 174
               },
               "patterns": {
                 "searches": 2266,
@@ -133,8 +130,7 @@
                 "searches": 2266,
                 "one_stored": 478,
                 "came_back": 105,
-                "as_long_as_the_probe": 174,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 174
               },
               "patterns": {
                 "searches": 2266,
@@ -142,6 +138,28 @@
                 "came_back": 1194,
                 "as_long_as_the_probe": 204
               }
+            }
+          },
+          "long_cases": {
+            "as_now": {
+              "questions": 3,
+              "came_back": 3,
+              "accepted": 0
+            },
+            "measured": {
+              "questions": 3,
+              "came_back": 0,
+              "accepted": 0
+            },
+            "measured_and_extra_word": {
+              "questions": 3,
+              "came_back": 3,
+              "accepted": 0
+            },
+            "published": {
+              "questions": 3,
+              "came_back": 0,
+              "accepted": 0
             }
           },
           "came_back_for": {
@@ -225,8 +243,7 @@
                 "searches": 2069,
                 "one_stored": 439,
                 "came_back": 432,
-                "as_long_as_the_probe": 158,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 158
               },
               "patterns": {
                 "searches": 2069,
@@ -240,8 +257,7 @@
                 "searches": 2069,
                 "one_stored": 439,
                 "came_back": 64,
-                "as_long_as_the_probe": 158,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 158
               },
               "patterns": {
                 "searches": 2069,
@@ -255,8 +271,7 @@
                 "searches": 2069,
                 "one_stored": 439,
                 "came_back": 432,
-                "as_long_as_the_probe": 158,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 158
               },
               "patterns": {
                 "searches": 2069,
@@ -270,8 +285,7 @@
                 "searches": 2069,
                 "one_stored": 439,
                 "came_back": 64,
-                "as_long_as_the_probe": 158,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 158
               },
               "patterns": {
                 "searches": 2069,
@@ -279,6 +293,28 @@
                 "came_back": 1236,
                 "as_long_as_the_probe": 245
               }
+            }
+          },
+          "long_cases": {
+            "as_now": {
+              "questions": 3,
+              "came_back": 3,
+              "accepted": 0
+            },
+            "measured": {
+              "questions": 3,
+              "came_back": 0,
+              "accepted": 0
+            },
+            "measured_and_extra_word": {
+              "questions": 3,
+              "came_back": 3,
+              "accepted": 0
+            },
+            "published": {
+              "questions": 3,
+              "came_back": 0,
+              "accepted": 0
             }
           },
           "came_back_for": {
@@ -354,8 +390,7 @@
                   "searches": 143,
                   "one_stored": 32,
                   "came_back": 32,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 143,
@@ -369,8 +404,7 @@
                   "searches": 143,
                   "one_stored": 32,
                   "came_back": 5,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 143,
@@ -384,8 +418,7 @@
                   "searches": 143,
                   "one_stored": 32,
                   "came_back": 32,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 143,
@@ -399,8 +432,7 @@
                   "searches": 143,
                   "one_stored": 32,
                   "came_back": 5,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 143,
@@ -408,6 +440,28 @@
                   "came_back": 67,
                   "as_long_as_the_probe": 9
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -491,8 +545,7 @@
                   "searches": 126,
                   "one_stored": 28,
                   "came_back": 28,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 126,
@@ -506,8 +559,7 @@
                   "searches": 126,
                   "one_stored": 28,
                   "came_back": 2,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 126,
@@ -521,8 +573,7 @@
                   "searches": 126,
                   "one_stored": 28,
                   "came_back": 28,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 126,
@@ -536,8 +587,7 @@
                   "searches": 126,
                   "one_stored": 28,
                   "came_back": 2,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 126,
@@ -545,6 +595,28 @@
                   "came_back": 55,
                   "as_long_as_the_probe": 6
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -631,8 +703,7 @@
                   "searches": 100,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 100,
@@ -646,8 +717,7 @@
                   "searches": 100,
                   "one_stored": 17,
                   "came_back": 5,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 100,
@@ -661,8 +731,7 @@
                   "searches": 100,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 100,
@@ -676,8 +745,7 @@
                   "searches": 100,
                   "one_stored": 17,
                   "came_back": 5,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 100,
@@ -685,6 +753,28 @@
                   "came_back": 56,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -768,8 +858,7 @@
                   "searches": 84,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 84,
@@ -783,8 +872,7 @@
                   "searches": 84,
                   "one_stored": 17,
                   "came_back": 4,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 84,
@@ -798,8 +886,7 @@
                   "searches": 84,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 84,
@@ -813,8 +900,7 @@
                   "searches": 84,
                   "one_stored": 17,
                   "came_back": 4,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 84,
@@ -822,6 +908,28 @@
                   "came_back": 60,
                   "as_long_as_the_probe": 14
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -908,8 +1016,7 @@
                   "searches": 105,
                   "one_stored": 20,
                   "came_back": 19,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 105,
@@ -923,8 +1030,7 @@
                   "searches": 105,
                   "one_stored": 20,
                   "came_back": 5,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 105,
@@ -938,8 +1044,7 @@
                   "searches": 105,
                   "one_stored": 20,
                   "came_back": 19,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 105,
@@ -953,8 +1058,7 @@
                   "searches": 105,
                   "one_stored": 20,
                   "came_back": 5,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 105,
@@ -962,6 +1066,28 @@
                   "came_back": 50,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -1045,8 +1171,7 @@
                   "searches": 101,
                   "one_stored": 22,
                   "came_back": 21,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 101,
@@ -1060,8 +1185,7 @@
                   "searches": 101,
                   "one_stored": 22,
                   "came_back": 0,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 101,
@@ -1075,8 +1199,7 @@
                   "searches": 101,
                   "one_stored": 22,
                   "came_back": 21,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 101,
@@ -1090,8 +1213,7 @@
                   "searches": 101,
                   "one_stored": 22,
                   "came_back": 0,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 101,
@@ -1099,6 +1221,28 @@
                   "came_back": 54,
                   "as_long_as_the_probe": 11
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -1183,8 +1327,7 @@
                   "searches": 97,
                   "one_stored": 15,
                   "came_back": 15,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 97,
@@ -1198,8 +1341,7 @@
                   "searches": 97,
                   "one_stored": 15,
                   "came_back": 4,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 97,
@@ -1213,8 +1355,7 @@
                   "searches": 97,
                   "one_stored": 15,
                   "came_back": 15,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 97,
@@ -1228,8 +1369,7 @@
                   "searches": 97,
                   "one_stored": 15,
                   "came_back": 4,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 97,
@@ -1237,6 +1377,28 @@
                   "came_back": 53,
                   "as_long_as_the_probe": 11
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -1320,8 +1482,7 @@
                   "searches": 88,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 88,
@@ -1335,8 +1496,7 @@
                   "searches": 88,
                   "one_stored": 17,
                   "came_back": 2,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 88,
@@ -1350,8 +1510,7 @@
                   "searches": 88,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 88,
@@ -1365,8 +1524,7 @@
                   "searches": 88,
                   "one_stored": 17,
                   "came_back": 2,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 88,
@@ -1374,6 +1532,28 @@
                   "came_back": 59,
                   "as_long_as_the_probe": 16
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -1460,8 +1640,7 @@
                   "searches": 105,
                   "one_stored": 27,
                   "came_back": 26,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 105,
@@ -1475,8 +1654,7 @@
                   "searches": 105,
                   "one_stored": 27,
                   "came_back": 7,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 105,
@@ -1490,8 +1668,7 @@
                   "searches": 105,
                   "one_stored": 27,
                   "came_back": 26,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 105,
@@ -1505,8 +1682,7 @@
                   "searches": 105,
                   "one_stored": 27,
                   "came_back": 7,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 105,
@@ -1514,6 +1690,28 @@
                   "came_back": 57,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -1597,8 +1795,7 @@
                   "searches": 85,
                   "one_stored": 18,
                   "came_back": 18,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 85,
@@ -1612,8 +1809,7 @@
                   "searches": 85,
                   "one_stored": 18,
                   "came_back": 4,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 85,
@@ -1627,8 +1823,7 @@
                   "searches": 85,
                   "one_stored": 18,
                   "came_back": 18,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 85,
@@ -1642,8 +1837,7 @@
                   "searches": 85,
                   "one_stored": 18,
                   "came_back": 4,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 85,
@@ -1651,6 +1845,28 @@
                   "came_back": 52,
                   "as_long_as_the_probe": 11
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -1737,8 +1953,7 @@
                   "searches": 109,
                   "one_stored": 20,
                   "came_back": 20,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 109,
@@ -1752,8 +1967,7 @@
                   "searches": 109,
                   "one_stored": 20,
                   "came_back": 4,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 109,
@@ -1767,8 +1981,7 @@
                   "searches": 109,
                   "one_stored": 20,
                   "came_back": 20,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 109,
@@ -1782,8 +1995,7 @@
                   "searches": 109,
                   "one_stored": 20,
                   "came_back": 4,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 109,
@@ -1791,6 +2003,28 @@
                   "came_back": 68,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -1874,8 +2108,7 @@
                   "searches": 89,
                   "one_stored": 14,
                   "came_back": 14,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 89,
@@ -1889,8 +2122,7 @@
                   "searches": 89,
                   "one_stored": 14,
                   "came_back": 4,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 89,
@@ -1904,8 +2136,7 @@
                   "searches": 89,
                   "one_stored": 14,
                   "came_back": 14,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 89,
@@ -1919,8 +2150,7 @@
                   "searches": 89,
                   "one_stored": 14,
                   "came_back": 4,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 89,
@@ -1928,6 +2158,28 @@
                   "came_back": 63,
                   "as_long_as_the_probe": 9
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -2014,8 +2266,7 @@
                   "searches": 127,
                   "one_stored": 29,
                   "came_back": 29,
-                  "as_long_as_the_probe": 17,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 17
                 },
                 "patterns": {
                   "searches": 127,
@@ -2029,8 +2280,7 @@
                   "searches": 127,
                   "one_stored": 29,
                   "came_back": 11,
-                  "as_long_as_the_probe": 17,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 17
                 },
                 "patterns": {
                   "searches": 127,
@@ -2044,8 +2294,7 @@
                   "searches": 127,
                   "one_stored": 29,
                   "came_back": 29,
-                  "as_long_as_the_probe": 17,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 17
                 },
                 "patterns": {
                   "searches": 127,
@@ -2059,8 +2308,7 @@
                   "searches": 127,
                   "one_stored": 29,
                   "came_back": 11,
-                  "as_long_as_the_probe": 17,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 17
                 },
                 "patterns": {
                   "searches": 127,
@@ -2068,6 +2316,28 @@
                   "came_back": 57,
                   "as_long_as_the_probe": 13
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -2151,8 +2421,7 @@
                   "searches": 123,
                   "one_stored": 31,
                   "came_back": 29,
-                  "as_long_as_the_probe": 17,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 17
                 },
                 "patterns": {
                   "searches": 123,
@@ -2166,8 +2435,7 @@
                   "searches": 123,
                   "one_stored": 31,
                   "came_back": 9,
-                  "as_long_as_the_probe": 17,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 17
                 },
                 "patterns": {
                   "searches": 123,
@@ -2181,8 +2449,7 @@
                   "searches": 123,
                   "one_stored": 31,
                   "came_back": 29,
-                  "as_long_as_the_probe": 17,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 17
                 },
                 "patterns": {
                   "searches": 123,
@@ -2196,8 +2463,7 @@
                   "searches": 123,
                   "one_stored": 31,
                   "came_back": 9,
-                  "as_long_as_the_probe": 17,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 17
                 },
                 "patterns": {
                   "searches": 123,
@@ -2205,6 +2471,28 @@
                   "came_back": 69,
                   "as_long_as_the_probe": 15
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -2291,8 +2579,7 @@
                   "searches": 87,
                   "one_stored": 21,
                   "came_back": 20,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 87,
@@ -2306,8 +2593,7 @@
                   "searches": 87,
                   "one_stored": 21,
                   "came_back": 6,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 87,
@@ -2321,8 +2607,7 @@
                   "searches": 87,
                   "one_stored": 21,
                   "came_back": 20,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 87,
@@ -2336,8 +2621,7 @@
                   "searches": 87,
                   "one_stored": 21,
                   "came_back": 6,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 87,
@@ -2345,6 +2629,28 @@
                   "came_back": 52,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -2428,8 +2734,7 @@
                   "searches": 85,
                   "one_stored": 20,
                   "came_back": 19,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 85,
@@ -2443,8 +2748,7 @@
                   "searches": 85,
                   "one_stored": 20,
                   "came_back": 4,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 85,
@@ -2458,8 +2762,7 @@
                   "searches": 85,
                   "one_stored": 20,
                   "came_back": 19,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 85,
@@ -2473,8 +2776,7 @@
                   "searches": 85,
                   "one_stored": 20,
                   "came_back": 4,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 85,
@@ -2482,6 +2784,28 @@
                   "came_back": 55,
                   "as_long_as_the_probe": 14
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -2568,8 +2892,7 @@
                   "searches": 126,
                   "one_stored": 23,
                   "came_back": 23,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 126,
@@ -2583,8 +2906,7 @@
                   "searches": 126,
                   "one_stored": 23,
                   "came_back": 5,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 126,
@@ -2598,8 +2920,7 @@
                   "searches": 126,
                   "one_stored": 23,
                   "came_back": 23,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 126,
@@ -2613,8 +2934,7 @@
                   "searches": 126,
                   "one_stored": 23,
                   "came_back": 5,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 126,
@@ -2622,6 +2942,28 @@
                   "came_back": 70,
                   "as_long_as_the_probe": 6
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -2705,8 +3047,7 @@
                   "searches": 128,
                   "one_stored": 22,
                   "came_back": 22,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 128,
@@ -2720,8 +3061,7 @@
                   "searches": 128,
                   "one_stored": 22,
                   "came_back": 3,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 128,
@@ -2735,8 +3075,7 @@
                   "searches": 128,
                   "one_stored": 22,
                   "came_back": 22,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 128,
@@ -2750,8 +3089,7 @@
                   "searches": 128,
                   "one_stored": 22,
                   "came_back": 3,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 128,
@@ -2759,6 +3097,28 @@
                   "came_back": 73,
                   "as_long_as_the_probe": 8
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -2845,8 +3205,7 @@
                   "searches": 119,
                   "one_stored": 24,
                   "came_back": 24,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 119,
@@ -2860,8 +3219,7 @@
                   "searches": 119,
                   "one_stored": 24,
                   "came_back": 6,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 119,
@@ -2875,8 +3233,7 @@
                   "searches": 119,
                   "one_stored": 24,
                   "came_back": 24,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 119,
@@ -2890,8 +3247,7 @@
                   "searches": 119,
                   "one_stored": 24,
                   "came_back": 6,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 119,
@@ -2899,6 +3255,28 @@
                   "came_back": 72,
                   "as_long_as_the_probe": 19
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -2982,8 +3360,7 @@
                   "searches": 108,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 13,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 13
                 },
                 "patterns": {
                   "searches": 108,
@@ -2997,8 +3374,7 @@
                   "searches": 108,
                   "one_stored": 21,
                   "came_back": 7,
-                  "as_long_as_the_probe": 13,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 13
                 },
                 "patterns": {
                   "searches": 108,
@@ -3012,8 +3388,7 @@
                   "searches": 108,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 13,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 13
                 },
                 "patterns": {
                   "searches": 108,
@@ -3027,8 +3402,7 @@
                   "searches": 108,
                   "one_stored": 21,
                   "came_back": 7,
-                  "as_long_as_the_probe": 13,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 13
                 },
                 "patterns": {
                   "searches": 108,
@@ -3036,6 +3410,28 @@
                   "came_back": 77,
                   "as_long_as_the_probe": 24
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -3122,8 +3518,7 @@
                   "searches": 140,
                   "one_stored": 33,
                   "came_back": 31,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 140,
@@ -3137,8 +3532,7 @@
                   "searches": 140,
                   "one_stored": 33,
                   "came_back": 5,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 140,
@@ -3152,8 +3546,7 @@
                   "searches": 140,
                   "one_stored": 33,
                   "came_back": 31,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 140,
@@ -3167,8 +3560,7 @@
                   "searches": 140,
                   "one_stored": 33,
                   "came_back": 5,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 140,
@@ -3176,6 +3568,28 @@
                   "came_back": 48,
                   "as_long_as_the_probe": 12
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -3259,8 +3673,7 @@
                   "searches": 128,
                   "one_stored": 33,
                   "came_back": 31,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 128,
@@ -3274,8 +3687,7 @@
                   "searches": 128,
                   "one_stored": 33,
                   "came_back": 3,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 128,
@@ -3289,8 +3701,7 @@
                   "searches": 128,
                   "one_stored": 33,
                   "came_back": 31,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 128,
@@ -3304,8 +3715,7 @@
                   "searches": 128,
                   "one_stored": 33,
                   "came_back": 3,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 128,
@@ -3313,6 +3723,28 @@
                   "came_back": 54,
                   "as_long_as_the_probe": 15
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -3399,8 +3831,7 @@
                   "searches": 118,
                   "one_stored": 14,
                   "came_back": 14,
-                  "as_long_as_the_probe": 1,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 1
                 },
                 "patterns": {
                   "searches": 118,
@@ -3414,8 +3845,7 @@
                   "searches": 118,
                   "one_stored": 14,
                   "came_back": 1,
-                  "as_long_as_the_probe": 1,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 1
                 },
                 "patterns": {
                   "searches": 118,
@@ -3429,8 +3859,7 @@
                   "searches": 118,
                   "one_stored": 14,
                   "came_back": 14,
-                  "as_long_as_the_probe": 1,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 1
                 },
                 "patterns": {
                   "searches": 118,
@@ -3444,8 +3873,7 @@
                   "searches": 118,
                   "one_stored": 14,
                   "came_back": 1,
-                  "as_long_as_the_probe": 1,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 1
                 },
                 "patterns": {
                   "searches": 118,
@@ -3453,6 +3881,28 @@
                   "came_back": 57,
                   "as_long_as_the_probe": 6
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -3536,8 +3986,7 @@
                   "searches": 116,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 116,
@@ -3551,8 +4000,7 @@
                   "searches": 116,
                   "one_stored": 17,
                   "came_back": 0,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 116,
@@ -3566,8 +4014,7 @@
                   "searches": 116,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 116,
@@ -3581,8 +4028,7 @@
                   "searches": 116,
                   "one_stored": 17,
                   "came_back": 0,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 116,
@@ -3590,6 +4036,28 @@
                   "came_back": 63,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -3674,8 +4142,7 @@
                   "searches": 92,
                   "one_stored": 10,
                   "came_back": 10,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 92,
@@ -3689,8 +4156,7 @@
                   "searches": 92,
                   "one_stored": 10,
                   "came_back": 1,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 92,
@@ -3704,8 +4170,7 @@
                   "searches": 92,
                   "one_stored": 10,
                   "came_back": 10,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 92,
@@ -3719,8 +4184,7 @@
                   "searches": 92,
                   "one_stored": 10,
                   "came_back": 1,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 92,
@@ -3728,6 +4192,28 @@
                   "came_back": 51,
                   "as_long_as_the_probe": 4
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -3811,8 +4297,7 @@
                   "searches": 87,
                   "one_stored": 12,
                   "came_back": 12,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 87,
@@ -3826,8 +4311,7 @@
                   "searches": 87,
                   "one_stored": 12,
                   "came_back": 1,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 87,
@@ -3841,8 +4325,7 @@
                   "searches": 87,
                   "one_stored": 12,
                   "came_back": 12,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 87,
@@ -3856,8 +4339,7 @@
                   "searches": 87,
                   "one_stored": 12,
                   "came_back": 1,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 87,
@@ -3865,6 +4347,28 @@
                   "came_back": 53,
                   "as_long_as_the_probe": 8
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -3951,8 +4455,7 @@
                   "searches": 99,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 99,
@@ -3966,8 +4469,7 @@
                   "searches": 99,
                   "one_stored": 21,
                   "came_back": 5,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 99,
@@ -3981,8 +4483,7 @@
                   "searches": 99,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 99,
@@ -3996,8 +4497,7 @@
                   "searches": 99,
                   "one_stored": 21,
                   "came_back": 5,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 99,
@@ -4005,6 +4505,28 @@
                   "came_back": 58,
                   "as_long_as_the_probe": 7
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -4088,8 +4610,7 @@
                   "searches": 90,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 90,
@@ -4103,8 +4624,7 @@
                   "searches": 90,
                   "one_stored": 17,
                   "came_back": 0,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 90,
@@ -4118,8 +4638,7 @@
                   "searches": 90,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 90,
@@ -4133,8 +4652,7 @@
                   "searches": 90,
                   "one_stored": 17,
                   "came_back": 0,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 90,
@@ -4142,6 +4660,28 @@
                   "came_back": 50,
                   "as_long_as_the_probe": 4
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -4226,8 +4766,7 @@
                   "searches": 121,
                   "one_stored": 32,
                   "came_back": 32,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 121,
@@ -4241,8 +4780,7 @@
                   "searches": 121,
                   "one_stored": 32,
                   "came_back": 6,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 121,
@@ -4256,8 +4794,7 @@
                   "searches": 121,
                   "one_stored": 32,
                   "came_back": 32,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 121,
@@ -4271,8 +4808,7 @@
                   "searches": 121,
                   "one_stored": 32,
                   "came_back": 6,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 121,
@@ -4280,6 +4816,28 @@
                   "came_back": 53,
                   "as_long_as_the_probe": 14
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -4363,8 +4921,7 @@
                   "searches": 112,
                   "one_stored": 27,
                   "came_back": 27,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 112,
@@ -4378,8 +4935,7 @@
                   "searches": 112,
                   "one_stored": 27,
                   "came_back": 3,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 112,
@@ -4393,8 +4949,7 @@
                   "searches": 112,
                   "one_stored": 27,
                   "came_back": 27,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 112,
@@ -4408,8 +4963,7 @@
                   "searches": 112,
                   "one_stored": 27,
                   "came_back": 3,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 112,
@@ -4417,6 +4971,28 @@
                   "came_back": 56,
                   "as_long_as_the_probe": 13
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -4503,8 +5079,7 @@
                   "searches": 109,
                   "one_stored": 28,
                   "came_back": 28,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 109,
@@ -4518,8 +5093,7 @@
                   "searches": 109,
                   "one_stored": 28,
                   "came_back": 8,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 109,
@@ -4533,8 +5107,7 @@
                   "searches": 109,
                   "one_stored": 28,
                   "came_back": 28,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 109,
@@ -4548,8 +5121,7 @@
                   "searches": 109,
                   "one_stored": 28,
                   "came_back": 8,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 109,
@@ -4557,6 +5129,28 @@
                   "came_back": 63,
                   "as_long_as_the_probe": 8
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 3,
+                "came_back": 3,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 3,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 3,
+                "came_back": 3,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 3,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -4640,8 +5234,7 @@
                   "searches": 94,
                   "one_stored": 26,
                   "came_back": 26,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 94,
@@ -4655,8 +5248,7 @@
                   "searches": 94,
                   "one_stored": 26,
                   "came_back": 6,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 94,
@@ -4670,8 +5262,7 @@
                   "searches": 94,
                   "one_stored": 26,
                   "came_back": 26,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 94,
@@ -4685,8 +5276,7 @@
                   "searches": 94,
                   "one_stored": 26,
                   "came_back": 6,
-                  "as_long_as_the_probe": 11,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 11
                 },
                 "patterns": {
                   "searches": 94,
@@ -4694,6 +5284,28 @@
                   "came_back": 57,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 3,
+                "came_back": 3,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 3,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 3,
+                "came_back": 3,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 3,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -4780,8 +5392,7 @@
                   "searches": 117,
                   "one_stored": 25,
                   "came_back": 25,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 117,
@@ -4795,8 +5406,7 @@
                   "searches": 117,
                   "one_stored": 25,
                   "came_back": 4,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 117,
@@ -4810,8 +5420,7 @@
                   "searches": 117,
                   "one_stored": 25,
                   "came_back": 25,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 117,
@@ -4825,8 +5434,7 @@
                   "searches": 117,
                   "one_stored": 25,
                   "came_back": 4,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 117,
@@ -4834,6 +5442,28 @@
                   "came_back": 61,
                   "as_long_as_the_probe": 12
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -4917,8 +5547,7 @@
                   "searches": 104,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 104,
@@ -4932,8 +5561,7 @@
                   "searches": 104,
                   "one_stored": 21,
                   "came_back": 1,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 104,
@@ -4947,8 +5575,7 @@
                   "searches": 104,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 104,
@@ -4962,8 +5589,7 @@
                   "searches": 104,
                   "one_stored": 21,
                   "came_back": 1,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 104,
@@ -4971,6 +5597,28 @@
                   "came_back": 55,
                   "as_long_as_the_probe": 13
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -5057,8 +5705,7 @@
                   "searches": 100,
                   "one_stored": 29,
                   "came_back": 27,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 100,
@@ -5072,8 +5719,7 @@
                   "searches": 100,
                   "one_stored": 29,
                   "came_back": 5,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 100,
@@ -5087,8 +5733,7 @@
                   "searches": 100,
                   "one_stored": 29,
                   "came_back": 27,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 100,
@@ -5102,8 +5747,7 @@
                   "searches": 100,
                   "one_stored": 29,
                   "came_back": 5,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 100,
@@ -5111,6 +5755,28 @@
                   "came_back": 51,
                   "as_long_as_the_probe": 11
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -5194,8 +5860,7 @@
                   "searches": 94,
                   "one_stored": 26,
                   "came_back": 25,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 94,
@@ -5209,8 +5874,7 @@
                   "searches": 94,
                   "one_stored": 26,
                   "came_back": 3,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 94,
@@ -5224,8 +5888,7 @@
                   "searches": 94,
                   "one_stored": 26,
                   "came_back": 25,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 94,
@@ -5239,8 +5902,7 @@
                   "searches": 94,
                   "one_stored": 26,
                   "came_back": 3,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 94,
@@ -5248,6 +5910,28 @@
                   "came_back": 64,
                   "as_long_as_the_probe": 15
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -5334,8 +6018,7 @@
                   "searches": 118,
                   "one_stored": 29,
                   "came_back": 28,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 118,
@@ -5349,8 +6032,7 @@
                   "searches": 118,
                   "one_stored": 29,
                   "came_back": 4,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 118,
@@ -5364,8 +6046,7 @@
                   "searches": 118,
                   "one_stored": 29,
                   "came_back": 28,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 118,
@@ -5379,8 +6060,7 @@
                   "searches": 118,
                   "one_stored": 29,
                   "came_back": 4,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 118,
@@ -5388,6 +6068,28 @@
                   "came_back": 77,
                   "as_long_as_the_probe": 11
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -5471,8 +6173,7 @@
                   "searches": 111,
                   "one_stored": 29,
                   "came_back": 29,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 111,
@@ -5486,8 +6187,7 @@
                   "searches": 111,
                   "one_stored": 29,
                   "came_back": 2,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 111,
@@ -5501,8 +6201,7 @@
                   "searches": 111,
                   "one_stored": 29,
                   "came_back": 29,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 111,
@@ -5516,8 +6215,7 @@
                   "searches": 111,
                   "one_stored": 29,
                   "came_back": 2,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 111,
@@ -5525,6 +6223,28 @@
                   "came_back": 84,
                   "as_long_as_the_probe": 17
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -5611,8 +6331,7 @@
                   "searches": 134,
                   "one_stored": 29,
                   "came_back": 29,
-                  "as_long_as_the_probe": 12,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 12
                 },
                 "patterns": {
                   "searches": 134,
@@ -5626,8 +6345,7 @@
                   "searches": 134,
                   "one_stored": 29,
                   "came_back": 8,
-                  "as_long_as_the_probe": 12,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 12
                 },
                 "patterns": {
                   "searches": 134,
@@ -5641,8 +6359,7 @@
                   "searches": 134,
                   "one_stored": 29,
                   "came_back": 29,
-                  "as_long_as_the_probe": 12,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 12
                 },
                 "patterns": {
                   "searches": 134,
@@ -5656,8 +6373,7 @@
                   "searches": 134,
                   "one_stored": 29,
                   "came_back": 8,
-                  "as_long_as_the_probe": 12,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 12
                 },
                 "patterns": {
                   "searches": 134,
@@ -5665,6 +6381,28 @@
                   "came_back": 73,
                   "as_long_as_the_probe": 11
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -5748,8 +6486,7 @@
                   "searches": 116,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 116,
@@ -5763,8 +6500,7 @@
                   "searches": 116,
                   "one_stored": 21,
                   "came_back": 6,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 116,
@@ -5778,8 +6514,7 @@
                   "searches": 116,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 116,
@@ -5793,8 +6528,7 @@
                   "searches": 116,
                   "one_stored": 21,
                   "came_back": 6,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 116,
@@ -5802,6 +6536,28 @@
                   "came_back": 83,
                   "as_long_as_the_probe": 12
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -5910,8 +6666,7 @@
                 "searches": 2087,
                 "one_stored": 432,
                 "came_back": 427,
-                "as_long_as_the_probe": 143,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 143
               },
               "patterns": {
                 "searches": 2087,
@@ -5925,8 +6680,7 @@
                 "searches": 2087,
                 "one_stored": 432,
                 "came_back": 47,
-                "as_long_as_the_probe": 143,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 143
               },
               "patterns": {
                 "searches": 2087,
@@ -5940,8 +6694,7 @@
                 "searches": 2087,
                 "one_stored": 432,
                 "came_back": 427,
-                "as_long_as_the_probe": 143,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 143
               },
               "patterns": {
                 "searches": 2087,
@@ -5955,8 +6708,7 @@
                 "searches": 2087,
                 "one_stored": 432,
                 "came_back": 47,
-                "as_long_as_the_probe": 143,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 143
               },
               "patterns": {
                 "searches": 2087,
@@ -5964,6 +6716,28 @@
                 "came_back": 1175,
                 "as_long_as_the_probe": 187
               }
+            }
+          },
+          "long_cases": {
+            "as_now": {
+              "questions": 3,
+              "came_back": 3,
+              "accepted": 0
+            },
+            "measured": {
+              "questions": 3,
+              "came_back": 0,
+              "accepted": 0
+            },
+            "measured_and_extra_word": {
+              "questions": 3,
+              "came_back": 3,
+              "accepted": 0
+            },
+            "published": {
+              "questions": 3,
+              "came_back": 0,
+              "accepted": 0
             }
           },
           "came_back_for": {
@@ -6047,8 +6821,7 @@
                 "searches": 1979,
                 "one_stored": 392,
                 "came_back": 387,
-                "as_long_as_the_probe": 122,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 122
               },
               "patterns": {
                 "searches": 1979,
@@ -6062,8 +6835,7 @@
                 "searches": 1979,
                 "one_stored": 392,
                 "came_back": 30,
-                "as_long_as_the_probe": 122,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 122
               },
               "patterns": {
                 "searches": 1979,
@@ -6077,8 +6849,7 @@
                 "searches": 1979,
                 "one_stored": 392,
                 "came_back": 387,
-                "as_long_as_the_probe": 122,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 122
               },
               "patterns": {
                 "searches": 1979,
@@ -6092,8 +6863,7 @@
                 "searches": 1979,
                 "one_stored": 392,
                 "came_back": 30,
-                "as_long_as_the_probe": 122,
-                "case_long_enough": 3
+                "as_long_as_the_probe": 122
               },
               "patterns": {
                 "searches": 1979,
@@ -6101,6 +6871,28 @@
                 "came_back": 1211,
                 "as_long_as_the_probe": 222
               }
+            }
+          },
+          "long_cases": {
+            "as_now": {
+              "questions": 3,
+              "came_back": 3,
+              "accepted": 0
+            },
+            "measured": {
+              "questions": 3,
+              "came_back": 0,
+              "accepted": 0
+            },
+            "measured_and_extra_word": {
+              "questions": 3,
+              "came_back": 3,
+              "accepted": 0
+            },
+            "published": {
+              "questions": 3,
+              "came_back": 0,
+              "accepted": 0
             }
           },
           "came_back_for": {
@@ -6176,8 +6968,7 @@
                   "searches": 135,
                   "one_stored": 29,
                   "came_back": 29,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 135,
@@ -6191,8 +6982,7 @@
                   "searches": 135,
                   "one_stored": 29,
                   "came_back": 3,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 135,
@@ -6206,8 +6996,7 @@
                   "searches": 135,
                   "one_stored": 29,
                   "came_back": 29,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 135,
@@ -6221,8 +7010,7 @@
                   "searches": 135,
                   "one_stored": 29,
                   "came_back": 3,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 135,
@@ -6230,6 +7018,28 @@
                   "came_back": 60,
                   "as_long_as_the_probe": 7
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -6313,8 +7123,7 @@
                   "searches": 124,
                   "one_stored": 27,
                   "came_back": 27,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 124,
@@ -6328,8 +7137,7 @@
                   "searches": 124,
                   "one_stored": 27,
                   "came_back": 2,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 124,
@@ -6343,8 +7151,7 @@
                   "searches": 124,
                   "one_stored": 27,
                   "came_back": 27,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 124,
@@ -6358,8 +7165,7 @@
                   "searches": 124,
                   "one_stored": 27,
                   "came_back": 2,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 124,
@@ -6367,6 +7173,28 @@
                   "came_back": 54,
                   "as_long_as_the_probe": 6
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -6453,8 +7281,7 @@
                   "searches": 94,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 94,
@@ -6468,8 +7295,7 @@
                   "searches": 94,
                   "one_stored": 17,
                   "came_back": 2,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 94,
@@ -6483,8 +7309,7 @@
                   "searches": 94,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 94,
@@ -6498,8 +7323,7 @@
                   "searches": 94,
                   "one_stored": 17,
                   "came_back": 2,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 94,
@@ -6507,6 +7331,28 @@
                   "came_back": 57,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -6590,8 +7436,7 @@
                   "searches": 81,
                   "one_stored": 15,
                   "came_back": 15,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 81,
@@ -6605,8 +7450,7 @@
                   "searches": 81,
                   "one_stored": 15,
                   "came_back": 2,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 81,
@@ -6620,8 +7464,7 @@
                   "searches": 81,
                   "one_stored": 15,
                   "came_back": 15,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 81,
@@ -6635,8 +7478,7 @@
                   "searches": 81,
                   "one_stored": 15,
                   "came_back": 2,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 81,
@@ -6644,6 +7486,28 @@
                   "came_back": 57,
                   "as_long_as_the_probe": 12
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -6730,8 +7594,7 @@
                   "searches": 97,
                   "one_stored": 18,
                   "came_back": 18,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 97,
@@ -6745,8 +7608,7 @@
                   "searches": 97,
                   "one_stored": 18,
                   "came_back": 1,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 97,
@@ -6760,8 +7622,7 @@
                   "searches": 97,
                   "one_stored": 18,
                   "came_back": 18,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 97,
@@ -6775,8 +7636,7 @@
                   "searches": 97,
                   "one_stored": 18,
                   "came_back": 1,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 97,
@@ -6784,6 +7644,28 @@
                   "came_back": 51,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -6867,8 +7749,7 @@
                   "searches": 96,
                   "one_stored": 18,
                   "came_back": 18,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 96,
@@ -6882,8 +7763,7 @@
                   "searches": 96,
                   "one_stored": 18,
                   "came_back": 0,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 96,
@@ -6897,8 +7777,7 @@
                   "searches": 96,
                   "one_stored": 18,
                   "came_back": 18,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 96,
@@ -6912,8 +7791,7 @@
                   "searches": 96,
                   "one_stored": 18,
                   "came_back": 0,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 96,
@@ -6921,6 +7799,28 @@
                   "came_back": 50,
                   "as_long_as_the_probe": 9
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -7005,8 +7905,7 @@
                   "searches": 91,
                   "one_stored": 12,
                   "came_back": 12,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 91,
@@ -7020,8 +7919,7 @@
                   "searches": 91,
                   "one_stored": 12,
                   "came_back": 1,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 91,
@@ -7035,8 +7933,7 @@
                   "searches": 91,
                   "one_stored": 12,
                   "came_back": 12,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 91,
@@ -7050,8 +7947,7 @@
                   "searches": 91,
                   "one_stored": 12,
                   "came_back": 1,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 91,
@@ -7059,6 +7955,28 @@
                   "came_back": 48,
                   "as_long_as_the_probe": 9
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -7142,8 +8060,7 @@
                   "searches": 86,
                   "one_stored": 16,
                   "came_back": 16,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 86,
@@ -7157,8 +8074,7 @@
                   "searches": 86,
                   "one_stored": 16,
                   "came_back": 1,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 86,
@@ -7172,8 +8088,7 @@
                   "searches": 86,
                   "one_stored": 16,
                   "came_back": 16,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 86,
@@ -7187,8 +8102,7 @@
                   "searches": 86,
                   "one_stored": 16,
                   "came_back": 1,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 86,
@@ -7196,6 +8110,28 @@
                   "came_back": 58,
                   "as_long_as_the_probe": 16
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -7282,8 +8218,7 @@
                   "searches": 92,
                   "one_stored": 25,
                   "came_back": 24,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 92,
@@ -7297,8 +8232,7 @@
                   "searches": 92,
                   "one_stored": 25,
                   "came_back": 2,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 92,
@@ -7312,8 +8246,7 @@
                   "searches": 92,
                   "one_stored": 25,
                   "came_back": 24,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 92,
@@ -7327,8 +8260,7 @@
                   "searches": 92,
                   "one_stored": 25,
                   "came_back": 2,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 92,
@@ -7336,6 +8268,28 @@
                   "came_back": 55,
                   "as_long_as_the_probe": 9
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -7419,8 +8373,7 @@
                   "searches": 77,
                   "one_stored": 14,
                   "came_back": 14,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 77,
@@ -7434,8 +8387,7 @@
                   "searches": 77,
                   "one_stored": 14,
                   "came_back": 0,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 77,
@@ -7449,8 +8401,7 @@
                   "searches": 77,
                   "one_stored": 14,
                   "came_back": 14,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 77,
@@ -7464,8 +8415,7 @@
                   "searches": 77,
                   "one_stored": 14,
                   "came_back": 0,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 77,
@@ -7473,6 +8423,28 @@
                   "came_back": 44,
                   "as_long_as_the_probe": 7
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -7557,8 +8529,7 @@
                   "searches": 100,
                   "one_stored": 19,
                   "came_back": 19,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 100,
@@ -7572,8 +8543,7 @@
                   "searches": 100,
                   "one_stored": 19,
                   "came_back": 3,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 100,
@@ -7587,8 +8557,7 @@
                   "searches": 100,
                   "one_stored": 19,
                   "came_back": 19,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 100,
@@ -7602,8 +8571,7 @@
                   "searches": 100,
                   "one_stored": 19,
                   "came_back": 3,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 100,
@@ -7611,6 +8579,28 @@
                   "came_back": 64,
                   "as_long_as_the_probe": 9
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -7694,8 +8684,7 @@
                   "searches": 86,
                   "one_stored": 15,
                   "came_back": 15,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 86,
@@ -7709,8 +8698,7 @@
                   "searches": 86,
                   "one_stored": 15,
                   "came_back": 4,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 86,
@@ -7724,8 +8712,7 @@
                   "searches": 86,
                   "one_stored": 15,
                   "came_back": 15,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 86,
@@ -7739,8 +8726,7 @@
                   "searches": 86,
                   "one_stored": 15,
                   "came_back": 4,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 86,
@@ -7748,6 +8734,28 @@
                   "came_back": 65,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -7834,8 +8842,7 @@
                   "searches": 116,
                   "one_stored": 25,
                   "came_back": 25,
-                  "as_long_as_the_probe": 15,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 15
                 },
                 "patterns": {
                   "searches": 116,
@@ -7849,8 +8856,7 @@
                   "searches": 116,
                   "one_stored": 25,
                   "came_back": 6,
-                  "as_long_as_the_probe": 15,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 15
                 },
                 "patterns": {
                   "searches": 116,
@@ -7864,8 +8870,7 @@
                   "searches": 116,
                   "one_stored": 25,
                   "came_back": 25,
-                  "as_long_as_the_probe": 15,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 15
                 },
                 "patterns": {
                   "searches": 116,
@@ -7879,8 +8884,7 @@
                   "searches": 116,
                   "one_stored": 25,
                   "came_back": 6,
-                  "as_long_as_the_probe": 15,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 15
                 },
                 "patterns": {
                   "searches": 116,
@@ -7888,6 +8892,28 @@
                   "came_back": 77,
                   "as_long_as_the_probe": 17
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -7971,8 +8997,7 @@
                   "searches": 117,
                   "one_stored": 27,
                   "came_back": 25,
-                  "as_long_as_the_probe": 15,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 15
                 },
                 "patterns": {
                   "searches": 117,
@@ -7986,8 +9011,7 @@
                   "searches": 117,
                   "one_stored": 27,
                   "came_back": 6,
-                  "as_long_as_the_probe": 15,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 15
                 },
                 "patterns": {
                   "searches": 117,
@@ -8001,8 +9025,7 @@
                   "searches": 117,
                   "one_stored": 27,
                   "came_back": 25,
-                  "as_long_as_the_probe": 15,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 15
                 },
                 "patterns": {
                   "searches": 117,
@@ -8016,8 +9039,7 @@
                   "searches": 117,
                   "one_stored": 27,
                   "came_back": 6,
-                  "as_long_as_the_probe": 15,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 15
                 },
                 "patterns": {
                   "searches": 117,
@@ -8025,6 +9047,28 @@
                   "came_back": 79,
                   "as_long_as_the_probe": 17
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -8111,8 +9155,7 @@
                   "searches": 80,
                   "one_stored": 16,
                   "came_back": 16,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 80,
@@ -8126,8 +9169,7 @@
                   "searches": 80,
                   "one_stored": 16,
                   "came_back": 0,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 80,
@@ -8141,8 +9183,7 @@
                   "searches": 80,
                   "one_stored": 16,
                   "came_back": 16,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 80,
@@ -8156,8 +9197,7 @@
                   "searches": 80,
                   "one_stored": 16,
                   "came_back": 0,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 80,
@@ -8165,6 +9205,28 @@
                   "came_back": 45,
                   "as_long_as_the_probe": 5
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -8246,8 +9308,7 @@
                   "searches": 83,
                   "one_stored": 15,
                   "came_back": 15,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 83,
@@ -8261,8 +9322,7 @@
                   "searches": 83,
                   "one_stored": 15,
                   "came_back": 0,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 83,
@@ -8276,8 +9336,7 @@
                   "searches": 83,
                   "one_stored": 15,
                   "came_back": 15,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 83,
@@ -8291,8 +9350,7 @@
                   "searches": 83,
                   "one_stored": 15,
                   "came_back": 0,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 83,
@@ -8300,6 +9358,28 @@
                   "came_back": 52,
                   "as_long_as_the_probe": 11
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -8384,8 +9464,7 @@
                   "searches": 121,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 121,
@@ -8399,8 +9478,7 @@
                   "searches": 121,
                   "one_stored": 21,
                   "came_back": 4,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 121,
@@ -8414,8 +9492,7 @@
                   "searches": 121,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 121,
@@ -8429,8 +9506,7 @@
                   "searches": 121,
                   "one_stored": 21,
                   "came_back": 4,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 121,
@@ -8438,6 +9514,28 @@
                   "came_back": 70,
                   "as_long_as_the_probe": 7
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -8521,8 +9619,7 @@
                   "searches": 125,
                   "one_stored": 20,
                   "came_back": 20,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 125,
@@ -8536,8 +9633,7 @@
                   "searches": 125,
                   "one_stored": 20,
                   "came_back": 2,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 125,
@@ -8551,8 +9647,7 @@
                   "searches": 125,
                   "one_stored": 20,
                   "came_back": 20,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 125,
@@ -8566,8 +9661,7 @@
                   "searches": 125,
                   "one_stored": 20,
                   "came_back": 2,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 125,
@@ -8575,6 +9669,28 @@
                   "came_back": 75,
                   "as_long_as_the_probe": 9
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -8661,8 +9777,7 @@
                   "searches": 111,
                   "one_stored": 20,
                   "came_back": 20,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 111,
@@ -8676,8 +9791,7 @@
                   "searches": 111,
                   "one_stored": 20,
                   "came_back": 3,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 111,
@@ -8691,8 +9805,7 @@
                   "searches": 111,
                   "one_stored": 20,
                   "came_back": 20,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 111,
@@ -8706,8 +9819,7 @@
                   "searches": 111,
                   "one_stored": 20,
                   "came_back": 3,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 111,
@@ -8715,6 +9827,28 @@
                   "came_back": 69,
                   "as_long_as_the_probe": 18
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -8798,8 +9932,7 @@
                   "searches": 101,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 101,
@@ -8813,8 +9946,7 @@
                   "searches": 101,
                   "one_stored": 17,
                   "came_back": 3,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 101,
@@ -8828,8 +9960,7 @@
                   "searches": 101,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 101,
@@ -8843,8 +9974,7 @@
                   "searches": 101,
                   "one_stored": 17,
                   "came_back": 3,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 101,
@@ -8852,6 +9982,28 @@
                   "came_back": 70,
                   "as_long_as_the_probe": 20
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -8938,8 +10090,7 @@
                   "searches": 129,
                   "one_stored": 29,
                   "came_back": 27,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 129,
@@ -8953,8 +10104,7 @@
                   "searches": 129,
                   "one_stored": 29,
                   "came_back": 2,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 129,
@@ -8968,8 +10118,7 @@
                   "searches": 129,
                   "one_stored": 29,
                   "came_back": 27,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 129,
@@ -8983,8 +10132,7 @@
                   "searches": 129,
                   "one_stored": 29,
                   "came_back": 2,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 129,
@@ -8992,6 +10140,28 @@
                   "came_back": 61,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -9075,8 +10245,7 @@
                   "searches": 122,
                   "one_stored": 30,
                   "came_back": 28,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 122,
@@ -9090,8 +10259,7 @@
                   "searches": 122,
                   "one_stored": 30,
                   "came_back": 1,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 122,
@@ -9105,8 +10273,7 @@
                   "searches": 122,
                   "one_stored": 30,
                   "came_back": 28,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 122,
@@ -9120,8 +10287,7 @@
                   "searches": 122,
                   "one_stored": 30,
                   "came_back": 1,
-                  "as_long_as_the_probe": 9,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 9
                 },
                 "patterns": {
                   "searches": 122,
@@ -9129,6 +10295,28 @@
                   "came_back": 60,
                   "as_long_as_the_probe": 13
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -9215,8 +10403,7 @@
                   "searches": 105,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 3,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 3
                 },
                 "patterns": {
                   "searches": 105,
@@ -9230,8 +10417,7 @@
                   "searches": 105,
                   "one_stored": 17,
                   "came_back": 1,
-                  "as_long_as_the_probe": 3,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 3
                 },
                 "patterns": {
                   "searches": 105,
@@ -9245,8 +10431,7 @@
                   "searches": 105,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 3,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 3
                 },
                 "patterns": {
                   "searches": 105,
@@ -9260,8 +10445,7 @@
                   "searches": 105,
                   "one_stored": 17,
                   "came_back": 1,
-                  "as_long_as_the_probe": 3,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 3
                 },
                 "patterns": {
                   "searches": 105,
@@ -9269,6 +10453,28 @@
                   "came_back": 52,
                   "as_long_as_the_probe": 7
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -9352,8 +10558,7 @@
                   "searches": 108,
                   "one_stored": 18,
                   "came_back": 18,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 108,
@@ -9367,8 +10572,7 @@
                   "searches": 108,
                   "one_stored": 18,
                   "came_back": 0,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 108,
@@ -9382,8 +10586,7 @@
                   "searches": 108,
                   "one_stored": 18,
                   "came_back": 18,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 108,
@@ -9397,8 +10600,7 @@
                   "searches": 108,
                   "one_stored": 18,
                   "came_back": 0,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 108,
@@ -9406,6 +10608,28 @@
                   "came_back": 62,
                   "as_long_as_the_probe": 11
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -9490,8 +10714,7 @@
                   "searches": 88,
                   "one_stored": 13,
                   "came_back": 13,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 88,
@@ -9505,8 +10728,7 @@
                   "searches": 88,
                   "one_stored": 13,
                   "came_back": 1,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 88,
@@ -9520,8 +10742,7 @@
                   "searches": 88,
                   "one_stored": 13,
                   "came_back": 13,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 88,
@@ -9535,8 +10756,7 @@
                   "searches": 88,
                   "one_stored": 13,
                   "came_back": 1,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 88,
@@ -9544,6 +10764,28 @@
                   "came_back": 51,
                   "as_long_as_the_probe": 6
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -9627,8 +10869,7 @@
                   "searches": 86,
                   "one_stored": 13,
                   "came_back": 13,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 86,
@@ -9642,8 +10883,7 @@
                   "searches": 86,
                   "one_stored": 13,
                   "came_back": 1,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 86,
@@ -9657,8 +10897,7 @@
                   "searches": 86,
                   "one_stored": 13,
                   "came_back": 13,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 86,
@@ -9672,8 +10911,7 @@
                   "searches": 86,
                   "one_stored": 13,
                   "came_back": 1,
-                  "as_long_as_the_probe": 4,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 4
                 },
                 "patterns": {
                   "searches": 86,
@@ -9681,6 +10919,28 @@
                   "came_back": 53,
                   "as_long_as_the_probe": 8
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -9767,8 +11027,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 22,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 89,
@@ -9782,8 +11041,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 3,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 89,
@@ -9797,8 +11055,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 22,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 89,
@@ -9812,8 +11069,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 3,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 89,
@@ -9821,6 +11077,28 @@
                   "came_back": 55,
                   "as_long_as_the_probe": 7
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -9904,8 +11182,7 @@
                   "searches": 86,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 86,
@@ -9919,8 +11196,7 @@
                   "searches": 86,
                   "one_stored": 17,
                   "came_back": 0,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 86,
@@ -9934,8 +11210,7 @@
                   "searches": 86,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 86,
@@ -9949,8 +11224,7 @@
                   "searches": 86,
                   "one_stored": 17,
                   "came_back": 0,
-                  "as_long_as_the_probe": 2,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 2
                 },
                 "patterns": {
                   "searches": 86,
@@ -9958,6 +11232,28 @@
                   "came_back": 46,
                   "as_long_as_the_probe": 4
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -10042,8 +11338,7 @@
                   "searches": 116,
                   "one_stored": 31,
                   "came_back": 31,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 116,
@@ -10057,8 +11352,7 @@
                   "searches": 116,
                   "one_stored": 31,
                   "came_back": 6,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 116,
@@ -10072,8 +11366,7 @@
                   "searches": 116,
                   "one_stored": 31,
                   "came_back": 31,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 116,
@@ -10087,8 +11380,7 @@
                   "searches": 116,
                   "one_stored": 31,
                   "came_back": 6,
-                  "as_long_as_the_probe": 10,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 10
                 },
                 "patterns": {
                   "searches": 116,
@@ -10096,6 +11388,28 @@
                   "came_back": 62,
                   "as_long_as_the_probe": 14
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -10179,8 +11493,7 @@
                   "searches": 108,
                   "one_stored": 27,
                   "came_back": 27,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 108,
@@ -10194,8 +11507,7 @@
                   "searches": 108,
                   "one_stored": 27,
                   "came_back": 3,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 108,
@@ -10209,8 +11521,7 @@
                   "searches": 108,
                   "one_stored": 27,
                   "came_back": 27,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 108,
@@ -10224,8 +11535,7 @@
                   "searches": 108,
                   "one_stored": 27,
                   "came_back": 3,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 108,
@@ -10233,6 +11543,28 @@
                   "came_back": 63,
                   "as_long_as_the_probe": 13
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -10319,8 +11651,7 @@
                   "searches": 99,
                   "one_stored": 25,
                   "came_back": 25,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 99,
@@ -10334,8 +11665,7 @@
                   "searches": 99,
                   "one_stored": 25,
                   "came_back": 3,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 99,
@@ -10349,8 +11679,7 @@
                   "searches": 99,
                   "one_stored": 25,
                   "came_back": 25,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 99,
@@ -10364,8 +11693,7 @@
                   "searches": 99,
                   "one_stored": 25,
                   "came_back": 3,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 99,
@@ -10373,6 +11701,28 @@
                   "came_back": 54,
                   "as_long_as_the_probe": 4
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 3,
+                "came_back": 3,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 3,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 3,
+                "came_back": 3,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 3,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -10456,8 +11806,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 22,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 89,
@@ -10471,8 +11820,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 2,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 89,
@@ -10486,8 +11834,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 22,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 89,
@@ -10501,8 +11848,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 2,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 3
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 89,
@@ -10510,6 +11856,28 @@
                   "came_back": 53,
                   "as_long_as_the_probe": 6
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 3,
+                "came_back": 3,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 3,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 3,
+                "came_back": 3,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 3,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -10596,8 +11964,7 @@
                   "searches": 104,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 104,
@@ -10611,8 +11978,7 @@
                   "searches": 104,
                   "one_stored": 21,
                   "came_back": 2,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 104,
@@ -10626,8 +11992,7 @@
                   "searches": 104,
                   "one_stored": 21,
                   "came_back": 21,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 104,
@@ -10641,8 +12006,7 @@
                   "searches": 104,
                   "one_stored": 21,
                   "came_back": 2,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 104,
@@ -10650,6 +12014,28 @@
                   "came_back": 48,
                   "as_long_as_the_probe": 9
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -10733,8 +12119,7 @@
                   "searches": 97,
                   "one_stored": 16,
                   "came_back": 16,
-                  "as_long_as_the_probe": 3,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 3
                 },
                 "patterns": {
                   "searches": 97,
@@ -10748,8 +12133,7 @@
                   "searches": 97,
                   "one_stored": 16,
                   "came_back": 0,
-                  "as_long_as_the_probe": 3,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 3
                 },
                 "patterns": {
                   "searches": 97,
@@ -10763,8 +12147,7 @@
                   "searches": 97,
                   "one_stored": 16,
                   "came_back": 16,
-                  "as_long_as_the_probe": 3,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 3
                 },
                 "patterns": {
                   "searches": 97,
@@ -10778,8 +12161,7 @@
                   "searches": 97,
                   "one_stored": 16,
                   "came_back": 0,
-                  "as_long_as_the_probe": 3,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 3
                 },
                 "patterns": {
                   "searches": 97,
@@ -10787,6 +12169,28 @@
                   "came_back": 47,
                   "as_long_as_the_probe": 10
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -10871,8 +12275,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 21,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 89,
@@ -10886,8 +12289,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 0,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 89,
@@ -10901,8 +12303,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 21,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 89,
@@ -10916,8 +12317,7 @@
                   "searches": 89,
                   "one_stored": 22,
                   "came_back": 0,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 89,
@@ -10925,6 +12325,28 @@
                   "came_back": 59,
                   "as_long_as_the_probe": 9
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -11006,8 +12428,7 @@
                   "searches": 88,
                   "one_stored": 22,
                   "came_back": 21,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 88,
@@ -11021,8 +12442,7 @@
                   "searches": 88,
                   "one_stored": 22,
                   "came_back": 0,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 88,
@@ -11036,8 +12456,7 @@
                   "searches": 88,
                   "one_stored": 22,
                   "came_back": 21,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 88,
@@ -11051,8 +12470,7 @@
                   "searches": 88,
                   "one_stored": 22,
                   "came_back": 0,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 88,
@@ -11060,6 +12478,28 @@
                   "came_back": 64,
                   "as_long_as_the_probe": 13
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -11144,8 +12584,7 @@
                   "searches": 107,
                   "one_stored": 27,
                   "came_back": 26,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 107,
@@ -11159,8 +12598,7 @@
                   "searches": 107,
                   "one_stored": 27,
                   "came_back": 1,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 107,
@@ -11174,8 +12612,7 @@
                   "searches": 107,
                   "one_stored": 27,
                   "came_back": 26,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 107,
@@ -11189,8 +12626,7 @@
                   "searches": 107,
                   "one_stored": 27,
                   "came_back": 1,
-                  "as_long_as_the_probe": 7,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 7
                 },
                 "patterns": {
                   "searches": 107,
@@ -11198,6 +12634,28 @@
                   "came_back": 72,
                   "as_long_as_the_probe": 12
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -11281,8 +12739,7 @@
                   "searches": 106,
                   "one_stored": 26,
                   "came_back": 26,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 106,
@@ -11296,8 +12753,7 @@
                   "searches": 106,
                   "one_stored": 26,
                   "came_back": 0,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 106,
@@ -11311,8 +12767,7 @@
                   "searches": 106,
                   "one_stored": 26,
                   "came_back": 26,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 106,
@@ -11326,8 +12781,7 @@
                   "searches": 106,
                   "one_stored": 26,
                   "came_back": 0,
-                  "as_long_as_the_probe": 6,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 6
                 },
                 "patterns": {
                   "searches": 106,
@@ -11335,6 +12789,28 @@
                   "came_back": 79,
                   "as_long_as_the_probe": 16
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {},
@@ -11419,8 +12895,7 @@
                   "searches": 124,
                   "one_stored": 23,
                   "came_back": 23,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 124,
@@ -11434,8 +12909,7 @@
                   "searches": 124,
                   "one_stored": 23,
                   "came_back": 3,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 124,
@@ -11449,8 +12923,7 @@
                   "searches": 124,
                   "one_stored": 23,
                   "came_back": 23,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 124,
@@ -11464,8 +12937,7 @@
                   "searches": 124,
                   "one_stored": 23,
                   "came_back": 3,
-                  "as_long_as_the_probe": 8,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 8
                 },
                 "patterns": {
                   "searches": 124,
@@ -11473,6 +12945,28 @@
                   "came_back": 65,
                   "as_long_as_the_probe": 8
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {
@@ -11556,8 +13050,7 @@
                   "searches": 113,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 113,
@@ -11571,8 +13064,7 @@
                   "searches": 113,
                   "one_stored": 17,
                   "came_back": 3,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 113,
@@ -11586,8 +13078,7 @@
                   "searches": 113,
                   "one_stored": 17,
                   "came_back": 17,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 113,
@@ -11601,8 +13092,7 @@
                   "searches": 113,
                   "one_stored": 17,
                   "came_back": 3,
-                  "as_long_as_the_probe": 5,
-                  "case_long_enough": 0
+                  "as_long_as_the_probe": 5
                 },
                 "patterns": {
                   "searches": 113,
@@ -11610,6 +13100,28 @@
                   "came_back": 80,
                   "as_long_as_the_probe": 11
                 }
+              }
+            },
+            "long_cases": {
+              "as_now": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "measured_and_extra_word": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
+              },
+              "published": {
+                "questions": 0,
+                "came_back": 0,
+                "accepted": 0
               }
             },
             "came_back_for": {

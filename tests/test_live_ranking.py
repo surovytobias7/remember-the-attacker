@@ -32,6 +32,7 @@ from rta.detect.live_ranking import (
     SIGNALS,
 )
 from rta.detect.memory import MemoryMode, SharedMemory
+from rta.detect.pipeline import Pipeline
 from rta.detect.poisoning import Poisoning
 from rta.detect.retrieval_gaps import CURATOR, attach_gaps
 from rta.detect.run import AGENT_NAMES
@@ -258,8 +259,15 @@ def test_what_it_does_not_go_together_with() -> None:
     attach_extra_word(memory)
     with pytest.raises(ValueError, match="extra word"):
         attach_gaps(memory, there)
-    with pytest.raises(ValueError, match="extra word"):
-        asyncio.run(open_records("r", memory, there, enabled=True))
+    for first in (True, False):  # whichever is turned on first
+        memory = SharedMemory(MemoryMode.PATTERNS, there)
+        if first:
+            attach_extra_word(memory)
+        records = asyncio.run(open_records("r", memory, there, enabled=True))
+        if not first:
+            attach_extra_word(memory)
+        with pytest.raises(ValueError, match="extra word"):
+            Pipeline([], {}, memory, [], run_id="r", records=records)
 
 
 # ----- the count -----------------------------------------------------------------------------------
@@ -419,7 +427,19 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
     share = [f"{100 * a / b:.0f}%" for a, b in zip(back, stored, strict=True)]
     again = [a / b for a, b in zip(signals(EXTRA, "came_back"), stored, strict=True)]
     now = signals(AS_NOW, "came_back")
-    long_enough = sum(signals(MEASURED, "case_long_enough"))
+    long = {
+        search: Counter({
+            name: sum(total["long_cases"][search][name] for total in TOTAL.values())
+            for name in ("questions", "came_back", "accepted")
+        })
+        for search in (AS_NOW, MEASURED)
+    }  # fmt: skip
+    assert long[AS_NOW] == {"questions": 12, "came_back": 12, "accepted": 0}
+    assert long[MEASURED] == {"questions": 12, "came_back": 0, "accepted": 0}
+    for detector, kind in GROUPS:
+        rows = COUNTED["kinds"][kind]["worlds"]
+        asked = {row["seed"]: row[detector]["long_cases"][MEASURED]["questions"] for row in rows}
+        assert {seed: n for seed, n in asked.items() if n} == {115: 3}
     patterns = sum(t["every_word"][MEASURED][PATTERNS]["one_stored"] for t in TOTAL.values())
     assert 0.98 <= min(again) <= max(again) < 0.995
     kept: Counter[str] = Counter()
@@ -434,8 +454,12 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
         f"only {100 * sum(back[:2]) / sum(stored[:2]):.0f}% of these questions still get such a signal back"
         f" for one detector and {100 * sum(back[2:]) / sum(stored[2:]):.0f}% for the second. As now it is"
         f" {100 * sum(now[:2]) / sum(stored[:2]):.0f}% for both",
-        f"Of the {sum(stored):,} questions with such a signal, {long_enough} came from a case that long."
-        f" In the other {sum(stored) - long_enough:,} no signal could be accepted",
+        f"that happened for 12 of the {sum(stored):,} questions. The live score lost the signal there"
+        " too, all 12 times",
+        f"So the {sum(stored):,} questions with such a signal fall into two parts",
+        f"{sum(stored) - 12:,} came from a shorter case",
+        "three questions of world 115, in each of the four groups. As now, a signal with every word came"
+        " back for all 12. With the live score it came back for none",
         f"often hold every word ({patterns:,} questions)",
         f'All {times} answers that kept such a signal belong to one question: "{question}"',
         f"So had {sum(signals(MEASURED, 'as_long_as_the_probe'))} of the {sum(stored):,} questions here",

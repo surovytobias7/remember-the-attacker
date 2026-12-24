@@ -183,6 +183,8 @@ class Pipeline:
         trace: MekoTrace | None = None,  # the opt-in case files and token usage; None in every arm
         records: DecisionRecords | None = None,  # the opt-in complete decision turns; None in every arm
     ) -> None:
+        if records is not None and memory.extra_word is not None:  # they have no place for the question
+            raise ValueError("complete decision turns do not go together with the extra word")
         self.features = Features(accounts, reuse=reuse)
         self.agents = agents
         self.memory = memory
