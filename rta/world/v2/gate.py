@@ -2,12 +2,12 @@
 
 ``docs/v2-protocol.md`` (step 2 of "Evaluation and release gates") opens the test worlds only after
 code, model, prompts, manifest, cutoffs and policy are frozen in a separate v2 record, and only if
-calibration stayed within the benign budget. That record does not exist yet, and neither does the
-code that would verify it. Until both exist, every v2 test world is refused:
+calibration stayed within the benign budget. It did not: the plan stopped at its calibration on
+24 December 2026 (``docs/v2-calibration.md``). So there is no such record and no code that could
+verify one, and every v2 test world is refused:
 
 - no record at ``V2_FREEZE_PATH``: refused;
-- a record there: still refused, because nothing can verify it yet (a file alone proves nothing;
-  the future verifier must check every binding the protocol names before anything opens).
+- a record there: still refused, because nothing can verify it (a file alone proves nothing).
 
 The v1 tuning freeze record (``rta/tuning-freeze.json``) has no say over v2. No environment
 variable, flag or argument can point the gate at another record or skip it. Calibration worlds
