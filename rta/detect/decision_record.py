@@ -1,11 +1,12 @@
 """Opt-in: a decision turn that holds the whole decision, and the reader that gets it back.
 
 Off in every arm, the study, the replays and the demo; only the live showcase turns it on
-(``replay_world(..., complete_turns=True)``; docs/live-showcase.md, "The decision turn"). An arm's turn
-holds ids, signal names, the score, the guard's verdict and a short reasoning. A complete turn adds the
-action, the cutoff, what each part gave to the score, every recalled memory with what code decided about
-it and why, the playbook and the cards, the case file's reference, and what an analyst should look at.
-It is written after the score, the action and the guard are set, and nothing reads it back into a run.
+(``replay_world(..., complete_turns=True)``; docs/live-showcase.md, "The decision turn"), and so does the
+live run with two detectors (docs/live-second-detector.md). An arm's turn holds ids, signal names, the score,
+the guard's verdict and a short reasoning. A complete turn adds the action, the cutoff, what each part gave to
+the score, every recalled memory with what code decided about it and why, the playbook and the cards, the case
+file's reference, and what an analyst should look at. It is written after the score, the action and the guard
+are set, and nothing reads it back into a run.
 
 **Where it is.** ``input`` and ``reasoning`` stay exactly as in an arm's turn: Meko extracts memories from a
 turn's input, so what it can extract stays the same. ``output`` is the decision as text for a person,
@@ -56,6 +57,14 @@ from rta.detect.pipeline import (
     STEP_UP_AT,
 )
 from rta.detect.retrieval_gaps import NOT_OPENED, TOO_FEW, UNKNOWN
+from rta.detect.shared_patterns import (
+    BAD_SIGNATURE,
+    NOT_A_PATTERN,
+    OTHER_DATAPACK,
+    TEXT_CHANGED,
+    TOO_FEW_STEPS,
+    UNSIGNED,
+)
 
 if TYPE_CHECKING:
     from rta.detect.agents import Observation, PatternMatch
@@ -93,6 +102,13 @@ REASONS: Mapping[str, Mapping[str, str]] = {
         UNKNOWN: "it names no pattern that this run learned from an analyst",
         NOT_OPENED: "the case does not show its first step",
         TOO_FEW: "the case follows too few of its steps, or over too few channels",
+        # With the opt-in signed patterns, before any step is compared.
+        NOT_A_PATTERN: "it does not say that it is a pattern",
+        UNSIGNED: "it says that it is a confirmed pattern, but carries no signature of our detectors",
+        BAD_SIGNATURE: "its signature is not one that our detectors made for this content",
+        OTHER_DATAPACK: "it was signed for another datapack",
+        TEXT_CHANGED: "its text was changed after it was signed",
+        TOO_FEW_STEPS: "it has too few steps or channels for any case to follow it",
     },
 }
 
@@ -130,10 +146,11 @@ def explain(
             reason = signal_reason(memory.ledger, account_id, t, next(pointers, None))
             found["why"] = FOLLOWS if row["verified"] else reason
         else:
-            pattern = memory.patterns.get(str(row["pattern_id"]))
+            name = str(row["pattern_id"])
+            pattern = memory.patterns.get(name) or (memory.shared and memory.shared.recalled.get(name))
             matched = match(pattern.steps, case_steps) if pattern is not None else ()
             reason = UNKNOWN if pattern is None else TOO_FEW if matched else NOT_OPENED
-            found["why"] = FOLLOWS if row["verified"] else reason
+            found["why"] = FOLLOWS if row["verified"] else row.get("rejected", reason)
             found["matched_steps"] = len(matched)
             found["matched_channels"] = len({s.channel for s in matched})
         explained.append(found)
@@ -180,7 +197,8 @@ def from_trace(line: Mapping[str, Any]) -> dict[str, Any]:
             {"datapack": m["pack"], "memory_id": m["memory_id"], "score": m["score"],
              "accepted": m["verified"], "why": m["why"],
              **({"pattern_id": m["pattern_id"], "steps": m["matched_steps"],
-                 "channels": m["matched_channels"]} if m["pack"] == "patterns" else {})}
+                 "channels": m["matched_channels"]} if m["pack"] == "patterns" else {}),
+             **({"confirmed_by": m["confirmed_by"]["feed_id"]} if m.get("confirmed_by") else {})}
             for m in line["memories_used"]
         ],
         "own_case_memories": more["own_case_memories"],
@@ -295,7 +313,8 @@ def encode(decision: Mapping[str, Any]) -> dict[str, Any]:
         "memories": [
             _row(datapack=m["datapack"], id=m["memory_id"], score=m["score"],
                  verdict="accepted" if m["accepted"] else "rejected", why=m["why"],
-                 pattern=m.get("pattern_id"), steps=m.get("steps"), channels=m.get("channels"))
+                 pattern=m.get("pattern_id"), steps=m.get("steps"), channels=m.get("channels"),
+                 confirmed_by=m.get("confirmed_by"))
             for m in decision["memories"]
         ],
         "own_case_memories": decision["own_case_memories"],
@@ -357,6 +376,8 @@ def _decode(turn: Mapping[str, Any], data: Mapping[str, Any]) -> dict[str, Any]:
         if row["datapack"] == "patterns":
             memory |= {"pattern_id": row.get("pattern"), "steps": int(row["steps"]),
                        "channels": int(row["channels"])}  # fmt: skip
+        if "confirmed_by" in row:
+            memory["confirmed_by"] = row["confirmed_by"]
         memories.append(memory)
     return {
         **{key: data[key] for key in ("run_id", "case_id", "event_id", "action")},
@@ -446,6 +467,8 @@ def _parts(decision: Mapping[str, Any]) -> list[str]:
 def _memory(m: Mapping[str, Any]) -> str:
     score = "no score" if m["score"] is None else f"search score {m['score']:.3f}"
     name = f"{m['pattern_id']}, " if m.get("pattern_id") else ""
+    if m.get("confirmed_by"):  # a signed pattern: the analyst's confirmation that its signer names
+        name += f"signed for {m['confirmed_by']}, "
     far = f" ({m['steps']} steps over {m['channels']} channels)" if m.get("steps") else ""
     verdict, why = "ACCEPTED" if m["accepted"] else "rejected", REASONS[m["datapack"]].get(m["why"], m["why"])
     return f"- {verdict}: {name}memory {m['memory_id']} in the {m['datapack']} datapack, {score}: {why}{far}"
@@ -628,8 +651,8 @@ async def open_records(
     """The run's complete turns, or None when they are off."""
     if not enabled:
         return None
-    if not memory.on or memory.shared is not None:
-        raise ValueError("complete decision turns need memory on, and no shared patterns")
+    if not memory.on:
+        raise ValueError("complete decision turns need memory on")
     decider = gateways["decider"]
     # The title of the conversation that the gateway may have opened already, for a live run's probes.
     records = DecisionRecords(run_id, decider, f"{decider.agent_id} {decider.run_id or 'session'}")

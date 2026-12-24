@@ -59,8 +59,9 @@ searches.
 
 **What fits beside it in December:** [the pattern library](pattern-library.md), 60 patterns in one datapack
 and 53 context searches, about 3 minutes. It asks what this run cannot: whether a search over more patterns
-than it returns still finds one that code accepts. And, after this run and before the library, one world
-[whose returning attackers reuse no identifier](no-reuse.md): 183 searches of each kind, about an hour.
+than it returns still finds one that code accepts. And, after this run and before the library, one world with
+[two detectors that share only Meko](live-second-detector.md): 176 memory and 177 context searches, about an
+hour.
 
 **About 80 minutes**, by calculation: some 230 settle waits of 14 seconds and some 1,300 calls of about 1.2
 seconds. Plan two hours.

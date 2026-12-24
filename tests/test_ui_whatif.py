@@ -408,7 +408,7 @@ def test_switching_a_confirmation_off_replays_the_world(runs: Path, monkeypatch:
     assert next(iter(table["What happened, and why"])).startswith("**Lost.**")
     learned = next(t.value for t in at.table if "Confirmed by analyst" in t.value.columns)
     assert (learned["Confirmed by analyst"] == "yes").sum() == 2
-    assert at.tabs[1].caption[0].value == (
+    assert at.tabs[2].caption[0].value == (
         "What-if: on this tab, memory on is the replay without confirmed-2."
     )
 
@@ -453,8 +453,8 @@ def test_every_tab_works_without_each_confirmation(
         at.run()
         assert not at.exception, [e.value for e in at.exception]
         assert not at.error
-        assert len(at.tabs) == 6
+        assert len(at.tabs) == 7
         assert "not a result" in at.warning[0].value
         assert all((c in at.warning[0].value) == (c in withheld) for c in CONFIRMATIONS)
-        assert [t.caption[0].value.startswith("What-if: on this tab") for t in at.tabs[1:5]] == [True] * 4
-        assert at.tabs[5].caption[0].value == W.MEKO_NOTE
+        assert [t.caption[0].value.startswith("What-if: on this tab") for t in at.tabs[2:6]] == [True] * 4
+        assert at.tabs[1].caption[0].value == at.tabs[6].caption[0].value == W.STAYS_NOTE

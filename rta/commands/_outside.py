@@ -1,5 +1,6 @@
 """What the live runs outside the study have in common on the command line: ``rta showcase``, ``rta
-library`` and ``rta noreuse`` (their frame is ``rta.detect.showcase``). A helper module, not a command."""
+library``, ``rta noreuse``, ``rta secondlive`` and ``rta searchprobe`` (their frame is
+``rta.detect.showcase``). A helper module, not a command."""
 
 from __future__ import annotations
 
