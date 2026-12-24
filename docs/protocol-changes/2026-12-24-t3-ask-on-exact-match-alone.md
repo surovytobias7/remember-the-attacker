@@ -15,5 +15,6 @@ published number changes, and no reported world is built, read or run. Nothing r
   [`docs/ask-on-exact-match.md`](../ask-on-exact-match.md), committed and pushed before the code of the variant and
   before any count. A second commit, also before any code, added point 5 (two different remembered identifiers).
 - **After the first count.** Two descriptions were added: what ended the question, and today's detector at a higher
-  cutoff. The page names them. The rule and the variant did not change.
+  cutoff. The page names them. The review found one place where the code set aside more signs than the rule says; the code
+  was corrected, and the count run again gave the same file. The rule did not change.
 - **What follows.** Nothing is switched on.

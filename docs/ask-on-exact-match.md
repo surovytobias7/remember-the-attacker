@@ -173,8 +173,8 @@ Today's detector, the rules without memory and the blocklist give the numbers of
 
 ### Attacks and customers
 
-"Asked" are the customers who get at least one step-up. Most of them get it from every detector, collision or not.
-At 5% the variant makes 2,563 step-ups on genuine customers, against 2,396 today.
+"Asked" are the customers who get at least one step-up. Most of them get it from every detector, collision or not. At
+5% the variant makes 2,563 step-ups on genuine customers, against 2,396 today.
 
 | Share | Detector | Returning attacks caught, of 120 | All caught, of 220 | Genuine customers flagged, of 2,680 | Blocked | Held only | Asked |
 |---|---|---|---|---|---|---|---|
@@ -200,12 +200,12 @@ At 5% the variant makes 2,563 step-ups on genuine customers, against 2,396 today
 - **Neither line of the rule is crossed, one of them barely.** The variant catches 107, and the line was 102. It flags
   25 genuine customers more than the rules without memory, and the line was 26. With two customers more it would have
   spoken against the variant.
-- **Without colliding customers it only costs.** It spares nobody, loses the same three attacks and
-  catches the others as late.
+- **Without colliding customers it only costs.** It spares nobody, loses the same three attacks and catches the others
+  as late.
 - **Point 4 is worth 13 returning attacks.** Without the watch after the question the variant catches 94, fewer than
   the blocklist. The watch costs 15 genuine customers at 5%.
-- **The more suspicious reading of point 3 is close.** If one own sign is enough, the detector loses one attack instead of
-  three and flags 128 customers instead of 124. We do not switch to it here: it was named as secondary.
+- **The more suspicious reading of point 3 is close.** If one own sign is enough, the detector loses one attack
+  instead of three and flags 128 customers instead of 124. We do not switch to it here: it was named as secondary.
 
 ### The customers who collide
 
@@ -243,7 +243,8 @@ All 220 attacks by their first flag. The numbers are the same at every share of 
 
 Of the 160 attacks that today's detector and the variant both catch, the variant catches 103 later. The middle case
 falls from 39 to 24 minutes before the harm. Nothing in this study rewards an early catch, so the loss does not show
-in the counts above. In a bank these minutes are when an analyst could call the customer.
+in the counts above. (Over all 163 attacks that today's detector catches, its middle case is 38 minutes.) In a bank
+these minutes are when an analyst could call the customer.
 
 ### The three lost attacks
 
@@ -261,15 +262,17 @@ in the counts above. In a bank these minutes are when an analyst could call the 
   question came last.
 - **World 109:** a customer without a second factor, on a remembered device. The question came 34 minutes before the
   harm, and the attacker then added a payee. It did not count as new: the customer had added one of their own the
-  evening before, so the case already showed that sign. This is a weakness of point 4. The bank could not even ask for a
-  second factor here.
+  evening before, so the case already showed that sign. This is a weakness of point 4. The bank could not even ask for
+  a second factor here.
 
 In all three the variant asks before the harm and blocks the transfer itself. In the first two the attacker holds the
 second factor and would pass the question.
 
 ### If attackers had to answer
 
-The best case of the rule: whoever cannot answer is stopped.
+The best case of the rule: whoever cannot answer is stopped. The generator also says that a session thief holds a
+signed-in session, and the code would count that as an answer. The rule does not mention it, and no such attack is in
+waves 1 and 2, so no number depends on it.
 
 | Detector | Returning attacks stopped, of 120 | All stopped, of 220 |
 |---|---|---|
@@ -284,7 +287,9 @@ It changes little, and it does not bring the lost attacks back, because none of 
 
 ### Added after the first count
 
-Two numbers were not in the rule. They change nothing above.
+Two numbers were not in the rule. They change nothing above. The review of the code then found that a sign was set
+aside for any remembered identifier on its event, not only for one that the case had matched, as point 3 says. The
+code now follows the rule. No count changed.
 
 - **What ended the question.** Of the 107 returning attacks, 27 are caught because of a new sign after the question,
   57 because the score without the match reached the cutoff, 15 before the case had an exact match, 4 by a behaviour

@@ -12,8 +12,9 @@ block becomes a step-up while all of these hold for the case:
 4. since its first question, no event raised an own signal that the case did not show then;
 5. it has matched one remembered identifier only.
 
-Once one of 1-5 fails, the case is **released**: its actions are today's until it ends. Scores, cases, memory
-and turns never change, and an action is never raised. The own signals are weighed by the fixed rules, so the
+Once one of 1-5 fails, the case is **released**: its actions are today's until it ends. Scores, cases and
+memory never change, and an action is never raised. The decision turn has no action, except with the opt-in
+complete decision turns, which then name the step-up. The own signals are weighed by the fixed rules, so the
 variant is for rules agents only, and it reads the identifiers kept in process, not the event store's.
 """
 
@@ -23,7 +24,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from rta.detect.features import CHANNELS, OPEN_CASE_AT, WEIGHTS, Features, Signal, risk_of_weight
+from rta.detect.features import CHANNELS, OPEN_CASE_AT, WEIGHTS, Features, Signal, entities, risk_of_weight
 
 if TYPE_CHECKING:
     from rta.detect.agents import Observation, PatternMatch
@@ -90,7 +91,7 @@ class AskFirst:
         day0 = features.day0_devices.get(case.account_id, frozenset())
         state.matched |= memory.remembered(event, day0)
         state.behaviour |= bool(verified)
-        own = own_signals(window, events, memory, day0)
+        own = own_signals(window, events, state.matched, day0)
         names = frozenset(s.name for s in own)
         without = score_case(list(observations), [], case.corroboration)[0]
         if state.released is None and state.matched:
@@ -138,13 +139,13 @@ class AskFirst:
 def own_signals(
     window: Sequence[Signal],
     events: Mapping[str, Mapping[str, Any]],
-    memory: SharedMemory,
+    matched: set[tuple[str, str]],
     day0_devices: frozenset[str],
 ) -> list[Signal]:
-    """The signals of the window that no remembered identifier on the same event already says."""
+    """The signals of the window that no identifier the case has matched already says on the same event."""
     own = []
     for s in window:
-        kinds = {kind for kind, _ in memory.remembered(events[s.event_id], day0_devices)}
+        kinds = {pair[0] for pair in entities(events[s.event_id], day0_devices).items() if pair in matched}
         if not any(s.name in IMPLIED[kind] for kind in kinds):
             own.append(s)
     return own

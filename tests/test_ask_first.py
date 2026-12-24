@@ -6,12 +6,15 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from rta.detect.agents import PatternMatch, make_agents
-from rta.detect.ask_first import IMPLIED, NO_WATCH, ONE_SIGN, VARIANT, AskFirst, AskRule
+from rta.detect.ask_first import IMPLIED, NO_WATCH, ONE_SIGN, VARIANT, AskFirst, AskRule, own_signals
+from rta.detect.extra_word import attach_extra_word
 from rta.detect.features import WEIGHTS
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pipeline import Case, Pipeline
@@ -29,6 +32,7 @@ REMEMBERED = {
     ("device", "fp-bad"): "pattern-1",
     ("payee", "py-bad"): "pattern-1",
     ("ip", "ip-bad"): "pattern-2",
+    ("caller", "ph-bad"): "pattern-2",
 }
 
 
@@ -53,10 +57,14 @@ def money(n: int, kind: str, payee: str | None, eur: float | None = None, fp: st
     return event(n, "transaction", fp=fp, type=kind, payee_id=payee, amount_eur=eur)
 
 
-def run(events: list[dict[str, Any]], rule: AskRule | None) -> tuple[list[str], list[dict[str, Any]]]:
+def run(
+    events: list[dict[str, Any]], rule: AskRule | None, *, extra_word: bool = False
+) -> tuple[list[str], list[dict[str, Any]]]:
     """The actions and the traces."""
     gateway = MemoryGateway(FakeMeko(), FAKE_DATAPACKS, agent_id="rta-decider", run_id="ask")
     memory = SharedMemory(MemoryMode.PATTERNS, {"decider": gateway}, _indicators=dict(REMEMBERED))
+    if extra_word:
+        attach_extra_word(memory)
     ask = AskFirst(rule) if rule else None
     pipeline = Pipeline(ACCOUNTS, make_agents("rules"), memory, [], run_id="ask", ask=ask)
     result = asyncio.run(pipeline.run(events))
@@ -159,8 +167,54 @@ def test_a_verified_behaviour_match_ends_it():
     assert review([]) == "behaviour match"  # for the rest of the case
 
 
-def test_the_table_names_signals_of_the_detector():
+def test_the_table_is_the_page_s():
+    page = (Path(__file__).parents[1] / "docs" / "ask-on-exact-match.md").read_text("utf-8")
+    words = {
+        "the device is new to the customer": "new_device",
+        "another customer has used it": "device_reuse",
+        "a new payee was added": "new_payee",
+        "another customer has added it": "payee_reuse",
+        "the address belongs to a hosting provider": "hosting_ip",
+        "it is outside the home country": "foreign_geo",
+        "the number is not the customer's": "unregistered_caller",
+        "it was heard about another customer": "caller_reuse",
+    }
+    for name, kind in {
+        "Device": "device",
+        "Mule account": "payee",
+        "Server": "ip",
+        "Phone number": "caller",
+    }.items():
+        (cell,) = re.findall(rf"^\| {name} \| (.*) \|$", page, re.M)
+        assert {words[part] for part in cell.split("; ")} == IMPLIED[kind]
+    assert set(IMPLIED) == {kind for kind, _ in REMEMBERED}
     assert set().union(*IMPLIED.values()) <= set(WEIGHTS)
+
+
+def test_a_remembered_number_says_that_it_is_not_the_customer_s():
+    call = event(1, "support", medium="phone", intent="mfa_reset", caller_number_hash="ph-bad",
+                 kba_passed=True, transcript=["please"], agent_id="agent-1")  # fmt: skip
+    _, traces = run([call], VARIANT)
+    assert traces[-1]["ask_first"]["identifiers"] == ["caller"]
+    assert traces[-1]["ask_first"]["own_signals"] == ["sensitive_support"]
+
+
+def test_only_an_identifier_that_the_case_matched_explains_a_sign():
+    """The server is remembered, but it was confirmed after the case used it: it never was a match."""
+    memory = SharedMemory(MemoryMode.OFF, _indicators=dict(REMEMBERED))
+    features = Pipeline(ACCOUNTS, {}, memory, [], run_id="x").features
+    events = {"ev-00001": login(1, fp="fp-1", ip="ip-bad", asn="hosting")}
+    window = features.observe(events["ev-00001"])
+    assert [s.name for s in own_signals(window, events, {("device", "fp-bad")}, frozenset())] == [
+        "hosting_ip"
+    ]
+    assert own_signals(window, events, {("ip", "ip-bad")}, frozenset()) == []
+
+
+def test_the_trace_is_its_own_beside_the_extra_word():
+    (_, plain), (_, both) = run(SHARED_PHONE, VARIANT), run(SHARED_PHONE, VARIANT, extra_word=True)
+    assert [t["ask_first"] for t in plain] == [t["ask_first"] for t in both]
+    assert both[-1]["ask_first"]["asked_at"] == "ev-00002"
 
 
 @pytest.mark.parametrize(

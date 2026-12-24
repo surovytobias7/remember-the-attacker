@@ -335,9 +335,9 @@ class Pipeline:
             + list(corroborating)
         ))  # fmt: skip
         case.score, case.guard_ok, case.evidence_ids = score, guard_ok, evidence
-        asked = None
+        proof = None
         if self.ask is not None:  # the opt-in variant: actions only, after the score
-            asked = self.ask.review(
+            proof = self.ask.review(
                 case, event, window, verified, observations,
                 cutoff=self.cutoff, memory=self.memory, features=self.features, events=self.events,
             )  # fmt: skip
@@ -437,7 +437,7 @@ class Pipeline:
             self.traces[-1]["case_file"] = case_file
             self.traces[-1]["token_records"] = self.trace.update_tokens()
         if self.ask is not None:  # every arm's trace stays as it was
-            self.traces[-1]["ask_first"] = asked
+            self.traces[-1]["ask_first"] = proof
         if self.records is not None:  # every arm's trace stays as it was
             self.traces[-1]["decision_record"] = self.records.lines[event_id]
 

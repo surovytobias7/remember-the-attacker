@@ -14,6 +14,8 @@ import pytest
 from rta.cli import main
 from rta.detect import asking as study
 from rta.detect.asking import ASK, ASK_NO_WATCH, ASK_ONE_SIGN, BLOCKLIST, DETECTORS, MEMORY, OFF, WHEN
+from rta.detect.features import WEIGHTS, risk_of_weight
+from rta.world import generate
 
 DOCS = Path(__file__).parents[1] / "docs"
 TEXT = (DOCS / "ask-on-exact-match.md").read_text("utf-8")
@@ -171,6 +173,8 @@ def test_the_statements_of_the_page_are_the_count_s():
         f"{own['asked_without_a_second_factor']} of the {own['asked']} colliding customers who are"
         f" asked at 5% have"
         " no second factor",
+        f"(Over all {today['attacks']['all_caught']} attacks that today's detector catches, its"
+        f" middle case is {today['attacks']['median_minutes_before_the_harm']:.0f} minutes.)",
     ):
         assert statement in PAGE, statement
     assert sum(why.values()) == caught[ASK]
@@ -239,6 +243,22 @@ def test_one_lost_attack_by_hand(world):
     assert (study.when(world, MEMORY, campaign), study.when(world, ASK, campaign)) == ("before", "at")
     assert study.answer(world, campaign) == "yes"
     assert not study.stopped_at_best(world, ASK, campaign)
+
+
+def test_the_stories_of_the_lost_attacks():
+    phishing, helpdesk, stuffing = FIVE[ASK]["lost"]
+    assert risk_of_weight(sum(WEIGHTS[s] for s in ("hosting_ip", "foreign_geo", "new_device"))) >= 30
+    assert "the same signs on the new device give 27, and a raised limit gives 10" in PAGE
+    assert risk_of_weight(WEIGHTS["hosting_ip"] + WEIGHTS["foreign_geo"]) == 27
+    assert risk_of_weight(WEIGHTS["limit_change"]) == 10
+    assert "the support call falls just short of the 30" in PAGE
+    assert risk_of_weight(WEIGHTS["sensitive_support"] + WEIGHTS["unregistered_caller"]) == 27
+    assert f"the score is {helpdesk['highest_score_without_the_match']}, one point below the cutoff" in PAGE
+    assert helpdesk["highest_score_without_the_match"] == REPORT["cutoff"] - 1
+    assert f"The question came {stuffing['today_flagged_minutes_before']:.0f} minutes before the harm" in PAGE
+    assert [r["attacker_can_answer"] for r in (phishing, helpdesk)] == ["yes", "yes"]
+    assert {r["harm"] for r in FIVE[ASK]["lost"]} == {"cash_out"}
+    assert {c["playbook"] for c in generate(109).campaigns if c["wave"] < 3} == {"A1", "A2", "A4", "A5"}
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2, 3, 22, 99, 120, True])
