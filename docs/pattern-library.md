@@ -211,6 +211,9 @@ It takes about 3 minutes and one datapack of the plan's 50. It fits in December 
 leaves about 290 context searches, or before it: the showcase needs 415 to start, and about 570 would be
 left.
 
+The live answers are compared with live Meko's lower score for a pattern that holds every word of the question, and a
+second run with one more word in each question is prepared: [why live Meko chose as it did](library-ranking.md).
+
 ### The commands
 
 On the server, in the folder of the showcase, with the same two conditions: nothing else uses the Meko

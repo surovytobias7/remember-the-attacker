@@ -88,6 +88,7 @@ class Kind:
     packs: tuple[str, ...]  # the new datapacks it makes
     about: Mapping[str, Any]  # what its start line and its record say of it
     series: tuple[str, ...] = ()  # world keys that run once each, in this order; its own is one of them
+    most_datapacks: int = DATAPACK_SLOTS  # the most that the account may hold after it, if that is less
 
 
 @dataclass(frozen=True)
@@ -245,6 +246,11 @@ class Checks:
             raise LiveRunRefused(
                 f"{there} datapacks, {new} new and {kept} kept for the live replication are more than the"
                 f" plan's {DATAPACK_SLOTS}"
+            )
+        if there + new > self.kind.most_datapacks:
+            raise LiveRunRefused(
+                f"{there} datapacks and {new} new are more than the {self.kind.most_datapacks} that the"
+                " account may hold after this run"
             )
         return f"{there} of {DATAPACK_SLOTS} used, {new} needed, {kept} kept for the live replication"
 

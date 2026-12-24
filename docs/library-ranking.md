@@ -14,6 +14,26 @@ holds **every word of the question** about half its score.
 > **The questions.** Does the lowered score explain the library's answers? And would one more word in the
 > question, which no memory holds, bring back the patterns that code accepts?
 
+## In short
+
+- **Explained, with mem0's words.** Rank FakeMeko's patterns with the lowered score, read words as mem0's public code
+  does, and 35 of the 42 answers have the same three texts as live Meko's, in the same order. An accepted pattern
+  comes back for 105 of the 224 updates (live 110), and for 219 of the 224 the two say the same, yes or no.
+- **No live answer held a pattern with every word**: 0 of 114 places, where chance would give 45. This check needs no
+  similarity.
+- **With plain words it is only partly explained.** So the library also tells what the probe could not: small words
+  such as "by" do not seem to count for Meko.
+- **One more word should bring them back.** On FakeMeko it gives 219 of 224, by construction. For live Meko that is a
+  prediction, and [the run that would test it](#the-live-run-that-would-test-it) is prepared and has not run.
+
+This explains one run, with 16 different texts, on one day. We do not see Meko's code.
+
+To count it again, offline, in less than a minute:
+
+```sh
+uv run rta libraryranking
+```
+
 ## The rule
 
 Written and committed on 24 December 2026, before the live answers were compared with anything on this page.
@@ -136,3 +156,145 @@ with the extra word:
 - otherwise it **does not help**, also if it is more than 110.
 
 **All of it is reported, whatever it shows.**
+
+## The result
+
+Counted on 24 December 2026, after the rule's commit (`72c3d29`). All counts, and every question with its answers, are
+in [`docs/results/library-ranking.json`](results/library-ranking.json). The live answers are in
+[`docs/results/library-live-answers.jsonl`](results/library-live-answers.jsonl), as the run wrote them: 42 questions,
+then the ten most used once more, which got the same answers. The questions are made of our fixed phrases and the
+answers are names of simulated patterns. The command refuses a file that holds anything else.
+
+### Part 1: no answer holds a full pattern
+
+| | Plain words | mem0's words |
+|---|---|---|
+| Questions with a full pattern | 32 | 38 |
+| Places in their answers | 96 | 114 |
+| Places with a full pattern, live Meko | **0** | **0** |
+| By chance | 29.7 | 45.2 |
+| Test 1, other names for the texts: p | 0.010 | 0.003 |
+| Test 2, other questions for the answers: p | 0.17 | 0.23 |
+| Live Meko and full patterns | avoids | avoids |
+| Updates that only full patterns can serve | 26 | 114 |
+| Of these, served by live Meko | 0 | 0 |
+
+- **The stricter test does not confirm it.** Zero is the least there can be, but with so few groups many of their swaps
+  give zero as well. By itself it could be chance. The rule had said that this test decides nothing.
+- **All that live Meko missed is there.** With mem0's words, 114 updates can be served by full patterns only. Live Meko
+  missed exactly 114, and they are these.
+- **It is not the length of the texts.** The texts that are full for some question took 72 places in the answers to
+  questions for which they are not (by chance 66.9 with plain words, 51.4 with mem0's). They come back when they lack
+  a word.
+
+### Part 2: the same answers
+
+Compared with live Meko's 42 answers and its 224 updates:
+
+| Search | Texts shared, of 3 | All three | Patterns shared, of 3 | First text the same | All three in order | Updates with an accepted pattern | Updates with the same yes or no |
+|---|---|---|---|---|---|---|---|
+| FakeMeko as it is | 0.12 | 1 | 0.10 | 1 | 1 | 219 | 105 |
+| The measured score, plain words | 0.74 | 9 | 0.48 | 10 | 9 | 193 | 131 |
+| The measured score, mem0's words | **2.64** | **35** | **2.14** | **36** | **35** | **105** | **219** |
+| The shortest texts first | 0.21 | 3 | 0.10 | 3 | 3 | 0 | 114 |
+| Three at random | 0.22 | | 0.15 | 2.3 | 0.0 | 171.2 | 113.3 |
+
+Live Meko itself: 110 updates.
+
+By the rule: **explained** with mem0's words, **partly explained** with plain words. The rule takes the better of the
+two, which was two chances. The gap between them is large: 35 answers against 9.
+
+**An example.** The second most used question stands for 19 updates. It has nine phrases of an attack through the
+support line. FakeMeko returns three patterns of that same attack, and code accepts at least one of them for each of
+the 19. With mem0's words all three hold every word of the question. Live Meko returned three patterns of another attack, with a stolen password, which
+share only some of the words, and code accepts none of them. The measured score returns the same three texts.
+
+### Is that agreement cheap?
+
+*Added after the count, not in the rule. With mem0's words.*
+
+- **Without the full patterns few texts are left**, so a search could agree by luck. Three patterns drawn at random
+  from the rest would share 0.35 of 3 texts with live Meko, and serve 55.2 updates. So the similarity does its part
+  too: among the patterns that are left, FakeMeko's counted words and Meko's language model mostly choose the same.
+- **The order of writing does not matter.** In 30 random orders it is 2.64, 35 and 105 each time.
+- **Where no pattern is full** there is nothing to lower. That is so for 4 questions with 10 updates. Live Meko served
+  all 10, FakeMeko as it is 5. These are few, but they are the only live answers of this library without the effect.
+
+### What this does not show
+
+- **Not Meko's code.** The lowered score with mem0's words gives these answers. Another rule could give the same ones.
+- **Not that the similarities agree.** Our similarity counts shared words, Meko's comes from a language model. They
+  chose the same here, among few texts. For 7 of the 42 questions they did not.
+- **Not a library of 60 different patterns.** These have 16 texts, from few playbooks.
+- **No effect on the study.** There a world has three patterns and a search returns three, so a lowered score cannot
+  push one out ([more](live-ranking.md#why-no-catch-is-lost)).
+
+## One more word
+
+Updates that get an accepted pattern, of 224, on FakeMeko:
+
+| Score | The question alone | With "ocarina" |
+|---|---|---|
+| As it is | 219 | 219 |
+| The measured score, plain words | 193 | 219 |
+| The measured score, mem0's words | 105 | 219 |
+
+The last column is 219 by construction, as the rule says.
+
+**The prediction for live Meko:** with the extra word more than 171 updates get an accepted pattern, and probably 211 to
+219, which is what FakeMeko gives in different orders of writing. What speaks for it: part 2, the 10 updates without a
+full pattern, and the probe, in which the word put the full memory first in 6 of 6 answers.
+
+**What could make it wrong:**
+
+- In this library live Meko has never returned a full pattern. How it would order them we do not know.
+- The word changes the question's meaning for a language model. In the probe it moved the similarities by up to 0.06.
+  Here the texts resemble each other more, so a small move can change the order.
+- A second cause could hide behind the first.
+
+## The live run that would test it
+
+**It has not run.** `rta library --extra-word` is the [library run](pattern-library.md#the-live-run) with the extra word
+in each question, off by default. It stores the same 60 patterns in one new datapack and asks the 42 questions once.
+None is asked again: in the first run all ten repeats gave the same answer, and leaving them out saves ten searches.
+
+| Bucket | Calls | Allocation |
+|---|---|---|
+| `context_search` | 43 | 54 |
+| `memory_add` | 60 | 75 |
+
+About 2 minutes, one datapack, no model call. The numbers are the dry run's: one probe and 42 questions, and a quarter
+more as the allocation.
+
+**What limits it.**
+
+- **The month's quota.** The account has about 58 context searches left in December, and the run is refused if fewer than
+  54 are free. The count starts again on 1 January.
+- **The live replication comes first.** From 31 December, 18:00 UTC, the run is refused until the replication is
+  complete.
+- **Datapacks.** Ten stay free for the replication, and the account may hold 34 at most after this run. So the run is
+  refused if the portal lists more than 33 now.
+- Everything that [refuses the library run](pattern-library.md#the-live-run) refuses this one. It has a line of its own
+  in the live-run log, so the first run does not stand in its way. A second one needs `--again`.
+
+**The commands**, on the server and only on the owner's go. `<n>` is the number of datapacks that the portal lists now,
+`<count>` its context searches of this month, and `<commit>` a commit of `main` that has this page:
+
+```sh
+cd ~/live-showcase
+git fetch origin && git checkout --detach <commit> && uv sync --frozen
+RUNS="$PWD/data/generated/library-extra"; mkdir -p "$RUNS"
+
+uv run rta library --extra-word --out "$RUNS"     # the dry run: no quota
+RTA_MEKO_MODE=live uv run rta library --extra-word --check --datapacks <n> --portal context_search=<count>
+
+systemd-run --user --collect --unit=rta-library-extra --working-directory="$PWD" \
+  --setenv=PATH="$PATH" --setenv=RTA_MEKO_MODE=live --property=RuntimeMaxSec=1h \
+  --property=StandardOutput=append:"$RUNS/library.log" --property=StandardError=append:"$RUNS/library.log" \
+  "$PWD/.venv/bin/rta" library --extra-word --live-confirm --datapacks <n> \
+  --portal context_search=<count> --out "$RUNS"
+```
+
+The log ends with the counts beside FakeMeko's, how many returned patterns hold the extra word (0 is right), and what
+[the rule](#part-3-one-more-word) says: "brings them back", "helps" or "does not help". It is "cannot tell" if not every
+question was answered. `rta publish` does not take this run. Its result comes onto this page by hand, whatever it is.
