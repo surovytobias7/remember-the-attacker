@@ -145,7 +145,8 @@ It cannot show:
 - that Meko is **needed**. A loop over the process's own records does the same or better. A system of several
   processes has to keep a shared memory outside each of them, and that is what Meko is used for here. But this
   run's agents share one process, so it does not measure that either. [Two detectors](live-second-detector.md) come
-  closer: they share only Meko and a signing key. They, too, run in one process, one after the other, and have not run on live Meko yet;
+  closer: they share only Meko and a signing key. They, too, run in one process, one after the other, and
+  [ran on live Meko once](live-second-detector.md#the-live-result);
 - how **well** Meko's search chooses. In these four worlds it has at most three patterns to return, and is asked
   for three. A result other than FakeMeko's would come from a pattern that did not come back, or from the search
   for other customers' cases. [The pattern library](pattern-library.md) asks about choosing;

@@ -189,11 +189,38 @@ What is left for a search:
   page does not measure that.
 
 <!-- live-result: `rta publish` writes this section, never by hand -->
+
+## The live result
+
+> On 24 December 2026 the 60 confirmed patterns of 20 development worlds were stored in one datapack on live Meko. For 110 of 224 case updates (59 of 110 cases) one of the three patterns it returned was one that code accepts. On FakeMeko it was 219 (110 cases); three patterns drawn at random would do it for 171. The 60 patterns have 16 different texts. Exploratory, on development worlds: not a result of the study.
+
+| The case updates that were answered | Live Meko | FakeMeko |
+| --- | --- | --- |
+| Top 3 holds an accepted pattern, updates | 110 of 224 | 219 of 224 |
+| Top 3 holds an accepted pattern, cases | 59 of 110 | 110 of 110 |
+| Top 3 holds the own crew's accepted pattern, updates | 17 of 206 | 20 of 206 |
+| Top 3 holds the own crew's accepted pattern, cases | 10 of 96 | 12 of 96 |
+| First accepted one has the same playbook, updates | 104 of 104 | 201 of 201 |
+| First accepted one has the same playbook, cases | 54 of 54 | 96 of 96 |
+| First accepted one at rank 1, updates | 107 | 195 |
+| First accepted one at rank 2, updates | 3 | 14 |
+| First accepted one at rank 3, updates | 0 | 10 |
+| Three at random would do, updates | 171.2 | 171.2 |
+
+- The top 3 held an accepted pattern for 109 updates fewer than on FakeMeko. With all 224 updates answered, FakeMeko's own count moves between 211 and 219 with the order of writing alone, so a difference of a few updates says nothing.
+- 42 of 42 different queries were answered, for 224 of the 224 updates. Both columns count only these updates.
+- 0 queries got fewer than three patterns, and 0 hits were no pattern of the library.
+- Patterns shared with FakeMeko's answer: 3 of three for 0, 2 of three for 1, 1 of three for 2 and 0 of three for 39 queries. By text, as patterns with the same text can change places: 3 of three for 1, 2 of three for 0, 1 of three for 2 and 0 of three for 39.
+- Asked once more at the end, 10 of 10 queries got the same answer, and 10 the same patterns in any order.
+
+The run calls nothing of it incomplete.
+
+It took 3 minutes. Every number of this section is from [`results/library-live.json`](results/library-live.json).
 <!-- /live-result -->
 
 ## The live run
 
-**It <!-- live-status -->has not run<!-- /live-status -->.** `rta library --live-confirm` stores the 60 patterns in one new datapack on live Meko and
+**It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result))<!-- /live-status -->.** `rta library --live-confirm` stores the 60 patterns in one new datapack on live Meko and
 asks the 42 different queries of the 224 updates, so no sample is needed. It then asks the ten most used
 once more. The rule above says what is reported. One count was added after the offline result and before any
 live run: how many of a query's three answers have the same **text** as on FakeMeko, because patterns with

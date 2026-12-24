@@ -407,6 +407,7 @@ def test_every_incomplete_line_of_the_runs_code_may_be_published(live_file, monk
         for planted in (never, {"error": "INTERNAL"}, {"error": "TransportFailed"})
         for line in second_live._missing(ran, planted, Counter(), stopped)
     ]
+    live_file(SHOWCASE)  # made before the patch below, which would spoil it for every other test
     monkeypatch.setattr(showcase, "_look_at", lambda *_: [])
     states = ("failed", "processing", "not polled", "degraded", "failed: TransportFailed")
     changed = [{"replay": {"state": s}, "meko": {"state": s}} for s in ("degraded", "failed: MekoError")]

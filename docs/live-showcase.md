@@ -1,14 +1,13 @@
 # The live showcase: the FakeMeko-only features, once, on live Meko
 
-For the owner. `rta showcase` runs one development world on live Meko with everything on that has so far
-run on FakeMeko only: the fraud playbooks and the pattern cards in the knowledge base, a case file per
+For the owner. `rta showcase` runs one development world on live Meko with everything on that had run on FakeMeko only before: the fraud playbooks and the pattern cards in the knowledge base, a case file per
 decision as an artifact, the token-usage calls and the retrieval gaps, next to the shared signals, the
 confirmed patterns and the decision turns of arm C, which here hold
 [the whole decision](#the-decision-turn). The agents are the rules, so no model is called.
 With `--store postgres` the same run also keeps its events, exact joins, confirmed patterns, cases and
 decisions in PostgreSQL, on Meko's AMP or any other server: one run then shows both halves of the design
 together.
-**It <!-- live-status -->has not run yet. Every number<!-- /live-status --> on this page is counted on FakeMeko, measured on a local database or
+**It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result)). Every other number<!-- /live-status --> on this page is counted on FakeMeko, measured on a local database or
 calculated.** The code is
 [`rta/detect/showcase.py`](../rta/detect/showcase.py) and, for the database,
 [`rta/detect/showcase_store.py`](../rta/detect/showcase_store.py). All times are UTC.
@@ -20,12 +19,53 @@ calculated.** The code is
 | **Fallback** | [Two runs](#fallback-two-runs) of world 105: live Meko without a database, and, on any other day, a database with FakeMeko | Every part, but never together |
 
 All three need the same quota, and all three need Meko to make two new datapacks. On 22 December 2026 it made
-none ([yugabyte/meko#589](https://github.com/yugabyte/meko/issues/589)). Start only once that works again: the
+none ([yugabyte/meko#589](https://github.com/yugabyte/meko/issues/589)), so the starts of 22 and 23 December
+failed before anything was stored. On 24 December it made them again. Start only when that works: the
 run makes them after its first line in the live-run log, so a failure there is a failed run, and the next
 start needs `--again`.
 
 <!-- live-result: `rta publish` writes this section, never by hand -->
+
+## The live result
+
+> On 24 December 2026 one development world (105) ran on live Meko with rules agents: 233 decision turns, 236 memories, 233 case files stored as artifacts, six playbooks and 3 pattern cards indexed in the knowledge base. 6 of its 2,087 events were decided otherwise than in the same run on FakeMeko. It is a demonstration on one development world, not a result.
+
+| World 105, the whole month | Live Meko | FakeMeko |
+| --- | --- | --- |
+| Decision turns stored | 233 | 233 |
+| Memories stored | 236 | 236 |
+| Case files stored as artifacts | 233 | 233 |
+| Playbooks indexed in the knowledge base | 6 | 6 |
+| Pattern cards indexed in the knowledge base | 3 | 3 |
+| Token-usage records taken (0 tokens each: rules agents call no model) | 4 | 4 |
+| Case updates explained by a playbook that Meko returned | 225 | 233 |
+| Case updates whose own search returned the card that they name | 25 | 20 |
+| Searches of cases with a retrieval gap, found in Meko's search log | 33 | 88 |
+| Gaps that a later confirmation changed | 5 | 5 |
+
+Cases of waves 1 and 2 that were held or blocked on a recalled pattern alone, without an exact identifier or another case:
+
+| Case | Live Meko | FakeMeko |
+| --- | --- | --- |
+| `case-0039`, attack W2-04 | not one of them | block at 92 |
+| `case-0045`, attack W2-06 | not one of them | block at 81 |
+| `case-0046`, attack W2-05 | block at 76 | block at 76 |
+
+`case-0039` and `case-0045` were stopped this way on FakeMeko and not on live Meko: the run's file does not say why.
+
+World 105 was chosen because it shows a recalled pattern that counted. In the study most extra catches had an exact identifier instead ([counted here](results.md#what-memory-evidence-the-catches-had-description-no-test)).
+
+**INCOMPLETE, in the run's own words.** This is missing from the run or went wrong in it, and nothing above claims it:
+
+- gap searches not found in the search log: 55 (not found)
+- gap searches not verified by Meko: 2 (no logged search)
+
+It took 74 minutes. It was not the first start of this run. Every number of this section is from [`results/showcase-live.json`](results/showcase-live.json).
 <!-- /live-result -->
+
+**Why two cases are missing from that table** (read by hand from the run's own trace, which is not in Git): both
+attacks were blocked on live Meko too, `case-0039` at 93 and `case-0045` at 84. There live Meko also returned another
+customer's case with the same steps, so the recalled pattern did not stand alone.
 
 ## When
 

@@ -25,7 +25,7 @@ five times; whether that would stop the attacker, we do not count.
 ![The demo's second tab: without Meko, detector B never flags the attack; with A's signed pattern it blocks it](docs/images/ui-second-detector.png)
 
 _One chosen example, not a result; the agents follow fixed rules. [Sharing patterns](docs/shared-memory.md) is off
-in our study. Neither it nor the forgery has been tried on live Meko._
+in our study. On live Meko it ran once: [see below](#on-live-meko)._
 
 ## Try it
 
@@ -126,8 +126,17 @@ identifier the table gives nothing, and all 57 catches come with Meko. (Same mon
 
 ## On live Meko
 
-On 15-16 December 2026 one detector with Claude agents ran on live Meko, on the two months where its cutoffs were
-set ([details](docs/live-evidence.md); **not a study result**).
+**Two detectors, one Meko** (24 December 2026, fixed rules, one development month whose crews reuse no device,
+payee or number). Detector B started empty and shared only Meko and a key with A. It caught **3 of 6** returning
+attacks, all three a help-desk reset, as on FakeMeko. Counted offline, it catches none without Meko and one without
+A's signed patterns. A forged pattern came back in 5 of 5 searches and was rejected each time
+([every catch](docs/live-second-detector.md#the-live-result)).
+
+The same day another month ran with a case file for each of its 233 decisions, six playbooks and three pattern cards
+stored on Meko ([what it stored, and what is incomplete](docs/live-showcase.md#the-live-result)).
+
+On 15-16 December one detector with Claude agents ran on live Meko, on the two months where its cutoffs were
+set ([details](docs/live-evidence.md)). None of these runs is a study result.
 
 - **When a case changed and the agents were asked, 97.0% of actions were the same as on FakeMeko.** Over all events,
   most of which open no case, it is 99.5%. With the agents' answers held fixed, live Meko changes no action.
@@ -136,6 +145,9 @@ set ([details](docs/live-evidence.md); **not a study result**).
 - **Live Meko almost always left out other cases' notes that hold every word of the question.** It returned one for 1 of 89 such
   questions, FakeMeko for 98 of 98. [A live test with made-up notes](docs/search-probe.md) showed a cause: a note with
   every word got about half its score (3 of 3 questions). One extra word in the question put it first again.
+- **With many patterns stored, live Meko chose badly.** With 60 of them, one of the three it returned was usable for
+  110 of 224 case updates. On FakeMeko it was 219, and three picked at random would do for 171
+  ([the count](docs/pattern-library.md#the-live-result)). Our months hold three patterns each, so none was left out.
 
 ## Limits
 

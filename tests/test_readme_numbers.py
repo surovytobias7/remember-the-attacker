@@ -120,3 +120,36 @@ def test_the_option_that_asks_instead_of_blocking():
     ) in README
     minutes = "median_minutes_before_the_harm"
     assert asking["attacks"][minutes] < today["attacks"][minutes]
+
+
+def test_the_second_detector_on_live_meko():
+    run = result("second-live.json")
+    caught = {
+        way: [attack["playbook"] for attack in run["campaigns"] if attack[way]]
+        for way in ("this_run", "rebuild", "without_meko", "no_rebuild")
+    }
+    assert f"It caught **{len(caught['this_run'])} of {len(run['campaigns'])}** returning attacks" in README
+    assert caught["this_run"] == caught["rebuild"] == ["A5"] * 3  # the help-desk reset
+    assert (len(caught["without_meko"]), len(caught["no_rebuild"])) == (0, 1)
+    assert "it catches none without Meko and one without A's signed patterns" in README
+    planted = [hit["verdict"] for hit in run["planted"]["last_search"] if hit["planted"]]
+    verdicts = run["planted"]["verdicts"]["unsigned"] + planted.count("unsigned")
+    assert run["planted"]["came_back"] == run["planted"]["searches"]
+    assert f"came back in {verdicts} of {run['planted']['searches'] + 1} searches and was rejected" in README
+
+
+def test_what_the_showcase_stored_on_live_meko():
+    stored = result("showcase-live.json")["stored"]
+    assert stored["case_files"] == stored["decision_turns"]
+    turns = stored["decision_turns"]
+    assert f"a case file for each of its {turns} decisions, six playbooks and three" in README
+    assert (stored["playbooks_indexed"], stored["pattern_cards_indexed"]) == (6, 3)
+
+
+def test_the_library_on_live_meko():
+    run = result("library-live.json")
+    live, fake = (run[side]["hit_at_3"]["updates"] for side in ("this_run", "fakemeko"))
+    assert f"With {run['library']['patterns']} of them" in README
+    assert f"usable for {live['found']} of {live['of']} case updates." in README
+    assert f"case updates. On FakeMeko it was {fake['found']}, and three" in README
+    assert f"three picked at random would do for {run['this_run']['random_pick']:.0f}" in README

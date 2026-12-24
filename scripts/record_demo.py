@@ -410,11 +410,14 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
     (10, "Meko has six jobs", "meko usage", ("What we do with it",)),
     (
         10,
-        "Three ran on live Meko inside the detector",
+        "Five ran on live Meko inside the detector",
         "meko usage",
-        ("By the detector: arm C with the model agents, on the two tuning worlds, 15-16 December 2026.",),
+        (
+            "By the detector: arm C with the model agents, on the two tuning worlds, 15-16 December 2026.",
+            "one development world with rules agents, 24 December 2026.",
+        ),
     ),
-    (10, "Three ran live only by hand", "meko usage", ("By hand: a script in", "8-11 December 2026.")),
+    (10, "One ran live only by hand", "meko usage", ("By hand: a script in", "8-11 December 2026.")),
     (11, "becomes a card", "meko", ("1 · An analyst confirmed it", "and wrote the card pattern-2.md to")),
     (
         11,
@@ -482,13 +485,13 @@ SCORECARD: dict[str, tuple[str, dict[str, str]]] = {
     ),
     "Learning": (
         "in the detector",
-        {"Learning": "Patterns: yes, by the detector. Self-learning tools: yes, by hand"},
+        {
+            "Learning": "Patterns: yes, by the detector. "
+            "Self-learning tools: yes, by the detector in the live showcase, in part"
+        },
     ),
-    "Knowledge": (
-        "by hand: one playbook",
-        {"Knowledge": "Playbook: yes, by hand (one file). Cards: no"},
-    ),
-    "Artifacts": ("by hand: one file", {"Artifacts": "Yes, by hand (one file)"}),
+    "Knowledge": ("in the detector", {"Knowledge": "Yes, by the detector in the live showcase"}),
+    "Artifacts": ("in the detector", {"Artifacts": "Yes, by the detector in the live showcase"}),
     "Postgres": (
         "by hand: a load test",
         {
@@ -1384,10 +1387,9 @@ def film(script: Script, views: dict[str, View], cards: dict[str, View], portal:
 
     table = cards["Meko card"]
     c.cut(s10.start, table, table["all"], zoom=1)
-    named = [("shared memory", ON), ("decision traces", ON), ("and learning", ON), ("a playbook", "#ffffff"),
-             ("a case file", "#ffffff"), ("and a load test", "#ffffff")]  # fmt: skip
-    ends = [*(s10.when(words) for words, _ in named[1:3]), s10.when("Three ran live only"),
-            *(s10.when(words) for words, _ in named[4:]), s10.end]  # fmt: skip
+    named = [("shared memory", ON), ("decision traces", ON), ("learning from", ON),
+             ("fraud playbooks", ON), ("and case files", ON), ("a load test", "#ffffff")]  # fmt: skip
+    ends = [*(s10.when(words) for words, _ in named[1:5]), s10.when("One ran live only"), s10.end]
     for row, (words, color), end in zip(script.meko, named, ends, strict=True):
         c.mark(s10.when(words), end, table.at[row.part], color)
 

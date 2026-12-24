@@ -70,7 +70,7 @@ uv run --extra ui rta demo --seed 105        # opens http://127.0.0.1:8501 (loca
   - shot 6: **"What-if on development world 105 · rules agents · FakeMeko · not a result"**
   - shots 2, 9, 12 and 13: **"Frozen v1 study · 20 synthetic worlds · FakeMeko, not live Meko"**
   - shot 8: **"A test on 20 development worlds · rules agents · FakeMeko · not a study result"**
-  - shot 10: **"What ran on live Meko, 8-16 December 2026 · not a study result"**
+  - shot 10: **"What ran on live Meko, 8-24 December 2026 · not a study result"**
 
 ## Shots
 
@@ -105,12 +105,12 @@ And one card is a table, on the screen for the whole of its shot:
 | Shared memory | Four agents share what they see | in the detector |
 | Conversations | One turn per case update: the decision trace | in the detector |
 | Learning | A confirmed attack becomes a pattern | in the detector |
-| Knowledge | Fraud playbooks explain a decision | by hand: one playbook |
-| Artifacts | One case file per case update | by hand: one file |
+| Knowledge | Fraud playbooks explain a decision | in the detector |
+| Artifacts | One case file per case update | in the detector |
 | Postgres | Optional store: events, cases, identifiers | by hand: a load test |
 
-- **Meko card's note:** "In the detector: on two tuning worlds. By hand: with a script; the detector has used
-  these parts only offline. Pattern cards have run only offline."
+- **Meko card's note:** "In the detector: on two tuning worlds; knowledge and artifacts once, on a development world with rules
+  agents. By hand: with a script; the detector has used Postgres only locally."
 
 ### 1. One attack, twice (0:00-0:13)
 
@@ -207,11 +207,12 @@ flag came early.
 ### 10. What Meko does (2:37-2:57)
 
 **Screen:** the Meko card, all six rows from the first to the last picture of the shot. An outline goes round
-each row as it is named. The card leaves out Meko's self-learning tools, which ran live only by hand.
+each row as it is named. The card leaves out Meko's self-learning tools, of which the live
+showcase could check only a part.
 
-**Narration:** "Meko has six jobs here. Three ran on live Meko inside the detector: shared memory, decision
-traces, and learning from confirmed attacks. Three ran live only by hand: a playbook, a case file, and a load
-test on Postgres." (39 words)
+**Narration:** "Meko has six jobs here. Five ran on live Meko inside the detector: shared memory, decision
+traces, learning from confirmed attacks, fraud playbooks, and case files. One ran live only by hand: a load test on
+Postgres." (37 words)
 
 ### 11. What the memory holds (2:57-3:07)
 
@@ -263,10 +264,11 @@ No other shot moves, so a voice that was recorded over the rest still fits. Do n
 same memories as FakeMeko, that the study used it, or what it costs.
 
 **The Meko card and shot 10 do change,** with or without pictures: after such a run the scorecard in
-[`docs/meko-usage.md`](meko-usage.md#scorecard) says that more ran on live Meko.
+[`docs/meko-usage.md`](meko-usage.md#scorecard) says that more ran on live Meko. After the live showcase of 24 December
+2026 this page was changed so.
 
 - The recorder stops until three things agree with the scorecard: its own `SCORECARD`, the last column of the
-  card, and the two counts in shot 10's narration ("Three ran on live Meko inside the detector", "Three ran live
+  card, and the two counts in shot 10's narration ("Five ran on live Meko inside the detector", "One ran live
   only by hand"). When no part is left that ran only by hand, the second sentence must go.
 - It does not check the rest. Read these against the scorecard yourself: the parts that the narration names
   after each count, the card's note, and the dates in shot 10's caption. In the recorder, `film` ties the
@@ -284,14 +286,14 @@ The video does not mention it, because that sentence would be out of date when t
 - For example: "In January, three study worlds also ran on live Meko." Say only what the page says, name
   only the worlds that finished, and say so when the live counts were worse.
 - Change in this page shot 10's narration and word count, the times of shots 10 to 13, the Meko card's note,
-  which names only the tuning worlds, and shot 10's caption, which names only December (the rules below and
+  which names no study world, and shot 10's caption, which names only December (the rules below and
   `tests/test_video_script.py` repeat it). In the recorder, `FIGURES` needs a row that ties the sentence to its
   page.
 
 ## Rules for the recording
 
 - Run only development worlds 100-119. Other worlds appear only in published figures: the reported worlds in
-  shots 2, 9, 12 and 13, read off [`docs/results.md`](results.md), and the tuning worlds in shot 10, read off
+  shots 2, 9, 12 and 13, read off [`docs/results.md`](results.md), and the tuning worlds in shot 10 (beside development world 105), read off
   [`docs/meko-usage.md`](meko-usage.md). Never enter a seed from 2 to 22 into a command or the demo, and never
   generate or replay a reported world for the recording.
 - Do not show any panel that runs live Meko, a model, or reads a settings file. The demo needs none. Pictures
@@ -303,7 +305,7 @@ The video does not mention it, because that sentence would be out of date when t
   not a result" in shots 1, 3-5, 7 and 11, "What-if on development world 105 · rules agents · FakeMeko · not a
   result" in shot 6, "Frozen v1 study · 20 synthetic worlds · FakeMeko, not live Meko" in shots 2, 9, 12 and
   13, "A test on 20 development worlds · rules agents · FakeMeko · not a study result" in shot 8, "What ran on
-  live Meko, 8-16 December 2026 · not a study result" in shot 10.
+  live Meko, 8-24 December 2026 · not a study result" in shot 10.
 - Write each caveat once into the picture, beside its figure: in the caption or on the card. The voice, and so
   its subtitle, may say it too, in a few words, for whoever only listens: "FakeMeko stood in for Meko" in
   shot 2, for example.

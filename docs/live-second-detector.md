@@ -1,8 +1,7 @@
 # Two detectors that share only Meko, once on live Meko
 
 **Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it. This page prepares
-one live run of the case that [`docs/second-detector.md`](second-detector.md) counts offline. **It <!-- live-status -->has not run on live
-Meko. Every number<!-- /live-status --> on this page is counted on FakeMeko or calculated.** All times are UTC.
+one live run of the case that [`docs/second-detector.md`](second-detector.md) counts offline. **It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result)). Every other number<!-- /live-status --> on this page is counted on FakeMeko or calculated.** All times are UTC.
 
 > **The question.** One detector learns from the analysts and stores what it learned on Meko. Another one starts
 > empty and can reach nothing of the first but that. Does live Meko give it back in a form that the second detector
@@ -12,6 +11,52 @@ In the project's other live runs one process both wrote the memories and read th
 pattern. So they could not show this.
 
 <!-- live-result: `rta publish` writes this section, never by hand -->
+
+## The live result
+
+> On 24 December 2026 two detectors ran on live Meko on one development world, with rules agents. The first learned three attacks from the analysts' confirmations. The second started empty and shared only two Meko datapacks and a signing key with it. It caught 3 of 6 returning attackers before the harm; on FakeMeko 3, and offline 0 without Meko and 1 with Meko but without the signed patterns. It flagged 4 of 134 genuine customers. A pattern planted without a signature came back in 5 of 5 searches and was rejected each time. Exploratory, one development world: not a result of the study.
+
+| World 100, all rows but the last offline or on FakeMeko | Caught of 6 | Genuine flagged of 134 |
+| --- | --- | --- |
+| one detector that ran all the time | 3 | 5 |
+| (a) detector 2 without Meko | 0 | 3 |
+| (c) with Meko, no rebuild | 1 | 4 |
+| (b) with Meko and the rebuild, on FakeMeko | 3 | 4 |
+| **(b) on live Meko** | 3 | 4 |
+
+Detector 2 caught as many attackers as on FakeMeko and flagged as many genuine customers as on FakeMeko.
+
+| Returning attack | Live Meko | FakeMeko |
+| --- | --- | --- |
+| W2-01 (A5) | **caught**: block at 83 | caught |
+| W2-02 (A1) | missed | missed |
+| W2-03 (A5) | **caught**: block at 79 | caught |
+| W2-04 (A4) | missed | missed |
+| W2-05 (A2) | missed | missed |
+| W2-06 (A5) | **caught**: block at 79 | caught |
+
+What each catch rests on:
+
+- **W2-01**, `ev-01053` of `case-0016`, scores 83; offline 74 without the signed patterns and 68 without Meko. It counts the pattern of `confirmed-3`, signed by detector 1 (memory `06787892-211c-466a-a7d3-4b11a95a7717`).
+- **W2-03**, `ev-01545` of `case-0041`, scores 79; offline 68 without the signed patterns and 68 without Meko. It counts the pattern of `confirmed-1`, signed by detector 1 (memory `d2b6192c-57bb-4469-b36c-4e68729e46e3`) and `confirmed-3`, signed by detector 1 (memory `06787892-211c-466a-a7d3-4b11a95a7717`).
+- **W2-06**, `ev-01453` of `case-0038`, scores 79; offline 68 without the signed patterns and 68 without Meko. It counts the pattern of `confirmed-1`, signed by detector 1 (memory `d2b6192c-57bb-4469-b36c-4e68729e46e3`) and `confirmed-3`, signed by detector 1 (memory `06787892-211c-466a-a7d3-4b11a95a7717`).
+
+| What Meko gave detector 2, which never stored a pattern | Live Meko | FakeMeko |
+| --- | --- | --- |
+| Its first signal search: signals of detector 1 | 3 | 3 |
+| Its first pattern search: signed patterns that code accepted | 3 | 3 |
+| Pattern searches with all three signed patterns | 124 of 124 | 124 of 124 |
+| Pattern searches with none of them | 0 of 124 | 0 of 124 |
+| Patterns that code rejected | none | none |
+| Signals in all searches: of detector 1, its own, of neither | 279, 296, 0 | 237, 338, 0 |
+
+Events decided otherwise than in the same run on FakeMeko: 0 of 611 by detector 1, 3 of 1,042 by detector 2 and 0 of 8 by detector 3.
+
+**The planted pattern:** it came back in 5 of 5 searches (FakeMeko: 5 of 5), and code said: 5 unsigned. In the last search, with five places, code accepted 3 of the 3 other memories that came back. The genuine customer it was aimed at, C0107, scores 71 and is not flagged (FakeMeko: 71). Had one of our detectors signed it, the score would be 81 (offline).
+
+The run calls nothing of it incomplete.
+
+It took 54 minutes. Every number of this section is from [`results/second-live.json`](results/second-live.json).
 <!-- /live-result -->
 
 ## The rule
