@@ -1,7 +1,8 @@
 # Does the lowered score explain what live Meko answered from the library?
 
 **Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it. The answers
-of live Meko on this page come from one run, made before this page. Everything else is counted offline.
+of live Meko on this page come from two runs: one made before this page, and
+[one that it prepared](#the-live-result-with-one-more-word). Everything else is counted offline.
 
 On 24 December 2026 `rta library` stored 60 confirmed patterns in live Meko and asked its 42 different questions,
 which stand for 224 case updates. One of the three patterns that came back was one our code accepts for 110 of the
@@ -24,12 +25,14 @@ holds **every word of the question** about half its score.
   similarity.
 - **With plain words it is only partly explained.** So the library also tells what the probe could not: small words
   such as "by" do not seem to count for Meko.
-- **One more word should bring them back.** On FakeMeko it gives 219 of 224, by construction. For live Meko that is a
-  prediction, and [the run that would test it](#the-live-run-that-would-test-it) is prepared and has not run.
+- **One more word brought them back.** In a second live run, with "ocarina" at the end of each question, an accepted
+  pattern came back for **223 of the 224** updates. The rule and [the prediction](#one-more-word) were written before it.
+  Not everything is better: for 11 updates the first accepted pattern is of another kind of attack
+  ([the live result](#the-live-result-with-one-more-word)).
 
-This explains one run, with 16 different texts, on one day. We do not see Meko's code.
+These are two runs on one day, with one library of 16 different texts. We do not see Meko's code.
 
-To count it again, offline, in less than a minute:
+To count the first run again, and the prediction, offline, in less than a minute:
 
 ```sh
 uv run rta libraryranking
@@ -235,6 +238,8 @@ share only some of the words, and code accepts none of them. The measured score 
 
 ## One more word
 
+*Written before the live run, and left as it was.*
+
 Updates that get an accepted pattern, of 224, on FakeMeko:
 
 | Score | The question alone | With "ocarina" |
@@ -256,24 +261,100 @@ full pattern, and the probe, in which the word put the full memory first in 6 of
   Here the texts resemble each other more, so a small move can change the order.
 - A second cause could hide behind the first.
 
-## The live run that would test it
+## The live result with one more word
 
-**It has not run.** `rta library --extra-word` is the [library run](pattern-library.md#the-live-run) with the extra word
-in each question, off by default. It stores the same 60 patterns in one new datapack and asks the 42 questions once.
-None is asked again: in the first run all ten repeats gave the same answer, and leaving them out saves ten searches.
+On 24 December 2026, 23:16 UTC, `rta library --extra-word` ran on live Meko, once, for about 2 minutes. It was complete:
+60 patterns stored, 42 of 42 questions answered, for all 224 updates. No returned pattern held "ocarina". The first live
+run, without the word, had been at 17:19 UTC the same day.
+
+| | Live Meko, with the word | Live Meko, without it | FakeMeko | Three at random |
+|---|---|---|---|---|
+| Top 3 holds an accepted pattern, of 224 updates | **223** | 110 | 219 | 171.2 |
+| The same, of 110 cases | 110 | 59 | 110 | 99.5 |
+| First accepted one at rank 1, 2, 3, updates | 210, 13, 0 | 107, 3, 0 | 195, 14, 10 | |
+| Own crew's accepted pattern in the top 3, updates | 25 of 206 | 17 of 206 | 20 of 206 | |
+| The same, cases | 13 of 96 | 10 of 96 | 12 of 96 | |
+| First accepted one has the same playbook, updates | 194 of 205 | 104 of 104 | 201 of 201 | |
+| The same, cases | 88 of 96 | 54 of 54 | 96 of 96 | |
+
+FakeMeko gives the same answers with the word and without it.
+
+- **By the rule, the word brings them back**: 223 is at least 211.
+- **The prediction** was right that it would be more than 171. It had said "probably 211 to 219", and 223 is above that.
+  FakeMeko's own count moves by 8 with the order of writing alone, so 4 more than FakeMeko say nothing.
+
+### Does the cause hold in these answers?
+
+*Counted after the run, not in the rule. A full pattern is one with every word of the question as it was meant, without
+"ocarina".*
+
+| | Plain words | mem0's words |
+|---|---|---|
+| Places with a full pattern, live Meko without the word | 0 of 96 | 0 of 114 |
+| Places with a full pattern, live Meko with the word | 49 of 96 | **114 of 114** |
+| By chance | 29.7 | 45.2 |
+| Updates that only full patterns can serve, served without the word | 0 of 26 | 0 of 114 |
+| The same, with the word | 26 of 26 | 114 of 114 |
+
+- **What had never come back now takes every place**, read with mem0's words. That is what we would see if the similarity
+  puts the full patterns first and only a lowered score had kept them out.
+- **Where no pattern is full, little changed.** That is so for 4 questions. For 3 of them the three texts are the same as
+  in the first run, for the other one 2 of 3. So there the word itself hardly moved the answers.
+- **With plain words the picture is weaker again**: half the places, and no full pattern for 13 of the 32 questions.
+- **The scores were not checked.** The run kept the names of the patterns, not their scores or similarities. So the
+  answers fit scores that are no longer halved, but they do not show them. A halved score beside its similarity was seen
+  only in the [probe](search-probe.md#the-live-result).
+
+### What is not better, or not explained
+
+- **Not always the same kind of attack.** For 11 of 205 updates of attacks the first accepted pattern has another
+  playbook: a SIM swap got the pattern of a help-desk reset. With these 60 patterns that never happened without the word,
+  nor on FakeMeko.
+- **Not the attackers.** The own crew's pattern is there for 25 of 206 updates. FakeMeko's 20 moves between 19 and 35 with
+  the order of writing.
+- **One update lost its pattern.** The first run and FakeMeko had an accepted one for it. The three that came back now have
+  the right playbook, but our code accepts none of them for this update.
+- **Live Meko and FakeMeko choose different patterns.** The three texts are the same, in the same order, for 12 of the 42
+  questions, and for 23 they share none. On average it is 1.05 of 3 texts. The lowered score had shared 2.64 with the first
+  run. So FakeMeko does not tell which of the full patterns live Meko takes.
+- **Most of the gain is that full patterns come back at all.** Three drawn at random from the full ones only (from all 60
+  where none is full) would serve 213.0 updates.
+
+### What this run does not show
+
+- **It is one run**, on one day, with 60 patterns of 20 development worlds, which have 16 texts. No question was asked
+  twice. It is outside the study.
+- **Not Meko's code.** Another rule that one more word switches off would give the same answers.
+- **Not that any word works.** Only "ocarina" was tried.
+- **Nothing about the detector.** No case was decided. The frozen detector asks without the word, which is an
+  [opt-in](live-ranking.md#the-extra-word). With the three patterns of a world it
+  [changed no catch](live-ranking.md#in-short) offline.
+- **Not that a search is better than none.** Code that checks all 60 patterns finds an accepted one for
+  [all 224](pattern-library.md#what-a-search-is-then-good-for).
+
+The answers are in [`docs/results/library-extra-live-answers.jsonl`](results/library-extra-live-answers.jsonl), as the run
+wrote them, and its counts in [`docs/results/library-extra-live.json`](results/library-extra-live.json).
+[A test](../tests/test_library_extra_live.py) counts every number of this section again from the answers.
+
+## The live run
+
+**It ran on 24 December 2026** ([the live result](#the-live-result-with-one-more-word)). `rta library --extra-word` is the
+[library run](pattern-library.md#the-live-run) with the extra word in each question, off by default. It stores the same 60
+patterns in one new datapack and asks the 42 questions once. None is asked again: in the first run all ten repeats gave the
+same answer, and leaving them out saves ten searches.
 
 | Bucket | Calls | Allocation |
 |---|---|---|
 | `context_search` | 43 | 54 |
 | `memory_add` | 60 | 75 |
 
-About 2 minutes, one datapack, no model call. The numbers are the dry run's: one probe and 42 questions, and a quarter
-more as the allocation.
+About 2 minutes, one datapack, no model call. The numbers are the dry run's, and the live run used the same: one probe and
+42 questions, and a quarter more as the allocation.
 
 **What limits it.**
 
-- **The month's quota.** The account has about 58 context searches left in December, and the run is refused if fewer than
-  54 are free. The count starts again on 1 January.
+- **The month's quota.** The run is refused if fewer than 54 context searches are free. Before it, the account had about 58
+  left in December. The count starts again on 1 January.
 - **The live replication comes first.** From 31 December, 18:00 UTC, the run is refused until the replication is
   complete, or its end date has passed.
 - **Datapacks.** Ten stay free for the replication, and the account may hold 34 at most after this run. So the run is
@@ -285,8 +366,9 @@ more as the allocation.
 **Two conditions that no code checks:** nothing else uses the Meko account, and no other live run goes on in
 `~/live-showcase`, because the first command changes that folder.
 
-**The commands**, on the server and only on the owner's go. `<n>` is the number of datapacks that the portal lists now,
-`<count>` its context searches of this month, and `<commit>` a commit of `main` that has this page:
+**The commands**, as written before the run, on the server and only on the owner's go. `<n>` is the number of datapacks
+that the portal lists now, `<count>` its context searches of this month, and `<commit>` a commit of `main` that has this
+page:
 
 ```sh
 cd ~/live-showcase
@@ -305,4 +387,4 @@ systemd-run --user --collect --unit=rta-library-extra --working-directory="$PWD"
 
 The log ends with the counts beside FakeMeko's, how many returned patterns hold the extra word (0 is right), and what
 [the rule](#part-3-one-more-word) says: "brings them back", "helps" or "does not help". It is "cannot tell" if not every
-question was answered. `rta publish` does not take this run. Its result comes onto this page by hand, whatever it is.
+question was answered. `rta publish` does not take this run. Its result came onto this page by hand.

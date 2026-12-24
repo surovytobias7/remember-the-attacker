@@ -527,8 +527,9 @@ The protocol asks for these too, and the evaluator's report does not have them:
   finds the right pattern in a large library. For shared signals the search did choose, but nothing here
   measures how well ([counts](#what-memory-evidence-the-catches-had-description-no-test)). An
   exploratory test outside the study counts how well a search finds patterns in a
-  [library larger than the search limit](pattern-library.md), on development worlds, and once on
-  live Meko, where the search did far worse than on FakeMeko.
+  [library larger than the search limit](pattern-library.md), on development worlds, and on
+  live Meko, where the search did far worse than on FakeMeko until each question
+  [got one more word](library-ranking.md#the-live-result-with-one-more-word), which the study's detector does not add.
 - **Synthetic worlds.** One generator (world-v1.1), one fictional bank of 150 customers per world,
   30 days, three attack waves. The effect size is the one observed in these worlds.
 - **This world is easier for memory than a real bank.** Genuine customers share payees, devices and phone
