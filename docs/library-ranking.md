@@ -9,7 +9,7 @@ which stand for 224 case updates. One of the three patterns that came back was o
 would do it for 171. So live Meko's search did worse
 than chance.
 
-The same morning the [live probe](search-probe.md#the-live-result) had shown that live Meko gives a memory that
+Earlier that day the [live probe](search-probe.md#the-live-result) had shown that live Meko gives a memory that
 holds **every word of the question** about half its score.
 
 > **The questions.** Does the lowered score explain the library's answers? And would one more word in the
