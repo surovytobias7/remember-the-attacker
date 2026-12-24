@@ -18,6 +18,7 @@ CREATE TABLE shared_identifiers (
     pattern_id   text NOT NULL,
     -- Empty for a row that nobody signed. Such a row can be stored, so that the trace can name it.
     signature    text NOT NULL DEFAULT '',
-    -- With the signature in it, a forged row cannot take the place of a genuine one.
-    PRIMARY KEY (world_id, lookup, run, pattern_id, signature)
+    -- Every column: only a row that is there already, exactly as it is, stops a write. So no forged or changed
+    -- row can take the place of a genuine one. A search uses the first two.
+    PRIMARY KEY (world_id, lookup, scope, confirmed_at, agent, run, feed_id, pattern_id, signature)
 );

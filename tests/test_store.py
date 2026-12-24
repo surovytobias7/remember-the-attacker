@@ -244,7 +244,7 @@ def test_no_table_has_a_place_for_ground_truth() -> None:
         m.name: sum("confirmed_at" in line.split("--")[0] for line in m.sql.splitlines())
         for m in migrations()
     }
-    assert counts == {"initial": 2, "shared_identifiers": 1}  # lines: the columns and their CHECKs only
+    assert counts == {"initial": 2, "shared_identifiers": 2}  # lines: the columns, their CHECKs, a key
 
 
 def test_advisory_keys_are_stable_signed_64_bit() -> None:

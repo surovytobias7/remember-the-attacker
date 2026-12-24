@@ -199,6 +199,42 @@ def test_a_forged_row_is_rejected_and_takes_no_place(table: IdentifierTable) -> 
     ]  # fmt: skip
 
 
+@pytest.mark.parametrize(
+    "change",
+    ["agent = 'x'", "feed_id = 'x'", "scope = 'x'", "confirmed_at = confirmed_at - interval '1 day'"],
+)
+def test_a_changed_row_does_not_stop_the_genuine_one(table: IdentifierTable, change: str) -> None:
+    """It keeps the genuine signature, and the detector that signed it writes its row again."""
+    writer = small(table, table.world_id, run="detector-1")
+    publish(writer)
+    table.conn.execute(
+        f"UPDATE shared_identifiers SET {change} WHERE world_id = %s",  # noqa: S608  # the constants above
+        (table.world_id,),
+    )
+    publish(writer)
+    assert _rows(table) == 2
+    reader = small(table, table.world_id)
+    assert patterns(reader, T + 1) == ["detector-1/pattern-1"]
+    assert _reasons(reader) == [BAD_SIGNATURE]
+
+
+def test_a_copied_hash_is_named_and_an_invented_one_is_not(table: IdentifierTable) -> None:
+    writer = small(table, table.world_id)
+    publish(writer)
+    insert = (
+        "INSERT INTO shared_identifiers"
+        " (world_id, lookup, scope, confirmed_at, agent, run, feed_id, pattern_id)"
+        " VALUES (%s, %s, 'x', '2026-01-01', 'x', 'x', 'x', 'x')"
+    )
+    reader = small(table, table.world_id)
+    table.conn.execute(insert, (table.world_id, "f" * 64))
+    assert patterns(reader, T + 1) == ["detector-2/pattern-1"]
+    assert reader.rejected == []
+    table.conn.execute(insert, (table.world_id, writer.lookup("device", "fp-1")))
+    assert patterns(reader, T + 2) == ["detector-2/pattern-1"]
+    assert _reasons(reader) == [UNSIGNED]
+
+
 def test_a_row_copied_from_another_world_is_rejected(table: IdentifierTable, tmp_path) -> None:
     there = IdentifierTable(table.conn, _world(table.conn, tmp_path / "there"))
     publish(small(there, there.world_id))

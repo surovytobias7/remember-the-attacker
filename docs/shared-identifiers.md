@@ -80,8 +80,10 @@ into the statistics of the run, because an event without a case has no trace lin
 | `other_world` | A genuine row, copied here from another world. |
 | `not_yet_confirmed` | Genuine, but not older than the event. The query already leaves these out. |
 
-A rejected row is seen only when its hash is asked for. Rows that somebody makes up without the key have hashes that
-no detector ever asks for: they do nothing, and no trace mentions them. A rejected row does not hide a genuine one.
+A row is looked at only when a detector asks for its hash. Without the key nobody can work out the hash of an
+identifier. So a row with an invented hash is never asked for: it does nothing, and no trace mentions it. A row with a
+hash copied from a genuine row is found, rejected and named. A rejected row does not hide a genuine one beside it, and
+does not stop one from being written.
 
 Tests do all of this in PostgreSQL ([`tests/test_shared_identifiers_db.py`](../tests/test_shared_identifiers_db.py)).
 Another one points genuine rows at the payees of genuine customers

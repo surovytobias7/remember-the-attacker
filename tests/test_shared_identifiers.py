@@ -591,8 +591,8 @@ def test_the_page_s_example_is_the_committed_one() -> None:
 
 def test_the_other_pages_say_the_same() -> None:
     said = " ".join((DOCS / "second-detector.md").read_text("utf-8").split())
-    assert (
-        f"really catches the {TOTAL[NORMAL]['caught'][BOTH]} ([counted here](shared-identifiers.md))" in said
-    )
+    caught = TOTAL[NORMAL]["caught"]
+    assert f"a second detector catches the same {caught[BOTH]}, counted on a local PostgreSQL" in said
+    assert f"([here](shared-identifiers.md)); with the table alone {caught[POSTGRES_ONLY]}." in said
     for page in ("event-store.md", "meko-usage.md"):
         assert "(shared-identifiers.md)" in (DOCS / page).read_text("utf-8")
