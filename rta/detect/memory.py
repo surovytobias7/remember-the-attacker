@@ -33,7 +33,10 @@ score, action or call count changes. With ``cards`` (opt-in, off in every arm;
 ``rta.detect.pattern_cards``) they are kept apart the same way, and a case update's trace names the
 cards of the patterns it counts. With ``shared`` (opt-in, off in every arm;
 ``rta.detect.shared_patterns``) a recalled pattern is taken from the memory itself, if its signature is
-valid, instead of from the patterns this process learned.
+valid, instead of from the patterns this process learned. With ``identifiers`` (opt-in, off in every arm;
+``rta.detect.shared_identifiers``) a confirmed attack's identifiers are also shared, signed and hashed,
+through a table in PostgreSQL, and an event is matched against the rows of other detectors too. They never go
+to Meko.
 """
 
 from __future__ import annotations
@@ -63,6 +66,7 @@ from rta.playbooks import PlaybookLibrary
 if TYPE_CHECKING:
     from rta.detect.pattern_cards import PatternCards
     from rta.detect.retrieval_gaps import RetrievalGaps
+    from rta.detect.shared_identifiers import SharedIdentifiers
     from rta.detect.shared_patterns import SharedPatterns
 
 RECALL_LIMIT = 3
@@ -102,6 +106,7 @@ class SharedMemory:
     cards: PatternCards | None = None  # opt-in explanation (None in every arm): the pattern cards
     gaps: RetrievalGaps | None = None  # opt-in explanation (None in every arm): the retrieval gaps
     shared: SharedPatterns | None = None  # opt-in (None in every arm): signed patterns, taken from Meko
+    identifiers: SharedIdentifiers | None = None  # opt-in (None in every arm): signed identifiers, never Meko
     returned: tuple[MemoryHit, ...] = ()  # the last signals search's hits; only the complete turns read it
     searched: bool = False  # whether Meko answered the last recall's pattern search; only the gaps read it
 
@@ -151,10 +156,15 @@ class SharedMemory:
             metadata = self.shared.sign(item.feed_id, text, metadata)
         await self.gateways["decider"].write_pattern(f"{item.feed_id}:{pattern.pattern_id}", text, metadata)
         self.writes += 1
+        if self.identifiers is not None:
+            self.identifiers.publish(item, pattern)
         return pattern
 
     def indicator_matches(self, event: Mapping[str, Any], day0_devices: frozenset[str]) -> list[PatternMatch]:
-        """Exact, in-process match of the event's identifiers against confirmed indicators."""
+        """Exact, in-process match of the event's identifiers against confirmed indicators.
+        With ``identifiers``, also against those that other detectors shared."""
+        if self.identifiers is not None:
+            return self.identifiers.matches(event, day0_devices, self._indicators)
         found: dict[str, PatternMatch] = {}
         for pair in entities(event, day0_devices).items():
             pattern_id = self._indicators.get(pair)

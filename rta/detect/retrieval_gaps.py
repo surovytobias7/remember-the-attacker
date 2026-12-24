@@ -242,6 +242,8 @@ def attach_gaps(shared: SharedMemory, gateways: Mapping[str, MemoryGateway]) -> 
     """Turn the gaps on for a run's memory, through its curator gateway."""
     if shared.shared is not None:  # a gap names the patterns of its own process only
         raise ValueError("the retrieval gaps do not go together with shared patterns")
+    if shared.identifiers is not None:  # nor are the attacks behind a shared identifier its own
+        raise ValueError("the retrieval gaps do not go together with shared identifiers")
     shared.gaps = RetrievalGaps(shared, gateways[CURATOR])
 
 
