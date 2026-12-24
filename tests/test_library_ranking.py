@@ -20,6 +20,7 @@ from rta.detect.live_log import LiveRunRefused
 from rta.detect.publish_live import Refused, public_of
 from rta.detect.showcase import ShowcaseOptions
 from rta.freeze import load_record
+from rta.memory import fake
 from rta.memory.ledger import allocation_for
 from tests.test_live_january import RECORD, move_clock
 from tests.test_live_january_doc import parsed
@@ -59,6 +60,13 @@ def test_the_committed_counts_are_counted_again(worlds):
     assert asyncio.run(library_ranking.study(worlds, LINES)) == COUNTED
 
 
+def test_words_without_inner_hyphens_give_the_same_counts(worlds, monkeypatch):
+    """The page's note on "plain words"."""
+    monkeypatch.setattr(fake, "_WORD", re.compile(r"[a-z0-9]+"))
+    assert "only" in fake._vector("password-only")
+    assert asyncio.run(library_ranking.study(worlds, LINES)) == COUNTED
+
+
 def test_the_live_answers_hold_simulated_content_only(whole):
     """Fixed phrases and names of patterns, and no other field, text or line."""
     phrases = set(PHRASES.values())
@@ -80,6 +88,7 @@ def test_the_live_answers_hold_simulated_content_only(whole):
         lambda rows: [{**rows[0], "token": "x"}, *rows[1:]],
         lambda rows: [{**rows[0], "answer": ["seed-100:pattern-1", "seed-100:pattern-2", "x"]}, *rows[1:]],
         lambda rows: [{**rows[0], "answer": rows[0]["answer"][:2]}, *rows[1:]],
+        lambda rows: [{**rows[0], "answer": [*rows[0]["answer"], rows[0]["answer"][0]]}, *rows[1:]],
     ],
 )
 def test_another_file_of_answers_is_refused(whole, change):

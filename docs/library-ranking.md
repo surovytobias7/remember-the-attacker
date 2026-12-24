@@ -165,6 +165,9 @@ in [`docs/results/library-ranking.json`](results/library-ranking.json). The live
 then the ten most used once more, which got the same answers. The questions are made of our fixed phrases and the
 answers are names of simulated patterns. The command refuses a file that holds anything else.
 
+One detail of the rule's "plain words": like FakeMeko, the count keeps a hyphen, dot or underscore inside a word, so
+"password-only" is one word. Without that every number is the same.
+
 ### Part 1: no answer holds a full pattern
 
 | | Plain words | mem0's words |
@@ -271,11 +274,15 @@ more as the allocation.
 - **The month's quota.** The account has about 58 context searches left in December, and the run is refused if fewer than
   54 are free. The count starts again on 1 January.
 - **The live replication comes first.** From 31 December, 18:00 UTC, the run is refused until the replication is
-  complete.
+  complete, or its end date has passed.
 - **Datapacks.** Ten stay free for the replication, and the account may hold 34 at most after this run. So the run is
-  refused if the portal lists more than 33 now.
+  refused if the portal lists more than 33 now. More would leave too few for [the live
+  days in January](live-january.md).
 - Everything that [refuses the library run](pattern-library.md#the-live-run) refuses this one. It has a line of its own
   in the live-run log, so the first run does not stand in its way. A second one needs `--again`.
+
+**Two conditions that no code checks:** nothing else uses the Meko account, and no other live run goes on in
+`~/live-showcase`, because the first command changes that folder.
 
 **The commands**, on the server and only on the owner's go. `<n>` is the number of datapacks that the portal lists now,
 `<count>` its context searches of this month, and `<commit>` a commit of `main` that has this page:

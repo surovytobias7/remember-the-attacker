@@ -99,7 +99,10 @@ def read_answers(lines: Sequence[str], plan: Plan) -> tuple[Answers, list[tuple[
     for row in rows:
         if row.keys() != {"query", "answer"} or not set(row["query"].split("; ")) <= phrases:
             raise AnswersError("a line holds more than a question of ours and its answer")
-        if len(set(row["answer"])) != RECALL_LIMIT or not set(row["answer"]) <= known:
+        if (
+            not len(row["answer"]) == len(set(row["answer"])) == RECALL_LIMIT
+            or not set(row["answer"]) <= known
+        ):
             raise AnswersError("an answer is not three patterns of this library")
     answers = [tuple(row["answer"]) for row in rows]
     count = len(plan.queries)
