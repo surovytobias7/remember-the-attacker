@@ -1,8 +1,8 @@
 """``rta v2worlds``: check the v2 scenario manifests and generate v2 calibration worlds.
 
 Only calibration worlds (v2/cal/01-08) can be generated. Every v2 test world is refused before
-anything is built or written, until a verified v2 freeze record exists (rta.world.v2.gate); none
-exists yet. See docs/v2-worlds.md.
+anything is built or written (rta.world.v2.gate): the v2 plan stopped at its calibration, so
+there is no v2 freeze record and no test world opens. See docs/v2-worlds.md.
 """
 
 from __future__ import annotations

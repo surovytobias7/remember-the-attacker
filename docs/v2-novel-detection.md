@@ -431,7 +431,7 @@ Tests (`tests/test_novel_gated.py`) cover these points:
 
 ## Next steps
 
-These belong to a fresh v2 study ([v2 plan](v2-protocol.md)), not to these worlds:
+These belong to a new study with its own plan, not to these worlds:
 
 - Calibrate reassessment on model step-ups from the v2 calibration worlds, not on B0.
 - Require stronger new evidence after a step-up. For example, a verified challenge outcome
