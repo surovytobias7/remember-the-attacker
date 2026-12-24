@@ -1,0 +1,2982 @@
+{
+  "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119
+  ],
+  "cutoff": 72,
+  "settings": [
+    {
+      "name": "none",
+      "share": 0.0,
+      "kinds": [],
+      "genuine_customers": 2680,
+      "colliding": {
+        "customers": 0,
+        "payee": 0,
+        "exit": 0,
+        "device": 0
+      },
+      "wave2_campaigns": 120,
+      "wave1_campaigns": 100,
+      "detectors": {
+        "off": {
+          "wave2_caught": 80,
+          "wave1_caught": 49,
+          "genuine_flagged": 93,
+          "colliding": {
+            "flagged": 0,
+            "flagged_by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 0
+            },
+            "blocked": 0,
+            "held_only": 0,
+            "flagged_anyway": 0,
+            "stepped_up_only": 0,
+            "highest_scores": {}
+          },
+          "others": {
+            "flagged": 93,
+            "flagged_without_collisions": 93
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 9,
+              "colliding_flagged": 0,
+              "wave2_caught": 41
+            },
+            "2%": {
+              "cutoff": 79,
+              "possible": true,
+              "genuine_flagged": 52,
+              "colliding_flagged": 0,
+              "wave2_caught": 63
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 93,
+              "colliding_flagged": 0,
+              "wave2_caught": 80
+            }
+          }
+        },
+        "memory": {
+          "wave2_caught": 110,
+          "wave1_caught": 53,
+          "genuine_flagged": 102,
+          "colliding": {
+            "flagged": 0,
+            "flagged_by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 0
+            },
+            "blocked": 0,
+            "held_only": 0,
+            "flagged_anyway": 0,
+            "stepped_up_only": 0,
+            "highest_scores": {}
+          },
+          "others": {
+            "flagged": 102,
+            "flagged_without_collisions": 102
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 24,
+              "colliding_flagged": 0,
+              "wave2_caught": 100
+            },
+            "2%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 24,
+              "colliding_flagged": 0,
+              "wave2_caught": 100
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 102,
+              "colliding_flagged": 0,
+              "wave2_caught": 110
+            }
+          }
+        },
+        "blocklist": {
+          "wave2_caught": 102,
+          "wave1_caught": 51,
+          "genuine_flagged": 93,
+          "colliding": {
+            "flagged": 0,
+            "flagged_by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 0
+            },
+            "blocked": 0,
+            "held_only": 0,
+            "flagged_anyway": 0,
+            "stepped_up_only": 0,
+            "highest_scores": {}
+          },
+          "others": {
+            "flagged": 93,
+            "flagged_without_collisions": 93
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 9,
+              "colliding_flagged": 0,
+              "wave2_caught": 97
+            },
+            "2%": {
+              "cutoff": 79,
+              "possible": true,
+              "genuine_flagged": 52,
+              "colliding_flagged": 0,
+              "wave2_caught": 102
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 93,
+              "colliding_flagged": 0,
+              "wave2_caught": 102
+            }
+          }
+        }
+      },
+      "margin": {
+        "extra_customers": 9,
+        "kept": true
+      },
+      "reasons": {
+        "customers": 0,
+        "evidence": {
+          "indicator": 0,
+          "behaviour": 0,
+          "corroboration": 0,
+          "none": 0
+        },
+        "first_flag_on_a_colliding_event": 0,
+        "reaches_the_cutoff_without_memory_points": 0,
+        "signals": {}
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 101,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 102,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 6
+          }
+        },
+        {
+          "seed": 103,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 7,
+            "blocklist": 6
+          }
+        },
+        {
+          "seed": 104,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 105,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 3
+          }
+        },
+        {
+          "seed": 106,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 5,
+            "blocklist": 3
+          }
+        },
+        {
+          "seed": 107,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 4
+          }
+        },
+        {
+          "seed": 108,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 109,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 3,
+            "blocklist": 3
+          }
+        },
+        {
+          "seed": 110,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 7,
+            "blocklist": 7
+          }
+        },
+        {
+          "seed": 111,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 3,
+            "blocklist": 3
+          }
+        },
+        {
+          "seed": 112,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 6
+          }
+        },
+        {
+          "seed": 113,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 4
+          }
+        },
+        {
+          "seed": 114,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 115,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 4,
+            "blocklist": 4
+          }
+        },
+        {
+          "seed": 116,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 117,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 3
+          }
+        },
+        {
+          "seed": 118,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 6
+          }
+        },
+        {
+          "seed": 119,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "1%",
+      "share": 0.01,
+      "kinds": [
+        "payee",
+        "exit",
+        "device"
+      ],
+      "genuine_customers": 2680,
+      "colliding": {
+        "customers": 23,
+        "payee": 12,
+        "exit": 3,
+        "device": 8
+      },
+      "wave2_campaigns": 120,
+      "wave1_campaigns": 100,
+      "detectors": {
+        "off": {
+          "wave2_caught": 80,
+          "wave1_caught": 49,
+          "genuine_flagged": 93,
+          "colliding": {
+            "flagged": 0,
+            "flagged_by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 0
+            },
+            "blocked": 0,
+            "held_only": 0,
+            "flagged_anyway": 0,
+            "stepped_up_only": 10,
+            "highest_scores": {
+              "19": 5,
+              "34": 4,
+              "40": 2,
+              "46": 2,
+              "51": 1,
+              "56": 4,
+              "60": 1,
+              "61": 1,
+              "64": 1,
+              "67": 1,
+              "71": 1
+            }
+          },
+          "others": {
+            "flagged": 93,
+            "flagged_without_collisions": 93
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 9,
+              "colliding_flagged": 0,
+              "wave2_caught": 41
+            },
+            "2%": {
+              "cutoff": 79,
+              "possible": true,
+              "genuine_flagged": 52,
+              "colliding_flagged": 0,
+              "wave2_caught": 63
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 93,
+              "colliding_flagged": 0,
+              "wave2_caught": 80
+            }
+          }
+        },
+        "memory": {
+          "wave2_caught": 110,
+          "wave1_caught": 53,
+          "genuine_flagged": 116,
+          "colliding": {
+            "flagged": 14,
+            "flagged_by_kind": {
+              "payee": 4,
+              "exit": 2,
+              "device": 8
+            },
+            "blocked": 14,
+            "held_only": 0,
+            "flagged_anyway": 0,
+            "stepped_up_only": 9,
+            "highest_scores": {
+              "65": 5,
+              "71": 4,
+              "74": 2,
+              "76": 3,
+              "77": 1,
+              "81": 4,
+              "83": 2,
+              "86": 2
+            }
+          },
+          "others": {
+            "flagged": 102,
+            "flagged_without_collisions": 102
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 84,
+              "possible": true,
+              "genuine_flagged": 19,
+              "colliding_flagged": 2,
+              "wave2_caught": 99
+            },
+            "2%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 28,
+              "colliding_flagged": 4,
+              "wave2_caught": 100
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 116,
+              "colliding_flagged": 14,
+              "wave2_caught": 110
+            }
+          }
+        },
+        "blocklist": {
+          "wave2_caught": 102,
+          "wave1_caught": 51,
+          "genuine_flagged": 116,
+          "colliding": {
+            "flagged": 23,
+            "flagged_by_kind": {
+              "payee": 12,
+              "exit": 3,
+              "device": 8
+            },
+            "blocked": 23,
+            "held_only": 0,
+            "flagged_anyway": 0,
+            "stepped_up_only": 0,
+            "highest_scores": {
+              "100": 23
+            }
+          },
+          "others": {
+            "flagged": 93,
+            "flagged_without_collisions": 93
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 90,
+              "possible": true,
+              "genuine_flagged": 25,
+              "colliding_flagged": 23,
+              "wave2_caught": 95
+            },
+            "2%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 32,
+              "colliding_flagged": 23,
+              "wave2_caught": 97
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 116,
+              "colliding_flagged": 23,
+              "wave2_caught": 102
+            }
+          }
+        }
+      },
+      "margin": {
+        "extra_customers": 23,
+        "kept": true
+      },
+      "reasons": {
+        "customers": 14,
+        "evidence": {
+          "indicator": 14,
+          "behaviour": 0,
+          "corroboration": 0,
+          "none": 0
+        },
+        "first_flag_on_a_colliding_event": 11,
+        "reaches_the_cutoff_without_memory_points": 0,
+        "signals": {
+          "device_reuse + new_device": 6,
+          "foreign_geo + hosting_ip + new_payee": 2,
+          "large_transfer_new_payee + limit_change + new_payee + payee_reuse": 2,
+          "contact_change + new_device + new_payee + payee_reuse": 1,
+          "credential_change + large_transfer_new_payee + new_payee + payee_reuse": 1,
+          "device_reuse + foreign_geo + new_device": 1,
+          "device_reuse + new_device + password_only_new_device": 1
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "colliding": 2,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 8,
+            "blocklist": 7
+          }
+        },
+        {
+          "seed": 101,
+          "colliding": 2,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 7,
+            "blocklist": 7
+          }
+        },
+        {
+          "seed": 102,
+          "colliding": 4,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 7,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 103,
+          "colliding": 1,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 8,
+            "blocklist": 7
+          }
+        },
+        {
+          "seed": 104,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 105,
+          "colliding": 3,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 6
+          }
+        },
+        {
+          "seed": 106,
+          "colliding": 1,
+          "wave2_caught": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 4
+          }
+        },
+        {
+          "seed": 107,
+          "colliding": 1,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 108,
+          "colliding": 2,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 7
+          }
+        },
+        {
+          "seed": 109,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 3,
+            "blocklist": 3
+          }
+        },
+        {
+          "seed": 110,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 7,
+            "blocklist": 7
+          }
+        },
+        {
+          "seed": 111,
+          "colliding": 3,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 6
+          }
+        },
+        {
+          "seed": 112,
+          "colliding": 1,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 7,
+            "blocklist": 7
+          }
+        },
+        {
+          "seed": 113,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 4
+          }
+        },
+        {
+          "seed": 114,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 115,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 4,
+            "blocklist": 4
+          }
+        },
+        {
+          "seed": 116,
+          "colliding": 1,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          }
+        },
+        {
+          "seed": 117,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 3
+          }
+        },
+        {
+          "seed": 118,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 6
+          }
+        },
+        {
+          "seed": 119,
+          "colliding": 2,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "5%",
+      "share": 0.05,
+      "kinds": [
+        "payee",
+        "exit",
+        "device"
+      ],
+      "genuine_customers": 2680,
+      "colliding": {
+        "customers": 122,
+        "payee": 59,
+        "exit": 20,
+        "device": 43
+      },
+      "wave2_campaigns": 120,
+      "wave1_campaigns": 100,
+      "detectors": {
+        "off": {
+          "wave2_caught": 80,
+          "wave1_caught": 49,
+          "genuine_flagged": 99,
+          "colliding": {
+            "flagged": 11,
+            "flagged_by_kind": {
+              "payee": 6,
+              "exit": 1,
+              "device": 4
+            },
+            "blocked": 9,
+            "held_only": 2,
+            "flagged_anyway": 5,
+            "stepped_up_only": 42,
+            "highest_scores": {
+              "19": 11,
+              "27": 7,
+              "34": 29,
+              "40": 7,
+              "46": 15,
+              "51": 4,
+              "52": 1,
+              "56": 20,
+              "60": 6,
+              "61": 2,
+              "64": 3,
+              "67": 4,
+              "68": 1,
+              "71": 1,
+              "73": 1,
+              "74": 3,
+              "79": 2,
+              "81": 1,
+              "82": 3,
+              "84": 1
+            }
+          },
+          "others": {
+            "flagged": 88,
+            "flagged_without_collisions": 88
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 10,
+              "colliding_flagged": 1,
+              "wave2_caught": 41
+            },
+            "2%": {
+              "cutoff": 80,
+              "possible": true,
+              "genuine_flagged": 51,
+              "colliding_flagged": 5,
+              "wave2_caught": 55
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 99,
+              "colliding_flagged": 11,
+              "wave2_caught": 80
+            }
+          }
+        },
+        "memory": {
+          "wave2_caught": 110,
+          "wave1_caught": 53,
+          "genuine_flagged": 170,
+          "colliding": {
+            "flagged": 74,
+            "flagged_by_kind": {
+              "payee": 19,
+              "exit": 12,
+              "device": 43
+            },
+            "blocked": 73,
+            "held_only": 1,
+            "flagged_anyway": 6,
+            "stepped_up_only": 48,
+            "highest_scores": {
+              "65": 11,
+              "68": 5,
+              "71": 32,
+              "74": 6,
+              "76": 16,
+              "77": 5,
+              "79": 3,
+              "81": 21,
+              "82": 2,
+              "83": 8,
+              "86": 5,
+              "88": 3,
+              "91": 3,
+              "92": 1,
+              "93": 1
+            }
+          },
+          "others": {
+            "flagged": 96,
+            "flagged_without_collisions": 96
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 85,
+              "possible": true,
+              "genuine_flagged": 26,
+              "colliding_flagged": 13,
+              "wave2_caught": 97
+            },
+            "2%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 45,
+              "colliding_flagged": 21,
+              "wave2_caught": 100
+            },
+            "5%": {
+              "cutoff": 77,
+              "possible": true,
+              "genuine_flagged": 119,
+              "colliding_flagged": 52,
+              "wave2_caught": 108
+            }
+          }
+        },
+        "blocklist": {
+          "wave2_caught": 102,
+          "wave1_caught": 51,
+          "genuine_flagged": 210,
+          "colliding": {
+            "flagged": 122,
+            "flagged_by_kind": {
+              "payee": 59,
+              "exit": 20,
+              "device": 43
+            },
+            "blocked": 122,
+            "held_only": 0,
+            "flagged_anyway": 5,
+            "stepped_up_only": 0,
+            "highest_scores": {
+              "100": 122
+            }
+          },
+          "others": {
+            "flagged": 88,
+            "flagged_without_collisions": 88
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 101,
+              "possible": false,
+              "genuine_flagged": 0,
+              "colliding_flagged": 0,
+              "wave2_caught": 0
+            },
+            "2%": {
+              "cutoff": 101,
+              "possible": false,
+              "genuine_flagged": 0,
+              "colliding_flagged": 0,
+              "wave2_caught": 0
+            },
+            "5%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 131,
+              "colliding_flagged": 122,
+              "wave2_caught": 97
+            }
+          }
+        }
+      },
+      "margin": {
+        "extra_customers": 71,
+        "kept": false
+      },
+      "reasons": {
+        "customers": 68,
+        "evidence": {
+          "indicator": 68,
+          "behaviour": 0,
+          "corroboration": 0,
+          "none": 0
+        },
+        "first_flag_on_a_colliding_event": 65,
+        "reaches_the_cutoff_without_memory_points": 0,
+        "signals": {
+          "device_reuse + new_device": 37,
+          "foreign_geo + hosting_ip": 4,
+          "large_transfer_new_payee + limit_change + new_payee + payee_reuse": 3,
+          "device_reuse + foreign_geo + new_device": 2,
+          "device_reuse + new_payee + payee_reuse": 2,
+          "foreign_geo + hosting_ip + new_payee": 2,
+          "contact_change + new_device + new_payee + payee_reuse": 1,
+          "credential_after_support + credential_change + new_device + new_payee + payee_reuse + sensitive_support": 1,
+          "credential_change + large_transfer_new_payee + new_payee + payee_reuse": 1,
+          "device_reuse + foreign_geo + hosting_ip": 1,
+          "device_reuse + large_transfer_new_payee + new_device + new_payee + payee_reuse": 1,
+          "device_reuse + new_device + new_payee + payee_reuse": 1,
+          "device_reuse + new_device + password_only_new_device": 1,
+          "foreign_geo + hosting_ip + large_transfer_new_payee + new_payee": 1,
+          "foreign_geo + hosting_ip + large_transfer_new_payee + new_payee + session_anomaly": 1,
+          "foreign_geo + hosting_ip + limit_change + new_device + new_payee + payee_reuse": 1,
+          "foreign_geo + hosting_ip + new_device": 1,
+          "foreign_geo + hosting_ip + new_payee + payee_reuse": 1,
+          "foreign_geo + hosting_ip + session_anomaly": 1,
+          "foreign_geo + large_transfer_new_payee + new_payee + payee_reuse": 1,
+          "large_transfer_new_payee + new_payee + payee_reuse + session_anomaly": 1,
+          "new_device + new_payee + password_only_new_device + payee_reuse": 1,
+          "new_payee + payee_reuse + sensitive_support + session_anomaly": 1,
+          "new_payee + payee_reuse + session_anomaly": 1
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "colliding": 9,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 11,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 101,
+          "colliding": 10,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 10,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 102,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 9,
+            "blocklist": 12
+          }
+        },
+        {
+          "seed": 103,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 11,
+            "blocklist": 11
+          }
+        },
+        {
+          "seed": 104,
+          "colliding": 4,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 105,
+          "colliding": 11,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 11,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 106,
+          "colliding": 2,
+          "wave2_caught": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 7,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 107,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 11,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 108,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 7,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 109,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 9
+          }
+        },
+        {
+          "seed": 110,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 12,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 111,
+          "colliding": 9,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 11
+          }
+        },
+        {
+          "seed": 112,
+          "colliding": 3,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 7,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 113,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 10,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 114,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 10,
+            "blocklist": 11
+          }
+        },
+        {
+          "seed": 115,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 9
+          }
+        },
+        {
+          "seed": 116,
+          "colliding": 3,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 7,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 117,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 7,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 118,
+          "colliding": 4,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 8,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 119,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 8,
+            "blocklist": 12
+          }
+        }
+      ]
+    },
+    {
+      "name": "5% payee",
+      "share": 0.05,
+      "kinds": [
+        "payee"
+      ],
+      "genuine_customers": 2680,
+      "colliding": {
+        "customers": 122,
+        "payee": 122,
+        "exit": 0,
+        "device": 0
+      },
+      "wave2_campaigns": 120,
+      "wave1_campaigns": 100,
+      "detectors": {
+        "off": {
+          "wave2_caught": 80,
+          "wave1_caught": 49,
+          "genuine_flagged": 96,
+          "colliding": {
+            "flagged": 8,
+            "flagged_by_kind": {
+              "payee": 8,
+              "exit": 0,
+              "device": 0
+            },
+            "blocked": 7,
+            "held_only": 1,
+            "flagged_anyway": 5,
+            "stepped_up_only": 24,
+            "highest_scores": {
+              "19": 16,
+              "27": 2,
+              "34": 55,
+              "40": 11,
+              "46": 6,
+              "51": 6,
+              "52": 1,
+              "56": 7,
+              "60": 1,
+              "61": 1,
+              "64": 2,
+              "65": 1,
+              "67": 2,
+              "68": 2,
+              "71": 1,
+              "73": 1,
+              "74": 2,
+              "76": 1,
+              "82": 2,
+              "84": 1,
+              "90": 1
+            }
+          },
+          "others": {
+            "flagged": 88,
+            "flagged_without_collisions": 88
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 11,
+              "colliding_flagged": 2,
+              "wave2_caught": 41
+            },
+            "2%": {
+              "cutoff": 79,
+              "possible": true,
+              "genuine_flagged": 53,
+              "colliding_flagged": 4,
+              "wave2_caught": 63
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 96,
+              "colliding_flagged": 8,
+              "wave2_caught": 80
+            }
+          }
+        },
+        "memory": {
+          "wave2_caught": 110,
+          "wave1_caught": 53,
+          "genuine_flagged": 134,
+          "colliding": {
+            "flagged": 38,
+            "flagged_by_kind": {
+              "payee": 38,
+              "exit": 0,
+              "device": 0
+            },
+            "blocked": 36,
+            "held_only": 2,
+            "flagged_anyway": 6,
+            "stepped_up_only": 84,
+            "highest_scores": {
+              "65": 19,
+              "68": 1,
+              "71": 64,
+              "74": 12,
+              "76": 3,
+              "79": 6,
+              "81": 8,
+              "82": 1,
+              "86": 2,
+              "88": 2,
+              "90": 1,
+              "92": 1,
+              "93": 1,
+              "96": 1
+            }
+          },
+          "others": {
+            "flagged": 96,
+            "flagged_without_collisions": 96
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 84,
+              "possible": true,
+              "genuine_flagged": 25,
+              "colliding_flagged": 8,
+              "wave2_caught": 99
+            },
+            "2%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 32,
+              "colliding_flagged": 8,
+              "wave2_caught": 100
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 134,
+              "colliding_flagged": 38,
+              "wave2_caught": 110
+            }
+          }
+        },
+        "blocklist": {
+          "wave2_caught": 102,
+          "wave1_caught": 51,
+          "genuine_flagged": 210,
+          "colliding": {
+            "flagged": 122,
+            "flagged_by_kind": {
+              "payee": 122,
+              "exit": 0,
+              "device": 0
+            },
+            "blocked": 122,
+            "held_only": 0,
+            "flagged_anyway": 5,
+            "stepped_up_only": 0,
+            "highest_scores": {
+              "100": 122
+            }
+          },
+          "others": {
+            "flagged": 88,
+            "flagged_without_collisions": 88
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 101,
+              "possible": false,
+              "genuine_flagged": 0,
+              "colliding_flagged": 0,
+              "wave2_caught": 0
+            },
+            "2%": {
+              "cutoff": 101,
+              "possible": false,
+              "genuine_flagged": 0,
+              "colliding_flagged": 0,
+              "wave2_caught": 0
+            },
+            "5%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 131,
+              "colliding_flagged": 122,
+              "wave2_caught": 97
+            }
+          }
+        }
+      },
+      "margin": {
+        "extra_customers": 38,
+        "kept": false
+      },
+      "reasons": {
+        "customers": 32,
+        "evidence": {
+          "indicator": 32,
+          "behaviour": 0,
+          "corroboration": 0,
+          "none": 0
+        },
+        "first_flag_on_a_colliding_event": 29,
+        "reaches_the_cutoff_without_memory_points": 0,
+        "signals": {
+          "device_reuse + new_payee + payee_reuse": 5,
+          "large_transfer_new_payee + limit_change + new_payee + payee_reuse": 5,
+          "foreign_geo + large_transfer_new_payee + new_payee + payee_reuse": 4,
+          "new_payee + payee_reuse + session_anomaly": 4,
+          "large_transfer_new_payee + new_payee + payee_reuse + session_anomaly": 2,
+          "contact_change + new_device + new_payee + payee_reuse": 1,
+          "credential_after_support + credential_change + new_device + new_payee + payee_reuse + sensitive_support": 1,
+          "credential_after_support + credential_change + new_device + new_payee + payee_reuse + sensitive_support + unregistered_caller": 1,
+          "credential_change + large_transfer_new_payee + new_payee + payee_reuse": 1,
+          "device_reuse + large_transfer_new_payee + new_payee + payee_reuse": 1,
+          "device_reuse + new_device + new_payee + payee_reuse": 1,
+          "foreign_geo + hosting_ip + limit_change + new_device + new_payee + payee_reuse": 1,
+          "large_transfer_new_payee + limit_change + new_device + new_payee + payee_reuse": 1,
+          "large_transfer_new_payee + new_device + new_payee + payee_reuse": 1,
+          "limit_change + new_payee + payee_reuse + session_anomaly": 1,
+          "new_device + new_payee + password_only_new_device + payee_reuse": 1,
+          "new_payee + payee_reuse + sensitive_support + session_anomaly": 1
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "colliding": 9,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 7,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 101,
+          "colliding": 10,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 7,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 102,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 7,
+            "blocklist": 12
+          }
+        },
+        {
+          "seed": 103,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 9,
+            "blocklist": 11
+          }
+        },
+        {
+          "seed": 104,
+          "colliding": 4,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 105,
+          "colliding": 11,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 7,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 106,
+          "colliding": 2,
+          "wave2_caught": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 7,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 107,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 9,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 108,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 109,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 9
+          }
+        },
+        {
+          "seed": 110,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 10,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 111,
+          "colliding": 9,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 11
+          }
+        },
+        {
+          "seed": 112,
+          "colliding": 3,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 7,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 113,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 7,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 114,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 7,
+            "blocklist": 11
+          }
+        },
+        {
+          "seed": 115,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 4,
+            "blocklist": 9
+          }
+        },
+        {
+          "seed": 116,
+          "colliding": 3,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 117,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 118,
+          "colliding": 4,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 7,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 119,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 12
+          }
+        }
+      ]
+    },
+    {
+      "name": "5% exit",
+      "share": 0.05,
+      "kinds": [
+        "exit"
+      ],
+      "genuine_customers": 2680,
+      "colliding": {
+        "customers": 79,
+        "payee": 0,
+        "exit": 79,
+        "device": 0
+      },
+      "wave2_campaigns": 120,
+      "wave1_campaigns": 100,
+      "detectors": {
+        "off": {
+          "wave2_caught": 80,
+          "wave1_caught": 49,
+          "genuine_flagged": 99,
+          "colliding": {
+            "flagged": 10,
+            "flagged_by_kind": {
+              "payee": 0,
+              "exit": 10,
+              "device": 0
+            },
+            "blocked": 6,
+            "held_only": 4,
+            "flagged_anyway": 4,
+            "stepped_up_only": 16,
+            "highest_scores": {
+              "19": 4,
+              "27": 33,
+              "34": 9,
+              "40": 1,
+              "46": 6,
+              "51": 3,
+              "52": 1,
+              "56": 1,
+              "60": 3,
+              "61": 4,
+              "67": 3,
+              "71": 1,
+              "73": 1,
+              "74": 1,
+              "76": 1,
+              "78": 1,
+              "79": 3,
+              "86": 1,
+              "87": 2
+            }
+          },
+          "others": {
+            "flagged": 89,
+            "flagged_without_collisions": 89
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 12,
+              "colliding_flagged": 3,
+              "wave2_caught": 41
+            },
+            "2%": {
+              "cutoff": 80,
+              "possible": true,
+              "genuine_flagged": 50,
+              "colliding_flagged": 3,
+              "wave2_caught": 55
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 99,
+              "colliding_flagged": 10,
+              "wave2_caught": 80
+            }
+          }
+        },
+        "memory": {
+          "wave2_caught": 110,
+          "wave1_caught": 53,
+          "genuine_flagged": 145,
+          "colliding": {
+            "flagged": 48,
+            "flagged_by_kind": {
+              "payee": 0,
+              "exit": 48,
+              "device": 0
+            },
+            "blocked": 47,
+            "held_only": 1,
+            "flagged_anyway": 5,
+            "stepped_up_only": 31,
+            "highest_scores": {
+              "65": 3,
+              "68": 24,
+              "71": 4,
+              "74": 11,
+              "76": 1,
+              "77": 12,
+              "79": 2,
+              "81": 3,
+              "82": 2,
+              "83": 4,
+              "86": 4,
+              "88": 1,
+              "89": 1,
+              "90": 1,
+              "91": 2,
+              "92": 1,
+              "94": 1,
+              "95": 2
+            }
+          },
+          "others": {
+            "flagged": 97,
+            "flagged_without_collisions": 97
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 85,
+              "possible": true,
+              "genuine_flagged": 26,
+              "colliding_flagged": 13,
+              "wave2_caught": 97
+            },
+            "2%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 41,
+              "colliding_flagged": 17,
+              "wave2_caught": 100
+            },
+            "5%": {
+              "cutoff": 75,
+              "possible": true,
+              "genuine_flagged": 112,
+              "colliding_flagged": 37,
+              "wave2_caught": 109
+            }
+          }
+        },
+        "blocklist": {
+          "wave2_caught": 102,
+          "wave1_caught": 51,
+          "genuine_flagged": 168,
+          "colliding": {
+            "flagged": 79,
+            "flagged_by_kind": {
+              "payee": 0,
+              "exit": 79,
+              "device": 0
+            },
+            "blocked": 79,
+            "held_only": 0,
+            "flagged_anyway": 4,
+            "stepped_up_only": 0,
+            "highest_scores": {
+              "100": 79
+            }
+          },
+          "others": {
+            "flagged": 89,
+            "flagged_without_collisions": 89
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 101,
+              "possible": false,
+              "genuine_flagged": 0,
+              "colliding_flagged": 0,
+              "wave2_caught": 0
+            },
+            "2%": {
+              "cutoff": 101,
+              "possible": false,
+              "genuine_flagged": 0,
+              "colliding_flagged": 0,
+              "wave2_caught": 0
+            },
+            "5%": {
+              "cutoff": 77,
+              "possible": true,
+              "genuine_flagged": 134,
+              "colliding_flagged": 79,
+              "wave2_caught": 102
+            }
+          }
+        }
+      },
+      "margin": {
+        "extra_customers": 46,
+        "kept": false
+      },
+      "reasons": {
+        "customers": 43,
+        "evidence": {
+          "indicator": 43,
+          "behaviour": 0,
+          "corroboration": 0,
+          "none": 0
+        },
+        "first_flag_on_a_colliding_event": 43,
+        "reaches_the_cutoff_without_memory_points": 0,
+        "signals": {
+          "foreign_geo + hosting_ip": 21,
+          "foreign_geo + hosting_ip + new_payee": 5,
+          "device_reuse + foreign_geo + hosting_ip": 4,
+          "foreign_geo + hosting_ip + session_anomaly": 3,
+          "foreign_geo + hosting_ip + new_device": 2,
+          "contact_change + foreign_geo + hosting_ip": 1,
+          "credential_after_support + credential_change + foreign_geo + hosting_ip + new_device + sensitive_support": 1,
+          "device_reuse + foreign_geo + hosting_ip + new_device": 1,
+          "foreign_geo + hosting_ip + large_transfer_new_payee + new_device + new_payee + payee_reuse": 1,
+          "foreign_geo + hosting_ip + large_transfer_new_payee + new_payee": 1,
+          "foreign_geo + hosting_ip + large_transfer_new_payee + new_payee + session_anomaly": 1,
+          "foreign_geo + hosting_ip + limit_change": 1,
+          "foreign_geo + hosting_ip + new_payee + payee_reuse": 1
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 101,
+          "colliding": 10,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 12,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 102,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 11,
+            "blocklist": 12
+          }
+        },
+        {
+          "seed": 103,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 9,
+            "blocklist": 11
+          }
+        },
+        {
+          "seed": 104,
+          "colliding": 4,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 7,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 105,
+          "colliding": 11,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 8,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 106,
+          "colliding": 2,
+          "wave2_caught": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 107,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 4
+          }
+        },
+        {
+          "seed": 108,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 109,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 7,
+            "blocklist": 9
+          }
+        },
+        {
+          "seed": 110,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 11,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 111,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 3,
+            "blocklist": 3
+          }
+        },
+        {
+          "seed": 112,
+          "colliding": 3,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 113,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 9,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 114,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 115,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 4,
+            "blocklist": 4
+          }
+        },
+        {
+          "seed": 116,
+          "colliding": 0,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 117,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 9,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 118,
+          "colliding": 4,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 8,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 119,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 9,
+            "blocklist": 12
+          }
+        }
+      ]
+    },
+    {
+      "name": "5% device",
+      "share": 0.05,
+      "kinds": [
+        "device"
+      ],
+      "genuine_customers": 2680,
+      "colliding": {
+        "customers": 116,
+        "payee": 0,
+        "exit": 0,
+        "device": 116
+      },
+      "wave2_campaigns": 120,
+      "wave1_campaigns": 100,
+      "detectors": {
+        "off": {
+          "wave2_caught": 80,
+          "wave1_caught": 49,
+          "genuine_flagged": 99,
+          "colliding": {
+            "flagged": 10,
+            "flagged_by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 10
+            },
+            "blocked": 10,
+            "held_only": 0,
+            "flagged_anyway": 4,
+            "stepped_up_only": 69,
+            "highest_scores": {
+              "46": 37,
+              "51": 5,
+              "56": 32,
+              "60": 14,
+              "64": 7,
+              "67": 4,
+              "68": 2,
+              "71": 5,
+              "73": 2,
+              "74": 1,
+              "79": 1,
+              "81": 1,
+              "82": 2,
+              "84": 2,
+              "86": 1
+            }
+          },
+          "others": {
+            "flagged": 89,
+            "flagged_without_collisions": 89
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 12,
+              "colliding_flagged": 3,
+              "wave2_caught": 41
+            },
+            "2%": {
+              "cutoff": 80,
+              "possible": true,
+              "genuine_flagged": 52,
+              "colliding_flagged": 6,
+              "wave2_caught": 55
+            },
+            "5%": {
+              "cutoff": 72,
+              "possible": true,
+              "genuine_flagged": 99,
+              "colliding_flagged": 10,
+              "wave2_caught": 80
+            }
+          }
+        },
+        "memory": {
+          "wave2_caught": 110,
+          "wave1_caught": 53,
+          "genuine_flagged": 213,
+          "colliding": {
+            "flagged": 116,
+            "flagged_by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 116
+            },
+            "blocked": 116,
+            "held_only": 0,
+            "flagged_anyway": 5,
+            "stepped_up_only": 0,
+            "highest_scores": {
+              "76": 43,
+              "79": 3,
+              "81": 34,
+              "82": 2,
+              "83": 14,
+              "84": 4,
+              "86": 4,
+              "87": 4,
+              "88": 3,
+              "91": 2,
+              "93": 2,
+              "94": 1
+            }
+          },
+          "others": {
+            "flagged": 97,
+            "flagged_without_collisions": 97
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 87,
+              "possible": true,
+              "genuine_flagged": 21,
+              "colliding_flagged": 12,
+              "wave2_caught": 87
+            },
+            "2%": {
+              "cutoff": 84,
+              "possible": true,
+              "genuine_flagged": 37,
+              "colliding_flagged": 20,
+              "wave2_caught": 99
+            },
+            "5%": {
+              "cutoff": 80,
+              "possible": true,
+              "genuine_flagged": 128,
+              "colliding_flagged": 70,
+              "wave2_caught": 105
+            }
+          }
+        },
+        "blocklist": {
+          "wave2_caught": 102,
+          "wave1_caught": 51,
+          "genuine_flagged": 205,
+          "colliding": {
+            "flagged": 116,
+            "flagged_by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 116
+            },
+            "blocked": 116,
+            "held_only": 0,
+            "flagged_anyway": 4,
+            "stepped_up_only": 0,
+            "highest_scores": {
+              "100": 116
+            }
+          },
+          "others": {
+            "flagged": 89,
+            "flagged_without_collisions": 89
+          },
+          "stricter": {
+            "1%": {
+              "cutoff": 101,
+              "possible": false,
+              "genuine_flagged": 0,
+              "colliding_flagged": 0,
+              "wave2_caught": 0
+            },
+            "2%": {
+              "cutoff": 101,
+              "possible": false,
+              "genuine_flagged": 0,
+              "colliding_flagged": 0,
+              "wave2_caught": 0
+            },
+            "5%": {
+              "cutoff": 83,
+              "possible": true,
+              "genuine_flagged": 125,
+              "colliding_flagged": 116,
+              "wave2_caught": 97
+            }
+          }
+        }
+      },
+      "margin": {
+        "extra_customers": 114,
+        "kept": false
+      },
+      "reasons": {
+        "customers": 111,
+        "evidence": {
+          "indicator": 111,
+          "behaviour": 0,
+          "corroboration": 0,
+          "none": 0
+        },
+        "first_flag_on_a_colliding_event": 111,
+        "reaches_the_cutoff_without_memory_points": 0,
+        "signals": {
+          "device_reuse + new_device": 97,
+          "device_reuse + new_device + password_only_new_device": 6,
+          "device_reuse + foreign_geo + new_device": 3,
+          "credential_change + device_reuse + failed_login_burst + new_device": 1,
+          "credential_change + device_reuse + new_device": 1,
+          "device_reuse + large_transfer_new_payee + new_device + new_payee + payee_reuse": 1,
+          "device_reuse + large_transfer_new_payee + new_device + new_payee + session_anomaly": 1,
+          "device_reuse + limit_change + new_device": 1
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "colliding": 8,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 4,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 14,
+            "blocklist": 13
+          }
+        },
+        {
+          "seed": 101,
+          "colliding": 8,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 14,
+            "blocklist": 13
+          }
+        },
+        {
+          "seed": 102,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 12,
+            "blocklist": 12
+          }
+        },
+        {
+          "seed": 103,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 12,
+            "blocklist": 11
+          }
+        },
+        {
+          "seed": 104,
+          "colliding": 4,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 8,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 105,
+          "colliding": 11,
+          "wave2_caught": {
+            "off": 3,
+            "memory": 6,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 14,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 106,
+          "colliding": 2,
+          "wave2_caught": {
+            "off": 6,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 7,
+            "blocklist": 5
+          }
+        },
+        {
+          "seed": 107,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 10,
+            "blocklist": 9
+          }
+        },
+        {
+          "seed": 108,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 10,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 109,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 9,
+            "blocklist": 9
+          }
+        },
+        {
+          "seed": 110,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 7,
+            "memory": 14,
+            "blocklist": 14
+          }
+        },
+        {
+          "seed": 111,
+          "colliding": 9,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 11,
+            "blocklist": 11
+          }
+        },
+        {
+          "seed": 112,
+          "colliding": 3,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 8,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 113,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 11,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 114,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 2,
+            "memory": 5,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 10,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 115,
+          "colliding": 5,
+          "wave2_caught": {
+            "off": 4,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 4,
+            "memory": 9,
+            "blocklist": 9
+          }
+        },
+        {
+          "seed": 116,
+          "colliding": 3,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 8,
+            "blocklist": 8
+          }
+        },
+        {
+          "seed": 117,
+          "colliding": 6,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 3,
+            "memory": 10,
+            "blocklist": 9
+          }
+        },
+        {
+          "seed": 118,
+          "colliding": 4,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "off": 6,
+            "memory": 10,
+            "blocklist": 10
+          }
+        },
+        {
+          "seed": 119,
+          "colliding": 7,
+          "wave2_caught": {
+            "off": 5,
+            "memory": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "off": 5,
+            "memory": 12,
+            "blocklist": 12
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ confirmed patterns and the decision turns of arm C, which here hold
 With `--store postgres` the same run also keeps its events, exact joins, confirmed patterns, cases and
 decisions in PostgreSQL, on Meko's AMP or any other server: one run then shows both halves of the design
 together.
-**It has not run yet. Every number on this page is counted on FakeMeko, measured on a local database or
+**It <!-- live-status -->has not run yet. Every number<!-- /live-status --> on this page is counted on FakeMeko, measured on a local database or
 calculated.** The code is
 [`rta/detect/showcase.py`](../rta/detect/showcase.py) and, for the database,
 [`rta/detect/showcase_store.py`](../rta/detect/showcase_store.py). All times are UTC.
@@ -23,6 +23,9 @@ All three need the same quota, and all three need Meko to make two new datapacks
 none ([yugabyte/meko#589](https://github.com/yugabyte/meko/issues/589)). Start only once that works again: the
 run makes them after its first line in the live-run log, so a failure there is a failed run, and the next
 start needs `--again`.
+
+<!-- live-result: `rta publish` writes this section, never by hand -->
+<!-- /live-result -->
 
 ## When
 
