@@ -12,6 +12,41 @@ counted with a search that is kinder than the live one.
 > **The question.** If FakeMeko scored such a memory as live Meko did, how many returning attackers would the
 > detector still catch before the harm? And does it help to add one word to the question that no memory holds?
 
+## In short
+
+**No effect on catches.** We gave FakeMeko the live score. The detector then caught the same returning attacks and
+flagged the same genuine customers, and not one event got another action. So the extra word had nothing to win back.
+The table counts what happened after the last analyst confirmation, in 20 normal worlds and 20 in which
+returning attackers reuse no identifier:
+
+| | A signal with every word came back | Caught before the harm, of 240 | Genuine customers flagged, of 5,360 |
+|---|---|---|---|
+| **One detector** | | | |
+| (1) FakeMeko as now | 897 of 910 | 168 | 116 |
+| (2) with the live score | **152 of 910** | 168 | 116 |
+| (3) and one extra word in the question | 897 of 910 | 168 | 116 |
+| **A second detector that takes signed patterns** | | | |
+| (1) FakeMeko as now | 819 of 831 | 128 | 84 |
+| (2) with the live score | **94 of 831** | 128 | 84 |
+| (3) and one extra word in the question | 819 of 831 | 128 | 84 |
+
+- **The answers do get worse.** With the live score, only 17% of these questions still get such a signal back for
+  one detector and 11% for the second. As now it is 99% for both.
+- **Our setting shows the live loss only in part.** Live Meko returned such a signal for 1 of 89 questions, our
+  setting for 246 of 1,741. By the [rule](#the-rule) it had to be at most 10% in all four groups. It is 22%, 11%,
+  15% and 8%. [Why](#why-the-setting-is-still-kinder-than-live-meko).
+- **Nothing depends on these answers**, because the loss hits cases with few steps. Our code accepts another customer's signal
+  only when the case has gone through four steps in three channels, and by then hardly any single signal holds
+  every word of the question ([more](#why-no-catch-is-lost)).
+- **The extra word brings the signals back**, in 98 to 99% of the questions. On FakeMeko that is so by construction.
+  It is off by default, and this count gives no reason to turn it on for the detector as it is.
+
+To count it again, offline, in about a minute on three processor cores:
+
+```sh
+uv run rta liveranking
+```
+
 ## The rule
 
 Written and committed on 24 December 2026, before the code of the count existed and before anything on this page
@@ -83,3 +118,135 @@ There are four groups: two detectors, each in two kinds of world.
   [probe](search-probe.md#the-live-result): 6 of 6 answers.
 
 **All of it is reported, whatever it shows.** The counts of every world go into a file beside this page.
+
+## The result
+
+Counted on 24 December 2026, after the rule's commit (`6ae27e1`). The counts of every world are in
+[`docs/results/live-ranking.json`](results/live-ranking.json). As the rule asks, (1) gives the published numbers of
+the [second detector's page](second-detector.md), attack by attack.
+
+### Did the best signals come back?
+
+Questions for which a signal of another case with every word was stored, and answers that held at least one:
+
+| | One detector, normal | One detector, no reuse | Second detector, normal | Second detector, no reuse |
+|---|---|---|---|---|
+| (1) as now | 470 of 478 | 427 of 432 | 432 of 439 | 387 of 392 |
+| (2) the measured score | 105 of 478 | 47 of 432 | 64 of 439 | 30 of 392 |
+| (3) and the extra word | 470 of 478 | 427 of 432 | 432 of 439 | 387 of 392 |
+| (4) check: mem0's words and numbers | 105 of 478 | 47 of 432 | 64 of 439 | 30 of 392 |
+
+Patterns with every word came back every time, in all four searches: a world has three, and an answer has a place for
+each.
+
+### What the detector did with it
+
+The numbers are the same for all four searches, so each group has one line:
+
+| | Case updates with an accepted signal | Caught, of 120 | Genuine flagged, of 2,680 | Events with another action than in (1) |
+|---|---|---|---|---|
+| One detector, normal | 159 | 110 | 58 | 0 of 18,131 |
+| One detector, no reuse | 164 | 58 | 58 | 0 of 18,136 |
+| Second detector, normal | 114 | 71 | 42 | 0 of 18,131 |
+| Second detector, no reuse | 128 | 57 | 42 | 0 of 18,136 |
+
+### What the rule says
+
+| Question of the rule | Answer |
+|---|---|
+| Does the loss show? | Only in part: 22%, 11%, 15% and 8%, and the limit was 10%. |
+| Does the extra word bring them back? | Yes: at least 98% in every group. |
+| Does the loss cost catches? | No, not one. |
+| Does the extra word help? | It has no effect on catches, and it flags no more genuine customers. |
+
+### Why no catch is lost
+
+*Looked at after the count.*
+
+A signal describes one event in one channel (login, device, transaction or support). So it can hold every word only
+of a short question. But code accepts another customer's signal only if the case in hand has at least four steps in
+three channels, and then the question has the words of all of them. Of the 1,741 questions with such a signal, 12
+came from a case that long. In the other 1,729 no signal could be accepted, whatever came back.
+
+For patterns it is the other way round: they are long and often hold every word (4,816 questions). There the lower
+score cannot push one out, because there are only three.
+
+**It fits the live runs**, where live Meko lost nearly all of these signals and [no action depended on
+it](live-evidence.md#the-same-action). It would be different for a detector that has more patterns than places in the
+answer ([a larger library](pattern-library.md)). There a pattern with every word would fall behind others, and that is
+where the extra word could help. We have not counted that.
+
+### Why the setting is still kinder than live Meko
+
+*Looked at after the count.*
+
+All 246 answers that kept such a signal belong to one question: "support contact about second factor, phone or
+email; support call from an unregistered number; caller number already heard about another account". On FakeMeko few
+other memories share many words with it, so even half a score is enough for a place among the best three. On live
+Meko memories on other topics are not that far away: in the probe they had a similarity of 0.33 to 0.51, and the
+halved ones scored 0.44. That is probably why live Meko loses these too.
+
+## What is measured, and what is assumed
+
+FakeMeko takes the live score with one switch, `FakeMeko(every_word=measured)`
+([`rta/memory/fake_ranking.py`](../rta/memory/fake_ranking.py)). Without it nothing changes: a test replays two
+worlds and compares every decision, trace and call with those from before the switch existed.
+
+**Measured** in the [live probe](search-probe.md#the-live-result), for three made-up questions, in all 12 answers with
+such a memory: the score is (similarity + 0.0070336) / 2, and every other memory scores its similarity.
+
+**Assumed:**
+
+| What | What we took | What we know |
+|---|---|---|
+| What a word is | Letters and digits, as FakeMeko reads them. "logins" is not "login", and "or" counts. | The probe's words were too plain to tell. |
+| The length of the question | The same number for every length. | The probe's questions had 12 to 14 words, small words not counted. So had 597 of the 1,741 questions here. mem0's public code has other numbers for other lengths, from 0.003 to 0.031. |
+| The similarity | FakeMeko's: how many words two texts share. | Live Meko's comes from a language model and is higher for texts on other topics. |
+| The lower limit of `memory_search` | It looks at the similarity, not at the lowered score. | Meko's documentation and mem0's public code say so. |
+| Names | Left out. | Live Meko raises some scores for named things. |
+
+The first two are what check (4) is for. It reads words as mem0's public code does and takes mem0's number for each
+length. Every count of this page is the same with it.
+
+## The extra word
+
+One switch in the detector, `attach_extra_word(memory)` ([`rta/detect/extra_word.py`](../rta/detect/extra_word.py)).
+It is off in every arm, in `rta run` and in the demo. With it, each question goes to Meko with "; ocarina" at the
+end.
+
+**Why "ocarina"?** It is the word of the live probe, so the only one of which we know what live Meko does with it.
+
+**How do we know that no memory holds it?**
+
+- Our code sends it in searches only. The texts of signals and patterns are made of fixed phrases, and it is in none
+  of them. In the count no stored memory held it.
+- Meko makes memories of its own from the conversation. So the word is not written there either.
+- Somebody else's text could hold it, because the word is public. The switch therefore refuses the arm that logs raw
+  support chats.
+- Every answer is looked through. The trace says how many of the returned memories hold the word. It should be 0.
+
+**What a reader sees.** The trace has the question as it was meant, and the word (world 100, event `ev-00361`):
+
+```json
+{
+  "asked": "login or setup on a device new to the account; phone or email change",
+  "extra_word": "ocarina",
+  "memories_with_it": 0
+}
+```
+
+The decision turn in the Meko conversation has the same question in its metadata, and this note: "one more word,
+which no memory holds, was added for the search; the local trace names it". Its text is as before.
+
+It does not go together with the [retrieval gaps](retrieval-gaps.md) and the complete decision turns of the
+[live showcase](live-showcase.md) yet; both refuse it.
+
+## What this does not show
+
+- **Nothing new about live Meko.** The one live test is still the probe, with twelve made-up memories.
+- **Not that the extra word is harmless live.** In the probe it moved the similarities by up to 0.06, some down and
+  some up. On FakeMeko it lowers all of them by the same factor, so the order stays (only a memory
+  just above the lower limit of `memory_search` can drop out).
+- **Not that the search order never matters.** It did not in these worlds, with three patterns and with code that
+  checks every memory itself.
+- **No result of the study.** These are development worlds with rules agents, not Claude.

@@ -653,6 +653,8 @@ async def open_records(
         return None
     if not memory.on:
         raise ValueError("complete decision turns need memory on")
+    if memory.extra_word is not None:  # a complete turn has no place for the question as it was meant
+        raise ValueError("complete decision turns do not go together with the extra word")
     decider = gateways["decider"]
     # The title of the conversation that the gateway may have opened already, for a live run's probes.
     records = DecisionRecords(run_id, decider, f"{decider.agent_id} {decider.run_id or 'session'}")
