@@ -219,8 +219,7 @@ def _stopped(public: Mapping[str, Any], head: list[str]) -> list[str]:
     if missing:
         text.append(
             f"{_listed(missing)} {'was' if len(missing) == 1 else 'were'} stopped this way on FakeMeko and"
-            f" not on {here(public)}: the pattern may not have come back, or something else counted too. The"
-            " run's file does not say which."
+            f" not on {here(public)}: the run's file does not say why."
         )
     if wrong:
         text.append(f"{_n(wrong, 'genuine customer')} {_was(wrong)} stopped wrongly this way.")

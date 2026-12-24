@@ -253,7 +253,10 @@ def form_of(public: Mapping[str, Any]) -> dict[str, Any]:
     elif kind == TWO:
         planted = public.get("planted")
         ended = isinstance(planted, Mapping) and "error" in planted
-        detectors = (FIRST, SECOND) if ended else (FIRST, SECOND, THIRD)
+        # That part can end before detector 3 is done, or after it, at the last search.
+        events = public.get("events")
+        without = ended and isinstance(events, Mapping) and THIRD not in events
+        detectors = (FIRST, SECOND) if without else (FIRST, SECOND, THIRD)
         form |= {
             "events": dict.fromkeys(detectors, _whole),
             "decided_otherwise": dict.fromkeys(detectors, _whole),

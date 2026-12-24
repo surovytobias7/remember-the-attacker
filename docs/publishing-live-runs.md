@@ -42,40 +42,62 @@ January, 23:59 PT (18 January, 07:59 UTC).
 ## Which sentences change
 
 A sentence in quotation marks is in the file today and becomes untrue. "Add" is a sentence that becomes true.
-`git grep` finds each. The replacement says what the section says, also when that is worse than on FakeMeko.
+`git grep` finds each. The replacement says what the section says, also when that is worse than on FakeMeko. A test
+fails until every quoted sentence of a published run is gone, except in rows that say "may stay". If a sentence stays
+true because its part is INCOMPLETE, write "may stay" and why into its row here.
 
 ### After `rta showcase`
 
 | File | Now | After |
 |---|---|---|
-| `README.md` | nothing becomes untrue | Add under "On live Meko": "On `<date>` one development world ran on live Meko with rules agents and every extra on: case files, playbooks and pattern cards ([what it stored](docs/live-showcase.md#the-live-result); a demonstration, **not a result**)." Leave out what the section calls INCOMPLETE. |
+| `README.md` | nothing becomes untrue | Add under "On live Meko": "On `<date>` one development world ran on live Meko with rules agents and stored case files, playbooks and pattern cards ([what it stored](docs/live-showcase.md#the-live-result); a demonstration, **not a result**)." Leave out what the section calls INCOMPLETE. |
 | `docs/submission.md` | nothing becomes untrue | Add the section's quoted sentence to "What ran on live Meko", with a link to it. |
+| `docs/live-showcase.md` | "with everything on that has so far run on FakeMeko only" | "that had run on FakeMeko only before". |
+| `docs/meko-usage.md` | "Playbook: yes, by hand (one file). Cards: no" | The scorecard, its row "Knowledge": yes, in the showcase, with rules agents. |
+| `docs/meko-usage.md` | "Its sha256 goes into the turn. \| Yes, by hand (one file)" | Its row "Artifacts": the same. |
+| `docs/meko-usage.md` | "Self-learning tools: yes, by hand" | The same. It may stay for a run `--without-gaps`. |
+| `docs/meko-usage.md` | "The detector uses knowledge, artifacts and self-learning only in the demo, on FakeMeko." | In the demo, on FakeMeko, and once in the live showcase: a link. |
+| `docs/meko-usage.md` | "In the live showcase, which has not run yet, a turn also holds" | "In the live showcase a turn also holds". |
 | `docs/meko-usage.md` | "The pipeline has not used these three on live Meko yet" | It did once, in the showcase: a link. Not for a part that is INCOMPLETE. |
 | `docs/meko-usage.md` | "of all three is prepared and has not run" | It ran on `<date>`. |
 | `docs/meko-usage.md` | "FakeMeko only, no live upload through the gateway yet" | The numbers of playbooks and cards indexed. |
-| `docs/meko-usage.md` | "FakeMeko only, its self-learning tools modelled from the recorded replies, no live run" | The searches found in Meko's log. Unchanged for a run `--without-gaps`. |
+| `docs/meko-usage.md` | "FakeMeko only, its self-learning tools modelled from the recorded replies, no live run" | The searches found in Meko's log. It may stay for a run `--without-gaps`. |
 | `docs/meko-usage.md` | "(demo only, off in every arm), FakeMeko tests only" | The number of case files stored. |
 | `docs/meko-usage.md` | "(demo only), FakeMeko tests only" | The number of token records, 0 tokens each. |
 | `docs/detection.md` | "which has not run live yet" | It ran on `<date>`. |
 | `docs/playbooks.md` | "which is prepared but has not run live. So far no card has been uploaded to live Meko." | It ran, and `<n>` cards were indexed. |
 | `docs/playbooks.md` | "No live upload has been made from this code." | One run made them. |
 | `docs/playbooks.md` | "Pattern cards have run on FakeMeko only." | The same. |
-| `docs/retrieval-gaps.md` | "So it has run on FakeMeko only, never on live Meko." | It ran once. Unchanged for a run `--without-gaps`. |
+| `docs/retrieval-gaps.md` | "which is prepared but has not run live" | It ran on `<date>`; a run `--without-gaps` ran without them, so say that. |
+| `docs/retrieval-gaps.md` | "So it has run on FakeMeko only, never on live Meko." | It ran once. It may stay for a run `--without-gaps`. |
+| `docs/video-script.md` | "the detector has used these parts only offline. Pattern cards have run only offline." | The Meko card, its note and shot 10 follow the scorecard: ["The Meko card and shot 10 do change"](video-script.md#the-slot-for-pictures-of-mekos-portal). |
+| `scripts/record_demo.py` | "Playbook: yes, by hand (one file). Cards: no" | `SCORECARD`, together with the row above, or the recorder and its test stop. |
 
-If the run used the event store on AMP and the section says so, the row "AMP Postgres" of `docs/meko-usage.md` changes
-too: "the detector's AMP run is still to be measured". If the store stopped, say nothing of the database anywhere.
+**If the video is already recorded,** its Meko card and shot 10 say "by hand" and "only offline" of parts that the
+detector has now used live. Tell the owner, who decides whether it is made again.
+
+**If the run used the event store on AMP** and the section says so, these change too: in `docs/meko-usage.md` the
+scorecard's row "Postgres inside the context" (with `SCORECARD` and the Meko card) and the row "AMP Postgres" ("the
+detector's AMP run is still to be measured"), in `docs/event-store.md` "no detection run yet" and "The run on Meko AMP
+is still to be measured", and in `docs/live-showcase.md` the section "What only a live try can show". If the store
+stopped, say nothing of the database anywhere.
 
 ### After `rta secondlive`
 
 | File | Now | After |
 |---|---|---|
-| `README.md` | "Neither it nor the forgery has been tried on live Meko." | "On live Meko it ran once ([result](docs/live-second-detector.md#the-live-result))." If the planted pattern never came back or its part ended early, add: "the forgery was not shown there". |
+| `README.md` | "Neither it nor the forgery has been tried on live Meko." | "On live Meko it ran once ([result](docs/live-second-detector.md#the-live-result))." If the planted pattern never came back or its part ended early, write: "Sharing ran once on live Meko ([result](docs/live-second-detector.md#the-live-result)); the forgery was not shown there". |
 | `README.md` | nothing else | Add under "On live Meko": "On `<date>` a second detector that shared only Meko and a key with the first caught `<n>` of 6 returning attackers on live Meko, and `<n>` on FakeMeko (one development world, fixed rules; **not a study result**)." |
+| `docs/meko-usage.md` | "With an opt-in, off in every arm and not run live, a detector" | "off in every arm and run live once": a link. |
+| `docs/no-reuse.md` | "and have not run on live Meko yet" | They ran there once: a link. |
 | `docs/submission.md` | "study and in `rta run`, and has run on FakeMeko only." | Off in the study and in `rta run`; it ran on live Meko once: the section's quoted sentence, with a link. |
 | `docs/meko-usage.md` | "That mode is off in the study and in `rta run`, and has run on FakeMeko only." | The same. |
 | `docs/second-detector.md` | "**It has not run on live Meko.**" | One world of it ran there: a link. The counts of that page stay FakeMeko's. |
 | `docs/shared-memory.md` | "It has not run on live Meko: everything here is tested on FakeMeko." | One live run: a link. |
-| `rta/ui/two_detectors.py` | "**It has not run on live Meko.** FakeMeko finds a memory the moment it is written, and never fails." | "**This demo runs on FakeMeko,** which finds a memory the moment it is written, and never fails." |
+| `rta/ui/two_detectors.py` | "**It has not run on live Meko.** FakeMeko finds a memory the moment it is written, and never fails." | "**This demo runs on FakeMeko,** which finds a memory the moment it is written, and never fails." `tests/test_ui_two_detectors.py` asks for the old words: change it too. |
+
+**If the section says that the planted pattern was accepted,** stop and tell the owner before anything is published: the
+README, `docs/submission.md` and `docs/shared-memory.md` say that a forged pattern is rejected, and that is then wrong.
 
 "[A second detector with Claude agents](second-detector-model.md)" and its numbers stay FakeMeko's everywhere: the live
 run has rules agents and one world.
@@ -125,7 +147,7 @@ like a key or an email address. The reason why a database stopped is left out of
 **What a run's file does not hold:** the showcase's file has no numbers of FakeMeko but the count of events decided
 otherwise, and the file of the two detectors has none for the planted pattern. The command has those of the dry run,
 and a test counts them again. The showcase's file also does not say why a case is not among those stopped on a
-recalled pattern alone; its `trace.jsonl` does.
+recalled pattern alone; the run's `trace.jsonl` does.
 
 ## A rehearsal
 

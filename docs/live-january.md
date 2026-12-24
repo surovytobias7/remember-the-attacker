@@ -244,6 +244,7 @@ Never stop the service by hand: a stopped run is a failed run.
 4. Once the [live showcase](live-showcase.md) has run, these change too: the showcase's own page,
    [`docs/meko-usage.md`](meko-usage.md), [`docs/detection.md`](detection.md),
    [`docs/playbooks.md`](playbooks.md) and [`docs/retrieval-gaps.md`](retrieval-gaps.md)
-   (`git grep -n "live-showcase.md"`).
+   (`git grep -n "live-showcase.md"`). [Publishing live runs](publishing-live-runs.md) has the command that writes
+   its result, and every sentence that changes.
 
 The submission is due on 17 January, 23:59 PT (18 January, 07:59 UTC), a week after the end date.

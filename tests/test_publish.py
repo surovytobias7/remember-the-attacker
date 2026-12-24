@@ -257,15 +257,19 @@ def test_a_planted_pattern_that_never_came_back(live_file):
     assert "rejected each time" not in block
 
 
-def test_a_planted_pattern_s_part_that_ended_early(live_file):
+@pytest.mark.parametrize("at_the_last_search", [False, True])
+def test_a_planted_pattern_s_part_that_ended_early(live_file, at_the_last_search):
+    """Before detector 3 was done, or after it: then the run counts its events."""
+
     def ended(record):
         record["planted"] = {"error": "INTERNAL"}
-        del record["events"]["detector-3"], record["decided_otherwise"]["detector-3"]
+        if not at_the_last_search:
+            del record["events"]["detector-3"], record["decided_otherwise"]["detector-3"]
         record["incomplete"] = ["the planted pattern's part ended early (a Meko call failed: INTERNAL)"]
 
     block = two_with(live_file, ended)
     assert "Of a pattern planted without a signature nothing is said: that part ended early." in block
-    assert "detector 3" not in block
+    assert ("0 of 8 by detector 3" in block) is at_the_last_search
     assert "rejected each time" not in block
 
 
@@ -567,13 +571,17 @@ GUIDE = (DOCS / "publishing-live-runs.md").read_text("utf-8")
 )
 def test_the_sentences_that_the_guide_changes_are_there_until_a_run_is_published(kind, name):
     section = GUIDE.split(f"\n### After `rta {name}`\n", 1)[1].split("\n#", 1)[0]
-    rows = re.findall(r'^\| `([^`]+)` \| "(.+?)" \|', section, re.MULTILINE)
-    assert rows
-    there = [flat(sentence) in flat((ROOT / file).read_text("utf-8")) for file, sentence in rows]
-    if published(kind):
-        assert not all(there), "the sentences of docs/publishing-live-runs.md are still to be changed"
+    rows = re.findall(r'^\| `([^`]+)` \| "(.+?)" \| (.*) \|$', section, re.MULTILINE)
+    assert len(rows) == len(re.findall(r'^\| `[^`]+` \| "', section, re.MULTILINE)) > 1
+    there = {
+        (file, sentence): flat(sentence.replace("\\|", "|")) in flat((ROOT / file).read_text("utf-8"))
+        for file, sentence, _ in rows
+    }
+    if published(kind):  # what is still to be changed
+        stays = {(file, sentence) for file, sentence, after in rows if "may stay" in after}
+        assert [row for row, found in there.items() if found and row not in stays] == []
     else:
-        assert all(there), [row for row, found in zip(rows, there, strict=True) if not found]
+        assert [row for row, found in there.items() if not found] == []
 
 
 def test_every_command_of_the_guide_is_one_rta_takes():
