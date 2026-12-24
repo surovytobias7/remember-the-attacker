@@ -62,7 +62,8 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   most 2%, 104 and 50 ([details](results.md#at-stricter-cutoffs-exploratory-no-test)). Two caveats: the
   cutoffs are read off these same worlds, after the results were known, and this world makes exact matches
   easy (see "Limits"), so the gap in a real bank may be smaller. Of the three limits that we counted, 1% shows
-  the widest gap: with fixed rules it is 44, at 2% the three counts are 104, 50 and 61, and at 5% 108, 75 and 80.
+  the widest gap. There fixed rules catch 44. For memory, no memory and fixed rules the counts are 104, 50 and 61
+  at 2%, and 108, 75 and 80 at 5%.
 - **Money sent after the first flag (a description, no test).** An early flag gives the bank time to stop later
   transfers. Attackers were sent €1.36 million in the twenty worlds, in first, returning and new attacks together.
   Of this, €795,000 left after the first flag with memory, €662,000 without it and €711,000 with fixed rules. This

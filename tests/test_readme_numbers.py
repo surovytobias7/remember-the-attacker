@@ -67,9 +67,7 @@ def test_what_only_memory_caught():
 
 def test_agents_against_fixed_rules():
     agents, rules = (result("eval.json")["arms"][arm]["caught_before_by_wave"]["2"] for arm in ("A", "B0"))
-    assert (
-        f"Claude agents did not beat fixed rules: {agents} returning attacks caught against {rules}."
-    ) in README
+    assert (f"Claude agents caught {agents} returning attacks, fixed rules {rules}.") in README
 
 
 def test_the_second_detector_with_claude_agents():
@@ -78,7 +76,7 @@ def test_the_second_detector_with_claude_agents():
         "**with A's patterns from Meko**": "rebuild",
         "with Meko, without A's patterns": "no_rebuild",
         "without Meko": "without_meko",
-        "a detector that never stopped": "one_detector",
+        "one detector running throughout": "one_detector",
     }
     assert total["campaigns"] == 120
     assert total["genuine_customers"] == 2680
@@ -100,9 +98,8 @@ def test_the_catches_with_at_most_one_percent_flagged():
 def test_the_catches_at_the_other_limits():
     two, five = ([caught(arm, share) for arm in ARMS] for share in (0.02, 0.05))
     assert (
-        f"with fixed rules it is {caught('B0', 0.01)}, "
-        f"at 2% the three counts are {two[0]}, {two[1]} and {two[2]}, "
-        f"and at 5% {five[0]}, {five[1]} and {five[2]}."
+        f"There fixed rules catch {caught('B0', 0.01)}. For memory, no memory and fixed rules the counts "
+        f"are {two[0]}, {two[1]} and {two[2]} at 2%, and {five[0]}, {five[1]} and {five[2]} at 5%."
     ) in SUBMISSION
 
 
@@ -129,20 +126,36 @@ def test_the_shared_identifiers():
     both = "meko_and_postgres"  # row (g), read from the table; (d) is the handover inside the test
     caught_ = normal["caught"]
     assert (
-        f"With fixed rules, it alone catches {caught_['postgres_only']}, Meko alone {caught_['rebuild']}, "
+        "With fixed rules, a signed PostgreSQL table of exact identifiers "
+        f"catches {caught_['postgres_only']}, Meko {caught_['rebuild']}, "
         f"both [{caught_[both]} of {normal['campaigns']}](docs/shared-identifiers.md)"
     ) in README
 
 
+def test_the_patterns_add_nothing_with_four_times_the_false_alarms():
+    total = result("second-detector-model.json")["kinds"]["normal"]["total"]
+    assert "With about four times the false alarms, the patterns add one attack or none." in README
+    loose = total["by_cutoff"]["80"]
+    assert round(loose["rebuild"]["flagged"] / total["genuine_flagged"]["model"]["rebuild"]) == 4
+    for cutoff in ("72", "80"):
+        rows = total["by_cutoff"][cutoff]
+        for other in ("no_rebuild", "without_meko"):
+            assert rows["rebuild"]["caught"] - rows[other]["caught"] in (0, 1)
+
+
 def test_the_customers_who_meet_a_remembered_identifier():
     settings = {row["name"]: row for row in result("shared-identifier-stress.json")["settings"]}
-    none, five = settings["none"]["detectors"]["memory"], settings["5%"]["detectors"]["memory"]
+    none, five = settings["none"]["detectors"], settings["5%"]["detectors"]
     customers = settings["5%"]["genuine_customers"]
     share = round(100 * settings["5%"]["colliding"]["customers"] / customers)
     assert (
-        f"where {share}% did, memory's false alarms rose from {none['genuine_flagged']} to "
-        f"{five['genuine_flagged']} of {customers:,}"
+        f"where about {share}% did (not a study result), memory's false alarms rose from "
+        f"{none['memory']['genuine_flagged']} to {five['memory']['genuine_flagged']} of {customers:,}, "
+        "beyond our study's margin; without memory, "
+        f"{none['off']['genuine_flagged']} to {five['off']['genuine_flagged']}"
     ) in README
+    more = five["memory"]["genuine_flagged"] - five["off"]["genuine_flagged"]
+    assert more / customers > 0.01  # the study's margin: one percentage point
 
 
 def test_the_second_detector_on_live_meko():
@@ -152,7 +165,7 @@ def test_the_second_detector_on_live_meko():
         for way in ("this_run", "rebuild", "without_meko", "no_rebuild")
     }
     assert (
-        f"Detector B caught **{len(caught['this_run'])} of {len(run['campaigns'])}** returning attacks"
+        f"detector B caught **{len(caught['this_run'])} of {len(run['campaigns'])}** returning attacks"
         in README
     )
     assert caught["this_run"] == caught["rebuild"] == ["A5"] * 3  # the help-desk reset
@@ -194,4 +207,7 @@ def test_the_claude_agents_on_live_meko():
     recalled = [action for world in live["points"] for action in world["recalled"]]
     assert [(action["attack"], action["actions"][1]) for action in recalled] == [(False, "block")]
     counted = sum(world["updates"] for world in live["points"])
-    assert f"changed one action in {counted}, wrongly blocking a genuine customer." in README
+    assert (
+        f"changed one action in {counted}, wrongly blocking a genuine customer (new attacks left out)."
+        in README
+    )
