@@ -35,6 +35,8 @@
 
 Remember the Attacker divides the work between SQL and Meko in a fixed way. **Exact entity joins never go to Meko.** Questions such as "which other accounts used this device, payee or caller number?" are exact, cheap and spend no quota. `rta run --store postgres` answers them in PostgreSQL, so far on a local server and in CI; on Meko AMP only a load benchmark has run. The study, the live tuning runs and the demo used the default, in-process dictionaries that give the same answers. In our noise test, Meko ranked an expected row first for only 2 of 10 queries that named an identifier. **Meko holds the rest:** behaviour-level recall across channels and wordings, confirmed attacker patterns, playbook knowledge next to them, and a readable decision trace for every case. All Meko traffic goes through one gateway, [`rta/memory/`](../rta/memory/) ([docs](meko-gateway.md)). Python code, not the model, decides when Meko is read or written.
 
+A second detector can get both halves: the behaviour of confirmed attacks as signed patterns through Meko, and their exact identifiers, signed and hashed, through a table in PostgreSQL ([counted on FakeMeko and a local PostgreSQL](shared-identifiers.md)).
+
 Status values:
 - **built**: the code is on `main` and tested. Most gateway tests run against FakeMeko. Where a row says so, a live smoke run against Meko Cloud passed too ([`tests/test_memory_live.py`](../tests/test_memory_live.py), `test_record_against_live_meko_then_replay`).
 - **planned**: designed in the [research report](research/reports/Meko%20výskum%20Remember%20the%20Attacker.md), not built yet.

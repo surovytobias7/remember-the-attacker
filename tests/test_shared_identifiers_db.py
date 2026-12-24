@@ -186,8 +186,9 @@ def test_a_forged_row_is_rejected_and_takes_no_place(table: IdentifierTable) -> 
         (writer.lookup("device", "fp-genuine"), table.world_id),
     )
     table.conn.execute(
-        "INSERT INTO shared_identifiers SELECT world_id, lookup, scope, confirmed_at - interval '1 day', agent,"
-        " run, feed_id, 'pattern-7', signature FROM shared_identifiers WHERE world_id = %s AND lookup = %s",
+        "INSERT INTO shared_identifiers SELECT world_id, lookup, scope, confirmed_at - interval '1 day',"
+        " agent, run, feed_id, 'pattern-7', signature FROM shared_identifiers"
+        " WHERE world_id = %s AND lookup = %s",
         (table.world_id, writer.lookup("device", "fp-1")),
     )
     reader = small(table, table.world_id)

@@ -181,8 +181,8 @@ Two things of the first detector do not reach it.
   cases.
 
 So a second detector needs both things shared: the behaviour, here through Meko, and the exact identifiers. The
-project's [event store](event-store.md) keeps the identifiers of confirmed attacks in PostgreSQL, but for the run
-that learned them. A second detector does not read them there yet.
+project's [event store](event-store.md) can hand over the identifiers, signed and hashed, in a PostgreSQL table; with
+it a second detector really catches the 105 ([counted here](shared-identifiers.md)).
 
 ### One of the catches
 

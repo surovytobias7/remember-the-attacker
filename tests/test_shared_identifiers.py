@@ -7,14 +7,18 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from rta.cli import main
 from rta.detect import second, second_identifiers
 from rta.detect.features import Features, entities, epoch
 from rta.detect.feed import FeedItem, feed_from_campaigns
@@ -36,7 +40,9 @@ from rta.detect.shared_identifiers import (
 from rta.detect.store_backend import world_id_for
 from rta.memory import FakeMeko, MemoryGateway
 from rta.memory.factory import FAKE_DATAPACKS
+from rta.store import StoreError
 from rta.store.identifiers import IdentifierRow
+from tests.dbguard import explicit_settings
 
 KEY = b"a key only our detectors hold, 1"
 OTHER_KEY = b"a key of somebody else entirely!"
@@ -423,3 +429,170 @@ def test_the_store_gets_nothing_of_wave_3_and_no_truth(world: second.World) -> N
     assert world_id_for(there).startswith("seed-100-")
     assert world_id_for(there) != world_id_for(world.truth)
     assert second_identifiers.ROWS[-2:] == (POSTGRES_ONLY, BOTH)
+
+
+# ----- the committed count and the page -------------------------------------------------------------------
+
+DOCS = Path(__file__).parents[1] / "docs"
+PAGE = (DOCS / "shared-identifiers.md").read_text("utf-8")
+TEXT = " ".join(PAGE.replace("\n> ", "\n").split())
+COUNTED = json.loads((DOCS / "results" / "shared-identifiers.json").read_text("utf-8"))
+STUDY = json.loads((DOCS / "results" / "second-detector.json").read_text("utf-8"))
+TOTAL = {kind: COUNTED["kinds"][kind]["total"] for kind in (NORMAL, NO_REUSE)}
+CAMPAIGNS = {
+    kind: [c for row in COUNTED["kinds"][kind]["worlds"] for c in row["campaigns"]] for kind in TOTAL
+}
+
+
+def test_the_six_old_rows_are_the_published_ones() -> None:
+    for kind, there in STUDY["kinds"].items():
+        here = COUNTED["kinds"][kind]
+        assert here["variant"] == there["variant"]
+        for world, published in zip(here["worlds"], there["worlds"], strict=True):
+            assert (world["seed"], world["genuine_customers"]) == (
+                published["seed"], published["genuine_customers"],
+            )  # fmt: skip
+            assert world["genuine_flagged"].items() >= published["genuine_flagged"].items()
+            for campaign, old in zip(world["campaigns"], published["campaigns"], strict=True):
+                assert campaign.items() >= old.items()
+        assert second_identifiers.total(here["worlds"]) == here["total"]
+
+
+def test_the_committed_counts_come_out_again() -> None:
+    again = second_identifiers.study((100,), 1)
+    for kind, found in again["kinds"].items():
+        (committed,) = [w for w in COUNTED["kinds"][kind]["worlds"] if w["seed"] == 100]
+        assert found["worlds"] == [committed | {"postgres_against_memory": None}]
+    assert again["example"] == COUNTED["example"]
+    assert (again["cutoff"], again["postgres_version"]) == (COUNTED["cutoff"], None)
+
+
+def test_the_command_counts_without_a_database(monkeypatch, capsys, tmp_path) -> None:
+    monkeypatch.setattr(second_identifiers, "study", partial(second_identifiers.study, (100,)))
+    assert main(["identifiers", "--processes", "1", "--out", str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    written = json.loads((tmp_path / "shared-identifiers.json").read_text("utf-8"))
+    printed = [line.split()[-2:] for line in said.splitlines() if line.startswith("(g) as (b)")]
+    assert printed == [
+        [str(written["kinds"][kind]["total"][what][BOTH]) for what in ("caught", "genuine_flagged")]
+        for kind in TOTAL
+    ]
+    assert "not a result of the study" in said
+    assert main(["identifiers", "--processes", "0", "--out", str(tmp_path / "none")]) == 2
+    # A database that is not named is an error with a name, and Meko's own Postgres is refused.
+    assert main(["identifiers", "--store", "postgres", "--out", str(tmp_path / "none")]) == 1
+    assert "RTA_DATABASE_URL" in capsys.readouterr().out
+    amp = {"RTA_DATABASE": "amp", "AMP_ADDRESS": "127.0.0.1:1", "AMP_PASSWORD": "x"}
+    with pytest.raises(StoreError, match="not on Meko AMP"):
+        second_identifiers.study(settings=explicit_settings(amp))
+    assert not (tmp_path / "none").exists()
+
+
+def tables() -> list[list[list[str]]]:
+    found = re.findall(r"(?:^\|.*\|\n)+", PAGE, re.MULTILINE)
+    return [
+        [[c.strip().replace("*", "") for c in line.strip("|\n").split("|")] for line in t.splitlines()[2:]]
+        for t in found
+    ]
+
+
+def test_the_page_s_tables_are_the_committed_counts() -> None:
+    short, columns, reasons, _, result, playbooks = tables()
+    assert [line[1:] for line in short] == [
+        [str(TOTAL[kind][what][row]) for kind in TOTAL for what in ("caught", "genuine_flagged")]
+        for row in (ONE, WITHOUT, REBUILD, POSTGRES_ONLY, BOTH)
+    ]
+    assert {name.strip("`") for line in columns for name in line[0].split(", ")} == {
+        "world_id", *IdentifierRow.__dataclass_fields__,
+    }  # fmt: skip
+    assert [line[0].strip("`") for line in reasons] == [
+        UNSIGNED, BAD_SIGNATURE, OTHER_WORLD, NOT_YET_CONFIRMED,
+    ]  # fmt: skip
+    assert [line[1:] for line in result] == [
+        [str(n) for n in (total["caught"][row], *total["evidence"][row].values(),
+                          total["genuine_flagged"][row])]
+        for total in TOTAL.values() for row in (POSTGRES_ONLY, BOTH)
+    ]  # fmt: skip
+    assert {line[0][:2]: line[1:] for line in playbooks} == {
+        name: [str(row[which]) for which in ("campaigns", WITHOUT, REBUILD, POSTGRES_ONLY, BOTH)]
+        for name, row in TOTAL[NORMAL]["by_playbook"].items()
+    }
+
+
+def only(kind: str, there: str, not_there: str) -> list[dict[str, Any]]:
+    return [c for c in CAMPAIGNS[kind] if c[there] and not c[not_there]]
+
+
+def test_the_page_s_sentences_are_the_committed_counts() -> None:
+    caught = {kind: total["caught"] for kind, total in TOTAL.items()}
+    flagged = {kind: total["genuine_flagged"] for kind, total in TOTAL.items()}
+    compared = [row for total in TOTAL.values() for row in total["postgres_against_memory"].values()]
+    decisions, lines = (sum(row[what] for row in compared) for what in ("decisions", "traces"))
+    added = only(NORMAL, BOTH, POSTGRES_ONLY)
+    books = [c["playbook"] for c in added]
+    for said in (
+        f"catches {caught[NORMAL][REBUILD]} of 120 returning attackers with",
+        f"besides it caught {caught[NORMAL][IDENTIFIERS]}",
+        f"gives what the simulated one gave**, {caught[NORMAL][BOTH]} and {flagged[NORMAL][BOTH]}",
+        f"On PostgreSQL {COUNTED['postgres_version']} and on a list in memory every one of the"
+        f" {decisions:,} decisions and {lines:,} trace lines of the new rows is the same",
+        f"Alone it catches {caught[NORMAL][POSTGRES_ONLY]} of the {caught[NORMAL][BOTH]}",
+        f"add {len(added)} catches and {flagged[NORMAL][BOTH] - flagged[NORMAL][POSTGRES_ONLY]} genuine",
+        f"and all {caught[NO_REUSE][BOTH]} come with Meko",
+        f"The {len(added)} that Meko adds to the table** in the normal worlds are {books.count('A5')}"
+        f" help-desk resets and {books.count('A2')} phishing proxy",
+        f"The one detector still catches {len(only(NORMAL, ONE, BOTH))} more",
+    ):
+        assert said in TEXT, said
+    assert books.count("A5") + books.count("A2") == len(books)
+    assert flagged[NORMAL][POSTGRES_ONLY] == flagged[NORMAL][WITHOUT]
+    for kind in TOTAL:
+        assert not only(kind, REBUILD, BOTH)
+        assert not only(kind, POSTGRES_ONLY, BOTH)
+        assert TOTAL[kind]["rows_rejected"] == {POSTGRES_ONLY: 0, BOTH: 0}
+
+
+def test_none_of_the_points_against_it_holds() -> None:
+    normal = TOTAL[NORMAL]["caught"]
+    differ = [
+        row[f"{what}_that_differ"]
+        for total in TOTAL.values() for row in total["postgres_against_memory"].values()
+        for what in ("decisions", "traces")
+    ]  # fmt: skip
+    holds = [
+        any(t["caught"][BOTH] < t["caught"][IDENTIFIERS]
+            or t["genuine_flagged"][BOTH] > t["genuine_flagged"][IDENTIFIERS] for t in TOTAL.values()),
+        any(t["caught"][POSTGRES_ONLY] >= t["caught"][BOTH] for t in TOTAL.values()),
+        any(t["genuine_flagged"][BOTH] > t["genuine_flagged"][REBUILD] for t in TOTAL.values()),
+        (normal[BOTH] - normal[REBUILD]) / (normal[ONE] - normal[REBUILD]) < 1 / 2,
+        any(differ),
+    ]  # fmt: skip
+    assert holds == [False] * 5
+    assert "None of the five points that the [rule](#the-rule) counts against the idea holds" in TEXT
+
+
+def test_the_page_s_example_is_the_committed_one() -> None:
+    found = COUNTED["example"]
+    (match,) = found["identifiers"]["matched"]
+    shown = re.search(r"```json\n(.*?)```", PAGE, re.DOTALL)
+    assert shown is not None
+    assert json.loads(shown[1]) == match
+    assert found["identifiers"]["rejected"] == []
+    assert (found["playbook"], found["action"], match["kinds"]) == ("A1", "block", ["device"])
+    scores = found["scores"]
+    for said in (
+        f"World {found['seed']}, normal, campaign {found['campaign_id']}, credential stuffing",
+        f"At event `{found['event_id']}`",
+        f"The score is {scores[BOTH]}, so the login is blocked, {found['minutes_before_the_harm']} minutes",
+        f"With the signed patterns alone it is {scores[REBUILD]}, below the {COUNTED['cutoff']} that flag",
+    ):
+        assert said in TEXT, said
+
+
+def test_the_other_pages_say_the_same() -> None:
+    said = " ".join((DOCS / "second-detector.md").read_text("utf-8").split())
+    assert (
+        f"really catches the {TOTAL[NORMAL]['caught'][BOTH]} ([counted here](shared-identifiers.md))" in said
+    )
+    for page in ("event-store.md", "meko-usage.md"):
+        assert "(shared-identifiers.md)" in (DOCS / page).read_text("utf-8")
