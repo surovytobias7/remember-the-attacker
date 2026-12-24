@@ -25,6 +25,9 @@ documents answers that bucket empty, as before.
 Every ``context_search`` is also logged for the self-learning tools ``selflearning_query_log`` and
 ``selflearning_verify`` (``rta.memory.fake_selflearning``); the log changes no answer and no id.
 
+With ``every_word`` (opt-in, off in every arm and every reported number; ``rta.memory.fake_ranking``) a
+memory that holds every word of the question gets the lower score that live Meko gave it on 24 December 2026.
+
 Ranking is a plain bag-of-words cosine, so FakeMeko measures the pipeline, not Meko's retrieval. It was
 never fitted to live Meko, and the study's reported runs use it as it is. How their searches
 differ on the detector's own questions is known from the two counted live tuning runs only
@@ -48,10 +51,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from rta.memory.errors import MekoError, QuotaExhausted
+from rta.memory.fake_ranking import Ranking
 from rta.memory.fake_selflearning import SearchLog
 from rta.memory.ledger import TOOL_BUCKETS, Reservation
 from rta.memory.pack_names import MAX_NAME_LENGTH
-from rta.memory.transport import require_datapack
+from rta.memory.transport import RAW_SCORE, require_datapack
 
 _WORD = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
 _NAMESPACE = uuid.UUID("6f1c2a52-4a8e-4f4e-9a55-2f0a8c3e1b77")
@@ -126,6 +130,7 @@ class FakeMeko:
     quota: Mapping[str, int] = field(default_factory=dict)
     spends_quota: bool = False
     verbatim_extraction: bool = False  # store each new turn's input as a memory (H6 only)
+    every_word: Ranking | None = None  # the opt-in score of rta.memory.fake_ranking; None in every arm
     memories: dict[str, dict[str, _Memory]] = field(default_factory=dict)  # datapack -> id -> memory
     conversations: dict[str, dict[str, Any]] = field(default_factory=dict)
     messages: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -267,6 +272,8 @@ class FakeMeko:
                 continue
             score = _cosine(query, memory.vector)
             if score >= floor:
+                if self.every_word is not None:
+                    score = self.every_word(query, memory.vector, score)
                 ranked.append((round(score, 6), memory))  # ranked by the score a row shows
         # Ties (many signal memories share one text) go to the newest write. Not by id: ids come
         # from a counter that every write moves, in any datapack, so any other memory (an
@@ -274,7 +281,11 @@ class FakeMeko:
         # The write order of the tied memories themselves does not depend on other memories.
         # Newest first, because a memory older than the corroboration window can never verify.
         ranked.sort(key=lambda pair: (-pair[0], -pair[1].seq))
-        return [self._row(memory, score) for score, memory in ranked[: int(args.get("limit") or 10)]]
+        rows = [self._row(memory, score) for score, memory in ranked[: int(args.get("limit") or 10)]]
+        if self.every_word is not None:  # as live Meko's replies: the similarity beside the score
+            for row, (_, memory) in zip(rows, ranked, strict=False):
+                row[RAW_SCORE] = round(_cosine(query, memory.vector), 6)
+        return rows
 
     def _memory_search(self, args: dict[str, Any]) -> dict[str, Any]:
         return {"results": self._ranked(args, SEARCH_FLOOR)}
