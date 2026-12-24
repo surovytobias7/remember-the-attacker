@@ -1,0 +1,3888 @@
+{
+  "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119
+  ],
+  "cutoff": 72,
+  "shares": {
+    "0%": {
+      "returning_attacks": 120,
+      "all_attacks": 220,
+      "colliding_by_kind": {},
+      "detectors": {
+        "memory": {
+          "attacks": {
+            "returning_caught": 110,
+            "all_caught": 163,
+            "first_flag": {
+              "before": 163,
+              "at": 20,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 38.0,
+            "best_case": {
+              "returning": 111,
+              "all": 171
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 102,
+            "blocked": 88,
+            "held_only": 14,
+            "asked": 555,
+            "asked_only": 501,
+            "asked_without_a_second_factor": 74,
+            "step_ups": 2219
+          },
+          "colliding": {
+            "customers": 0,
+            "flagged": 0,
+            "blocked": 0,
+            "held_only": 0,
+            "asked": 0,
+            "asked_only": 0,
+            "asked_without_a_second_factor": 0,
+            "step_ups": 0
+          }
+        },
+        "variant": {
+          "attacks": {
+            "returning_caught": 107,
+            "all_caught": 160,
+            "first_flag": {
+              "before": 160,
+              "at": 23,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 23.55,
+            "best_case": {
+              "returning": 108,
+              "all": 168
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 102,
+            "blocked": 88,
+            "held_only": 14,
+            "asked": 555,
+            "asked_only": 501,
+            "asked_without_a_second_factor": 74,
+            "step_ups": 2219
+          },
+          "colliding": {
+            "customers": 0,
+            "flagged": 0,
+            "blocked": 0,
+            "held_only": 0,
+            "asked": 0,
+            "asked_only": 0,
+            "asked_without_a_second_factor": 0,
+            "step_ups": 0
+          },
+          "lost": [
+            {
+              "seed": 103,
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "foreign_geo",
+                "hosting_ip",
+                "limit_change",
+                "new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 15.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 108,
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "credential_after_support",
+                "credential_change",
+                "new_device",
+                "sensitive_support",
+                "unregistered_caller"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 4.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 109,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 33.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            }
+          ],
+          "later": {
+            "both": 160,
+            "later": 103,
+            "median_minutes_before_the_harm": {
+              "memory": 39.05,
+              "variant": 23.55
+            }
+          },
+          "why_flagged": {
+            "returning": {
+              "behaviour match": 4,
+              "new sign after the question": 27,
+              "no exact match in the case": 15,
+              "score without the match": 57,
+              "second identifier": 4
+            },
+            "all": {
+              "behaviour match": 4,
+              "new sign after the question": 30,
+              "no exact match in the case": 40,
+              "score without the match": 80,
+              "second identifier": 6
+            }
+          },
+          "colliding_still_flagged": {
+            "by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 0
+            },
+            "why": {}
+          }
+        },
+        "variant_without_point_4": {
+          "attacks": {
+            "returning_caught": 94,
+            "all_caught": 147,
+            "first_flag": {
+              "before": 147,
+              "at": 36,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 23.6,
+            "best_case": {
+              "returning": 95,
+              "all": 155
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 102,
+            "blocked": 88,
+            "held_only": 14,
+            "asked": 555,
+            "asked_only": 501,
+            "asked_without_a_second_factor": 74,
+            "step_ups": 2219
+          },
+          "colliding": {
+            "customers": 0,
+            "flagged": 0,
+            "blocked": 0,
+            "held_only": 0,
+            "asked": 0,
+            "asked_only": 0,
+            "asked_without_a_second_factor": 0,
+            "step_ups": 0
+          },
+          "lost": [
+            {
+              "seed": 100,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 58.9,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 103,
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "foreign_geo",
+                "hosting_ip",
+                "limit_change",
+                "new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 15.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 104,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 20.2,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 105,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 33.8,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 107,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 37.2,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 108,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 51.1,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 108,
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "credential_after_support",
+                "credential_change",
+                "new_device",
+                "sensitive_support",
+                "unregistered_caller"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 4.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 109,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 33.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 110,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 50.0,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 111,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 47.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 112,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 47.8,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 114,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 49.0,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 115,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 48.3,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 116,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 38.0,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 117,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 40.2,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 118,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 53.6,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            }
+          ],
+          "later": {
+            "both": 147,
+            "later": 90,
+            "median_minutes_before_the_harm": {
+              "memory": 37.3,
+              "variant_without_point_4": 23.6
+            }
+          },
+          "why_flagged": {
+            "returning": {
+              "behaviour match": 4,
+              "no exact match in the case": 15,
+              "score without the match": 70,
+              "second identifier": 5
+            },
+            "all": {
+              "behaviour match": 4,
+              "no exact match in the case": 40,
+              "score without the match": 96,
+              "second identifier": 7
+            }
+          },
+          "colliding_still_flagged": {
+            "by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 0
+            },
+            "why": {}
+          }
+        },
+        "variant_own_weight_4": {
+          "attacks": {
+            "returning_caught": 109,
+            "all_caught": 162,
+            "first_flag": {
+              "before": 162,
+              "at": 21,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 25.0,
+            "best_case": {
+              "returning": 110,
+              "all": 170
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 102,
+            "blocked": 88,
+            "held_only": 14,
+            "asked": 555,
+            "asked_only": 501,
+            "asked_without_a_second_factor": 74,
+            "step_ups": 2219
+          },
+          "colliding": {
+            "customers": 0,
+            "flagged": 0,
+            "blocked": 0,
+            "held_only": 0,
+            "asked": 0,
+            "asked_only": 0,
+            "asked_without_a_second_factor": 0,
+            "step_ups": 0
+          },
+          "lost": [
+            {
+              "seed": 109,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 33.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            }
+          ],
+          "later": {
+            "both": 162,
+            "later": 79,
+            "median_minutes_before_the_harm": {
+              "memory": 38.5,
+              "variant_own_weight_4": 25.0
+            }
+          },
+          "why_flagged": {
+            "returning": {
+              "behaviour match": 4,
+              "new sign after the question": 8,
+              "no exact match in the case": 15,
+              "own signs": 42,
+              "score without the match": 36,
+              "second identifier": 4
+            },
+            "all": {
+              "behaviour match": 4,
+              "new sign after the question": 8,
+              "no exact match in the case": 40,
+              "own signs": 48,
+              "score without the match": 56,
+              "second identifier": 6
+            }
+          },
+          "colliding_still_flagged": {
+            "by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 0
+            },
+            "why": {}
+          }
+        },
+        "off": {
+          "attacks": {
+            "returning_caught": 80,
+            "all_caught": 129,
+            "first_flag": {
+              "before": 129,
+              "at": 48,
+              "after": 11,
+              "never": 32
+            },
+            "median_minutes_before_the_harm": 24.3,
+            "best_case": {
+              "returning": 83,
+              "all": 139
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 93,
+            "blocked": 77,
+            "held_only": 16,
+            "asked": 555,
+            "asked_only": 510,
+            "asked_without_a_second_factor": 74,
+            "step_ups": 2242
+          },
+          "colliding": {
+            "customers": 0,
+            "flagged": 0,
+            "blocked": 0,
+            "held_only": 0,
+            "asked": 0,
+            "asked_only": 0,
+            "asked_without_a_second_factor": 0,
+            "step_ups": 0
+          }
+        },
+        "blocklist": {
+          "attacks": {
+            "returning_caught": 102,
+            "all_caught": 153,
+            "first_flag": {
+              "before": 153,
+              "at": 24,
+              "after": 11,
+              "never": 32
+            },
+            "median_minutes_before_the_harm": 46.2,
+            "best_case": {
+              "returning": 104,
+              "all": 162
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 93,
+            "blocked": 77,
+            "held_only": 16,
+            "asked": 555,
+            "asked_only": 510,
+            "asked_without_a_second_factor": 74,
+            "step_ups": 2242
+          },
+          "colliding": {
+            "customers": 0,
+            "flagged": 0,
+            "blocked": 0,
+            "held_only": 0,
+            "asked": 0,
+            "asked_only": 0,
+            "asked_without_a_second_factor": 0,
+            "step_ups": 0
+          }
+        }
+      },
+      "today_at_a_higher_cutoff": {
+        "cutoff": 72,
+        "genuine_flagged": 102,
+        "returning_caught": 110,
+        "all_caught": 163,
+        "median_minutes_before_the_harm": 38.0
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "returning_caught": {
+            "memory": 4,
+            "variant": 4,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 4,
+            "off": 3,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 29,
+            "variant": 29,
+            "variant_without_point_4": 29,
+            "variant_own_weight_4": 29,
+            "off": 29,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 101,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 31,
+            "variant": 31,
+            "variant_without_point_4": 31,
+            "variant_own_weight_4": 31,
+            "off": 31,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 102,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 6,
+            "blocklist": 6
+          },
+          "genuine_asked": {
+            "memory": 31,
+            "variant": 31,
+            "variant_without_point_4": 31,
+            "variant_own_weight_4": 31,
+            "off": 31,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 103,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 7,
+            "variant_without_point_4": 7,
+            "variant_own_weight_4": 7,
+            "off": 6,
+            "blocklist": 6
+          },
+          "genuine_asked": {
+            "memory": 26,
+            "variant": 26,
+            "variant_without_point_4": 26,
+            "variant_own_weight_4": 26,
+            "off": 26,
+            "blocklist": 26
+          }
+        },
+        {
+          "seed": 104,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 23,
+            "variant": 23,
+            "variant_without_point_4": 23,
+            "variant_own_weight_4": 23,
+            "off": 23,
+            "blocklist": 23
+          }
+        },
+        {
+          "seed": 105,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 3,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 4,
+            "variant": 4,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 4,
+            "off": 3,
+            "blocklist": 3
+          },
+          "genuine_asked": {
+            "memory": 27,
+            "variant": 27,
+            "variant_without_point_4": 27,
+            "variant_own_weight_4": 27,
+            "off": 27,
+            "blocklist": 27
+          }
+        },
+        {
+          "seed": 106,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 3,
+            "blocklist": 3
+          },
+          "genuine_asked": {
+            "memory": 30,
+            "variant": 30,
+            "variant_without_point_4": 30,
+            "variant_own_weight_4": 30,
+            "off": 30,
+            "blocklist": 30
+          }
+        },
+        {
+          "seed": 107,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 4
+          },
+          "genuine_asked": {
+            "memory": 31,
+            "variant": 31,
+            "variant_without_point_4": 31,
+            "variant_own_weight_4": 31,
+            "off": 31,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 108,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 4,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 5,
+            "off": 2,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 28,
+            "variant": 28,
+            "variant_without_point_4": 28,
+            "variant_own_weight_4": 28,
+            "off": 28,
+            "blocklist": 28
+          }
+        },
+        {
+          "seed": 109,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 3,
+            "variant": 3,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 3,
+            "off": 3,
+            "blocklist": 3
+          },
+          "genuine_asked": {
+            "memory": 28,
+            "variant": 28,
+            "variant_without_point_4": 28,
+            "variant_own_weight_4": 28,
+            "off": 28,
+            "blocklist": 28
+          }
+        },
+        {
+          "seed": 110,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 7,
+            "variant_without_point_4": 7,
+            "variant_own_weight_4": 7,
+            "off": 7,
+            "blocklist": 7
+          },
+          "genuine_asked": {
+            "memory": 25,
+            "variant": 25,
+            "variant_without_point_4": 25,
+            "variant_own_weight_4": 25,
+            "off": 25,
+            "blocklist": 25
+          }
+        },
+        {
+          "seed": 111,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 3,
+            "variant": 3,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 3,
+            "off": 3,
+            "blocklist": 3
+          },
+          "genuine_asked": {
+            "memory": 31,
+            "variant": 31,
+            "variant_without_point_4": 31,
+            "variant_own_weight_4": 31,
+            "off": 31,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 112,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 2,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 6,
+            "blocklist": 6
+          },
+          "genuine_asked": {
+            "memory": 25,
+            "variant": 25,
+            "variant_without_point_4": 25,
+            "variant_own_weight_4": 25,
+            "off": 25,
+            "blocklist": 25
+          }
+        },
+        {
+          "seed": 113,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 4
+          },
+          "genuine_asked": {
+            "memory": 29,
+            "variant": 29,
+            "variant_without_point_4": 29,
+            "variant_own_weight_4": 29,
+            "off": 29,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 114,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 2,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 29,
+            "variant": 29,
+            "variant_without_point_4": 29,
+            "variant_own_weight_4": 29,
+            "off": 29,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 115,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 4,
+            "variant": 4,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 4,
+            "off": 4,
+            "blocklist": 4
+          },
+          "genuine_asked": {
+            "memory": 25,
+            "variant": 25,
+            "variant_without_point_4": 25,
+            "variant_own_weight_4": 25,
+            "off": 25,
+            "blocklist": 25
+          }
+        },
+        {
+          "seed": 116,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 29,
+            "variant": 29,
+            "variant_without_point_4": 29,
+            "variant_own_weight_4": 29,
+            "off": 29,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 117,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 4,
+            "variant": 4,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 4,
+            "off": 3,
+            "blocklist": 3
+          },
+          "genuine_asked": {
+            "memory": 23,
+            "variant": 23,
+            "variant_without_point_4": 23,
+            "variant_own_weight_4": 23,
+            "off": 23,
+            "blocklist": 23
+          }
+        },
+        {
+          "seed": 118,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 6,
+            "blocklist": 6
+          },
+          "genuine_asked": {
+            "memory": 28,
+            "variant": 28,
+            "variant_without_point_4": 28,
+            "variant_own_weight_4": 28,
+            "off": 28,
+            "blocklist": 28
+          }
+        },
+        {
+          "seed": 119,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 27,
+            "variant": 27,
+            "variant_without_point_4": 27,
+            "variant_own_weight_4": 27,
+            "off": 27,
+            "blocklist": 27
+          }
+        }
+      ]
+    },
+    "1%": {
+      "returning_attacks": 120,
+      "all_attacks": 220,
+      "colliding_by_kind": {
+        "device": 8,
+        "exit": 3,
+        "payee": 12
+      },
+      "detectors": {
+        "memory": {
+          "attacks": {
+            "returning_caught": 110,
+            "all_caught": 163,
+            "first_flag": {
+              "before": 163,
+              "at": 20,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 38.0,
+            "best_case": {
+              "returning": 111,
+              "all": 171
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 116,
+            "blocked": 102,
+            "held_only": 14,
+            "asked": 572,
+            "asked_only": 507,
+            "asked_without_a_second_factor": 76,
+            "step_ups": 2261
+          },
+          "colliding": {
+            "customers": 23,
+            "flagged": 14,
+            "blocked": 14,
+            "held_only": 0,
+            "asked": 20,
+            "asked_only": 9,
+            "asked_without_a_second_factor": 2,
+            "step_ups": 51
+          }
+        },
+        "variant": {
+          "attacks": {
+            "returning_caught": 107,
+            "all_caught": 160,
+            "first_flag": {
+              "before": 160,
+              "at": 23,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 23.55,
+            "best_case": {
+              "returning": 108,
+              "all": 168
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 106,
+            "blocked": 92,
+            "held_only": 14,
+            "asked": 575,
+            "asked_only": 517,
+            "asked_without_a_second_factor": 77,
+            "step_ups": 2298
+          },
+          "colliding": {
+            "customers": 23,
+            "flagged": 4,
+            "blocked": 4,
+            "held_only": 0,
+            "asked": 23,
+            "asked_only": 19,
+            "asked_without_a_second_factor": 3,
+            "step_ups": 88
+          },
+          "lost": [
+            {
+              "seed": 103,
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "foreign_geo",
+                "hosting_ip",
+                "limit_change",
+                "new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 15.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 108,
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "credential_after_support",
+                "credential_change",
+                "new_device",
+                "sensitive_support",
+                "unregistered_caller"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 4.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 109,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 33.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            }
+          ],
+          "later": {
+            "both": 160,
+            "later": 103,
+            "median_minutes_before_the_harm": {
+              "memory": 39.05,
+              "variant": 23.55
+            }
+          },
+          "why_flagged": {
+            "returning": {
+              "behaviour match": 4,
+              "new sign after the question": 27,
+              "no exact match in the case": 15,
+              "score without the match": 57,
+              "second identifier": 4
+            },
+            "all": {
+              "behaviour match": 4,
+              "new sign after the question": 30,
+              "no exact match in the case": 40,
+              "score without the match": 80,
+              "second identifier": 6
+            }
+          },
+          "colliding_still_flagged": {
+            "by_kind": {
+              "payee": 1,
+              "exit": 0,
+              "device": 3
+            },
+            "why": {
+              "new sign after the question": 4
+            }
+          }
+        },
+        "variant_without_point_4": {
+          "attacks": {
+            "returning_caught": 94,
+            "all_caught": 147,
+            "first_flag": {
+              "before": 147,
+              "at": 36,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 23.6,
+            "best_case": {
+              "returning": 95,
+              "all": 155
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 102,
+            "blocked": 88,
+            "held_only": 14,
+            "asked": 575,
+            "asked_only": 521,
+            "asked_without_a_second_factor": 77,
+            "step_ups": 2311
+          },
+          "colliding": {
+            "customers": 23,
+            "flagged": 0,
+            "blocked": 0,
+            "held_only": 0,
+            "asked": 23,
+            "asked_only": 23,
+            "asked_without_a_second_factor": 3,
+            "step_ups": 101
+          },
+          "lost": [
+            {
+              "seed": 100,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 58.9,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 103,
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "foreign_geo",
+                "hosting_ip",
+                "limit_change",
+                "new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 15.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 104,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 20.2,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 105,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 33.8,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 107,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 37.2,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 108,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 51.1,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 108,
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "credential_after_support",
+                "credential_change",
+                "new_device",
+                "sensitive_support",
+                "unregistered_caller"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 4.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 109,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 33.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 110,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 50.0,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 111,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 47.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 112,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 47.8,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 114,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 49.0,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 115,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 48.3,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 116,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 38.0,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 117,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 40.2,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 118,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 53.6,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            }
+          ],
+          "later": {
+            "both": 147,
+            "later": 90,
+            "median_minutes_before_the_harm": {
+              "memory": 37.3,
+              "variant_without_point_4": 23.6
+            }
+          },
+          "why_flagged": {
+            "returning": {
+              "behaviour match": 4,
+              "no exact match in the case": 15,
+              "score without the match": 70,
+              "second identifier": 5
+            },
+            "all": {
+              "behaviour match": 4,
+              "no exact match in the case": 40,
+              "score without the match": 96,
+              "second identifier": 7
+            }
+          },
+          "colliding_still_flagged": {
+            "by_kind": {
+              "payee": 0,
+              "exit": 0,
+              "device": 0
+            },
+            "why": {}
+          }
+        },
+        "variant_own_weight_4": {
+          "attacks": {
+            "returning_caught": 109,
+            "all_caught": 162,
+            "first_flag": {
+              "before": 162,
+              "at": 21,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 25.0,
+            "best_case": {
+              "returning": 110,
+              "all": 170
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 108,
+            "blocked": 94,
+            "held_only": 14,
+            "asked": 574,
+            "asked_only": 515,
+            "asked_without_a_second_factor": 77,
+            "step_ups": 2293
+          },
+          "colliding": {
+            "customers": 23,
+            "flagged": 6,
+            "blocked": 6,
+            "held_only": 0,
+            "asked": 22,
+            "asked_only": 17,
+            "asked_without_a_second_factor": 3,
+            "step_ups": 83
+          },
+          "lost": [
+            {
+              "seed": 109,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 33.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            }
+          ],
+          "later": {
+            "both": 162,
+            "later": 79,
+            "median_minutes_before_the_harm": {
+              "memory": 38.5,
+              "variant_own_weight_4": 25.0
+            }
+          },
+          "why_flagged": {
+            "returning": {
+              "behaviour match": 4,
+              "new sign after the question": 8,
+              "no exact match in the case": 15,
+              "own signs": 42,
+              "score without the match": 36,
+              "second identifier": 4
+            },
+            "all": {
+              "behaviour match": 4,
+              "new sign after the question": 8,
+              "no exact match in the case": 40,
+              "own signs": 48,
+              "score without the match": 56,
+              "second identifier": 6
+            }
+          },
+          "colliding_still_flagged": {
+            "by_kind": {
+              "payee": 3,
+              "exit": 0,
+              "device": 3
+            },
+            "why": {
+              "new sign after the question": 3,
+              "own signs": 3
+            }
+          }
+        },
+        "off": {
+          "attacks": {
+            "returning_caught": 80,
+            "all_caught": 129,
+            "first_flag": {
+              "before": 129,
+              "at": 48,
+              "after": 11,
+              "never": 32
+            },
+            "median_minutes_before_the_harm": 24.3,
+            "best_case": {
+              "returning": 83,
+              "all": 139
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 93,
+            "blocked": 77,
+            "held_only": 16,
+            "asked": 562,
+            "asked_only": 517,
+            "asked_without_a_second_factor": 75,
+            "step_ups": 2268
+          },
+          "colliding": {
+            "customers": 23,
+            "flagged": 0,
+            "blocked": 0,
+            "held_only": 0,
+            "asked": 10,
+            "asked_only": 10,
+            "asked_without_a_second_factor": 1,
+            "step_ups": 35
+          }
+        },
+        "blocklist": {
+          "attacks": {
+            "returning_caught": 102,
+            "all_caught": 153,
+            "first_flag": {
+              "before": 153,
+              "at": 24,
+              "after": 11,
+              "never": 32
+            },
+            "median_minutes_before_the_harm": 46.2,
+            "best_case": {
+              "returning": 104,
+              "all": 162
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 116,
+            "blocked": 100,
+            "held_only": 16,
+            "asked": 557,
+            "asked_only": 507,
+            "asked_without_a_second_factor": 74,
+            "step_ups": 2245
+          },
+          "colliding": {
+            "customers": 23,
+            "flagged": 23,
+            "blocked": 23,
+            "held_only": 0,
+            "asked": 5,
+            "asked_only": 0,
+            "asked_without_a_second_factor": 0,
+            "step_ups": 12
+          }
+        }
+      },
+      "today_at_a_higher_cutoff": {
+        "cutoff": 75,
+        "genuine_flagged": 90,
+        "returning_caught": 109,
+        "all_caught": 160,
+        "median_minutes_before_the_harm": 39.05
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "returning_caught": {
+            "memory": 4,
+            "variant": 4,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 4,
+            "off": 3,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 8,
+            "variant": 7,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 7,
+            "off": 5,
+            "blocklist": 7
+          },
+          "genuine_asked": {
+            "memory": 30,
+            "variant": 31,
+            "variant_without_point_4": 31,
+            "variant_own_weight_4": 31,
+            "off": 31,
+            "blocklist": 30
+          }
+        },
+        {
+          "seed": 101,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 7
+          },
+          "genuine_asked": {
+            "memory": 32,
+            "variant": 32,
+            "variant_without_point_4": 32,
+            "variant_own_weight_4": 32,
+            "off": 31,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 102,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 6,
+            "blocklist": 10
+          },
+          "genuine_asked": {
+            "memory": 35,
+            "variant": 35,
+            "variant_without_point_4": 35,
+            "variant_own_weight_4": 35,
+            "off": 32,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 103,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 8,
+            "variant": 7,
+            "variant_without_point_4": 7,
+            "variant_own_weight_4": 7,
+            "off": 6,
+            "blocklist": 7
+          },
+          "genuine_asked": {
+            "memory": 26,
+            "variant": 27,
+            "variant_without_point_4": 27,
+            "variant_own_weight_4": 27,
+            "off": 27,
+            "blocklist": 27
+          }
+        },
+        {
+          "seed": 104,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 23,
+            "variant": 23,
+            "variant_without_point_4": 23,
+            "variant_own_weight_4": 23,
+            "off": 23,
+            "blocklist": 23
+          }
+        },
+        {
+          "seed": 105,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 3,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 4,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 4,
+            "off": 3,
+            "blocklist": 6
+          },
+          "genuine_asked": {
+            "memory": 29,
+            "variant": 29,
+            "variant_without_point_4": 29,
+            "variant_own_weight_4": 29,
+            "off": 27,
+            "blocklist": 27
+          }
+        },
+        {
+          "seed": 106,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 3,
+            "blocklist": 4
+          },
+          "genuine_asked": {
+            "memory": 31,
+            "variant": 31,
+            "variant_without_point_4": 31,
+            "variant_own_weight_4": 31,
+            "off": 30,
+            "blocklist": 30
+          }
+        },
+        {
+          "seed": 107,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 31,
+            "variant": 31,
+            "variant_without_point_4": 31,
+            "variant_own_weight_4": 31,
+            "off": 31,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 108,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 4,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 5,
+            "off": 2,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 7
+          },
+          "genuine_asked": {
+            "memory": 30,
+            "variant": 30,
+            "variant_without_point_4": 30,
+            "variant_own_weight_4": 30,
+            "off": 29,
+            "blocklist": 28
+          }
+        },
+        {
+          "seed": 109,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 3,
+            "variant": 3,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 3,
+            "off": 3,
+            "blocklist": 3
+          },
+          "genuine_asked": {
+            "memory": 28,
+            "variant": 28,
+            "variant_without_point_4": 28,
+            "variant_own_weight_4": 28,
+            "off": 28,
+            "blocklist": 28
+          }
+        },
+        {
+          "seed": 110,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 7,
+            "variant_without_point_4": 7,
+            "variant_own_weight_4": 7,
+            "off": 7,
+            "blocklist": 7
+          },
+          "genuine_asked": {
+            "memory": 25,
+            "variant": 25,
+            "variant_without_point_4": 25,
+            "variant_own_weight_4": 25,
+            "off": 25,
+            "blocklist": 25
+          }
+        },
+        {
+          "seed": 111,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 4,
+            "variant": 3,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 4,
+            "off": 3,
+            "blocklist": 6
+          },
+          "genuine_asked": {
+            "memory": 34,
+            "variant": 34,
+            "variant_without_point_4": 34,
+            "variant_own_weight_4": 34,
+            "off": 31,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 112,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 2,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 7,
+            "off": 6,
+            "blocklist": 7
+          },
+          "genuine_asked": {
+            "memory": 26,
+            "variant": 26,
+            "variant_without_point_4": 26,
+            "variant_own_weight_4": 26,
+            "off": 25,
+            "blocklist": 25
+          }
+        },
+        {
+          "seed": 113,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 4
+          },
+          "genuine_asked": {
+            "memory": 29,
+            "variant": 29,
+            "variant_without_point_4": 29,
+            "variant_own_weight_4": 29,
+            "off": 29,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 114,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 2,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 29,
+            "variant": 29,
+            "variant_without_point_4": 29,
+            "variant_own_weight_4": 29,
+            "off": 29,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 115,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 4,
+            "variant": 4,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 4,
+            "off": 4,
+            "blocklist": 4
+          },
+          "genuine_asked": {
+            "memory": 25,
+            "variant": 25,
+            "variant_without_point_4": 25,
+            "variant_own_weight_4": 25,
+            "off": 25,
+            "blocklist": 25
+          }
+        },
+        {
+          "seed": 116,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_asked": {
+            "memory": 30,
+            "variant": 30,
+            "variant_without_point_4": 30,
+            "variant_own_weight_4": 30,
+            "off": 30,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 117,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 4,
+            "variant": 4,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 4,
+            "off": 3,
+            "blocklist": 3
+          },
+          "genuine_asked": {
+            "memory": 23,
+            "variant": 23,
+            "variant_without_point_4": 23,
+            "variant_own_weight_4": 23,
+            "off": 23,
+            "blocklist": 23
+          }
+        },
+        {
+          "seed": 118,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 6,
+            "blocklist": 6
+          },
+          "genuine_asked": {
+            "memory": 28,
+            "variant": 28,
+            "variant_without_point_4": 28,
+            "variant_own_weight_4": 28,
+            "off": 28,
+            "blocklist": 28
+          }
+        },
+        {
+          "seed": 119,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 7
+          },
+          "genuine_asked": {
+            "memory": 28,
+            "variant": 29,
+            "variant_without_point_4": 29,
+            "variant_own_weight_4": 28,
+            "off": 28,
+            "blocklist": 27
+          }
+        }
+      ]
+    },
+    "5%": {
+      "returning_attacks": 120,
+      "all_attacks": 220,
+      "colliding_by_kind": {
+        "device": 43,
+        "exit": 20,
+        "payee": 59
+      },
+      "detectors": {
+        "memory": {
+          "attacks": {
+            "returning_caught": 110,
+            "all_caught": 163,
+            "first_flag": {
+              "before": 163,
+              "at": 20,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 38.0,
+            "best_case": {
+              "returning": 111,
+              "all": 171
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 170,
+            "blocked": 157,
+            "held_only": 13,
+            "asked": 640,
+            "asked_only": 532,
+            "asked_without_a_second_factor": 77,
+            "step_ups": 2396
+          },
+          "colliding": {
+            "customers": 122,
+            "flagged": 74,
+            "blocked": 73,
+            "held_only": 1,
+            "asked": 106,
+            "asked_only": 48,
+            "asked_without_a_second_factor": 6,
+            "step_ups": 257
+          }
+        },
+        "variant": {
+          "attacks": {
+            "returning_caught": 107,
+            "all_caught": 160,
+            "first_flag": {
+              "before": 160,
+              "at": 23,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 23.55,
+            "best_case": {
+              "returning": 108,
+              "all": 168
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 124,
+            "blocked": 110,
+            "held_only": 14,
+            "asked": 655,
+            "asked_only": 578,
+            "asked_without_a_second_factor": 79,
+            "step_ups": 2563
+          },
+          "colliding": {
+            "customers": 122,
+            "flagged": 28,
+            "blocked": 26,
+            "held_only": 2,
+            "asked": 121,
+            "asked_only": 94,
+            "asked_without_a_second_factor": 8,
+            "step_ups": 424
+          },
+          "lost": [
+            {
+              "seed": 103,
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "foreign_geo",
+                "hosting_ip",
+                "limit_change",
+                "new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 15.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 108,
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "credential_after_support",
+                "credential_change",
+                "new_device",
+                "sensitive_support",
+                "unregistered_caller"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 4.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 109,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 33.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            }
+          ],
+          "later": {
+            "both": 160,
+            "later": 103,
+            "median_minutes_before_the_harm": {
+              "memory": 39.05,
+              "variant": 23.55
+            }
+          },
+          "why_flagged": {
+            "returning": {
+              "behaviour match": 4,
+              "new sign after the question": 27,
+              "no exact match in the case": 15,
+              "score without the match": 57,
+              "second identifier": 4
+            },
+            "all": {
+              "behaviour match": 4,
+              "new sign after the question": 30,
+              "no exact match in the case": 40,
+              "score without the match": 80,
+              "second identifier": 6
+            }
+          },
+          "colliding_still_flagged": {
+            "by_kind": {
+              "payee": 11,
+              "exit": 4,
+              "device": 13
+            },
+            "why": {
+              "new sign after the question": 19,
+              "no exact match in the case": 5,
+              "score without the match": 4
+            }
+          }
+        },
+        "variant_without_point_4": {
+          "attacks": {
+            "returning_caught": 94,
+            "all_caught": 147,
+            "first_flag": {
+              "before": 147,
+              "at": 36,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 23.6,
+            "best_case": {
+              "returning": 95,
+              "all": 155
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 109,
+            "blocked": 95,
+            "held_only": 14,
+            "asked": 655,
+            "asked_only": 593,
+            "asked_without_a_second_factor": 79,
+            "step_ups": 2608
+          },
+          "colliding": {
+            "customers": 122,
+            "flagged": 13,
+            "blocked": 11,
+            "held_only": 2,
+            "asked": 121,
+            "asked_only": 109,
+            "asked_without_a_second_factor": 8,
+            "step_ups": 469
+          },
+          "lost": [
+            {
+              "seed": 100,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 58.9,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 103,
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "foreign_geo",
+                "hosting_ip",
+                "limit_change",
+                "new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 15.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 104,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 20.2,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 105,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 33.8,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 107,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 37.2,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 108,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 51.1,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 108,
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "payee"
+              ],
+              "own_signals_before_the_harm": [
+                "credential_after_support",
+                "credential_change",
+                "new_device",
+                "sensitive_support",
+                "unregistered_caller"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 4.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "yes",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 109,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 33.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 110,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 50.0,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 111,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 47.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 112,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 47.8,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 114,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 49.0,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 115,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 48.3,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 116,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 38.0,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 117,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 40.2,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            },
+            {
+              "seed": 118,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device",
+                "payee_reuse"
+              ],
+              "highest_score_without_the_match": 71,
+              "today_flagged_minutes_before": 53.6,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            }
+          ],
+          "later": {
+            "both": 147,
+            "later": 90,
+            "median_minutes_before_the_harm": {
+              "memory": 37.3,
+              "variant_without_point_4": 23.6
+            }
+          },
+          "why_flagged": {
+            "returning": {
+              "behaviour match": 4,
+              "no exact match in the case": 15,
+              "score without the match": 70,
+              "second identifier": 5
+            },
+            "all": {
+              "behaviour match": 4,
+              "no exact match in the case": 40,
+              "score without the match": 96,
+              "second identifier": 7
+            }
+          },
+          "colliding_still_flagged": {
+            "by_kind": {
+              "payee": 7,
+              "exit": 1,
+              "device": 5
+            },
+            "why": {
+              "no exact match in the case": 5,
+              "own signs": 1,
+              "score without the match": 7
+            }
+          }
+        },
+        "variant_own_weight_4": {
+          "attacks": {
+            "returning_caught": 109,
+            "all_caught": 162,
+            "first_flag": {
+              "before": 162,
+              "at": 21,
+              "after": 11,
+              "never": 26
+            },
+            "median_minutes_before_the_harm": 25.0,
+            "best_case": {
+              "returning": 110,
+              "all": 170
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 128,
+            "blocked": 114,
+            "held_only": 14,
+            "asked": 649,
+            "asked_only": 574,
+            "asked_without_a_second_factor": 78,
+            "step_ups": 2541
+          },
+          "colliding": {
+            "customers": 122,
+            "flagged": 32,
+            "blocked": 30,
+            "held_only": 2,
+            "asked": 115,
+            "asked_only": 90,
+            "asked_without_a_second_factor": 7,
+            "step_ups": 402
+          },
+          "lost": [
+            {
+              "seed": 109,
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "harm": "cash_out",
+              "wave": 2,
+              "identifiers": [
+                "device"
+              ],
+              "own_signals_before_the_harm": [
+                "new_payee",
+                "password_only_new_device"
+              ],
+              "highest_score_without_the_match": 68,
+              "today_flagged_minutes_before": 33.7,
+              "first_flag_now": "at",
+              "attacker_can_answer": "nothing to ask for",
+              "caught_without_memory": false
+            }
+          ],
+          "later": {
+            "both": 162,
+            "later": 79,
+            "median_minutes_before_the_harm": {
+              "memory": 38.5,
+              "variant_own_weight_4": 25.0
+            }
+          },
+          "why_flagged": {
+            "returning": {
+              "behaviour match": 4,
+              "new sign after the question": 8,
+              "no exact match in the case": 15,
+              "own signs": 42,
+              "score without the match": 36,
+              "second identifier": 4
+            },
+            "all": {
+              "behaviour match": 4,
+              "new sign after the question": 8,
+              "no exact match in the case": 40,
+              "own signs": 48,
+              "score without the match": 56,
+              "second identifier": 6
+            }
+          },
+          "colliding_still_flagged": {
+            "by_kind": {
+              "payee": 15,
+              "exit": 4,
+              "device": 13
+            },
+            "why": {
+              "new sign after the question": 12,
+              "no exact match in the case": 5,
+              "own signs": 14,
+              "score without the match": 1
+            }
+          }
+        },
+        "off": {
+          "attacks": {
+            "returning_caught": 80,
+            "all_caught": 129,
+            "first_flag": {
+              "before": 129,
+              "at": 48,
+              "after": 11,
+              "never": 32
+            },
+            "median_minutes_before_the_harm": 24.3,
+            "best_case": {
+              "returning": 83,
+              "all": 139
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 99,
+            "blocked": 82,
+            "held_only": 17,
+            "asked": 585,
+            "asked_only": 534,
+            "asked_without_a_second_factor": 75,
+            "step_ups": 2323
+          },
+          "colliding": {
+            "customers": 122,
+            "flagged": 11,
+            "blocked": 9,
+            "held_only": 2,
+            "asked": 51,
+            "asked_only": 42,
+            "asked_without_a_second_factor": 4,
+            "step_ups": 163
+          }
+        },
+        "blocklist": {
+          "attacks": {
+            "returning_caught": 102,
+            "all_caught": 153,
+            "first_flag": {
+              "before": 153,
+              "at": 24,
+              "after": 11,
+              "never": 32
+            },
+            "median_minutes_before_the_harm": 46.2,
+            "best_case": {
+              "returning": 104,
+              "all": 162
+            }
+          },
+          "genuine": {
+            "customers": 2680,
+            "flagged": 210,
+            "blocked": 195,
+            "held_only": 15,
+            "asked": 562,
+            "asked_only": 492,
+            "asked_without_a_second_factor": 74,
+            "step_ups": 2246
+          },
+          "colliding": {
+            "customers": 122,
+            "flagged": 122,
+            "blocked": 122,
+            "held_only": 0,
+            "asked": 28,
+            "asked_only": 0,
+            "asked_without_a_second_factor": 3,
+            "step_ups": 86
+          }
+        }
+      },
+      "today_at_a_higher_cutoff": {
+        "cutoff": 77,
+        "genuine_flagged": 119,
+        "returning_caught": 108,
+        "all_caught": 153,
+        "median_minutes_before_the_harm": 27.8
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "returning_caught": {
+            "memory": 4,
+            "variant": 4,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 4,
+            "off": 3,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 11,
+            "variant": 7,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 7,
+            "off": 5,
+            "blocklist": 14
+          },
+          "genuine_asked": {
+            "memory": 36,
+            "variant": 37,
+            "variant_without_point_4": 37,
+            "variant_own_weight_4": 37,
+            "off": 33,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 101,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 10,
+            "variant": 7,
+            "variant_without_point_4": 7,
+            "variant_own_weight_4": 7,
+            "off": 6,
+            "blocklist": 14
+          },
+          "genuine_asked": {
+            "memory": 38,
+            "variant": 38,
+            "variant_without_point_4": 38,
+            "variant_own_weight_4": 38,
+            "off": 32,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 102,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 9,
+            "variant": 8,
+            "variant_without_point_4": 7,
+            "variant_own_weight_4": 8,
+            "off": 7,
+            "blocklist": 12
+          },
+          "genuine_asked": {
+            "memory": 35,
+            "variant": 36,
+            "variant_without_point_4": 36,
+            "variant_own_weight_4": 36,
+            "off": 32,
+            "blocklist": 30
+          }
+        },
+        {
+          "seed": 103,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 11,
+            "variant": 9,
+            "variant_without_point_4": 8,
+            "variant_own_weight_4": 9,
+            "off": 7,
+            "blocklist": 11
+          },
+          "genuine_asked": {
+            "memory": 29,
+            "variant": 30,
+            "variant_without_point_4": 30,
+            "variant_own_weight_4": 30,
+            "off": 29,
+            "blocklist": 27
+          }
+        },
+        {
+          "seed": 104,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 8
+          },
+          "genuine_asked": {
+            "memory": 25,
+            "variant": 26,
+            "variant_without_point_4": 26,
+            "variant_own_weight_4": 26,
+            "off": 23,
+            "blocklist": 23
+          }
+        },
+        {
+          "seed": 105,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 3,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 11,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 14
+          },
+          "genuine_asked": {
+            "memory": 32,
+            "variant": 34,
+            "variant_without_point_4": 34,
+            "variant_own_weight_4": 33,
+            "off": 29,
+            "blocklist": 28
+          }
+        },
+        {
+          "seed": 106,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 6,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 3,
+            "blocklist": 5
+          },
+          "genuine_asked": {
+            "memory": 31,
+            "variant": 32,
+            "variant_without_point_4": 32,
+            "variant_own_weight_4": 32,
+            "off": 31,
+            "blocklist": 30
+          }
+        },
+        {
+          "seed": 107,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 11,
+            "variant": 8,
+            "variant_without_point_4": 7,
+            "variant_own_weight_4": 9,
+            "off": 5,
+            "blocklist": 10
+          },
+          "genuine_asked": {
+            "memory": 32,
+            "variant": 34,
+            "variant_without_point_4": 34,
+            "variant_own_weight_4": 32,
+            "off": 32,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 108,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 4,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 5,
+            "off": 2,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 10
+          },
+          "genuine_asked": {
+            "memory": 33,
+            "variant": 33,
+            "variant_without_point_4": 33,
+            "variant_own_weight_4": 33,
+            "off": 30,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 109,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 3,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 3,
+            "off": 3,
+            "blocklist": 9
+          },
+          "genuine_asked": {
+            "memory": 34,
+            "variant": 34,
+            "variant_without_point_4": 34,
+            "variant_own_weight_4": 34,
+            "off": 30,
+            "blocklist": 28
+          }
+        },
+        {
+          "seed": 110,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 12,
+            "variant": 7,
+            "variant_without_point_4": 7,
+            "variant_own_weight_4": 8,
+            "off": 7,
+            "blocklist": 14
+          },
+          "genuine_asked": {
+            "memory": 29,
+            "variant": 31,
+            "variant_without_point_4": 31,
+            "variant_own_weight_4": 30,
+            "off": 26,
+            "blocklist": 26
+          }
+        },
+        {
+          "seed": 111,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 4,
+            "variant_without_point_4": 3,
+            "variant_own_weight_4": 5,
+            "off": 3,
+            "blocklist": 11
+          },
+          "genuine_asked": {
+            "memory": 38,
+            "variant": 38,
+            "variant_without_point_4": 38,
+            "variant_own_weight_4": 38,
+            "off": 31,
+            "blocklist": 31
+          }
+        },
+        {
+          "seed": 112,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 2,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 7,
+            "off": 6,
+            "blocklist": 8
+          },
+          "genuine_asked": {
+            "memory": 27,
+            "variant": 27,
+            "variant_without_point_4": 27,
+            "variant_own_weight_4": 27,
+            "off": 25,
+            "blocklist": 25
+          }
+        },
+        {
+          "seed": 113,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 10,
+            "variant": 7,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 7,
+            "off": 4,
+            "blocklist": 10
+          },
+          "genuine_asked": {
+            "memory": 34,
+            "variant": 35,
+            "variant_without_point_4": 35,
+            "variant_own_weight_4": 35,
+            "off": 33,
+            "blocklist": 30
+          }
+        },
+        {
+          "seed": 114,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 2,
+            "blocklist": 4
+          },
+          "genuine_flagged": {
+            "memory": 10,
+            "variant": 6,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 6,
+            "off": 6,
+            "blocklist": 11
+          },
+          "genuine_asked": {
+            "memory": 33,
+            "variant": 33,
+            "variant_without_point_4": 33,
+            "variant_own_weight_4": 33,
+            "off": 29,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 115,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 4,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 6,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 4,
+            "blocklist": 9
+          },
+          "genuine_asked": {
+            "memory": 30,
+            "variant": 30,
+            "variant_without_point_4": 30,
+            "variant_own_weight_4": 30,
+            "off": 27,
+            "blocklist": 25
+          }
+        },
+        {
+          "seed": 116,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 8
+          },
+          "genuine_asked": {
+            "memory": 30,
+            "variant": 31,
+            "variant_without_point_4": 31,
+            "variant_own_weight_4": 30,
+            "off": 30,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 117,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 7,
+            "variant": 5,
+            "variant_without_point_4": 4,
+            "variant_own_weight_4": 5,
+            "off": 3,
+            "blocklist": 10
+          },
+          "genuine_asked": {
+            "memory": 29,
+            "variant": 30,
+            "variant_without_point_4": 30,
+            "variant_own_weight_4": 30,
+            "off": 25,
+            "blocklist": 23
+          }
+        },
+        {
+          "seed": 118,
+          "returning_caught": {
+            "memory": 6,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 6
+          },
+          "genuine_flagged": {
+            "memory": 8,
+            "variant": 7,
+            "variant_without_point_4": 6,
+            "variant_own_weight_4": 7,
+            "off": 6,
+            "blocklist": 10
+          },
+          "genuine_asked": {
+            "memory": 32,
+            "variant": 32,
+            "variant_without_point_4": 32,
+            "variant_own_weight_4": 32,
+            "off": 29,
+            "blocklist": 29
+          }
+        },
+        {
+          "seed": 119,
+          "returning_caught": {
+            "memory": 5,
+            "variant": 5,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 5,
+            "off": 5,
+            "blocklist": 5
+          },
+          "genuine_flagged": {
+            "memory": 8,
+            "variant": 6,
+            "variant_without_point_4": 5,
+            "variant_own_weight_4": 6,
+            "off": 5,
+            "blocklist": 12
+          },
+          "genuine_asked": {
+            "memory": 33,
+            "variant": 34,
+            "variant_without_point_4": 34,
+            "variant_own_weight_4": 33,
+            "off": 29,
+            "blocklist": 27
+          }
+        }
+      ]
+    }
+  },
+  "verdict": {
+    "returning_caught": 107,
+    "fewer_than_the_blocklist": false,
+    "extra_genuine_flagged": 25,
+    "over_the_margin": false,
+    "speaks_against": false
+  }
+}

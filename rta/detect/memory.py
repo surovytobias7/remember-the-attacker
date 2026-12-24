@@ -175,6 +175,13 @@ class SharedMemory:
                 found[pattern_id] = PatternMatch(pattern_id, "indicator", (event["event_id"],))
         return list(found.values())
 
+    def remembered(self, event: Mapping[str, Any], day0_devices: frozenset[str]) -> set[tuple[str, str]]:
+        """The event's identifiers that a confirmed attack used, as (kind, value). Only the opt-in
+        ``rta.detect.ask_first`` reads it. Shared identifiers are not in it, so they are refused."""
+        if self.identifiers is not None:
+            raise ValueError("asking first does not go together with the shared identifiers")
+        return {pair for pair in entities(event, day0_devices).items() if pair in self._indicators}
+
     async def write_signal(self, case_id: str, event_id: str, observation: Observation) -> str | None:
         """One signal write for the channel that raised a risk signal on this event."""
         if not self.on or observation.risk == 0:

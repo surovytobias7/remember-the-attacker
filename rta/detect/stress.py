@@ -24,6 +24,7 @@ from fractions import Fraction
 from typing import Any
 
 from rta.detect.agents import make_agents
+from rta.detect.ask_first import AskFirst
 from rta.detect.feed import feed_from_campaigns
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.pilot import compare, sign_flip_p
@@ -107,10 +108,10 @@ def shown_world(world: WorldData, waves: frozenset[int] = SHOWN_WAVES) -> WorldD
     return _shown_world(world, waves)
 
 
-async def replay(world: WorldData, memory: str, run_id: str) -> RunResult:
+async def replay(world: WorldData, memory: str, run_id: str, ask: AskFirst | None = None) -> RunResult:
     """One rules-agent replay of the whole world on FakeMeko; returns its decisions and traces. The detector
     gets copies of the accounts and events (as read back from their files) and the analyst feed,
-    nothing else."""
+    nothing else. ``ask`` is the opt-in variant of ``rta.detect.ask_first``."""
     mode = MemoryMode(memory)
     accounts = json.loads(json.dumps(world.accounts))
     events = json.loads(json.dumps(world.events))
@@ -122,7 +123,8 @@ async def replay(world: WorldData, memory: str, run_id: str) -> RunResult:
             for name in AGENTS
         }
     feed = feed_from_campaigns(world.campaigns)  # as ``rta run`` reads it from campaigns.json
-    pipeline = Pipeline(accounts, make_agents("rules"), SharedMemory(mode, gateways), feed, run_id=run_id)
+    shared = SharedMemory(mode, gateways)
+    pipeline = Pipeline(accounts, make_agents("rules"), shared, feed, run_id=run_id, ask=ask)
     try:
         result = await pipeline.run(events)
     finally:
