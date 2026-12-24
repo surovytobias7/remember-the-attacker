@@ -461,6 +461,15 @@ def test_the_page_has_the_result_of_the_committed_count():
         assert [row["seed"] for row in found["worlds"]] == list(range(100, 120))
         assert count.total(found["worlds"]) == found["total"]
     assert published["cutoffs"] == {"model": runs.CUTOFFS, "rules": 72}
+    # The one detector without reuse is the published one, campaign by campaign.
+    before = json.loads((DOCS / "results" / "no-reuse-model.json").read_text("utf-8"))["worlds"]
+    assert [
+        (row["seed"], c["campaign_id"], c["model"][ONE])
+        for row in published["kinds"][NO_REUSE]["worlds"] for c in row["campaigns"]
+    ] == [
+        (row["seed"], c["campaign_id"], c["memory"])
+        for row in before for c in row["campaigns"] if c["wave"] == 2
+    ]  # fmt: skip
     assert block(TEXT) == count.result(published)
 
 
