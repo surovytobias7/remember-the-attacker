@@ -14,7 +14,8 @@ milder answer.
 ## The rule
 
 Written and committed on 24 December 2026, before the code of the variant and the count were written and before
-anything was counted.
+anything was counted. Point 5 was added in a second commit, also before any code: the first text forgot the case that
+a customer meets two remembered identifiers.
 
 ### This is not an independent test
 
@@ -38,7 +39,7 @@ text.
 The detector works in **cases**: the unusual signs of one customer in the last 48 hours, in four channels (login,
 device, transaction, support). The **score** joins the signs of each channel with memory's points. From the cutoff of
 72 it **flags** the event: a hold or a block. The variant changes no score. It only turns a hold or a block into a
-**step-up**, the detector's existing request for more proof, and only when all four of these hold:
+**step-up**, the detector's existing request for more proof, and only when all five of these hold:
 
 1. **The match carries the event.** The case has an exact match, and without the points for it the score stays below
    the cutoff.
@@ -48,6 +49,7 @@ device, transaction, support). The **score** joins the signs of each channel wit
    signs. A sign is not their own when the matched identifier already says it, see the table below.
 4. **Nothing new since the question.** After the first question of a case, no later event has shown an own sign that
    the case did not show when the question was asked.
+5. **One identifier.** The case has matched one remembered identifier, not two different ones.
 
 If one of them fails, the detector does what it does today, for the rest of the case. A case ends as today, after 48
 hours without a new sign.
@@ -73,14 +75,17 @@ call about them, denied prompts, and the same signs on another device, payee, ad
 - Another customer's unconfirmed case does not count as a second kind of evidence, because it never allows a block
   today.
 - Point 1 means that whatever the rules flag from the customer's signs alone stays flagged.
-- Point 4 is what a bank would do: it asked because of one fact, and a further step, such as a new payee, is a second
-  one. The opt-in [reassessment](v2-novel-detection.md) of step-ups follows the same idea.
+- Point 4 is what a bank would do: it asked because of one fact, and a further step, such as a large payment or a changed
+  password, is a second one. The opt-in [reassessment](v2-novel-detection.md) of step-ups follows the same idea.
+- Point 5: one shared identifier can be a coincidence. A device and a mule account of remembered attackers in one case
+  are two facts. **This point cannot cost the variant anything here:** in these worlds a colliding customer meets one
+  identifier only, by construction. In a bank a household could meet two.
 - An ordinary step-up from a score of 50, before the cutoff is reached, does not count as the question of point 4. The
   variant replaces only flags, so its question begins where the first flag would be.
 
 **Two secondary variants,** named now and reported whatever they show. Neither replaces the main one:
 
-- **without point 4:** only points 1 to 3. It shows what the watch after the question is worth;
+- **without point 4:** only points 1, 2, 3 and 5. It shows what the watch after the question is worth;
 - **one sign is enough:** in point 3, own signs with a total weight of 4 in any channels, instead of two channels at
   30. That is the weight from which the detector opens a case at all.
 
