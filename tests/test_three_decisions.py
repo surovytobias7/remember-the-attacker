@@ -15,9 +15,11 @@ from typing import Any
 
 import pytest
 
+from rta.detect.agents import Observation, PatternMatch
 from rta.detect.behaviour import MIN_CHANNELS, MIN_STEPS
 from rta.detect.decision_record import REASONS
-from rta.detect.pipeline import BEHAVIOUR_WEIGHT, KEEP_PER_WEIGHT, action_for
+from rta.detect.features import CHANNELS
+from rta.detect.pipeline import BEHAVIOUR_WEIGHT, INDEPENDENT_RISK, KEEP_PER_WEIGHT, action_for, score_case
 from rta.eval import three_decisions
 from rta.eval.three_decisions import (
     CATCH,
@@ -106,6 +108,29 @@ def test_each_verdict_is_the_one_of_its_reason():
     assert set(SIGNAL_WHY) <= set(REASONS["signals"])
 
 
+def test_the_rule_for_a_block_is_the_page_s():
+    def risks(*values: int) -> list[Observation]:
+        return [Observation(channel=c, risk=r) for c, r in zip(CHANNELS, values, strict=False)]
+
+    text = " ".join(TEXT.split())
+    assert f"a pattern was accepted or two agents give {INDEPENDENT_RISK} or more, otherwise held" in text
+    for observed, action in ((risks(80), "hold"), (risks(80, 29), "hold"), (risks(80, 30), "block")):
+        score, allowed = score_case(observed, [])
+        assert action_for(score, 72, guard_ok=allowed, in_case=True) == action
+    match = PatternMatch("p", ("e",), "behaviour")
+    assert score_case(risks(80), [match])[1]
+
+
+def test_the_signals_are_all_counted():
+    found = re.findall(r"Meko also returned (\d+) signals", " ".join(TEXT.split()))
+    returned = [
+        LINE[i]["decision_record"]["own_case_memories"]
+        + sum(m["pack"] == "signals" for m in LINE[i]["memories_used"])
+        for i in (CATCH, FORGED, MISS)
+    ]
+    assert [int(n) for n in found] == returned == [10, 10, 3]
+
+
 def _leaves(value: Any, key: str = "") -> Iterator[tuple[str, Any]]:
     if isinstance(value, dict):
         for name, inner in value.items():
@@ -149,6 +174,8 @@ def _line(data: dict[str, Any], event_id: str) -> dict[str, Any]:
         ("the forgery is first", lambda d, r: _line(d, FORGED)["memories_used"][-1].update(score=0.9)),
         ("a genuine customer", lambda d, r: d["evaluator_labels"]["of_an_attack"].append(FORGED)),
         ("patterns 1 and 3 decide", lambda d, r: _line(d, CATCH)["memories_used"][-1].update(verified=False)),
+        ("the next day", lambda d, r: d["events"]["ev-01483"].update(ts=d["events"]["ev-01411"]["ts"])),
+        ("the forgery pushed out pattern 3", lambda d, r: r["planted"]["last_search"].pop()),
         ("one point short", lambda d, r: _line(d, MISS)["decision_record"].update(cutoff=73)),
         ("the catch is the run's", lambda d, r: r["catches"][1].update(score=80)),
         ("too low without Meko", lambda d, r: r["catches"][1]["scores"].update(without_meko=72)),

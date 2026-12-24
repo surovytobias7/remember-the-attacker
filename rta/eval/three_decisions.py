@@ -25,7 +25,7 @@ from typing import Any
 from rta.detect.behaviour import MIN_CHANNELS, MIN_STEPS
 from rta.detect.decision_record import from_trace, look_at
 from rta.detect.decision_record import render as turn_text
-from rta.detect.pipeline import BEHAVIOUR_WEIGHT
+from rta.detect.pipeline import BEHAVIOUR_WEIGHT, INDEPENDENT_RISK
 from rta.detect.second import NO_REUSE, read
 from rta.detect.second_live import SECOND, SEED, THIRD
 from rta.detect.walkthrough import PLAYBOOKS
@@ -37,13 +37,14 @@ RUN = DOCS / "results" / "second-live.json"
 PAGE = DOCS / "three-decisions.md"
 
 CATCH, FORGED, MISS = "ev-01545", "ev-01490", "ev-01281"
-HARM, LATE = "ev-01285", "ev-01286"  # the miss goes on: the harm, and the block that came after it
+# The miss goes on: the harm, the block that came after it, and the transfer.
+HARM, LATE, MONEY = "ev-01285", "ev-01286", "ev-01287"
 LINES = {SECOND: (MISS, HARM, LATE, CATCH), THIRD: (FORGED,)}
 # The simulated events that the page tells, in order.
 STORY = {
     "catch": ("ev-01530", "ev-01539", "ev-01542", CATCH, "ev-01546"),
     "forged": ("ev-01407", "ev-01409", "ev-01411", "ev-01483", FORGED),
-    "miss": ("ev-01274", "ev-01278", MISS, HARM, LATE),
+    "miss": ("ev-01274", "ev-01278", MISS, HARM, LATE, MONEY),
 }
 WIDTH = 108
 FACTS = ("medium", "intent", "amount_eur")
@@ -151,6 +152,7 @@ def check(data: Mapping[str, Any], run: Mapping[str, Any]) -> None:
     }
     asked = [data["events"][i]["intent"] for i in ("ev-01530", "ev-01539", "ev-01407", "ev-01274")]
     by = [data["events"][i]["medium"] for i in ("ev-01530", "ev-01539", "ev-01274")]
+    days = {i: datetime.fromisoformat(e["ts"]).date() for i, e in data["events"].items()}
     says = {
         "one run": all(x["run_id"].startswith(run["run_id"]) for x in data["trace"]),
         "the catch is the run's": all(catch[k] == line[CATCH][k] for k in ("score", "action", "case_id")),
@@ -187,8 +189,17 @@ def check(data: Mapping[str, Any], run: Mapping[str, Any]) -> None:
         "the steps": kinds == {
             "catch": ["support_contact", "support_contact", "mfa_enroll", "payee_add", "instant_transfer"],
             "forged": ["support_contact", "password_reset", "mfa_enroll", "payee_add", "sepa_transfer"],
-            "miss": ["support_contact", "phone_change", "password_reset", "email_change", "payee_add"],
+            "miss": ["support_contact", "phone_change", "password_reset", "email_change", "payee_add",
+                     "instant_transfer"],
         },
+        "the next day": [(days[i] - days["ev-01407"]).days for i in STORY["forged"]] == [0, 0, 0, 1, 1],
+        "the forgery pushed out pattern 3": [m["why"] for m in forged]
+        == ["unsigned", "first_step_missing", "first_step_missing"]
+        and [m["confirmed_by"]["feed_id"] for m in forged[1:]] == ["confirmed-1", "confirmed-2"]
+        and sum(row["verdict"] == "accepted" for row in planted["last_search"]) == 3,
+        "a fourth step and a third channel": (sim_swap["matched_steps"], sim_swap["matched_channels"])
+        == (MIN_STEPS - 1, MIN_CHANNELS - 1),
+        "the first accepted pattern": "pattern-1" in _analyst(line[CATCH]),
     }  # fmt: skip
     if wrong := [name for name, true in says.items() if not true]:
         raise PageError(f"the data does not carry: {', '.join(wrong)}")
@@ -198,13 +209,13 @@ def check(data: Mapping[str, Any], run: Mapping[str, Any]) -> None:
 
 # The reasons of rta.detect.decision_record.REASONS in fewer words.
 PATTERN_WHY = {
-    "follows_its_steps": "**accepted**: {steps} of its steps, in {channels} channels",
-    "too_few": "rejected: only {steps} of its steps, in {channels} channels",
+    "follows_its_steps": "**accepted**: {steps} pattern steps, {channels} channels",
+    "too_few": "rejected: {steps} pattern steps, {channels} channels",
     "first_step_missing": "rejected: its first step is missing",
     "unsigned": "rejected: no signature of our detectors",
 }
 SIGNAL_WHY = {
-    "unknown_event": "name an event that is no step of detector {who}'s own cases",
+    "unknown_event": "concern no step of detector {who}'s cases",
     "other_steps": "belong to a case with other steps",
 }
 
@@ -216,7 +227,7 @@ def _name(m: Mapping[str, Any]) -> str:
 
 def _table(line: Mapping[str, Any]) -> str:
     """The patterns in Meko's order. A search returns three, and no case writes one of its own."""
-    rows = ["| Rank | Meko returned | Meko's score | Our code |", "| --- | --- | --- | --- |"]
+    rows = ["| Rank | Meko returned | Search score | Our code |", "| --- | --- | --- | --- |"]
     for n, m in enumerate(_patterns(line), 1):
         why = PATTERN_WHY[m["why"]].format(steps=m["matched_steps"], channels=m["matched_channels"])
         rows.append(f"| {n} | {_name(m)} | {m['score']:.3f} | {why} |")
@@ -233,7 +244,14 @@ def _other_signals(line: Mapping[str, Any]) -> str:
     said = " and ".join(
         f"{n if len(why) > 1 else 'all'} {SIGNAL_WHY[k].format(who=who)}" for k, n in why.most_common()
     )
-    return f"Meko also returned {len(signals)} signals ({span}). None counts: {said}."
+    own = line["decision_record"]["own_case_memories"]
+    if own:
+        head = (
+            f"{own + len(signals)} signals, {own} of them this case's own. Of the others ({span}) none counts"
+        )
+    else:
+        head = f"{len(signals)} signals ({span}). None counts"
+    return f"Meko also returned {head}: {said}."
 
 
 def _risks(line: Mapping[str, Any]) -> str:
@@ -288,26 +306,28 @@ def render(data: Mapping[str, Any], run: Mapping[str, Any]) -> str:
         return f"€{events[i]['amount_eur']:,.2f}"
 
     caught = next(a for a in labels["returning_attacks"] if a["campaign_id"] == catch["campaign_id"])
-    others = " and ".join(f"{a['campaign_id']} {best_before(a)}" for a in lost[1:])
+    others = " and ".join(str(best_before(a)) for a in lost[1:])
     late = next(m for m in _patterns(line[HARM]) if m["confirmed_by"]["feed_id"] == "confirmed-2")
     ran = datetime.fromisoformat(run["started"])
     return _wrapped(f"""# Three decisions: a catch, a forgery and a miss
 
-From [one run on **live Meko**](live-second-detector.md#the-live-result) on {ran.day} {ran:%B %Y}. The
-bank, its customers and the attacks are simulated (one development world). The agents follow fixed rules, not
-a language model. Examples, not a study result.
+From [one run on **live Meko**](live-second-detector.md#the-live-result) on {ran.day} {ran:%B %Y}. The bank
+and the attacks are simulated (one development world), and the agents follow fixed rules (no language model).
+Not a study result.
 
-- **Detectors.** Detector 1 stored on Meko the steps of three attacks that analysts had confirmed, each as a
-signed *pattern*. Detectors 2 and 3 then started empty, one after the other, in the same process.
-- **Memories.** At a suspicious event a detector searches Meko for patterns, and separately for *signals*:
-the detectors' notes on single events. Meko ranks; our code decides. A pattern counts only with a valid
-signature, and if the case shows its first step and at least {MIN_STEPS} of its steps in {MIN_CHANNELS}
-channels, in order and in time.
-- **Score.** Four agents each watch one channel: login, device, transaction, support. A risk of 52 leaves a
-doubt of 0.48. The doubts are multiplied; accepted patterns together add one factor, 0.9^{BEHAVIOUR_WEIGHT}.
-The score is 100 x (1 - doubt), rounded down. From {step_up} the customer must prove who they are
-(*step-up*). From {cutoff}, with an accepted pattern, the account is blocked.
-- **Label.** What only the evaluator knows. No detector sees it.
+- **Detectors.** Detector 1 learned three attacks from analysts and stored each on Meko, a shared memory
+service, as a signed *pattern* of steps. Detectors 2 and 3 started empty, in turn, in the same
+process.
+- **Memories.** A *case* is one customer's suspicious events. When it grows, the detector searches Meko for
+patterns and, separately, for *signals* (notes on single events). Meko ranks; our code decides. A pattern
+counts only if its signature is valid and the case shows its first step and at least {MIN_STEPS} steps in
+{MIN_CHANNELS} channels, in its order and at its pace.
+- **Score.** Four agents each watch one channel (login, device, transaction, support) and give a risk
+(0 to 100). A risk of 52 leaves a doubt of 0.48. The doubts are multiplied, also by a fixed
+0.9^{BEHAVIOUR_WEIGHT} if any pattern is accepted. The score is 100 x (1 - doubt), rounded down. From
+{step_up} the customer must prove who they are (*step-up*). From {cutoff} the account is blocked if a pattern
+was accepted or two agents give {INDEPENDENT_RISK} or more, otherwise held for an analyst.
+- **Label.** What only the evaluator knows.
 
 ## 1. The catch
 
@@ -321,11 +341,11 @@ new device. {hm[CATCH]}: a new payee is added, and detector 2 decides (`{CATCH}`
 
 {_other_signals(line[CATCH])}
 
-**Score {line[CATCH]["score"]}: block.** {_sum(line[CATCH])}. Without Meko it is
-{catch["scores"]["without_meko"]} (counted offline), too low. Detector 2 knows the confirmed
-attacks only from Meko.
+**Score {line[CATCH]["score"]}: block.** {_sum(line[CATCH])}. An offline replay
+without Meko gives {catch["scores"]["without_meko"]}, too low. Detector 2 knows the confirmed attacks only
+from Meko.
 
-**The analyst reads:**
+**The analyst reads** (first match only):
 
 {_analyst(line[CATCH])}
 
@@ -334,30 +354,32 @@ attacks only from Meko.
 
 ## 2. The forgery
 
-**The customer** asks support to reset the second factor, resets the password and sets up the factor on a new
-phone. The next day they add a payee and send {euros(FORGED)}. Detector 3 decides (`{FORGED}`). Before it
-started, we had planted an unsigned pattern that calls these very steps a confirmed attack.
+**The customer** asks support to reset the second factor, resets the password and sets up the factor on
+a device new to the account. The next day they add a payee and send {euros(FORGED)}. Detector 3 decides
+(`{FORGED}`). Before that, we had planted an unsigned pattern that calls these very steps a confirmed attack.
 
 **The agents:** {_risks(line[FORGED])}.
 
 {_table(line[FORGED])}
 
+A search returns three, so pattern 3 was pushed out.
+
 {_other_signals(line[FORGED])}
 
-**Score {line[FORGED]["score"]}: step-up.** {_sum(line[FORGED])}. No memory counts. Had one of our detectors
-signed the forgery, the score would be {planted["score_if_signed"]} (counted offline): a block.
+**Score {line[FORGED]["score"]}: step-up.** {_sum(line[FORGED])}. In an offline replay with our
+signature on the forgery, the score is {planted["score_if_signed"]}: a block.
 
 **The analyst reads:**
 
 {_analyst(line[FORGED])}
 
-**Label:** a genuine customer. They were asked for more proof, but not blocked.
+**Label:** a genuine customer. Asked for more proof, not blocked.
 
 ## 3. The miss
 
-**Label:** detector 2 missed {len(lost)} of {len(labels["returning_attacks"])} returning attacks. We show
-the one with the highest score before the harm: {lost[0]["campaign_id"]}, a
-{PLAYBOOKS[lost[0]["playbook"]]}, with {best_before(lost[0])} ({others}).
+**Label:** detector 2 missed {len(lost)} of {len(labels["returning_attacks"])} attacks by returning crews. We
+show the one with the highest score before the harm: {lost[0]["campaign_id"]}, a
+{PLAYBOOKS[lost[0]["playbook"]]}, with {best_before(lost[0])} (the others: {others}).
 
 **The customer.** {hm["ev-01274"]}: a caller from an unregistered number asks support to change the phone
 number. {hm["ev-01278"]}: it is changed. {hm[MISS]}: the password is reset on a new device, and detector 2
@@ -371,20 +393,20 @@ decides (`{MISS}`).
 
 **Score {line[MISS]["score"]}: step-up.** {_sum(line[MISS])}. One point short.
 
-**The analyst reads** the task of decision 2.
+**The analyst reads** the advice of decision 2.
 
 **Why memory did not help.** Meko ranked the right pattern first: pattern 2 is a
-{PLAYBOOKS[labels["confirmed"][1]]} too (label). But the case had touched only support and device, and our
-rule wants a third channel. {hm[HARM]}: the email address is changed. The case shows {late["matched_steps"]}
-steps, still in {late["matched_channels"]} channels, and the customer is locked out: the harm (label).
-{hm[LATE]}: a new payee brings the third channel. Pattern 2 counts, the score is {line[LATE]["score"]}, and
-the account is blocked, {minutes(HARM, LATE)} minutes too late.
+{PLAYBOOKS[labels["confirmed"][1]]} too (label). But the case lacked a fourth step
+and a third channel. {hm[HARM]}: the email address is changed. That is step {late["matched_steps"]}, still in
+{late["matched_channels"]} channels, and the customer is locked out: the harm (label). {hm[LATE]}: a new payee
+brings the third channel. Pattern 2 counts, the score is {line[LATE]["score"]}, and the account is blocked:
+{minutes(HARM, LATE)} minutes too late for the lockout, but before the {euros(MONEY)} transfer at {hm[MONEY]}.
 
 ## Check it
 
-`python -m rta.eval.three_decisions` writes this page from [the trace](results/three-decisions.json) and
-[the run's results](results/second-live.json); a test compares it. The analyst's text is shortened. Longer:
-[five full decisions](walkthroughs-reported.md).""")
+A test compares this page with [the trace](results/three-decisions.json) and
+[the run's results](results/second-live.json).
+[Five other decisions](walkthroughs-reported.md), on a stand-in for Meko.""")
 
 
 def main(argv: Sequence[str]) -> None:

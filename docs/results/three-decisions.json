@@ -1008,6 +1008,11 @@
     "ev-01286": {
       "ts": "2026-11-19T09:46:26Z",
       "event_type": "payee_add"
+    },
+    "ev-01287": {
+      "ts": "2026-11-19T09:50:02Z",
+      "event_type": "instant_transfer",
+      "amount_eur": 3252.31
     }
   },
   "evaluator_labels": {
