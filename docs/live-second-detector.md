@@ -69,7 +69,7 @@ On FakeMeko, of 6 returning campaigns and 134 genuine customers:
   last search the three genuine ones are accepted beside it. C0107 scores 71 and is not flagged.
 
 Live Meko ranks otherwise than FakeMeko, and it can leave out a memory that holds every word of the question
-([seen for signals](live-evidence.md)). The planted pattern holds every word of detector 3's questions. If it never
+([seen for signals](live-evidence.md), and [tested](search-probe.md)). The planted pattern holds every word of detector 3's questions. If it never
 comes back, the log says `INCOMPLETE`, and its rejection is not shown.
 
 ## What it costs

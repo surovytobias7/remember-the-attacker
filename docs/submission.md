@@ -102,8 +102,9 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   differences are the model's and not Meko's.
 - **Live Meko almost never returned another case's signal that holds every word of the question:** for 1 of
   89 such questions, FakeMeko for 98 of 98. On live Meko, patterns that hold every word also had a lower
-  median score than the others. In these two worlds no action depended on it. We suspect that a match of
-  every word lowers the score. A [small test](search-probe.md) of that is ready and has not run live
+  median score than the others. In these two worlds no action depended on it. A
+  [live test](search-probe.md) with made-up memories showed a cause: a match of every word halved the score
+  (3 of 3 questions), and one more word in the question put the memory first again
   ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
 - **We saw no old answers to repeated questions,** which another team reported
   ([yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588)), but few were repeated within minutes.

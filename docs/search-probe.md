@@ -2,14 +2,44 @@
 
 In our two live tuning runs, live Meko returned a stored signal that holds **every word of the question** for
 1 of 89 such questions. FakeMeko returned one for 98 of 98 ([live evidence](live-evidence.md#does-live-meko-return-old-answers)).
-We did not know why. This page lists what could cause it, says which cause we suspect and on what evidence, and
+We did not know why. This page lists what could cause it, says which cause we suspected and on what evidence, and
 describes `rta searchprobe`, a small test that tells the causes apart with 22 searches.
 
-**The probe has not run live.** It has run on FakeMeko and on small stand-ins that each show one cause. So the
-cause below is a suspicion. The rule for reading the answers was written before any live run. All of this is
-outside the study: no arm, reported number or demo uses it.
+**On 24 December 2026 the probe ran on live Meko, once, and showed the suspected cause: a memory that held every
+word of the question got about half its score.** One more word in the question, which no memory holds, brought it
+back to first place. The suspicion and the rule for reading the answers were written before the run. All of this
+is outside the study: no arm, reported number or demo uses it.
+
+## The live result
+
+Asked for the three best memories, live Meko left out the one with every word of the question, for 3 of 3
+questions. The scores in the long answers, with Meko's own similarity in brackets:
+
+| Topic | The question: every word | The question: best other | One more word: every word | One more word: best other |
+|---|---|---|---|---|
+| lighthouse | **0.442** (0.878) | 0.856 (0.856) | **0.834** (0.834) | 0.819 (0.819) |
+| bakery | **0.444** (0.882) | 0.871 (0.871) | **0.838** (0.838) | 0.829 (0.829) |
+| orchard | **0.437** (0.867) | 0.855 (0.855) | **0.806** (0.806) | 0.801 (0.801) |
+
+- **Meko itself finds the full memory the most similar** each time. Its score is what puts it last of its topic.
+- **Shown, 3 of 3:** holding every word lowers the score. **Ruled out** for these texts: all eight other causes
+  below.
+- **The way around works.** With "ocarina" added, the full memory came first in 6 of 6 answers, 3 of
+  `memory_search` and 3 of `context_search`.
+- **The number is the one that public code gives.** In all 12 answers that held a lowered score, it was
+  (similarity + 0.0070336) / 2, whatever the topic, the order of the words, the asker or the tool. mem0's formula
+  turns PostgreSQL's 0.1 into exactly that for a question of 10 to 15 words, stop words not counted, and ours
+  have 12 to 14. [Below](#the-first-suspect-a-full-match-halves-the-score) we had written 0.003, the value for
+  longer questions. So Meko's answers look like mem0's word score, with each memory divided by what it earned. We
+  still do not see Meko's code.
+
+These are twelve made-up memories on one day. They show that Meko has this effect, not that it explains each of
+the 88 questions without such a signal in the tuning runs. Those runs did not keep the similarity. Every answer is in
+[`results/search-probe.json`](results/search-probe.json), and a test reads them again with the rule.
 
 ## The first suspect: a full match halves the score
+
+*Written before the live run, except the note in point 3.*
 
 Meko ranks memories by a mix of two things: how similar the text is, and whether its words match. We think that
 a memory with every word of the question gets the word match counted as *almost nothing*, and is then divided by
@@ -27,7 +57,8 @@ two for having it. Four public sources fit together this way:
 3. **Its word score is then almost nothing.** We ran that query on a local PostgreSQL 16.2 with the probe's own
    texts. Only the memories with every word matched, and each got 0.1. mem0's formula
    ([`scoring.py`](https://github.com/mem0ai/mem0/blob/01e71093f862b7a76d83384433f7be3a955da06e/mem0/utils/scoring.py))
-   expects values around 5 to 12 and turns 0.1 into 0.003.
+   expects values around 5 to 12 and turns 0.1 into 0.003. (Note after the live run: that is
+   for more than 15 words, stop words not counted. For 10 to 15, as here, it is 0.007.)
 4. **Meko has seen the effect itself.** The same documentation says that in a very small datapack "a keyword hit
    lowered scores": a memory with a similarity of 0.61 scored 0.33.
 
@@ -46,7 +77,7 @@ first. **Our own live numbers look like this:**
 - It would also explain the first half of [yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588): the
   memory that did not come back held the exact question, and it came first for a question in other words.
 
-**What is missing.** Meko Cloud's own code is not public, and we do not know its version of mem0 or its word
+**What was missing before the live run.** Meko Cloud's own code is not public, and we do not know its version of mem0 or its word
 search. Meko Local's word search is another one: it matches any word. And our live runs did not keep Meko's
 similarity beside the score, so we never saw a halved score directly. The probe does.
 
@@ -198,7 +229,7 @@ Only for a completed run, with the numbers of its own log:
 Say "in part" and "cannot tell" the same way. Do not say how Meko is built inside: the probe sees answers, not
 code. "A score floor: shown" means that the answers look like one, not that Meko has it there.
 
-**If the first suspect is shown,** there is a simple way around it: add one word to the question that no memory
-holds. The probe tests exactly that. The frozen system would still ask as it does, and in the two tuning worlds
+**The first suspect was shown,** and there is a simple way around it: add one word to the question that no memory
+holds. The probe tested exactly that. The frozen system would still ask as it does, and in the two tuning worlds
 no action depended on it ([live evidence](live-evidence.md#the-same-action)). A change would be a new, opt-in
 feature.

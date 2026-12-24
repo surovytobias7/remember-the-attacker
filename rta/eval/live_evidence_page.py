@@ -348,10 +348,11 @@ lower for the patterns that hold every word. On FakeMeko it is higher at each.
 
 **What we think, and what we do not know.** Live Meko seems to score a memory much lower when it holds every
 word of the question. This would fit the issue: its new memory contained the exact question, and for a
-question in other words it ranked first. We do not know what Meko does inside, and we did not test this on
-purpose: it is a count over runs that were made for something else. A direct test asks the same
-question with one more word that no memory holds. [It is ready](search-probe.md), with the suspected cause,
-and has not run live.
+question in other words it ranked first. We do not know what Meko does inside, and these runs did not
+test it on purpose: this is a count over runs that were made for something else.
+[A direct test](search-probe.md) on 24 December, with made-up memories, showed the effect: a memory with
+every word of the question got about half its score, for 3 of 3 questions, and one more word that no memory
+holds put it first again.
 
 The issue also says that `selflearning_verify` always reports `no_change`. No arm of our study calls that
 tool, and no decision depends on it. Only our opt-in explanation of [retrieval gaps](retrieval-gaps.md) shows
