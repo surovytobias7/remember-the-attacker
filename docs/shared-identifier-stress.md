@@ -1,6 +1,6 @@
 # When a genuine customer meets a remembered attacker identifier
 
-**Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it.
+**Exploratory.** Not part of the study, and nothing changes for the detectors that the study compares.
 
 After an analyst confirms an attack, the detector remembers the attacker's identifiers: the account that received
 the stolen money (a **mule account**), the device, the phone number and the rented server. When one of them comes back,
@@ -19,7 +19,7 @@ In short, with rules agents on 20 development worlds:
 - **It flags 74 of the 122 colliding customers and asks the other 48 for more proof.** None goes unnoticed. Nearly
   all of the 74 are blocked, not held for a check.
 - **The kind matters.** Memory flags every customer on a remembered device, 61% of those who come through a remembered
-  exit and 31% of those who pay a remembered mule account.
+  exit (the server address through which a VPN sends its users) and 31% of those who pay a remembered mule account.
 - **It still catches as many returning attacks:** 110 of 120, against 80 without memory. With 5% colliding and a
   stricter cutoff that flags at most 1% of the genuine customers, it catches 97, against 41 without memory. A plain
   blocklist cannot keep to that 1% at all, because it blocks every customer who collides.
@@ -36,9 +36,9 @@ A **collision** here is one genuine customer using one remembered identifier onc
   when the draw is below the **share**: 0%, 1% or 5%. So everyone who collides at 1% also collides at 5%, in the same
   way. A customer without a suitable session after the confirmation cannot collide, so the real share is a little
   lower. The page gives the real numbers.
-- **When.** In one of the customer's own sessions after the confirmation, each equally likely, up to the end of the
-  month. We know of no source for how such uses are spread over time.
 - **With what.** One of the identifiers of that kind that the analyst's confirmed attacks left, each equally likely.
+- **When.** In one of the customer's own sessions after that identifier's confirmation, each equally likely, up to the
+  end of the month. We know of no source for how such uses are spread over time.
 
 There are three kinds:
 
@@ -46,21 +46,25 @@ There are three kinds:
 |---|---|---|
 | **Payee** | In one session the customer adds the mule account as a new payee, 1 to 15 minutes after the login, and pays it 1 to 20 minutes later. The sum and the kind of transfer are copied from a genuine first payment to a new payee in the same world, drawn at random, and stay within the customer's transfer limit | A mule is often an ordinary person's account, which also gets money for a sold bicycle or a share of the rent. The times are the generator's own for a new payee |
 | **Exit** | One login and what follows it, up to the next login, comes from the attacker's server address. Everything an address lookup says is what it said for the attacker: a hosting provider, and the same country | A VPN provider rents servers where attackers rent them too. The detector remembers only addresses of hosting providers, so an exit that the lookup calls a VPN is never in its memory and cannot collide |
-| **Device** | One session, with its later resumes, runs on the attacker's device instead of one that the customer had from the start. The customer confirms the login with their usual second factor, and the bank records a new device within a minute | A second-hand phone, a shared computer, or two devices with the same fingerprint. The bank asks for the second factor on every new device, and the generator records every new device like this |
+| **Device** | One session runs on the attacker's device instead of one that the customer had from the start, also when the customer comes back to it later. Only where the session's fingerprint changes later in the main world too, as after a browser update, what follows keeps that other fingerprint. The customer confirms the login with their usual second factor, if they have one, and the bank records a new device within a minute | A second-hand phone, a shared computer, or two devices with the same fingerprint. On a new device the bank asks every customer who has a second factor for it, and the generator records a new device like this |
 
 Everything else in the session stays as it was, whatever else the customer does that day. The customer's other
 sessions stay too. No other customer and no attacker changes.
 
 **Which kind.** With shares of 1% and 5%, each kind that is possible for the customer is equally likely. No source gives
 the real mix, so the kinds are also counted one by one: 5% with payees only, with exits only and with devices only. Of
-the 20 worlds, 13 remember a server. The other seven have no exit to collide with. (The rule first said 14 and six, a
-miscount that changed no world. Corrected after the count.)
+the 20 worlds, 13 remember a server. The other seven have no exit to collide with.
 
 **Its own random stream.** The draws touch no draw of the generator. At 0% the world is the main world byte for byte,
 and a test checks this, so no published number moves.
 
 **Left out:** the attacker's caller number, a customer who meets the identifier many times, and a customer who used it
 before the confirmation.
+
+**Corrected after the count,** where the text did not say exactly what the code does. No world and no number changed.
+The rule first said that 14 worlds remember a server. It did not say that a few customers have no second factor (6 of
+the 116 in the count with devices only), nor that a later change of fingerprint stays (7 of the 116). And it named the
+session before the identifier.
 
 ### What is counted
 
@@ -71,7 +75,8 @@ Genuine customers are counted over the whole month.
 Three detectors:
 
 - **without memory:** the rules alone;
-- **with memory:** the same rules with arm C's memory;
+- **with memory:** the same rules with the full memory of the study's arm C: other customers' recent cases, and
+  confirmed attacks with their steps and identifiers;
 - **with a blocklist:** the rules alone, and besides them every event that touches a confirmed identifier is blocked.
   The list is the one that the [oracle check](world.md#oracle-check) uses.
 
@@ -86,8 +91,9 @@ For each share and each kind:
 3. among them the colliding ones: how many there are, how many are flagged, held or blocked, how many are asked
    for more proof only (a **step-up**, from a score of 50), and how many would be flagged in the world without
    collisions too;
-4. for those flagged only because of the collision, what the trace gives as the reason: an exact match, a recalled
-   pattern, another customer's case, or none, and whether the score would reach the cutoff without memory's points;
+4. for those flagged only because of the collision, what the **trace** (the detector's written record of each
+   decision) gives as the reason: an exact match, a recalled pattern (the steps of a confirmed attack), another
+   customer's case, or none, and whether the score would reach the cutoff without memory's points;
 5. the highest score of each colliding customer, because one cutoff can hide how close it was;
 6. whether memory keeps the study's margin for false alarms: at most one percentage point more genuine customers
    flagged than without memory.
@@ -157,14 +163,15 @@ keeps it (23 customers more, 0.9 points). At 5% it does not (71 more, 2.6 points
 
 - **With memory nobody passes unnoticed.** Every colliding customer is flagged or gets a step-up. Without memory 69
   of the 122 at 5% get neither.
-- **A flag is nearly always a block.** Of the 74, memory blocks 73 and holds 1. The detector may block when two
-  channels look risky or when code has verified a confirmed pattern, and one exact match counts as such.
+- **A flag is nearly always a block.** Of the 74, memory blocks 73 and holds 1. The detector may block when two of its
+  four channels (login, device, transaction, support) look risky, or when the case matches a confirmed attack. One
+  exact match is enough for that.
 - **Memory decides.** 6 of the 74 are flagged in the world without collisions too. The other 68 are flagged only
   because of the collision. The trace names the exact match for all 68, and without the points for memory none of
   them would reach the cutoff.
 - **Devices are the worst case.** For 97 of the 111 customers whom memory flags only because of the device, the
-  trace shows nothing else than a device that is new to them and known from another customer. That is what an
-  ordinary login on a second-hand phone looks like.
+  trace shows, beside the exact match, no other signal than a device that is new to them and known from another
+  customer. An ordinary login on a second-hand phone looks like that when its last owner was a customer too.
 - **Payees are close to the cutoff.** With payees only, 64 of the 122 customers stop at a score of exactly 71. A
   cutoff of 71 instead of 72 would flag 102 of them, not 38.
 
@@ -174,7 +181,8 @@ case; without memory the customer's highest score is 46):
 > login risk 34: login or setup on a device new to the account; device already used by another account; device risk 19:
 > device already used by another account; confirmed patterns: pattern-1 by indicator
 
-Score 76, action: block. "By indicator" means an exact match.
+Score 76, action: block. A confirmed pattern is a confirmed attack that memory holds, and "by indicator" means an
+exact match with it.
 
 ### At stricter cutoffs
 
@@ -191,12 +199,17 @@ Returning attacks caught, of 120, at the lowest cutoff that flags at most this s
 | 5% | without memory | 41 (cutoff 83) | 55 (cutoff 80) | 80 (cutoff 72) |
 | 5% | with memory | 97 (cutoff 85) | 100 (cutoff 83) | 108 (cutoff 77) |
 | 5% | with a blocklist | not possible | not possible | 97 (cutoff 83) |
+| 5%, payees only | with memory | 99 (cutoff 84) | 100 (cutoff 83) | 110 (cutoff 72) |
+| 5%, exits only | with memory | 97 (cutoff 85) | 100 (cutoff 83) | 109 (cutoff 75) |
+| 5%, devices only | with memory | 87 (cutoff 87) | 99 (cutoff 84) | 105 (cutoff 80) |
 
 - **A higher cutoff takes most of the damage back.** Most genuine customers who collide reach a middling score, and
   most returning attackers a higher one. At 5% collisions memory needs a cutoff of 77 instead of 72 to flag at most
   5% of the genuine customers, and still catches 108 instead of 110.
 - **Memory's lead stays** at 5% collisions: 97 against 41 with at most 1% flagged, 100 against 55 with at most 2%, and
   108 against 80 with at most 5%.
+- **With devices only it costs more:** memory then catches 87, 99 and 105. It is still far more than the rules alone
+  catch without any collision: 41, 63 and 80.
 - **A plain blocklist has no such way out.** It blocks an exact match whatever the cutoff, so no cutoff spares a
   customer who collides.
 - The caveat of [the same table in the results](results.md#at-stricter-cutoffs-exploratory-no-test) holds here too:

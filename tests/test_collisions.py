@@ -16,7 +16,7 @@ import pytest
 from rta.cli import main
 from rta.detect import collisions as study
 from rta.detect.agents import Observation, PatternMatch
-from rta.detect.features import WEIGHTS, entities, risk_of_weight
+from rta.detect.features import WEIGHTS, entities, epoch, risk_of_weight
 from rta.detect.pipeline import score_case
 from rta.world import WorldData, generate
 from rta.world.collisions import INDICATOR, KINDS, LOOKALIKE, _first_payments, collide
@@ -142,7 +142,7 @@ def test_a_payee_collision_adds_a_payee_and_one_payment(worlds):
     events = {e["event_id"]: e for e in changed.events}
     label = {r["event_id"]: r for r in changed.labels}
     assert len(changed.events) == len(worlds[101].events) + 2 * len(collisions)
-    limits: dict[str, float] = {}
+    copied = set(_first_payments(worlds[101]))
     for c in collisions:
         add, pay = (events[i] for i in c.event_ids)
         assert (add["event_type"], add["payload"]["payee_is_new"]) == ("payee_add", True)
@@ -151,16 +151,20 @@ def test_a_payee_collision_adds_a_payee_and_one_payment(worlds):
         assert add["payload"]["payee_id"] == pay["payload"]["payee_id"] == c.value
         assert {label[i]["benign_lookalike_type"] for i in c.event_ids} == {LOOKALIKE}
         assert not any(label[i]["is_attack"] for i in c.event_ids)
-        login = next(
-            e for e in changed.events if e["event_type"] == "login" and e["session_id"] == add["session_id"]
-        )
-        assert login["account_id"] == c.account_id
-        limits = {
-            e["account_id"]: e["payload"]["amount_eur"]
-            for e in changed.events
-            if e["event_type"] == "limit_change" and e["ts"] <= pay["ts"]
-        }
-        assert 0 < pay["payload"]["amount_eur"] <= limits.get(c.account_id, 5000)
+        own = [e for e in changed.events if e["account_id"] == c.account_id]
+        logins = [e for e in own if e["event_type"] == "login" and e["session_id"] == add["session_id"]]
+        added, paid = epoch(add["ts"]), epoch(pay["ts"])
+        assert any(60 <= added - epoch(e["ts"]) < 15 * 60 for e in logins)
+        assert 60 <= paid - added < 20 * 60
+        # The sum is a copied one, or the customer's transfer limit when that is lower.
+        changes = [e for e in own if e["event_type"] == "limit_change" and e["ts"] <= pay["ts"]]
+        limit = changes[-1]["payload"]["amount_eur"] if changes else None
+        kind, eur = pay["event_type"], pay["payload"]["amount_eur"]
+        if limit is not None and eur == limit:
+            assert any(k == kind and e >= limit for k, e in copied)
+        else:
+            assert (kind, eur) in copied
+            assert limit is None or eur < limit
 
 
 def test_an_exit_collision_moves_a_visit_to_the_attackers_address(worlds):
@@ -297,11 +301,40 @@ def test_the_example_is_the_trace_s_own(replayed):
     assert "the customer's highest score is 46" in PAGE
 
 
-def test_a_flag_on_an_attack_event_is_no_false_alarm(replayed):
-    run = replayed["none"].runs[MEMORY]
-    attack = {r["event_id"] for r in run.world.labels if r["is_attack"]}
-    assert attack
-    assert not attack & {d["event_id"] for d in study._on_genuine_events(run)}
+def test_a_flag_on_an_attack_event_is_no_false_alarm():
+    """In world 103 a colliding customer reaches the cutoff only on a bot's failed login."""
+    settings = {s.name: s for s in study.SETTINGS}
+    world, plain = (asyncio.run(study.replay_world(103, settings[name])) for name in ("5% exit", "none"))
+    attack = {r["event_id"] for r in world.runs[MEMORY].world.labels if r["is_attack"]}
+    flagged: dict[str, set[bool]] = {c.account_id: set() for c in world.collisions}
+    for d in world.memory.decisions:
+        if d["account_id"] in flagged and d["score"] >= 72:
+            flagged[d["account_id"]].add(d["event_id"] in attack)
+    assert list(flagged.values()).count({True}) == 1
+    row = study.count([world], [plain])
+    own = row["detectors"][MEMORY]["colliding"]
+    assert own["flagged"] == sum(False in on for on in flagged.values())
+    assert own["blocked"] + own["held_only"] == own["flagged"]
+    assert row["reasons"]["customers"] == own["flagged"] - own["flagged_anyway"]
+    assert row["reasons"]["customers"] == sum(row["reasons"]["evidence"].values())
+
+
+def test_the_exceptions_of_a_device_collision_are_the_page_s():
+    password_only = changing = customers = 0
+    for seed in range(100, 120):
+        world = generate(seed)
+        changed, collisions = collide(world, 0.05, ("device",))
+        events = {e["event_id"]: e for e in changed.events}
+        for c in collisions:
+            login = events[c.event_ids[0]]
+            session = [
+                e for e in changed.events if e["session_id"] == login["session_id"] and e["ts"] >= login["ts"]
+            ]
+            customers += 1
+            password_only += login["payload"]["auth_method"] == "password"
+            changing += any(e["device_fp"] != c.value for e in session)
+    assert f"no second factor ({password_only} of the {customers} in the count with devices only)" in PAGE
+    assert f"a later change of fingerprint stays ({changing} of the {customers})" in PAGE
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2, 3, 22, 99, 120, True])
@@ -346,13 +379,12 @@ def tables() -> list[str]:
             own = [f["colliding"] for f in found]
             cells = [*(o["flagged"] for o in own), *(o["stepped_up_only"] for o in own[:2])]
             lines.append(f"| {share} | {colliding} | " + " | ".join(map(str, cells)) + " |")
-        if name in ("none", "1%", "5%"):
-            for detector in study.DETECTORS:
-                cells = [
-                    f"{s['wave2_caught']} (cutoff {s['cutoff']})" if s["possible"] else "not possible"
-                    for s in of(name, detector)["stricter"].values()
-                ]
-                lines.append(f"| {share} | {WORDS[detector]} | " + " | ".join(cells) + " |")
+        for detector in study.DETECTORS if name in ("none", "1%", "5%") else (MEMORY,):
+            cells = [
+                f"{s['wave2_caught']} (cutoff {s['cutoff']})" if s["possible"] else "not possible"
+                for s in of(name, detector)["stricter"].values()
+            ]
+            lines.append(f"| {share} | {WORDS[detector]} | " + " | ".join(cells) + " |")
     return lines
 
 
@@ -381,7 +413,8 @@ def test_the_statements_of_the_page_are_the_count_s():
         f"At 1% it is {of('1%', MEMORY)['genuine_flagged']} against {of('1%', OFF)['genuine_flagged']}.",
         f"flags {own['flagged']} of the {n} colliding customers",
         f"asks the other {own['stepped_up_only']} for more proof",
-        f"{share['exit']:.0%} of those who come through a remembered exit and {share['payee']:.0%} of those",
+        f"{share['exit']:.0%} of those who come through a remembered exit",
+        f"{share['payee']:.0%} of those who pay a remembered mule account",
         f"{memory['wave2_caught']} of 120, against {off['wave2_caught']} without memory.",
         f"it catches {strict[MEMORY][0]}, against {strict[OFF][0]} without memory.",
         f"({more['1%']} customers more, {more['1%'] / 26.8:.1f} points)",
@@ -402,6 +435,11 @@ def test_the_statements_of_the_page_are_the_count_s():
         f"{few} customers are {few / 2680:.1%}",
         f"{n} are {n / 2680:.1%}, and the {exits} with exits, from 13 worlds only, are {exits / 2680:.1%}.",
     ]
+    for text, name, detector in (
+        ("memory then catches {}, {} and {}.", "5% device", MEMORY),
+        ("catch without any collision: {}, {} and {}.", "none", OFF),
+    ):
+        statements.append(text.format(*(s["wave2_caught"] for s in of(name, detector)["stricter"].values())))
     for statement in statements:
         assert statement in PAGE, statement
     assert share["device"] == 1  # "every customer on a remembered device"

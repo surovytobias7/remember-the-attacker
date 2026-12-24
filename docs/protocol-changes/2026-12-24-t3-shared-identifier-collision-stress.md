@@ -16,6 +16,6 @@ was called.
   at 0% and the scores that follow from the fixed weights.
 - **After the count.** The first run counted one customer too many among the reasons (69 instead of 68 at 5%): that flag
   was on a bot's failed login, which is an attack event and no false alarm. The code was corrected and the count run
-  again; only the reasons changed. The rule had miscounted the worlds that remember a server (14 instead of 13); the
-  number was corrected, no world changed. The example on the page was picked after the count too.
+  again; only the reasons changed. The text of the rule was corrected where it did not say exactly what the
+  code does; the page lists these places, and no world changed. The example on the page was picked after the count too.
 - **What follows.** Nothing is changed because of the numbers. The page names a next step for the detector.

@@ -235,8 +235,10 @@ def _come_from(known: _Known, login: _Row, own: list[_Row]) -> list[_Row]:
 def _use_device(
     rng: random.Random, known: _Known, login: _Row, own: list[_Row], account: Mapping[str, Any]
 ) -> tuple[list[_Row], list[_Row]]:
-    """The session, with its later resumes, runs on the attacker's device: (its events, the added one). As the
-    generator does for every new device, the login needs the second factor and the bank records the device."""
+    """The session runs on the attacker's device, also when it is resumed: (its events, the added one). Events
+    after a change of its fingerprint, such as a browser update, keep that other fingerprint. As the generator
+    does for a new device, the login needs the second factor of a customer who has one, and the bank records
+    the device."""
     old, session = login.event["device_fp"], login.event["session_id"]
     visit = [id(row) for row in _visit(login, own)]
     changed = [
