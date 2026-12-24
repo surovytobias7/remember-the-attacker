@@ -142,14 +142,16 @@ def test_what_the_showcase_stored_on_live_meko():
     stored = result("showcase-live.json")["stored"]
     assert stored["case_files"] == stored["decision_turns"]
     turns = stored["decision_turns"]
-    assert f"a case file for each of its {turns} decisions, six playbooks and three" in README
+    assert f"a case file for each of its {turns} decisions, six playbooks and three pattern cards" in README
     assert (stored["playbooks_indexed"], stored["pattern_cards_indexed"]) == (6, 3)
 
 
 def test_the_library_on_live_meko():
     run = result("library-live.json")
     live, fake = (run[side]["hit_at_3"]["updates"] for side in ("this_run", "fakemeko"))
-    assert f"With {run['library']['patterns']} of them" in README
+    library = run["library"]
+    texts = f"{library['patterns']} patterns ({library['different_texts']} different texts)"
+    assert f"In one run with {texts}" in README
     assert f"usable for {live['found']} of {live['of']} case updates." in README
     assert f"case updates. On FakeMeko it was {fake['found']}, and three" in README
     assert f"three picked at random would do for {run['this_run']['random_pick']:.0f}" in README

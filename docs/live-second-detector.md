@@ -163,7 +163,7 @@ one world fewer. The dry run prints this table; `--check` reads the real balance
 
 ### If Meko makes no new datapack
 
-Since 22 December `datapack_create` has almost always failed
+From 22 December until the afternoon of the 24th `datapack_create` almost always failed
 ([yugabyte/meko#589](https://github.com/yugabyte/meko/issues/589)). The run makes both datapacks before anything
 else:
 

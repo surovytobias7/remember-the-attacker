@@ -182,8 +182,8 @@ What is left for a search:
 - **A library too large to check** on every update, or one that a process does not hold and cannot read
   once at its start.
 - **A short list for someone who reads it.** Code accepts 25 of 60 patterns on average, too many for an
-  analyst or a model. The search put an accepted one first for 192 to 217 of the 224 updates, in the orders
-  of writing we counted. Code could shorten the list too, by the strength of the match. We have not compared
+  analyst or a model. On FakeMeko the search put an accepted one first for 192 to 217 of
+  the 224 updates, in the orders of writing we counted; on live Meko for 107. Code could shorten the list too, by the strength of the match. We have not compared
   the two.
 - **Text without steps**, such as an analyst's note or a playbook, where code has nothing to check. This
   page does not measure that.

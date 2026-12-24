@@ -108,14 +108,15 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
 - **We saw no old answers to repeated questions,** which another team reported
   ([yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588)), but few were repeated within minutes.
-- **On 24 December 2026 three more runs, all on development worlds and none a study result:**
+- **On 24 December 2026 three more runs, all on development worlds with rules agents and none a study
+  result:**
   - [Two detectors](live-second-detector.md#the-live-result) that share only two Meko datapacks and a signing key. The
     second one started empty and caught 3 of 6 returning attackers; on FakeMeko 3, offline without Meko 0, and with
     Meko but without the signed patterns 1. A pattern planted without a signature came back in 5 of 5 searches and was
     rejected each time.
   - [The live showcase](live-showcase.md#the-live-result): 233 decision turns with their case files, six playbooks and
-    three pattern cards. 6 of 2,087 events were decided otherwise than on FakeMeko. 55 of its 88 repeated searches were
-    not found in Meko's search log.
+    three pattern cards. 6 of 2,087 events were decided otherwise than on FakeMeko. Of the 88 searches behind its
+    retrieval gaps, 55 were not found in Meko's search log.
   - [A library of 60 patterns](pattern-library.md#the-live-result): for 110 of 224 case updates the three patterns
     returned held one that code accepts. On FakeMeko it was 219, and three at random would do it for 171.
 - **[One live decision, step by step](live-evidence.md#one-live-decision-step-by-step):** a returning attack
@@ -141,7 +142,7 @@ restarted or a second detector rejects what Meko returns. An opt-in mode changes
 an attack signs its pattern, and another one takes the pattern from Meko and checks the signature first, so a
 planted "confirmed attack" without the key is rejected ([shared memory](shared-memory.md)). It is off in the
 study and in `rta run`. On live Meko it ran once, on one development world: detector 2 caught 3 of 6 returning
-attackers, as on FakeMeko, and none without Meko ([the live result](live-second-detector.md#the-live-result)). The demo's second tab shows it: a detector that starts
+attackers, as on FakeMeko; counted offline, it catches none without Meko ([the live result](live-second-detector.md#the-live-result)). The demo's second tab shows it: a detector that starts
 empty stops an attack with a pattern from Meko, and rejects a forged one ([how](ui.md#why-meko-a-second-detector)).
 
 On the 20 development worlds, on FakeMeko, a second detector starts empty after the last confirmed attack:
