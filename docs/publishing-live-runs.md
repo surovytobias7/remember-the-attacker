@@ -68,9 +68,11 @@ true because its part is INCOMPLETE, write "may stay" and why into its row here.
 | `docs/playbooks.md` | "which is prepared but has not run live. So far no card has been uploaded to live Meko." | It ran, and `<n>` cards were indexed. |
 | `docs/playbooks.md` | "No live upload has been made from this code." | One run made them. |
 | `docs/playbooks.md` | "Pattern cards have run on FakeMeko only." | The same. |
+| `docs/playbooks.md` | "is prepared to try both, on the owner's go." | It tried both: what was indexed, with a link. |
 | `docs/retrieval-gaps.md` | "which is prepared but has not run live" | It ran on `<date>`; a run `--without-gaps` ran without them, so say that. |
 | `docs/retrieval-gaps.md` | "So it has run on FakeMeko only, never on live Meko." | It ran once. It may stay for a run `--without-gaps`. |
 | `docs/video-script.md` | "the detector has used these parts only offline. Pattern cards have run only offline." | The Meko card, its note and shot 10 follow the scorecard: ["The Meko card and shot 10 do change"](video-script.md#the-slot-for-pictures-of-mekos-portal). |
+| `rta/detect/showcase.py` | "and the retrieval gaps have run on FakeMeko only." | The module's first comment: "had run on FakeMeko only before". |
 | `scripts/record_demo.py` | "Playbook: yes, by hand (one file). Cards: no" | `SCORECARD`, together with the row above, or the recorder and its test stop. |
 
 **If the video is already recorded,** its Meko card and shot 10 say "by hand" and "only offline" of parts that the
@@ -93,6 +95,7 @@ stopped, say nothing of the database anywhere.
 | `docs/submission.md` | "study and in `rta run`, and has run on FakeMeko only." | Off in the study and in `rta run`; it ran on live Meko once: the section's quoted sentence, with a link. |
 | `docs/meko-usage.md` | "That mode is off in the study and in `rta run`, and has run on FakeMeko only." | The same. |
 | `docs/second-detector.md` | "**It has not run on live Meko.**" | One world of it ran there: a link. The counts of that page stay FakeMeko's. |
+| `docs/second-detector.md` | "of one world is prepared." | The sentence goes: the row above has the link. |
 | `docs/shared-memory.md` | "It has not run on live Meko: everything here is tested on FakeMeko." | One live run: a link. |
 | `rta/ui/two_detectors.py` | "**It has not run on live Meko.** FakeMeko finds a memory the moment it is written, and never fails." | "**This demo runs on FakeMeko,** which finds a memory the moment it is written, and never fails." `tests/test_ui_two_detectors.py` asks for the old words: change it too. |
 
