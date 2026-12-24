@@ -347,7 +347,7 @@ def players(base: D.Demo, forged: bool = False) -> tuple[tuple[str, str], ...]:
         ),
         (
             "Detector B",
-            "Starts empty: no events, no cases, no patterns. With A it shares Meko and the signing key.",
+            "Starts with nothing learned. With A it shares Meko and the signing key.",
         ),
     )
 

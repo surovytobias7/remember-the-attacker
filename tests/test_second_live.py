@@ -4,6 +4,7 @@ FakeMeko, and the page's numbers. No live Meko call, no quota, no model."""
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import re
 from collections import Counter
@@ -208,9 +209,15 @@ def test_the_key_is_written_nowhere(frozen, go, tmp_path):
     (key,) = [found for found in made if len(found) == 32]  # one for the whole run
     files = [path for path in tmp_path.rglob("*") if path.is_file()]
     assert len(files) > 5
-    for data in [path.read_bytes() for path in files] + [json.dumps(record, default=str).encode()]:
+    # What FakeMeko was sent: every memory, turn and search, with its metadata.
+    sent = repr(record["fake"].calls)
+    assert {"memory_add", "conversation_add_message"} <= {tool for tool, _ in record["fake"].calls}
+    texts = [json.dumps(record, default=str), sent]
+    for data in [path.read_bytes() for path in files] + [text.encode() for text in texts]:
         assert key not in data
         assert key.hex().encode() not in data
+        assert repr(key)[2:-1].encode() not in data
+        assert base64.b64encode(key) not in data
 
 
 def test_the_detectors_share_one_allocation(frozen, go):

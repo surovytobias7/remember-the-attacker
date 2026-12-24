@@ -74,7 +74,7 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   end of the second wave, they caught **50 of 120** with memory and **6** without it: 44 more (95% interval 31 to
   55). They flagged 88 and 96 of 2,680 genuine customers. The rule was committed before any model call. Four
   campaigns were caught only without memory. Of the 50, 48 are the help-desk reset, and the lead is smaller than the
-  rules agents' 56. These are the study's cutoffs, 89 with memory and 88 without. At a cutoff of 80 or lower both
+  rules agents' 56. These are the study's cutoffs, 89 with memory and 88 without. At the cutoffs 72 and 80 both
   catch about the same, and flag 10% or more of the genuine customers ([rule, result and limits](no-reuse-model.md)).
 - **Planted memories (H6).** Under simulated word-for-word extraction, **0** decisions of the governed
   arm D cited a planted claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is
@@ -132,8 +132,9 @@ planted "confirmed attack" without the key is rejected ([shared memory](shared-m
 study and in `rta run`, and has run on FakeMeko only. The demo's second tab shows it: a detector that starts
 empty stops an attack with a pattern from Meko, and rejects a forged one ([how](ui.md#why-meko-a-second-detector)).
 
-On the 20 development worlds, with rules agents on FakeMeko, a second detector that starts empty catches 71 of
-120 returning attacks with the signed patterns, 49 with Meko but without them (only its own memory), and 41
+On the 20 development worlds, with rules agents on FakeMeko, a second detector that starts empty after the last
+confirmed attack catches 71 of 120 returning attacks with the signed patterns, 49 with Meko but without them
+(only its own memory), and 41
 without Meko. Where the attackers reuse no identifier it is 57, 27 and 0. It flags 42, 40 and 38 of 2,680 genuine
 customers. The detector that ran all the time catches 110 and 58, and flags 58. Nearly all that the patterns add
 is one attack, the help-desk reset, and a plain shared list would do as well
@@ -243,7 +244,7 @@ flowchart LR
   two independent channels; otherwise a high score is a hold.
 - **Meko** is reached through one gateway that counts every metered live call against the quota. The
   memory arms use shared memory and conversations, the arms with confirmed patterns also context search. The
-  demo adds four opt-in extras, off in every evaluated arm: fraud playbooks and pattern cards in the
+  demo's saved replays add four opt-in extras, off in every evaluated arm: fraud playbooks and pattern cards in the
   knowledge base, a case file per update as an artifact, and retrieval gaps ("what our agents could not
   find") with Meko's self-learning tools. They explain a decision and never change it.
   ([`docs/meko-usage.md`](meko-usage.md))

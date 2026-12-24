@@ -331,3 +331,13 @@ def test_the_rest_of_the_page_stays(runs: Path, monkeypatch: pytest.MonkeyPatch)
     _press(at, T.START)
     assert "On world 104 A's patterns stop no attack" in _words(_tab(at))
     assert not [b for b in at.main.button if b.label == T.PLANT]  # no genuine case to forge there
+
+
+def test_coming_back_to_a_world_starts_at_the_beginning(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Also when nothing was pressed on the world between."""
+    at = _app(runs, monkeypatch, 105)
+    _press(at, T.START)
+    for seed in (104, 105):
+        at.selectbox(key="world").set_value(seed).run()
+        assert not at.exception, [e.value for e in at.exception]
+        assert "Detector A is off" in _words(_tab(at))
