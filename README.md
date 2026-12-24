@@ -85,7 +85,8 @@ address with an attacker. Here they share none with a remembered attacker.
 <summary>Test and versions</summary>
 
 Returning crews: +27.5 percentage points, p = 0.000015. New attacks: no confirmed difference. Variant C has memory, A
-none ([all variants](docs/submission.md#the-arms-what-is-compared)); τ is the score from which each flags.
+none ([all variants](docs/submission.md#the-arms-what-is-compared)); τ is the score from which each flags in the study.
+The bank table's row with at most 1% flagged uses others: 97 with memory, 94 without, 83 for the fixed rules.
 
 Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89.
 
@@ -117,6 +118,11 @@ is of another kind). Any shared list would do as well. With Claude agents, if th
 far more genuine customers are flagged and the patterns add one attack or none. (FakeMeko, months we developed on;
 **not a study result**.)
 
+**Exact identifiers can be shared too, without going to Meko.** A signs and hashes them into a PostgreSQL table. With
+fixed rules, the second detector then catches [105 of 120](docs/shared-identifiers.md) with Meko and the table
+together, and still flags 42. The table alone gives 97 caught. Where crews reuse no identifier the table gives
+nothing, and all 57 catches come with Meko. (Same months, FakeMeko, a local PostgreSQL.)
+
 ## On live Meko
 
 On 15-16 December 2026 one detector with Claude agents ran on live Meko, on the two months where its cutoffs were
@@ -133,8 +139,10 @@ set ([details](docs/live-evidence.md); **not a study result**).
 ## Limits
 
 - One generator made all the data, with [far more attacks](docs/world.md) than a real bank has.
-- Genuine customers here never share an identifier with an attacker. In a real bank
-  [they can](docs/world.md#oracle-check), and an exact match can raise a false alarm.
+- **An exact match can hit a genuine customer.** Here none shares an identifier with a remembered attacker; in a real
+  bank [they can](docs/world.md#oracle-check). In [a stress test](docs/shared-identifier-stress.md) about 5% did, once
+  each. Memory then flagged 170 of 2,680 genuine customers instead of 102, and still caught 110 of 120 attacks by
+  returning crews. Without memory it was 99 flagged and 80 caught (fixed rules, months we developed on).
 - The 4.7% is an average: 8 or 9 of the 20 study months exceed our 5% limit, with or without memory.
 - Claude agents did not beat fixed rules: 75 against 80 attacks by returning crews caught,
   both without memory.

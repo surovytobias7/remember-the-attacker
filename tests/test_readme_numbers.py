@@ -1,4 +1,7 @@
-"""The README's table "What a bank could gain" against the published report (``docs/results/eval.json``)."""
+"""Numbers in the README against the published result files in ``docs/results``.
+
+The table "What a bank could gain", the shared identifiers and the customers who meet a remembered identifier.
+"""
 
 from __future__ import annotations
 
@@ -7,14 +10,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 README = " ".join((ROOT / "README.md").read_text("utf-8").split())
-DESCRIPTIVE = json.loads((ROOT / "docs" / "results" / "eval.json").read_text("utf-8"))["descriptive"]
+
+
+def result(name: str) -> dict:
+    return json.loads((ROOT / "docs" / "results" / name).read_text("utf-8"))
+
+
+DESCRIPTIVE = result("eval.json")["descriptive"]
 ARMS = ("C", "A", "B0")  # with memory, without memory, fixed rules
 
 
-def caught(arm: str, share: float) -> int:
-    """Wave 2 caught early at the lowest cutoff that flags at most ``share`` of genuine customers."""
+def strict(arm: str, share: float) -> dict:
+    """The sweep's row at the lowest cutoff that flags at most ``share`` of genuine customers."""
     rows = [row for row in DESCRIPTIVE["sweep"][arm] if row["benign_fp_rate"] <= share]
-    return min(rows, key=lambda row: row["cutoff"])["caught_before_by_wave"]["2"]
+    return min(rows, key=lambda row: row["cutoff"])
+
+
+def caught(arm: str, share: float) -> int:
+    """Wave 2 caught early at that cutoff."""
+    return strict(arm, share)["caught_before_by_wave"]["2"]
 
 
 def cells(start: str) -> list[str]:
@@ -47,6 +61,39 @@ def test_the_catches_at_the_other_limits():
     assert f"and at 5% {five[0]}, {five[1]} and {five[2]}." in README
 
 
-def test_the_catches_at_the_other_limits_are_no_wider_a_gap():
-    gap = {share: caught("C", share) - caught("A", share) for share in (0.01, 0.02, 0.05)}
-    assert max(gap, key=lambda share: gap[share]) == 0.01
+def test_one_percent_shows_the_widest_gap():
+    for other in ("A", "B0"):
+        gap = {share: caught("C", share) - caught(other, share) for share in (0.01, 0.02, 0.05)}
+        assert gap[0.01] > max(gap[0.02], gap[0.05]), other
+
+
+def test_the_cutoffs_of_the_row_with_at_most_one_percent():
+    memory, without, rules = (strict(arm, 0.01)["cutoff"] for arm in ARMS)
+    assert f"uses others: {memory} with memory, {without} without, {rules} for the fixed rules." in README
+
+
+def test_the_shared_identifiers():
+    kinds = result("shared-identifiers.json")["kinds"]
+    normal, no_reuse = (kinds[kind]["total"] for kind in ("normal", "no_reuse"))
+    both = "rebuild_and_identifiers"
+    assert f"[{normal['caught'][both]} of {normal['campaigns']}](docs/shared-identifiers.md)" in README
+    assert f"together, and still flags {normal['genuine_flagged'][both]}." in README
+    assert normal["genuine_flagged"][both] == normal["genuine_flagged"]["rebuild"]  # "still"
+    assert f"The table alone gives {normal['caught']['postgres_only']} caught." in README
+    assert no_reuse["caught"]["postgres_only"] == 0  # "gives nothing"
+    assert no_reuse["caught"]["rebuild"] == no_reuse["caught"][both]  # "all ... come with Meko"
+    assert f"all {no_reuse['caught'][both]} catches come with Meko" in README
+
+
+def test_the_customers_who_meet_a_remembered_identifier():
+    settings = {row["name"]: row for row in result("shared-identifier-stress.json")["settings"]}
+    none, five = settings["none"]["detectors"], settings["5%"]
+    memory, without = five["detectors"]["memory"], five["detectors"]["off"]
+    assert (
+        f"flagged {memory['genuine_flagged']} of {five['genuine_customers']:,} genuine customers instead of "
+        f"{none['memory']['genuine_flagged']}, and still caught {memory['wave2_caught']} of "
+        f"{five['wave2_campaigns']} attacks"
+    ) in README
+    assert none["memory"]["wave2_caught"] == memory["wave2_caught"]  # "still"
+    assert f"it was {without['genuine_flagged']} flagged and {without['wave2_caught']} caught" in README
+    assert round(100 * five["colliding"]["customers"] / five["genuine_customers"]) == 5  # "about 5%"
