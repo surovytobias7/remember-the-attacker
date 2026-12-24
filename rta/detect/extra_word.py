@@ -1,7 +1,7 @@
 """Opt-in: one more word in every question to Meko, which no memory holds (docs/live-ranking.md).
 
-Off everywhere unless :func:`attach_extra_word` is called: in no arm, no command but ``rta liveranking``, no
-saved replay of the demo. It is the way around that the live probe tested (docs/search-probe.md): live Meko
+Off everywhere unless :func:`attach_extra_word` is called: in no arm and no saved replay of the
+demo. Two commands use it: ``rta liveranking``, and ``rta library`` with ``--extra-word``. It is the way around that the live probe tested (docs/search-probe.md): live Meko
 gives a memory that holds every word of the question about half its score. With one more word in the
 question no memory holds every word any more, so none is lowered.
 

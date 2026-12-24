@@ -123,7 +123,7 @@ def _body(plan: Plan) -> Body:
         run.record.update(compare(plan, first, again, offline))
         if word:
             run.record["extra_word"] = {**word.summary(), "reading": reading(run.record)}
-        run.record["incomplete"] = _incomplete(plan, run.record)
+        run.record["incomplete"] = _incomplete(plan, run.record, plan.repeats)
         run.record["minutes"] = round((time.perf_counter() - began) / 60)
         run.backend.attempts.write_jsonl(run.directory / "meko-attempts.jsonl")
         (run.directory / "live.json").write_bytes(dumps_json(run.record))
@@ -220,7 +220,7 @@ def _overlaps(shared: Iterable[int]) -> dict[str, int]:
     return {str(n): count[n] for n in range(RECALL_LIMIT + 1)}
 
 
-def _incomplete(plan: Plan, record: Mapping[str, Any]) -> list[str]:
+def _incomplete(plan: Plan, record: Mapping[str, Any], repeats: int = REPEATS) -> list[str]:
     lines = [f"{d['agent']} stopped calling Meko ({d['reason']})" for d in record["degradations"]]
     asked, updates, there = record["asked"], record["updates"], record["memories"]["patterns"]
     if asked["answered"] < asked["texts"]:
@@ -231,6 +231,6 @@ def _incomplete(plan: Plan, record: Mapping[str, Any]) -> list[str]:
         lines.append(
             f"memories in the datapack: {'unknown' if there is None else there}, not {len(plan.patterns)}"
         )
-    if asked["repeated"] < min(plan.repeats, asked["texts"]):
-        lines.append(f"texts asked again: {asked['repeated']} of {min(plan.repeats, asked['texts'])}")
+    if asked["repeated"] < min(repeats, asked["texts"]):
+        lines.append(f"texts asked again: {asked['repeated']} of {min(repeats, asked['texts'])}")
     return lines

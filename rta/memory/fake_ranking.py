@@ -1,7 +1,7 @@
 """Opt-in: FakeMeko scores a memory that holds every word of the question as live Meko did.
 
-Off everywhere unless a ``FakeMeko`` is made with ``every_word=measured``: in no arm, no command but ``rta
-liveranking``, no saved replay of the demo. Without it FakeMeko's score is the similarity, as in every
+Off everywhere unless a ``FakeMeko`` is made with ``every_word=measured``: in no arm and no saved
+replay of the demo, only in the counts of ``rta liveranking`` and ``rta libraryranking``. Without it FakeMeko's score is the similarity, as in every
 published number (docs/live-ranking.md).
 
 **Measured**, by the live probe of 24 December 2026 (docs/search-probe.md, docs/results/search-probe.json),
