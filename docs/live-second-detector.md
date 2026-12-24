@@ -59,6 +59,8 @@ The run calls nothing of it incomplete.
 It took 54 minutes. Every number of this section is from [`results/second-live.json`](results/second-live.json).
 <!-- /live-result -->
 
+**Three of its decisions, step by step:** [a catch, a forgery and a miss](three-decisions.md).
+
 ## The rule
 
 Written on 23 December 2026, before any live run. The offline counts of this world were known.

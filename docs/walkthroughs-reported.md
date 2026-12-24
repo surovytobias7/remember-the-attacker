@@ -1,5 +1,7 @@
 # Five decisions, step by step
 
+**Start with [three decisions on live Meko](three-decisions.md), half a page each:** a catch, a forgery and a miss.
+
 What the detector saw, what came back from memory, what it decided and why. First comes a chosen example in
 which a recalled memory decides, then four decisions of the frozen study, one of them an attack that it
 missed. All five ran on **FakeMeko**, the in-process stand-in for Meko, not on live Meko, and all data is
