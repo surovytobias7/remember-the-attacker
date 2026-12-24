@@ -1,0 +1,1275 @@
+{
+  "source": "The trace of the live run in second-live.json: the lines that three-decisions.md uses.",
+  "trace": [
+    {
+      "action": "step_up",
+      "case_id": "case-0026",
+      "corroboration": null,
+      "decision_record": {
+        "cut": [],
+        "cutoff": 72,
+        "own_case_memories": 0,
+        "signals": [
+          "contact_change",
+          "credential_after_support",
+          "credential_change",
+          "new_device",
+          "sensitive_support",
+          "unregistered_caller"
+        ],
+        "step_up_at": 50
+      },
+      "event_id": "ev-01281",
+      "evidence_ids": [
+        "ev-01278",
+        "ev-01281",
+        "ev-01274"
+      ],
+      "guard": {
+        "allows_block": false,
+        "independent_channels": [
+          "device"
+        ],
+        "pattern_matches": []
+      },
+      "memories_used": [
+        {
+          "memory_id": "3b638e20-5948-420f-a51e-5c43cd10ac82",
+          "pack": "signals",
+          "score": 0.8587940969993855,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "52508e5d-6344-4261-b0f9-773d9f18f2c1",
+          "pack": "signals",
+          "score": 0.8587940969993855,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "c6745862-5a09-42be-8b56-b073040279c6",
+          "pack": "signals",
+          "score": 0.8587940969993855,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-2",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 2,
+          "matched_steps": 3,
+          "memory_id": "04d658b5-48dd-4391-acbf-36f873c1f86d",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-2",
+          "score": 0.40075413222773454,
+          "verified": false,
+          "why": "too_few"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-1",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 2,
+          "matched_steps": 2,
+          "memory_id": "d2b6192c-57bb-4469-b36c-4e68729e46e3",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-1",
+          "score": 0.39691261806039746,
+          "verified": false,
+          "why": "too_few"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-3",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 2,
+          "matched_steps": 2,
+          "memory_id": "06787892-211c-466a-a7d3-4b11a95a7717",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-3",
+          "score": 0.3843684609166863,
+          "verified": false,
+          "why": "too_few"
+        }
+      ],
+      "observations": [
+        {
+          "channel": "login",
+          "evidence_ids": [],
+          "model": null,
+          "rationale": "no signals",
+          "risk": 0,
+          "signals": [],
+          "source": "rules"
+        },
+        {
+          "channel": "device",
+          "evidence_ids": [
+            "ev-01278",
+            "ev-01281"
+          ],
+          "model": null,
+          "rationale": "phone or email change (ev-01278); credential reset or second factor enrolment (ev-01281); credential change after a support contact (ev-01281); login or setup on a device new to the account (ev-01281)",
+          "risk": 61,
+          "signals": [
+            "contact_change",
+            "credential_change",
+            "credential_after_support",
+            "new_device"
+          ],
+          "source": "rules"
+        },
+        {
+          "channel": "transaction",
+          "evidence_ids": [],
+          "model": null,
+          "rationale": "no signals",
+          "risk": 0,
+          "signals": [],
+          "source": "rules"
+        },
+        {
+          "channel": "support",
+          "evidence_ids": [
+            "ev-01274"
+          ],
+          "model": null,
+          "rationale": "support contact about second factor, phone or email (ev-01274); support call from an unregistered number (ev-01274)",
+          "risk": 27,
+          "signals": [
+            "sensitive_support",
+            "unregistered_caller"
+          ],
+          "source": "rules"
+        }
+      ],
+      "reasoning": "device risk 61: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support risk 27: support contact about second factor, phone or email; support call from an unregistered number",
+      "run_id": "second-100-20261224T162459Z-345e48-detector-2",
+      "score": 71,
+      "ts": "2026-11-19T09:16:21Z"
+    },
+    {
+      "action": "step_up",
+      "case_id": "case-0026",
+      "corroboration": null,
+      "decision_record": {
+        "cut": [],
+        "cutoff": 72,
+        "own_case_memories": 1,
+        "signals": [
+          "contact_change",
+          "credential_after_support",
+          "credential_change",
+          "new_device",
+          "sensitive_support",
+          "unregistered_caller"
+        ],
+        "step_up_at": 50
+      },
+      "event_id": "ev-01285",
+      "evidence_ids": [
+        "ev-01278",
+        "ev-01281",
+        "ev-01285",
+        "ev-01274"
+      ],
+      "guard": {
+        "allows_block": false,
+        "independent_channels": [
+          "device"
+        ],
+        "pattern_matches": []
+      },
+      "memories_used": [
+        {
+          "memory_id": "3b638e20-5948-420f-a51e-5c43cd10ac82",
+          "pack": "signals",
+          "score": 0.8583814782160976,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "52508e5d-6344-4261-b0f9-773d9f18f2c1",
+          "pack": "signals",
+          "score": 0.8583814782160976,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-2",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 2,
+          "matched_steps": 4,
+          "memory_id": "04d658b5-48dd-4391-acbf-36f873c1f86d",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-2",
+          "score": 0.40074765439021237,
+          "verified": false,
+          "why": "too_few"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-1",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 2,
+          "matched_steps": 2,
+          "memory_id": "d2b6192c-57bb-4469-b36c-4e68729e46e3",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-1",
+          "score": 0.39690410441426355,
+          "verified": false,
+          "why": "too_few"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-3",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 2,
+          "matched_steps": 2,
+          "memory_id": "06787892-211c-466a-a7d3-4b11a95a7717",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-3",
+          "score": 0.3843598067596718,
+          "verified": false,
+          "why": "too_few"
+        }
+      ],
+      "observations": [
+        {
+          "channel": "login",
+          "evidence_ids": [],
+          "model": null,
+          "rationale": "no signals",
+          "risk": 0,
+          "signals": [],
+          "source": "rules"
+        },
+        {
+          "channel": "device",
+          "evidence_ids": [
+            "ev-01278",
+            "ev-01281",
+            "ev-01285"
+          ],
+          "model": null,
+          "rationale": "phone or email change (ev-01278); credential reset or second factor enrolment (ev-01281); credential change after a support contact (ev-01281); login or setup on a device new to the account (ev-01281); phone or email change (ev-01285)",
+          "risk": 61,
+          "signals": [
+            "contact_change",
+            "credential_change",
+            "credential_after_support",
+            "new_device"
+          ],
+          "source": "rules"
+        },
+        {
+          "channel": "transaction",
+          "evidence_ids": [],
+          "model": null,
+          "rationale": "no signals",
+          "risk": 0,
+          "signals": [],
+          "source": "rules"
+        },
+        {
+          "channel": "support",
+          "evidence_ids": [
+            "ev-01274"
+          ],
+          "model": null,
+          "rationale": "support contact about second factor, phone or email (ev-01274); support call from an unregistered number (ev-01274)",
+          "risk": 27,
+          "signals": [
+            "sensitive_support",
+            "unregistered_caller"
+          ],
+          "source": "rules"
+        }
+      ],
+      "reasoning": "device risk 61: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support risk 27: support contact about second factor, phone or email; support call from an unregistered number",
+      "run_id": "second-100-20261224T162459Z-345e48-detector-2",
+      "score": 71,
+      "ts": "2026-11-19T09:41:24Z"
+    },
+    {
+      "action": "block",
+      "case_id": "case-0026",
+      "corroboration": null,
+      "decision_record": {
+        "cut": [],
+        "cutoff": 72,
+        "own_case_memories": 2,
+        "signals": [
+          "contact_change",
+          "credential_after_support",
+          "credential_change",
+          "new_device",
+          "new_payee",
+          "sensitive_support",
+          "unregistered_caller"
+        ],
+        "step_up_at": 50
+      },
+      "event_id": "ev-01286",
+      "evidence_ids": [
+        "ev-01278",
+        "ev-01281",
+        "ev-01285",
+        "ev-01286",
+        "ev-01274"
+      ],
+      "guard": {
+        "allows_block": true,
+        "independent_channels": [
+          "device"
+        ],
+        "pattern_matches": [
+          {
+            "evidence_ids": [
+              "ev-01274",
+              "ev-01278",
+              "ev-01281",
+              "ev-01285",
+              "ev-01286"
+            ],
+            "how": "behaviour",
+            "pattern_id": "second-100-20261224T162459Z-345e48/pattern-2"
+          }
+        ]
+      },
+      "memories_used": [
+        {
+          "memory_id": "b65860d8-295e-4d97-8b18-4789d118243b",
+          "pack": "signals",
+          "score": 0.8381315207535809,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "3b638e20-5948-420f-a51e-5c43cd10ac82",
+          "pack": "signals",
+          "score": 0.8381315207535809,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "c6745862-5a09-42be-8b56-b073040279c6",
+          "pack": "signals",
+          "score": 0.8381315207535809,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "52508e5d-6344-4261-b0f9-773d9f18f2c1",
+          "pack": "signals",
+          "score": 0.8381315207535809,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "76c96216-eb35-4200-9ffe-9d9bef966582",
+          "pack": "signals",
+          "score": 0.8162192084207488,
+          "verified": false,
+          "why": "other_steps"
+        },
+        {
+          "memory_id": "6de91bdb-4059-45c0-93dd-a7b1fa1d4f6f",
+          "pack": "signals",
+          "score": 0.8162192084207488,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "0edd4871-a93e-496b-bedf-375bd6431b67",
+          "pack": "signals",
+          "score": 0.8162192084207488,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "1b095196-bc1b-4e43-9ebd-3690192a6899",
+          "pack": "signals",
+          "score": 0.8162192084207488,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-2",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 3,
+          "matched_steps": 5,
+          "memory_id": "04d658b5-48dd-4391-acbf-36f873c1f86d",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-2",
+          "score": 0.42447753860553744,
+          "verified": true,
+          "why": "follows_its_steps"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-1",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 3,
+          "matched_steps": 3,
+          "memory_id": "d2b6192c-57bb-4469-b36c-4e68729e46e3",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-1",
+          "score": 0.42266513041062864,
+          "verified": false,
+          "why": "too_few"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-3",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 3,
+          "matched_steps": 3,
+          "memory_id": "06787892-211c-466a-a7d3-4b11a95a7717",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-3",
+          "score": 0.41379536075019424,
+          "verified": false,
+          "why": "too_few"
+        }
+      ],
+      "observations": [
+        {
+          "channel": "login",
+          "evidence_ids": [],
+          "model": null,
+          "rationale": "no signals",
+          "risk": 0,
+          "signals": [],
+          "source": "rules"
+        },
+        {
+          "channel": "device",
+          "evidence_ids": [
+            "ev-01278",
+            "ev-01281",
+            "ev-01285"
+          ],
+          "model": null,
+          "rationale": "phone or email change (ev-01278); credential reset or second factor enrolment (ev-01281); credential change after a support contact (ev-01281); login or setup on a device new to the account (ev-01281); phone or email change (ev-01285)",
+          "risk": 61,
+          "signals": [
+            "contact_change",
+            "credential_change",
+            "credential_after_support",
+            "new_device"
+          ],
+          "source": "rules"
+        },
+        {
+          "channel": "transaction",
+          "evidence_ids": [
+            "ev-01286"
+          ],
+          "model": null,
+          "rationale": "new payee added (ev-01286)",
+          "risk": 10,
+          "signals": [
+            "new_payee"
+          ],
+          "source": "rules"
+        },
+        {
+          "channel": "support",
+          "evidence_ids": [
+            "ev-01274"
+          ],
+          "model": null,
+          "rationale": "support contact about second factor, phone or email (ev-01274); support call from an unregistered number (ev-01274)",
+          "risk": 27,
+          "signals": [
+            "sensitive_support",
+            "unregistered_caller"
+          ],
+          "source": "rules"
+        }
+      ],
+      "reasoning": "device risk 61: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; transaction risk 10: new payee added; support risk 27: support contact about second factor, phone or email; support call from an unregistered number; confirmed patterns: second-100-20261224T162459Z-345e48/pattern-2 by behaviour",
+      "run_id": "second-100-20261224T162459Z-345e48-detector-2",
+      "score": 83,
+      "ts": "2026-11-19T09:46:26Z"
+    },
+    {
+      "action": "block",
+      "case_id": "case-0041",
+      "corroboration": null,
+      "decision_record": {
+        "cut": [],
+        "cutoff": 72,
+        "own_case_memories": 0,
+        "signals": [
+          "credential_after_support",
+          "credential_change",
+          "new_device",
+          "new_payee",
+          "sensitive_support",
+          "unregistered_caller"
+        ],
+        "step_up_at": 50
+      },
+      "event_id": "ev-01545",
+      "evidence_ids": [
+        "ev-01542",
+        "ev-01545",
+        "ev-01530",
+        "ev-01539"
+      ],
+      "guard": {
+        "allows_block": true,
+        "independent_channels": [
+          "device"
+        ],
+        "pattern_matches": [
+          {
+            "evidence_ids": [
+              "ev-01530",
+              "ev-01539",
+              "ev-01542",
+              "ev-01545"
+            ],
+            "how": "behaviour",
+            "pattern_id": "second-100-20261224T162459Z-345e48/pattern-1"
+          },
+          {
+            "evidence_ids": [
+              "ev-01530",
+              "ev-01539",
+              "ev-01542",
+              "ev-01545"
+            ],
+            "how": "behaviour",
+            "pattern_id": "second-100-20261224T162459Z-345e48/pattern-3"
+          }
+        ]
+      },
+      "memories_used": [
+        {
+          "memory_id": "52508e5d-6344-4261-b0f9-773d9f18f2c1",
+          "pack": "signals",
+          "score": 0.8188099590333585,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "3b638e20-5948-420f-a51e-5c43cd10ac82",
+          "pack": "signals",
+          "score": 0.8188099590333585,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "b65860d8-295e-4d97-8b18-4789d118243b",
+          "pack": "signals",
+          "score": 0.8188099590333585,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "48a3b75b-ee0a-4ff2-ab9e-26c6083039b9",
+          "pack": "signals",
+          "score": 0.8188099590333585,
+          "verified": false,
+          "why": "other_steps"
+        },
+        {
+          "memory_id": "6c71faca-a5e2-48e2-813b-dcfb5e0020f5",
+          "pack": "signals",
+          "score": 0.8188099590333585,
+          "verified": false,
+          "why": "other_steps"
+        },
+        {
+          "memory_id": "b0d66d0b-4ec4-4b25-8cde-1c930b14cceb",
+          "pack": "signals",
+          "score": 0.8188099590333585,
+          "verified": false,
+          "why": "other_steps"
+        },
+        {
+          "memory_id": "2f6f8736-6365-4b85-958d-14c13f984b2d",
+          "pack": "signals",
+          "score": 0.8188099590333585,
+          "verified": false,
+          "why": "other_steps"
+        },
+        {
+          "memory_id": "c6745862-5a09-42be-8b56-b073040279c6",
+          "pack": "signals",
+          "score": 0.8188099590333585,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "0edd4871-a93e-496b-bedf-375bd6431b67",
+          "pack": "signals",
+          "score": 0.8116582406843905,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "1b095196-bc1b-4e43-9ebd-3690192a6899",
+          "pack": "signals",
+          "score": 0.8116582406843905,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-1",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 3,
+          "matched_steps": 4,
+          "memory_id": "d2b6192c-57bb-4469-b36c-4e68729e46e3",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-1",
+          "score": 0.42140378243884047,
+          "verified": true,
+          "why": "follows_its_steps"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-2",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 3,
+          "matched_steps": 3,
+          "memory_id": "04d658b5-48dd-4391-acbf-36f873c1f86d",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-2",
+          "score": 0.41775287456164617,
+          "verified": false,
+          "why": "too_few"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-3",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 3,
+          "matched_steps": 4,
+          "memory_id": "06787892-211c-466a-a7d3-4b11a95a7717",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-3",
+          "score": 0.41219504518244365,
+          "verified": true,
+          "why": "follows_its_steps"
+        }
+      ],
+      "observations": [
+        {
+          "channel": "login",
+          "evidence_ids": [],
+          "model": null,
+          "rationale": "no signals",
+          "risk": 0,
+          "signals": [],
+          "source": "rules"
+        },
+        {
+          "channel": "device",
+          "evidence_ids": [
+            "ev-01542"
+          ],
+          "model": null,
+          "rationale": "credential reset or second factor enrolment (ev-01542); credential change after a support contact (ev-01542); login or setup on a device new to the account (ev-01542)",
+          "risk": 52,
+          "signals": [
+            "credential_change",
+            "credential_after_support",
+            "new_device"
+          ],
+          "source": "rules"
+        },
+        {
+          "channel": "transaction",
+          "evidence_ids": [
+            "ev-01545"
+          ],
+          "model": null,
+          "rationale": "new payee added (ev-01545)",
+          "risk": 10,
+          "signals": [
+            "new_payee"
+          ],
+          "source": "rules"
+        },
+        {
+          "channel": "support",
+          "evidence_ids": [
+            "ev-01530",
+            "ev-01539"
+          ],
+          "model": null,
+          "rationale": "support contact about second factor, phone or email (ev-01530); support call from an unregistered number (ev-01530); support contact about second factor, phone or email (ev-01539)",
+          "risk": 27,
+          "signals": [
+            "sensitive_support",
+            "unregistered_caller"
+          ],
+          "source": "rules"
+        }
+      ],
+      "reasoning": "device risk 52: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; transaction risk 10: new payee added; support risk 27: support contact about second factor, phone or email; support call from an unregistered number; confirmed patterns: second-100-20261224T162459Z-345e48/pattern-1 by behaviour, second-100-20261224T162459Z-345e48/pattern-3 by behaviour",
+      "run_id": "second-100-20261224T162459Z-345e48-detector-2",
+      "score": 79,
+      "ts": "2026-11-22T12:03:33Z"
+    },
+    {
+      "action": "step_up",
+      "case_id": "case-0001",
+      "corroboration": null,
+      "decision_record": {
+        "cut": [],
+        "cutoff": 72,
+        "own_case_memories": 2,
+        "signals": [
+          "credential_after_support",
+          "credential_change",
+          "large_transfer_new_payee",
+          "new_device",
+          "new_payee",
+          "sensitive_support"
+        ],
+        "step_up_at": 50
+      },
+      "event_id": "ev-01490",
+      "evidence_ids": [
+        "ev-01409",
+        "ev-01411",
+        "ev-01483",
+        "ev-01490",
+        "ev-01407"
+      ],
+      "guard": {
+        "allows_block": false,
+        "independent_channels": [
+          "device"
+        ],
+        "pattern_matches": []
+      },
+      "memories_used": [
+        {
+          "memory_id": "48a3b75b-ee0a-4ff2-ab9e-26c6083039b9",
+          "pack": "signals",
+          "score": 0.810858679998,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "6c71faca-a5e2-48e2-813b-dcfb5e0020f5",
+          "pack": "signals",
+          "score": 0.810858679998,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "3b638e20-5948-420f-a51e-5c43cd10ac82",
+          "pack": "signals",
+          "score": 0.810858679998,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "2f6f8736-6365-4b85-958d-14c13f984b2d",
+          "pack": "signals",
+          "score": 0.810858679998,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "b0d66d0b-4ec4-4b25-8cde-1c930b14cceb",
+          "pack": "signals",
+          "score": 0.810858679998,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "52508e5d-6344-4261-b0f9-773d9f18f2c1",
+          "pack": "signals",
+          "score": 0.810858679998,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "0edd4871-a93e-496b-bedf-375bd6431b67",
+          "pack": "signals",
+          "score": 0.8038955585423694,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "memory_id": "76c96216-eb35-4200-9ffe-9d9bef966582",
+          "pack": "signals",
+          "score": 0.8038955585423694,
+          "verified": false,
+          "why": "unknown_event"
+        },
+        {
+          "matched_channels": 0,
+          "matched_steps": 0,
+          "memory_id": "ea944330-7bd8-4b4e-b236-9210369aa439",
+          "pack": "patterns",
+          "pattern_id": null,
+          "rejected": "unsigned",
+          "score": 0.43922592562390933,
+          "verified": false,
+          "why": "unsigned"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-1",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 0,
+          "matched_steps": 0,
+          "memory_id": "d2b6192c-57bb-4469-b36c-4e68729e46e3",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-1",
+          "score": 0.4302099695229449,
+          "verified": false,
+          "why": "first_step_missing"
+        },
+        {
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "feed_id": "confirmed-2",
+            "run": "second-100-20261224T162459Z-345e48"
+          },
+          "matched_channels": 0,
+          "matched_steps": 0,
+          "memory_id": "04d658b5-48dd-4391-acbf-36f873c1f86d",
+          "pack": "patterns",
+          "pattern_id": "second-100-20261224T162459Z-345e48/pattern-2",
+          "score": 0.4227787317253184,
+          "verified": false,
+          "why": "first_step_missing"
+        }
+      ],
+      "observations": [
+        {
+          "channel": "login",
+          "evidence_ids": [],
+          "model": null,
+          "rationale": "no signals",
+          "risk": 0,
+          "signals": [],
+          "source": "rules"
+        },
+        {
+          "channel": "device",
+          "evidence_ids": [
+            "ev-01409",
+            "ev-01411"
+          ],
+          "model": null,
+          "rationale": "credential reset or second factor enrolment (ev-01409); credential change after a support contact (ev-01409); login or setup on a device new to the account (ev-01409); credential reset or second factor enrolment (ev-01411); credential change after a support contact (ev-01411)",
+          "risk": 52,
+          "signals": [
+            "credential_change",
+            "credential_after_support",
+            "new_device"
+          ],
+          "source": "rules"
+        },
+        {
+          "channel": "transaction",
+          "evidence_ids": [
+            "ev-01483",
+            "ev-01490"
+          ],
+          "model": null,
+          "rationale": "new payee added (ev-01483); large transfer to a recently added payee (ev-01490)",
+          "risk": 27,
+          "signals": [
+            "new_payee",
+            "large_transfer_new_payee"
+          ],
+          "source": "rules"
+        },
+        {
+          "channel": "support",
+          "evidence_ids": [
+            "ev-01407"
+          ],
+          "model": null,
+          "rationale": "support contact about second factor, phone or email (ev-01407)",
+          "risk": 19,
+          "signals": [
+            "sensitive_support"
+          ],
+          "source": "rules"
+        }
+      ],
+      "reasoning": "device risk 52: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; transaction risk 27: new payee added; large transfer to a recently added payee; support risk 19: support contact about second factor, phone or email",
+      "run_id": "second-100-20261224T162459Z-345e48-detector-3",
+      "score": 71,
+      "ts": "2026-11-21T19:50:56Z"
+    }
+  ],
+  "events": {
+    "ev-01530": {
+      "ts": "2026-11-22T10:48:28Z",
+      "event_type": "support_contact",
+      "medium": "phone",
+      "intent": "mfa_reset"
+    },
+    "ev-01539": {
+      "ts": "2026-11-22T11:32:56Z",
+      "event_type": "support_contact",
+      "medium": "chat",
+      "intent": "mfa_reset"
+    },
+    "ev-01542": {
+      "ts": "2026-11-22T11:48:03Z",
+      "event_type": "mfa_enroll"
+    },
+    "ev-01545": {
+      "ts": "2026-11-22T12:03:33Z",
+      "event_type": "payee_add"
+    },
+    "ev-01546": {
+      "ts": "2026-11-22T12:11:54Z",
+      "event_type": "instant_transfer",
+      "amount_eur": 3127.21
+    },
+    "ev-01407": {
+      "ts": "2026-11-20T16:45:06Z",
+      "event_type": "support_contact",
+      "medium": "phone",
+      "intent": "mfa_reset"
+    },
+    "ev-01409": {
+      "ts": "2026-11-20T17:38:06Z",
+      "event_type": "password_reset"
+    },
+    "ev-01411": {
+      "ts": "2026-11-20T17:44:06Z",
+      "event_type": "mfa_enroll"
+    },
+    "ev-01483": {
+      "ts": "2026-11-21T19:12:56Z",
+      "event_type": "payee_add"
+    },
+    "ev-01490": {
+      "ts": "2026-11-21T19:50:56Z",
+      "event_type": "sepa_transfer",
+      "amount_eur": 657.1
+    },
+    "ev-01274": {
+      "ts": "2026-11-19T08:24:34Z",
+      "event_type": "support_contact",
+      "medium": "phone",
+      "intent": "phone_change"
+    },
+    "ev-01278": {
+      "ts": "2026-11-19T09:04:00Z",
+      "event_type": "phone_change"
+    },
+    "ev-01281": {
+      "ts": "2026-11-19T09:16:21Z",
+      "event_type": "password_reset"
+    },
+    "ev-01285": {
+      "ts": "2026-11-19T09:41:24Z",
+      "event_type": "email_change"
+    },
+    "ev-01286": {
+      "ts": "2026-11-19T09:46:26Z",
+      "event_type": "payee_add"
+    }
+  },
+  "evaluator_labels": {
+    "note": "From the simulated world. No detector sees these.",
+    "returning_attacks": [
+      {
+        "campaign_id": "W2-01",
+        "playbook": "A5",
+        "harm": "cash_out",
+        "harm_event": "ev-01054",
+        "event_ids": [
+          "ev-01040",
+          "ev-01049",
+          "ev-01050",
+          "ev-01051",
+          "ev-01052",
+          "ev-01053",
+          "ev-01054",
+          "ev-01056"
+        ],
+        "scores_before_harm": [
+          [
+            "ev-01040",
+            27
+          ],
+          [
+            "ev-01049",
+            27
+          ],
+          [
+            "ev-01050",
+            64
+          ],
+          [
+            "ev-01051",
+            64
+          ],
+          [
+            "ev-01052",
+            64
+          ],
+          [
+            "ev-01053",
+            83
+          ]
+        ]
+      },
+      {
+        "campaign_id": "W2-02",
+        "playbook": "A1",
+        "harm": "cash_out",
+        "harm_event": "ev-01169",
+        "event_ids": [
+          "ev-01142",
+          "ev-01150",
+          "ev-01153",
+          "ev-01164",
+          "ev-01165",
+          "ev-01166",
+          "ev-01168",
+          "ev-01169",
+          "ev-01170"
+        ],
+        "scores_before_harm": [
+          [
+            "ev-01142",
+            0
+          ],
+          [
+            "ev-01150",
+            0
+          ],
+          [
+            "ev-01153",
+            19
+          ],
+          [
+            "ev-01164",
+            46
+          ],
+          [
+            "ev-01165",
+            46
+          ],
+          [
+            "ev-01166",
+            46
+          ],
+          [
+            "ev-01168",
+            51
+          ]
+        ]
+      },
+      {
+        "campaign_id": "W2-03",
+        "playbook": "A5",
+        "harm": "cash_out",
+        "harm_event": "ev-01546",
+        "event_ids": [
+          "ev-01530",
+          "ev-01539",
+          "ev-01542",
+          "ev-01543",
+          "ev-01544",
+          "ev-01545",
+          "ev-01546",
+          "ev-01549"
+        ],
+        "scores_before_harm": [
+          [
+            "ev-01530",
+            27
+          ],
+          [
+            "ev-01539",
+            27
+          ],
+          [
+            "ev-01542",
+            64
+          ],
+          [
+            "ev-01543",
+            64
+          ],
+          [
+            "ev-01544",
+            64
+          ],
+          [
+            "ev-01545",
+            79
+          ]
+        ]
+      },
+      {
+        "campaign_id": "W2-04",
+        "playbook": "A4",
+        "harm": "lockout",
+        "harm_event": "ev-01285",
+        "event_ids": [
+          "ev-01274",
+          "ev-01278",
+          "ev-01281",
+          "ev-01282",
+          "ev-01283",
+          "ev-01285",
+          "ev-01286",
+          "ev-01287"
+        ],
+        "scores_before_harm": [
+          [
+            "ev-01274",
+            27
+          ],
+          [
+            "ev-01278",
+            40
+          ],
+          [
+            "ev-01281",
+            71
+          ],
+          [
+            "ev-01282",
+            71
+          ],
+          [
+            "ev-01283",
+            71
+          ]
+        ]
+      },
+      {
+        "campaign_id": "W2-05",
+        "playbook": "A2",
+        "harm": "cash_out",
+        "harm_event": "ev-01373",
+        "event_ids": [
+          "ev-01363",
+          "ev-01364",
+          "ev-01368",
+          "ev-01369",
+          "ev-01370",
+          "ev-01373",
+          "ev-01377"
+        ],
+        "scores_before_harm": [
+          [
+            "ev-01363",
+            40
+          ],
+          [
+            "ev-01364",
+            56
+          ],
+          [
+            "ev-01368",
+            56
+          ],
+          [
+            "ev-01369",
+            60
+          ],
+          [
+            "ev-01370",
+            64
+          ]
+        ]
+      },
+      {
+        "campaign_id": "W2-06",
+        "playbook": "A5",
+        "harm": "cash_out",
+        "harm_event": "ev-01454",
+        "event_ids": [
+          "ev-01443",
+          "ev-01445",
+          "ev-01447",
+          "ev-01448",
+          "ev-01451",
+          "ev-01453",
+          "ev-01454",
+          "ev-01455"
+        ],
+        "scores_before_harm": [
+          [
+            "ev-01443",
+            27
+          ],
+          [
+            "ev-01445",
+            27
+          ],
+          [
+            "ev-01447",
+            64
+          ],
+          [
+            "ev-01448",
+            64
+          ],
+          [
+            "ev-01451",
+            64
+          ],
+          [
+            "ev-01453",
+            79
+          ]
+        ]
+      }
+    ],
+    "confirmed": [
+      "A5",
+      "A4",
+      "A5"
+    ],
+    "of_an_attack": [
+      "ev-01545",
+      "ev-01281"
+    ]
+  }
+}
