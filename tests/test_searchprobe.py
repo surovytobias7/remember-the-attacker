@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 from collections import Counter
 from datetime import UTC, datetime
@@ -665,3 +666,46 @@ def test_a_reply_s_similarity_is_kept_if_it_is_a_number_and_refuses_nothing(sent
         hit = _hit(read, "memory")
         assert (hit.score, hit.raw) == (0.42, kept)
         assert ("raw_similarity_score" in read) is (kept is not None)
+
+
+def test_the_published_live_run_read_again_with_the_rule():
+    """docs/results/search-probe.json: the rule gives its verdicts again, and the page's numbers are its."""
+    live_run = json.loads((ROOT / "docs" / "results" / "search-probe.json").read_text("utf-8"))
+    text = " ".join(TEXT.split())
+    answers: dict[str, dict[str, tuple[Row, ...]]] = {topic.name: {} for topic in TOPICS}
+    for line in live_run["answers"]:
+        rows = (Row(label, *label.split("/"), score, raw) for label, score, raw in line["answer"])
+        answers[line["topic"]][line["ask"]] = tuple(rows)
+    stored = live_run["stored_as_sent"]
+    found = read([Seen(t, answers[t.name], stored[t.name], stored[t.name]) for t in TOPICS])
+    assert (found["loss"], found["causes"]) == (live_run["loss"], live_run["causes"])
+    shown = {name for name, cause in found["causes"].items() if cause["state"] == SHOWN}
+    assert shown == {"every_word_lowers"}
+    assert sum(cause["state"] == RULED_OUT for cause in found["causes"].values()) == 8
+    assert found["loss"] == {"topics": 3, "of": 3}
+
+    lowered, first = [], 0
+    for topic in TOPICS:
+        cells = []
+        for ask in ("question", "extra"):
+            rows = {row.kind: row for row in answers[topic.name][ask] if row.topic == topic.name}
+            full = rows.pop("full")
+            best = max(rows.values(), key=lambda row: row.score)
+            assert ask == "extra" or full.raw > max(row.raw for row in rows.values())
+            cells += [f"**{full.score:.3f}** ({full.raw:.3f})", f"{best.score:.3f} ({best.raw:.3f})"]
+        assert f"| {topic.name} | {' | '.join(cells)} |" in text
+        for ask, rows in answers[topic.name].items():
+            if ask in ("extra", "context_extra"):
+                first += rows[0].kind == "full" and rows[0].topic == topic.name
+            for row in rows:
+                if (row.topic, row.kind) == (topic.name, "full") and ask not in ("extra", "context_extra"):
+                    lowered.append(2 * row.score - row.raw)
+                else:
+                    assert row.score == row.raw
+    assert f"came first in {first} of 6 answers" in text
+    assert first == 6
+    # mem0's sigmoid for a question of 10 to 15 words, of PostgreSQL's 0.1 for a full match
+    word_score = 1 / (1 + math.exp(-0.5 * (0.1 - 10)))
+    assert lowered == pytest.approx([word_score] * len(lowered), abs=1e-12)
+    assert f"In all {len(lowered)} answers that held a lowered score" in text
+    assert f"(similarity + {word_score:.7f}) / 2" in text

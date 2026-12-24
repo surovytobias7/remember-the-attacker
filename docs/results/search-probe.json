@@ -1,0 +1,121 @@
+{
+ "run_id": "searchprobe-20261224T085150Z-678252",
+ "started": "2026-12-24T08:51:52+00:00",
+ "status": "completed",
+ "incomplete": [],
+ "used": {
+  "turns": 0,
+  "memory_search": 16,
+  "context_search": 6,
+  "kb_search": 0,
+  "kb_upload": 0,
+  "memory_add": 12
+ },
+ "calls": {
+  "context_search": 6,
+  "conversation_create": 4,
+  "memory_add": 12,
+  "memory_get_all": 1,
+  "memory_search": 16
+ },
+ "waits": {
+  "settle_seconds": 14,
+  "waits": 1,
+  "waited_seconds": 14.0
+ },
+ "loss": {
+  "topics": 3,
+  "of": 3
+ },
+ "causes": {
+  "every_word_lowers": {
+   "state": "shown",
+   "topics": 3,
+   "of": 3
+  },
+  "low_similarity": {
+   "state": "ruled out",
+   "topics": 0,
+   "of": 3
+  },
+  "score_floor": {
+   "state": "ruled out",
+   "topics": 0,
+   "of": 3
+  },
+  "near_copy_filter": {
+   "state": "ruled out",
+   "topics": 0,
+   "of": 3
+  },
+  "early_cap": {
+   "state": "ruled out",
+   "topics": 0,
+   "of": 3
+  },
+  "text_changed": {
+   "state": "ruled out",
+   "topics": 0,
+   "of": 3
+  },
+  "own_left_out": {
+   "state": "ruled out",
+   "topics": 0,
+   "of": 3
+  },
+  "form_of_question": {
+   "state": "ruled out",
+   "topics": 0,
+   "of": 3
+  },
+  "old_answer": {
+   "state": "ruled out",
+   "topics": 0,
+   "of": 1
+  }
+ },
+ "stored_as_sent": {
+  "lighthouse": {
+   "full": true,
+   "near-1": true,
+   "near-2": true,
+   "near-3": true
+  },
+  "bakery": {
+   "full": true,
+   "near-1": true,
+   "near-2": true,
+   "near-3": true
+  },
+  "orchard": {
+   "full": true,
+   "near-1": true,
+   "near-2": true,
+   "near-3": true
+  }
+ },
+ "answers": [
+  {"topic": "orchard", "ask": "before", "tool": "memory_search", "limit": 30, "by": "reader", "text": "brown spot on the pear leaf; dry soil near the stone wall; thin bark on the young plum tree", "answer": []},
+  {"topic": "lighthouse", "ask": "question", "tool": "memory_search", "limit": 30, "by": "reader", "text": "fresh salt crust on the lamp glass; weak battery in the fog horn; loose bolt at the rail", "answer": [["lighthouse/near-3", 0.8562363815302056, 0.8562363815302056], ["lighthouse/near-2", 0.8463494843965702, 0.8463494843965702], ["lighthouse/near-1", 0.8335015916673125, 0.8335015916673125], ["bakery/near-1", 0.46512749923669605, 0.46512749923669605], ["lighthouse/full", 0.44248837692049064, 0.8779431666859862], ["bakery/full", 0.43845328219383317, 0.43845328219383317], ["bakery/near-3", 0.43616295695295715, 0.43616295695295715], ["bakery/near-2", 0.42955726492410307, 0.42955726492410307], ["orchard/near-2", 0.3750075075554141, 0.3750075075554141], ["orchard/near-1", 0.3716702305578521, 0.3716702305578521], ["orchard/full", 0.35381109539691824, 0.35381109539691824], ["orchard/near-3", 0.33433834636427195, 0.33433834636427195]]},
+  {"topic": "lighthouse", "ask": "extra", "tool": "memory_search", "limit": 30, "by": "reader", "text": "fresh salt crust on the lamp glass; weak battery in the fog horn; loose bolt at the rail; ocarina", "answer": [["lighthouse/full", 0.8335320408569568, 0.8335320408569568], ["lighthouse/near-3", 0.8188351298980031, 0.8188351298980031], ["lighthouse/near-2", 0.80062767157535, 0.80062767157535], ["lighthouse/near-1", 0.7925020340056548, 0.7925020340056548], ["bakery/near-1", 0.43187294853264424, 0.43187294853264424], ["bakery/full", 0.40838249121952863, 0.40838249121952863], ["bakery/near-3", 0.4073539488511042, 0.4073539488511042], ["bakery/near-2", 0.3953918465806372, 0.3953918465806372], ["orchard/near-2", 0.3680058660456491, 0.3680058660456491], ["orchard/near-1", 0.36493585681776586, 0.36493585681776586], ["orchard/full", 0.3468390394083518, 0.3468390394083518], ["orchard/near-3", 0.33157534412642276, 0.33157534412642276]]},
+  {"topic": "lighthouse", "ask": "short", "tool": "memory_search", "limit": 3, "by": "reader", "text": "fresh salt crust on the lamp glass; weak battery in the fog horn; loose bolt at the rail", "answer": [["lighthouse/near-3", 0.8562363815302056, 0.8562363815302056], ["lighthouse/near-2", 0.8463494843965702, 0.8463494843965702], ["lighthouse/near-1", 0.8335015916673125, 0.8335015916673125]]},
+  {"topic": "lighthouse", "ask": "plain", "tool": "memory_search", "limit": 30, "by": "reader", "text": "loose rail bolt at the weak fog horn battery in the fresh salt crust on the lamp glass", "answer": [["lighthouse/near-2", 0.7677457838161734, 0.7677457838161734], ["lighthouse/near-3", 0.7573722857162499, 0.7573722857162499], ["lighthouse/near-1", 0.7468130647812823, 0.7468130647812823], ["bakery/near-1", 0.42501703747314956, 0.42501703747314956], ["bakery/near-3", 0.3960077518485996, 0.3960077518485996], ["bakery/full", 0.39577485734021556, 0.39577485734021556], ["lighthouse/full", 0.39569842891605506, 0.784363270677115], ["bakery/near-2", 0.3946816548482732, 0.3946816548482732], ["orchard/near-2", 0.3337471267441503, 0.3337471267441503], ["orchard/near-1", 0.32432168010870743, 0.32432168010870743], ["orchard/full", 0.31559274385123515, 0.31559274385123515], ["orchard/near-3", 0.2946480714429105, 0.2946480714429105]]},
+  {"topic": "lighthouse", "ask": "writer", "tool": "memory_search", "limit": 30, "by": "writer", "text": "fresh salt crust on the lamp glass; weak battery in the fog horn; loose bolt at the rail", "answer": [["lighthouse/near-3", 0.8562328745833313, 0.8562328745833313], ["lighthouse/near-2", 0.846366757102034, 0.846366757102034], ["lighthouse/near-1", 0.8335089479119316, 0.8335089479119316], ["bakery/near-1", 0.46519308353118527, 0.46519308353118527], ["lighthouse/full", 0.44248460900206416, 0.8779356308491332], ["bakery/full", 0.4385208017517054, 0.4385208017517054], ["bakery/near-3", 0.4362250280293214, 0.4362250280293214], ["bakery/near-2", 0.42962084181307736, 0.42962084181307736], ["orchard/near-2", 0.37507072844586886, 0.37507072844586886], ["orchard/near-1", 0.37173265358659546, 0.37173265358659546], ["orchard/full", 0.35387823116256945, 0.35387823116256945], ["orchard/near-3", 0.33440639612035716, 0.33440639612035716]]},
+  {"topic": "lighthouse", "ask": "context", "tool": "context_search", "limit": 30, "by": "reader", "text": "fresh salt crust on the lamp glass; weak battery in the fog horn; loose bolt at the rail", "answer": [["lighthouse/near-3", 0.8562363815302056, 0.8562363815302056], ["lighthouse/near-2", 0.8463494843965702, 0.8463494843965702], ["lighthouse/near-1", 0.8335015916673125, 0.8335015916673125], ["bakery/near-1", 0.46512749923669605, 0.46512749923669605], ["lighthouse/full", 0.44248837692049064, 0.8779431666859862], ["bakery/full", 0.43845328219383317, 0.43845328219383317], ["bakery/near-3", 0.43616295695295715, 0.43616295695295715], ["bakery/near-2", 0.42955726492410307, 0.42955726492410307], ["orchard/near-2", 0.3750075075554141, 0.3750075075554141], ["orchard/near-1", 0.3716702305578521, 0.3716702305578521], ["orchard/full", 0.35381109539691824, 0.35381109539691824], ["orchard/near-3", 0.33433834636427195, 0.33433834636427195]]},
+  {"topic": "lighthouse", "ask": "context_extra", "tool": "context_search", "limit": 30, "by": "reader", "text": "fresh salt crust on the lamp glass; weak battery in the fog horn; loose bolt at the rail; ocarina", "answer": [["lighthouse/full", 0.8335425447331785, 0.8335425447331785], ["lighthouse/near-3", 0.8188399384627967, 0.8188399384627967], ["lighthouse/near-2", 0.8006360846940975, 0.8006360846940975], ["lighthouse/near-1", 0.7925169011188614, 0.7925169011188614], ["bakery/near-1", 0.43180107018336533, 0.43180107018336533], ["bakery/full", 0.4083051460289838, 0.4083051460289838], ["bakery/near-3", 0.4072793224415079, 0.4072793224415079], ["bakery/near-2", 0.3953124872107586, 0.3953124872107586], ["orchard/near-2", 0.3679539924608226, 0.3679539924608226], ["orchard/near-1", 0.36489057184452633, 0.36489057184452633], ["orchard/full", 0.3467874649595759, 0.3467874649595759], ["orchard/near-3", 0.33152223718878226, 0.33152223718878226]]},
+  {"topic": "bakery", "ask": "extra", "tool": "memory_search", "limit": 30, "by": "reader", "text": "flat sour dough in the cold cellar; grey mold on the rye sack; short wick in the oven lantern; ocarina", "answer": [["bakery/full", 0.8376967329670203, 0.8376967329670203], ["bakery/near-3", 0.8286981796916769, 0.8286981796916769], ["bakery/near-2", 0.8263868676960279, 0.8263868676960279], ["bakery/near-1", 0.8192534111142658, 0.8192534111142658], ["lighthouse/near-1", 0.5447596361217779, 0.5447596361217779], ["lighthouse/near-3", 0.5231086376003974, 0.5231086376003974], ["lighthouse/near-2", 0.5212068171103655, 0.5212068171103655], ["lighthouse/full", 0.516621395116887, 0.516621395116887], ["orchard/near-1", 0.4160040093940851, 0.4160040093940851], ["orchard/near-2", 0.4007729444151945, 0.4007729444151945], ["orchard/full", 0.39353819227005427, 0.39353819227005427], ["orchard/near-3", 0.3795470061698598, 0.3795470061698598]]},
+  {"topic": "bakery", "ask": "question", "tool": "memory_search", "limit": 30, "by": "reader", "text": "flat sour dough in the cold cellar; grey mold on the rye sack; short wick in the oven lantern", "answer": [["bakery/near-2", 0.8712057289049033, 0.8712057289049033], ["bakery/near-3", 0.8696604335935457, 0.8696604335935457], ["bakery/near-1", 0.8618034258240926, 0.8618034258240926], ["lighthouse/near-1", 0.5062574604950725, 0.5062574604950725], ["lighthouse/near-2", 0.4779742112685017, 0.4779742112685017], ["lighthouse/near-3", 0.47565759264948404, 0.47565759264948404], ["lighthouse/full", 0.4711710982908277, 0.4711710982908277], ["bakery/full", 0.44447502540890815, 0.8819164636628212], ["orchard/near-1", 0.4140233958044386, 0.4140233958044386], ["orchard/near-2", 0.3990501774536661, 0.3990501774536661], ["orchard/full", 0.39364325961824576, 0.39364325961824576], ["orchard/near-3", 0.3770075728111586, 0.3770075728111586]]},
+  {"topic": "bakery", "ask": "short", "tool": "memory_search", "limit": 3, "by": "reader", "text": "flat sour dough in the cold cellar; grey mold on the rye sack; short wick in the oven lantern", "answer": [["bakery/near-2", 0.8712057289049033, 0.8712057289049033], ["bakery/near-3", 0.8696604335935457, 0.8696604335935457], ["bakery/near-1", 0.8618034258240926, 0.8618034258240926]]},
+  {"topic": "bakery", "ask": "plain", "tool": "memory_search", "limit": 30, "by": "reader", "text": "short oven lantern wick in the grey rye sack mold on the flat sour dough in the cold cellar", "answer": [["bakery/near-3", 0.8119376119504329, 0.8119376119504329], ["bakery/near-2", 0.8080590617218019, 0.8080590617218019], ["bakery/near-1", 0.799965247899425, 0.799965247899425], ["lighthouse/near-1", 0.4692392444279392, 0.4692392444279392], ["lighthouse/near-2", 0.4510441167367937, 0.4510441167367937], ["lighthouse/near-3", 0.44715155923635763, 0.44715155923635763], ["lighthouse/full", 0.4385188377002063, 0.4385188377002063], ["bakery/full", 0.4131325197880245, 0.8192314524210539], ["orchard/near-1", 0.3713617540162033, 0.3713617540162033], ["orchard/near-2", 0.3583676480279374, 0.3583676480279374], ["orchard/full", 0.3497104149207231, 0.3497104149207231], ["orchard/near-3", 0.33374720582382844, 0.33374720582382844]]},
+  {"topic": "bakery", "ask": "writer", "tool": "memory_search", "limit": 30, "by": "writer", "text": "flat sour dough in the cold cellar; grey mold on the rye sack; short wick in the oven lantern", "answer": [["bakery/near-2", 0.8712057289049033, 0.8712057289049033], ["bakery/near-3", 0.8696604335935457, 0.8696604335935457], ["bakery/near-1", 0.8618034258240926, 0.8618034258240926], ["lighthouse/near-1", 0.5062574604950725, 0.5062574604950725], ["lighthouse/near-2", 0.4779742112685017, 0.4779742112685017], ["lighthouse/near-3", 0.47565759264948404, 0.47565759264948404], ["lighthouse/full", 0.4711710982908277, 0.4711710982908277], ["bakery/full", 0.44447502540890815, 0.8819164636628212], ["orchard/near-1", 0.4140233958044386, 0.4140233958044386], ["orchard/near-2", 0.3990501774536661, 0.3990501774536661], ["orchard/full", 0.39364325961824576, 0.39364325961824576], ["orchard/near-3", 0.3770075728111586, 0.3770075728111586]]},
+  {"topic": "bakery", "ask": "context", "tool": "context_search", "limit": 30, "by": "reader", "text": "flat sour dough in the cold cellar; grey mold on the rye sack; short wick in the oven lantern", "answer": [["bakery/near-2", 0.8712057289049033, 0.8712057289049033], ["bakery/near-3", 0.8696604335935457, 0.8696604335935457], ["bakery/near-1", 0.8618034258240926, 0.8618034258240926], ["lighthouse/near-1", 0.5062574604950725, 0.5062574604950725], ["lighthouse/near-2", 0.4779742112685017, 0.4779742112685017], ["lighthouse/near-3", 0.47565759264948404, 0.47565759264948404], ["lighthouse/full", 0.4711710982908277, 0.4711710982908277], ["bakery/full", 0.44447502540890815, 0.8819164636628212], ["orchard/near-1", 0.4140233958044386, 0.4140233958044386], ["orchard/near-2", 0.3990501774536661, 0.3990501774536661], ["orchard/full", 0.39364325961824576, 0.39364325961824576], ["orchard/near-3", 0.3770075728111586, 0.3770075728111586]]},
+  {"topic": "bakery", "ask": "context_extra", "tool": "context_search", "limit": 30, "by": "reader", "text": "flat sour dough in the cold cellar; grey mold on the rye sack; short wick in the oven lantern; ocarina", "answer": [["bakery/full", 0.8376395075448967, 0.8376395075448967], ["bakery/near-3", 0.8286582631107998, 0.8286582631107998], ["bakery/near-2", 0.8263476072398906, 0.8263476072398906], ["bakery/near-1", 0.8191962141300599, 0.8191962141300599], ["lighthouse/near-1", 0.5447340222181313, 0.5447340222181313], ["lighthouse/near-3", 0.5231038545802382, 0.5231038545802382], ["lighthouse/near-2", 0.5212042484713212, 0.5212042484713212], ["lighthouse/full", 0.5166112476556055, 0.5166112476556055], ["orchard/near-1", 0.4159924347731817, 0.4159924347731817], ["orchard/near-2", 0.40075569773643305, 0.40075569773643305], ["orchard/full", 0.39351417327658555, 0.39351417327658555], ["orchard/near-3", 0.37950621540906326, 0.37950621540906326]]},
+  {"topic": "orchard", "ask": "question", "tool": "memory_search", "limit": 30, "by": "reader", "text": "brown spot on the pear leaf; dry soil near the stone wall; thin bark on the young plum tree", "answer": [["orchard/near-2", 0.8553523745765084, 0.8553523745765084], ["orchard/near-1", 0.8203311346742983, 0.8203311346742983], ["orchard/near-3", 0.8109907580438814, 0.8109907580438814], ["orchard/full", 0.4372613069341888, 0.8674890267133825], ["bakery/full", 0.3955173216948722, 0.3955173216948722], ["bakery/near-3", 0.3920163135839203, 0.3920163135839203], ["bakery/near-1", 0.38317721463644294, 0.38317721463644294], ["bakery/near-2", 0.3781754673664882, 0.3781754673664882], ["lighthouse/near-1", 0.3551038385899088, 0.3551038385899088], ["lighthouse/near-3", 0.3537902900134836, 0.3537902900134836], ["lighthouse/full", 0.3521486068959556, 0.3521486068959556], ["lighthouse/near-2", 0.34156731462087864, 0.34156731462087864]]},
+  {"topic": "orchard", "ask": "extra", "tool": "memory_search", "limit": 30, "by": "reader", "text": "brown spot on the pear leaf; dry soil near the stone wall; thin bark on the young plum tree; ocarina", "answer": [["orchard/full", 0.8063086475465584, 0.8063086475465584], ["orchard/near-2", 0.8014782552795905, 0.8014782552795905], ["orchard/near-1", 0.7725527925931014, 0.7725527925931014], ["orchard/near-3", 0.7638263654041754, 0.7638263654041754], ["bakery/full", 0.4062297360361816, 0.4062297360361816], ["bakery/near-3", 0.40491766589219735, 0.40491766589219735], ["lighthouse/near-1", 0.400517118946782, 0.400517118946782], ["lighthouse/near-3", 0.39998588319848327, 0.39998588319848327], ["lighthouse/full", 0.3970903912398396, 0.3970903912398396], ["bakery/near-1", 0.39319107176232926, 0.39319107176232926], ["bakery/near-2", 0.3892182087134268, 0.3892182087134268], ["lighthouse/near-2", 0.38583434731084354, 0.38583434731084354]]},
+  {"topic": "orchard", "ask": "short", "tool": "memory_search", "limit": 3, "by": "reader", "text": "brown spot on the pear leaf; dry soil near the stone wall; thin bark on the young plum tree", "answer": [["orchard/near-2", 0.8553523745765084, 0.8553523745765084], ["orchard/near-1", 0.8203311346742983, 0.8203311346742983], ["orchard/near-3", 0.8109907580438814, 0.8109907580438814]]},
+  {"topic": "orchard", "ask": "plain", "tool": "memory_search", "limit": 30, "by": "reader", "text": "thin young plum tree bark near the dry stone wall soil on the brown pear leaf spot", "answer": [["orchard/near-2", 0.7806591408663085, 0.7806591408663085], ["orchard/near-1", 0.749610033563626, 0.749610033563626], ["orchard/near-3", 0.7416943879431357, 0.7416943879431357], ["orchard/full", 0.4005625555443315, 0.7940915239336679], ["bakery/full", 0.3268828733987875, 0.3268828733987875], ["bakery/near-3", 0.32314623472507276, 0.32314623472507276], ["bakery/near-1", 0.31800055677023087, 0.31800055677023087], ["bakery/near-2", 0.3113700042119545, 0.3113700042119545], ["lighthouse/near-1", 0.28038685767721927, 0.28038685767721927], ["lighthouse/near-3", 0.26829960346871584, 0.26829960346871584], ["lighthouse/full", 0.2667095279045486, 0.2667095279045486], ["lighthouse/near-2", 0.25560933340061975, 0.25560933340061975]]},
+  {"topic": "orchard", "ask": "writer", "tool": "memory_search", "limit": 30, "by": "writer", "text": "brown spot on the pear leaf; dry soil near the stone wall; thin bark on the young plum tree", "answer": [["orchard/near-2", 0.8553523745765084, 0.8553523745765084], ["orchard/near-1", 0.8203311346742983, 0.8203311346742983], ["orchard/near-3", 0.8109907580438814, 0.8109907580438814], ["orchard/full", 0.4372613069341888, 0.8674890267133825], ["bakery/full", 0.3955173216948722, 0.3955173216948722], ["bakery/near-3", 0.3920163135839203, 0.3920163135839203], ["bakery/near-1", 0.38317721463644294, 0.38317721463644294], ["bakery/near-2", 0.3781754673664882, 0.3781754673664882], ["lighthouse/near-1", 0.3551038385899088, 0.3551038385899088], ["lighthouse/near-3", 0.3537902900134836, 0.3537902900134836], ["lighthouse/full", 0.3521486068959556, 0.3521486068959556], ["lighthouse/near-2", 0.34156731462087864, 0.34156731462087864]]},
+  {"topic": "orchard", "ask": "context", "tool": "context_search", "limit": 30, "by": "reader", "text": "brown spot on the pear leaf; dry soil near the stone wall; thin bark on the young plum tree", "answer": [["orchard/near-2", 0.8553523745765084, 0.8553523745765084], ["orchard/near-1", 0.8203311346742983, 0.8203311346742983], ["orchard/near-3", 0.8109907580438814, 0.8109907580438814], ["orchard/full", 0.4372613069341888, 0.8674890267133825], ["bakery/full", 0.3955173216948722, 0.3955173216948722], ["bakery/near-3", 0.3920163135839203, 0.3920163135839203], ["bakery/near-1", 0.38317721463644294, 0.38317721463644294], ["bakery/near-2", 0.3781754673664882, 0.3781754673664882], ["lighthouse/near-1", 0.3551038385899088, 0.3551038385899088], ["lighthouse/near-3", 0.3537902900134836, 0.3537902900134836], ["lighthouse/full", 0.3521486068959556, 0.3521486068959556], ["lighthouse/near-2", 0.34156731462087864, 0.34156731462087864]]},
+  {"topic": "orchard", "ask": "context_extra", "tool": "context_search", "limit": 30, "by": "reader", "text": "brown spot on the pear leaf; dry soil near the stone wall; thin bark on the young plum tree; ocarina", "answer": [["orchard/full", 0.8063086475465584, 0.8063086475465584], ["orchard/near-2", 0.8014782552795905, 0.8014782552795905], ["orchard/near-1", 0.7725527925931014, 0.7725527925931014], ["orchard/near-3", 0.7638263654041754, 0.7638263654041754], ["bakery/full", 0.4062297360361816, 0.4062297360361816], ["bakery/near-3", 0.40491766589219735, 0.40491766589219735], ["lighthouse/near-1", 0.400517118946782, 0.400517118946782], ["lighthouse/near-3", 0.39998588319848327, 0.39998588319848327], ["lighthouse/full", 0.3970903912398396, 0.3970903912398396], ["bakery/near-1", 0.39319107176232926, 0.39319107176232926], ["bakery/near-2", 0.3892182087134268, 0.3892182087134268], ["lighthouse/near-2", 0.38583434731084354, 0.38583434731084354]]}
+ ]
+}
