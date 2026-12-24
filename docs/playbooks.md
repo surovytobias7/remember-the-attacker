@@ -199,6 +199,9 @@ playbook.
 What the system still does not know is shown too: a flagged case that no confirmed pattern explains is a
 [retrieval gap](retrieval-gaps.md), and a playbook or a card does not close it. Only a confirmation can.
 
+Model agents see neither the playbook nor the cards. They reach only the trace, the decision turn
+and the demo.
+
 ## What live Meko has shown so far
 
 - One run has uploaded from this code: the [live showcase](live-showcase.md#the-live-result) indexed six playbooks and three cards. The
@@ -206,5 +209,3 @@ What the system still does not know is shown too: a flagged case that no confirm
 - On live Meko a card is searchable only once it is indexed, and its passages could change what
   `context_search` returns. In that run the search of 25 case updates returned the card that they name (20 on
   FakeMeko). Whether the cards changed a pattern search was not measured.
-- Model agents see neither the playbook nor the cards. They reach only the trace, the decision turn
-  and the demo.
