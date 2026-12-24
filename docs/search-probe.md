@@ -232,4 +232,4 @@ code. "A score floor: shown" means that the answers look like one, not that Meko
 **The first suspect was shown,** and there is a simple way around it: add one word to the question that no memory
 holds. The probe tested exactly that. The frozen system would still ask as it does, and in the two tuning worlds
 no action depended on it ([live evidence](live-evidence.md#the-same-action)). A change would be a new, opt-in
-feature.
+feature. [It exists since the same day, off by default, and offline it changes no catch](live-ranking.md).
