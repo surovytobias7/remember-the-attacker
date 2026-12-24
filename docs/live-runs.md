@@ -5,9 +5,10 @@
 `rta/detect/live.py` (the run), `rta/detect/live_log.py` (the live-run log), `rta/commands/_live.py`
 (the options of `rta run`), `rta/commands/live.py` (`rta live`), `rta/detect/preflight.py` (the
 checks right before a run) and `rta/detect/replication.py` (the live replication on the reported
-worlds). `rta showcase`, `rta library` and `rta noreuse`, all outside the study, take the same path with
-refusals of their own ([`docs/live-showcase.md`](live-showcase.md), [`docs/pattern-library.md`](pattern-library.md),
-[`docs/no-reuse.md`](no-reuse.md)). The live path implements items L1, L2, W5, F4, F8, F9, B3, B6,
+worlds). `rta showcase`, `rta library`, `rta noreuse` and `rta secondlive`, all outside the study, take the same
+path with refusals of their own ([`docs/live-showcase.md`](live-showcase.md),
+[`docs/pattern-library.md`](pattern-library.md), [`docs/no-reuse.md`](no-reuse.md),
+[`docs/live-second-detector.md`](live-second-detector.md)). The live path implements items L1, L2, W5, F4, F8, F9, B3, B6,
 B7, B11, G11 and L12 of [`docs/tuning-freeze.md`](tuning-freeze.md), under the
 [evaluation protocol](evaluation-protocol.md): "What each arm sees" (State), "Live runs call the
 model one call at a time", "Runs and reruns" and "How many worlds run live" (steps 2, 3, 6 and 7).

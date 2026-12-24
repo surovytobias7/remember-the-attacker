@@ -807,7 +807,10 @@ def _failed(
     record.update(status="failed", reason=reason, repeatable=repeatable, writes_in_doubt=pending,
                   retired_by_doubt=sorted(doubt), degradations=_degradations(gateways))  # fmt: skip
     try:
-        record["used_in_run"] = _used(backend, record["run_id"])
+        # A run of several detectors (rta.detect.second_live) has a run id for each: their calls together.
+        ids = record.get("run_ids", {"run": record["run_id"]}).values()
+        used = [_used(backend, run_id) for run_id in ids]
+        record["used_in_run"] = {bucket: sum(row[bucket] for row in used) for bucket in RUN_BUCKETS}
     except Exception:
         record["used_in_run"] = None
     log.end(record["run_id"], "failed", reason=reason, repeatable=repeatable, pending=pending,

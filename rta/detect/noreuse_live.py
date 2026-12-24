@@ -39,7 +39,9 @@ from rta.detect.showcase import Body, Kind, Run, ShowcaseOptions, check_live, gu
 from rta.world.generator import dumps_json
 
 NAME = "noreuse"
-PLANNED = SEEDS[:5]  # how many worlds the budget holds (docs/no-reuse.md, "What fits")
+# How many worlds the budget holds (docs/no-reuse.md, "What fits"). World 100 runs with two detectors instead
+# (rta.detect.second_live).
+PLANNED = SEEDS[1:5]
 THIS = "this_run"
 PROBES = 2  # a new run's searches of its empty datapacks, one per datapack
 

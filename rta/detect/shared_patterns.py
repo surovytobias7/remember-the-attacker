@@ -24,8 +24,8 @@ signed pattern stays valid until its memory is gone or the key is changed: nothi
 confirmation.
 
 **One string.** The signed content is one JSON string in the memory's metadata, and the signature covers its
-exact characters. It is checked before anything is parsed. Two things outside it are read, and only to
-reject a memory: its text and its outer pattern id must be the signed ones.
+exact characters. It is checked before anything is parsed. Of what else the memory holds, only its text and
+its outer pattern id are compared with the signed ones, and only to reject it.
 """
 
 from __future__ import annotations
@@ -111,6 +111,8 @@ class SharedPatterns:
     run: str  # this detector's run id
     agent: str  # the agent that writes its patterns
     key: bytes = field(repr=False)
+    # The patterns rebuilt so far, by the name in the trace. Only the complete decision turns read them.
+    recalled: dict[str, Pattern] = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
         if len(self.key) < MIN_KEY_CHARS:
@@ -184,7 +186,8 @@ class SharedPatterns:
         note: dict[str, Any] = {"confirmed_by": {k: signed[k] for k in ("agent", "run", "feed_id")}}
         if not verified(steps):
             note["rejected"] = TOO_FEW_STEPS
-        return Pattern(name, frozenset(signed["signals"]), frozenset(), (), steps), note
+        pattern = self.recalled[name] = Pattern(name, frozenset(signed["signals"]), frozenset(), (), steps)
+        return pattern, note
 
 
 def attach_shared(memory: SharedMemory, key: bytes | None = None) -> SharedPatterns:

@@ -240,7 +240,8 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
         f"it catches more in {against[NORMAL]['worlds_with_more']} of 20 worlds and as many in"
         f" {against[NORMAL]['worlds_with_as_many']}; without reuse more in"
         f" {against[NO_REUSE]['worlds_with_more']} and as many in {against[NO_REUSE]['worlds_with_as_many']}",
-        f"So {TOTAL[NORMAL]['evidence'][REBUILD]['behaviour']} catches with a pattern are not all",
+        f"So the {TOTAL[NORMAL]['evidence'][REBUILD]['behaviour']} catches with a pattern"
+        f" ({TOTAL[NO_REUSE]['evidence'][REBUILD]['behaviour']} without reuse) are not all",
         f"The {gained[NORMAL]} and {gained[NO_REUSE]} above",
         f"they raise {caught[NORMAL][REBUILD]} to {caught[NORMAL][IDENTIFIERS]}, with the same"
         f" {flagged[NORMAL][IDENTIFIERS]} genuine customers flagged",

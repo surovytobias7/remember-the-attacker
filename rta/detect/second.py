@@ -21,7 +21,7 @@ from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from itertools import batched
 from multiprocessing import get_context
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from rta.detect.agents import make_agents
 from rta.detect.features import epoch
@@ -37,6 +37,9 @@ from rta.memory import FakeMeko, MemoryGateway
 from rta.memory.factory import FAKE_DATAPACKS
 from rta.world import WorldData
 from rta.world.stress import MAIN, generate_stress
+
+if TYPE_CHECKING:
+    from rta.detect.decision_record import DecisionRecords
 
 NORMAL, NO_REUSE = "normal", "no_reuse"
 KINDS = {NORMAL: MAIN, NO_REUSE: VARIANT}
@@ -87,23 +90,34 @@ def new_detector(gateways: Mapping[str, Any], key: bytes | None = None) -> Share
 
 
 async def replay(
-    world: World, memory: SharedMemory, run_id: str, events: Sequence[Mapping[str, Any]], feed: list[FeedItem]
+    world: World,
+    memory: SharedMemory,
+    run_id: str,
+    events: Sequence[Mapping[str, Any]],
+    feed: list[FeedItem],
+    records: DecisionRecords | None = None,
 ) -> RunResult:
-    """One detector with rules agents on some of the world's events. The gateways stay open."""
+    """One detector with rules agents on some of the world's events. The gateways stay open. ``records``: the
+    opt-in complete decision turns, for the live run only (``rta.detect.second_live``)."""
     accounts, events = json.loads(json.dumps([world.accounts, events]))
-    pipeline = Pipeline(accounts, make_agents("rules"), memory, feed, run_id=run_id, cutoff=CUTOFF)
+    pipeline = Pipeline(accounts, make_agents("rules"), memory, feed, run_id=run_id, cutoff=CUTOFF,
+                        records=records)  # fmt: skip
     return await pipeline.run(events)
 
 
-async def replay_first(world: World, memory: SharedMemory, run_id: str) -> RunResult:
+async def replay_first(
+    world: World, memory: SharedMemory, run_id: str, records: DecisionRecords | None = None
+) -> RunResult:
     """Detector 1: every event up to the handover, and every confirmation."""
     events = [e for e in world.events if epoch(e["ts"]) <= handover(world)]
-    return await replay(world, memory, run_id, events, feed_from_campaigns(world.truth.campaigns))
+    return await replay(world, memory, run_id, events, feed_from_campaigns(world.truth.campaigns), records)
 
 
-async def replay_second(world: World, memory: SharedMemory, run_id: str) -> RunResult:
+async def replay_second(
+    world: World, memory: SharedMemory, run_id: str, records: DecisionRecords | None = None
+) -> RunResult:
     """Detector 2: every event after the handover. No confirmation is left for it."""
-    return await replay(world, memory, run_id, after(world, world.events), [])
+    return await replay(world, memory, run_id, after(world, world.events), [], records)
 
 
 def after(world: World, events: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
