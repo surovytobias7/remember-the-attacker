@@ -8,6 +8,8 @@ import argparse
 import json
 from pathlib import Path
 
+from rta.commands._modelruns import add_parallel, make_runs, print_states
+
 DEFAULT_OUT = Path("data/generated/noreuse-model")
 
 
@@ -28,10 +30,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         if name != "plan":
             p.add_argument("--out", type=Path, default=DEFAULT_OUT, help="folder of the runs (%(default)s)")
         if name == "run":
-            from rta.commands._model import DEFAULT_PARALLEL, _positive
-
-            p.add_argument("--parallel", type=_positive, default=DEFAULT_PARALLEL,
-                           help="model calls at a time (default %(default)s)")  # fmt: skip
+            add_parallel(p)
         if name == "score":
             p.add_argument("--publish", type=Path, metavar="DOCS",
                            help="also write results/no-reuse-model.json and the page's result under this"
@@ -64,47 +63,27 @@ def _plan(_: argparse.Namespace) -> int:
 
 def _run(args: argparse.Namespace) -> int:
     import asyncio
+    from functools import partial
 
     from rta.commands._model import client_from_args
     from rta.detect import noreuse_model as runs
-    from rta.detect.claude_cli import ModelRunFailed, PinMismatch
 
     args.model_cache = "run"  # each run keeps its own answers: a stopped one resumes, and none are shared
     client = client_from_args(args)
     if client is None:
         return 2
-
-    async def all_runs() -> int:
-        for seed, arm in runs.pairs():
-            run_id = runs.run_id_for(seed, arm)
-            if (args.out / run_id / runs.SUMMARY).is_file():
-                print(f"{run_id}: complete, not run again", flush=True)
-                continue
-            try:
-                done = await runs.run(seed, arm, client, args.out)
-            except PinMismatch as exc:  # starting again would not help
-                print(f"{run_id}: refused: {exc}")
-                return 2
-            except (ModelRunFailed, OSError) as exc:  # a call, the CLI's folder or the disk; may pass
-                print(f"{run_id}: failed: {exc}\nIts answers so far are kept; the same command goes on.")
-                return 3
-            answers = done["model"].get("answers", {})
-            print(f"{run_id}: complete, {done['model'].get('cli_calls')} calls,"
-                  f" {answers.get('from_cache')} answers from an earlier start", flush=True)  # fmt: skip
-        print("every run is complete: rta noreusemodel score")
-        return 0
-
+    todo = [
+        (runs.run_id_for(seed, arm), partial(runs.run, seed, arm, client, args.out))
+        for seed, arm in runs.pairs()
+    ]
     with runs.one_at_a_time(args.out):
-        return asyncio.run(all_runs())
+        return asyncio.run(make_runs(args.out, todo, "rta noreusemodel score"))
 
 
 def _status(args: argparse.Namespace) -> int:
     from rta.detect.noreuse_model import status
 
-    rows = status(args.out)
-    for row in rows:
-        print(f"{row['run_id']:<34}{row['answered']:>6} answers  {row['state']}")
-    print(f"{sum(row['state'] == 'complete' for row in rows)} of {len(rows)} runs are complete")
+    print_states(status(args.out))
     return 0
 
 

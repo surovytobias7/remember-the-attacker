@@ -12,7 +12,6 @@ read from docs/results/no-reuse.json, campaign by campaign.
 from __future__ import annotations
 
 import json
-import random
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
@@ -25,6 +24,16 @@ from rta.detect.pilot import GUARD_MARGIN
 from rta.detect.recall_report import CLASSES, classify, evidence_at
 from rta.detect.score import PRE_FREEZE_WAVES
 from rta.eval.harness import WorldRun
+from rta.eval.model_page import (
+    PLAYBOOKS,
+    ScoreRefused,
+    between,
+    between_marks,
+    how_they_ran,
+    jsonl,
+    resample,
+    table,
+)
 from rta.eval.v2_calibration import model_problems
 from rta.freeze import TUNING_FP_BUDGET
 
@@ -39,10 +48,6 @@ SWEEP = (72, 80, 85, 88, 89, 90, 95)  # the study's own list of cutoffs, without
 RESAMPLES, RESAMPLING_SEED = 10_000, 20261223
 START, END = "<!-- result: written by `rta noreusemodel score` -->", "<!-- end of the result -->"
 NOT_RUN = "**It has not run yet.** No model has been called for this page, and it has no result."
-
-
-class ScoreRefused(ValueError):
-    """The runs are not complete, or one of them does not hold."""
 
 
 # ----- reading the runs ---------------------------------------------------------------------------
@@ -68,14 +73,10 @@ def load(out: Path, world: noreuse.World, arm: str, pin: Mapping[str, Any]) -> t
         problems.append("its answers were not kept for this run alone")
     if problems:
         raise ScoreRefused(f"{run_id}: {'; '.join(problems)}")
-    decisions, traces = (_jsonl(directory / name) for name in ("decisions.jsonl", "trace.jsonl"))
+    decisions, traces = (jsonl(directory / name) for name in ("decisions.jsonl", "trace.jsonl"))
     if [d["event_id"] for d in decisions] != [e["event_id"] for e in world.events]:
         raise ScoreRefused(f"{run_id}: its decisions are not one per event of the world, in order")
     return decisions, traces, summary
-
-
-def _jsonl(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line]
 
 
 # ----- counting -----------------------------------------------------------------------------------
@@ -160,17 +161,7 @@ def per_world(row: Mapping[str, Any]) -> dict[str, int]:
 def intervals(rows: Sequence[Mapping[str, Any]]) -> dict[str, list[int]]:
     """For each number of :func:`per_world`, the 250th lowest and the 250th highest total of 10,000
     draws of as many whole worlds, with replacement. Both runs of a world are always drawn together."""
-    worlds = [tuple(per_world(row).values()) for row in rows]
-    draw = random.Random(RESAMPLING_SEED)  # noqa: S311 - a repeatable draw, not a secret
-    totals = [
-        tuple(map(sum, zip(*draw.choices(worlds, k=len(worlds)), strict=True))) for _ in range(RESAMPLES)
-    ]
-    edge = RESAMPLES * 25 // 1000
-    found = {}
-    for name, values in zip(per_world(rows[0]), zip(*totals, strict=True), strict=True):
-        ordered = sorted(values)
-        found[name] = [ordered[edge - 1], ordered[-edge]]
-    return found
+    return resample([per_world(row) for row in rows], RESAMPLES, RESAMPLING_SEED)
 
 
 def total(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -237,28 +228,6 @@ def answer(spread: Mapping[str, Sequence[int]]) -> str:
     return "reversed" if spread["lead"][1] < 0 else "not shown"
 
 
-def how_they_ran(summaries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """The calls behind the numbers, all starts of every run."""
-    logs = [s["all_starts"] for s in summaries]
-    known = [log for log in logs if log is not None]
-    failed: Counter[str] = Counter()
-    for log in known:
-        failed.update(log["without_a_valid_answer"])
-    return {
-        "runs": len(summaries),
-        "runs_with_a_call_log": len(known),
-        **{key: sum(log[key] for log in known)
-           for key in ("calls", "answered", "answered_more_than_once", "cut_off", "pauses")},
-        "runs_started_again": sum(log["starts"] > 1 for log in known),
-        "without_a_valid_answer": dict(sorted(failed.items())),
-        "model": summaries[0]["model"]["pin"]["model"],
-        "cli_version": summaries[0]["model"]["pin"]["cli_version"],
-        "code": sorted({str(s["code"]) for s in summaries}),
-        "first": min((log["first"] for log in known), default=None),
-        "last": max((log["last"] for log in known), default=None),
-    }  # fmt: skip
-
-
 def score(out: Path, rules_file: Path = RULES) -> dict[str, Any]:
     """The report. Refused, before anything is counted, unless every one of the 40 runs is complete."""
     missing = [
@@ -294,24 +263,12 @@ def score(out: Path, rules_file: Path = RULES) -> dict[str, Any]:
 
 # ----- the page -----------------------------------------------------------------------------------
 
-PLAYBOOKS = {
-    "A1": "credential stuffing", "A2": "phishing proxy", "A4": "SIM swap", "A5": "help-desk reset",
-}  # fmt: skip
 EVIDENCE = {
     "behaviour": "a recalled pattern",
     "corroboration": "another customer's case",
     "indicator": "an exact identifier",
     "none": "no memory evidence",
 }
-
-
-def _table(head: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
-    lines = [head, ["---"] * len(head), *rows]
-    return "\n".join("| " + " | ".join(map(str, line)) + " |" for line in lines)
-
-
-def _between(interval: Sequence[int]) -> str:
-    return f"{interval[0]} to {interval[1]}"
 
 
 def _said(t: Mapping[str, Any], customers: str) -> list[str]:
@@ -331,14 +288,14 @@ def _said(t: Mapping[str, Any], customers: str) -> list[str]:
         luck = (
             f"Of the {sum(extra.values())} campaigns caught only with memory, {extra['none']} had no memory"
             f" evidence in force. Without them the lead is {t['lead_with_evidence']} (95% interval"
-            f" {_between(spread['lead_with_evidence'])})."
+            f" {between(spread['lead_with_evidence'])})."
         )
     else:
         luck = "Every campaign caught only with memory had memory evidence in force."
     against = t["against_memory"]
     lines = [
         f"{said} With memory they caught {two['memory']} of {of} returning campaigns before the harm,"
-        f" without it {two['off']}: {lead} (95% interval {_between(spread['lead'])}). They flagged"
+        f" without it {two['off']}: {lead} (95% interval {between(spread['lead'])}). They flagged"
         f" {flagged['memory']} and {flagged['off']} of {customers} genuine customers.",
         luck,
         f"The rules agents' lead was {t['rules_lead']}, with {flagged['rules_memory']} and"
@@ -367,21 +324,21 @@ def result(report: Mapping[str, Any]) -> str:
     customers = f"{t['genuine_customers']:,}"
     cut = report["cutoffs"]
     alarms = [f"Genuine customers flagged, of {customers}", "", *(flagged[side] for side in SIDES)]
-    main = _table(
+    main = table(
         ["", "Model, memory off", "Model, memory on", "Difference (95%)", "Rules, memory off",
          "Rules, memory on"],
         [
             [f"**Wave 2 caught**, of {two['campaigns']}", two["off"], two["memory"],
-             f"{t['lead']:+d} ({_between(spread['lead'])})", two["rules_off"], two["rules_memory"]],
+             f"{t['lead']:+d} ({between(spread['lead'])})", two["rules_off"], two["rules_memory"]],
             [f"Wave 1 caught, of {one['campaigns']}", one["off"], one["memory"],
              f"{one['memory'] - one['off']:+d}", one["rules_off"], one["rules_memory"]],
             [alarms[0], flagged["off"], flagged["memory"],
-             f"{flagged['memory'] - flagged['off']:+d} ({_between(spread['more_flagged'])})",
+             f"{flagged['memory'] - flagged['off']:+d} ({between(spread['more_flagged'])})",
              flagged["rules_off"], flagged["rules_memory"]],
         ],
     )  # fmt: skip
     model, rules = t["model_agents"], t["rules_agents"]
-    evidence = _table(
+    evidence = table(
         ["Returning campaigns caught only with memory, by", "Model agents", "Rules agents"],
         [
             *([words, model["only_with_memory"][name], rules["only_with_memory"][name]]
@@ -392,19 +349,19 @@ def result(report: Mapping[str, Any]) -> str:
              f"{flagged['rules_off']} and {flagged['rules_memory']}"],
         ],
     )  # fmt: skip
-    playbooks = _table(
+    playbooks = table(
         ["Wave 2 by playbook", "Campaigns", "Model, memory off", "Model, memory on", "Rules, memory off",
          "Rules, memory on"],
         [[f"{name}, {PLAYBOOKS[name]}", row["campaigns"], *(row[side] for side in SIDES)]
          for name, row in t["by_playbook"].items()] + [alarms],
     )  # fmt: skip
-    cutoffs = _table(
+    cutoffs = table(
         ["Cutoff", f"Wave 2 caught, of {two['campaigns']}: off", "on",
          f"Genuine customers flagged, of {customers}: off", "on"],
         [[cutoff, *(row[side][key] for key in ("caught", "flagged") for side in SHAPES)]
          for cutoff, row in t["by_cutoff"].items()],
     )  # fmt: skip
-    worlds = _table(
+    worlds = table(
         ["World", f"Wave 2 caught, of {two['campaigns'] // t['worlds']}: off", "on",
          f"Genuine customers flagged, of {t['genuine_customers'] // t['worlds']}: off", "on"],
         [[row["seed"], n["off"], n["memory"], n["flagged_off"], n["flagged_memory"]]
@@ -448,10 +405,7 @@ Every campaign is in [`docs/results/no-reuse-model.json`](results/no-reuse-model
 
 def with_result(page: str, text: str) -> str:
     """The page with ``text`` between its two marks."""
-    if page.count(START) != 1 or page.count(END) != 1 or page.index(START) > page.index(END):
-        raise ScoreRefused("the page does not have its two result marks")
-    before, rest = page.split(START)
-    return f"{before}{START}\n{text}\n{END}{rest.split(END)[1]}"
+    return between_marks(page, START, END, text)
 
 
 def publish(report: Mapping[str, Any], docs: Path) -> list[Path]:
