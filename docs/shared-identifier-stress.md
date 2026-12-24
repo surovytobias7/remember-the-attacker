@@ -225,7 +225,7 @@ for an analyst, and allows a block only together with a second kind of evidence.
 price that this page does not measure: of the 30 returning attacks that only memory catches in these worlds, 22 had
 an exact match in the case ([the stress study](stress-worlds.md#where-memorys-catches-come-from)), and a step-up does
 not count as a catch. The cutoff would also have to be fitted on worlds with collisions. Nothing of this is changed
-here.
+here. [An opt-in variant](ask-on-exact-match.md) that asks for more proof has since been counted on the same worlds.
 
 ## Limits
 
