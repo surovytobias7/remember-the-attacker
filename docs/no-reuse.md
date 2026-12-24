@@ -5,8 +5,9 @@
 In the [stress study](stress-worlds.md#breaking-the-rings-link) one kind of world leaves memory no exact
 identifier to recognise: the attackers who come back use new devices, payees, caller numbers and servers. There
 arm C's memory still caught 58 of 120 returning campaigns before the harm, and the same rules without memory 2.
-That was on FakeMeko only. This page prepares the same kind of world on live Meko. **It has not run there.
-Every number on this page is counted on FakeMeko or calculated.**
+That was on FakeMeko only. This page prepares the same kind of world on live Meko. **`rta noreuse` has not run there.
+Every number on this page is counted on FakeMeko or calculated.** One world of this kind did run on live Meko, with
+two detectors: [its result](live-second-detector.md#the-live-result).
 
 In short: without a search's answer the detector catches only the rules' 2, so on live Meko every catch above
 that would come through Meko. [But that is how it is built, not the only way](#is-it-really-the-search): code

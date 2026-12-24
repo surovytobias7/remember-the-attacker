@@ -126,7 +126,7 @@ def test_the_shared_identifiers():
     both = "meko_and_postgres"  # row (g), read from the table; (d) is the handover inside the test
     caught_ = normal["caught"]
     assert (
-        "With fixed rules, a signed PostgreSQL table of exact identifiers "
+        "With fixed rules instead of Claude agents, a signed PostgreSQL table of exact identifiers "
         f"catches {caught_['postgres_only']}, Meko {caught_['rebuild']}, "
         f"both [{caught_[both]} of {normal['campaigns']}](docs/shared-identifiers.md)"
     ) in README
@@ -139,7 +139,7 @@ def test_the_patterns_add_nothing_where_many_more_customers_are_flagged():
         for cutoff in ("80", "72")
     ]
     assert (
-        f"If we flag {times[0]} to {times[1]} times as many genuine customers, "
+        f"If we flag about {times[0]} to {times[1]} times as many genuine customers, "
         "the patterns add one attack or none."
     ) in README
     for cutoff in ("72", "80"):

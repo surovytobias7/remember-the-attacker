@@ -43,8 +43,9 @@ Open the tab **Why Meko? A second detector**; press **Start detector B**.
 Four agents watch logins, devices, transactions and support calls, and write notes on what looks risky to Meko. A
 decider searches it, and code checks every hit. Phone numbers and other exact identifiers never go to Meko.
 
-**For judges:** [five traced decisions](docs/walkthroughs-reported.md) (one a miss),
-[how we use Meko](docs/meko-usage.md), [the longer story](docs/submission.md).
+**For judges:** [three decisions on live Meko](docs/three-decisions.md) and
+[five of the study's](docs/walkthroughs-reported.md), each with a miss; [how we use Meko](docs/meko-usage.md);
+[the longer story](docs/submission.md).
 
 ## Does remembering help?
 
@@ -94,9 +95,9 @@ _Not a study result: FakeMeko, twenty months we developed on._
 | one detector running throughout | 110 | 61 |
 
 Nearly all the gain is against help-desk resets (the help desk is tricked), unlike the attack above. Any shared list
-would do as well. If we flag 4 to 5 times as many genuine customers, the patterns add one attack or none.
+would do as well. If we flag about 4 to 5 times as many genuine customers, the patterns add one attack or none.
 
-With fixed rules, a signed PostgreSQL table of exact identifiers catches 97, Meko 71, both
+With fixed rules instead of Claude agents, a signed PostgreSQL table of exact identifiers catches 97, Meko 71, both
 [105 of 120](docs/shared-identifiers.md).
 
 ## On live Meko
@@ -110,10 +111,11 @@ _Not study results: single runs on development or tuning months. The first three
   ([what is incomplete](docs/live-showcase.md#the-live-result)).
 - **With 60 patterns stored, live Meko chose worse than chance.** At least one of the three it returned was usable for
   110 of 224 case updates; FakeMeko reached 219, a random pick 171
-  ([the count](docs/pattern-library.md#the-live-result)).
+  ([the count](docs/pattern-library.md#the-live-result)). Likely cause: live Meko about halves the score of a note that
+  holds every word of the question ([why](docs/library-ranking.md)).
 - **With Claude agents** (15-16 December), 97.0% of actions on case updates matched FakeMeko's. Points for recalled
-  memories changed one action in 446, wrongly blocking a genuine customer (new attacks left out). Live Meko almost
-  always left out notes that hold every word of the question ([details](docs/live-evidence.md)).
+  memories changed one action in 446, wrongly blocking a genuine customer (new attacks left out). Here too,
+  live Meko almost always left out other cases' notes of that kind ([details](docs/live-evidence.md)).
 
 ## Limits
 
