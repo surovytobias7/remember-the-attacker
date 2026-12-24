@@ -33,12 +33,13 @@ score, action or call count changes. With ``cards`` (opt-in, off in every arm;
 ``rta.detect.pattern_cards``) they are kept apart the same way, and a case update's trace names the
 cards of the patterns it counts. With ``shared`` (opt-in, off in every arm;
 ``rta.detect.shared_patterns``) a recalled pattern is taken from the memory itself, if its signature is
-valid, instead of from the patterns this process learned.
+valid, instead of from the patterns this process learned. With ``extra_word`` (opt-in, off in every arm;
+``rta.detect.extra_word``) each question goes to Meko with one more word, which no memory holds.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
@@ -57,10 +58,11 @@ from rta.detect.behaviour import (
 from rta.detect.features import PHRASES, Features, behaviour, entities
 from rta.detect.feed import FeedItem
 from rta.detect.poisoning import Poisoning
-from rta.memory import MemoryGateway, MemoryHit
+from rta.memory import MemoryGateway, MemoryHit, Recall
 from rta.playbooks import PlaybookLibrary
 
 if TYPE_CHECKING:
+    from rta.detect.extra_word import ExtraWord
     from rta.detect.pattern_cards import PatternCards
     from rta.detect.retrieval_gaps import RetrievalGaps
     from rta.detect.shared_patterns import SharedPatterns
@@ -102,6 +104,7 @@ class SharedMemory:
     cards: PatternCards | None = None  # opt-in explanation (None in every arm): the pattern cards
     gaps: RetrievalGaps | None = None  # opt-in explanation (None in every arm): the retrieval gaps
     shared: SharedPatterns | None = None  # opt-in (None in every arm): signed patterns, taken from Meko
+    extra_word: ExtraWord | None = None  # opt-in (None in every arm): one more word in each question
     returned: tuple[MemoryHit, ...] = ()  # the last signals search's hits; only the complete turns read it
     searched: bool = False  # whether Meko answered the last recall's pattern search; only the gaps read it
 
@@ -205,7 +208,7 @@ class SharedMemory:
         decider = self.gateways["decider"]
         used: list[dict[str, Any]] = []
         limit = CORROBORATION_LIMIT if verified(case_steps) else RECALL_LIMIT
-        recall = await decider.recall_behavior(query, limit)
+        recall = await self._ask(decider.recall_behavior, query, limit)
         self.returned = recall.hits
         self.recalls += 1
         others = []
@@ -224,7 +227,7 @@ class SharedMemory:
             ))  # fmt: skip
         verified_patterns: list[PatternMatch] = []
         if self.mode is MemoryMode.PATTERNS:
-            candidates = await decider.recall_pattern_candidates(query, RECALL_LIMIT)
+            candidates = await self._ask(decider.recall_pattern_candidates, query, RECALL_LIMIT)
             self.searched = not candidates.degraded
             self.recalls += 1
             for hit in candidates.hits:
@@ -247,6 +250,13 @@ class SharedMemory:
                         PatternMatch(pattern.pattern_id, "behaviour", tuple(s.event_id for s in matched))
                     )
         return used, verified_patterns, corroboration
+
+    async def _ask(
+        self, search: Callable[[str, int], Awaitable[Recall]], question: str, limit: int
+    ) -> Recall:
+        if self.extra_word is None:
+            return await search(question, limit)
+        return await self.extra_word.ask(search, question, limit)
 
     async def log_turn(self, seed: str, turn_input: Mapping[str, Any], output: Mapping[str, Any],
                        reasoning: str, metadata: Mapping[str, Any] | None = None) -> str | None:  # fmt: skip
