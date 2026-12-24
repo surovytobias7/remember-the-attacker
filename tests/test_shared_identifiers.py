@@ -537,7 +537,8 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
         f"On PostgreSQL {COUNTED['postgres_version']} and on a list in memory every one of the"
         f" {decisions:,} decisions and {lines:,} trace lines of the new rows is the same",
         f"Alone it catches {caught[NORMAL][POSTGRES_ONLY]} of the {caught[NORMAL][BOTH]}",
-        f"add {len(added)} catches and {flagged[NORMAL][BOTH] - flagged[NORMAL][POSTGRES_ONLY]} genuine",
+        f"Meko adds {len(added)} catches and"
+        f" {flagged[NORMAL][BOTH] - flagged[NORMAL][POSTGRES_ONLY]} genuine customers flagged",
         f"and all {caught[NO_REUSE][BOTH]} come with Meko",
         f"The {len(added)} that Meko adds to the table** in the normal worlds are {books.count('A5')}"
         f" help-desk resets and {books.count('A2')} phishing proxy",

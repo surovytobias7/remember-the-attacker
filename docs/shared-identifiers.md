@@ -28,7 +28,8 @@ one of the 72,534 decisions and 8,284 trace lines of the new rows is the same. N
 **What to keep in mind:**
 
 - **In the normal worlds the table does most of it.** Alone it catches 97 of the 105, and flags no more genuine
-  customers than a detector that shares nothing. The patterns from Meko add 8 catches and 4 genuine customers flagged.
+  customers than a detector that shares nothing. Meko adds 8 catches and 4 genuine customers flagged. That is all of
+  Meko: the first detector's signed patterns, and the search for other customers' cases that the second one saw itself.
 - **Where attackers reuse nothing, the table gives nothing**, and all 57 come with Meko. So each covers what the other
   cannot.
 - **A plain shared list would do the same as this table.** Row (d) of the [second detector's
