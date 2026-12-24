@@ -36,6 +36,8 @@ uv run rta live check --seed "$SEED" --connect --try-datapacks
 
 - The world before is `completed`, or lost for good (the table below), and no run is `running`.
 - Every line says `ok`, also `connection` and `new datapacks`. The last line begins with `World 3 may start.`
+- Only when the datapacks run short: leave out `--try-datapacks`, and there is no line `new datapacks`
+  ([when, and what must hold then](#if-meko-makes-no-new-datapacks)).
 
 **2. The portal.** Read January's four counters on the portal's usage page and put them in the places of
 `<t>`, `<s>`, `<c>` and `<a>`.
@@ -118,9 +120,9 @@ the world its only run, and the check that `rta run` makes by itself does not tr
   `1 of 2 made`, it has used up one datapack. Give it again some hours later, and tell the owner on the first day.
 - **After a `NO`, one `ok` is not enough.** Wait an hour, check again, and go on with step 2 right after the second `ok`.
   Each `ok` takes two of the 50 datapacks. Keep two free for every run that may still come, repeats included.
-- **When only those are left, try no more datapacks.** Give step 1 without `--try-datapacks`. If the last checks said
-  `ok` as often as this list asks, go on. If not, start nothing and tell the owner: nothing shows then that Meko
-  makes datapacks again.
+- **When only those are left, try no more datapacks.** Give step 1 without `--try-datapacks`. Go on if the last
+  such check said `ok` today or yesterday. After a `NO`, or a run that got no datapacks, the last two must have said
+  it, an hour apart. If not, start nothing and tell the owner: nothing shows then that Meko makes datapacks.
 - **An `ok` is no promise.** Meko may still refuse the run's own two a minute later. If it does, that world is
   lost: start no other world until the check has said `ok` twice, an hour apart.
 - **The three worlds fit into one day,** without a repeat. So waiting costs little until 8 January. Start nothing after 20:00 on

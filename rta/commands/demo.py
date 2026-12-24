@@ -113,7 +113,7 @@ def _demo(args: argparse.Namespace) -> int:
         command = streamlit_command(
             args.runs, seed, port=args.port, headless=args.no_browser, secrets=secrets
         )
-        print(f"The demo runs at http://{ADDRESS}:{args.port} (Ctrl+C stops it)", flush=True)
+        print(f"Starting the demo at http://{ADDRESS}:{args.port} (Ctrl+C stops it)", flush=True)
         try:
             return subprocess.call(command)  # noqa: S603 - our own interpreter and app, no shell
         except KeyboardInterrupt:

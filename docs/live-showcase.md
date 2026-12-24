@@ -312,7 +312,7 @@ uv run rta decision conversation.json --event ev-01299                      # th
 uv run rta decision conversation.json --trace "$RUNS"/<run id>/trace.jsonl  # all its turns, against the trace
 ```
 
-This reader calls nothing. One saved conversation holds at most 40 turns, so all 233 need the six of them (the
+This reader calls nothing. One saved conversation normally holds 40 turns, so all 233 need the six of them (the
 command takes several files). There are fewer and longer ones if Meko did not open a new one, and more if it lost
 one: the turns after that are in another conversation with the same title. An answer of 40 turns is large: if the client
 cuts it, ask for fewer with

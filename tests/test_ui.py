@@ -1044,6 +1044,10 @@ def test_the_hidden_welcome_turns_off_streamlits_pop_up(
 
     monkeypatch.setattr(skills, "agent_harness_present", lambda: True)
     monkeypatch.setattr(skills, "_nudge_dismissed_marker_path", lambda: tmp_path / "never dismissed")
+    # Nor what this machine has installed for its agents.
+    monkeypatch.setattr(skills, "detect_installed_skills", lambda app_dir=None: [])
+    monkeypatch.setattr(skills, "_install_completeness", lambda app_dir=None: "absent")
+    monkeypatch.setattr(skills, "_one_click_install_would_be_refused", lambda app_dir=None: False)
     options = {"server.headless": False, "logger.hideWelcomeMessage": True}
     original = config.get_option
     monkeypatch.setattr(config, "get_option", lambda key: options.get(key, original(key)))
