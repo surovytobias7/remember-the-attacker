@@ -524,6 +524,7 @@ attacker's hosting server: the generator never creates the same network address 
 in [`rta/world/infra.py`](../rta/world/infra.py)), and gives no attacker's server to a customer. Real banks see
 such collisions (a mule account that also receives genuine payments, a shared VPN exit), so
 the real arms' false positives from memory have to be measured, not assumed to be zero.
+[A stress test](shared-identifier-stress.md) puts such customers into the development worlds and counts them.
 
 What the numbers do show: at a strict setting the oracle catches most wave-2 campaigns early
 while the rules catch few (6 → 95 on seeds 100-119 at 0.7% actual false positives; on seeds 0-1

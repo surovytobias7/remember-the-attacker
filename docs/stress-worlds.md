@@ -94,7 +94,9 @@ that transfers have no destination country (row W3, proposal P6). Both are left 
 needs a new observable (inbound transfers to a customer, a payee's country) and new logic in the
 arms and the oracle, so neither is a change of the world's parameters, and neither tests the
 memory claim as directly as the two above. P1 would give memory a new kind of hit and a new way to
-be wrong (a genuine payment to a remembered mule), so it belongs in a change of its own. The real
+be wrong (a genuine payment to a remembered mule), so it belongs in a change of its own. Genuine
+customers who pay a remembered mule, or use a remembered server or device, are now counted on
+[a page of their own](shared-identifier-stress.md). The real
 SIM swap (P3) and rotating browser fingerprints (P7) are left out for the same reason.
 
 ## How it is measured
