@@ -172,6 +172,10 @@ def test_the_questions_without_a_full_pattern_got_nearly_the_same_texts(whole, l
     assert sorted(shared(whole, live, before, q) for q in full if not full[q]) == [2, 3, 3, 3]
     assert "That is so for 4 questions. For 3 of them the three texts are the same" in SAID
     assert "for the other one 2 of 3" in SAID
+    plain = [q for q in full if not ranking.full(q, whole.plan.patterns, PLAIN)]
+    more = [q for q in plain if full[q]]
+    assert not any(shared(whole, live, before, q) for q in more)
+    assert f"With plain words {len(plain)} questions have no full pattern. The other {len(more)} have" in SAID
 
 
 def test_what_is_not_better(whole, live, before, fake):
@@ -203,10 +207,34 @@ def test_what_is_not_better(whole, live, before, fake):
         assert said in SAID, said
 
     # Three at random from the patterns with every word only, or from all where there is none.
-    texts = frozenset(whole.text.values())
-    full = {q: ranking.full(q, whole.plan.patterns, MEM0) for q in whole.plan.queries}
-    rest = {q: texts - found if found else frozenset() for q, found in full.items()}
-    assert f"would serve {ranking.at_random(whole, live, rest)['updates_served']} updates" in SAID
+    would = {}
+    for reading in READINGS:
+        full = {q: ranking.full(q, whole.plan.patterns, reading) for q in whole.plan.queries}
+        pool = {q: {i for i, t in whole.text.items() if t in found or not found} for q, found in full.items()}
+        chances = [
+            library.random_pick(len(ok & pool[u.query]), len(pool[u.query]))
+            for u, ok in zip(whole.updates, whole.accepted, strict=True)
+        ]
+        would[reading] = f"{sum(chances):.1f}"
+    assert f"would serve {would[MEM0]} updates with mem0's words, and {would[PLAIN]} with plain words" in SAID
+
+
+def test_the_size_of_the_run():
+    asked, updates, stored = RUN["asked"], RUN["updates"], RUN["library"]
+    size = stored["patterns"]
+    for said in (
+        f"{size} patterns stored, {asked['answered']} of {asked['texts']} questions answered,"
+        f" for all {updates['covered']} updates",
+        "had been at 17:19 UTC the same day",
+        f"it would be more than {library_live.RANDOM_SERVES}.",
+        f"With these {size} patterns that never happened",
+        f"(from all {size} where none is full)",
+        f"with {size} patterns of {len(library.SEEDS)} development worlds, which have"
+        f" {stored['different_texts']} texts",
+        f"Code that checks all {size} patterns finds an accepted one for [all {updates['of']}]",
+    ):
+        assert said in SAID, said
+    assert updates["covered"] == updates["of"]
 
 
 def test_the_reading_and_the_prediction():

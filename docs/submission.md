@@ -125,7 +125,7 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   - [The live showcase](live-showcase.md#the-live-result): 233 decision turns with their case files, six playbooks and
     three pattern cards. 6 of 2,087 events were decided otherwise than on FakeMeko. Of the 88 searches behind its
     retrieval gaps, 55 were not found in Meko's search log.
-  - [A library of 60 patterns](pattern-library.md#the-live-result): for 110 of 224 case updates the three patterns
+  - [A library of 60 patterns](pattern-library.md#the-live-result), in two runs. In the first, for 110 of 224 case updates the three patterns
     returned held one that code accepts. On FakeMeko it was 219, and three at random would do it for 171.
     A [second run](library-ranking.md#the-live-result-with-one-more-word) had one more word in each question, an opt-in
     that the study does not use. It gave 223, but for 11 of 205 updates of attacks the first accepted pattern was of

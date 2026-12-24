@@ -298,8 +298,10 @@ FakeMeko gives the same answers with the word and without it.
 
 - **What had never come back now takes every place**, read with mem0's words. That is what we would see if the similarity
   puts the full patterns first and only a lowered score had kept them out.
-- **Where no pattern is full, little changed.** That is so for 4 questions. For 3 of them the three texts are the same as
-  in the first run, for the other one 2 of 3. So there the word itself hardly moved the answers.
+- **Where no pattern is full, little changed**, read with mem0's words. That is so for 4 questions. For 3 of them the three
+  texts are the same as in the first run, for the other one 2 of 3. So there the word itself hardly moved the answers. With
+  plain words 10 questions have no full pattern. The other 6 have one with mem0's words, and their answers
+  share no text with the first run's.
 - **With plain words the picture is weaker again**: half the places, and no full pattern for 13 of the 32 questions.
 - **The scores were not checked.** The run kept the names of the patterns, not their scores or similarities. So the
   answers fit scores that are no longer halved, but they do not show them. A halved score beside its similarity was seen
@@ -318,7 +320,7 @@ FakeMeko gives the same answers with the word and without it.
   questions, and for 23 they share none. On average it is 1.05 of 3 texts. The lowered score had shared 2.64 with the first
   run. So FakeMeko does not tell which of the full patterns live Meko takes.
 - **Most of the gain is that full patterns come back at all.** Three drawn at random from the full ones only (from all 60
-  where none is full) would serve 213.0 updates.
+  where none is full) would serve 213.0 updates with mem0's words, and 203.5 with plain words.
 
 ### What this run does not show
 
@@ -334,7 +336,7 @@ FakeMeko gives the same answers with the word and without it.
 
 The answers are in [`docs/results/library-extra-live-answers.jsonl`](results/library-extra-live-answers.jsonl), as the run
 wrote them, and its counts in [`docs/results/library-extra-live.json`](results/library-extra-live.json).
-[A test](../tests/test_library_extra_live.py) counts every number of this section again from the answers.
+[A test](../tests/test_library_extra_live.py) counts the tables and the counts in the text again from the answers.
 
 ## The live run
 

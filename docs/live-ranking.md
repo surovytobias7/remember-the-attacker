@@ -183,8 +183,8 @@ score cannot push one out, because there are only three.
 **It fits the live runs**, where live Meko lost nearly all of these signals and [no action depended on
 it](live-evidence.md#the-same-action). It would be different for a detector that has more patterns than places in the
 answer ([a larger library](pattern-library.md)). There a pattern with every word would fall behind others, and that is
-where the extra word could help. [One live run](library-ranking.md#the-live-result-with-one-more-word) with 60 patterns
-showed it: with the word 223 of 224 case updates got a pattern that code accepts, in the run without it 110.
+where the extra word could help. [One live run](library-ranking.md#the-live-result-with-one-more-word) asked 60 patterns
+with it, without a detector: 223 of 224 case updates got a pattern that code accepts, and 110 in the run without the word.
 
 ### Why the setting is still kinder than live Meko
 

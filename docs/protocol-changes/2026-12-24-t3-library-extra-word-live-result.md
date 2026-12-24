@@ -13,5 +13,5 @@ limit or reported number changes, and no reported world is read or run.
 - **Not better.** For 11 of 205 updates of attacks the first accepted pattern has another playbook. Live Meko and FakeMeko
   give the same three texts for 12 of 42 questions.
 - **Not in the rule.** After the run we counted the patterns with every word of the question: 114 of 114 places with mem0's
-  words, where the first run had none. The run kept no scores, so they could not be checked.
+  words and 49 of 96 with plain words, where the first run had none. The run kept no scores, so they could not be checked.
 - **What does not change.** The frozen system asks as before. The word stays an opt-in, off in every arm.
