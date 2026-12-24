@@ -33,8 +33,9 @@ one of the 72,534 decisions and 8,284 trace lines of the new rows is the same. N
 - **Where attackers reuse nothing, the table gives nothing**, and all 57 come with Meko. So each covers what the other
   cannot.
 - **A plain shared list would do the same as this table.** Row (d) of the [second detector's
-  study](second-detector.md#all-rows) is the signed patterns with the identifiers handed over besides them, and it caught as many.
-  PostgreSQL makes the list last, and shared; the hash and the signature make it safer to share. None of that catches one attacker more.
+  study](second-detector.md#all-rows) is the signed patterns with the identifiers handed over besides
+  them, and it caught 105 too, as (g) did. PostgreSQL makes the list last, and shared; the hash and the signature make
+  it safer to share. None of that catches one attacker more.
 - **It is the project's own PostgreSQL on one machine**, not Meko's Postgres. Meko's `amp_*` tools for that are gone
   at the moment.
 

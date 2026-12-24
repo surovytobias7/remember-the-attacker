@@ -94,17 +94,29 @@ def test_the_customers_who_meet_a_remembered_identifier():
     memory, without = five["detectors"]["memory"], five["detectors"]["off"]
     assert (
         f"flagged {memory['genuine_flagged']} of {five['genuine_customers']:,} genuine customers instead of "
-        f"{none['memory']['genuine_flagged']}, more extra false alarms than our study allows, "
-        f"and still caught {memory['wave2_caught']} of "
+        f"{none['memory']['genuine_flagged']}, and "
+        f"still caught {memory['wave2_caught']} of "
         f"{five['wave2_campaigns']} attacks"
     ) in README
     assert none["memory"]["wave2_caught"] == memory["wave2_caught"]  # "still"
+    more = memory["genuine_flagged"] - without["genuine_flagged"]
     assert (
         f"the flags went from {none['off']['genuine_flagged']} to {without['genuine_flagged']}, "
-        f"with {without['wave2_caught']} caught"
+        f"with {without['wave2_caught']} caught: {more} fewer false "
+        "alarms, a wider gap"
     ) in README
     assert none["off"]["wave2_caught"] == without["wave2_caught"]
-    more = memory["genuine_flagged"] - without["genuine_flagged"]
     assert more / five["genuine_customers"] > 0.01  # the study's margin: one percentage point
     share = round(100 * five["colliding"]["customers"] / five["genuine_customers"])
-    assert f"about {share}% did, once each" in README
+    assert f"we let about {share}% of them do so, once each" in README
+
+
+def test_the_option_that_asks_instead_of_blocking():
+    detectors = result("ask-on-exact-match.json")["shares"]["5%"]["detectors"]
+    today, asking = detectors["memory"], detectors["variant"]
+    assert (
+        f"brings the {today['genuine']['flagged']} down to {asking['genuine']['flagged']}, "
+        f"but catches {asking['attacks']['returning_caught']} and flags many attacks later"
+    ) in README
+    minutes = "median_minutes_before_the_harm"
+    assert asking["attacks"][minutes] < today["attacks"][minutes]

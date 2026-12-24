@@ -142,9 +142,11 @@ set ([details](docs/live-evidence.md); **not a study result**).
 - One generator made all the data, with [far more attacks](docs/world.md) than a real bank has.
 - **A remembered device, payee or address can also be a genuine customer's.** Here none shares one with a remembered
   attacker; in a real bank [they can](docs/world.md#oracle-check). In [a stress test](docs/shared-identifier-stress.md)
-  about 5% did, once each. Memory then flagged 170 of 2,680 genuine customers instead of 102, more extra false alarms
-  than our study allows, and still caught 110 of 120 attacks by returning crews. Without memory the flags went from 93
-  to 99, with 80 caught (fixed rules, months we developed on).
+  we let about 5% of them do so, once each. Memory then flagged 170 of 2,680 genuine customers instead of 102, and
+  still caught 110 of 120 attacks by returning crews. Without memory the flags went from 93 to 99, with 80 caught: 71
+  fewer false alarms, a wider gap than our study allows. An option that
+  [asks for proof instead of blocking](docs/ask-on-exact-match.md) brings the 170 down to 124, but catches 107 and
+  flags many attacks later, so it stays off. (Fixed rules, FakeMeko, months we developed on; **not a study result**.)
 - The 4.7% is an average: 8 or 9 of the 20 study months exceed our 5% limit, with or without memory.
 - Claude agents did not beat fixed rules: 75 against 80 attacks by returning crews caught,
   both without memory.
