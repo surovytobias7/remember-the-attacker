@@ -46,6 +46,10 @@ of C against A did not establish a difference after Holm adjustment (p = 0.0645)
 
 ## Next experiments, in order
 
+Point 1 became the [v2 plan](v2-protocol.md). It stopped at its calibration on 24 December 2026, over the benign
+budget by one customer ([result](v2-calibration.md#the-result)), so no v2 test world was opened. The list is kept
+as it was written.
+
 1. Write a separate v2 protocol before generating new data. Reserve disjoint calibration and
    evaluation worlds with new scenarios. Exclude all v1 data from v2 fitting and confirmation.
    Freeze the candidate and the evaluation rules before opening the new evaluation labels.
