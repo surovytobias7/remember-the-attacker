@@ -129,7 +129,7 @@ calibration went over budget, so none is written for this plan. Neither the reco
 verify it exists, so:
 
 - no record: refused;
-- a record file: still refused, because nothing can verify it yet (a file alone proves nothing).
+- a record file: still refused, because no code exists to verify one (a file alone proves nothing).
 
 The v1 tuning freeze record has no say over v2, and no flag, argument or environment variable can
 skip the gate or point it at another file. In the tests, the builder guard of
