@@ -1,0 +1,116 @@
+{
+ "kind": "library",
+ "rehearsal": false,
+ "run_id": "library-20261224T171942Z-dc7b9f",
+ "started": "2026-12-24T17:19:44+00:00",
+ "minutes": 3,
+ "earlier_start": "none",
+ "incomplete": [],
+ "library": {
+  "patterns": 60,
+  "different_texts": 16
+ },
+ "asked": {
+  "texts": 42,
+  "answered": 42,
+  "repeated": 10
+ },
+ "updates": {
+  "covered": 224,
+  "of": 224
+ },
+ "this_run": {
+  "hit_at_3": {
+   "updates": {
+    "found": 110,
+    "of": 224
+   },
+   "cases": {
+    "found": 59,
+    "of": 110
+   }
+  },
+  "own_crew": {
+   "updates": {
+    "found": 17,
+    "of": 206
+   },
+   "cases": {
+    "found": 10,
+    "of": 96
+   }
+  },
+  "right_playbook": {
+   "updates": {
+    "found": 104,
+    "of": 104
+   },
+   "cases": {
+    "found": 54,
+    "of": 54
+   }
+  },
+  "rank": {
+   "1": 107,
+   "2": 3,
+   "3": 0
+  },
+  "random_pick": 171.2
+ },
+ "fakemeko": {
+  "hit_at_3": {
+   "updates": {
+    "found": 219,
+    "of": 224
+   },
+   "cases": {
+    "found": 110,
+    "of": 110
+   }
+  },
+  "own_crew": {
+   "updates": {
+    "found": 20,
+    "of": 206
+   },
+   "cases": {
+    "found": 12,
+    "of": 96
+   }
+  },
+  "right_playbook": {
+   "updates": {
+    "found": 201,
+    "of": 201
+   },
+   "cases": {
+    "found": 96,
+    "of": 96
+   }
+  },
+  "rank": {
+   "1": 195,
+   "2": 14,
+   "3": 10
+  },
+  "random_pick": 171.2
+ },
+ "answers": {
+  "fewer_than_three": 0,
+  "hits_outside_the_library": 0,
+  "same_patterns_as_fakemeko": {
+   "0": 39,
+   "1": 2,
+   "2": 1,
+   "3": 0
+  },
+  "same_texts_as_fakemeko": {
+   "0": 39,
+   "1": 2,
+   "2": 0,
+   "3": 1
+  },
+  "repeats_the_same": 10,
+  "repeats_the_same_in_any_order": 10
+ }
+}

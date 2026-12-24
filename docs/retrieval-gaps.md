@@ -7,8 +7,10 @@ gap. When the analyst later confirms an attack, code checks every open gap again
 
 It is an opt-in explanation ([`rta/detect/retrieval_gaps.py`](../rta/detect/retrieval_gaps.py),
 `replay_world(..., retrieval_gaps=True)`), off in every arm. Only the demo turns it on, in the
-[Meko context tab](ui.md), and the [live showcase](live-showcase.md), which is prepared but has not run
-live. So it has run on FakeMeko only, never on live Meko.
+[Meko context tab](ui.md), and the [live showcase](live-showcase.md), which ran on live Meko on
+24 December 2026. Of the 88 searches behind its gaps, 33
+were found in Meko's search log and 55 were not
+([the result](live-showcase.md#the-live-result)).
 
 **A gap is not a missed attack.** Genuine customers get stepped up too. The arm cannot know which case
 is an attack, so a gap is a question for the analyst.

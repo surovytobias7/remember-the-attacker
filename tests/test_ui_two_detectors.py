@@ -221,7 +221,7 @@ def test_the_counts_on_the_page_are_the_studys() -> None:
     assert f"Of the {only} attacks that the patterns add, {a5} are a help-desk reset" in limits
     assert f"ran all the time caught {caught['one_detector']}" in limits
     assert f"both detectors can read caught {caught['plain_list']}" in limits
-    assert "not run on live Meko" in limits
+    assert "This demo runs on FakeMeko" in limits
 
 
 def test_what_the_demos_page_says_about_the_worlds(

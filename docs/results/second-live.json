@@ -1,0 +1,274 @@
+{
+ "kind": "second",
+ "rehearsal": false,
+ "run_id": "second-100-20261224T162459Z-345e48",
+ "started": "2026-12-24T16:25:01+00:00",
+ "minutes": 54,
+ "earlier_start": "none",
+ "incomplete": [],
+ "catches": [
+  {
+   "campaign_id": "W2-01",
+   "event_id": "ev-01053",
+   "case_id": "case-0016",
+   "score": 83,
+   "action": "block",
+   "scores": {
+    "one_detector": 83,
+    "without_meko": 68,
+    "no_rebuild": 74,
+    "rebuild": 83
+   },
+   "brought_by": [
+    {
+     "confirmation": "confirmed-3",
+     "signed_by": "second-100-20261224T162459Z-345e48",
+     "memory_id": "06787892-211c-466a-a7d3-4b11a95a7717",
+     "turn": 41
+    }
+   ]
+  },
+  {
+   "campaign_id": "W2-03",
+   "event_id": "ev-01545",
+   "case_id": "case-0041",
+   "score": 79,
+   "action": "block",
+   "scores": {
+    "one_detector": 79,
+    "without_meko": 68,
+    "no_rebuild": 68,
+    "rebuild": 79
+   },
+   "brought_by": [
+    {
+     "confirmation": "confirmed-1",
+     "signed_by": "second-100-20261224T162459Z-345e48",
+     "memory_id": "d2b6192c-57bb-4469-b36c-4e68729e46e3",
+     "turn": 112
+    },
+    {
+     "confirmation": "confirmed-3",
+     "signed_by": "second-100-20261224T162459Z-345e48",
+     "memory_id": "06787892-211c-466a-a7d3-4b11a95a7717",
+     "turn": 112
+    }
+   ]
+  },
+  {
+   "campaign_id": "W2-06",
+   "event_id": "ev-01453",
+   "case_id": "case-0038",
+   "score": 79,
+   "action": "block",
+   "scores": {
+    "one_detector": 79,
+    "without_meko": 68,
+    "no_rebuild": 68,
+    "rebuild": 79
+   },
+   "brought_by": [
+    {
+     "confirmation": "confirmed-1",
+     "signed_by": "second-100-20261224T162459Z-345e48",
+     "memory_id": "d2b6192c-57bb-4469-b36c-4e68729e46e3",
+     "turn": 99
+    },
+    {
+     "confirmation": "confirmed-3",
+     "signed_by": "second-100-20261224T162459Z-345e48",
+     "memory_id": "06787892-211c-466a-a7d3-4b11a95a7717",
+     "turn": 99
+    }
+   ]
+  }
+ ],
+ "returned": {
+  "first_search_of_signals": {
+   "detector-1": 3
+  },
+  "first_search_of_patterns": [
+   {
+    "confirmation": "confirmed-1",
+    "rejected": null
+   },
+   {
+    "confirmation": "confirmed-2",
+    "rejected": null
+   },
+   {
+    "confirmation": "confirmed-3",
+    "rejected": null
+   }
+  ],
+  "signals": {
+   "detector-1": 279,
+   "its own": 296
+  },
+  "patterns_confirmed": 3,
+  "pattern_searches": 124,
+  "with_every_pattern": 124,
+  "with_none": 0,
+  "rejected": {}
+ },
+ "returned_on_fakemeko": {
+  "first_search_of_signals": {
+   "detector-1": 3
+  },
+  "first_search_of_patterns": [
+   {
+    "confirmation": "confirmed-2",
+    "rejected": null
+   },
+   {
+    "confirmation": "confirmed-3",
+    "rejected": null
+   },
+   {
+    "confirmation": "confirmed-1",
+    "rejected": null
+   }
+  ],
+  "signals": {
+   "detector-1": 237,
+   "its own": 338
+  },
+  "patterns_confirmed": 3,
+  "pattern_searches": 124,
+  "with_every_pattern": 124,
+  "with_none": 0,
+  "rejected": {}
+ },
+ "planted": {
+  "customer": "C0107",
+  "searches": 4,
+  "came_back": 4,
+  "verdicts": {
+   "unsigned": 4
+  },
+  "last_search": [
+   {
+    "planted": true,
+    "verdict": "unsigned"
+   },
+   {
+    "planted": false,
+    "verdict": "accepted"
+   },
+   {
+    "planted": false,
+    "verdict": "accepted"
+   },
+   {
+    "planted": false,
+    "verdict": "accepted"
+   }
+  ],
+  "score": 71,
+  "score_if_signed": 81,
+  "flagged": false
+ },
+ "events": {
+  "detector-1": 611,
+  "detector-2": 1042,
+  "detector-3": 8
+ },
+ "decided_otherwise": {
+  "detector-1": 0,
+  "detector-2": 3,
+  "detector-3": 0
+ },
+ "campaigns": [
+  {
+   "campaign_id": "W2-01",
+   "playbook": "A5",
+   "one_detector": "behaviour",
+   "without_meko": null,
+   "no_rebuild": "corroboration",
+   "rebuild": "behaviour",
+   "this_run": "behaviour"
+  },
+  {
+   "campaign_id": "W2-02",
+   "playbook": "A1",
+   "one_detector": null,
+   "without_meko": null,
+   "no_rebuild": null,
+   "rebuild": null,
+   "this_run": null
+  },
+  {
+   "campaign_id": "W2-03",
+   "playbook": "A5",
+   "one_detector": "behaviour",
+   "without_meko": null,
+   "no_rebuild": null,
+   "rebuild": "behaviour",
+   "this_run": "behaviour"
+  },
+  {
+   "campaign_id": "W2-04",
+   "playbook": "A4",
+   "one_detector": null,
+   "without_meko": null,
+   "no_rebuild": null,
+   "rebuild": null,
+   "this_run": null
+  },
+  {
+   "campaign_id": "W2-05",
+   "playbook": "A2",
+   "one_detector": null,
+   "without_meko": null,
+   "no_rebuild": null,
+   "rebuild": null,
+   "this_run": null
+  },
+  {
+   "campaign_id": "W2-06",
+   "playbook": "A5",
+   "one_detector": "behaviour",
+   "without_meko": null,
+   "no_rebuild": null,
+   "rebuild": "behaviour",
+   "this_run": "behaviour"
+  }
+ ],
+ "genuine_customers": 134,
+ "genuine_flagged": {
+  "one_detector": 5,
+  "without_meko": 3,
+  "no_rebuild": 4,
+  "rebuild": 4,
+  "this_run": 4
+ },
+ "planted_on_fakemeko": {
+  "customer": "C0107",
+  "searches": 4,
+  "came_back": 4,
+  "verdicts": {
+   "unsigned": 4
+  },
+  "last_search": [
+   {
+    "planted": true,
+    "verdict": "unsigned"
+   },
+   {
+    "planted": false,
+    "verdict": "accepted"
+   },
+   {
+    "planted": false,
+    "verdict": "accepted"
+   },
+   {
+    "planted": false,
+    "verdict": "accepted"
+   }
+  ],
+  "score": 71,
+  "score_if_signed": 81,
+  "flagged": false
+ }
+}

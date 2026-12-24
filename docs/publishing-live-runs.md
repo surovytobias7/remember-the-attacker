@@ -1,6 +1,6 @@
 # From a completed live run to its published result
 
-For the coordinator. Three live runs outside the study start by themselves once Meko makes datapacks again. This page
+For the coordinator. Three live runs outside the study started by themselves once Meko made datapacks again. This page
 is the way from "run completed" to a pull request, for each of them. All of it is offline: no Meko call, no key, no
 quota.
 
@@ -10,7 +10,8 @@ quota.
 | `rta secondlive` | [`live-second-detector.md`](live-second-detector.md) | `docs/results/second-live.json` |
 | `rta library` | [`pattern-library.md`](pattern-library.md) | `docs/results/library-live.json` |
 
-One pull request per run, as soon as it is complete. They do not depend on each other. The submission is due on 17
+One pull request per run, as soon as it is complete, or one for runs that end together. They do not depend on each
+other. All three ran on 24 December 2026 and were published together. The submission is due on 17
 January, 23:59 PT (18 January, 07:59 UTC).
 
 ## The steps
@@ -118,7 +119,7 @@ run has rules agents and one world.
 
 | File | Now | After |
 |---|---|---|
-| `README.md` | nothing becomes untrue | Nothing to add: the README does not speak of the library. |
+| `README.md` | nothing becomes untrue | Add a bullet under "On live Meko" when live Meko finds far fewer patterns than FakeMeko. |
 | `docs/submission.md` | nothing becomes untrue | That the study's search "never had to choose" stays true. Add the section's quoted sentence to "What ran on live Meko", with a link. |
 | `docs/meko-usage.md` | "asks a library of up to 60 patterns, on FakeMeko only so far" | It asked live Meko once: a link. |
 | `docs/results.md` | "on development worlds and FakeMeko only" | On development worlds, and once on live Meko. |

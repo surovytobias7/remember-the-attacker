@@ -153,8 +153,8 @@ Markdown card and uploads it to the same knowledge base ([`rta/detect/pattern_ca
 A later case update that counts the pattern names its card in the trace line and in the decision
 turn. It is opt-in (`replay_world(..., pattern_cards=True)`; not together with the
 [shared patterns](shared-memory.md)), off in every arm, and only the demo
-turns it on, and the [live showcase](live-showcase.md), which is prepared but has not run live. So far no
-card has been uploaded to live Meko.
+turns it on, and the [live showcase](live-showcase.md), which ran on 24 December 2026: three cards were
+indexed on live Meko ([the result](live-showcase.md#the-live-result)).
 
 **What is on a card.** Its title names the pattern, and its first line names the analyst's feed item
 that confirmed it. Then four sections: **Ordered steps** (channel, time after the first step, signal
@@ -201,10 +201,10 @@ What the system still does not know is shown too: a flagged case that no confirm
 
 ## Not yet
 
-- No live upload has been made from this code. The upload path follows the research spike, and
-  the spike's live run indexed a 1.1 KB markdown file in about 5 s.
-- Pattern cards have run on FakeMeko only. On live Meko a card is searchable only once it is
-  indexed, and its passages could change what `context_search` returns. The
-  [live showcase](live-showcase.md) is prepared to try both, on the owner's go.
+- One run has uploaded from this code: the [live showcase](live-showcase.md#the-live-result) indexed six playbooks and three cards. The
+  upload path follows the research spike, whose own live run indexed a 1.1 KB markdown file in about 5 s.
+- On live Meko a card is searchable only once it is indexed, and its passages could change what
+  `context_search` returns. In that run the search of 25 case updates returned the card that they name (20 on
+  FakeMeko). Whether the cards changed a pattern search was not measured.
 - Model agents see neither the playbook nor the cards. They reach only the trace, the decision turn
   and the demo.

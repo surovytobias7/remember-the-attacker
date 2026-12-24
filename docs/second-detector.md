@@ -1,8 +1,7 @@
 # A second detector that learns only through Meko
 
-**Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it. Everything here
-runs on FakeMeko, the project's stand-in for Meko, with rules agents. **It has not run on live Meko.**
-[One live run](live-second-detector.md) of one world is prepared.
+**Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it. Every count here is from FakeMeko, the project's stand-in for Meko, with rules agents. One
+world of it also [ran on live Meko](live-second-detector.md#the-live-result): 3 of 6 caught, as on FakeMeko.
 The [same count with the study's Claude agents](second-detector-model.md) has a page of its own: 67 of 120 with the
 signed patterns, 34 without them and 36 without Meko in the normal worlds, and 50, 1 and 7 without reuse.
 The Claude counts are at the study's cutoffs, 89 with Meko and 88 without. There the second detector flags 43, 38 and 47
