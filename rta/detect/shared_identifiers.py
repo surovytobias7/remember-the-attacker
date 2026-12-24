@@ -138,13 +138,14 @@ class SharedIdentifiers:
         """Share the identifiers of an attack that this detector just learned from the analyst feed."""
         confirmed_at = datetime.fromtimestamp(item.confirmed_at, UTC)
         rows = []
-        for kind, value in sorted(pattern.indicators):
+        for kind, value in pattern.indicators:
             row = IdentifierRow(
                 self.lookup(kind, value), self.scope, confirmed_at, self.agent, self.run, item.feed_id,
                 pattern.pattern_id, "",
             )  # fmt: skip
             rows.append(replace(row, signature=self.signature(row)))
-        self.shelf.add(rows)
+        # In the order of the hashes: a table keeps the order of writing, and by kind it would tell the kinds.
+        self.shelf.add(sorted(rows, key=lambda row: row.lookup))
 
     # ----- reading ---------------------------------------------------------------------------------
 

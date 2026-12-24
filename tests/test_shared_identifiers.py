@@ -192,6 +192,14 @@ def test_neither_the_identifiers_nor_the_key_are_written_down(
     assert not [r for r in shelf.rows if r.lookup in said or r.signature in said]
 
 
+def test_the_order_of_the_rows_does_not_tell_the_kinds(world: second.World, shelf: MemoryShelf) -> None:
+    """A table gives its rows back in the order they were written, so a sorted list of kinds would show."""
+    for name in {row.pattern_id for row in shelf.rows}:
+        lookups = [row.lookup for row in shelf.rows if row.pattern_id == name]
+        assert len(lookups) > 1
+        assert lookups == sorted(lookups)
+
+
 # ----- the simulated time -----------------------------------------------------------------------------
 
 

@@ -294,6 +294,10 @@ def test_a_detector_on_a_full_table_sees_no_confirmation_early(conn: psycopg.Con
     load_world_data(conn, there, scope)
     table = IdentifierTable(conn, scope)
     asyncio.run(second.replay_first(world, alone(table, scope, "detector-1"), "detector-1"))
+    written = conn.execute(
+        "SELECT pattern_id, lookup FROM shared_identifiers WHERE world_id = %s ORDER BY ctid", (scope,)
+    ).fetchall()
+    assert written == sorted(written)  # as stored: by hash, so the order does not tell the kinds
     memory = alone(table, scope, "detector-2")
     result = asyncio.run(second.replay(world, memory, "detector-2", world.events, []))
     at = {e["event_id"]: epoch(e["ts"]) for e in world.events}
