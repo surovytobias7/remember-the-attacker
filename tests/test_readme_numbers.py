@@ -129,8 +129,8 @@ def test_the_shared_identifiers():
     both = "meko_and_postgres"  # row (g), read from the table; (d) is the handover inside the test
     caught_ = normal["caught"]
     assert (
-        f"With fixed rules, it alone catches {caught_['postgres_only']}, Meko alone {caught_['rebuild']}, both "
-        f"[{caught_[both]} of {normal['campaigns']}](docs/shared-identifiers.md)"
+        f"With fixed rules, it alone catches {caught_['postgres_only']}, Meko alone {caught_['rebuild']}, "
+        f"both [{caught_[both]} of {normal['campaigns']}](docs/shared-identifiers.md)"
     ) in README
 
 
