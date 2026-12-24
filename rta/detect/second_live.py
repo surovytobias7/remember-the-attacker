@@ -240,7 +240,7 @@ class _Detectors:
     def __init__(self, run: Run) -> None:
         self.run, self.key = run, secrets.token_bytes(32)
         self.hold = replication.SettleWaits(run.window, run.record["waits"])  # type: ignore[arg-type]
-        self.ids = {FIRST: run.run_id}
+        self.ids = run.record["run_ids"] = {FIRST: run.run_id}  # a failed run's record adds their calls up
         self.answers: dict[str, list[tuple[str, Recall]]] = {}
 
     def used(self) -> dict[str, dict[str, int]]:
@@ -306,7 +306,6 @@ def _body(world: World, offline: Mapping[str, RunResult], bait: Bait, dry: Mappi
             asked, calls = [results[FIRST], results[SECOND]], run.backend.attempts.records()[:done]
             answered = Counter(a["tool"] for a in calls if a["outcome"] == "answered")
         record["used"] = {b: sum(row[b] for row in record["used_by"].values()) for b in MONTHLY_CAPS}
-        record["run_ids"] = detectors.ids
         record["comparison"] = compare(world, {**offline, THIS: results[SECOND]})
         record["catches"] = _catches(world, results[SECOND], offline)
         record["returned"] = _returned(world, detectors.answers[SECOND], results[SECOND])

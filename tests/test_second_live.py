@@ -307,7 +307,12 @@ def test_any_other_failure_needs_a_reason_which_a_start_without_datapacks_keeps(
         with pytest.raises(LiveRunFailed, match="a Meko call failed: INTERNAL") as failure:
             go()
     assert not second_live.without_datapacks(failure.value.runs[0])
-    assert failure.value.runs[0]["used_by"][SECOND]["turns"] > 0  # the second detector was under way
+    failed = failure.value.runs[0]
+    assert failed["used_by"][SECOND]["turns"] > 0  # the second detector was under way
+    # The failed run's record counts the calls of both.
+    spent = Counter(line["bucket"] for line in ledger(tmp_path))
+    assert failed["used_in_run"] == {bucket: spent[bucket] for bucket in live.RUN_BUCKETS}
+    assert json.loads((Path(failed["directory"]) / "live.json").read_text("utf-8")) == failed
     with pytest.raises(LiveRunRefused, match="give its reason with --again"):
         go()
     with frozen.context() as patch:

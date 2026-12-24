@@ -174,7 +174,7 @@ was paid for is written first, after each detector.
 
 ## What to look at in the portal
 
-The log names the two datapacks, the catches, and the id of each memory.
+The log names the two datapacks, the catches, and the id of each memory that a catch rests on or that was planted.
 
 1. **Signals datapack, conversations:** `rta-decider second-100-<start>-detector-2, turns 81-120`. Open the turn of
    `ev-01545` (campaign W2-03; the log names the conversation). It says `BLOCK`, and that two patterns were accepted:

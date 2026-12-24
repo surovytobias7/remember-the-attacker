@@ -32,8 +32,9 @@ Without ``confirmed`` everything runs on FakeMeko, with a virtual clock, a ledge
 temporary folder. No model is ever called.
 
 The refusals, the dry run and the frame of the run (:class:`Kind`, :func:`rehearse_kind`,
-:func:`guarded`) know nothing of the showcase itself: ``rta.detect.library_live`` and
-``rta.detect.noreuse_live`` run their own work in them.
+:func:`guarded`) know nothing of the showcase itself: ``rta.detect.library_live``,
+``rta.detect.noreuse_live``, ``rta.detect.second_live`` and ``rta.detect.searchprobe_live`` run their own work
+in them.
 """
 
 from __future__ import annotations
