@@ -685,7 +685,7 @@ def test_the_published_live_run_read_again_with_the_rule():
     assert found["loss"] == {"topics": 3, "of": 3}
     loss, lowers = found["loss"], found["causes"]["every_word_lowers"]
     assert f"every word of the question, for {loss['topics']} of {loss['of']} questions" in text
-    assert f"**Shown, {lowers['topics']} of {lowers['of']}:** holding every word lowers the score." in text
+    assert f"**Shown, {lowers['topics']} of {lowers['of']}:** holding every word lowered the score." in text
     assert "**Ruled out** for these texts: all eight other causes below." in text
     assert "3 of `memory_search` and 3 of `context_search`" in text
 
