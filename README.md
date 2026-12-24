@@ -94,7 +94,7 @@ _Not a study result: FakeMeko, twenty months we developed on._
 | one detector running throughout | 110 | 61 |
 
 Nearly all the gain is against help-desk resets (the help desk is tricked), unlike the attack above. Any shared list
-would do as well. With about four times the false alarms, the patterns add one attack or none.
+would do as well. If we flag 4 to 5 times as many genuine customers, the patterns add one attack or none.
 
 With fixed rules, a signed PostgreSQL table of exact identifiers catches 97, Meko 71, both
 [105 of 120](docs/shared-identifiers.md).

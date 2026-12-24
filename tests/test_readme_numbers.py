@@ -132,11 +132,16 @@ def test_the_shared_identifiers():
     ) in README
 
 
-def test_the_patterns_add_nothing_with_four_times_the_false_alarms():
+def test_the_patterns_add_nothing_where_many_more_customers_are_flagged():
     total = result("second-detector-model.json")["kinds"]["normal"]["total"]
-    assert "With about four times the false alarms, the patterns add one attack or none." in README
-    loose = total["by_cutoff"]["80"]
-    assert round(loose["rebuild"]["flagged"] / total["genuine_flagged"]["model"]["rebuild"]) == 4
+    times = [
+        round(total["by_cutoff"][cutoff]["rebuild"]["flagged"] / total["genuine_flagged"]["model"]["rebuild"])
+        for cutoff in ("80", "72")
+    ]
+    assert (
+        f"If we flag {times[0]} to {times[1]} times as many genuine customers, "
+        "the patterns add one attack or none."
+    ) in README
     for cutoff in ("72", "80"):
         rows = total["by_cutoff"][cutoff]
         for other in ("no_rebuild", "without_meko"):
