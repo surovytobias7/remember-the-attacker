@@ -53,8 +53,8 @@ case number, is asked anew. So:
 
 - **(a) and (c) ask exactly the same questions.** They differ in the cutoff, and in the points that code adds for
   another customer's case.
-- **(b) differs from (c) only where a pattern was verified.** So a campaign that
-  only one of them catches is never due to two different answers to one question.
+- **(b) differs from (c) only where a pattern was verified.** So a campaign that only one of them
+  catches is never due to two different answers to one question.
 - **The one detector without reuse, and detector 1, need no call.** The
   [finished runs of the one detector](no-reuse-model.md) asked all their questions on these worlds, with the same
   pinned model. Up to the handover detector 1 *is* that detector, and the two kinds of world are the same. Their
@@ -113,11 +113,11 @@ numbers depend on which worlds were drawn. It does not show how a second run of 
 - the rules agents' result on these 40 worlds, campaign by campaign. 19 of their 22 extra catches and 28 of their 30
   are one attack, the help-desk reset;
 - the [finished runs](no-reuse-model.md) without reuse, published in pull request #150: one detector caught 50 of
-  120 with memory and 6 without, 48 of the 50 the help-desk reset. No returning campaign begins before the handover, so the 50 is already the one detector's
-  number of catches here;
+  120 with memory and 6 without, 48 of the 50 the help-desk reset. That page also has both at seven cutoffs. No
+  returning campaign begins before the handover, so the 50 is already the one detector's number of catches here;
 - from them, what to expect without reuse. None of the 48 campaigns caught only with memory came by another
-  customer's case, which is all that (c) has. So (b) is likely to come close to 50, and (c) and (a) to stay low. That half tests whether
-  this also holds for a detector that starts empty.
+  customer's case, which is all that (c) has. So (b) is likely to come close to 50, and (c) and (a) to stay low.
+  That half tests whether this also holds for a detector that starts empty.
 
 The normal worlds are open. No model agent has run on them for these pages. There the rules agents caught 41 of 120
 without any memory, and how many of these the model agents reach at their cutoffs is not known.
@@ -152,3 +152,48 @@ the normal worlds anyway, so it costs only 1,473 calls more.
 - Two independent results. Both kinds of world have the same customers, and the detectors share answers across them.
 - That memory helps against attacks in general. The simulator's returning attackers repeat a playbook that wave 1
   used, and these are development worlds.
+
+## Running it
+
+```sh
+uv run rta secondmodel plan      # counts the calls and makes none
+uv run rta secondmodel run       # makes every run that is not complete; the same command resumes
+uv run rta secondmodel status    # which runs are complete; shows no outcome
+uv run rta secondmodel score     # counts the 20 runs; makes no call
+```
+
+`run` needs the finished runs of [`rta noreusemodel`](no-reuse-model.md#running-it) and their answers. It looks for
+them in `data/generated/`; `--finished` names another folder, the one that holds `noreuse-model/` and `model-cache/`.
+It only reads there. `plan --finished <folder>` checks them without a call. Without them they have to be run first.
+
+`plan` counts **6,750 calls** before retries. The finished runs took 1.35 seconds per call at 4 calls at a time,
+which gives about 2.5 hours. A usage limit adds its pause: theirs was one of 3.6 hours.
+
+As a service on a server that is [set up for model runs](model-mode.md#running-on-a-server), in a folder of its own
+that stays on one commit:
+
+```sh
+export RTA_CLAUDE_HOME="$HOME/.rta/claude-second"   # every start empties this folder, so no other run may use it
+export FINISHED="$HOME/noreuse-model/data/generated"  # the finished runs' folder on this server
+uv run rta secondmodel plan --finished "$FINISHED"  # checks the finished runs; no model call
+uv run rta model check                              # must confirm the pin and print "login: token"; no model call
+systemd-run --user --collect --unit=rta-second-model --working-directory="$PWD" \
+  --setenv=PATH="$PATH" --setenv=RTA_CLAUDE_HOME="$RTA_CLAUDE_HOME" \
+  --property=Restart=on-failure --property=RestartSec=5min --property=RestartPreventExitStatus=2 \
+  --property="RestartForceExitStatus=SIGTERM SIGINT SIGHUP" \
+  --property=StartLimitIntervalSec=1d --property=StartLimitBurst=10 \
+  --property=StandardOutput=append:"$PWD/second-model.log" \
+  --property=StandardError=append:"$PWD/second-model.log" \
+  "$PWD/.venv/bin/rta" secondmodel run --finished "$FINISHED" --parallel 4
+```
+
+- **A usage limit** needs nothing: the run waits for the reset and goes on.
+- **A failure or a kill:** the service starts again after 5 minutes, with at most 10 starts a day. After that, after
+  a reboot, or after `systemctl --user stop rta-second-model`, give the same command again. Exit code 2 is a
+  refusal, for example another CLI version than the pinned one, or a finished run that does not hold, and is not
+  repeated.
+- **The folder:** the runs are in `data/generated/second-model/`, the answers in `data/generated/model-cache/` and
+  the calls in `data/generated/model-calls/`. Keep all three, and the finished runs, until the count is published.
+
+After the last run, `uv run rta secondmodel score --publish docs` writes
+`docs/results/second-detector-model.json` and the result on this page from the same numbers.
