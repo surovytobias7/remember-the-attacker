@@ -67,6 +67,20 @@ customer was locked out.
 Memory did not help against new attacks, though we had expected it to. A separate test, not a study result, covers
 [crews that reuse no identifier](docs/no-reuse-model.md).
 
+**What a bank could gain,** over the same twenty months. Neither row is a test. We chose the first one after seeing
+the results, and its cutoffs are read off these same months. Of the three limits we counted, 1% shows the widest gap:
+at 2% the row would read 104, 50 and 61, and at 5% 108, 75 and 80.
+
+| | With memory | Without memory | Fixed rules, no agents |
+|---|---|---|---|
+| Attacks by returning crews caught if [at most 1% of genuine customers](docs/results.md#at-stricter-cutoffs-exploratory-no-test) may be flagged | **96 of 120** | 27 of 120 | 44 of 120 |
+| [Money sent after the first flag](docs/results.md#descriptive-results-no-test), of €1.36 million sent to attackers | **€795,000** | €662,000 | €711,000 |
+
+The second row counts all attacks, first, returning and new, at the study's cutoffs, where the agents flag 4.7% of
+genuine customers and the rules 3.7%. It is what holds could have stopped; a replay stops nothing. In a real bank the
+gap may be smaller: genuine customers [can share](docs/world.md#oracle-check) a payee account, a device or a network
+address with an attacker. Here they share none with a remembered attacker.
+
 <details>
 <summary>Test and versions</summary>
 
@@ -93,15 +107,15 @@ On twenty other simulated months, [a second detector with Claude agents](docs/se
 | with Meko, but without taking A's patterns | 34 | 38 |
 | without Meko | 36 | 47 |
 
-As in our study, the detector flags from a score of 89 with Meko and 88 without. At 89, the detector without
-Meko catches 30 instead of 36 and flags 36 genuine customers instead of 47. A detector that never stopped caught 110
-and flagged 61: it saw the earlier attacks itself, with their exact identifiers. With fixed rules the second
-detector [caught 71, 49 and 41](docs/second-detector.md) and flagged 42, 40 and 38.
+With Meko the detector flags from a score of 89, without it from 88, as in our study; at 89 the detector without Meko
+would catch 30 and flag 36 genuine customers ([every cutoff](docs/second-detector-model.md)). A detector that never
+stopped caught 110 and flagged 61: it saw the earlier attacks itself, with their exact identifiers. With fixed rules
+the three rows are [71, 49 and 41 caught](docs/second-detector.md), and 42, 40 and 38 flagged.
 
 Nearly all that A's patterns add is against one kind of attack: the help desk is talked into a reset (the attack above
-is of another kind). Any shared list would do as well. With Claude agents, if the score needed is
-lowered to 80 or 72, far more genuine customers are flagged and the patterns add one attack or none.
-(FakeMeko, months we developed on; **not a study result**.)
+is of another kind). Any shared list would do as well. With Claude agents, if the score needed is lowered to 80 or 72,
+far more genuine customers are flagged and the patterns add one attack or none. (FakeMeko, months we developed on;
+**not a study result**.)
 
 ## On live Meko
 
