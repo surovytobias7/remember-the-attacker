@@ -1,0 +1,4768 @@
+{
+  "cutoff": 72,
+  "postgres_version": 16,
+  "kinds": {
+    "normal": {
+      "variant": {
+        "name": "main",
+        "reuse_prob": 0.5,
+        "attack_withheld_share": 0.0,
+        "attack_victim_number_share": 0.0,
+        "benign_withheld_share": 0.0
+      },
+      "total": {
+        "worlds": 20,
+        "campaigns": 120,
+        "caught": {
+          "one_detector": 110,
+          "without_meko": 41,
+          "no_rebuild": 49,
+          "rebuild": 71,
+          "rebuild_and_identifiers": 105,
+          "plain_list": 72,
+          "postgres_only": 97,
+          "meko_and_postgres": 105
+        },
+        "evidence": {
+          "one_detector": {
+            "indicator": 95,
+            "behaviour": 7,
+            "corroboration": 1,
+            "none": 7
+          },
+          "without_meko": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 0,
+            "none": 41
+          },
+          "no_rebuild": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 8,
+            "none": 41
+          },
+          "rebuild": {
+            "indicator": 0,
+            "behaviour": 27,
+            "corroboration": 3,
+            "none": 41
+          },
+          "rebuild_and_identifiers": {
+            "indicator": 95,
+            "behaviour": 7,
+            "corroboration": 1,
+            "none": 2
+          },
+          "plain_list": {
+            "indicator": 0,
+            "behaviour": 27,
+            "corroboration": 4,
+            "none": 41
+          },
+          "postgres_only": {
+            "indicator": 95,
+            "behaviour": 0,
+            "corroboration": 0,
+            "none": 2
+          },
+          "meko_and_postgres": {
+            "indicator": 95,
+            "behaviour": 7,
+            "corroboration": 1,
+            "none": 2
+          }
+        },
+        "genuine_customers": 2680,
+        "genuine_flagged": {
+          "one_detector": 58,
+          "without_meko": 38,
+          "no_rebuild": 40,
+          "rebuild": 42,
+          "rebuild_and_identifiers": 42,
+          "plain_list": 43,
+          "postgres_only": 38,
+          "meko_and_postgres": 42
+        },
+        "by_playbook": {
+          "A1": {
+            "campaigns": 20,
+            "one_detector": 17,
+            "without_meko": 3,
+            "no_rebuild": 3,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 17,
+            "plain_list": 3,
+            "postgres_only": 17,
+            "meko_and_postgres": 17
+          },
+          "A2": {
+            "campaigns": 20,
+            "one_detector": 17,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 13,
+            "plain_list": 3,
+            "postgres_only": 12,
+            "meko_and_postgres": 13
+          },
+          "A4": {
+            "campaigns": 20,
+            "one_detector": 17,
+            "without_meko": 8,
+            "no_rebuild": 8,
+            "rebuild": 8,
+            "rebuild_and_identifiers": 16,
+            "plain_list": 8,
+            "postgres_only": 16,
+            "meko_and_postgres": 16
+          },
+          "A5": {
+            "campaigns": 60,
+            "one_detector": 59,
+            "without_meko": 30,
+            "no_rebuild": 38,
+            "rebuild": 57,
+            "rebuild_and_identifiers": 59,
+            "plain_list": 58,
+            "postgres_only": 52,
+            "meko_and_postgres": 59
+          }
+        },
+        "rebuild_against_no_rebuild": {
+          "worlds_with_more": 15,
+          "worlds_with_as_many": 5,
+          "worlds_with_fewer": 0,
+          "caught_only_with_it": 22,
+          "caught_only_without_it": 0,
+          "caught_only_with_it_by_playbook": {
+            "A2": 3,
+            "A5": 19
+          }
+        },
+        "matched_in_the_shared_store": {
+          "postgres_only": 545,
+          "meko_and_postgres": 545
+        },
+        "rows_rejected": {
+          "postgres_only": 0,
+          "meko_and_postgres": 0
+        },
+        "postgres_against_memory": {
+          "postgres_only": {
+            "decisions": 18131,
+            "decisions_that_differ": 0,
+            "traces": 2156,
+            "traces_that_differ": 0
+          },
+          "meko_and_postgres": {
+            "decisions": 18131,
+            "decisions_that_differ": 0,
+            "traces": 2156,
+            "traces_that_differ": 0
+          }
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 5,
+            "without_meko": 3,
+            "no_rebuild": 4,
+            "rebuild": 4,
+            "rebuild_and_identifiers": 4,
+            "plain_list": 4,
+            "postgres_only": 3,
+            "meko_and_postgres": 4
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 28,
+            "meko_and_postgres": 28
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 1040,
+              "decisions_that_differ": 0,
+              "traces": 132,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 1040,
+              "decisions_that_differ": 0,
+              "traces": 132,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 101,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "none",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "none",
+              "plain_list": "none",
+              "postgres_only": "none",
+              "meko_and_postgres": "none"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 1,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1,
+            "postgres_only": 1,
+            "meko_and_postgres": 1
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 12,
+            "meko_and_postgres": 12
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 943,
+              "decisions_that_differ": 0,
+              "traces": 86,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 943,
+              "decisions_that_differ": 0,
+              "traces": 86,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 102,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 3,
+            "no_rebuild": 3,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 3,
+            "plain_list": 3,
+            "postgres_only": 3,
+            "meko_and_postgres": 3
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 11,
+            "meko_and_postgres": 11
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 766,
+              "decisions_that_differ": 0,
+              "traces": 102,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 766,
+              "decisions_that_differ": 0,
+              "traces": 102,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 103,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 22,
+            "meko_and_postgres": 22
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 930,
+              "decisions_that_differ": 0,
+              "traces": 92,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 930,
+              "decisions_that_differ": 0,
+              "traces": 92,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 104,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1,
+            "postgres_only": 1,
+            "meko_and_postgres": 1
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 30,
+            "meko_and_postgres": 30
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 873,
+              "decisions_that_differ": 0,
+              "traces": 88,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 873,
+              "decisions_that_differ": 0,
+              "traces": 88,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 105,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 3,
+            "no_rebuild": 3,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 3,
+            "plain_list": 3,
+            "postgres_only": 3,
+            "meko_and_postgres": 3
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 19,
+            "meko_and_postgres": 19
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 751,
+              "decisions_that_differ": 0,
+              "traces": 93,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 751,
+              "decisions_that_differ": 0,
+              "traces": 93,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 106,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 5,
+            "without_meko": 3,
+            "no_rebuild": 4,
+            "rebuild": 5,
+            "rebuild_and_identifiers": 5,
+            "plain_list": 5,
+            "postgres_only": 3,
+            "meko_and_postgres": 5
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 31,
+            "meko_and_postgres": 31
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 1049,
+              "decisions_that_differ": 0,
+              "traces": 128,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 1049,
+              "decisions_that_differ": 0,
+              "traces": 128,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 107,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 0,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0,
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 18,
+            "meko_and_postgres": 18
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 728,
+              "decisions_that_differ": 0,
+              "traces": 89,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 728,
+              "decisions_that_differ": 0,
+              "traces": 89,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 108,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "corroboration",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 31,
+            "meko_and_postgres": 31
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 1178,
+              "decisions_that_differ": 0,
+              "traces": 134,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 1178,
+              "decisions_that_differ": 0,
+              "traces": 134,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 109,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration",
+              "postgres_only": null,
+              "meko_and_postgres": "corroboration"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 3,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 28,
+            "meko_and_postgres": 28
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 898,
+              "decisions_that_differ": 0,
+              "traces": 111,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 898,
+              "decisions_that_differ": 0,
+              "traces": 111,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 110,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 6,
+            "without_meko": 5,
+            "no_rebuild": 5,
+            "rebuild": 5,
+            "rebuild_and_identifiers": 5,
+            "plain_list": 5,
+            "postgres_only": 5,
+            "meko_and_postgres": 5
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 37,
+            "meko_and_postgres": 37
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 991,
+              "decisions_that_differ": 0,
+              "traces": 133,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 991,
+              "decisions_that_differ": 0,
+              "traces": 133,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 111,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0,
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 33,
+            "meko_and_postgres": 33
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 899,
+              "decisions_that_differ": 0,
+              "traces": 120,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 899,
+              "decisions_that_differ": 0,
+              "traces": 120,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 112,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 23,
+            "meko_and_postgres": 23
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 759,
+              "decisions_that_differ": 0,
+              "traces": 90,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 759,
+              "decisions_that_differ": 0,
+              "traces": 90,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 113,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "none",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "none",
+              "plain_list": "none",
+              "postgres_only": "none",
+              "meko_and_postgres": "none"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0,
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 22,
+            "meko_and_postgres": 22
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 794,
+              "decisions_that_differ": 0,
+              "traces": 95,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 794,
+              "decisions_that_differ": 0,
+              "traces": 95,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 114,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 4,
+            "no_rebuild": 4,
+            "rebuild": 4,
+            "rebuild_and_identifiers": 4,
+            "plain_list": 4,
+            "postgres_only": 4,
+            "meko_and_postgres": 4
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 32,
+            "meko_and_postgres": 32
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 1013,
+              "decisions_that_differ": 0,
+              "traces": 116,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 1013,
+              "decisions_that_differ": 0,
+              "traces": 116,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 115,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 29,
+            "meko_and_postgres": 29
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 952,
+              "decisions_that_differ": 0,
+              "traces": 99,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 952,
+              "decisions_that_differ": 0,
+              "traces": 99,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 116,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "corroboration",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 34,
+            "meko_and_postgres": 34
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 804,
+              "decisions_that_differ": 0,
+              "traces": 109,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 804,
+              "decisions_that_differ": 0,
+              "traces": 109,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 117,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1,
+            "postgres_only": 0,
+            "meko_and_postgres": 1
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 33,
+            "meko_and_postgres": 33
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 856,
+              "decisions_that_differ": 0,
+              "traces": 99,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 856,
+              "decisions_that_differ": 0,
+              "traces": 99,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 118,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "behaviour",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 1,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1,
+            "postgres_only": 1,
+            "meko_and_postgres": 1
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 40,
+            "meko_and_postgres": 40
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 972,
+              "decisions_that_differ": 0,
+              "traces": 117,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 972,
+              "decisions_that_differ": 0,
+              "traces": 117,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 119,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "corroboration",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": "indicator",
+              "without_meko": "none",
+              "no_rebuild": "none",
+              "rebuild": "none",
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": "none",
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "indicator",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": "indicator",
+              "plain_list": null,
+              "postgres_only": "indicator",
+              "meko_and_postgres": "indicator"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 32,
+            "meko_and_postgres": 32
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 935,
+              "decisions_that_differ": 0,
+              "traces": 123,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 935,
+              "decisions_that_differ": 0,
+              "traces": 123,
+              "traces_that_differ": 0
+            }
+          }
+        }
+      ]
+    },
+    "no_reuse": {
+      "variant": {
+        "name": "reuse-0-shown-ring-0",
+        "reuse_prob": 0.0,
+        "attack_withheld_share": 0.0,
+        "attack_victim_number_share": 0.0,
+        "benign_withheld_share": 0.0,
+        "ring_link_prob": 0.0
+      },
+      "total": {
+        "worlds": 20,
+        "campaigns": 120,
+        "caught": {
+          "one_detector": 58,
+          "without_meko": 0,
+          "no_rebuild": 27,
+          "rebuild": 57,
+          "rebuild_and_identifiers": 57,
+          "plain_list": 58,
+          "postgres_only": 0,
+          "meko_and_postgres": 57
+        },
+        "evidence": {
+          "one_detector": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 7,
+            "none": 2
+          },
+          "without_meko": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 0,
+            "none": 0
+          },
+          "no_rebuild": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 27,
+            "none": 0
+          },
+          "rebuild": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 8,
+            "none": 0
+          },
+          "rebuild_and_identifiers": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 8,
+            "none": 0
+          },
+          "plain_list": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 9,
+            "none": 0
+          },
+          "postgres_only": {
+            "indicator": 0,
+            "behaviour": 0,
+            "corroboration": 0,
+            "none": 0
+          },
+          "meko_and_postgres": {
+            "indicator": 0,
+            "behaviour": 49,
+            "corroboration": 8,
+            "none": 0
+          }
+        },
+        "genuine_customers": 2680,
+        "genuine_flagged": {
+          "one_detector": 58,
+          "without_meko": 38,
+          "no_rebuild": 40,
+          "rebuild": 42,
+          "rebuild_and_identifiers": 42,
+          "plain_list": 42,
+          "postgres_only": 38,
+          "meko_and_postgres": 42
+        },
+        "by_playbook": {
+          "A1": {
+            "campaigns": 20,
+            "one_detector": 0,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0,
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "A2": {
+            "campaigns": 20,
+            "one_detector": 3,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 0,
+            "meko_and_postgres": 2
+          },
+          "A4": {
+            "campaigns": 20,
+            "one_detector": 0,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0,
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "A5": {
+            "campaigns": 60,
+            "one_detector": 55,
+            "without_meko": 0,
+            "no_rebuild": 27,
+            "rebuild": 55,
+            "rebuild_and_identifiers": 55,
+            "plain_list": 56,
+            "postgres_only": 0,
+            "meko_and_postgres": 55
+          }
+        },
+        "rebuild_against_no_rebuild": {
+          "worlds_with_more": 16,
+          "worlds_with_as_many": 4,
+          "worlds_with_fewer": 0,
+          "caught_only_with_it": 30,
+          "caught_only_without_it": 0,
+          "caught_only_with_it_by_playbook": {
+            "A2": 2,
+            "A5": 28
+          }
+        },
+        "matched_in_the_shared_store": {
+          "postgres_only": 19,
+          "meko_and_postgres": 19
+        },
+        "rows_rejected": {
+          "postgres_only": 0,
+          "meko_and_postgres": 0
+        },
+        "postgres_against_memory": {
+          "postgres_only": {
+            "decisions": 18136,
+            "decisions_that_differ": 0,
+            "traces": 1986,
+            "traces_that_differ": 0
+          },
+          "meko_and_postgres": {
+            "decisions": 18136,
+            "decisions_that_differ": 0,
+            "traces": 1986,
+            "traces_that_differ": 0
+          }
+        }
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 5,
+            "without_meko": 3,
+            "no_rebuild": 4,
+            "rebuild": 4,
+            "rebuild_and_identifiers": 4,
+            "plain_list": 4,
+            "postgres_only": 3,
+            "meko_and_postgres": 4
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 1042,
+              "decisions_that_differ": 0,
+              "traces": 124,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 1042,
+              "decisions_that_differ": 0,
+              "traces": 124,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 101,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 1,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1,
+            "postgres_only": 1,
+            "meko_and_postgres": 1
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 943,
+              "decisions_that_differ": 0,
+              "traces": 81,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 943,
+              "decisions_that_differ": 0,
+              "traces": 81,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 102,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 3,
+            "no_rebuild": 3,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 3,
+            "plain_list": 3,
+            "postgres_only": 3,
+            "meko_and_postgres": 3
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 765,
+              "decisions_that_differ": 0,
+              "traces": 96,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 765,
+              "decisions_that_differ": 0,
+              "traces": 96,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 103,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 930,
+              "decisions_that_differ": 0,
+              "traces": 86,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 930,
+              "decisions_that_differ": 0,
+              "traces": 86,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 104,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1,
+            "postgres_only": 1,
+            "meko_and_postgres": 1
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 873,
+              "decisions_that_differ": 0,
+              "traces": 77,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 873,
+              "decisions_that_differ": 0,
+              "traces": 77,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 105,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 3,
+            "no_rebuild": 3,
+            "rebuild": 3,
+            "rebuild_and_identifiers": 3,
+            "plain_list": 3,
+            "postgres_only": 3,
+            "meko_and_postgres": 3
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 751,
+              "decisions_that_differ": 0,
+              "traces": 86,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 751,
+              "decisions_that_differ": 0,
+              "traces": 86,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 106,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 5,
+            "without_meko": 3,
+            "no_rebuild": 4,
+            "rebuild": 5,
+            "rebuild_and_identifiers": 5,
+            "plain_list": 5,
+            "postgres_only": 3,
+            "meko_and_postgres": 5
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 1049,
+              "decisions_that_differ": 0,
+              "traces": 117,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 1049,
+              "decisions_that_differ": 0,
+              "traces": 117,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 107,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 0,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0,
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 731,
+              "decisions_that_differ": 0,
+              "traces": 83,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 731,
+              "decisions_that_differ": 0,
+              "traces": 83,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 108,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration",
+              "postgres_only": null,
+              "meko_and_postgres": "corroboration"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 10,
+            "meko_and_postgres": 10
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 1179,
+              "decisions_that_differ": 0,
+              "traces": 129,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 1179,
+              "decisions_that_differ": 0,
+              "traces": 129,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 109,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration",
+              "postgres_only": null,
+              "meko_and_postgres": "corroboration"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration",
+              "postgres_only": null,
+              "meko_and_postgres": "corroboration"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration",
+              "postgres_only": null,
+              "meko_and_postgres": "corroboration"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 899,
+              "decisions_that_differ": 0,
+              "traces": 101,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 899,
+              "decisions_that_differ": 0,
+              "traces": 101,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 110,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 6,
+            "without_meko": 5,
+            "no_rebuild": 5,
+            "rebuild": 5,
+            "rebuild_and_identifiers": 5,
+            "plain_list": 5,
+            "postgres_only": 5,
+            "meko_and_postgres": 5
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 990,
+              "decisions_that_differ": 0,
+              "traces": 122,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 990,
+              "decisions_that_differ": 0,
+              "traces": 122,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 111,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0,
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 896,
+              "decisions_that_differ": 0,
+              "traces": 108,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 896,
+              "decisions_that_differ": 0,
+              "traces": 108,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 112,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 759,
+              "decisions_that_differ": 0,
+              "traces": 86,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 759,
+              "decisions_that_differ": 0,
+              "traces": 86,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 113,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": "corroboration",
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 0,
+            "rebuild_and_identifiers": 0,
+            "plain_list": 0,
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 794,
+              "decisions_that_differ": 0,
+              "traces": 86,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 794,
+              "decisions_that_differ": 0,
+              "traces": 86,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 114,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 4,
+            "no_rebuild": 4,
+            "rebuild": 4,
+            "rebuild_and_identifiers": 4,
+            "plain_list": 4,
+            "postgres_only": 4,
+            "meko_and_postgres": 4
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 9,
+            "meko_and_postgres": 9
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 1013,
+              "decisions_that_differ": 0,
+              "traces": 111,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 1013,
+              "decisions_that_differ": 0,
+              "traces": 111,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 115,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration",
+              "postgres_only": null,
+              "meko_and_postgres": "corroboration"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 953,
+              "decisions_that_differ": 0,
+              "traces": 89,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 953,
+              "decisions_that_differ": 0,
+              "traces": 89,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 116,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 4,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 803,
+              "decisions_that_differ": 0,
+              "traces": 97,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 803,
+              "decisions_that_differ": 0,
+              "traces": 97,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 117,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration",
+              "postgres_only": null,
+              "meko_and_postgres": "corroboration"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 2,
+            "without_meko": 0,
+            "no_rebuild": 0,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1,
+            "postgres_only": 0,
+            "meko_and_postgres": 1
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 858,
+              "decisions_that_differ": 0,
+              "traces": 88,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 858,
+              "decisions_that_differ": 0,
+              "traces": 88,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 118,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": "behaviour",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": "behaviour",
+              "rebuild_and_identifiers": "behaviour",
+              "plain_list": "behaviour",
+              "postgres_only": null,
+              "meko_and_postgres": "behaviour"
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 1,
+            "without_meko": 1,
+            "no_rebuild": 1,
+            "rebuild": 1,
+            "rebuild_and_identifiers": 1,
+            "plain_list": 1,
+            "postgres_only": 1,
+            "meko_and_postgres": 1
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 972,
+              "decisions_that_differ": 0,
+              "traces": 106,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 972,
+              "decisions_that_differ": 0,
+              "traces": 106,
+              "traces_that_differ": 0
+            }
+          }
+        },
+        {
+          "seed": 119,
+          "campaigns": [
+            {
+              "campaign_id": "W2-01",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration",
+              "postgres_only": null,
+              "meko_and_postgres": "corroboration"
+            },
+            {
+              "campaign_id": "W2-02",
+              "playbook": "A1",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-03",
+              "playbook": "A5",
+              "one_detector": "corroboration",
+              "without_meko": null,
+              "no_rebuild": "corroboration",
+              "rebuild": "corroboration",
+              "rebuild_and_identifiers": "corroboration",
+              "plain_list": "corroboration",
+              "postgres_only": null,
+              "meko_and_postgres": "corroboration"
+            },
+            {
+              "campaign_id": "W2-04",
+              "playbook": "A4",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-05",
+              "playbook": "A2",
+              "one_detector": "none",
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            },
+            {
+              "campaign_id": "W2-06",
+              "playbook": "A5",
+              "one_detector": null,
+              "without_meko": null,
+              "no_rebuild": null,
+              "rebuild": null,
+              "rebuild_and_identifiers": null,
+              "plain_list": null,
+              "postgres_only": null,
+              "meko_and_postgres": null
+            }
+          ],
+          "genuine_customers": 134,
+          "genuine_flagged": {
+            "one_detector": 3,
+            "without_meko": 2,
+            "no_rebuild": 2,
+            "rebuild": 2,
+            "rebuild_and_identifiers": 2,
+            "plain_list": 2,
+            "postgres_only": 2,
+            "meko_and_postgres": 2
+          },
+          "matched_in_the_shared_store": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "rows_rejected": {
+            "postgres_only": 0,
+            "meko_and_postgres": 0
+          },
+          "postgres_against_memory": {
+            "postgres_only": {
+              "decisions": 936,
+              "decisions_that_differ": 0,
+              "traces": 113,
+              "traces_that_differ": 0
+            },
+            "meko_and_postgres": {
+              "decisions": 936,
+              "decisions_that_differ": 0,
+              "traces": 113,
+              "traces_that_differ": 0
+            }
+          }
+        }
+      ]
+    }
+  },
+  "example": {
+    "seed": 100,
+    "campaign_id": "W2-02",
+    "playbook": "A1",
+    "event_id": "ev-01173",
+    "identifiers": {
+      "matched": [
+        {
+          "pattern_id": "detector-1/pattern-1",
+          "event_id": "ev-01173",
+          "kinds": [
+            "device"
+          ],
+          "source": "shared_store",
+          "confirmed_by": {
+            "agent": "rta-decider",
+            "run": "detector-1",
+            "feed_id": "confirmed-1",
+            "confirmed_at": "2026-11-06T15:11:54Z"
+          }
+        }
+      ],
+      "rejected": []
+    },
+    "action": "block",
+    "scores": {
+      "rebuild": 46,
+      "meko_and_postgres": 76
+    },
+    "minutes_before_the_harm": 58
+  }
+}

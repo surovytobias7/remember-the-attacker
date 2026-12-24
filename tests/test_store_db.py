@@ -44,6 +44,7 @@ from rta.store import (
 )
 from rta.store import bench as bench_module
 from rta.store import loader as loader_module
+from rta.store.db import migrations
 from rta.store.loader import LABEL_FIELDS
 from rta.store.queries import CREDENTIAL_CHANGES, TRANSFER_TYPES
 from tests.dbguard import explicit_settings, local_conninfo
@@ -143,10 +144,10 @@ def test_migrate_is_idempotent_and_safe_in_parallel(settings: Settings) -> None:
         for t in threads:
             t.join()
         assert errors == []
-        assert sorted(applied) == [0, 0, 1]  # exactly one process applied the migration
+        assert sorted(applied) == [0, 0, len(migrations())]  # exactly one process applied them all
         with session(parallel) as c:
             assert migrate(c) == []
-            assert schema_version(c) == 1
+            assert schema_version(c) == len(migrations())
     finally:
         _drop_schema(parallel)
 

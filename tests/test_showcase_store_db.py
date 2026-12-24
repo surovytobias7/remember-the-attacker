@@ -35,6 +35,7 @@ from rta.detect.tuning import VirtualClock
 from rta.freeze import load_record
 from rta.memory import TransportFailed
 from rta.store import migrate, session
+from rta.store.db import migrations
 from tests.dbguard import explicit_settings
 from tests.test_detect_store_db import LOCAL_DB, pytestmark  # noqa: F401 - pytest reads the mark
 from tests.test_live_january import RECORD, fail_once, move_clock
@@ -200,7 +201,8 @@ def refused(tmp_path: Path, settings: Settings, offline: dict[str, Any], why: st
 
 def test_a_live_run_is_refused_without_a_ready_database(frozen, settings, offline, tmp_path) -> None:
     other = settings_for(f"rta_test_{secrets.token_hex(4)}", tmp_path)
-    refused(tmp_path, other, offline, "schema is at version 0 and this code needs 1: run rta store migrate")
+    needed = f"schema is at version 0 and this code needs {len(migrations())}: run rta store migrate"
+    refused(tmp_path, other, offline, needed)
     read_only = settings.model_copy(
         update={
             "database_url": SecretStr(make_conninfo(LOCAL_DB, options="-c default_transaction_read_only=on"))

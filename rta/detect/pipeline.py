@@ -45,6 +45,10 @@ each case update also stores a case file as a Meko artifact and names its sha256
 turn's metadata and trace line, and model agents' token counts go to ``track_token_usage``. It
 runs after the score, the action and the guard are set, and nothing reads it back.
 
+**Shared identifiers** (opt-in, off in every arm): with ``memory.identifiers``
+(``rta.detect.shared_identifiers``), an event is also matched against the signed identifiers that other
+detectors shared, and the trace line says where each identifier match came from and which rows were rejected.
+
 **The extra word** (opt-in, off in every arm): with ``memory.extra_word`` (``rta.detect.extra_word``), each
 case update's trace line and decision turn also say what was asked, as the detector meant it.
 
@@ -236,6 +240,8 @@ class Pipeline:
             stats["pattern_cards"] = self.memory.cards.summary()
         if self.memory.gaps is not None:  # every arm's statistics stay as they were
             stats["retrieval_gaps"] = self.memory.gaps.summary()
+        if self.memory.identifiers is not None:  # every arm's statistics stay as they were
+            stats["shared_identifiers"] = self.memory.identifiers.summary()
         if self.memory.extra_word is not None:  # every arm's statistics stay as they were
             stats["extra_word"] = self.memory.extra_word.summary()
         if self.records is not None:  # every arm's statistics stay as they were
@@ -419,6 +425,8 @@ class Pipeline:
             self.traces[-1]["retrieval_gap"] = await self.memory.gaps.observe(
                 case.case_id, decision, names, case_steps, memories, patterns
             )
+        if self.memory.identifiers is not None:  # every arm's trace stays as it was
+            self.traces[-1]["identifiers"] = self.memory.identifiers.explain(event_id, patterns)
         if self.memory.extra_word is not None:  # every arm's trace stays as it was
             self.traces[-1]["question"] = question
         if self.trace is not None:  # every arm's trace stays as it was
