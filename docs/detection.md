@@ -167,7 +167,7 @@ what came back and why code rejected it ([`docs/retrieval-gaps.md`](retrieval-ga
 `replay_world(..., meko_trace=True)` and `run_world(..., meko_trace=True)` add two Meko features to
 the decision trace ([`rta/detect/meko_trace.py`](../rta/detect/meko_trace.py)). The default is off,
 and no arm, harness, pilot, stress, poisoning or model run turns it on. Only the demo does
-([`docs/ui.md`](ui.md)), and the [live showcase](live-showcase.md), which has not run live yet.
+([`docs/ui.md`](ui.md)), and the [live showcase](live-showcase.md), which ran on live Meko on 24 December 2026.
 
 - **A case file per decision turn.** At each case update, after the score, the action and the guard
   are set, the pipeline builds a case file: deterministic JSON with the run id, the case and event

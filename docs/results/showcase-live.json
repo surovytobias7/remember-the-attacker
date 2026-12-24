@@ -1,0 +1,74 @@
+{
+ "kind": "showcase",
+ "rehearsal": false,
+ "run_id": "showcase-105-20261224T151005Z-2520cb",
+ "started": "2026-12-24T15:10:07+00:00",
+ "minutes": 74,
+ "earlier_start": "other",
+ "incomplete": [
+  "gap searches not found in the search log: 55 (not found)",
+  "gap searches not verified by Meko: 2 (no logged search)"
+ ],
+ "stored": {
+  "decision_turns": 233,
+  "memories_written": 236,
+  "playbooks_indexed": 6,
+  "pattern_cards_indexed": 3,
+  "case_files": 233,
+  "token_records": 4
+ },
+ "look_at": [
+  {
+   "case_id": "case-0046",
+   "attack": "W2-05",
+   "action": "block",
+   "score": 76
+  }
+ ],
+ "decided_otherwise": 6,
+ "turns_shortened": 0,
+ "seen": {
+  "updates_with_a_playbook_from_meko": 225,
+  "updates_whose_search_returned_the_card": 25,
+  "gap_searches_found_in_the_search_log": 33,
+  "gaps_a_confirmation_changed": 5
+ },
+ "events": 2087,
+ "database": null,
+ "fakemeko": {
+  "stored": {
+   "decision_turns": 233,
+   "memories_written": 236,
+   "playbooks_indexed": 6,
+   "pattern_cards_indexed": 3,
+   "case_files": 233,
+   "token_records": 4
+  },
+  "seen": {
+   "updates_with_a_playbook_from_meko": 233,
+   "updates_whose_search_returned_the_card": 20,
+   "gap_searches_found_in_the_search_log": 88,
+   "gaps_a_confirmation_changed": 5
+  },
+  "look_at": [
+   {
+    "case_id": "case-0039",
+    "attack": "W2-04",
+    "action": "block",
+    "score": 92
+   },
+   {
+    "case_id": "case-0045",
+    "attack": "W2-06",
+    "action": "block",
+    "score": 81
+   },
+   {
+    "case_id": "case-0046",
+    "attack": "W2-05",
+    "action": "block",
+    "score": 76
+   }
+  ]
+ }
+}

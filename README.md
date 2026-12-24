@@ -25,7 +25,8 @@ five times; whether that would stop the attacker, we do not count.
 ![The demo's second tab: without Meko, detector B never flags the attack; with A's signed pattern it blocks it](docs/images/ui-second-detector.png)
 
 _One chosen example, not a result; the agents follow fixed rules. [Sharing patterns](docs/shared-memory.md) is off
-in our study. Neither it nor the forgery has been tried on live Meko._
+in our study. It ran on live Meko once, in another
+month: [see below](#on-live-meko)._
 
 ## Try it
 
@@ -126,8 +127,24 @@ identifier the table gives nothing, and all 57 catches come with Meko. (Same mon
 
 ## On live Meko
 
-On 15-16 December 2026 one detector with Claude agents ran on live Meko, on the two months where its cutoffs were
-set ([details](docs/live-evidence.md); **not a study result**).
+**Two detectors, one Meko** (24 December 2026, fixed rules, one development month whose crews reuse no device,
+payee or number). Detector B started empty and shared only Meko and a key with A. It caught **3 of 6** returning
+attacks, all three a help-desk reset, as on FakeMeko. Counted offline, it catches none without Meko and one without
+A's signed patterns. A forged pattern, tried on a third detector, came back in 5 of 5
+searches and was rejected each time
+([every catch](docs/live-second-detector.md#the-live-result)).
+
+**A demonstration the same day**, another development month with fixed rules: a case file for each of its 233 decisions,
+six playbooks and three pattern cards were stored on Meko
+([what it stored, and what is incomplete](docs/live-showcase.md#the-live-result)).
+
+**With many patterns stored, live Meko chose badly**, also on 24 December. In one run with 60 patterns (16 different
+texts), one of the three it returned was usable for 110 of 224 case updates. On FakeMeko it was 219, and three picked at
+random would do for 171 ([the count](docs/pattern-library.md#the-live-result)). Our months hold three patterns each, so
+none was left out.
+
+**On 15-16 December** one detector with Claude agents ran on live Meko, on the two months where its cutoffs were
+set ([details](docs/live-evidence.md)). None of these runs is a study result.
 
 - **When a case changed and the agents were asked, 97.0% of actions were the same as on FakeMeko.** Over all events,
   most of which open no case, it is 99.5%. With the agents' answers held fixed, live Meko changes no action.
@@ -142,9 +159,11 @@ set ([details](docs/live-evidence.md); **not a study result**).
 - One generator made all the data, with [far more attacks](docs/world.md) than a real bank has.
 - **A remembered device, payee or address can also be a genuine customer's.** Here none shares one with a remembered
   attacker; in a real bank [they can](docs/world.md#oracle-check). In [a stress test](docs/shared-identifier-stress.md)
-  about 5% did, once each. Memory then flagged 170 of 2,680 genuine customers instead of 102, more extra false alarms
-  than our study allows, and still caught 110 of 120 attacks by returning crews. Without memory the flags went from 93
-  to 99, with 80 caught (fixed rules, months we developed on).
+  we let about 5% of them do so, once each. Memory then flagged 170 of 2,680 genuine customers instead of 102, and
+  still caught 110 of 120 attacks by returning crews. Without memory the flags went from 93 to 99, with 80 caught: 71
+  fewer false alarms, a wider gap than our study allows. An option that
+  [asks for proof instead of blocking](docs/ask-on-exact-match.md) brings the 170 down to 124, but catches 107 and
+  flags many attacks later, so it stays off. (Fixed rules, FakeMeko, months we developed on; **not a study result**.)
 - The 4.7% is an average: 8 or 9 of the 20 study months exceed our 5% limit, with or without memory.
 - Claude agents did not beat fixed rules: 75 against 80 attacks by returning crews caught,
   both without memory.

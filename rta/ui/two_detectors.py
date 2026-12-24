@@ -101,7 +101,7 @@ LIMITS = (
     "**A signature says only that a holder of the key wrote the pattern.** Our detectors share one key. "
     "Somebody who can write to the account can still delete A's patterns, overwrite them, which B rejects "
     "too, or crowd them out of the search.",
-    "**It has not run on live Meko.** FakeMeko finds a memory the moment it is written, and never fails.",
+    "**This demo runs on FakeMeko,** which finds a memory the moment it is written, and never fails.",
 )
 
 

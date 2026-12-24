@@ -133,10 +133,11 @@ def test_the_shot_without_identifiers_does_not_credit_meko():
 def test_the_recorder_stops_when_the_scorecard_and_the_card_disagree():
     usage = R.SOURCES["meko usage"].read_text(encoding="utf-8")
     after_a_live_run = usage.replace(
-        "| Playbook: yes, by hand (one file). Cards: no |", "| Yes, by the detector |"
+        "| Yes, by hand: a load test on Meko AMP. The detector: no, only on local PostgreSQL |",
+        "| Yes, by the detector |",
     )
     assert after_a_live_run != usage
-    with pytest.raises(SystemExit, match="'Yes, by the detector' of 'Knowledge'"):
+    with pytest.raises(SystemExit, match="'Yes, by the detector' of 'Postgres inside the context'"):
         R.check_meko(SCRIPT, after_a_live_run)
     with pytest.raises(SystemExit, match="says None of 'Memory'"):
         R.check_meko(SCRIPT, usage.replace("| **Memory** |", "| **Recall** |"))
@@ -173,18 +174,14 @@ def test_the_voice_must_count_the_parts_of_meko_as_the_card_does(monkeypatch):
             shot = replace(shot, narration=shot.narration.replace(old, new))
         return replace(script, shots=(*script.shots[:9], shot, *script.shots[10:]))
 
-    script, page = after_a_live_run_of("Artifacts")
-    with pytest.raises(SystemExit, match=r"Four ran on live Meko inside the detector.+Two ran live only"):
-        R.check_meko(script, page)
-    first, second = ("Three ran on", "Four ran on"), ("Three ran live", "Two ran live")
-    R.check_meko(saying(script, first, second), page)
+    with pytest.raises(SystemExit, match=r"Five ran on live Meko inside the detector.+One ran live only"):
+        R.check_meko(saying(SCRIPT, ("Five ran on", "Four ran on"), ("One ran live", "Two ran live")), usage)
 
-    monkeypatch.undo()
-    script, page = after_a_live_run_of("Knowledge", "Artifacts", "Postgres")
-    script = saying(script, ("Three ran on", "Six ran on"))
+    script, page = after_a_live_run_of("Postgres")
+    script = saying(script, ("Five ran on", "Six ran on"))
     with pytest.raises(SystemExit, match="shot 10 still says 'ran live only by hand'"):
         R.check_meko(script, page)
-    by_hand = script.shots[9].narration.partition(" Three ran live only by hand")
+    by_hand = script.shots[9].narration.partition(" One ran live only by hand")
     R.check_meko(saying(script, ("".join(by_hand[1:]), "")), page)
 
 
@@ -210,7 +207,7 @@ def test_every_shot_has_its_caption():
     what_if = "What-if on development world 105 · rules agents · FakeMeko · not a result"
     study = "Frozen v1 study · 20 synthetic worlds · FakeMeko, not live Meko"
     test = "A test on 20 development worlds · rules agents · FakeMeko · not a study result"
-    live = "What ran on live Meko, 8-16 December 2026 · not a study result"
+    live = "What ran on live Meko, 8-24 December 2026 · not a study result"
     shown = [development, study, *[development] * 3, what_if, development, test, study, live, development]
     assert [s.lower_third for s in SCRIPT.shots] == [*shown, study, study]
     assert f"evelopment world {R.SEED}" in development

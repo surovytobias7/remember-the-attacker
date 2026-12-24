@@ -94,17 +94,64 @@ def test_the_customers_who_meet_a_remembered_identifier():
     memory, without = five["detectors"]["memory"], five["detectors"]["off"]
     assert (
         f"flagged {memory['genuine_flagged']} of {five['genuine_customers']:,} genuine customers instead of "
-        f"{none['memory']['genuine_flagged']}, more extra false alarms than our study allows, "
-        f"and still caught {memory['wave2_caught']} of "
+        f"{none['memory']['genuine_flagged']}, and "
+        f"still caught {memory['wave2_caught']} of "
         f"{five['wave2_campaigns']} attacks"
     ) in README
     assert none["memory"]["wave2_caught"] == memory["wave2_caught"]  # "still"
+    more = memory["genuine_flagged"] - without["genuine_flagged"]
     assert (
         f"the flags went from {none['off']['genuine_flagged']} to {without['genuine_flagged']}, "
-        f"with {without['wave2_caught']} caught"
+        f"with {without['wave2_caught']} caught: {more} fewer false "
+        "alarms, a wider gap"
     ) in README
     assert none["off"]["wave2_caught"] == without["wave2_caught"]
-    more = memory["genuine_flagged"] - without["genuine_flagged"]
     assert more / five["genuine_customers"] > 0.01  # the study's margin: one percentage point
     share = round(100 * five["colliding"]["customers"] / five["genuine_customers"])
-    assert f"about {share}% did, once each" in README
+    assert f"we let about {share}% of them do so, once each" in README
+
+
+def test_the_option_that_asks_instead_of_blocking():
+    detectors = result("ask-on-exact-match.json")["shares"]["5%"]["detectors"]
+    today, asking = detectors["memory"], detectors["variant"]
+    assert (
+        f"brings the {today['genuine']['flagged']} down to {asking['genuine']['flagged']}, "
+        f"but catches {asking['attacks']['returning_caught']} and flags many attacks later"
+    ) in README
+    minutes = "median_minutes_before_the_harm"
+    assert asking["attacks"][minutes] < today["attacks"][minutes]
+
+
+def test_the_second_detector_on_live_meko():
+    run = result("second-live.json")
+    caught = {
+        way: [attack["playbook"] for attack in run["campaigns"] if attack[way]]
+        for way in ("this_run", "rebuild", "without_meko", "no_rebuild")
+    }
+    assert f"It caught **{len(caught['this_run'])} of {len(run['campaigns'])}** returning attacks" in README
+    assert caught["this_run"] == caught["rebuild"] == ["A5"] * 3  # the help-desk reset
+    assert (len(caught["without_meko"]), len(caught["no_rebuild"])) == (0, 1)
+    assert "it catches none without Meko and one without A's signed patterns" in README
+    planted = [hit["verdict"] for hit in run["planted"]["last_search"] if hit["planted"]]
+    verdicts = run["planted"]["verdicts"]["unsigned"] + planted.count("unsigned")
+    assert run["planted"]["came_back"] == run["planted"]["searches"]
+    assert f"came back in {verdicts} of {run['planted']['searches'] + 1} searches and was rejected" in README
+
+
+def test_what_the_showcase_stored_on_live_meko():
+    stored = result("showcase-live.json")["stored"]
+    assert stored["case_files"] == stored["decision_turns"]
+    turns = stored["decision_turns"]
+    assert f"a case file for each of its {turns} decisions, six playbooks and three pattern cards" in README
+    assert (stored["playbooks_indexed"], stored["pattern_cards_indexed"]) == (6, 3)
+
+
+def test_the_library_on_live_meko():
+    run = result("library-live.json")
+    live, fake = (run[side]["hit_at_3"]["updates"] for side in ("this_run", "fakemeko"))
+    library = run["library"]
+    texts = f"{library['patterns']} patterns ({library['different_texts']} different texts)"
+    assert f"In one run with {texts}" in README
+    assert f"usable for {live['found']} of {live['of']} case updates." in README
+    assert f"case updates. On FakeMeko it was {fake['found']}, and three" in README
+    assert f"three picked at random would do for {run['this_run']['random_pick']:.0f}" in README

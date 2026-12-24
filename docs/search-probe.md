@@ -175,7 +175,7 @@ the similarity: there the rule says "cannot tell" for that cause, and rules out 
 | `context_search` | 6 | 8 | 2,500 |
 | `memory_add` | 12 | 15 | 30,000 |
 
-About a minute, no model call and **no new datapack** (Meko makes none at the moment,
+About a minute, no model call and **no new datapack** (Meko made none when this was written,
 [yugabyte/meko#589](https://github.com/yugabyte/meko/issues/589)). The numbers are the dry run's, with both
 `RTA_MEKO_METER_*` settings `false`, as in the earlier live runs. With the default settings the list counts as one
 more memory search for every 100 memories in the datapack. It comes last, so if it does not fit, only the list is

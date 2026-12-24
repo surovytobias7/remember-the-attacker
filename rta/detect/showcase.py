@@ -2,7 +2,7 @@
 docs/live-showcase.md).
 
 The study's live runs store signals, patterns and decision turns only. The playbooks, the pattern
-cards, the case files, the token-usage calls and the retrieval gaps have run on FakeMeko only. This
+cards, the case files, the token-usage calls and the retrieval gaps had run on FakeMeko only before. This
 module sends all of them to live Meko once, in arm C's shape (signals and confirmed patterns), with
 rules agents, so that they can be seen in the Meko portal. It is a demonstration on one development
 world, never a run of the study, and no result.

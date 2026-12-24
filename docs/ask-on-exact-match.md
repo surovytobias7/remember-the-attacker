@@ -227,8 +227,7 @@ Today's detector, the rules without memory and the blocklist give the numbers of
 | 5% | 122 | with a blocklist | 122 | 122 | 0 | 28 | 0 |
 
 Of the 28 whom the variant still flags at 5%, 19 showed a new sign after the question, such as a payment to a new
-payee, 4 are flagged by the score without the match, and 5 have no exact match in the case at that moment. Everyone
-else who does not collide is treated as before.
+payee, 4 are flagged by the score without the match, and 5 have no exact match in the case at that moment. Customers who do not collide are treated as before.
 
 ### When the attacks are caught
 
