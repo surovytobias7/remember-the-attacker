@@ -237,10 +237,11 @@ def test_migrations_are_numbered_without_gaps() -> None:
 
 def test_no_table_has_a_place_for_ground_truth() -> None:
     code = "\n".join(line.split("--")[0] for m in migrations() for line in m.sql.lower().splitlines())
-    # pattern_registry.confirmed_at records when a run confirmed a pattern; that is agent output.
+    # confirmed_at records when a run confirmed a pattern, or an identifier it shares; that is agent output.
     for name in LABEL_FIELDS - {"confirmed_at"}:
         assert not re.search(rf"\b{name}\b", code), name
-    assert len(re.findall(r"\bconfirmed_at\b", code)) == 2  # the column and its CHECK only
+    counts = {m.name: len(re.findall(r"^[^-]*\bconfirmed_at\b", m.sql, re.MULTILINE)) for m in migrations()}
+    assert counts == {"initial": 2, "shared_identifiers": 1}  # the columns and their CHECKs only
 
 
 def test_advisory_keys_are_stable_signed_64_bit() -> None:
