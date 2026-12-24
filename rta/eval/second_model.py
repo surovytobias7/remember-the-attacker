@@ -354,7 +354,9 @@ def _said(t: Mapping[str, Any]) -> list[str]:
                      f" {rules[REBUILD] - rules[TODAY]:+d}.")  # fmt: skip
     if holds["caught_only_without_it"]:
         lost = " and ".join(
-            f"{n} campaigns that {SHORT[o]} catches" for o in OTHERS if (n := split[o]["only_without_it"])
+            f"{n} {'campaign' if n == 1 else 'campaigns'} that {SHORT[o]} catches"
+            for o in OTHERS
+            if (n := split[o]["only_without_it"])
         )
         lines.append(f"Against the idea: (b) misses {lost}.")
     return lines
