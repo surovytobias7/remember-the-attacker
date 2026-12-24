@@ -56,6 +56,9 @@ also hide Streamlit's "Deploy" button and developer menu.
 `rta demo` also turns off Streamlit's first-run question for an email address: on a machine where
 Streamlit never ran, the terminal would wait for an answer, with no app served until then. A direct
 `streamlit run` needs `--server.showEmailPrompt false` for that, as in the command above.
+Where a coding agent is installed, Streamlit opens a pop-up, "Help agents write better apps", over the page's
+buttons. `rta demo` turns it off with `--logger.hideWelcomeMessage true` and prints the page's address itself,
+which that option hides too. A direct `streamlit run` can show the pop-up.
 
 ![The first screen of the demo on development world 105: what the page is, the button to teach the detector, the seven tabs, one attack's result without memory (never flagged, with 5 step-ups) and with memory (blocked 13 minutes before the cash-out), the sentence on why, the timeline of both runs' scores, and the switches for the analyst's confirmations in the sidebar](images/ui-journey.png)
 
@@ -123,7 +126,7 @@ one attack on both sides.
 
 One detector keeps what it learns in its own process, so it could do without Meko. The second tab shows a
 detector that could not: it was not there when A learned. Three steps, each on one screen in a window of
-1440 x 900 pixels (two folds with more are below it), and each with its one button in the same place:
+1440 x 900 pixels (the folds with more are below it), and each with its one button in the same place:
 
 1. **Detector A is off.** It wrote the steps of three confirmed attacks to Meko, each with a signature. Press
    **Start detector B**. B starts empty: no events, no cases and no patterns. With A it shares Meko and the
@@ -160,7 +163,7 @@ comes closest to a flag without getting one. On world 104 there is none, so ther
 detectors can read does as well as Meko. And a rejected memory can still do something: it takes a place in a
 search. On world 100 that changes one of B's 1,040 decisions, and the tab says so there.
 
-![The second detector on development world 105: three boxes for detector A, Meko and detector B, the button to plant a forged pattern, detector B without Meko (never flagged) and with Meko (blocked 13 minutes before the cash-out), the chart of both scores with the moment B takes confirmed-2 from Meko, and beside it the signature check and the steps that matched](images/ui-second-detector.png)
+![The second detector on development world 105: three boxes for detector A, Meko and detector B, the button to plant a forged pattern, detector B without Meko (never flagged) and with Meko (blocked 13 minutes before the cash-out), the chart of both scores with the moment B takes confirmed-2 from Meko, beside it the signature check and the steps that matched, and under it the study's counts with what speaks against them](images/ui-second-detector.png)
 
 ## What it shows
 

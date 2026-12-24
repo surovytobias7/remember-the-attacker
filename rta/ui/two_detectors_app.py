@@ -51,7 +51,9 @@ def second_tab(
     """The tab for ``base``'s world, whose chosen example on the first tab is ``show``."""
     seed = base.seed
     at, step = st.session_state.get(STEP, (seed, 1))
-    step = step if at == seed else 1
+    if at != seed:
+        step = 1
+        go(seed, step)  # forgets the other world's step, so coming back to it starts at 1 too
     cached = {"show_spinner": False, "max_entries": 40}
     meeting = forged = None
     if step > 1:
@@ -71,7 +73,8 @@ def second_tab(
         meet(meeting, chart, pill, colors)
     elif forged is not None:
         forgery(forged, pill, colors)
-    st.caption(T.COUNTS)
+    if step != 2 or meeting is None or meeting.example is None:  # else under the chart, where there is room
+        st.caption(T.COUNTS)
     folds(meeting)
 
 
@@ -129,6 +132,7 @@ def meet(
     left.plotly_chart(
         chart(meeting, example), width="stretch", config={"displaylogo": False}, key="second-chart"
     )
+    left.caption(T.COUNTS)
     shown = sum(s.followed for s in example.steps)
     steps = "".join(
         f'<div class="{"" if seen else "rta-unseen"}">{"✓" if seen else "○"} {line}</div>'

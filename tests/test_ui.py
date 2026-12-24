@@ -968,7 +968,7 @@ def test_demo_refuses_worlds_other_than_development(seed: str) -> None:
 
 
 def test_demo_launches_streamlit_without_usage_statistics(
-    runs: Path, monkeypatch: pytest.MonkeyPatch
+    runs: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     import importlib.util
 
@@ -993,6 +993,9 @@ def test_demo_launches_streamlit_without_usage_statistics(
     assert flags["--browser.gatherUsageStats"] == "false"
     assert flags["--server.headless"] == "true"
     assert flags["--client.toolbarMode"] == "minimal"  # no "Deploy" button
+    # No pop-up about coding agents over the page. It hides the address too, so the command prints it.
+    assert flags["--logger.hideWelcomeMessage"] == "true"
+    assert "http://127.0.0.1:9001" in capsys.readouterr().out
     # A first-ever start must not wait in the terminal for an email address (seen on a clean HOME).
     assert flags["--server.showEmailPrompt"] == "false"
     assert flags["--server.port"] == "9001"
@@ -1028,6 +1031,25 @@ def test_demo_explains_how_to_get_the_ui_extra(
 
 
 # ----- the app (ui extra only) ---------------------------------------------------------------------
+
+
+def test_the_hidden_welcome_turns_off_streamlits_pop_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Streamlit's own check, on a machine with a coding agent and a start with a browser: a later version
+    that asks another option fails here."""
+    pytest.importorskip("streamlit")
+    from streamlit import config
+    from streamlit.web import skills
+
+    monkeypatch.setattr(skills, "agent_harness_present", lambda: True)
+    monkeypatch.setattr(skills, "_nudge_dismissed_marker_path", lambda: tmp_path / "never dismissed")
+    options = {"server.headless": False, "logger.hideWelcomeMessage": True}
+    original = config.get_option
+    monkeypatch.setattr(config, "get_option", lambda key: options.get(key, original(key)))
+    assert skills.nudge_suppression_reason(str(tmp_path)) == "welcome_hidden"
+    options["logger.hideWelcomeMessage"] = False
+    assert skills.should_show_skills_nudge(str(tmp_path))  # the pop-up it turns off
 
 
 def _app(runs: Path, monkeypatch: pytest.MonkeyPatch):

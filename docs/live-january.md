@@ -97,7 +97,7 @@ checks of the model empty that folder first, and the default one may serve anoth
 | **Nothing local would refuse the world** | `uv run rta live check --seed 3`: every line says `ok`, or `later` for the time |
 | **The model and Meko answer** (one small model call, one Meko conversation, no quota) | `uv run rta live check --seed 3 --connect` |
 | **Meko makes new datapacks** (two, which nothing uses; no quota) | `uv run rta live check --seed 3 --connect --try-datapacks`. If it says `NO`, see [the next section](#if-meko-makes-no-new-datapacks) |
-| **There is room for them.** The plan holds 50 datapacks and never resets them. Five runs need ten, and one check before each world six. | The portal lists at most 34. With more, tell the owner; the runs come before the checks |
+| **There is room for them.** The plan holds 50 datapacks and never resets them. Five runs need ten, and one check before each world six. | The portal lists at most 34. That leaves none for a check that has to be given again. With more, tell the owner; the runs [come before the checks](#if-meko-makes-no-new-datapacks) |
 | **A service outlives the login session.** Without lingering, systemd may end it when the last session closes. | `loginctl show-user "$USER" -p Linger` says `yes`; if not, `loginctl enable-linger` (no sudo) |
 | **The server stays up**: clock synchronised, no reboot waiting, disk free | `timedatectl show -p NTPSynchronized` says `yes`; `ls /var/run/reboot-required` finds nothing; `df -h ~ /tmp` shows 2 GB free or more on both |
 | **Nothing else of ours calls Meko**, such as a service that watches it or makes datapacks | `systemctl --user list-units --type=service --state=running` names no such service |
@@ -114,10 +114,13 @@ for hours, and the report of it was still open a day later
 and the protocol gives a run whose datapacks cannot be made no repeat ("Runs and reruns"). So one refusal costs
 the world its only run, and the check that `rta run` makes by itself does not try this call.
 
-- **Start no world while `--try-datapacks` says `NO`.** Such a check costs no run and no quota. Give it again
-  some hours later, and tell the owner on the first day.
+- **Start no world while `--try-datapacks` says `NO`.** Such a check costs no run and no quota, but if it says
+  `1 of 2 made`, it has used up one datapack. Give it again some hours later, and tell the owner on the first day.
 - **After a `NO`, one `ok` is not enough.** Wait an hour, check again, and go on with step 2 right after the second `ok`.
   Each `ok` takes two of the 50 datapacks. Keep two free for every run that may still come, repeats included.
+- **When only those are left, try no more datapacks.** Give step 1 without `--try-datapacks`. If the last checks said
+  `ok` as often as this list asks, go on. If not, start nothing and tell the owner: nothing shows then that Meko
+  makes datapacks again.
 - **An `ok` is no promise.** Meko may still refuse the run's own two a minute later. If it does, that world is
   lost: start no other world until the check has said `ok` twice, an hour apart.
 - **The three worlds fit into one day,** without a repeat. So waiting costs little until 8 January. Start nothing after 20:00 on
@@ -176,7 +179,8 @@ exists: systemd drops it after every ending, a good one too. Every new start goe
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `NO    new datapacks` from `rta live check` | No run started and nothing is lost. A run started now would be lost. | [Wait](#if-meko-makes-no-new-datapacks). |
+| `NO    new datapacks` from `rta live check` | No run started. If the line says `1 of 2 made`, one datapack is used up. A run started now would be lost. | [Wait](#if-meko-makes-no-new-datapacks). |
+| Any other line with `NO` from `rta live check` | No run started and no quota is spent. `rta run` would refuse the world too. | If a row below has the line's message, do what it says. If not, mend what the line names and give step 1 again. |
 | `Do not start the world.` from `rta budget reconcile` | The ledger is unchanged and nothing was spent. The `Refused:` line says why, and the `--out` file holds the refused result. | Do not start it. Check the reading and the time, and reconcile again. If a balance is short or a bucket is used up, tell the owner. |
 | `live run refused (nothing was spent)`: the model is not ready, Meko does not answer, a file or a setting, another live run is going | No run started. The world still has its run or its repeat. | Mend what the line names, then start the same world again. |
 | The same, before the world's **first** run, with `the month's balance in … is below the run's allocation` or `cannot be spent this month` | No run started. The world still has its run, but the month cannot pay for it. | Stop and tell the owner. |

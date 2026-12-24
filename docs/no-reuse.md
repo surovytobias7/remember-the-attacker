@@ -144,7 +144,8 @@ It cannot show:
 
 - that Meko is **needed**. A loop over the process's own records does the same or better. A system of several
   processes has to keep a shared memory outside each of them, and that is what Meko is used for here. But this
-  run's agents share one process, so it does not measure that either. [Two detectors](live-second-detector.md) do;
+  run's agents share one process, so it does not measure that either. [Two detectors](live-second-detector.md) come
+  closer: they share only Meko and a signing key. They, too, run in one process, one after the other;
 - how **well** Meko's search chooses. In these four worlds it has at most three patterns to return, and is asked
   for three. A result other than FakeMeko's would come from a pattern that did not come back, or from the search
   for other customers' cases. [The pattern library](pattern-library.md) asks about choosing;
@@ -153,6 +154,7 @@ It cannot show:
 - anything about **the study**. These are development worlds of a variant, with rules agents, not Claude.
   [The same worlds with the study's model agents](no-reuse-model.md) have a page of their own: memory caught 50 of
   120 there, and 6 without it, with 88 and 96 of 2,680 genuine customers flagged (waves 1 and 2, the study's cutoffs).
+  That lead depends on the cutoff: at 72 and 80 both catch about the same.
 
 ## The live run
 
