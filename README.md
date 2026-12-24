@@ -119,9 +119,10 @@ far more genuine customers are flagged and the patterns add one attack or none. 
 **not a study result**.)
 
 **Exact identifiers can be shared too, without going to Meko.** A signs and hashes them into a PostgreSQL table. With
-fixed rules, the second detector then catches [105 of 120](docs/shared-identifiers.md) with Meko and the table
-together, and still flags 42. The table alone gives 97 caught. Where crews reuse no identifier the table gives
-nothing, and all 57 catches come with Meko. (Same months, FakeMeko, a local PostgreSQL.)
+fixed rules, Meko and the table together, the second detector catches [105 of 120](docs/shared-identifiers.md)
+returning attacks and still flags 42 of 2,680 genuine customers. The table alone gives 97 caught. Where crews reuse no
+identifier the table gives nothing, and all 57 catches come with Meko. (Same months, FakeMeko, a local PostgreSQL;
+**not a study result**.)
 
 ## On live Meko
 
@@ -139,10 +140,11 @@ set ([details](docs/live-evidence.md); **not a study result**).
 ## Limits
 
 - One generator made all the data, with [far more attacks](docs/world.md) than a real bank has.
-- **An exact match can hit a genuine customer.** Here none shares an identifier with a remembered attacker; in a real
-  bank [they can](docs/world.md#oracle-check). In [a stress test](docs/shared-identifier-stress.md) about 5% did, once
-  each. Memory then flagged 170 of 2,680 genuine customers instead of 102, and still caught 110 of 120 attacks by
-  returning crews. Without memory it was 99 flagged and 80 caught (fixed rules, months we developed on).
+- **A remembered device, payee or address can also be a genuine customer's.** Here none shares one with a remembered
+  attacker; in a real bank [they can](docs/world.md#oracle-check). In [a stress test](docs/shared-identifier-stress.md)
+  about 5% did, once each. Memory then flagged 170 of 2,680 genuine customers instead of 102, more extra false alarms
+  than our study allows, and still caught 110 of 120 attacks by returning crews. Without memory the flags went from 93
+  to 99, with 80 caught (fixed rules, months we developed on).
 - The 4.7% is an average: 8 or 9 of the 20 study months exceed our 5% limit, with or without memory.
 - Claude agents did not beat fixed rules: 75 against 80 attacks by returning crews caught,
   both without memory.

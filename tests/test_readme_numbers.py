@@ -75,9 +75,12 @@ def test_the_cutoffs_of_the_row_with_at_most_one_percent():
 def test_the_shared_identifiers():
     kinds = result("shared-identifiers.json")["kinds"]
     normal, no_reuse = (kinds[kind]["total"] for kind in ("normal", "no_reuse"))
-    both = "rebuild_and_identifiers"
+    both = "meko_and_postgres"  # row (g), read from the table; (d) is the handover inside the test
     assert f"[{normal['caught'][both]} of {normal['campaigns']}](docs/shared-identifiers.md)" in README
-    assert f"together, and still flags {normal['genuine_flagged'][both]}." in README
+    assert (
+        f"returning attacks and still flags {normal['genuine_flagged'][both]} of "
+        f"{normal['genuine_customers']:,} genuine customers."
+    ) in README
     assert normal["genuine_flagged"][both] == normal["genuine_flagged"]["rebuild"]  # "still"
     assert f"The table alone gives {normal['caught']['postgres_only']} caught." in README
     assert no_reuse["caught"]["postgres_only"] == 0  # "gives nothing"
@@ -91,9 +94,17 @@ def test_the_customers_who_meet_a_remembered_identifier():
     memory, without = five["detectors"]["memory"], five["detectors"]["off"]
     assert (
         f"flagged {memory['genuine_flagged']} of {five['genuine_customers']:,} genuine customers instead of "
-        f"{none['memory']['genuine_flagged']}, and still caught {memory['wave2_caught']} of "
+        f"{none['memory']['genuine_flagged']}, more extra false alarms than our study allows, "
+        f"and still caught {memory['wave2_caught']} of "
         f"{five['wave2_campaigns']} attacks"
     ) in README
     assert none["memory"]["wave2_caught"] == memory["wave2_caught"]  # "still"
-    assert f"it was {without['genuine_flagged']} flagged and {without['wave2_caught']} caught" in README
-    assert round(100 * five["colliding"]["customers"] / five["genuine_customers"]) == 5  # "about 5%"
+    assert (
+        f"the flags went from {none['off']['genuine_flagged']} to {without['genuine_flagged']}, "
+        f"with {without['wave2_caught']} caught"
+    ) in README
+    assert none["off"]["wave2_caught"] == without["wave2_caught"]
+    more = memory["genuine_flagged"] - without["genuine_flagged"]
+    assert more / five["genuine_customers"] > 0.01  # the study's margin: one percentage point
+    share = round(100 * five["colliding"]["customers"] / five["genuine_customers"])
+    assert f"about {share}% did, once each" in README
