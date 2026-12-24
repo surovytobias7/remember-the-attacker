@@ -280,7 +280,7 @@ it:
 | `input` | As in every arm: the case, the event, the evidence ids, the signals, the patterns counted |
 | `output` | For a person: the action and why, the score against the cutoff, what each channel, pattern and other case gave to the score with the formula, every recalled memory with *accepted* or the reason of its rejection, the playbook, the cards and the case file |
 | `reasoning` | As in every arm |
-| `plan` | What the analyst should look at, two to four points |
+| `plan` | What the analyst should look at, two to four points. For a match by an exact identifier it names the event store, which a run without `--store postgres` does not have |
 | `metadata` | The same decision for a program: strings, numbers and lists of strings, the only types in our [recorded reply](../spikes/meko/out/07_conversations_traces.json) |
 
 - **Not in it:** the event's time, the agents' rationale, the text of a memory, any account, device, payee,
@@ -312,8 +312,10 @@ uv run rta decision conversation.json --event ev-01299                      # th
 uv run rta decision conversation.json --trace "$RUNS"/<run id>/trace.jsonl  # all its turns, against the trace
 ```
 
-This reader calls nothing. One saved conversation holds at most 40 turns, so all 233 need the six of them (the
-command takes several files). An answer of 40 turns is large: if the client cuts it, ask for fewer with
+This reader calls nothing. One saved conversation normally holds 40 turns, so all 233 need the six of them (the
+command takes several files). There are fewer and longer ones if Meko did not open a new one, and more if it lost
+one: the turns after that are in another conversation with the same title. An answer of 40 turns is large: if the client
+cuts it, ask for fewer with
 `limit` and `offset`. A run started from a commit without this module logged the short turns in one
 conversation: the command then says that they hold no complete decision, and nothing of this section
 may be said of that run.

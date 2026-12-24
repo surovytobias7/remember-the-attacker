@@ -532,6 +532,7 @@ stress-v1's, both (30) → both 19, behaviour 6, corroboration 1, neither 4, and
    playbook, the help-desk reset, and code that goes through its own records without any search catches 61.
    With the study's model agents, counted before wave 3 and at their cutoffs of 89 and 88, memory catches 50 and the
    detector without it 6, with 88 and 96 of 2,680 genuine customers flagged ([its page](no-reuse-model.md)).
+   That lead depends on the cutoff: at 72 and 80 both catch about the same.
 6. **What lets memory catch campaigns without reused infrastructure is the repetition of
    playbooks.** A behaviour match needs a confirmed wave-1 campaign with the same steps, and a
    corroboration another account's recent case with the same steps: every wave-2 campaign runs a
