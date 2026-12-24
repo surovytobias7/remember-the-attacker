@@ -19,7 +19,7 @@ from rta.detect import noreuse_model, second
 from rta.detect import second_model as runs
 from rta.detect.agents import make_agents
 from rta.detect.answer_cache import AnswerCache
-from rta.detect.claude_cli import CliReply
+from rta.detect.claude_cli import CliReply, PinMismatch
 from rta.detect.features import epoch
 from rta.detect.model_client import ModelClient
 from rta.detect.model_launch import RunRefused
@@ -131,7 +131,7 @@ def test_a_client_that_could_fall_back_or_share_is_refused(change, message, fini
     assert not cli.calls
 
 
-def test_the_finished_runs_must_hold(finished, tmp_path):
+def test_the_finished_runs_must_hold(finished, tmp_path, monkeypatch):
     source = asyncio.run(runs.check_finished(100, finished))
     assert source["run_id"] == "noreuse-model-seed-100-arm-C"
     with pytest.raises(ValueError, match="not complete"):
@@ -150,6 +150,11 @@ def test_the_finished_runs_must_hold(finished, tmp_path):
     cached.write_text(json.dumps(entry), encoding="utf-8")
     with pytest.raises(RunRefused, match="do not give its saved decisions"):
         asyncio.run(runs.check_finished(100, ours))
+    # Another prompt than the pinned one is named as that, not as a missing answer.
+    monkeypatch.setattr("rta.detect.agents.SYSTEM", "another prompt")
+    with pytest.raises(PinMismatch, match="system prompt"):
+        asyncio.run(runs.check_finished(100, finished))
+    assert main(["secondmodel", "plan", "--finished", str(finished)]) == 2  # a refusal, not a crash
 
 
 # ----- the rows -----------------------------------------------------------------------------------
@@ -439,10 +444,18 @@ def test_the_answer_and_what_counts_against_the_idea_follow_the_rule():
         "over one percentage point more genuine customers than (a)",
         "more than the study's limit of 5%",
         "20 of the 20 campaigns that (b) catches and (c) does not are one attack, A5, help-desk reset",
-        "a plain list in place of Meko (e) catches 40",
-        "(b) misses 0 that (c) catches and 20 that (a) catches",
+        "a plain list in place of Meko (e) catches 40, with 0 genuine customers flagged.",
+        "(b) misses 20 campaigns that (a) catches.",
     ):
         assert words in said, words
+    assert "What helps" not in said
+    listed = said_of(*(made_up(s, fine | {PLAIN_LIST: 5}) for s in range(20)))
+    assert (listed[0], listed[1]) == ("helps", {"a_plain_list_does_as_well"})
+    assert "What helps is a shared store, and it need not be Meko." in listed[2]
+    same = said_of(*(made_up(s, dict.fromkeys(ROWS, 2)) for s in range(20)))
+    assert same[0] == "not shown"
+    assert "(b) catches no more than (c) and no more than (a)." in same[2]
+    assert "What helps" not in same[2]
 
 
 # ----- the page -----------------------------------------------------------------------------------

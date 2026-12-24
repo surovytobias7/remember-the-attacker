@@ -45,9 +45,11 @@ def register(commands: argparse._SubParsersAction) -> None:
 
 
 def _secondmodel(args: argparse.Namespace) -> int:
+    from rta.detect.claude_cli import PinMismatch
+
     try:
         return {"plan": _plan, "run": _run, "status": _status, "score": _score}[args.action](args)
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, PinMismatch) as exc:
         print(f"rta secondmodel refused: {type(exc).__name__}: {exc}")
         return 2
 

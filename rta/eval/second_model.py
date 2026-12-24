@@ -232,7 +232,7 @@ def points(t: Mapping[str, Any]) -> dict[str, bool]:
             low <= 0 <= high
             for low, high in (t["interval_95"][f"more_caught_than_{other}"] for other in OTHERS)
         ),
-        "less_than_half_of_the_way": 2 * more[TODAY] < caught[ONE] - caught[TODAY],
+        "less_than_half_of_the_way": 2 * more[TODAY] < caught[ONE] - caught[TODAY] > 0,
         "more_genuine_flagged": any(flagged[REBUILD] > flagged[other] for other in OTHERS),
         "over_1_point_more_false_alarms": flagged[REBUILD] - flagged[WITHOUT] > GUARD_MARGIN * customers,
         "over_the_5_percent_limit": flagged[REBUILD] > TUNING_FP_BUDGET * customers,
@@ -346,13 +346,16 @@ def _said(t: Mapping[str, Any]) -> list[str]:
         lines.append(f"Against the idea: {n} of the {gain['only_with_it']} campaigns that (b) catches and (c)"
                      f" does not are one attack, {name}, {PLAYBOOKS[name]}.")  # fmt: skip
     if holds["a_plain_list_does_as_well"]:
-        lines.append(f"Against the idea: a plain list in place of Meko (e) catches {caught[PLAIN_LIST]}. What"
-                     " helps is a shared store, and it need not be Meko.")  # fmt: skip
+        helps = " What helps is a shared store, and it need not be Meko." if t["answer"] == "helps" else ""
+        lines.append(f"Against the idea: a plain list in place of Meko (e) catches {caught[PLAIN_LIST]}, with"
+                     f" {flagged[PLAIN_LIST]} genuine customers flagged.{helps}")  # fmt: skip
     if holds["smaller_gain_than_with_rules_agents"]:
         lines.append("Against the idea: the gain over (c) is smaller than with rules agents, which had"
                      f" {rules[REBUILD] - rules[TODAY]:+d}.")  # fmt: skip
     if holds["caught_only_without_it"]:
-        lost = " and ".join(f"{split[o]['only_without_it']} that {SHORT[o]} catches" for o in OTHERS)
+        lost = " and ".join(
+            f"{n} campaigns that {SHORT[o]} catches" for o in OTHERS if (n := split[o]["only_without_it"])
+        )
         lines.append(f"Against the idea: (b) misses {lost}.")
     return lines
 

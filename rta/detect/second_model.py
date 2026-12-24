@@ -31,6 +31,7 @@ from typing import Any
 from rta.detect import noreuse, noreuse_model, second
 from rta.detect.agents import ChannelAgent, make_agents, model_stats
 from rta.detect.answer_cache import DEFAULT_CACHE_DIR, AnswerCache, cache_key
+from rta.detect.claude_cli import PinMismatch
 from rta.detect.features import epoch
 from rta.detect.feed import FeedItem, feed_from_campaigns
 from rta.detect.memory import SharedMemory
@@ -106,6 +107,8 @@ async def check_finished(seed: int, finished: Path) -> dict[str, Any]:
     reader = ModelClient(None, cache=AnswerCache(finished / DEFAULT_CACHE_DIR.name), strict=True, pin=pin)
     try:
         again = await noreuse_model.replay(world, "C", reader)
+    except PinMismatch:  # another prompt or schema than the pinned one
+        raise
     except RuntimeError as exc:  # a client without a CLI: a question without a saved answer
         raise RunRefused(f"{run_id}: not every answer is in {finished}") from exc
     if json.loads(json.dumps([again.decisions, again.traces])) != [decisions, traces]:
