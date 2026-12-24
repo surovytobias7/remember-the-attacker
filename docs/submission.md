@@ -129,7 +129,8 @@ By default our detector does not use this fully: it accepts only patterns that t
 restarted or a second detector rejects what Meko returns. An opt-in mode changes that. The detector that learns
 an attack signs its pattern, and another one takes the pattern from Meko and checks the signature first, so a
 planted "confirmed attack" without the key is rejected ([shared memory](shared-memory.md)). It is off in the
-study, in `rta run` and in the demo, and has been tested on FakeMeko only.
+study and in `rta run`, and has run on FakeMeko only. The demo's second tab shows it: a detector that starts
+empty stops an attack with a pattern from Meko, and rejects a forged one ([how](ui.md#why-meko-a-second-detector)).
 
 On the 20 development worlds, with rules agents on FakeMeko, a second detector that starts empty catches 71 of
 120 returning attacks with the signed patterns, 49 with Meko but without them (only its own memory), and 41

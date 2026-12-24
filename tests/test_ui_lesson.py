@@ -107,10 +107,15 @@ def _results(at) -> list[str]:
     return [m.value for m in at.tabs[0].markdown[:2]]
 
 
+def _buttons(at) -> list[str]:
+    """The lesson's button, above the tabs; the second detector's tab has one of its own."""
+    return [b.label for b in at.main.button if b.key.startswith("lesson-")]
+
+
 def test_the_viewer_teaches_the_detector(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch, 105)
     opened = _rendered(at)
-    assert [b.label for b in at.main.button] == [L.TEACH]  # one button, and the strong picture beside it
+    assert _buttons(at) == [L.TEACH]  # one button, and the strong picture beside it
     off, on = _results(at)
     assert "Never flagged" in off
     assert "Blocked 13 min before the cash-out" in on
@@ -121,7 +126,7 @@ def test_the_viewer_teaches_the_detector(runs: Path, monkeypatch: pytest.MonkeyP
     at.button(key="lesson-start").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert at.selectbox(key="campaign").value.campaign_id == "W2-05"
-    assert [b.label for b in at.main.button] == ["Confirm this attack"]
+    assert _buttons(at) == ["Confirm this attack"]
     assert [t.value for t in at.sidebar.toggle] == [True, False, True]
     assert "You are the analyst" in at.warning[0].value
     assert "not a result" in at.warning[0].value
@@ -133,7 +138,7 @@ def test_the_viewer_teaches_the_detector(runs: Path, monkeypatch: pytest.MonkeyP
 
     at.button(key="lesson-confirm").click().run()
     assert not at.exception, [e.value for e in at.exception]
-    assert [b.label for b in at.main.button] == [L.AGAIN]
+    assert _buttons(at) == [L.AGAIN]
     assert not at.warning
     assert "You taught the detector" in at.success[0].value
     assert "not a result" in at.success[0].value
@@ -146,7 +151,7 @@ def test_the_viewer_teaches_the_detector(runs: Path, monkeypatch: pytest.MonkeyP
 
     at.button(key="lesson-again").click().run()
     assert [t.value for t in at.sidebar.toggle] == [True, False, True]
-    assert [b.label for b in at.main.button] == ["Confirm this attack"]
+    assert _buttons(at) == ["Confirm this attack"]
     at.sidebar.toggle(key="confirmation-105-confirmed-2").set_value(True).run()  # not by the button
     assert not at.success or "You taught" not in at.success[0].value
     assert _rendered(at) == opened

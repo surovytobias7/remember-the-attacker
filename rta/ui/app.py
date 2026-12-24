@@ -20,10 +20,12 @@ from rta.detect.run import DEVELOPMENT_SEEDS
 from rta.ui import data as D
 from rta.ui import guide as G
 from rta.ui import lesson as L
+from rta.ui import two_detectors as T
 from rta.ui import verdict as V
 from rta.ui import whatif as W
 from rta.ui.meko_app import meko_tab
 from rta.ui.runs import prepare
+from rta.ui.two_detectors_app import second_tab
 
 try:
     import plotly.graph_objects as go
@@ -68,6 +70,13 @@ CSS = """
 .rta-mark {color: #666666; font-size: 0.82rem; margin-left: 0.5rem;}
 /* Under each result: the step-ups, which are no flags. */
 .rta-step-ups {color: #666666; font-size: 0.9rem; margin-bottom: 0.2rem;}
+/* The second detector: the three players, and the steps of the pattern that it took from Meko. */
+[class*="st-key-second-player-"] {padding: 0.45rem 0.9rem;}
+[class*="st-key-second-player-"] p {font-size: 0.92rem; line-height: 1.35;}
+.st-key-second-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
+.st-key-second-recalled {padding: 0.6rem 1rem;}
+.rta-steps {font-size: 0.86rem; line-height: 1.4; margin: 0.4rem 0 0.8rem;}
+.rta-unseen {color: #666666;}
 /* A figure's label wraps instead of being cut off on a narrow screen. */
 [data-testid="stMetricLabel"] p {white-space: normal; overflow: visible;}
 .rta-chip {display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8rem;
@@ -200,6 +209,19 @@ def timeline_figure(
         ticktext=["0", f"step-up from {STEP_UP_AT}", f"hold or block from {cutoff}", "100"],
     )
     return base_layout(fig, height=TIMELINE_HEIGHT, y_title="risk score")
+
+
+def second_figure(meeting: T.Meeting, example: T.Example) -> go.Figure:
+    """The attack that detector B stopped, without Meko and with it, and where it took A's pattern."""
+    campaign, flag = example.campaign, example.flag
+    rows = D.timeline(meeting.demo, campaign)
+    names = {D.OFF: T.WITHOUT, D.ON: T.WITH}
+    lines = [(names[arm], ARM_COLORS[arm], ARM_DASH[arm], [r.cells[arm] for r in rows]) for arm in D.ARMS]
+    fig = timeline_figure(rows, campaign, meeting.demo.cutoff, None, lines, label_at=flag.index - 1)
+    text = f"B takes {example.accepted.name} from Meko"
+    late = flag.ts - rows[0].ts > (rows[-1].ts - rows[0].ts) / 2
+    _vline(fig, flag.ts, ARM_COLORS[D.ON], text, y=0.12, left=late)
+    return fig.update_layout(height=240)
 
 
 def _score_labels(fig: go.Figure, when: object, cells: Sequence[D.Cell]) -> None:
@@ -1004,13 +1026,14 @@ def main() -> None:
         with st.spinner(f"Replaying world {seed} without {', '.join(without)} (rules agents, FakeMeko)…"):
             result = replay(seed, without, demo)
         if withheld:
-            wi, demo = result, result.demo  # every tab but the last shows the what-if replay
+            wi, demo = result, result.demo  # every tab but two shows the what-if replay
         else:
             taught = result  # what it was like without them, to say what they changed
     header(demo, show, wi, taught)
     tabs = st.tabs(
         [
             "One attack, step by step",
+            T.TAB,
             "Memory on vs off",
             "Analyst queue",
             "Activity feed",
@@ -1024,18 +1047,23 @@ def main() -> None:
         else:
             whatif_tab(wi, show)
     if wi is not None:
-        for tab in tabs[1:5]:
+        for tab in tabs[2:6]:
             tab.caption(W.tab_note(wi))
-        tabs[5].caption(W.MEKO_NOTE)
+        for tab in (tabs[1], tabs[6]):
+            tab.caption(W.STAYS_NOTE)
     with tabs[1]:
-        comparison_tab(demo)
+        st.fragment(second_tab)(
+            every, show, second_figure, pill, (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF)
+        )
     with tabs[2]:
-        queue_tab(demo)
+        comparison_tab(demo)
     with tabs[3]:
-        activity_tab(demo)
+        queue_tab(demo)
     with tabs[4]:
-        learning_tab(demo)
+        activity_tab(demo)
     with tabs[5]:
+        learning_tab(demo)
+    with tabs[6]:
         meko_tab(every, args.runs, show)
 
 

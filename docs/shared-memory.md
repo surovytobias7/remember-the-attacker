@@ -1,7 +1,8 @@
 # One memory for more than one detector
 
-**Opt-in and off everywhere.** No arm of the study, no `rta run` and no demo uses it. It has not run on live
-Meko: everything here is tested on FakeMeko.
+**Opt-in, and off in every arm.** No arm of the study, no `rta run` and no saved replay of the demo uses it. The
+[count of a second detector](second-detector.md) and the demo's tab [Why Meko? A second
+detector](ui.md#why-meko-a-second-detector) do. It has not run on live Meko: everything here is tested on FakeMeko.
 
 When an analyst confirms an attack, the detector writes the attack's steps to Meko as a confirmed pattern. Until
 now a pattern that came back from Meko counted only if the *same process* had learned it. So a restarted
