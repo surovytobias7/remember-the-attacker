@@ -203,7 +203,8 @@ v2 test world.
   `uv run rta v2worlds generate --all-calibration`; the calibration code rebuilds them in memory
   from the same scenario ids, which gives the same worlds.
 - **Floor.** Rules-only B0 replays (memory off, frozen cutoff 72), in memory, writing nothing.
-  No model decision exists for these worlds, and none was created.
+  This work used no model decision on these worlds and created none. The model runs of the
+  [v2 calibration](v2-calibration.md) were made later, on 24 December 2026, and are not part of it.
 - **Two stand-ins for A's step-ups.** B0 under-stated the benign cost of the frozen reassessment
   (13 extra customers on worlds 100–119 against 41 on the reported worlds), because A steps up far
   more events than B0. So every configuration is scored twice:
@@ -413,9 +414,10 @@ Tests (`tests/test_novel_gated.py`) cover these points:
   step-ups. With the pessimistic stand-in, it flags 16 and 37 fewer. With the gate, the extra cost
   no longer depends on how many events the floor steps up: under `S40` it is the same as under `S0`.
 - **Confirmation needs model runs, which this work did not do.** A's step-ups differ from both
-  stand-ins. Confirming the gain needs model runs of A and C on `v2/cal/01`–`08`, checked against the
-  [v2 plan](v2-protocol.md), then the frozen v2 record, and only then one run on `v2/test/01`–`20`.
-  Nothing here opens a test world.
+  stand-ins. The [v2 calibration](v2-calibration.md#the-result) of 24 December 2026 ran A and C on
+  `v2/cal/01`–`08` later, but did not score this gate, and its failed budget check stopped the
+  [v2 plan](v2-protocol.md). No v2 test world opens under that plan, so confirming the gain would need a
+  new plan, written before any new test world is opened.
 - **Possible cost on novel attacks.** On these worlds no attack hold depended on a first transfer
   to a new payee alone, but a novel family could. Example: a session hijack that pays a payee added
   earlier in the window. The gate gives up such a trigger. The calibration families do not test it,

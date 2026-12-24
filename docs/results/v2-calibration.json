@@ -1,0 +1,156 @@
+{
+  "benign_cohort": 1072,
+  "budget_customers": 53.6,
+  "campaigns_by_wave": {
+    "1": 40,
+    "2": 48,
+    "3": 40
+  },
+  "cutoffs": {
+    "A": 88,
+    "C": 89
+  },
+  "fits": {
+    "A": {
+      "benign_cohort": 1072,
+      "benign_fp_customers": 49,
+      "cutoff": 88
+    },
+    "C": {
+      "benign_cohort": 1072,
+      "benign_fp_customers": 53,
+      "cutoff": 89
+    }
+  },
+  "infeasible": [],
+  "model_calls": {
+    "v2-cal-01-arm-A-model": 307,
+    "v2-cal-01-arm-C-model": 319,
+    "v2-cal-02-arm-A-model": 300,
+    "v2-cal-02-arm-C-model": 316,
+    "v2-cal-03-arm-A-model": 320,
+    "v2-cal-03-arm-C-model": 337,
+    "v2-cal-04-arm-A-model": 321,
+    "v2-cal-04-arm-C-model": 339,
+    "v2-cal-05-arm-A-model": 304,
+    "v2-cal-05-arm-C-model": 314,
+    "v2-cal-06-arm-A-model": 304,
+    "v2-cal-06-arm-C-model": 313,
+    "v2-cal-07-arm-A-model": 304,
+    "v2-cal-07-arm-C-model": 329,
+    "v2-cal-08-arm-A-model": 280,
+    "v2-cal-08-arm-C-model": 291
+  },
+  "passed": false,
+  "per_world_false_positives": [
+    {
+      "A": 6,
+      "C": 7,
+      "hybrid": 7,
+      "profiled": 7,
+      "scenario": "v2/cal/01"
+    },
+    {
+      "A": 6,
+      "C": 7,
+      "hybrid": 7,
+      "profiled": 7,
+      "scenario": "v2/cal/02"
+    },
+    {
+      "A": 6,
+      "C": 7,
+      "hybrid": 7,
+      "profiled": 7,
+      "scenario": "v2/cal/03"
+    },
+    {
+      "A": 4,
+      "C": 6,
+      "hybrid": 6,
+      "profiled": 6,
+      "scenario": "v2/cal/04"
+    },
+    {
+      "A": 4,
+      "C": 4,
+      "hybrid": 4,
+      "profiled": 4,
+      "scenario": "v2/cal/05"
+    },
+    {
+      "A": 9,
+      "C": 8,
+      "hybrid": 9,
+      "profiled": 9,
+      "scenario": "v2/cal/06"
+    },
+    {
+      "A": 9,
+      "C": 9,
+      "hybrid": 9,
+      "profiled": 9,
+      "scenario": "v2/cal/07"
+    },
+    {
+      "A": 5,
+      "C": 5,
+      "hybrid": 5,
+      "profiled": 5,
+      "scenario": "v2/cal/08"
+    }
+  ],
+  "results": {
+    "A": {
+      "caught_before_by_wave": {
+        "1": 15,
+        "2": 32,
+        "3": 20
+      },
+      "downgrades_versus_A": 0,
+      "false_positive_customers": 49,
+      "within_pooled_5_percent": true
+    },
+    "C": {
+      "caught_before_by_wave": {
+        "1": 17,
+        "2": 43,
+        "3": 20
+      },
+      "downgrades_versus_A": 65,
+      "false_positive_customers": 53,
+      "within_pooled_5_percent": true
+    },
+    "hybrid": {
+      "caught_before_by_wave": {
+        "1": 18,
+        "2": 43,
+        "3": 20
+      },
+      "downgrades_versus_A": 0,
+      "false_positive_customers": 54,
+      "within_pooled_5_percent": false
+    },
+    "profiled": {
+      "caught_before_by_wave": {
+        "1": 18,
+        "2": 43,
+        "3": 20
+      },
+      "downgrades_versus_A": 0,
+      "false_positive_customers": 54,
+      "within_pooled_5_percent": false
+    }
+  },
+  "study": "v2 calibration (step 1 of docs/v2-protocol.md)",
+  "worlds": [
+    "v2/cal/01",
+    "v2/cal/02",
+    "v2/cal/03",
+    "v2/cal/04",
+    "v2/cal/05",
+    "v2/cal/06",
+    "v2/cal/07",
+    "v2/cal/08"
+  ]
+}

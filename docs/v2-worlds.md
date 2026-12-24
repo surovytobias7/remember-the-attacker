@@ -124,8 +124,9 @@ Every v2 test world is refused, by the command and by the Python API, before any
 built or anything is written (`rta.world.v2.gate`). A request that mixes calibration and test
 worlds is refused as a whole and writes nothing. Step 2 of the v2 plan opens the test worlds only
 after code, model, prompts, manifest, cutoffs and policy are frozen in a separate v2 record and
-calibration stayed within budget. That record will live at `rta/v2-freeze.json`. It does not exist,
-and neither does the code to verify it, so:
+calibration stayed within budget. That record would live at `rta/v2-freeze.json`. The
+calibration went over budget, so none is written for this plan. Neither the record nor the code to
+verify it exists, so:
 
 - no record: refused;
 - a record file: still refused, because nothing can verify it yet (a file alone proves nothing).
@@ -144,4 +145,5 @@ even past the gate.
   is a rules-only B0 smoke check on `v2/cal/01` that checks one decision per event and reads no
   score.
 - The calibration launcher and cutoff fitting are `rta v2cal` ([v2 calibration](v2-calibration.md)).
-  The test-world launcher and the v2 freeze record and its verifier are future work.
+  Its budget check [failed on 24 December 2026](v2-calibration.md#the-result), so the plan stopped: there is no
+  test-world launcher, no v2 freeze record and no verifier, and the test worlds stay closed.

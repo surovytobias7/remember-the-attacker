@@ -9,8 +9,9 @@ diagnostic. Do not select thresholds on those worlds or use them to confirm v2.
 
 Before generating fresh data, reserve **v2/cal/01–08** for calibration and **v2/test/01–20**
 for one paired evaluation. These are new scenario identifiers for a separate generator version,
-never aliases for v1 seeds. The new generator, world manifest and evaluation launcher are future
-work. Do not unlock or repurpose any v1 seed. Before calibration, commit the generator version,
+never aliases for v1 seeds. When this plan was written, the generator, world manifest and evaluation
+launcher were future work. The generator and manifests now exist ([v2 worlds](v2-worlds.md)); the test-world
+launcher was not built, since the plan stopped at step 1. Do not unlock or repurpose any v1 seed. Before calibration, commit the generator version,
 disjoint scenario manifests and a check for overlaps, including the novel playbook families.
 Each world has its own accounts, memory and timeline. Wave 1 supplies delayed attack confirmations,
 wave 2 repeats behaviour and wave 3 uses unseen behaviour and fresh infrastructure. Include genuine
@@ -45,6 +46,8 @@ from the snapshot. Its contents cannot independently trigger a hold.
    using only the eight calibration worlds and the smallest allowed cutoff meeting the pooled
    5% benign budget. Check the combined action on calibration. If it exceeds budget, stop
    before test generation and record failure. No fallback to a different candidate.
+   **Done on 24 December 2026: it exceeded the budget by one customer (54 flagged, 53.6 allowed), so the
+   plan stopped here** ([result](v2-calibration.md#the-result)). Steps 2 to 4 were not run.
 2. Before opening test worlds, freeze code, model, prompts, manifest, cutoffs and policy in a
    separate v2 record. Do not run if any differs. Reuse no v1 decisions, fitted values or caches.
    Report missing worlds and stop on incomplete pairs. No selective retries or post-test tuning.
