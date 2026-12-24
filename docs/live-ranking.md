@@ -183,7 +183,7 @@ score cannot push one out, because there are only three.
 **It fits the live runs**, where live Meko lost nearly all of these signals and [no action depended on
 it](live-evidence.md#the-same-action). It would be different for a detector that has more patterns than places in the
 answer ([a larger library](pattern-library.md)). There a pattern with every word would fall behind others, and that is
-where the extra word could help. We have not counted that.
+where the extra word could help. That is counted on [a page of its own](library-ranking.md).
 
 ### Why the setting is still kinder than live Meko
 

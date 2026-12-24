@@ -177,7 +177,11 @@ def test_nothing_but_the_count_turns_them_on() -> None:
         for path in (ROOT / "rta").rglob("*.py")
         if re.search(r"every_word=\w|attach_extra_word\(\w+\)|ExtraWord\(\)", path.read_text("utf-8"))
     }
-    assert using == {"rta/detect/live_ranking.py", "rta/detect/extra_word.py", "rta/memory/fake_ranking.py"}
+    assert using == {
+        "rta/detect/live_ranking.py", "rta/detect/extra_word.py", "rta/memory/fake_ranking.py",
+        "rta/detect/library_ranking.py",  # rta libraryranking: a count of its own
+        "rta/detect/library_live.py",  # rta library, with --extra-word only (tests/test_library_ranking.py)
+    }  # fmt: skip
 
 
 # ----- the extra word ------------------------------------------------------------------------------

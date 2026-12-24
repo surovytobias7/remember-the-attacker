@@ -1,0 +1,2204 @@
+{
+  "questions": 42,
+  "patterns": 60,
+  "different_texts": 16,
+  "updates": 224,
+  "live": {
+    "updates_served": 110,
+    "asked_again": 10,
+    "the_same_answer": 10
+  },
+  "full_patterns": {
+    "plain_words": {
+      "questions_with_one": 32,
+      "different_sets": 6,
+      "places": 96,
+      "full_in_the_answers": 0,
+      "by_chance": 29.7,
+      "other_names": {
+        "shuffles": 100000,
+        "as_few": 958,
+        "p": 0.00959
+      },
+      "other_questions": {
+        "ways": 720,
+        "as_few": 120,
+        "p": 0.16667
+      },
+      "says": "avoids",
+      "updates_only_full_patterns_can_serve": {
+        "updates": 26,
+        "served_live": 0
+      },
+      "the_same_texts_where_not_full": {
+        "held": 72,
+        "by_chance": 66.9
+      }
+    },
+    "mem0_words": {
+      "questions_with_one": 38,
+      "different_sets": 5,
+      "places": 114,
+      "full_in_the_answers": 0,
+      "by_chance": 45.2,
+      "other_names": {
+        "shuffles": 100000,
+        "as_few": 313,
+        "p": 0.00314
+      },
+      "other_questions": {
+        "ways": 120,
+        "as_few": 28,
+        "p": 0.23333
+      },
+      "says": "avoids",
+      "updates_only_full_patterns_can_serve": {
+        "updates": 114,
+        "served_live": 0
+      },
+      "the_same_texts_where_not_full": {
+        "held": 72,
+        "by_chance": 51.4
+      }
+    }
+  },
+  "agreement": {
+    "fakemeko_as_it_is": {
+      "by_text": {
+        "mean": 0.12,
+        "questions": {
+          "0": 39,
+          "1": 2,
+          "2": 0,
+          "3": 1
+        }
+      },
+      "by_pattern": {
+        "mean": 0.1,
+        "questions": {
+          "0": 39,
+          "1": 2,
+          "2": 1,
+          "3": 0
+        }
+      },
+      "first_text_the_same": 1,
+      "all_texts_in_order": 1,
+      "updates_served": 219,
+      "updates_that_agree": 105
+    },
+    "plain_words": {
+      "by_text": {
+        "mean": 0.74,
+        "questions": {
+          "0": 30,
+          "1": 2,
+          "2": 1,
+          "3": 9
+        }
+      },
+      "by_pattern": {
+        "mean": 0.48,
+        "questions": {
+          "0": 30,
+          "1": 5,
+          "2": 6,
+          "3": 1
+        }
+      },
+      "first_text_the_same": 10,
+      "all_texts_in_order": 9,
+      "updates_served": 193,
+      "updates_that_agree": 131
+    },
+    "mem0_words": {
+      "by_text": {
+        "mean": 2.64,
+        "questions": {
+          "0": 2,
+          "1": 4,
+          "2": 1,
+          "3": 35
+        }
+      },
+      "by_pattern": {
+        "mean": 2.14,
+        "questions": {
+          "0": 2,
+          "1": 8,
+          "2": 14,
+          "3": 18
+        }
+      },
+      "first_text_the_same": 36,
+      "all_texts_in_order": 35,
+      "updates_served": 105,
+      "updates_that_agree": 219
+    },
+    "shortest_first": {
+      "by_text": {
+        "mean": 0.21,
+        "questions": {
+          "0": 39,
+          "1": 0,
+          "2": 0,
+          "3": 3
+        }
+      },
+      "by_pattern": {
+        "mean": 0.1,
+        "questions": {
+          "0": 39,
+          "1": 2,
+          "2": 1,
+          "3": 0
+        }
+      },
+      "first_text_the_same": 3,
+      "all_texts_in_order": 3,
+      "updates_served": 0,
+      "updates_that_agree": 114
+    },
+    "three_at_random": {
+      "by_text": {
+        "mean": 0.22
+      },
+      "by_pattern": {
+        "mean": 0.15
+      },
+      "first_text_the_same": 2.3,
+      "all_texts_in_order": 0.0,
+      "updates_served": 171.2,
+      "updates_that_agree": 113.3
+    }
+  },
+  "verdict": {
+    "plain_words": "partly explained",
+    "mem0_words": "explained"
+  },
+  "extra_word": {
+    "fakemeko_as_it_is": {
+      "without": 219,
+      "with": 219
+    },
+    "plain_words": {
+      "without": 193,
+      "with": 219
+    },
+    "mem0_words": {
+      "without": 105,
+      "with": 219
+    }
+  },
+  "added_after_the_count": {
+    "three_at_random_of_the_rest": {
+      "by_text": {
+        "mean": 0.35
+      },
+      "by_pattern": {
+        "mean": 0.25
+      },
+      "first_text_the_same": 3.9,
+      "all_texts_in_order": 0.0,
+      "updates_served": 55.2,
+      "updates_that_agree": 169.2
+    },
+    "orders_of_writing": {
+      "orders": 30,
+      "by_text_mean": [
+        2.64,
+        2.64
+      ],
+      "all_texts_in_order": [
+        35,
+        35
+      ],
+      "updates_served": [
+        105,
+        105
+      ]
+    },
+    "questions_without_a_full_pattern": {
+      "questions": 4,
+      "updates": 10,
+      "served_live": 10,
+      "served_by_fakemeko_as_it_is": 5
+    }
+  },
+  "texts": {
+    "text-1": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; in order: login: activity outside the home country, activity from a hosting provider network, login or setup on a device new to the account -> device: activity outside the home country, activity from a hosting provider network -> transaction: new payee added -> transaction: large transfer to a recently added payee",
+      "patterns": 2
+    },
+    "text-2": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; in order: login: activity outside the home country, activity from a hosting provider network, login or setup on a device new to the account -> device: activity outside the home country, activity from a hosting provider network -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+      "patterns": 3
+    },
+    "text-3": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; transfer limit changed; in order: login: activity outside the home country, activity from a hosting provider network, login or setup on a device new to the account -> device: activity outside the home country, activity from a hosting provider network -> transaction: transfer limit changed -> transaction: new payee added -> transaction: large transfer to a recently added payee",
+      "patterns": 4
+    },
+    "text-4": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; transfer limit changed; in order: login: activity outside the home country, activity from a hosting provider network, login or setup on a device new to the account -> device: activity outside the home country, activity from a hosting provider network -> transaction: transfer limit changed -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+      "patterns": 4
+    },
+    "text-5": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; caller number already heard about another account; in order: support: support contact about second factor, phone or email, support call from an unregistered number -> device: phone or email change -> device: credential change after a support contact, credential reset or second factor enrolment, login or setup on a device new to the account -> device: phone or email change -> transaction: new payee added -> transaction: large transfer to a recently added payee",
+      "patterns": 3
+    },
+    "text-6": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account; caller number already heard about another account; in order: support: support contact about second factor, phone or email, support call from an unregistered number -> device: phone or email change -> device: credential change after a support contact, credential reset or second factor enrolment, login or setup on a device new to the account -> device: phone or email change -> transaction: new payee added -> transaction: large transfer to a recently added payee",
+      "patterns": 3
+    },
+    "text-7": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; in order: support: support contact about second factor, phone or email, support call from an unregistered number -> device: phone or email change -> device: credential change after a support contact, credential reset or second factor enrolment, login or setup on a device new to the account -> device: phone or email change -> transaction: new payee added -> transaction: large transfer to a recently added payee",
+      "patterns": 5
+    },
+    "text-8": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; caller number already heard about another account; in order: support: support contact about second factor, phone or email, support call from an unregistered number -> support: support contact about second factor, phone or email -> device: credential change after a support contact, credential reset or second factor enrolment, login or setup on a device new to the account -> transaction: new payee added -> transaction: large transfer to a recently added payee",
+      "patterns": 2
+    },
+    "text-9": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; caller number already heard about another account; in order: support: support contact about second factor, phone or email, support call from an unregistered number -> support: support contact about second factor, phone or email -> device: credential change after a support contact, credential reset or second factor enrolment, login or setup on a device new to the account -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+      "patterns": 1
+    },
+    "text-10": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account; caller number already heard about another account; in order: support: support contact about second factor, phone or email, support call from an unregistered number -> support: support contact about second factor, phone or email -> device: credential change after a support contact, credential reset or second factor enrolment, login or setup on a device new to the account -> transaction: new payee added -> transaction: large transfer to a recently added payee",
+      "patterns": 5
+    },
+    "text-11": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account; caller number already heard about another account; in order: support: support contact about second factor, phone or email, support call from an unregistered number -> support: support contact about second factor, phone or email -> device: credential change after a support contact, credential reset or second factor enrolment, login or setup on a device new to the account -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+      "patterns": 9
+    },
+    "text-12": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; in order: support: support contact about second factor, phone or email, support call from an unregistered number -> support: support contact about second factor, phone or email -> device: credential change after a support contact, credential reset or second factor enrolment, login or setup on a device new to the account -> transaction: new payee added -> transaction: large transfer to a recently added payee",
+      "patterns": 2
+    },
+    "text-13": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; in order: support: support contact about second factor, phone or email, support call from an unregistered number -> support: support contact about second factor, phone or email -> device: credential change after a support contact, credential reset or second factor enrolment, login or setup on a device new to the account -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+      "patterns": 3
+    },
+    "text-14": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; password-only login on a new device; burst of failed password logins; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account; in order: login: burst of failed password logins -> login: login or setup on a device new to the account, password-only login on a new device -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+      "patterns": 5
+    },
+    "text-15": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; password-only login on a new device; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account; in order: login: login or setup on a device new to the account, password-only login on a new device -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+      "patterns": 3
+    },
+    "text-16": {
+      "text": "confirmed account takeover pattern: login or setup on a device new to the account; password-only login on a new device; new payee added; large transfer to a recently added payee; in order: login: login or setup on a device new to the account, password-only login on a new device -> transaction: new payee added -> transaction: large transfer to a recently added payee -> transaction: large transfer to a recently added payee",
+      "patterns": 6
+    }
+  },
+  "by_question": [
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account; caller number already heard about another account",
+      "updates": 26,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-12",
+        "text-12",
+        "text-13"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-8",
+          "text-8",
+          "text-9"
+        ],
+        "mem0_words": [
+          "text-13",
+          "text-13",
+          "text-13"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account",
+      "updates": 19,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-11",
+          "text-11",
+          "text-11"
+        ],
+        "plain_words": [
+          "text-9",
+          "text-8",
+          "text-8"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; payee already added by another account",
+      "updates": 14,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-11",
+          "text-11",
+          "text-11"
+        ],
+        "plain_words": [
+          "text-9",
+          "text-13",
+          "text-13"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee",
+      "updates": 13,
+      "full": {
+        "plain_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-16",
+        "text-16",
+        "text-16"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-12",
+          "text-12",
+          "text-13"
+        ],
+        "plain_words": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ],
+        "mem0_words": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; payee already added by another account; caller number already heard about another account",
+      "updates": 13,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-12",
+        "text-12",
+        "text-13"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-9",
+          "text-8",
+          "text-8"
+        ],
+        "mem0_words": [
+          "text-13",
+          "text-13",
+          "text-13"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; device already used by another account; payee already added by another account",
+      "updates": 11,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-8",
+          "text-8",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account",
+      "updates": 11,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-8",
+          "text-8",
+          "text-9"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; device already used by another account; payee already added by another account; caller number already heard about another account",
+      "updates": 10,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-12",
+        "text-12",
+        "text-7"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-8",
+          "text-8",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-12",
+          "text-12",
+          "text-7"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; caller number already heard about another account",
+      "updates": 7,
+      "full": {
+        "plain_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-7",
+        "text-7",
+        "text-7"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "plain_words": [
+          "text-7",
+          "text-7",
+          "text-7"
+        ],
+        "mem0_words": [
+          "text-7",
+          "text-7",
+          "text-7"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; payee already added by another account",
+      "updates": 7,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-8",
+          "text-8",
+          "text-12"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added",
+      "updates": 6,
+      "full": {
+        "plain_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-12",
+          "text-12",
+          "text-8"
+        ],
+        "plain_words": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ],
+        "mem0_words": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; device already used by another account",
+      "updates": 6,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-8",
+          "text-8",
+          "text-12"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; caller number already heard about another account",
+      "updates": 6,
+      "full": {
+        "plain_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-12",
+        "text-12",
+        "text-13"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-8",
+          "text-8",
+          "text-9"
+        ],
+        "plain_words": [
+          "text-12",
+          "text-12",
+          "text-13"
+        ],
+        "mem0_words": [
+          "text-12",
+          "text-12",
+          "text-13"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; payee already added by another account; caller number already heard about another account",
+      "updates": 6,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-12",
+        "text-12",
+        "text-13"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-8",
+          "text-8",
+          "text-9"
+        ],
+        "mem0_words": [
+          "text-12",
+          "text-12",
+          "text-13"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; device already used by another account",
+      "updates": 5,
+      "full": {
+        "plain_words": [],
+        "mem0_words": [
+          "text-1",
+          "text-2",
+          "text-3",
+          "text-4"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-1",
+          "text-1",
+          "text-2"
+        ],
+        "plain_words": [
+          "text-1",
+          "text-1",
+          "text-2"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; transfer limit changed; device already used by another account; payee already added by another account",
+      "updates": 5,
+      "full": {
+        "plain_words": [],
+        "mem0_words": [
+          "text-3",
+          "text-4"
+        ]
+      },
+      "live": [
+        "text-2",
+        "text-2",
+        "text-2"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-4",
+          "text-4",
+          "text-4"
+        ],
+        "plain_words": [
+          "text-4",
+          "text-4",
+          "text-4"
+        ],
+        "mem0_words": [
+          "text-2",
+          "text-2",
+          "text-2"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; session continued on a different device fingerprint; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account",
+      "updates": 5,
+      "full": {
+        "plain_words": [],
+        "mem0_words": []
+      },
+      "live": [
+        "text-1",
+        "text-1",
+        "text-2"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "plain_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee",
+      "updates": 3,
+      "full": {
+        "plain_words": [
+          "text-1",
+          "text-2",
+          "text-3",
+          "text-4"
+        ],
+        "mem0_words": [
+          "text-1",
+          "text-2",
+          "text-3",
+          "text-4"
+        ]
+      },
+      "live": [
+        "text-16",
+        "text-16",
+        "text-16"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-2",
+          "text-2",
+          "text-2"
+        ],
+        "plain_words": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ],
+        "mem0_words": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account",
+      "updates": 3,
+      "full": {
+        "plain_words": [],
+        "mem0_words": [
+          "text-1",
+          "text-2",
+          "text-3",
+          "text-4"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-2",
+          "text-2",
+          "text-2"
+        ],
+        "plain_words": [
+          "text-2",
+          "text-2",
+          "text-2"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; transfer limit changed; payee already added by another account",
+      "updates": 3,
+      "full": {
+        "plain_words": [],
+        "mem0_words": [
+          "text-3",
+          "text-4"
+        ]
+      },
+      "live": [
+        "text-2",
+        "text-2",
+        "text-2"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-4",
+          "text-4",
+          "text-4"
+        ],
+        "plain_words": [
+          "text-4",
+          "text-4",
+          "text-4"
+        ],
+        "mem0_words": [
+          "text-2",
+          "text-2",
+          "text-2"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; caller number already heard about another account",
+      "updates": 3,
+      "full": {
+        "plain_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-7",
+        "text-7",
+        "text-7"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "plain_words": [
+          "text-7",
+          "text-7",
+          "text-7"
+        ],
+        "mem0_words": [
+          "text-7",
+          "text-7",
+          "text-7"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; device already used by another account; caller number already heard about another account",
+      "updates": 3,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-7",
+        "text-7",
+        "text-7"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-6",
+          "text-6",
+          "text-6"
+        ],
+        "plain_words": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-7",
+          "text-7",
+          "text-7"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; caller number already heard about another account",
+      "updates": 3,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-7",
+        "text-7",
+        "text-7"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-6",
+          "text-6",
+          "text-6"
+        ],
+        "plain_words": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-7",
+          "text-7",
+          "text-7"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; caller number already heard about another account",
+      "updates": 3,
+      "full": {
+        "plain_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-12",
+        "text-12",
+        "text-13"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-8",
+          "text-8",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-12",
+          "text-12",
+          "text-7"
+        ],
+        "mem0_words": [
+          "text-12",
+          "text-12",
+          "text-7"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; device already used by another account; caller number already heard about another account",
+      "updates": 3,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-12",
+        "text-12",
+        "text-7"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-8",
+          "text-8",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-12",
+          "text-12",
+          "text-7"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; caller number already heard about another account",
+      "updates": 3,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-12",
+        "text-12",
+        "text-13"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-8",
+          "text-8",
+          "text-9"
+        ],
+        "mem0_words": [
+          "text-12",
+          "text-12",
+          "text-13"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; transfer limit changed",
+      "updates": 2,
+      "full": {
+        "plain_words": [
+          "text-3",
+          "text-4"
+        ],
+        "mem0_words": [
+          "text-3",
+          "text-4"
+        ]
+      },
+      "live": [
+        "text-2",
+        "text-2",
+        "text-2"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-4",
+          "text-4",
+          "text-4"
+        ],
+        "plain_words": [
+          "text-2",
+          "text-2",
+          "text-2"
+        ],
+        "mem0_words": [
+          "text-2",
+          "text-2",
+          "text-2"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; transfer limit changed",
+      "updates": 2,
+      "full": {
+        "plain_words": [
+          "text-3",
+          "text-4"
+        ],
+        "mem0_words": [
+          "text-3",
+          "text-4"
+        ]
+      },
+      "live": [
+        "text-1",
+        "text-1",
+        "text-2"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-3",
+          "text-3",
+          "text-3"
+        ],
+        "plain_words": [
+          "text-1",
+          "text-1",
+          "text-2"
+        ],
+        "mem0_words": [
+          "text-1",
+          "text-1",
+          "text-2"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; transfer limit changed; device already used by another account; payee already added by another account",
+      "updates": 2,
+      "full": {
+        "plain_words": [],
+        "mem0_words": [
+          "text-3",
+          "text-4"
+        ]
+      },
+      "live": [
+        "text-1",
+        "text-1",
+        "text-2"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-3",
+          "text-3",
+          "text-3"
+        ],
+        "plain_words": [
+          "text-3",
+          "text-3",
+          "text-3"
+        ],
+        "mem0_words": [
+          "text-1",
+          "text-1",
+          "text-2"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account",
+      "updates": 2,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-6",
+          "text-6",
+          "text-6"
+        ],
+        "plain_words": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account",
+      "updates": 2,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-6",
+          "text-6",
+          "text-6"
+        ],
+        "plain_words": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account; caller number already heard about another account",
+      "updates": 2,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-7",
+        "text-7",
+        "text-7"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-6",
+          "text-6",
+          "text-6"
+        ],
+        "plain_words": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-7",
+          "text-7",
+          "text-7"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; payee already added by another account",
+      "updates": 2,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-6",
+          "text-6",
+          "text-6"
+        ],
+        "plain_words": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; payee already added by another account; caller number already heard about another account",
+      "updates": 2,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11"
+        ]
+      },
+      "live": [
+        "text-7",
+        "text-7",
+        "text-7"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-6",
+          "text-6",
+          "text-6"
+        ],
+        "plain_words": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-7",
+          "text-7",
+          "text-7"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; payee already added by another account",
+      "updates": 2,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-6",
+          "text-6",
+          "text-6"
+        ],
+        "plain_words": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; transfer limit changed; device already used by another account; caller number already heard about another account",
+      "updates": 2,
+      "full": {
+        "plain_words": [],
+        "mem0_words": []
+      },
+      "live": [
+        "text-8",
+        "text-8",
+        "text-10"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "mem0_words": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; session continued on a different device fingerprint; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee; device already used by another account; payee already added by another account; caller number already heard about another account",
+      "updates": 2,
+      "full": {
+        "plain_words": [],
+        "mem0_words": []
+      },
+      "live": [
+        "text-10",
+        "text-10",
+        "text-10"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "mem0_words": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; activity from a hosting provider network; activity outside the home country; new payee added; large transfer to a recently added payee; transfer limit changed; device already used by another account",
+      "updates": 1,
+      "full": {
+        "plain_words": [],
+        "mem0_words": [
+          "text-3",
+          "text-4"
+        ]
+      },
+      "live": [
+        "text-2",
+        "text-2",
+        "text-2"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-3",
+          "text-3",
+          "text-3"
+        ],
+        "plain_words": [
+          "text-3",
+          "text-3",
+          "text-3"
+        ],
+        "mem0_words": [
+          "text-2",
+          "text-2",
+          "text-2"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; device already used by another account",
+      "updates": 1,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-6",
+          "text-6",
+          "text-6"
+        ],
+        "plain_words": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; device already used by another account; payee already added by another account",
+      "updates": 1,
+      "full": {
+        "plain_words": [
+          "text-6",
+          "text-10",
+          "text-11"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-15",
+        "text-15",
+        "text-15"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-6",
+          "text-6",
+          "text-6"
+        ],
+        "plain_words": [
+          "text-5",
+          "text-5",
+          "text-5"
+        ],
+        "mem0_words": [
+          "text-15",
+          "text-15",
+          "text-15"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; phone or email change; support contact about second factor, phone or email; support call from an unregistered number; new payee added; large transfer to a recently added payee",
+      "updates": 1,
+      "full": {
+        "plain_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ],
+        "mem0_words": [
+          "text-5",
+          "text-6",
+          "text-7",
+          "text-8",
+          "text-9",
+          "text-10",
+          "text-11",
+          "text-12",
+          "text-13"
+        ]
+      },
+      "live": [
+        "text-16",
+        "text-16",
+        "text-16"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-7",
+          "text-7",
+          "text-7"
+        ],
+        "plain_words": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ],
+        "mem0_words": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    },
+    {
+      "question": "login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact; support contact about second factor, phone or email; support call from an unregistered number; new payee added; transfer limit changed; device already used by another account; caller number already heard about another account",
+      "updates": 1,
+      "full": {
+        "plain_words": [],
+        "mem0_words": []
+      },
+      "live": [
+        "text-8",
+        "text-8",
+        "text-10"
+      ],
+      "searches": {
+        "fakemeko_as_it_is": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "plain_words": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "mem0_words": [
+          "text-10",
+          "text-10",
+          "text-10"
+        ],
+        "shortest_first": [
+          "text-16",
+          "text-16",
+          "text-16"
+        ]
+      }
+    }
+  ]
+}

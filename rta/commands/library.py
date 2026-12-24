@@ -18,6 +18,11 @@ def register(commands: argparse._SubParsersAction) -> None:
         " of the live run, or once on live Meko (docs/pattern-library.md)",
     )
     add_options(library, "library")
+    library.add_argument(
+        "--extra-word", action="store_true",
+        help="ask each question with one more word that no pattern holds, and none twice: a live run of its"
+        " own, or its dry run (docs/library-ranking.md)",
+    )  # fmt: skip
     library.set_defaults(handler=_library)
 
 
@@ -61,7 +66,10 @@ async def _run(args: argparse.Namespace, settings: Any, options: Any) -> int:
 
     print(f"reading the {len(library.SEEDS)} development worlds ...", flush=True)
     worlds = [await library.read_world(seed) for seed in library.SEEDS]
-    plan = library_live.plan_of(worlds)
+    plan = library_live.plan_of(worlds, extra_word=args.extra_word)
+    if args.extra_word and not (args.check or args.live_confirm):
+        _print_run(await library_live.rehearse(plan, args.out, options, settings), live=False)
+        return 0
     if not (args.check or args.live_confirm):
         counted = await library.study(worlds, library.SIZES)
         args.out.mkdir(parents=True, exist_ok=True)
@@ -74,7 +82,7 @@ async def _run(args: argparse.Namespace, settings: Any, options: Any) -> int:
     with tempfile.TemporaryDirectory(prefix="rta-library-") as folder:  # the calls, counted offline
         offline = await library_live.rehearse(plan, Path(folder), options, settings)
     if args.check:
-        lines = report(library_live.KIND, settings, options, offline["allocation"])
+        lines = report(plan.kind, settings, options, offline["allocation"])
         return print_check(lines, "library run", offline["live_minutes"])
     record = await library_live.run_library(plan, args.out, options, settings, offline["allocation"])
     _print_run(record, live=True)
@@ -141,6 +149,14 @@ def _print_run(record: Mapping[str, Any], *, live: bool) -> None:
         print(f"queries by {name} shared with FakeMeko: {shared}")
     print(f"asked again: {asked['repeated']}, the same answer {answers['repeats_the_same']}, the same"
           f" patterns in any order {answers['repeats_the_same_in_any_order']}")  # fmt: skip
+    if "extra_word" in record:
+        extra = record["extra_word"]
+        print(f"each question had one more word, {extra['word']!r}; memories in the answers that hold it:"
+              f" {extra['memories_with_it']}")  # fmt: skip
+        if live:
+            print(
+                f"by the rule of docs/library-ranking.md, the extra word: {extra['reading'] or 'cannot tell'}"
+            )
     if live:
         print(f"it took {record['minutes']} minutes")
     else:

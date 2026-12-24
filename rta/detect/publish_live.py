@@ -561,7 +561,10 @@ def public_of(record: Any, *, rehearsal: bool = False) -> dict[str, Any]:
         raise Refused("live.json is no JSON object")
     kind = record.get("pool")
     if not isinstance(kind, str) or kind not in _KINDS:
-        raise Refused("this is no run of rta showcase, rta secondlive or rta library")
+        raise Refused(
+            "this is no run of rta showcase, rta secondlive or rta library (one with --extra-word is not"
+            " published this way)"
+        )
     status, backend = record.get("status"), record.get("backend")
     if status == "failed":
         raise Refused("the run failed: only a completed run is published (the page says what to do)")
