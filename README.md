@@ -79,9 +79,9 @@ Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef
 
 ![The same attack, one detector: never flagged without memory, blocked with it](docs/images/demo.gif)
 
-_Development world 105, fixed rules, FakeMeko; chosen to show recall, not a result. The study caught 35 attacks only
-with memory and 2 only without. Of the 35, 30 had an exact identifier of a confirmed attack, which needs no Meko; 3
-had a recalled pattern instead, 2 neither._
+_Development world 105, fixed rules, FakeMeko; chosen to show recall, not a result. Of the attacks by
+returning crews, the study caught 35 only with memory and 2 only without. Of the 35, 30 had an exact identifier of a
+confirmed attack, which needs no Meko; 3 had a recalled pattern instead, 2 neither._
 
 ## Does sharing help?
 
