@@ -139,7 +139,7 @@ def _colliding(name: str, worlds: Sequence[Replayed], without: Sequence[Replayed
     for world, plain in zip(worlds, without, strict=True):
         run = world.runs[name]
         actions: dict[str, set[str]] = {}
-        for d in run.decisions:
+        for d in _on_genuine_events(run):
             actions.setdefault(d["account_id"], set()).add(d["action"])
         for collision in world.collisions:
             top = run.customer_max[collision.account_id]
@@ -159,6 +159,13 @@ def _colliding(name: str, worlds: Sequence[Replayed], without: Sequence[Replayed
         "stepped_up_only": sum(n for top, n in tops.items() if STEP_UP_AT <= top < CUTOFF),
         "highest_scores": {str(top): tops[top] for top in sorted(tops)},
     }
+
+
+def _on_genuine_events(run: WorldRun) -> list[dict[str, Any]]:
+    """The decisions that can be a false alarm. A bot's failed login on a genuine customer's account is an
+    attack event, and a flag on it is none."""
+    genuine = {r["event_id"] for r in run.world.labels if not r["is_attack"]}
+    return [d for d in run.decisions if d["event_id"] in genuine]
 
 
 def _others(name: str, worlds: Sequence[Replayed], without: Sequence[Replayed]) -> dict[str, int]:
@@ -199,8 +206,8 @@ def _reasons(worlds: Sequence[Replayed], without: Sequence[Replayed]) -> dict[st
     signals: Counter[str] = Counter()
     customers = without_points = at_collision = 0
     for world, plain in zip(worlds, without, strict=True):
-        decisions = world.memory.decisions
-        behind = evidence_at(world.memory.traces, decisions)
+        behind = evidence_at(world.memory.traces, world.memory.decisions)
+        decisions = _on_genuine_events(world.runs[MEMORY])
         for collision in world.collisions:
             if plain.runs[MEMORY].customer_max.get(collision.account_id, 0) >= CUTOFF:
                 continue

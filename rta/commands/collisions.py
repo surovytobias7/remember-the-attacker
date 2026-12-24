@@ -47,7 +47,8 @@ def render(report: Mapping[str, Any]) -> str:
         f"development worlds {report['seeds'][0]}-{report['seeds'][-1]}, rules agents, FakeMeko, cutoff"
         f" {report['cutoff']}; exploratory, not a result of the study",
         f"{'collisions':<12}{'detector':<18}{'wave 2':>9}{'wave 1':>9}{'genuine flagged':>17}"
-        f"{'colliding':>11}{'flagged':>9}{'blocked':>9}{'step-up':>9}{'anyway':>8}  wave 2 at most 1% / 2% / 5% flagged",
+        f"{'colliding':>11}{'flagged':>9}{'blocked':>9}{'step-up':>9}{'anyway':>8}"
+        "  wave 2 at most 1% / 2% / 5% flagged",
     ]
     for row in report["settings"]:
         for name, words in NAMES.items():

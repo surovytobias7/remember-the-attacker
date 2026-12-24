@@ -536,6 +536,8 @@ The protocol asks for these too, and the evaluator's report does not have them:
   alarm here: in arm C's 20 reported runs, 0 genuine customers had one. In a real bank it can (a mule account
   that also receives genuine payments, a shared VPN exit), and memory's false alarms would have to be
   measured there. That C flags no more genuine customers than A rests partly on this.
+  [A stress test outside the study](shared-identifier-stress.md) adds such customers to development worlds, with
+  rules agents: there memory flags clearly more genuine customers than the rules alone.
 - **Wave 3 weakness.** C caught 2/100 wave-3 campaigns against A's 10/100; memory of confirmed
   campaigns does not generalise to new playbooks on new infrastructure here (see above).
 - **Budget overruns per world.** Pooled benign rates are under 5%, but arms A, B and C each exceed
