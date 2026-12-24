@@ -22,9 +22,9 @@ questions. The scores in the long answers, with Meko's own similarity in bracket
 | orchard | **0.437** (0.867) | 0.855 (0.855) | **0.806** (0.806) | 0.801 (0.801) |
 
 - **Meko itself finds the full memory the most similar** each time. Its score is what puts it last of its topic.
-- **Shown, 3 of 3:** holding every word lowers the score. **Ruled out** for these texts: all eight other causes
+- **Shown, 3 of 3:** holding every word lowered the score. **Ruled out** for these texts: all eight other causes
   below.
-- **The way around works.** With "ocarina" added, the full memory came first in 6 of 6 answers, 3 of
+- **The way around worked.** With "ocarina" added, the full memory came first in 6 of 6 answers, 3 of
   `memory_search` and 3 of `context_search`.
 - **The number is the one that public code gives.** In all 12 answers that held a lowered score, it was
   (similarity + 0.0070336) / 2, whatever the topic, the order of the words, the asker or the tool. mem0's formula
@@ -33,7 +33,7 @@ questions. The scores in the long answers, with Meko's own similarity in bracket
   longer questions. So Meko's answers look like mem0's word score, with each memory divided by what it earned. We
   still do not see Meko's code.
 
-These are twelve made-up memories on one day. They show that Meko has this effect, not that it explains each of
+These are twelve made-up memories on one day. They show that Meko had this effect, not that it explains each of
 the 88 questions without such a signal in the tuning runs. Those runs did not keep the similarity. Every answer is in
 [`results/search-probe.json`](results/search-probe.json), and a test reads them again with the rule.
 

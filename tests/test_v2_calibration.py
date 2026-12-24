@@ -273,6 +273,20 @@ def test_the_published_result_and_its_page():
     assert c["false_positive_customers"] - a["false_positive_customers"] == 4  # "four more"
     assert sum(in_h.values()) - sum(in_c.values()) == 1  # "one catch"
     assert h["false_positive_customers"] - c["false_positive_customers"] == 1  # "one false alarm"
+    # The comparison with the study: docs/results/eval.json.
+    arms = json.loads((docs / "results" / "eval.json").read_text("utf-8"))["arms"]
+    study_a, study_c = arms["A"], arms["C"]
+    assert (fit["cutoffs"]["A"], fit["cutoffs"]["C"]) == (study_a["cutoff"], study_c["cutoff"])
+    assert "come out as in the study" in text
+    early_a, early_c = (arm["caught_before_by_wave"] for arm in (study_a, study_c))
+    assert in_c["2"] > in_a["2"]
+    assert early_c["2"] > early_a["2"]
+    assert "On returning attackers memory helps here as in the study" in text
+    fewer = f"({early_c['3']} against {early_a['3']} of {study_a['campaigns_by_wave']['3']})"
+    assert early_c["3"] < early_a["3"]
+    assert f"in the study memory caught fewer than no memory {fewer}" in text
+    assert study_a["benign_fp_customers"] - study_c["benign_fp_customers"] == 1  # "one fewer"
+    assert "in the study it flagged one fewer" in text
     assert f"| Within {allowed} |" in text
     flagged = combined["false_positive_customers"]
     protocol = " ".join((docs / "v2-protocol.md").read_text("utf-8").split())
