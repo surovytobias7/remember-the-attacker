@@ -188,9 +188,12 @@ What is left for a search:
 - **Text without steps**, such as an analyst's note or a playbook, where code has nothing to check. This
   page does not measure that.
 
+<!-- live-result: `rta publish` writes this section, never by hand -->
+<!-- /live-result -->
+
 ## The live run
 
-**It has not run.** `rta library --live-confirm` stores the 60 patterns in one new datapack on live Meko and
+**It <!-- live-status -->has not run<!-- /live-status -->.** `rta library --live-confirm` stores the 60 patterns in one new datapack on live Meko and
 asks the 42 different queries of the 224 updates, so no sample is needed. It then asks the ten most used
 once more. The rule above says what is reported. One count was added after the offline result and before any
 live run: how many of a query's three answers have the same **text** as on FakeMeko, because patterns with

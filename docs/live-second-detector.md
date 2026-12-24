@@ -1,8 +1,8 @@
 # Two detectors that share only Meko, once on live Meko
 
 **Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it. This page prepares
-one live run of the case that [`docs/second-detector.md`](second-detector.md) counts offline. **It has not run on live
-Meko. Every number on this page is counted on FakeMeko or calculated.** All times are UTC.
+one live run of the case that [`docs/second-detector.md`](second-detector.md) counts offline. **It <!-- live-status -->has not run on live
+Meko. Every number<!-- /live-status --> on this page is counted on FakeMeko or calculated.** All times are UTC.
 
 > **The question.** One detector learns from the analysts and stores what it learned on Meko. Another one starts
 > empty and can reach nothing of the first but that. Does live Meko give it back in a form that the second detector
@@ -10,6 +10,9 @@ Meko. Every number on this page is counted on FakeMeko or calculated.** All time
 
 In the project's other live runs one process both wrote the memories and read them, and it kept its own copy of each
 pattern. So they could not show this.
+
+<!-- live-result: `rta publish` writes this section, never by hand -->
+<!-- /live-result -->
 
 ## The rule
 
