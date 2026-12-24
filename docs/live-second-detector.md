@@ -1,7 +1,7 @@
 # Two detectors that share only Meko, once on live Meko
 
 **Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it. This page prepares
-one live run of the case that [`docs/second-detector.md`](second-detector.md) counts offline. **It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result)). Every other number<!-- /live-status --> on this page is counted on FakeMeko or calculated.** All times are UTC.
+one live run of the case that [`docs/second-detector.md`](second-detector.md) counts offline. **It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result)). Every other number<!-- /live-status --> on this page is counted on FakeMeko or calculated, except what [Meko's portal](#what-to-look-at-in-the-portal) showed after the run.** All times are UTC.
 
 > **The question.** One detector learns from the analysts and stores what it learned on Meko. Another one starts
 > empty and can reach nothing of the first but that. Does live Meko give it back in a form that the second detector
@@ -59,7 +59,8 @@ The run calls nothing of it incomplete.
 It took 54 minutes. Every number of this section is from [`results/second-live.json`](results/second-live.json).
 <!-- /live-result -->
 
-**Three of its decisions, step by step:** [a catch, a forgery and a miss](three-decisions.md).
+**Three of its decisions, step by step:** [a catch, a forgery and a miss](three-decisions.md), two of them with
+pictures from Meko's own portal.
 
 ## The rule
 
@@ -243,8 +244,11 @@ uv run rta decision conversation.json --event ev-01545
 uv run rta decision conversation.json --trace "$RUNS"/<run id>/detector-2.trace.jsonl
 ```
 
-Nobody has opened these pages for such a run yet. Before anything is published, cut out the account's name, email
-address and ids.
+On the evening of 24 December 2026, after the run, the turn of 1. and the four turns of 2. were opened. They say what
+the list expects ([two pictures](three-decisions.md)). Of the patterns datapack only the overview was opened: it counts
+4 memories, but does not show their metadata. For the signals datapack the portal counts 350 memories. Together that is
+354, and the run was to write [179](#what-it-costs): Meko probably adds some of its own, [as after the showcase](live-showcase.md#numbers-of-the-portal-that-need-an-explanation).
+Before anything is published, cut out the account's name, email address and ids.
 
 ## What may be said afterwards
 

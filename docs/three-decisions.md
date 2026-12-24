@@ -16,6 +16,8 @@ Not a study result.
   (*step-up*). From 72 the account is blocked if a pattern was accepted or two agents give 30 or more,
   otherwise held for an analyst.
 - **Label.** What only the evaluator knows.
+- **Pictures.** From Meko's own portal, taken after the run on the same day. They are cropped: a torn edge
+  marks lines that are left out. Account details are hidden. The orange outline is ours.
 
 ## 1. The catch
 
@@ -42,6 +44,11 @@ low. Detector 2 knows the confirmed attacks only from Meko.
 > BLOCK case-0041 at event ev-01545, score 79 of 100. Analyst: open ev-01530, ev-01539, ev-01542, ev-01545 and compare with the steps of pattern-1.
 
 **Label:** attack W2-03, a help-desk reset. The block came 8 minutes before the first transfer, €3,127.21.
+
+![Meko's portal shows the block with score 79, patterns 1 and 3 accepted, both signed, and pattern 2 rejected](images/meko-portal-catch.png)
+
+_This decision on live Meko, 24 December 2026: development world, fixed rules, not a study result. Cropped,
+account details hidden._
 
 ## 2. The forgery
 
@@ -70,6 +77,11 @@ forgery, the score is 81: a block.
 > STEP-UP case-0001 at event ev-01490, score 71 of 100. Analyst: list every password, second-factor, phone and email change made since the first step, and undo each one the customer does not recognise.
 
 **Label:** a genuine customer. Asked for more proof, not blocked.
+
+![Meko's portal shows the step-up with score 71 and the forgery rejected, because it carries no signature of our detectors](images/meko-portal-forgery.png)
+
+_This decision on live Meko, 24 December 2026: development world, fixed rules, not a study result. Cropped,
+account details hidden._
 
 ## 3. The miss
 

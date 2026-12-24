@@ -8,7 +8,7 @@ With `--store postgres` the same run also keeps its events, exact joins, confirm
 decisions in PostgreSQL, on Meko's AMP or any other server: one run then shows both halves of the design
 together.
 **It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result)). Every other number<!-- /live-status --> on this page is counted on FakeMeko, measured on a local database or
-calculated.** The code is
+calculated, except what [Meko's portal](#what-to-look-at-in-the-portal) showed after the run.** The code is
 [`rta/detect/showcase.py`](../rta/detect/showcase.py) and, for the database,
 [`rta/detect/showcase_store.py`](../rta/detect/showcase_store.py). All times are UTC.
 
@@ -287,20 +287,23 @@ run still going on 31 December at 23:30 stops itself. No reported world is ever 
 ## What to look at in the portal
 
 The two datapacks are named `rta-showcase-105-<start>-signals` and `-patterns`; the log prints both names.
-The names of the pages below are from Meko's documentation of December 2026. Nobody has opened them for
-such a run yet.
+After the run of 24 December 2026 these pages were opened, the same evening. "Seen" says what they showed.
 
 1. **Patterns datapack, knowledge base:** the six playbooks (`pb-*.md`) and the three cards
    (`pattern-1.md` to `pattern-3.md`). Screenshot: the list, with one card open.
+   *Seen:* nine files, and the first five of the list `INDEXED` ([picture](#two-pictures)). No card was opened.
 2. **Signals datapack, Conversations, `rta-decider showcase-105-..., turns 121-160`:** one decision turn
    per case update, 40 to a conversation. The log names the conversation and the turn of `case-0046`
    (offline it is turn 140 of 233, the 20th of this one). Open it, and its **Decision trace**.
    [The turn](#the-decision-turn) holds the whole decision. Screenshot: this turn.
+   *Seen:* six conversations, and the whole turn ([picture](#two-pictures)). Its Decision trace was not opened.
 3. **Signals datapack, Artifacts:** `case-0046.ev-01299.json`. Its SHA-256 is the one in the turn.
    Screenshot: the artifact next to the turn's hash.
+   *Seen:* 233 artifacts. This one was not opened, so its hash was not compared.
 4. **Patterns datapack, Self-learning:** the logged pattern searches with Meko's own quality bands.
    Screenshot: one search of a case that the log names. Not the list: its newest searches are from wave 3's
    days.
+   *Seen:* only the summary, 239 searches. No single search was opened.
 5. **The database** has no page here that we know of. The log counts what this run committed there, from the
    line `in PostgreSQL ...` on. Screenshot: these lines.
 
@@ -310,6 +313,34 @@ that update. Say which of the two it was, and show another case of the list or n
 
 Before anything is published, cut out the account's name, email address and ids. The four token records
 say 0 in and 0 out, because rules agents call no model: they show that the call works, not a cost.
+
+### Two pictures
+
+![Meko's portal shows the block of case-0046 with score 76: it follows the confirmed pattern-2, and the turn names a playbook, a pattern card and a case file with its sha256](images/meko-portal-showcase.png)
+
+_Live Meko, 24 December 2026: the decision turn of `case-0046`, a chosen example. Development world, fixed rules, not a
+study result. Cropped: a torn edge marks lines that are left out. Account details are hidden._
+
+![Meko's portal lists files of the knowledge base, three pattern cards and two playbooks, each with the status INDEXED](images/meko-portal-knowledge.png)
+
+_The same run's knowledge base: the first five of its nine files. Development world, fixed rules, not a study result.
+Cropped, account details hidden._
+
+### Numbers of the portal that need an explanation
+
+Do not show these without it:
+
+- **Memories: 469**, 466 in the signals datapack and 3 in the patterns datapack. The run wrote 236. The other 233 are as
+  many as its decision turns, and the portal notes "1 memory extracted" at both turns that we looked at. So Meko
+  probably made them itself, [from the turns' input](#the-decision-turn).
+- **"80 llm calls"** at a conversation of 40 turns. The run's agents call no model. These are probably Meko's own
+  calls, for the same extraction.
+- **"Strong-match searches 29%"**, with the advice to add context for 169 searches. This is Meko's own band by search
+  score. It is no hit rate of the detector, whose code never uses that score: `case-0046` was blocked on a pattern with the
+  score 0.422.
+- **"No retrieval data yet"** in the signals datapack, although the run searched there at its case updates. The portal
+  probably counts `context_search` only, and those searches are `memory_search`.
+- **"84% saved"** in tokens is Meko's own estimate against a baseline of its own. We measured no saving.
 
 ## The decision turn
 
