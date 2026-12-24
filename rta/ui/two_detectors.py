@@ -86,7 +86,7 @@ SHORT = {
 
 # The study's totals over the 20 development worlds (docs/results/second-detector.json; a test compares).
 COUNTS = (
-    "**One chosen example, not a result.** On 20 development worlds (FakeMeko) B caught 71 of 120 later "
+    "**One chosen example, not a result.** On 20 development worlds (FakeMeko, rule-based agents) B caught 71 of 120 later "
     "attacks with A's patterns, 49 with Meko but without them, 41 without Meko. **Against it:** a plain "
     "shared list does as well (72), nearly all that the patterns add is one attack type, and more genuine "
     "customers were flagged: 42, 40 and 38."

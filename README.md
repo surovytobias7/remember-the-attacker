@@ -90,15 +90,18 @@ On twenty other simulated months, [a second detector with Claude agents](docs/se
 | The second detector | Returning attacks caught, of 120 | Genuine customers flagged, of 2,680 |
 |---|---|---|
 | **with A's signed patterns from Meko** | **67** | 43 |
-| with only its own notes on Meko | 34 | 38 |
+| with Meko, but without taking A's patterns | 34 | 38 |
 | without Meko | 36 | 47 |
 
-A detector that never stopped caught 110 and flagged 61: it saw the earlier attacks itself, with their exact
-identifiers. With fixed rules the second detector caught [71, 49 and 41](docs/second-detector.md).
+As in our study, the detector flags from a score of 89 with Meko and 88 without. At 89 for both, it is 34 and 30
+instead of 34 and 36. A detector that never stopped caught 110 and flagged 61: it saw the earlier attacks itself, with
+their exact identifiers. With fixed rules the second detector [caught 71, 49 and 41](docs/second-detector.md) and
+flagged 42, 40 and 38.
 
 Nearly all that A's patterns add is against one kind of attack: the help desk is talked into a reset (the attack above
-is of another kind). Any shared list would do as well. With lower cutoffs, which flag far more genuine customers, the
-patterns add nearly nothing. (FakeMeko, months we developed on; **not a study result**.)
+is of another kind). Any shared list would do as well. If the score needed is lowered to 80 or 72, far more
+genuine customers are flagged and the patterns add one attack or none. (FakeMeko, months we developed on;
+**not a study result**.)
 
 ## On live Meko
 

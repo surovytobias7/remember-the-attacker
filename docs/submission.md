@@ -141,9 +141,10 @@ On the 20 development worlds, on FakeMeko, a second detector starts empty after 
 | without Meko | 36 (47) | 7 (45) | 41 (38) | 0 (38) |
 | the detector that ran all the time | 110 (61) | 50 (62) | 110 (58) | 58 (58) |
 
-Nearly all that the patterns add is one attack, the help-desk reset, and a plain shared list would do as well. The gain
-is there at the study's cutoffs of 88 and 89; at 72 and 80, where many more genuine customers are flagged, it is one
-attack or none. The rule for the Claude count was committed before its code and its run. Neither count is a study
+Nearly all that the patterns add is one attack, the help-desk reset, and a plain shared list would do as well. Claude
+agents are counted at the study's cutoffs, 88 without Meko and 89 with it; at 89 for both, the detector without Meko
+catches 30 instead of 36, and 1 instead of 7. With Claude agents at cutoffs of 72 and 80, where many more genuine
+customers are flagged, the patterns add one attack or none. The rules agents are counted at their own cutoff, 72. The rule for the Claude count was committed before its code and its run. Neither count is a study
 result ([Claude agents](second-detector-model.md), [rules agents](second-detector.md)).
 
 ## One decision in one minute
