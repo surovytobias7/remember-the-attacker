@@ -78,11 +78,20 @@ true because its part is INCOMPLETE, write "may stay" and why into its row here.
 **If the video is already recorded,** its Meko card and shot 10 say "by hand" and "only offline" of parts that the
 detector has now used live. Tell the owner, who decides whether it is made again.
 
-**If the run used the event store on AMP** and the section says so, these change too: in `docs/meko-usage.md` the
-scorecard's row "Postgres inside the context" (with `SCORECARD` and the Meko card) and the row "AMP Postgres" ("the
-detector's AMP run is still to be measured"), in `docs/event-store.md` "no detection run yet" and "The run on Meko AMP
-is still to be measured", and in `docs/live-showcase.md` the section "What only a live try can show". If the store
-stopped, say nothing of the database anywhere.
+**If the run used the event store on AMP** and the section says so, these change too. If it did not, or the store
+stopped, each may stay: then say nothing of the database anywhere.
+
+| File | Now | After |
+|---|---|---|
+| `docs/meko-usage.md` | "The detector: no, only on local PostgreSQL" | The scorecard, its row "Postgres inside the context": yes, in the showcase. It may stay without AMP. |
+| `scripts/record_demo.py` | "Yes, by hand: a load test on Meko AMP." | `SCORECARD`, together with the row above and the Meko card. It may stay without AMP. |
+| `docs/meko-usage.md` | "on Meko AMP only a load benchmark has run." | On Meko AMP the showcase ran once: a link. It may stay without AMP. |
+| `docs/meko-usage.md` | "Measured on local PostgreSQL only: the AMP endpoint is down, so the detector's AMP run is still to be measured." | The row "AMP Postgres": the same. It may stay without AMP. |
+| `docs/event-store.md` | "no detection run yet" | The showcase, with its link. It may stay without AMP. |
+| `docs/event-store.md` | "The run on Meko AMP is still to be measured (the endpoint is down)" | `rta showcase` ran there once: what its section says. The times of `rta run` there are still not measured. It may stay without AMP. |
+| `docs/detection.md` | "**Meko AMP is still to be measured**: its endpoint is down until the owner re-creates it." | `rta showcase` ran there once; `rta run` was not timed there. It may stay without AMP. |
+| `docs/detection.md` | "and the run on Meko AMP is still to be measured." | The same. It may stay without AMP. |
+| `docs/live-showcase.md` | "The event store has run on AMP only as a load benchmark" | The section "What only a live try can show": what the run showed. It may stay without AMP. |
 
 ### After `rta secondlive`
 
