@@ -163,7 +163,7 @@ comes closest to a flag without getting one. On world 104 there is none, so ther
 detectors can read does as well as Meko. And a rejected memory can still do something: it takes a place in a
 search. On world 100 that changes one of B's 1,040 decisions, and the tab says so there.
 
-![The second detector on development world 105: three boxes for detector A, Meko and detector B, the button to plant a forged pattern, detector B without Meko (never flagged) and with Meko (blocked 13 minutes before the cash-out), the chart of both scores with the moment B takes confirmed-2 from Meko, beside it the signature check and the steps that matched, and under it the study's counts with what speaks against them](images/ui-second-detector.png)
+![The second detector on development world 105: three boxes for detector A, Meko and detector B, the button to plant a forged pattern, detector B without Meko (never flagged) and with Meko (blocked 13 minutes before the cash-out), the chart of both scores with the moment B takes confirmed-2 from Meko, beside it the signature check and the steps that matched, and under it the counts with rule-based agents and what speaks against them](images/ui-second-detector.png)
 
 ## What it shows
 
