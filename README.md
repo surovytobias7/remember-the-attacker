@@ -85,12 +85,23 @@ confirmed attack, which needs no Meko; 3 had a recalled pattern instead, 2 neith
 
 ## Does sharing help?
 
-On twenty other simulated months, [a second detector](docs/second-detector.md) started empty. It caught 71 of 120
-returning attacks with A's patterns, 49 with only its own notes on Meko, and 41 without Meko. It flagged 42, 40 and 38
-of 2,680 genuine customers. A detector that never stopped caught 110 and flagged 58: it also has the exact identifiers.
+On twenty other simulated months, [a second detector with Claude agents](docs/second-detector-model.md) started empty:
 
-Nearly all that A's patterns add is against one kind of attack: the help desk is talked into a reset. Any shared list
-would do as well. (Fixed rules, FakeMeko, months we developed on; **not a study result**.)
+| The second detector | Returning attacks caught, of 120 | Genuine customers flagged, of 2,680 |
+|---|---|---|
+| **with A's signed patterns from Meko** | **67** | 43 |
+| with Meko, but without taking A's patterns | 34 | 38 |
+| without Meko | 36 | 47 |
+
+As in our study, the detector flags from a score of 89 with Meko and 88 without. At 89 for both, it is 34 and 30
+instead of 34 and 36. A detector that never stopped caught 110 and flagged 61: it saw the earlier attacks itself, with
+their exact identifiers. With fixed rules the second detector [caught 71, 49 and 41](docs/second-detector.md) and
+flagged 42, 40 and 38.
+
+Nearly all that A's patterns add is against one kind of attack: the help desk is talked into a reset (the attack above
+is of another kind). Any shared list would do as well. If the score needed is lowered to 80 or 72, far more
+genuine customers are flagged and the patterns add one attack or none. (FakeMeko, months we developed on;
+**not a study result**.)
 
 ## On live Meko
 
@@ -99,9 +110,9 @@ set ([details](docs/live-evidence.md); **not a study result**).
 
 - **When a case changed and the agents were asked, 97.0% of actions were the same as on FakeMeko.** Over all events,
   most of which open no case, it is 99.5%. With the agents' answers held fixed, live Meko changes no action.
-- **Recalled memories decided little.** Without their points in the score, one action in 446 case updates changes, and
-  that one was a mistake: a genuine customer blocked. What they add through the agents' answers is not counted.
-- **Live Meko almost always left out notes that hold every word of the question.** It returned one for 1 of 89 such
+- **Recalled memories decided little.** Without their points in the score, one action in 446 case updates (new
+  attacks left out) changes, and that one was a mistake: a genuine customer blocked. What they add through the agents' answers is not counted.
+- **Live Meko almost always left out other cases' notes that hold every word of the question.** It returned one for 1 of 89 such
   questions, FakeMeko for 98 of 98. [Our test of the cause](docs/search-probe.md) has not run live.
 
 ## Limits
@@ -110,7 +121,8 @@ set ([details](docs/live-evidence.md); **not a study result**).
 - Genuine customers here never share an identifier with an attacker. In a real bank
   [they can](docs/world.md#oracle-check), and an exact match can raise a false alarm.
 - The 4.7% is an average: 8 or 9 of the 20 study months exceed our 5% limit, with or without memory.
-- Claude agents did not beat fixed rules: 75 against 80 caught, both without memory.
+- Claude agents did not beat fixed rules: 75 against 80 attacks by returning crews caught,
+  both without memory.
 
 ## More
 

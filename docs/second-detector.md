@@ -3,6 +3,8 @@
 **Exploratory.** Not part of the study, no result of an arm, and nothing in an arm changes for it. Everything here
 runs on FakeMeko, the project's stand-in for Meko, with rules agents. **It has not run on live Meko.**
 [One live run](live-second-detector.md) of one world is prepared.
+The [same count with the study's Claude agents](second-detector-model.md) has a page of its own: 67 of 120 with the
+signed patterns, 34 without them and 36 without Meko in the normal worlds, and 50, 1 and 7 without reuse.
 
 One detector keeps in its own process what analysts confirmed, so it could do without a shared memory
 ([we counted that](no-reuse.md#is-it-really-the-search)). A second detector cannot: it was not there. This page

@@ -11,7 +11,164 @@ This was first [counted with rules agents](second-detector.md). Of 120 returning
 attackers reuse no identifier it caught 57, 27 and 0. All of this, here and there, is on FakeMeko, not on live Meko.
 
 <!-- result: written by `rta secondmodel score` -->
-**It has not run yet.** No model has been called for this page, and it has no result.
+Development worlds, FakeMeko, events after the handover only. The rules agents' numbers are
+those of the [first count](second-detector.md), at cutoff 72.
+
+### Normal worlds
+
+- **The signed patterns help.** With them (b) the second detector caught 67 of 120 returning campaigns before the harm, on the same Meko without them (c) 34, without Meko (a) 36. The one detector caught 110.
+- (b) minus (c) is +33 (95% interval 24 to 42), (b) minus (a) is +31 (20 to 42).
+- Genuine customers flagged, of 2,680: 43 by (b), 38 by (c), 47 by (a) and 61 by the one detector.
+- Against the idea: (b) gets 33 of the 76 catches that separate (c) from the one detector, less than half.
+- Against the idea: (b) flags more genuine customers than (c).
+- Against the idea: 30 of the 33 campaigns that (b) catches and (c) does not are one attack, A5, help-desk reset.
+- Against the idea: a plain list in place of Meko (e) catches 68, with 43 genuine customers flagged. What helps is a shared store, and it need not be Meko.
+- Against the idea: (b) misses 1 campaign that (a) catches.
+
+Caught, with the evidence from memory in force at the first flag:
+
+|  | Cutoff | Caught, of 120 | Identifier | Confirmed pattern | Another customer's case | None | Genuine flagged, of 2,680 | Rules agents: caught | Rules agents: genuine flagged |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| one detector | 89 | 110 | 95 | 8 | 0 | 7 | 61 | 110 | 58 |
+| (a) without Meko | 88 | 36 | 0 | 0 | 0 | 36 | 47 | 41 | 38 |
+| (c) Meko, no rebuild | 89 | 34 | 0 | 0 | 6 | 28 | 38 | 49 | 40 |
+| (b) Meko and rebuild | 89 | 67 | 0 | 42 | 3 | 22 | 43 | 71 | 42 |
+| (d) and the identifiers | 89 | 103 | 92 | 9 | 0 | 2 | 43 | 105 | 42 |
+| (e) a plain list | 89 | 68 | 0 | 42 | 5 | 21 | 43 | 72 | 43 |
+
+|  | Caught (95%) | Only (b) | Only the other | Genuine flagged (95%) | Rules agents: caught | Rules agents: genuine flagged |
+| --- | --- | --- | --- | --- | --- | --- |
+| (b) minus (c) | +33 (24 to 42) | 33 | 0 | +5 (1 to 10) | +22 | +2 |
+| (b) minus (a) | +31 (20 to 42) | 32 | 1 | -4 (-11 to 4) | +30 | +4 |
+
+| Caught, by playbook | Campaigns | one detector | (a) without Meko | (c) Meko, no rebuild | (b) Meko and rebuild | (d) and the identifiers | (e) a plain list |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A1, credential stuffing | 20 | 17 | 0 | 0 | 0 | 14 | 0 |
+| A2, phishing proxy | 20 | 17 | 0 | 0 | 3 | 13 | 3 |
+| A4, SIM swap | 20 | 18 | 11 | 10 | 10 | 18 | 10 |
+| A5, help-desk reset | 60 | 58 | 25 | 24 | 54 | 58 | 55 |
+| Genuine flagged, of 2,680 |  | 61 | 47 | 38 | 43 | 43 | 43 |
+
+Every row at the same cutoff, from the same runs, as caught of 120 / genuine customers flagged of 2,680:
+
+| Cutoff | one detector | (a) without Meko | (c) Meko, no rebuild | (b) Meko and rebuild | (d) and the identifiers | (e) a plain list |
+| --- | --- | --- | --- | --- | --- | --- |
+| 72 | 119 / 264 | 114 / 230 | 114 / 230 | 114 / 230 | 118 / 230 | 114 / 230 |
+| 80 | 117 / 176 | 96 / 162 | 96 / 162 | 97 / 162 | 114 / 162 | 97 / 162 |
+| 85 | 114 / 105 | 61 / 91 | 65 / 92 | 81 / 95 | 107 / 95 | 81 / 95 |
+| 88 | 110 / 71 | 36 / 47 | 41 / 47 | 69 / 51 | 104 / 51 | 70 / 52 |
+| 89 | 110 / 61 | 30 / 36 | 34 / 38 | 67 / 43 | 103 / 43 | 68 / 43 |
+| 90 | 109 / 52 | 28 / 30 | 31 / 32 | 65 / 38 | 103 / 38 | 65 / 38 |
+| 95 | 104 / 13 | 1 / 3 | 2 / 4 | 50 / 13 | 96 / 13 | 52 / 13 |
+
+World by world at the rule's cutoffs, as caught of 6 / genuine customers flagged of 134:
+
+| World | one detector | (a) without Meko | (c) Meko, no rebuild | (b) Meko and rebuild | (d) and the identifiers | (e) a plain list |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100 | 5 / 5 | 2 / 4 | 2 / 4 | 4 / 4 | 5 / 4 | 4 / 4 |
+| 101 | 5 / 1 | 1 / 2 | 1 / 1 | 3 / 1 | 5 / 1 | 3 / 1 |
+| 102 | 5 / 3 | 1 / 4 | 2 / 3 | 5 / 3 | 5 / 3 | 5 / 3 |
+| 103 | 6 / 1 | 1 / 1 | 1 / 1 | 4 / 1 | 6 / 1 | 4 / 1 |
+| 104 | 6 / 3 | 3 / 1 | 2 / 1 | 3 / 1 | 5 / 1 | 3 / 1 |
+| 105 | 6 / 2 | 1 / 2 | 1 / 2 | 4 / 2 | 5 / 2 | 4 / 2 |
+| 106 | 6 / 4 | 2 / 3 | 2 / 3 | 5 / 5 | 6 / 5 | 5 / 5 |
+| 107 | 5 / 1 | 1 / 2 | 1 / 1 | 3 / 1 | 4 / 1 | 3 / 1 |
+| 108 | 5 / 3 | 2 / 2 | 2 / 2 | 3 / 2 | 5 / 2 | 4 / 2 |
+| 109 | 5 / 4 | 2 / 5 | 2 / 5 | 2 / 5 | 4 / 5 | 2 / 5 |
+| 110 | 6 / 7 | 2 / 5 | 2 / 4 | 4 / 5 | 6 / 5 | 4 / 5 |
+| 111 | 6 / 3 | 2 / 2 | 2 / 0 | 3 / 0 | 5 / 0 | 3 / 0 |
+| 112 | 5 / 4 | 1 / 3 | 1 / 2 | 4 / 2 | 6 / 2 | 4 / 2 |
+| 113 | 5 / 1 | 3 / 1 | 2 / 0 | 3 / 0 | 5 / 0 | 3 / 0 |
+| 114 | 5 / 4 | 2 / 4 | 2 / 4 | 4 / 4 | 4 / 4 | 4 / 4 |
+| 115 | 6 / 4 | 1 / 2 | 1 / 2 | 3 / 2 | 5 / 2 | 3 / 2 |
+| 116 | 6 / 5 | 2 / 2 | 1 / 1 | 2 / 1 | 5 / 1 | 2 / 1 |
+| 117 | 6 / 2 | 3 / 0 | 3 / 0 | 3 / 1 | 6 / 1 | 3 / 1 |
+| 118 | 6 / 2 | 2 / 1 | 2 / 1 | 3 / 2 | 6 / 2 | 3 / 2 |
+| 119 | 5 / 2 | 2 / 1 | 2 / 1 | 2 / 1 | 5 / 1 | 2 / 1 |
+
+### No reuse
+
+- **The signed patterns help.** With them (b) the second detector caught 50 of 120 returning campaigns before the harm, on the same Meko without them (c) 1, without Meko (a) 7. The one detector caught 50.
+- (b) minus (c) is +49 (95% interval 38 to 58), (b) minus (a) is +43 (30 to 54).
+- Genuine customers flagged, of 2,680: 43 by (b), 37 by (c), 45 by (a) and 62 by the one detector.
+- Against the idea: (b) flags more genuine customers than (c).
+- Against the idea: 47 of the 49 campaigns that (b) catches and (c) does not are one attack, A5, help-desk reset.
+- Against the idea: a plain list in place of Meko (e) catches 50, with 44 genuine customers flagged. What helps is a shared store, and it need not be Meko.
+- Against the idea: (b) misses 6 campaigns that (a) catches.
+
+Caught, with the evidence from memory in force at the first flag:
+
+|  | Cutoff | Caught, of 120 | Identifier | Confirmed pattern | Another customer's case | None | Genuine flagged, of 2,680 | Rules agents: caught | Rules agents: genuine flagged |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| one detector | 89 | 50 | 0 | 49 | 1 | 0 | 62 | 58 | 58 |
+| (a) without Meko | 88 | 7 | 0 | 0 | 0 | 7 | 45 | 0 | 38 |
+| (c) Meko, no rebuild | 89 | 1 | 0 | 0 | 0 | 1 | 37 | 27 | 40 |
+| (b) Meko and rebuild | 89 | 50 | 0 | 49 | 0 | 1 | 43 | 57 | 42 |
+| (d) and the identifiers | 89 | 50 | 0 | 49 | 0 | 1 | 43 | 57 | 42 |
+| (e) a plain list | 89 | 50 | 0 | 49 | 0 | 1 | 44 | 58 | 42 |
+
+|  | Caught (95%) | Only (b) | Only the other | Genuine flagged (95%) | Rules agents: caught | Rules agents: genuine flagged |
+| --- | --- | --- | --- | --- | --- | --- |
+| (b) minus (c) | +49 (38 to 58) | 49 | 0 | +6 (1 to 12) | +30 | +2 |
+| (b) minus (a) | +43 (30 to 54) | 49 | 6 | -2 (-8 to 5) | +57 | +4 |
+
+| Caught, by playbook | Campaigns | one detector | (a) without Meko | (c) Meko, no rebuild | (b) Meko and rebuild | (d) and the identifiers | (e) a plain list |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A1, credential stuffing | 20 | 0 | 0 | 0 | 0 | 0 | 0 |
+| A2, phishing proxy | 20 | 2 | 0 | 0 | 2 | 2 | 2 |
+| A4, SIM swap | 20 | 0 | 7 | 1 | 1 | 1 | 1 |
+| A5, help-desk reset | 60 | 48 | 0 | 0 | 47 | 47 | 47 |
+| Genuine flagged, of 2,680 |  | 62 | 45 | 37 | 43 | 43 | 44 |
+
+Every row at the same cutoff, from the same runs, as caught of 120 / genuine customers flagged of 2,680:
+
+| Cutoff | one detector | (a) without Meko | (c) Meko, no rebuild | (b) Meko and rebuild | (d) and the identifiers | (e) a plain list |
+| --- | --- | --- | --- | --- | --- | --- |
+| 72 | 96 / 263 | 95 / 231 | 95 / 231 | 95 / 231 | 95 / 231 | 95 / 231 |
+| 80 | 87 / 178 | 89 / 162 | 89 / 162 | 89 / 162 | 89 / 162 | 89 / 162 |
+| 85 | 79 / 102 | 28 / 87 | 50 / 88 | 76 / 91 | 76 / 91 | 77 / 91 |
+| 88 | 56 / 69 | 7 / 45 | 11 / 45 | 57 / 50 | 57 / 50 | 57 / 50 |
+| 89 | 50 / 62 | 1 / 35 | 1 / 37 | 50 / 43 | 50 / 43 | 50 / 44 |
+| 90 | 49 / 52 | 1 / 28 | 1 / 30 | 50 / 36 | 50 / 36 | 50 / 37 |
+| 95 | 49 / 13 | 0 / 3 | 0 / 3 | 49 / 13 | 49 / 13 | 49 / 13 |
+
+World by world at the rule's cutoffs, as caught of 6 / genuine customers flagged of 134:
+
+| World | one detector | (a) without Meko | (c) Meko, no rebuild | (b) Meko and rebuild | (d) and the identifiers | (e) a plain list |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100 | 3 / 5 | 0 / 5 | 0 / 4 | 3 / 4 | 3 / 4 | 3 / 4 |
+| 101 | 3 / 1 | 0 / 2 | 0 / 1 | 3 / 1 | 3 / 1 | 3 / 1 |
+| 102 | 3 / 3 | 1 / 5 | 0 / 4 | 3 / 4 | 3 / 4 | 3 / 4 |
+| 103 | 3 / 1 | 1 / 1 | 0 / 1 | 3 / 1 | 3 / 1 | 3 / 1 |
+| 104 | 3 / 3 | 0 / 1 | 0 / 1 | 3 / 1 | 3 / 1 | 3 / 1 |
+| 105 | 4 / 2 | 0 / 2 | 0 / 2 | 4 / 2 | 4 / 2 | 4 / 2 |
+| 106 | 4 / 4 | 0 / 3 | 0 / 3 | 4 / 5 | 4 / 5 | 4 / 5 |
+| 107 | 3 / 2 | 1 / 2 | 0 / 2 | 3 / 2 | 3 / 2 | 3 / 2 |
+| 108 | 2 / 3 | 0 / 2 | 0 / 2 | 2 / 2 | 2 / 2 | 2 / 2 |
+| 109 | 1 / 4 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 3 |
+| 110 | 3 / 7 | 0 / 4 | 0 / 2 | 3 / 4 | 3 / 4 | 3 / 5 |
+| 111 | 3 / 3 | 0 / 2 | 0 / 1 | 3 / 1 | 3 / 1 | 3 / 1 |
+| 112 | 3 / 4 | 0 / 3 | 0 / 2 | 3 / 2 | 3 / 2 | 3 / 2 |
+| 113 | 1 / 1 | 1 / 1 | 0 / 0 | 1 / 0 | 1 / 0 | 1 / 0 |
+| 114 | 3 / 4 | 1 / 4 | 1 / 4 | 4 / 4 | 4 / 4 | 4 / 4 |
+| 115 | 1 / 4 | 1 / 1 | 0 / 1 | 1 / 1 | 1 / 1 | 1 / 1 |
+| 116 | 3 / 5 | 0 / 2 | 0 / 2 | 3 / 2 | 3 / 2 | 3 / 2 |
+| 117 | 1 / 2 | 0 / 0 | 0 / 0 | 1 / 1 | 1 / 1 | 1 / 1 |
+| 118 | 3 / 2 | 0 / 1 | 0 / 1 | 3 / 2 | 3 / 2 | 3 / 2 |
+| 119 | 0 / 2 | 1 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+
+### How the 20 runs went
+
+2026-12-24T01:15:50Z to 2026-12-24T05:48:50Z:
+
+- 6,754 calls of claude-opus-5-5 (Claude Code 2.1.346)
+- questions answered in the finished runs of the one detector (2026-12-23T17:01:11Z to 2026-12-23T23:45:44Z): 4,493
+- calls without a valid answer: 4; cut off when a process ended: 0
+- pauses at a limit: 1; runs started more than once: 0
+- inputs answered more than once: 0
+- code: 75161847988d1d5d359e512c3717d9ce8717f29b
+
+Every campaign is in [`docs/results/second-detector-model.json`](results/second-detector-model.json).
 <!-- end of the result -->
 
 ## The rule
