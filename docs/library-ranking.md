@@ -21,8 +21,8 @@ holds **every word of the question** about half its score.
 - **Explained, with mem0's words.** Rank FakeMeko's patterns with the lowered score, read words as mem0's public code
   does, and 35 of the 42 answers have the same three texts as live Meko's, in the same order. An accepted pattern
   comes back for 105 of the 224 updates (live 110), and for 219 of the 224 the two say the same, yes or no.
-- **No live answer held a pattern with every word**: 0 of 114 places, where chance would give 45. This check needs no
-  similarity.
+- **No answer of the first run held a pattern with every word**: 0 of 114 places, where chance would give
+  45. This check needs no similarity.
 - **With plain words it is only partly explained.** So the library also tells what the probe could not: small words
   such as "by" do not seem to count for Meko.
 - **One more word brought them back.** In a second live run, with "ocarina" at the end of each question, an accepted
@@ -163,6 +163,8 @@ with the extra word:
 
 ## The result
 
+*This section is about the first live run, without the extra word.*
+
 Counted on 24 December 2026, after the rule's commit (`72c3d29`). All counts, and every question with its answers, are
 in [`docs/results/library-ranking.json`](results/library-ranking.json). The live answers are in
 [`docs/results/library-live-answers.jsonl`](results/library-live-answers.jsonl), as the run wrote them: 42 questions,
@@ -225,7 +227,7 @@ share only some of the words, and code accepts none of them. The measured score 
   too: among the patterns that are left, FakeMeko's counted words and Meko's language model mostly choose the same.
 - **The order of writing does not matter.** In 30 random orders it is 2.64, 35 and 105 each time.
 - **Where no pattern is full** there is nothing to lower. That is so for 4 questions with 10 updates. Live Meko served
-  all 10, FakeMeko as it is 5. These are few, but they are the only live answers of this library without the effect.
+  all 10, FakeMeko as it is 5. These are few, but they are the only answers of the first run without the effect.
 
 ### What this does not show
 
