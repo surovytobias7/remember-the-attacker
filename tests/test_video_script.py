@@ -449,10 +449,10 @@ def test_the_readme_shows_the_small_loop_with_its_caption():
     for words in (
         "evelopment world 105",
         "chosen to show recall",
-        "exact identifier",
         "FakeMeko",
         "not a result",
     ):
         assert words in shown[2]
-    for number in ("35", "30", "3"):  # the study's split, as on the results page
-        assert re.search(rf"\b{number}\b", shown[2])
+    # Most catches of the study rest on something else: the paragraph before the loop says so, and
+    # tests/test_readme_numbers.py checks its numbers.
+    assert "30 had an exact identifier of a confirmed attack" in readme[: shown.start()]
