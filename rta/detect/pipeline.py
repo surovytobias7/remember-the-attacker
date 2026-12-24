@@ -48,6 +48,9 @@ runs after the score, the action and the guard are set, and nothing reads it bac
 **Complete decision turns** (opt-in, off in every arm): with ``records`` (``rta.detect.decision_record``),
 the decision turn holds the whole decision, with the reason for each recalled memory, and the trace line
 gets these reasons too. It runs after the score, the action and the guard are set, as above.
+
+**Ask first** (opt-in, off in every arm): with ``ask`` (``rta.detect.ask_first``), a hold or block that an
+exact match alone carries becomes a step-up. It changes actions only, never a score or the state.
 """
 
 from __future__ import annotations
@@ -81,6 +84,7 @@ from rta.detect.memory import SharedMemory
 from rta.replay import END, Bus, Replayer
 
 if TYPE_CHECKING:
+    from rta.detect.ask_first import AskFirst
     from rta.detect.decision_record import DecisionRecords
 
 # The smallest cutoff at which arms A and C (rules agents, FakeMeko) each flag at most 5% of the
@@ -179,6 +183,7 @@ class Pipeline:
         reuse: ReuseLookup | None = None,  # the cross-account joins; None = in process
         trace: MekoTrace | None = None,  # the opt-in case files and token usage; None in every arm
         records: DecisionRecords | None = None,  # the opt-in complete decision turns; None in every arm
+        ask: AskFirst | None = None,  # opt-in: ask when only an exact match speaks; None in every arm
     ) -> None:
         self.features = Features(accounts, reuse=reuse)
         self.agents = agents
@@ -196,6 +201,7 @@ class Pipeline:
         self._playbook_sources: Counter[str] = Counter()
         self.trace = trace
         self.records = records
+        self.ask = ask
 
     async def run(self, events: list[Mapping[str, Any]]) -> RunResult:
         bus = Bus()
@@ -322,6 +328,12 @@ class Pipeline:
             + list(corroborating)
         ))  # fmt: skip
         case.score, case.guard_ok, case.evidence_ids = score, guard_ok, evidence
+        asked = None
+        if self.ask is not None:  # the opt-in variant: actions only, after the score
+            asked = self.ask.review(
+                case, event, window, verified, observations,
+                cutoff=self.cutoff, memory=self.memory, features=self.features, events=self.events,
+            )  # fmt: skip
         written = []
         for observation in observations:
             if observation.channel == event["channel"] and event_id in observation.evidence_ids:
@@ -412,6 +424,8 @@ class Pipeline:
         if self.trace is not None:  # every arm's trace stays as it was
             self.traces[-1]["case_file"] = case_file
             self.traces[-1]["token_records"] = self.trace.update_tokens()
+        if self.ask is not None:  # every arm's trace stays as it was
+            self.traces[-1]["ask_first"] = asked
         if self.records is not None:  # every arm's trace stays as it was
             self.traces[-1]["decision_record"] = self.records.lines[event_id]
 
@@ -437,6 +451,8 @@ class Pipeline:
             "agent_called": agent_called,
             "evidence_ids": list(evidence),
         }
+        if self.ask is not None:
+            decision["action"] = self.ask.action(decision["action"], case)
         self.decisions.append(decision)
         return decision
 
