@@ -24,7 +24,7 @@ def cells(start: str) -> list[str]:
 
 
 def test_the_catches_with_at_most_one_percent_flagged():
-    found = cells("Returning crews caught if [at most 1% of genuine customers]")
+    found = cells("Attacks by returning crews caught if [at most 1% of genuine customers]")
     assert found == [f"{caught(arm, 0.01)} of 120" for arm in ARMS]
 
 
@@ -35,3 +35,18 @@ def test_the_money_sent_after_the_first_flag():
     ]
     assert {f"€{value[arm]['total_eur'] / 1e6:.2f} million" for arm in ARMS} == {"€1.36 million"}
     assert "of €1.36 million sent to attackers" in README
+
+
+def test_the_columns_are_in_the_order_the_cells_are_read():
+    assert "| | With memory | Without memory | Fixed rules, no agents |" in README
+
+
+def test_the_catches_at_the_other_limits():
+    two, five = ([caught(arm, share) for arm in ARMS] for share in (0.02, 0.05))
+    assert f"at 2% the row would read {two[0]}, {two[1]} and {two[2]}," in README
+    assert f"and at 5% {five[0]}, {five[1]} and {five[2]}." in README
+
+
+def test_the_catches_at_the_other_limits_are_no_wider_a_gap():
+    gap = {share: caught("C", share) - caught("A", share) for share in (0.01, 0.02, 0.05)}
+    assert max(gap, key=lambda share: gap[share]) == 0.01
