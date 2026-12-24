@@ -64,7 +64,8 @@ before the confirmation.
 **Corrected after the count,** where the text did not say exactly what the code does. No world and no number changed.
 The rule first said that 14 worlds remember a server. It did not say that a few customers have no second factor (6 of
 the 116 in the count with devices only), nor that a later change of fingerprint stays (7 of the 116). And it named the
-session before the identifier.
+session before the identifier: the identifier is drawn first, among those after whose confirmation the customer has a
+suitable session. With exits, what has no address (card payments, support contacts) stays as it was.
 
 ### What is counted
 
@@ -145,8 +146,8 @@ Not everyone below the share has a session in which to collide: 23 customers are
 are 4.6%, and the 79 with exits, from 13 worlds only, are 2.9%.
 
 First attacks caught do not change with the share either: 49, 53 and 51 of 100. A collision does not help or hide an
-attacker here. And no other customer pays for one: among the genuine customers who do not collide, each detector
-flags as many as without collisions.
+attacker here. And the others seem not to pay for it: among the genuine customers who do not collide, each detector
+flags as many as without collisions (we compared how many, not who).
 
 The study's margin allows memory one percentage point more flagged customers than the rules. At a share of 1% memory
 keeps it (23 customers more, 0.9 points). At 5% it does not (71 more, 2.6 points), nor with any one kind alone.

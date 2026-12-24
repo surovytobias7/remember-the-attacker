@@ -33,8 +33,8 @@ one of the 72,534 decisions and 8,284 trace lines of the new rows is the same. N
 - **Where attackers reuse nothing, the table gives nothing**, and all 57 come with Meko. So each covers what the other
   cannot.
 - **A plain shared list would do the same as this table.** Row (d) of the [second detector's
-  study](second-detector.md#all-rows) is one, and it caught as many. PostgreSQL makes the list last, and shared; the
-  hash and the signature make it safer to share. None of that catches one attacker more.
+  study](second-detector.md#all-rows) is the signed patterns with the identifiers handed over besides them, and it caught as many.
+  PostgreSQL makes the list last, and shared; the hash and the signature make it safer to share. None of that catches one attacker more.
 - **It is the project's own PostgreSQL on one machine**, not Meko's Postgres. Meko's `amp_*` tools for that are gone
   at the moment.
 
@@ -83,8 +83,9 @@ into the statistics of the run, because an event without a case has no trace lin
 
 A row is looked at only when a detector asks for its hash. Without the key nobody can work out the hash of an
 identifier. So a row with an invented hash is never asked for: it does nothing, and no trace mentions it. A row with a
-hash copied from a genuine row is found, rejected and named. A rejected row does not hide a genuine one beside it, and
-does not stop one from being written.
+hash copied from a genuine row is found, rejected and named, unless its time is not before the event or the detector
+learned the identifier itself: then the row is not looked at, and changes nothing either. A rejected row does not hide
+a genuine one beside it, and does not stop one from being written.
 
 Tests do all of this in PostgreSQL ([`tests/test_shared_identifiers_db.py`](../tests/test_shared_identifiers_db.py)).
 Another one points genuine rows at the payees of genuine customers
