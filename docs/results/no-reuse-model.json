@@ -1,0 +1,3897 @@
+{
+ "cutoffs": {
+  "memory": 89,
+  "off": 88,
+  "rules": 72
+ },
+ "resampling": {
+  "resamples": 10000,
+  "seed": 20261223
+ },
+ "runs": {
+  "answered": 8709,
+  "answered_more_than_once": 0,
+  "calls": 8714,
+  "cli_version": "2.1.346",
+  "code": [
+   "06129f273323ed0db0acfd570f4cef04f12755e0"
+  ],
+  "cut_off": 0,
+  "first": "2026-12-23T16:56:21Z",
+  "last": "2026-12-23T23:45:44Z",
+  "model": "claude-opus-5-5",
+  "pauses": 1,
+  "runs": 40,
+  "runs_started_again": 0,
+  "runs_with_a_call_log": 40,
+  "without_a_valid_answer": {
+   "invalid_answer": 2,
+   "usage_limit": 3
+  }
+ },
+ "schema": "rta-noreuse-model-v1",
+ "total": {
+  "against_memory": {
+   "over_1_point_more_false_alarms": false,
+   "over_the_5_percent_limit": false,
+   "smaller_lead_than_with_rules_agents": true
+  },
+  "answer": "holds",
+  "by_cutoff": {
+   "72": {
+    "memory": {
+     "caught": 96,
+     "flagged": 386
+    },
+    "off": {
+     "caught": 95,
+     "flagged": 389
+    }
+   },
+   "80": {
+    "memory": {
+     "caught": 87,
+     "flagged": 270
+    },
+    "off": {
+     "caught": 86,
+     "flagged": 270
+    }
+   },
+   "85": {
+    "memory": {
+     "caught": 79,
+     "flagged": 153
+    },
+    "off": {
+     "caught": 24,
+     "flagged": 155
+    }
+   },
+   "88": {
+    "memory": {
+     "caught": 56,
+     "flagged": 99
+    },
+    "off": {
+     "caught": 6,
+     "flagged": 96
+    }
+   },
+   "89": {
+    "memory": {
+     "caught": 50,
+     "flagged": 88
+    },
+    "off": {
+     "caught": 1,
+     "flagged": 83
+    }
+   },
+   "90": {
+    "memory": {
+     "caught": 49,
+     "flagged": 76
+    },
+    "off": {
+     "caught": 1,
+     "flagged": 66
+    }
+   },
+   "95": {
+    "memory": {
+     "caught": 49,
+     "flagged": 20
+    },
+    "off": {
+     "caught": 0,
+     "flagged": 5
+    }
+   }
+  },
+  "by_playbook": {
+   "A1": {
+    "campaigns": 20,
+    "memory": 0,
+    "off": 0,
+    "rules_memory": 0,
+    "rules_off": 0
+   },
+   "A2": {
+    "campaigns": 20,
+    "memory": 2,
+    "off": 0,
+    "rules_memory": 3,
+    "rules_off": 1
+   },
+   "A4": {
+    "campaigns": 20,
+    "memory": 0,
+    "off": 4,
+    "rules_memory": 0,
+    "rules_off": 0
+   },
+   "A5": {
+    "campaigns": 60,
+    "memory": 48,
+    "off": 2,
+    "rules_memory": 55,
+    "rules_off": 1
+   }
+  },
+  "genuine_customers": 2680,
+  "genuine_flagged": {
+   "memory": 88,
+   "off": 96,
+   "rules_memory": 83,
+   "rules_off": 76
+  },
+  "interval_95": {
+   "flagged_memory": [
+    75,
+    102
+   ],
+   "flagged_off": [
+    77,
+    115
+   ],
+   "lead": [
+    31,
+    55
+   ],
+   "lead_with_evidence": [
+    31,
+    55
+   ],
+   "memory": [
+    40,
+    59
+   ],
+   "more_flagged": [
+    -18,
+    2
+   ],
+   "off": [
+    2,
+    10
+   ]
+  },
+  "lead": 44,
+  "lead_with_evidence": 44,
+  "model_agents": {
+   "only_with_memory": {
+    "behaviour": 48,
+    "corroboration": 0,
+    "indicator": 0,
+    "none": 0
+   },
+   "only_without_memory": 4
+  },
+  "of_the_rules_extra": {
+   "campaigns": 56,
+   "caught_with_memory": 49,
+   "only_with_memory": 48
+  },
+  "rules_agents": {
+   "only_with_memory": {
+    "behaviour": 49,
+    "corroboration": 7,
+    "indicator": 0,
+    "none": 0
+   },
+   "only_without_memory": 0
+  },
+  "rules_lead": 56,
+  "waves": {
+   "1": {
+    "campaigns": 100,
+    "memory": 45,
+    "off": 36,
+    "rules_memory": 53,
+    "rules_off": 49
+   },
+   "2": {
+    "campaigns": 120,
+    "memory": 50,
+    "off": 6,
+    "rules_memory": 58,
+    "rules_off": 2
+   }
+  },
+  "worlds": 20
+ },
+ "variant": {
+  "attack_victim_number_share": 0.0,
+  "attack_withheld_share": 0.0,
+  "benign_withheld_share": 0.0,
+  "name": "reuse-0-shown-ring-0",
+  "reuse_prob": 0.0,
+  "ring_link_prob": 0.0
+ },
+ "waves": [
+  1,
+  2
+ ],
+ "worlds": [
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 23
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 22
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 5,
+      "flagged": 14
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 16
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 8
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 9
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 3,
+      "flagged": 7
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 7
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 6
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 6
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 6
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 1
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": "indicator",
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 6,
+    "off": 7,
+    "rules_memory": 5,
+    "rules_off": 4
+   },
+   "seed": 100
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 21
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 21
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 14
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 14
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 10
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 10
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 3,
+      "flagged": 5
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 2
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 1
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 4,
+    "off": 4,
+    "rules_memory": 5,
+    "rules_off": 5
+   },
+   "seed": 101
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 14
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 15
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 12
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 11
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 8
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 8
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 6
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 1
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "corroboration",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 4,
+    "off": 6,
+    "rules_memory": 5,
+    "rules_off": 5
+   },
+   "seed": 102
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 18
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 19
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 9
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 8
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 3
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 1
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 1
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 2
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 1
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 1
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "none",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 3,
+    "off": 1,
+    "rules_memory": 5,
+    "rules_off": 4
+   },
+   "seed": 103
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 17
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 17
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 13
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 14
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 5
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 6
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 3,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 0
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "none",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 3,
+    "off": 3,
+    "rules_memory": 4,
+    "rules_off": 4
+   },
+   "seed": 104
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 21
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 20
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 5,
+      "flagged": 13
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 13
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 5,
+      "flagged": 8
+     },
+     "off": {
+      "caught": 2,
+      "flagged": 7
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 4,
+      "flagged": 5
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 4,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 4,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 4,
+      "flagged": 1
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "none",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "corroboration",
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 4,
+    "off": 4,
+    "rules_memory": 4,
+    "rules_off": 3
+   },
+   "seed": 105
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 23
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 20
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 5,
+      "flagged": 15
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 15
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 10
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 9
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 4,
+      "flagged": 6
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 4,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 4,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 4,
+      "flagged": 2
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": "indicator",
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "none",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 4,
+    "off": 4,
+    "rules_memory": 5,
+    "rules_off": 3
+   },
+   "seed": 106
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 17
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 18
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 14
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 11
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 6
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 6
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 3,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 1
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 1
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 1
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "none",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 3,
+    "off": 3,
+    "rules_memory": 3,
+    "rules_off": 2
+   },
+   "seed": 107
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 4,
+      "flagged": 16
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 17
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 10
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 11
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 5
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 7
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 4,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 4
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 2,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 2,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 2,
+      "flagged": 2
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 2
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "none",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "corroboration",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 3,
+    "off": 4,
+    "rules_memory": 3,
+    "rules_off": 3
+   },
+   "seed": 108
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 21
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 21
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 14
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 13
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 9
+     },
+     "off": {
+      "caught": 3,
+      "flagged": 7
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 1,
+      "flagged": 5
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 4
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 1,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 0,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 0,
+      "flagged": 0
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "none",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "corroboration",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "corroboration",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "corroboration",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "corroboration",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 4,
+    "off": 4,
+    "rules_memory": 2,
+    "rules_off": 2
+   },
+   "seed": 109
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 4,
+      "flagged": 21
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 21
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 19
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 19
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 13
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 13
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 4,
+      "flagged": 9
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 10
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 7
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 8
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 7
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 5
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 2
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": true,
+     "playbook": "A1",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "indicator",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 7,
+    "off": 10,
+    "rules_memory": 6,
+    "rules_off": 6
+   },
+   "seed": 110
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 4,
+      "flagged": 20
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 23
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 16
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 17
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 8
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 9
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 6
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 5
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 0
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 4,
+    "off": 6,
+    "rules_memory": 3,
+    "rules_off": 3
+   },
+   "seed": 111
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 18
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 18
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 5,
+      "flagged": 13
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 14
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 5,
+      "flagged": 9
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 10
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 3,
+      "flagged": 8
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 7
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 8
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 6
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 6
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 1
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "none",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 8,
+    "off": 7,
+    "rules_memory": 5,
+    "rules_off": 5
+   },
+   "seed": 112
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 21
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 21
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 11
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 13
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 2,
+      "flagged": 7
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 7
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 1,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 4
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 1,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 1,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 1,
+      "flagged": 0
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "none",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "none",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 4,
+    "off": 4,
+    "rules_memory": 4,
+    "rules_off": 4
+   },
+   "seed": 113
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 16
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 17
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 5,
+      "flagged": 13
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 12
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 6
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 6
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 4,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 6
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 5
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 1
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": "indicator",
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": "indicator",
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "corroboration",
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "corroboration",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 4,
+    "off": 6,
+    "rules_memory": 4,
+    "rules_off": 4
+   },
+   "seed": 114
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 19
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 19
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 14
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 14
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 3,
+      "flagged": 8
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 9
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 2,
+      "flagged": 6
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 5
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 1,
+      "flagged": 5
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 1,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 3
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 1,
+      "flagged": 0
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "corroboration",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 5,
+    "off": 5,
+    "rules_memory": 4,
+    "rules_off": 4
+   },
+   "seed": 115
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 23
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 23
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 5,
+      "flagged": 13
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 15
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 8
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 8
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 3,
+      "flagged": 6
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 6
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 6
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 4
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 1
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": "indicator",
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": "indicator",
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 6,
+    "off": 6,
+    "rules_memory": 5,
+    "rules_off": 5
+   },
+   "seed": 116
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 16
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 17
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 10
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 8
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 3,
+      "flagged": 4
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 2
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 1,
+      "flagged": 2
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 1
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 1,
+      "flagged": 2
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 1
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 1,
+      "flagged": 2
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 1
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 1,
+      "flagged": 1
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": "indicator",
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "indicator",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "corroboration",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 2,
+    "off": 1,
+    "rules_memory": 2,
+    "rules_off": 1
+   },
+   "seed": 117
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 4,
+      "flagged": 22
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 22
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 4,
+      "flagged": 20
+     },
+     "off": {
+      "caught": 4,
+      "flagged": 19
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 4,
+      "flagged": 11
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 12
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 4,
+      "flagged": 8
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 8
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 3,
+      "flagged": 7
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 7
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 3,
+      "flagged": 5
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 5
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 3,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 1
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": "indicator",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "indicator",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "none",
+     "off": true,
+     "playbook": "A5",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": "behaviour",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "behaviour",
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 7,
+    "off": 8,
+    "rules_memory": 6,
+    "rules_off": 6
+   },
+   "seed": 118
+  },
+  {
+   "at_cutoff": {
+    "72": {
+     "memory": {
+      "caught": 5,
+      "flagged": 19
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 18
+     }
+    },
+    "80": {
+     "memory": {
+      "caught": 5,
+      "flagged": 13
+     },
+     "off": {
+      "caught": 5,
+      "flagged": 13
+     }
+    },
+    "85": {
+     "memory": {
+      "caught": 5,
+      "flagged": 6
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 7
+     }
+    },
+    "88": {
+     "memory": {
+      "caught": 0,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 3
+     }
+    },
+    "89": {
+     "memory": {
+      "caught": 0,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 3
+     }
+    },
+    "90": {
+     "memory": {
+      "caught": 0,
+      "flagged": 3
+     },
+     "off": {
+      "caught": 1,
+      "flagged": 2
+     }
+    },
+    "95": {
+     "memory": {
+      "caught": 0,
+      "flagged": 0
+     },
+     "off": {
+      "caught": 0,
+      "flagged": 0
+     }
+    }
+   },
+   "campaigns": [
+    {
+     "campaign_id": "W1-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-03",
+     "memory": "none",
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-04",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W1-05",
+     "memory": "corroboration",
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 1
+    },
+    {
+     "campaign_id": "W2-01",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "corroboration",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-02",
+     "memory": null,
+     "off": false,
+     "playbook": "A1",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-03",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": "corroboration",
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-04",
+     "memory": null,
+     "off": true,
+     "playbook": "A4",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-05",
+     "memory": null,
+     "off": false,
+     "playbook": "A2",
+     "rules_memory": "none",
+     "rules_off": true,
+     "wave": 2
+    },
+    {
+     "campaign_id": "W2-06",
+     "memory": null,
+     "off": false,
+     "playbook": "A5",
+     "rules_memory": null,
+     "rules_off": false,
+     "wave": 2
+    }
+   ],
+   "genuine_customers": 134,
+   "genuine_flagged": {
+    "memory": 3,
+    "off": 3,
+    "rules_memory": 3,
+    "rules_off": 3
+   },
+   "seed": 119
+  }
+ ]
+}

@@ -48,11 +48,11 @@ Built for [ContextCon](https://www.hackerearth.com/lp/challenges/contextcon), Ch
 - **What memory recognised:** 35 attacks were caught in time only with memory, 2 only without it. 30 of the 35
   had an exact identifier of a confirmed attack, which needs no Meko
   ([counted after the results](docs/results.md#what-memory-evidence-the-catches-had-description-no-test)).
-- **When crews reuse no identifier,** memory caught 58 of 120, against 2 without it, nearly all help-desk
-  resets. Code that goes through the detector's own records, with no search,
-  [catches 61](docs/no-reuse.md#is-it-really-the-search).
-  ([Stress test](docs/stress-worlds.md#ring-link-results-measured-13-dec-2026) on development worlds, rules
-  agents, FakeMeko; **not a study result**.)
+- **When crews reuse no identifier,** Claude agents with memory caught
+  [50 of 120, against 6 without it](docs/no-reuse-model.md), and flagged 88 and 96 of 2,680 genuine customers.
+  Rules agents caught 58 against 2. Nearly all are help-desk resets. With rules agents, code that goes through
+  the detector's own records, with no search, [catches 61](docs/no-reuse.md#is-it-really-the-search).
+  (Development worlds, FakeMeko; **not a study result**.)
 - **Limits:** one generator, with [far more attacks](docs/world.md) than a real bank. An exact match raises no
   false alarm here, because genuine customers never share an identifier with an attacker;
   [in a real bank it can](docs/world.md#oracle-check). With or without memory, 8 or 9 of 20 worlds exceed the

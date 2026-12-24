@@ -10,7 +10,86 @@ returning campaigns they caught 58 before the harm with memory and 2 without it.
 76 of 2,680 genuine customers. All of this, here and there, is on FakeMeko, not on live Meko.
 
 <!-- result: written by `rta noreusemodel score` -->
-**It has not run yet.** No model has been called for this page, and it has no result.
+- **The lead holds with model agents.** With memory they caught 50 of 120 returning campaigns before the harm, without it 6: 44 more (95% interval 31 to 55). They flagged 88 and 96 of 2,680 genuine customers.
+- Every campaign caught only with memory had memory evidence in force.
+- The rules agents' lead was 56, with 83 and 76 genuine customers flagged. The model agents' lead is smaller.
+- Campaigns caught only without memory: 4.
+
+Development worlds, FakeMeko, waves 1 and 2. Cutoffs: 88 without memory, 89 with it,
+and 72 for the rules agents.
+
+|  | Model, memory off | Model, memory on | Difference (95%) | Rules, memory off | Rules, memory on |
+| --- | --- | --- | --- | --- | --- |
+| **Wave 2 caught**, of 120 | 6 | 50 | +44 (31 to 55) | 2 | 58 |
+| Wave 1 caught, of 100 | 36 | 45 | +9 | 49 | 53 |
+| Genuine customers flagged, of 2,680 | 96 | 88 | -8 (-18 to 2) | 76 | 83 |
+
+| Returning campaigns caught only with memory, by | Model agents | Rules agents |
+| --- | --- | --- |
+| a recalled pattern | 48 | 49 |
+| another customer's case | 0 | 7 |
+| an exact identifier | 0 | 0 |
+| no memory evidence | 0 | 0 |
+| Caught only without memory | 4 | 0 |
+| Genuine customers flagged, memory off and on, of 2,680 | 96 and 88 | 76 and 83 |
+
+Of the 56 campaigns that the rules agents caught only with memory, the model agents with
+memory caught 49, and 48 of these not without it.
+
+| Wave 2 by playbook | Campaigns | Model, memory off | Model, memory on | Rules, memory off | Rules, memory on |
+| --- | --- | --- | --- | --- | --- |
+| A1, credential stuffing | 20 | 0 | 0 | 0 | 0 |
+| A2, phishing proxy | 20 | 0 | 2 | 1 | 3 |
+| A4, SIM swap | 20 | 4 | 0 | 0 | 0 |
+| A5, help-desk reset | 60 | 2 | 48 | 1 | 55 |
+| Genuine customers flagged, of 2,680 |  | 96 | 88 | 76 | 83 |
+
+Both arms at the same cutoff, from the same runs:
+
+| Cutoff | Wave 2 caught, of 120: off | on | Genuine customers flagged, of 2,680: off | on |
+| --- | --- | --- | --- | --- |
+| 72 | 95 | 96 | 389 | 386 |
+| 80 | 86 | 87 | 270 | 270 |
+| 85 | 24 | 79 | 155 | 153 |
+| 88 | 6 | 56 | 96 | 99 |
+| 89 | 1 | 50 | 83 | 88 |
+| 90 | 1 | 49 | 66 | 76 |
+| 95 | 0 | 49 | 5 | 20 |
+
+World by world:
+
+| World | Wave 2 caught, of 6: off | on | Genuine customers flagged, of 134: off | on |
+| --- | --- | --- | --- | --- |
+| 100 | 0 | 3 | 7 | 6 |
+| 101 | 0 | 3 | 4 | 4 |
+| 102 | 1 | 3 | 6 | 4 |
+| 103 | 0 | 3 | 1 | 3 |
+| 104 | 0 | 3 | 3 | 3 |
+| 105 | 0 | 4 | 4 | 4 |
+| 106 | 0 | 4 | 4 | 4 |
+| 107 | 0 | 3 | 3 | 3 |
+| 108 | 1 | 2 | 4 | 3 |
+| 109 | 1 | 1 | 4 | 4 |
+| 110 | 0 | 3 | 10 | 7 |
+| 111 | 0 | 3 | 6 | 4 |
+| 112 | 0 | 3 | 7 | 8 |
+| 113 | 1 | 1 | 4 | 4 |
+| 114 | 1 | 3 | 6 | 4 |
+| 115 | 0 | 1 | 5 | 5 |
+| 116 | 0 | 3 | 6 | 6 |
+| 117 | 0 | 1 | 1 | 2 |
+| 118 | 0 | 3 | 8 | 7 |
+| 119 | 1 | 0 | 3 | 3 |
+
+How the 40 runs went, 2026-12-23T16:56:21Z to 2026-12-23T23:45:44Z:
+
+- 8,714 calls of claude-opus-5-5 (Claude Code 2.1.346)
+- calls without a valid answer: 5; cut off when a process ended: 0
+- pauses at a limit: 1; runs started more than once: 0
+- inputs answered more than once: 0
+- code: 06129f273323ed0db0acfd570f4cef04f12755e0
+
+Every campaign is in [`docs/results/no-reuse-model.json`](results/no-reuse-model.json).
 <!-- end of the result -->
 
 ## The rule

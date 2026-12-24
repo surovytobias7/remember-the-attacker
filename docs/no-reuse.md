@@ -146,7 +146,8 @@ It cannot show:
 - that memory helps against **attacks in general**, or in a real bank. The simulator's returning attackers repeat
   a playbook, and of the four playbooks this memory recognises mainly one;
 - anything about **the study**. These are development worlds of a variant, with rules agents, not Claude.
-  [The same worlds with the study's model agents](no-reuse-model.md) have a page of their own.
+  [The same worlds with the study's model agents](no-reuse-model.md) have a page of their own: memory caught 50 of
+  120 there, and 6 without it.
 
 ## The live run
 
