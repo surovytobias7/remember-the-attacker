@@ -95,7 +95,10 @@ def pattern_key() -> bytes:
     """The configured key. Raises ``ValueError`` without one."""
     key = load(PatternKeySettings).pattern_key
     if key is None:
-        raise ValueError(f"shared patterns need {KEY_SETTING}, the same for every detector that shares them")
+        raise ValueError(
+            f"shared patterns and identifiers need {KEY_SETTING}, the same for every detector that"
+            " shares them"
+        )
     return key.get_secret_value().encode()
 
 

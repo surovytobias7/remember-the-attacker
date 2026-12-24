@@ -32,6 +32,9 @@ the applied migrations ([`rta/store/migrations/`](../rta/store/migrations/)).
 | `decisions` | `allow`, `step_up`, `hold` or `block` for an event, with risk score, rationale and evidence |
 | `pattern_registry` | Learned patterns: candidate, confirmed or revoked; revoked ones stay for the trace |
 
+One more table, `shared_identifiers`, is opt-in: there a detector leaves the identifiers of confirmed attacks for other
+detectors, signed and hashed ([how, and what it gives](shared-identifiers.md)).
+
 Deleting a world deletes everything derived from it. Constraints keep results consistent: a
 closed case has a closing time, a revoked pattern a revocation time, and only a step-up names a
 step-up method. Cases, case events and decisions carry their run's `world_id`, and foreign keys
