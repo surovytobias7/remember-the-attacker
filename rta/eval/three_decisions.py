@@ -154,6 +154,7 @@ def check(data: Mapping[str, Any], run: Mapping[str, Any]) -> None:
     by = [data["events"][i]["medium"] for i in ("ev-01530", "ev-01539", "ev-01274")]
     days = {i: datetime.fromisoformat(e["ts"]).date() for i, e in data["events"].items()}
     says = {
+        "the pictures are of this run": run["run_id"] == PICTURED,
         "one run": all(x["run_id"].startswith(run["run_id"]) for x in data["trace"]),
         "the catch is the run's": all(catch[k] == line[CATCH][k] for k in ("score", "action", "case_id")),
         "a block at the catch": line[CATCH]["action"] == "block",
@@ -219,13 +220,11 @@ SIGNAL_WHY = {
     "other_steps": "belong to a case with other steps",
 }
 
+# The run whose pages the pictures in docs/images/ show. Another run needs other pictures.
+PICTURED = "second-100-20261224T162459Z-345e48"
 PICTURES = (
     "From Meko's own portal, taken after the run on the same day. They are cropped: a torn edge marks lines "
     "that are left out. Account details are hidden. The orange outline is ours."
-)
-CAPTION = (
-    "This decision on live Meko, 24 December 2026: development world, fixed rules, not a study result. "
-    "Cropped, account details hidden."
 )
 
 
@@ -319,6 +318,10 @@ def render(data: Mapping[str, Any], run: Mapping[str, Any]) -> str:
     others = " and ".join(str(best_before(a)) for a in lost[1:])
     late = next(m for m in _patterns(line[HARM]) if m["confirmed_by"]["feed_id"] == "confirmed-2")
     ran = datetime.fromisoformat(run["started"])
+    caption = (
+        f"_This decision on live Meko, {ran.day} {ran:%B %Y}: development world, fixed rules, not a study "
+        "result. Cropped, account details hidden._"
+    )
     return _wrapped(f"""# Three decisions: a catch, a forgery and a miss
 
 From [one run on **live Meko**](live-second-detector.md#the-live-result) on {ran.day} {ran:%B %Y}. The bank
@@ -366,7 +369,7 @@ from Meko.
 ![Meko's portal shows the block with score {line[CATCH]["score"]}, patterns 1 and 3 accepted, both signed, \
 and pattern 2 rejected](images/meko-portal-catch.png)
 
-_{CAPTION}_
+{caption}
 
 ## 2. The forgery
 
@@ -394,7 +397,7 @@ signature on the forgery, the score is {planted["score_if_signed"]}: a block.
 ![Meko's portal shows the step-up with score {line[FORGED]["score"]} and the forgery rejected, because it \
 carries no signature of our detectors](images/meko-portal-forgery.png)
 
-_{CAPTION}_
+{caption}
 
 ## 3. The miss
 

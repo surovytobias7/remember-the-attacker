@@ -8,7 +8,7 @@ With `--store postgres` the same run also keeps its events, exact joins, confirm
 decisions in PostgreSQL, on Meko's AMP or any other server: one run then shows both halves of the design
 together.
 **It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result)). Every other number<!-- /live-status --> on this page is counted on FakeMeko, measured on a local database or
-calculated.** The code is
+calculated, except what [Meko's portal](#what-to-look-at-in-the-portal) showed after the run.** The code is
 [`rta/detect/showcase.py`](../rta/detect/showcase.py) and, for the database,
 [`rta/detect/showcase_store.py`](../rta/detect/showcase_store.py). All times are UTC.
 

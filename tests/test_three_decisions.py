@@ -180,6 +180,7 @@ def _line(data: dict[str, Any], event_id: str) -> dict[str, Any]:
         ("the forgery pushed out pattern 3", lambda d, r: r["planted"]["last_search"].pop()),
         ("one point short", lambda d, r: _line(d, MISS)["decision_record"].update(cutoff=73)),
         ("the catch is the run's", lambda d, r: r["catches"][1].update(score=80)),
+        ("the pictures are of this run", lambda d, r: r.update(run_id="another run")),
         ("too low without Meko", lambda d, r: r["catches"][1]["scores"].update(without_meko=72)),
     ],
 )

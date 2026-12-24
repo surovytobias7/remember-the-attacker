@@ -29,8 +29,8 @@ _One chosen example, fixed rules, not a result._
 ![Meko's portal: a block because the case follows a signed pattern; a pattern without our signature rejected](docs/images/meko-portal.png)
 
 _Meko's own portal, 24 December 2026: development world, fixed rules, not a study result. Cropped, lines left
-out at the torn edges, account details hidden; dark bars and outlines are ours. A third detector met the forgery
-([both decisions](docs/three-decisions.md))._
+out at the torn edges, account details hidden; dark bars and outlines are ours. Two detectors, and
+both had started empty ([both decisions](docs/three-decisions.md))._
 
 ## Try it
 

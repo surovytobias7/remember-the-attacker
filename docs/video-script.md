@@ -244,7 +244,8 @@ Meko's own portal can take its place:
 
 1. Take only pictures of a completed run of the detector whose outcome is on a page of `docs/`, not of a
    script that was run by hand. Which places of the portal to show, and what may be said about them, is in
-   [`docs/live-showcase.md`](live-showcase.md).
+   [`docs/live-second-detector.md`](live-second-detector.md#what-to-look-at-in-the-portal) and
+   [`docs/live-showcase.md`](live-showcase.md#what-to-look-at-in-the-portal), each for its run.
 2. **Cut out the account's name, its email address and every id of the account** before the pictures leave your
    computer. The recorder does not look for them.
 3. Put them into a folder as PNG or JPEG files, named in their order (`1.png`, `2.png`, `3.png`), and add
