@@ -52,7 +52,9 @@ def test_the_page_is_written_from_the_committed_files():
 
 
 def test_the_page_is_short():
-    assert len([word for word in TEXT.split() if re.search(r"\w", word)]) <= 900
+    read = re.sub(r"^!\[.*\n\n_[^_]+_$|^- \*\*Pictures\.(?:.|\n  )*$", "", TEXT, flags=re.MULTILINE)
+    assert read.count("Meko's portal") == 0  # the pictures and what is said about them do not count
+    assert len([word for word in read.split() if re.search(r"\w", word)]) <= 900
     assert "—" not in TEXT  # no em dash
 
 

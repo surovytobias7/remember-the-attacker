@@ -250,15 +250,17 @@ Meko's own portal can take its place:
 3. Put them into a folder as PNG or JPEG files, named in their order (`1.png`, `2.png`, `3.png`), and add
    `--portal <folder>` to the recorder's command. It fits each into the picture and gives each the same time.
    Crop them to the part that matters: a full page is not readable in a few seconds.
-4. The recorder then takes these two texts instead of the shot's own. They are written for the live showcase,
-   which runs world 105 with rules agents. For another run, name its world and its agents in the caption.
+4. The recorder then takes these two texts instead of the shot's own. They are written for two pictures of the
+   [live run with two detectors](live-second-detector.md#the-live-result), which used world 100 with rules agents: the
+   block on a signed pattern, then the forged pattern that is rejected. Both decisions are on
+   [`docs/three-decisions.md`](three-decisions.md). For another run, name its world and its agents in the caption.
    When the pictures show less, say less.
 
-**Caption with portal pictures:** "Live Meko's own portal · development world 105, a chosen example · rules agents ·
+**Caption with portal pictures:** "Live Meko's own portal, cropped · development world 100, chosen examples · rules agents ·
 not a result"
 
-**Narration with portal pictures:** "And this is live Meko: what one run of the detector left there, as Meko's
-own portal shows it." (19 words)
+**Narration with portal pictures:** "And this is live Meko's own portal: one detector blocks with another's signed
+pattern, and a forged pattern is rejected." (20 words)
 
 No other shot moves, so a voice that was recorded over the rest still fits. Do not say that live Meko finds the
 same memories as FakeMeko, that the study used it, or what it costs.

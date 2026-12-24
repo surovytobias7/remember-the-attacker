@@ -219,6 +219,15 @@ SIGNAL_WHY = {
     "other_steps": "belong to a case with other steps",
 }
 
+PICTURES = (
+    "From Meko's own portal, taken after the run on the same day. They are cropped: a torn edge marks lines "
+    "that are left out. Account details are hidden. The orange outline is ours."
+)
+CAPTION = (
+    "This decision on live Meko, 24 December 2026: development world, fixed rules, not a study result. "
+    "Cropped, account details hidden."
+)
+
 
 def _name(m: Mapping[str, Any]) -> str:
     signed = m.get("confirmed_by")
@@ -274,10 +283,11 @@ def _analyst(line: Mapping[str, Any]) -> str:
 
 
 def _wrapped(page: str) -> str:
-    """The page with its paragraphs and list items filled to ``WIDTH``. Tables, quotes and titles stay."""
+    """The page with its paragraphs and list items filled to ``WIDTH``. Tables, quotes, titles and pictures
+    stay."""
     out = []
     for block in page.split("\n\n"):
-        if block[0] in "|>#":
+        if block[0] in "|>#!":
             out.append(block)
             continue
         items = re.split(r"\n(?=- )", block)
@@ -328,6 +338,7 @@ counts only if its signature is valid and the case shows its first step and at l
 {step_up} the customer must prove who they are (*step-up*). From {cutoff} the account is blocked if a pattern
 was accepted or two agents give {INDEPENDENT_RISK} or more, otherwise held for an analyst.
 - **Label.** What only the evaluator knows.
+- **Pictures.** {PICTURES}
 
 ## 1. The catch
 
@@ -352,6 +363,11 @@ from Meko.
 **Label:** attack {caught["campaign_id"]}, a {PLAYBOOKS[caught["playbook"]]}. The block came
 {minutes(CATCH, "ev-01546")} minutes before the first transfer, {euros("ev-01546")}.
 
+![Meko's portal shows the block with score {line[CATCH]["score"]}, patterns 1 and 3 accepted, both signed, \
+and pattern 2 rejected](images/meko-portal-catch.png)
+
+_{CAPTION}_
+
 ## 2. The forgery
 
 **The customer** asks support to reset the second factor, resets the password and sets up the factor on
@@ -374,6 +390,11 @@ signature on the forgery, the score is {planted["score_if_signed"]}: a block.
 {_analyst(line[FORGED])}
 
 **Label:** a genuine customer. Asked for more proof, not blocked.
+
+![Meko's portal shows the step-up with score {line[FORGED]["score"]} and the forgery rejected, because it \
+carries no signature of our detectors](images/meko-portal-forgery.png)
+
+_{CAPTION}_
 
 ## 3. The miss
 

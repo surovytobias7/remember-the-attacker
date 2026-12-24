@@ -6,7 +6,7 @@ Criminals who empty one bank account try another customer a week or two later. A
 zero. Ours keeps confirmed attacks on [Meko](https://docs.mekodata.ai/), a shared memory for AI agents. In an opt-in
 mode, off in our study, even a detector that never saw the first attack can recognise the next.
 
-The bank is simulated. Except under "On live Meko", everything ran on **FakeMeko**, our local stand-in.
+The bank is simulated. Except where we say live Meko, everything ran on **FakeMeko**, our local stand-in.
 
 ## One attack, two detectors
 
@@ -23,6 +23,14 @@ whether that stops it.
 ![Detector B without and with Meko](docs/images/ui-second-detector.png)
 
 _One chosen example, fixed rules, not a result._
+
+**The same on live Meko**, in another month:
+
+![Meko's portal: a block because the case follows a signed pattern; a pattern without our signature rejected](docs/images/meko-portal.png)
+
+_Meko's own portal, 24 December 2026: development world, fixed rules, not a study result. Cropped, lines left
+out at the torn edges, account details hidden; dark bars and outlines are ours. A third detector met the forgery
+([both decisions](docs/three-decisions.md))._
 
 ## Try it
 

@@ -59,7 +59,8 @@ The run calls nothing of it incomplete.
 It took 54 minutes. Every number of this section is from [`results/second-live.json`](results/second-live.json).
 <!-- /live-result -->
 
-**Three of its decisions, step by step:** [a catch, a forgery and a miss](three-decisions.md).
+**Three of its decisions, step by step:** [a catch, a forgery and a miss](three-decisions.md), two of them with
+pictures from Meko's own portal.
 
 ## The rule
 
@@ -243,8 +244,11 @@ uv run rta decision conversation.json --event ev-01545
 uv run rta decision conversation.json --trace "$RUNS"/<run id>/detector-2.trace.jsonl
 ```
 
-Nobody has opened these pages for such a run yet. Before anything is published, cut out the account's name, email
-address and ids.
+On the evening of 24 December 2026, after the run, the turn of 1. and the four turns of 2. were opened. They say what
+the list expects ([two pictures](three-decisions.md)). Of the patterns datapack only the overview was opened: it counts
+4 memories, but does not show their metadata. For the signals datapack the portal counts 350 memories, about twice what
+the run wrote: Meko probably adds some of its own, [as after the showcase](live-showcase.md#numbers-of-the-portal-that-need-an-explanation).
+Before anything is published, cut out the account's name, email address and ids.
 
 ## What may be said afterwards
 

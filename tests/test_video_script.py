@@ -12,6 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from rta.detect.second_live import SEED as LIVE_SEED
+
 ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("record_demo", ROOT / "scripts" / "record_demo.py")
 R = importlib.util.module_from_spec(_spec)
@@ -228,8 +230,9 @@ def test_pictures_of_the_portal_change_only_the_words_of_their_shot():
     assert WITH_PORTAL.cards == SCRIPT.cards
     slot = WITH_PORTAL.shots[slot]
     assert 9 <= slot.end - slot.start <= 11
-    assert not NUMBER.search(slot.narration.replace("one run", ""))
-    for words in ("Live Meko", f"development world {R.SEED}, a chosen example", "not a result"):
+    assert not NUMBER.search(slot.narration)
+    # The pictures are of the live run with two detectors, not of the demo's world.
+    for words in ("Live Meko", f"development world {LIVE_SEED}, chosen examples", "not a result"):
         assert words in slot.lower_third
     with pytest.raises(SystemExit, match="for the portal's pictures"):
         R.parse_script(TEXT.replace("**Caption with portal pictures:**", "**Caption:**"), portal=True)
