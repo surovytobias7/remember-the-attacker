@@ -161,6 +161,17 @@ def test_the_rule_s_verdict(says, mean, served, expected):
     assert library_ranking.verdict({"says": says}, agrees, 110, 224) == expected
 
 
+def test_the_live_counts_are_the_published_ones():
+    """The file of answers belongs to the run that docs/pattern-library.md publishes."""
+    run = json.loads((DOCS / "results" / "library-live.json").read_text("utf-8"))
+    as_is = COUNTED["agreement"][AS_IS]
+    assert run["this_run"]["hit_at_3"]["updates"]["found"] == COUNTED["live"]["updates_served"]
+    assert run["fakemeko"]["hit_at_3"]["updates"]["found"] == as_is["updates_served"]
+    assert run["answers"]["same_patterns_as_fakemeko"] == as_is["by_pattern"]["questions"]
+    assert run["answers"]["same_texts_as_fakemeko"] == as_is["by_text"]["questions"]
+    assert run["answers"]["repeats_the_same"] == COUNTED["live"]["the_same_answer"]
+
+
 # ----- the page -----------------------------------------------------------------------------------
 
 

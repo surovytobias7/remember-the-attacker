@@ -5,7 +5,8 @@ of live Meko on this page come from one run, made before this page. Everything e
 
 On 24 December 2026 `rta library` stored 60 confirmed patterns in live Meko and asked its 42 different questions,
 which stand for 224 case updates. One of the three patterns that came back was one our code accepts for 110 of the
-224. On FakeMeko it is 219, and three patterns drawn at random would do it for 171. So live Meko's search did worse
+224 ([the live result](pattern-library.md#the-live-result)). On FakeMeko it is 219, and three patterns drawn at random
+would do it for 171. So live Meko's search did worse
 than chance.
 
 The same morning the [live probe](search-probe.md#the-live-result) had shown that live Meko gives a memory that
