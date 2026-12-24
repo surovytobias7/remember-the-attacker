@@ -318,7 +318,7 @@ def test_the_app_opens_on_the_default_world_and_says_why(runs: Path, monkeypatch
     told = fold.markdown[0].value
     assert G.PILOT_SPLIT in told
     assert "What memory cost here" in told
-    assert any(G.PILOT_RECALLED in m.value for m in at.tabs[5].markdown)
+    assert any(G.PILOT_RECALLED in m.value for m in at.tabs[6].markdown)
     campaigns = next(t.value for t in at.table if "What carried the lead" in t.value.columns)
     assert set(campaigns["What carried the lead"]) >= {"recalled pattern", "exact identifier"}
     assert "world" not in at.query_params  # a plain address stays plain

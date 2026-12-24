@@ -53,7 +53,7 @@ NUMBERS = (
     "A pattern keeps the number it has with all confirmations, so one number is one attack on both sides. "
     "The replay itself numbers patterns in the order it learns them."
 )
-MEKO_NOTE = "This tab stays on the replay with all confirmations; the other tabs show the what-if replay."
+STAYS_NOTE = "This tab stays on the replay with all confirmations, not on the what-if replay."
 
 
 # ----- the replay ----------------------------------------------------------------------------------

@@ -70,6 +70,12 @@ stand-in for Meko; none used live Meko.** Every number in this section is from
   code that goes through the detector's own records catches **61**
   ([a closer look](no-reuse.md#is-it-really-the-search)). Of the 56 extra catches, 54 are one attack, the
   help-desk reset.
+- **The same with the study's Claude agents (exploratory, not a study result).** On these 20 worlds, up to the
+  end of the second wave, they caught **50 of 120** with memory and **6** without it: 44 more (95% interval 31 to
+  55). They flagged 88 and 96 of 2,680 genuine customers. The rule was committed before any model call. Four
+  campaigns were caught only without memory. Of the 50, 48 are the help-desk reset, and the lead is smaller than the
+  rules agents' 56. These are the study's cutoffs, 89 with memory and 88 without. At a cutoff of 80 or lower both
+  catch about the same, and flag 10% or more of the genuine customers ([rule, result and limits](no-reuse-model.md)).
 - **Planted memories (H6).** Under simulated word-for-word extraction, **0** decisions of the governed
   arm D cited a planted claim, against **42** of D-naive's (Holm-adjusted p = 0.000244). D's zero is
   expected by design, and H6 counts citations, not changed actions
@@ -123,7 +129,8 @@ By default our detector does not use this fully: it accepts only patterns that t
 restarted or a second detector rejects what Meko returns. An opt-in mode changes that. The detector that learns
 an attack signs its pattern, and another one takes the pattern from Meko and checks the signature first, so a
 planted "confirmed attack" without the key is rejected ([shared memory](shared-memory.md)). It is off in the
-study, in `rta run` and in the demo, and has been tested on FakeMeko only.
+study and in `rta run`, and has run on FakeMeko only. The demo's second tab shows it: a detector that starts
+empty stops an attack with a pattern from Meko, and rejects a forged one ([how](ui.md#why-meko-a-second-detector)).
 
 On the 20 development worlds, with rules agents on FakeMeko, a second detector that starts empty catches 71 of
 120 returning attacks with the signed patterns, 49 with Meko but without them (only its own memory), and 41

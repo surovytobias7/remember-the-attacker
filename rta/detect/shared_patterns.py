@@ -1,7 +1,7 @@
 """Opt-in: a detector takes a confirmed pattern from the memory it recalls, if one of our detectors signed it.
 
-Off everywhere unless :func:`attach_shared` is called: in no arm, no run of ``rta run``, not in the demo
-(docs/shared-memory.md). Without it a recalled pattern counts only if the same process learned it
+Off everywhere unless :func:`attach_shared` is called: in no arm, no run of ``rta run``, no saved replay of
+the demo (docs/shared-memory.md). Without it a recalled pattern counts only if the same process learned it
 (``SharedMemory.recall``), so a restarted detector, or a second one, rejects every pattern that Meko returns.
 
 **What changes.** The detector that turns an analyst's confirmation into a pattern signs it
