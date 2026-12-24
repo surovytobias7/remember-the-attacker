@@ -30,8 +30,8 @@ added, and detector 2 decides (`ev-01545`).
 | 2 | pattern 2, signed | 0.418 | rejected: only 3 of its steps, in 3 channels |
 | 3 | pattern 3, signed | 0.412 | **accepted**: 4 of its steps, in 3 channels |
 
-None of the 10 other signals (0.812 to 0.819) counts: 6 name an event that is no step in a case of its own
-and 4 belong to a case with other steps.
+Meko also returned 10 signals (0.812 to 0.819). None counts: 6 name an event that is no step of detector 2's
+own cases and 4 belong to a case with other steps.
 
 **Score 79: block.** `100 x (1 - 0.48 x 0.90 x 0.73 x 0.9^4)`. Without Meko it is 68 (counted offline), too
 low. Detector 2 knows the confirmed attacks only from Meko.
@@ -56,7 +56,8 @@ started, we had planted an unsigned pattern that calls these very steps a confir
 | 2 | pattern 1, signed | 0.430 | rejected: its first step is missing |
 | 3 | pattern 2, signed | 0.423 | rejected: its first step is missing |
 
-None of the 8 other signals (0.804 to 0.811) counts: all name an event that is no step in a case of its own.
+Meko also returned 8 signals (0.804 to 0.811). None counts: all name an event that is no step of detector
+3's own cases.
 
 **Score 71: step-up.** `100 x (1 - 0.48 x 0.73 x 0.81)`. No memory counts. Had one of our detectors signed
 the forgery, the score would be 81 (counted offline): a block.
@@ -83,7 +84,8 @@ harm: W2-04, a SIM swap, with 71 (W2-05 64 and W2-02 51).
 | 2 | pattern 1, signed | 0.397 | rejected: only 2 of its steps, in 2 channels |
 | 3 | pattern 3, signed | 0.384 | rejected: only 2 of its steps, in 2 channels |
 
-None of the 3 other signals (0.859) counts: all name an event that is no step in a case of its own.
+Meko also returned 3 signals (0.859). None counts: all name an event that is no step of detector 2's own
+cases.
 
 **Score 71: step-up.** `100 x (1 - 0.39 x 0.73)`. One point short.
 

@@ -204,7 +204,7 @@ PATTERN_WHY = {
     "unsigned": "rejected: no signature of our detectors",
 }
 SIGNAL_WHY = {
-    "unknown_event": "name an event that is no step in a case of its own",
+    "unknown_event": "name an event that is no step of detector {who}'s own cases",
     "other_steps": "belong to a case with other steps",
 }
 
@@ -229,8 +229,11 @@ def _other_signals(line: Mapping[str, Any]) -> str:
     why = Counter(m["why"] for m in signals)
     low, high = (f"{f(m['score'] for m in signals):.3f}" for f in (min, max))
     span = low if low == high else f"{low} to {high}"
-    said = " and ".join(f"{n if len(why) > 1 else 'all'} {SIGNAL_WHY[k]}" for k, n in why.most_common())
-    return f"None of the {len(signals)} other signals ({span}) counts: {said}."
+    who = line["run_id"][-1]
+    said = " and ".join(
+        f"{n if len(why) > 1 else 'all'} {SIGNAL_WHY[k].format(who=who)}" for k, n in why.most_common()
+    )
+    return f"Meko also returned {len(signals)} signals ({span}). None counts: {said}."
 
 
 def _risks(line: Mapping[str, Any]) -> str:
