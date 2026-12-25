@@ -6,6 +6,9 @@ Criminals who empty one bank account try another customer a week or two later. A
 zero. Ours keeps confirmed attacks on [Meko](https://docs.mekodata.ai/), a shared memory for AI agents. If a bank
 switches sharing on, another detector can use them too, after checking each signature.
 
+A shared list could pass on the patterns too. We use Meko because the pattern, the decision it led to and its withdrawal
+can sit in one place. So a bank can ask who taught it a block, and whom a mistake touched.
+
 **Who it is for:** a bank's fraud analyst, who confirms an attack once and then sees which later cases follow it. In
 2025 the FBI received about 4,700 complaints of account takeover, with $359.7 million in losses
 ([IC3 report, page 12](https://www.ic3.gov/AnnualReport/Reports/2025_IC3Report.pdf#page=12)).
@@ -46,13 +49,15 @@ Meko holds the withdrawal, both detectors stop using the pattern.
 
 **A withdrawal frees nobody who is already blocked,** so each bank can [list its cases that the mistake
 touched](docs/exchange.md#the-review-list), scored again without it, with advice. A person decides. In a chosen example
-with fixed rules the mistake touched five customers: two would have been held, not blocked; three stay blocked. Such a
-mistake changed a case in 5 of the 20 months we developed on.
+with fixed rules the mistake touched five customers. Two would have been held, not blocked: one was genuine, the other
+really was under attack. Three stay blocked. Such a mistake changed a case in 5 of the 20 months we developed on; in two
+of these the advice was to release a genuine customer and ask for one more proof.
 
 **An analyst can ask why** a customer was blocked. [A Claude agent](docs/investigator.md) looks for the answer in what
 the detectors wrote to the shared memory, also on FakeMeko so far. Asked once, in a recorded session, who had taught
 Bank B a block, it named Bank A. It added unasked that one of the two patterns behind the lesson had been withdrawn; the
-lesson itself had not. Code checks that every id it cites came back in a lookup, not that a statement is true.
+lesson itself had not. One lookup was enough, because the decision keeps its whole chain; another question took four.
+Code checks that every id it cites came back in a lookup, not that a statement is true.
 
 ## Try it
 
@@ -98,20 +103,12 @@ Memory did not help against new attacks, against our expectation. Of 35 returnin
 only without), 30 had an exact identifier of a confirmed attack, which needs no Meko; 3 had a recalled pattern instead,
 2 neither.
 
-With at most 1% of genuine customers flagged, memory catches
-[96 of 120](docs/results.md#at-stricter-cutoffs-exploratory-no-test) returning attacks, the same agents without it 27,
-fixed rules 44. No test: we picked the limit with the widest gap after seeing the results.
-
 <details>
 <summary>Versions and cutoffs (τ) of the study</summary>
 
 _Generator world-v1.1; tuning freeze commit bebcd298d20bcd1dcb9b6a0eddf343397ceef897; model claude-opus-5-5; CLI 2.1.346; N_live 0; τ B0 72, A 88, B 88, C 89, D 89, D-naive 89._
 
 </details>
-
-![The same attack: never flagged without memory, blocked with it](docs/images/demo.gif)
-
-_Development world 105, fixed rules, FakeMeko; chosen to show recall, not a result._
 
 ## Does sharing help?
 
@@ -125,13 +122,13 @@ genuine customers flagged, of 2,680, on twenty months we developed on (FakeMeko,
 | The same banks, attackers reuse no device or payee | 46 (51) | **58** (53) | 59 (54) |
 
 **A plain shared list catches as many attacks,** and it held the signatures too, so for the catches it need not be
-Meko. We use Meko so that the decisions and their reasons can live beside the patterns. The list of touched cases and
-the answer to an analyst need them, wherever a bank keeps them.
+Meko. The list of touched cases and the answer to an analyst need more than patterns: the decisions, wherever a bank
+keeps them.
 
 In the first and the last row nearly all the gain is against help-desk resets (the help desk is tricked), unlike the
 example above; in the first it is all but gone if the detector flags about 4 to 5 times as many genuine customers. Where
-attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without Meko catches more: 97 of
-120, against 71 with the patterns (the empty detector, fixed rules; [all counts](docs/submission.md#what-meko-adds)).
+attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without Meko catches more
+([all counts](docs/submission.md#what-meko-adds)).
 
 ## Limits
 

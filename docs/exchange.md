@@ -1,4 +1,4 @@
-# Two detectors that teach each other
+# Two banks that teach each other
 
 **Opt-in, and off in every arm.** It is tested on FakeMeko, the project's stand-in for Meko. On live Meko it
 <!-- live-status -->has not run<!-- /live-status -->.
@@ -10,64 +10,14 @@ wrong confirmation cannot be taken back. This mode answers three questions that 
 2. **What did it build on?** A pattern names the patterns it was derived from.
 3. **What if the analyst was wrong?** The signer withdraws the pattern, and every detector stops using it.
 
-No score, rule or weight is new.
+No score, rule or weight is new. It helps where the attackers reuse no device or payee, and hardly otherwise; a plain
+list that both can read catches as many ([the count](#does-it-help)).
 
 To see it on one world, each detector in a process of its own (a few seconds, offline):
 
 ```sh
 uv run rta exchange
 ```
-
-## Does it help?
-
-**Where the attackers reuse no device or payee, yes. Otherwise hardly.** Two banks split the customers of 20 development
-worlds, each world in two kinds. Rules agents, FakeMeko, cutoff 72. Exploratory, not a result of the study. The
-[rule](#the-rule-of-the-count) was written before the count.
-
-Returning attackers caught before the harm, of 120, and genuine customers flagged, of 2,680:
-
-| | Normal worlds: caught | Genuine flagged | No reuse: caught | Genuine flagged |
-|---|---|---|---|---|
-| each detector alone | 96 | 51 | 46 | 51 |
-| one way, A to B | 97 | 52 | 51 | 52 |
-| one way, B to A | 96 | 52 | 49 | 51 |
-| **exchange** | **99** | **54** | **58** | **53** |
-| a plain list for Meko | 100 | 55 | 59 | 54 |
-| one detector for both banks | 111 | 84 | 59 | 83 |
-| exchange with a wrong confirmation | 100 | 56 | 59 | 55 |
-| the same, withdrawn and planted again | 99 | 54 | 58 | 53 |
-
-**What counts against the idea**, by the rule:
-
-- **It flags more genuine customers** than the detectors alone: 54 against 51, and 53 against 51.
-- **It is mostly one attack.** Of the 16 attacks that only the exchange catches, 13 are the help-desk reset (playbook
-  A5): 2 of 4 in the normal worlds and 11 of 12 in the others. In the normal worlds the exchange also loses 1 attack
-  that a detector catches alone.
-- **It need not be Meko.** With a plain list that both can read it is one more catch in each kind. What helps is *a*
-  shared store.
-- **One detector for both banks catches more**, 111 and 59. It also flags 84 and 83 genuine customers, and it needs both
-  banks' customers in one place.
-
-**The withdrawal does what it should.** 37 of the 40 worlds have a wrong confirmation, and 34 go on after its
-withdrawal. After the time of its withdrawal 23 genuine customers are flagged in each kind if it stands, and 20 if it is
-withdrawn, as many as without the mistake. No case update counts the pattern any more, also not the planted copy; if it
-stands, 86 and 97 do.
-
-**What was changed after the first count.** A search returns three memories. In the first count, patterns that could not
-count took places among them: withdrawn ones and their copies, and in the one-way rows the patterns of the bank that is
-not trusted there. They hid good patterns. Now a search looks past both, and everything was counted again. In the worlds
-without reuse one way went from 50 to 51 and from 46 to 49, and the row "withdrawn" from 46 to 58; in the normal worlds
-"withdrawn" went from 97 to 99. No other number of the table changed.
-
-**The example** that `rta exchange` tells is the one of the rule below: world 101, W2-03. (In the first count it was
-world 100, W2-06. That detector catches the attack alone too, and missed it one way only because of the hidden
-patterns.) Only 5 attacks fit, all in the worlds without reuse, and 4 of them the detector misses alone. In none of
-these 4 did the other bank stop its own attack with the first bank's pattern: the pattern counted later in that case, or
-at the harm itself. The told example also rests partly on the mistake: the withdrawn pattern is one of the two parents
-of the pattern that stops the attack.
-
-To count again, about a minute on three processor cores: `uv run rta exchange --count`. All numbers are in
-[`exchange.json`](results/exchange.json).
 
 ## How it works
 
@@ -194,6 +144,57 @@ how it answers two banks' processes.
 
 <!-- /live-result -->
 
+## Does it help?
+
+**Where the attackers reuse no device or payee, yes. Otherwise hardly.** Two banks split the customers of 20 development
+worlds, each world in two kinds. Rules agents, FakeMeko, cutoff 72. Exploratory, not a result of the study. The
+[rule](#the-rule-of-the-count) was written before the count.
+
+Returning attackers caught before the harm, of 120, and genuine customers flagged, of 2,680:
+
+| | Normal worlds: caught | Genuine flagged | No reuse: caught | Genuine flagged |
+|---|---|---|---|---|
+| each detector alone | 96 | 51 | 46 | 51 |
+| one way, A to B | 97 | 52 | 51 | 52 |
+| one way, B to A | 96 | 52 | 49 | 51 |
+| **exchange** | **99** | **54** | **58** | **53** |
+| a plain list for Meko | 100 | 55 | 59 | 54 |
+| one detector for both banks | 111 | 84 | 59 | 83 |
+| exchange with a wrong confirmation | 100 | 56 | 59 | 55 |
+| the same, withdrawn and planted again | 99 | 54 | 58 | 53 |
+
+**What counts against the idea**, by the rule:
+
+- **It flags more genuine customers** than the detectors alone: 54 against 51, and 53 against 51.
+- **It is mostly one attack.** Of the 16 attacks that only the exchange catches, 13 are the help-desk reset (playbook
+  A5): 2 of 4 in the normal worlds and 11 of 12 in the others. In the normal worlds the exchange also loses 1 attack
+  that a detector catches alone.
+- **It need not be Meko.** With a plain list that both can read it is one more catch in each kind. What helps is *a*
+  shared store.
+- **One detector for both banks catches more**, 111 and 59. It also flags 84 and 83 genuine customers, and it needs both
+  banks' customers in one place.
+
+**The withdrawal does what it should.** 37 of the 40 worlds have a wrong confirmation, and 34 go on after its
+withdrawal. After the time of its withdrawal 23 genuine customers are flagged in each kind if it stands, and 20 if it is
+withdrawn, as many as without the mistake. No case update counts the pattern any more, also not the planted copy; if it
+stands, 86 and 97 do.
+
+**What was changed after the first count.** A search returns three memories. In the first count, patterns that could not
+count took places among them: withdrawn ones and their copies, and in the one-way rows the patterns of the bank that is
+not trusted there. They hid good patterns. Now a search looks past both, and everything was counted again. In the worlds
+without reuse one way went from 50 to 51 and from 46 to 49, and the row "withdrawn" from 46 to 58; in the normal worlds
+"withdrawn" went from 97 to 99. No other number of the table changed.
+
+**The example** that `rta exchange` tells is the one of the rule below: world 101, W2-03. (In the first count it was
+world 100, W2-06. That detector catches the attack alone too, and missed it one way only because of the hidden
+patterns.) Only 5 attacks fit, all in the worlds without reuse, and 4 of them the detector misses alone. In none of
+these 4 did the other bank stop its own attack with the first bank's pattern: the pattern counted later in that case, or
+at the harm itself. The told example also rests partly on the mistake: the withdrawn pattern is one of the two parents
+of the pattern that stops the attack.
+
+To count again, about a minute on three processor cores: `uv run rta exchange --count`. All numbers are in
+[`exchange.json`](results/exchange.json).
+
 ## What is rejected
 
 | `rejected` in the trace | What it means |
@@ -223,6 +224,10 @@ that may have been withdrawn.
 
 ## What this does not cover
 
+- **Privacy between the banks.** Both write to the same two datapacks, so each can read the other's signals and decision
+  turns. These name no customer, but they show cases, scores and what happened in which order. A detector never counts
+  the other bank's signals, so real banks would share only the patterns and the withdrawals, and keep the rest in a
+  datapack of their own. We have not built that.
 - **Somebody deletes or overwrites the withdrawal.** For a detector that starts later, the pattern then counts.
 - **Somebody fills the datapack.** The listing gets slow and uses up the quota, which switches the patterns off. More
   than 20 copies of a withdrawn pattern, or three unsigned memories, can also fill a search.

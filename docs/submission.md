@@ -204,8 +204,10 @@ be Meko. It has not run on live Meko.
 **Whom the mistake touched.** A withdrawal frees nobody who is already blocked. `rta exchange --review` reads the kept
 decisions, finds the cases in which the withdrawn pattern counted, scores them again without it and advises what to do; a
 person decides. A list of patterns alone could not give this. In development world 101 the mistake touched five
-customers: two blocks would have been holds, three stay for other reasons. The example is chosen: in 5 of the 20
-development worlds such a mistake changed what a case came to, 6 of 16 cases, 4 of them of genuine customers
+customers. Two blocks would have been holds: one customer was genuine, the other really was under attack. Three stay
+blocked for other reasons. The example is chosen: in 5 of the 20 development worlds such a mistake changed what a case
+came to, 6 of 16 cases, 4 of them of genuine customers. In two of these worlds the advice was to release a genuine
+customer and ask for one more proof
 ([how, and what it cannot say](exchange.md#the-review-list)).
 
 The exact identifiers can be shared too, but not through Meko: with rules agents, a signed table in the project's own
@@ -221,6 +223,10 @@ added unasked that one of the two patterns behind that lesson had been withdrawn
 answered four questions on FakeMeko, which measures no accuracy, and it has not run on live Meko.
 
 ## One decision in one minute
+
+![The same attack: never flagged without memory, blocked with it](images/demo.gif)
+
+_Development world 105, fixed rules, FakeMeko; chosen to show recall, not a result._
 
 Campaign W2-05 of development world 105, on 20 November (simulated time). The rules agents ran on
 FakeMeko, and a case is flagged from a score of 72.
@@ -260,6 +266,9 @@ identifier instead. [The full trace](walkthroughs-reported.md) of this case come
 study; the first of those has an exact identifier.
 
 ## Architecture
+
+This is the detector of the study. The two banks and the investigator are opt-in and drawn [in the
+README](../README.md#how-it-works).
 
 ```mermaid
 flowchart LR
@@ -405,8 +414,8 @@ Meko, AMP or model.
 ### On your own past events
 
 `uv run rta shadow --sample` shows how a bank would start: past events in, a report out, nobody blocked, no key and no
-network. It sets the fixed rules alone beside the rules with memory, and names the confirmed attack behind each new
-or earlier stop. In the sample, one development world, memory holds or blocks 8 of 11 attacks before the harm, the
+network. It sets the fixed rules alone beside the rules with memory, and names confirmed attacks behind new or
+earlier stops. In the sample, one development world, memory holds or blocks 8 of 11 attacks before the harm, the
 rules alone 7, and both hold or block 5 of 139 genuine customers. Six cases are stopped earlier, five of them
 through an identifier that a plain blocklist would find too. The rules are tuned on a simulated bank, FakeMeko stands in
 for Meko, and no bank has used it yet ([the shadow run](shadow.md)).
