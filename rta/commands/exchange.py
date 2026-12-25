@@ -46,6 +46,11 @@ def register(commands: argparse._SubParsersAction) -> None:
         " the one of point 3 is read back from there",
     )  # fmt: skip
     exchange.add_argument(
+        "--review", action="store_true",
+        help="whom the story's mistake touched, for each bank, and what to do now; with --count: how often"
+        " such a mistake changes an action on all development worlds",
+    )  # fmt: skip
+    exchange.add_argument(
         "--processes", type=int, default=None, metavar="N",
         help="with --count: how many worlds to replay at once (default: one per processor core, at most 4)",
     )  # fmt: skip
@@ -66,10 +71,14 @@ def _refusal(args: argparse.Namespace) -> str | None:
     """What does not go together."""
     if args.rehearsal is not None and args.publish is None:
         return "--rehearsal goes with --publish"
-    if args.publish is not None and (args.count or args.complete_turns or args.memory == "live"):
+    if args.publish is not None and (
+        args.count or args.complete_turns or args.review or args.memory == "live"
+    ):
         return "--publish goes alone, or with --rehearsal"
+    if args.review and args.complete_turns:
+        return "--review reads the complete turns itself: give it without --complete-turns"
     if args.memory == "live":
-        if args.count or args.complete_turns:
+        if args.count or args.complete_turns or args.review:
             return "--memory live runs the story, with complete turns: give it without --count and the like"
         if args.check and args.live_confirm:
             return "--check only looks; give it without --live-confirm"
@@ -92,6 +101,8 @@ def _exchange(args: argparse.Namespace) -> int:
             print("--complete-turns goes with the story, not with --count")
             return 2
         return _count(args)
+    if args.review:
+        return _review()
     from rta.detect import exchange_story as story
 
     print(f"world {story.SEED}, no reuse; two banks, two detectors, a process for each", flush=True)
@@ -220,10 +231,20 @@ def _publish(args: argparse.Namespace) -> int:
     return 0
 
 
+def _review() -> int:
+    from rta.detect import exchange_review_run as review
+    from rta.detect import exchange_story as story
+
+    print(f"world {story.SEED}, no reuse; each bank reads its own decision turns from Meko (here FakeMeko)\n")
+    print("\n".join(review.lines(review.run())))
+    print("\nOne chosen development world, with rules agents. How often it matters: docs/exchange.md")
+    return 0
+
+
 def _count(args: argparse.Namespace) -> int:
     import os
 
-    from rta.detect import exchange_count
+    from rta.detect import exchange_count, exchange_review_run
     from rta.detect.noreuse import SEEDS
     from rta.world.generator import dumps_json
 
@@ -231,13 +252,29 @@ def _count(args: argparse.Namespace) -> int:
     if processes < 1:
         print("--processes needs at least 1")
         return 2
-    print(f"replaying {len(SEEDS)} development worlds of two kinds in eight ways ...", flush=True)
-    counted = exchange_count.study(processes=processes)
+    ways, module = ("two", exchange_review_run) if args.review else ("eight", exchange_count)
+    print(f"replaying {len(SEEDS)} development worlds of two kinds in {ways} ways ...", flush=True)
+    counted = module.study(processes=processes)
+    path = args.out / ("exchange-review.json" if args.review else "exchange.json")
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "exchange.json").write_bytes(dumps_json(counted))
-    _print(counted)
-    print(f"written to {args.out / 'exchange.json'}")
+    path.write_bytes(dumps_json(counted))
+    (_print_review if args.review else _print)(counted)
+    print(f"written to {path}")
     return 0
+
+
+def _print_review(counted: Mapping[str, Any]) -> None:
+    for kind, words in KINDS.items():
+        n = counted["kinds"][kind]["total"]
+        same = n["decisions"] - n["decisions_other_than_without_the_mistake"]
+        print(
+            f"\n{words}\n{n['with_a_mistake']} of {n['worlds']} worlds have a mistake. It counted in"
+            f" {n['cases']} cases of {n['with_a_case_touched']} worlds, and changed what {n['cases_changed']}"
+            f" of them come to, in {n['with_an_action_changed']} worlds"
+            f" ({n['genuine_cases_changed']} of genuine customers).\n{same} of {n['decisions']} scores"
+            " without the pattern are those of the replay in which nobody made the mistake."
+        )
+    print("\nExploratory, on development worlds with rules agents and FakeMeko: not a result of the study.")
 
 
 def _print(counted: Mapping[str, Any]) -> None:
