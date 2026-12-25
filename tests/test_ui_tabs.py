@@ -141,7 +141,10 @@ def test_each_caveat_is_said_once_on_a_screen(runs: Path, monkeypatch: pytest.Mo
 
     def once(*more: str) -> None:
         text = _in_sight(at)
-        for caveat in ("not a result", "FakeMeko", *more):
+        # A recorded session says FakeMeko in its own words, whichever is shown first and however often.
+        stand_in = [] if _open(at) == I.TAB else ["FakeMeko"]
+        assert "FakeMeko" in text
+        for caveat in ("not a result", *stand_in, *more):
             assert len(re.findall(caveat, text, re.IGNORECASE)) == 1, (_open(at), caveat)
 
     for place in PLACES:
