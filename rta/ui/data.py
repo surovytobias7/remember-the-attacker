@@ -1435,7 +1435,7 @@ def extra_catches(rows: Iterable[CampaignRow]) -> list[CampaignRow]:
     ]
 
 
-# ----- analyst queue and activity feed -------------------------------------------------------------
+# ----- analyst queue -------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -1492,6 +1492,12 @@ def analyst_queue(run: Run) -> list[QueueItem]:
     return sorted(items, key=lambda i: (i.opened, i.case_id))
 
 
+def most_severe_first(items: Iterable[QueueItem]) -> list[QueueItem]:
+    """The queue as an analyst works on it: blocks, holds, step-ups, allows; then the higher peak score, then
+    the older case."""
+    return sorted(items, key=lambda i: (-SEVERITY[i.status], -i.peak_score, i.opened, i.case_id))
+
+
 def queue_truth(demo: Demo, run: Run, case_id: str) -> str:
     """Evaluator's view of a case, after the run: the campaigns among its events, if any. A case
     without them may still be on a victim's account (ordinary activity before or after an attack),
@@ -1507,100 +1513,6 @@ def queue_truth(demo: Demo, run: Run, case_id: str) -> str:
 
 
 NO_ATTACK_EVENTS = "no labelled attack events in this case"
-
-
-@dataclass(frozen=True)
-class Activity:
-    ts: datetime
-    kind: str  # analyst / case / escalation / memory
-    title: str
-    detail: str
-    case_id: str | None = None
-    account_id: str | None = None
-
-
-ACTIVITY_KINDS = {
-    "analyst": "Analyst feed",
-    "case": "Case opened",
-    "escalation": "Action raised",
-    "memory": "Pattern match",
-}
-
-
-def activity_feed(demo: Demo, arm: str) -> list[Activity]:
-    """What one arm did, in time order: analyst confirmations, cases opened, actions raised (the
-    first step-up, hold or block of a case) and confirmed patterns counted for the first time in a
-    case."""
-    run = demo.runs[arm]
-    items: list[Activity] = []
-    learned = {feed: pattern for pattern, feed in run.pattern_feed.items()}
-    for item in demo.world.feed:
-        when = datetime.fromtimestamp(item.confirmed_at, UTC)
-        if when >= demo.world.holdout_start:
-            continue
-        kept = (
-            f"kept as {learned[item.feed_id]} (behaviour to the patterns datapack, indicators in process)"
-            if item.feed_id in learned
-            else "memory off: nowhere to keep it"
-        )
-        items.append(
-            Activity(
-                when,
-                "analyst",
-                f"Analyst confirmed an attack ({item.feed_id})",
-                f"{len(item.event_ids)} event ids; {kept}",
-            )
-        )
-    severity: dict[str, int] = {}
-    seen_patterns: set[tuple[str, str]] = set()
-    for d in run.decisions:
-        case_id = d["case_id"]
-        if case_id is None:
-            continue
-        when = parse_ts(d["ts"])
-        if case_id not in severity:
-            severity[case_id] = 0
-            items.append(
-                Activity(
-                    when,
-                    "case",
-                    f"{case_id} opened on {d['account_id']}",
-                    f"score {d['score']} at {d['event_id']}",
-                    case_id,
-                    d["account_id"],
-                )
-            )
-        level = SEVERITY[d["action"]]
-        if level > severity[case_id]:
-            severity[case_id] = level
-            items.append(
-                Activity(
-                    when,
-                    "escalation",
-                    f"{case_id}: {ACTION_NAMES[d['action']]}",
-                    f"score {d['score']} at {d['event_id']} (cutoff {run.cutoff})",
-                    case_id,
-                    d["account_id"],
-                )
-            )
-        trace = run.trace_by_event.get(d["event_id"])
-        for m in trace["guard"]["pattern_matches"] if trace else ():
-            key = (case_id, m["pattern_id"])
-            if key not in seen_patterns:
-                seen_patterns.add(key)
-                how = "exact indicator" if m["how"] == "indicator" else "verified behaviour"
-                items.append(
-                    Activity(
-                        when,
-                        "memory",
-                        f"{case_id} matches {m['pattern_id']}",
-                        f"{how} match at {d['event_id']}",
-                        case_id,
-                        d["account_id"],
-                    )
-                )
-    order = {kind: n for n, kind in enumerate(ACTIVITY_KINDS)}
-    return sorted(items, key=lambda a: (a.ts, order[a.kind]))
 
 
 # ----- what memory learned -------------------------------------------------------------------------

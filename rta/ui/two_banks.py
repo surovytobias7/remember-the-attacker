@@ -8,6 +8,9 @@ the order of the world's own clock: withdraw a wrong confirmation, then confirm 
 compared with a replay in which they were not made: the wrong confirmation never withdrawn, and the attack
 never confirmed. All of it is rules agents on FakeMeko, in memory only, up to wave 3. Here both detectors run
 in one process; ``rta exchange`` gives each its own, and a test compares the two line by line.
+
+**Whom the mistake touched** is the review list of ``rta exchange --review`` (``rta.detect.exchange_review``):
+each bank reads its own complete decision turns, which the replay with the withdrawal keeps on FakeMeko.
 """
 
 from __future__ import annotations
@@ -20,6 +23,9 @@ from typing import Any
 
 from rta.detect import exchange_story as S
 from rta.detect.exchange_count import ALONE, EXCHANGE, WITHDRAWN, WRONG, replay
+from rta.detect.exchange_review import ADVICE, Row
+from rta.detect.exchange_review_run import Reviewed, note, said
+from rta.detect.exchange_review_run import of as review_of
 from rta.detect.exchange_story import BANKS, called, parents, when
 from rta.detect.exchange_world import wrong_confirmation
 from rta.detect.noreuse import CUTOFF
@@ -46,6 +52,7 @@ class Told:
     silent: Mapping[str, Any]  # the stopped attack's event if bank A's attack is not confirmed
     silent_result: str  # what then became of the attack
     feed: Mapping[str, Mapping[str, set[str]]]  # bank -> confirmation -> its events
+    reviewed: Reviewed  # both banks' lists after the withdrawal
 
     @property
     def pictured(self) -> dict[str, Mapping[str, Any]]:
@@ -77,7 +84,7 @@ async def _tell() -> Told:
     wrong = wrong_confirmation(world, (await replay(world, EXCHANGE)).sides)
     if wrong is None:
         raise RuntimeError("the example's world has no wrong confirmation")  # pragma: no cover
-    done = await replay(world, WITHDRAWN, wrong)
+    done = await replay(world, WITHDRAWN, wrong, whole=True)
     results = {name: side.result() for name, side in done.sides.items()}
     alone, stood = await replay(world, ALONE), await replay(world, WRONG, wrong)
     story = S.tell(world, results, done.planted, wrong, alone.decisions, stood.decisions)
@@ -96,6 +103,7 @@ async def _tell() -> Told:
         silent[story.stopped.decision["event_id"]],
         result,
         {name: {f["feed_id"]: set(f["event_ids"]) for f in r.stats["feed"]} for name, r in results.items()},
+        await review_of(world, done.store, done.public, {name: r.decisions for name, r in results.items()}),
     )
 
 
@@ -168,8 +176,9 @@ HOW = (
 
 def ran(told: Told) -> str:
     return (
-        f"**{BANKS[told.story.learner]}'s analyst confirmed a genuine customer as an attack.** The wrong"
-        " pattern is now in the shared memory, and both detectors trust it. Withdraw it."
+        f"**{BANKS[told.story.learner]}'s analyst confirmed a genuine customer as an attack.** Both detectors"
+        f" trust the wrong pattern. It has turned the holds of {_number(len(harmed(told)))} genuine customers"
+        " into blocks (evaluator's view). Withdraw it."
     )
 
 
@@ -177,8 +186,8 @@ def taken_back(told: Told) -> str:
     story = told.story
     return (
         f"**{BANKS[story.withdrawn['signed_by']]} has withdrawn the pattern.** Both detectors now reject it,"
-        f" even when somebody plants a copy. Next: {BANKS[story.teacher]}'s detector has blocked an attack,"
-        " and it was a real one. Confirm it."
+        f" also a planted copy. Next: {BANKS[story.teacher]}'s detector has blocked a real attack."
+        " Confirm it."
     )
 
 
@@ -187,8 +196,81 @@ def stopped(told: Told) -> str:
     return (
         f"**{BANKS[story.learner]}'s detector stopped an attack with {BANKS[story.teacher]}'s pattern,**"
         f" {attack.minutes_before_the_harm} minutes before the harm. Its analyst confirmed that one too, so"
-        " each bank has now built on the other's patterns."
+        f" each bank has now built on the other's patterns. {BANKS[story.teacher]} would have blocked its own"
+        " attack alone."
     )
+
+
+# ----- whom the mistake touched -------------------------------------------------------------------
+
+
+def _number(n: int) -> str:
+    return ("no", "one", "two", "three", "four", "five")[n] if n < 6 else str(n)
+
+
+def _whole(text: str) -> str:
+    """Kept on one line in a narrow cell."""
+    return text.replace(" ", "\u00a0")
+
+
+def _listed(told: Told) -> list[Row]:
+    return [row for one in told.reviewed.banks.values() for row in one.rows]
+
+
+def harmed(told: Told) -> set[str]:
+    """The genuine customers with a decision that the wrong pattern turned from a hold into a block."""
+    return {
+        row.customer for row in _listed(told) for look in row.looks
+        if row.customer in told.reviewed.genuine and look.then and look.without
+        and (look.then.action, look.without.action) == ("block", "hold")
+    }  # fmt: skip
+
+
+TOUCHED = "Whom did the mistake touch, and what now?"
+
+
+def review_rows(told: Told) -> list[dict[str, str]]:
+    """Both banks' lists in one table, what has to be done first."""
+    rows = []
+    for name, one in told.reviewed.banks.items():
+        for row in one.rows:
+            then, without = said(row.shown)
+            more = f": {note(row)}" if note(row) else ""
+            if row.other is not None:
+                more = f" ({said(row.other)[1]} on {when(row.other.ts)})"
+            rows.append(
+                (ADVICE.index(row.advice), row.shown.ts, {
+                    "Bank": _whole(BANKS[name]), "Customer": row.customer, "When": _whole(when(row.shown.ts)),
+                    "The detector did": then, "Without the mistake": without,
+                    "What to do": f"**{row.advice}**{more}",
+                    "Evaluator's view": "genuine" if row.customer in told.reviewed.genuine else "attacked",
+                })
+            )  # fmt: skip
+    return [row for *_, row in sorted(rows, key=lambda x: x[:2])]
+
+
+def review_note(told: Told) -> str:
+    only = {row.customer for one in told.reviewed.banks.values() for row in one.indirect}
+    return (
+        "**A fixed rule gives the advice, and it releases nobody: a person does.** Each bank finds its own"
+        " customers, from its own decisions in the shared memory. The score without the mistake is"
+        " computed again from them. Nobody signs a decision, so it is no proof."
+        f" {_number(len(only)).capitalize()} more customers are only for a look (below)."
+    )
+
+
+INDIRECT = "Only for a look: a pattern counted that was derived from the mistake"
+
+
+def indirect(told: Told) -> list[str]:
+    lines = [
+        f"**{BANKS[name]}:** {', '.join(dict.fromkeys(row.customer for row in one.indirect))}"
+        for name, one in told.reviewed.banks.items() if one.indirect
+    ]  # fmt: skip
+    return [*lines, "Such a pattern stands on its own confirmation, so it still counts."]
+
+
+# ----- the two results ----------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -236,16 +318,6 @@ MEANS = {
 
 def _scored(decision: Mapping[str, Any]) -> str:
     return f"{RESULTS[decision['action']]}, score {decision['score']}"
-
-
-def refused(told: Told) -> str:
-    """The same in one line."""
-    met = sum(found.updates for found in told.story.refused.values())
-    counted = sum(found.counted for found in told.story.refused.values())
-    return (
-        f"**From then on** the detectors met the pattern or its copy in {met} case updates and counted it"
-        f" {counted} times."
-    )
 
 
 REFUSALS = "What each detector did with the withdrawn pattern"

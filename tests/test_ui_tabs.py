@@ -20,7 +20,7 @@ from rta.ui.runs import prepare
 from tests.test_ui_whatif import _app, _tab
 
 FIVE = ("Why Meko?", "Two banks", "Ask why", "One attack, step by step", "More")
-INNER = ("Memory on vs off", "Analyst queue", "Activity feed", "What memory learned", "Meko context")
+INNER = ("Memory on vs off", "Analyst queue", "What memory learned", "Meko context")
 PLACES = (*FIVE[:4], *INNER)
 
 

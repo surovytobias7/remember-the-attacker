@@ -460,9 +460,9 @@ def test_every_tab_works_without_each_confirmation(
         at.run()
         assert not at.exception, [e.value for e in at.exception]
         assert not at.error
-        assert len(at.tabs) == 10
+        assert len(at.tabs) == 9
         assert "not a result" in at.warning[0].value
         assert all((c in at.warning[0].value) == (c in withheld) for c in CONFIRMATIONS)
-        changed = ("Memory on vs off", "Analyst queue", "Activity feed", "What memory learned")
+        changed = ("Memory on vs off", "Analyst queue", "What memory learned")
         assert all(_tab(at, t).caption[0].value.startswith("What-if: on this tab") for t in changed)
         assert all(_tab(at, t).caption[0].value == W.STAYS_NOTE for t in ("Why Meko?", "Meko context"))
