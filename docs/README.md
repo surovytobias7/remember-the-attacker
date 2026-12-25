@@ -19,6 +19,8 @@ The other pages are the record behind these: they are there to be looked up, not
 | what is safe to share | [signed patterns](shared-memory.md), [exact identifiers in PostgreSQL](shared-identifiers.md), [poisoned memories](poisoning.md) |
 | what a second detector gains | [with Claude agents](second-detector-model.md), [with fixed rules](second-detector.md), [on live Meko](live-second-detector.md) |
 | how an analyst can ask why | [the investigator](investigator.md) |
+| whom a withdrawn mistake touched | [the review list](exchange.md#the-review-list) |
+| how a bank can try it on its own past events | [the shadow run](shadow.md) |
 | what ran on live Meko | [one month with everything on](live-showcase.md), [the Claude agents next to FakeMeko](live-evidence.md), [every Meko feature](meko-features.md) |
 | what is odd in Meko's search | [a small test](search-probe.md), [a library of 60 patterns](pattern-library.md), [one more word helps](library-ranking.md) |
 | how the study was planned | [the plan, with its changes](evaluation-protocol.md), [the simulated bank](world.md), [the freeze](freeze-record.md) |

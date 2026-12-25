@@ -1,8 +1,8 @@
 """The demo's tab "Two banks": a layout over ``rta.ui.two_banks``' view models.
 
 One screen in four steps, each with its one button in the same place: nothing has run; the mistake stands; it
-is withdrawn; the attack is confirmed. The replays run when the viewer starts them, so the page opens as fast
-as without this tab.
+is withdrawn, and the screen lists whom it touched; the attack is confirmed. The replays run when the viewer
+starts them, so the page opens as fast as without this tab.
 """
 
 from __future__ import annotations
@@ -47,17 +47,12 @@ def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
     if told is None:
         st.markdown("\n".join(f"- {line}" for line in T.HOW))
         return
-    if step > 2:
-        results(told, step, pill, colors)
-    st.plotly_chart(
-        picture(T.boxes(told, step), layout), width="stretch",
-        config={"displayModeBar": False, "staticPlot": True}, key="banks-picture",
-    )  # fmt: skip
-    st.caption(T.picture_note(told, step))
     if step == 3:
-        st.markdown(T.refused(told))
-        with st.expander(T.REFUSALS):
-            st.markdown("\n".join(f"- {line}" for line in T.refusals(told)))
+        review(told, pill, colors, layout)
+    else:
+        if step == 4:
+            results(T.attack_sides(told), pill, colors[:2])
+        lineage(told, step, layout)
     if step == 4:
         with st.expander(T.CHAIN):
             st.table(T.trace_rows(told))
@@ -88,11 +83,30 @@ def act(step: int, told: T.Told | None) -> None:
     button.button(label, key=f"banks-go-{to}", type=kind, on_click=step_to, args=(to,))
 
 
-def results(told: T.Told, step: int, pill: Pill, colors: Colors) -> None:
+def review(told: T.Told, pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
+    """Whom the mistake touched, and the rest of what the withdrawal changed in folds."""
+    st.markdown(f"**{T.TOUCHED}**")
+    st.table(T.review_rows(told), hide_header=False)
+    st.caption(T.review_note(told))
+    with st.expander(T.INDIRECT):
+        st.markdown("\n".join(f"- {line}" for line in T.indirect(told)))
+    with st.expander(T.REFUSALS):
+        st.markdown("\n".join(f"- {line}" for line in T.refusals(told)))
+        results(T.mistake_sides(told), pill, (colors[2], colors[1]))
+        lineage(told, 3, layout)
+
+
+def lineage(told: T.Told, step: int, layout: Callable[..., Any]) -> None:
+    st.plotly_chart(
+        picture(T.boxes(told, step), layout), width="stretch",
+        config={"displayModeBar": False, "staticPlot": True}, key="banks-picture",
+    )  # fmt: skip
+    st.caption(T.picture_note(told, step))
+
+
+def results(sides: tuple[T.Side, T.Side], pill: Pill, colors: tuple[str, str]) -> None:
     """The result of the viewer's last choice, beside the replay in which it was not made."""
-    sides = T.mistake_sides(told) if step == 3 else T.attack_sides(told)
-    shown = (colors[2] if step == 3 else colors[0], colors[1])
-    for col, side, color in zip(st.columns(2), sides, shown, strict=True):
+    for col, side, color in zip(st.columns(2), sides, colors, strict=True):
         col.markdown(
             f'<div>{pill(side.name, color)}<span class="rta-mark">evaluator\'s view</span>'
             f'<div class="rta-verdict">{side.result}</div><div class="rta-step-ups">{side.more}</div></div>',

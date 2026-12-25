@@ -119,7 +119,7 @@ off in every state, so only memory on changes. The three figures compare with al
 of with memory off, and the rest of that tab shows before and after: the attack that was selected,
 step by step, every wave-2 campaign with why its catch is lost or stays (another pattern, an exact
 identifier of another confirmed attack, a shared signal, or the channels alone), any wave-1
-campaign that changed, the genuine customers, and both replays' reasons at one step. The first four tabs
+campaign that changed, the genuine customers, and both replays' reasons at one step. The first three tabs
 in **More** show the what-if replay too, and each says so. The second detector's tab and the Meko context stay on the
 replay with all confirmations and say so. The tab with the two banks has a world of its own. A pattern keeps the number it has with all confirmations, so one number means
 one attack on both sides.
@@ -162,10 +162,10 @@ comes closest to a flag without getting one. On world 104 there is none, so ther
 
 **What the tab says against itself.** One chosen example is not a result, and this one is unusual: 19 of the
 22 attacks that the patterns add in the count are a help-desk reset, and W2-05 is not. A plain list that both
-detectors can read does as well as Meko. And a rejected memory can still do something: it takes a place in a
+detectors can read does as well as Meko: one sentence on the screen says so, and the counts are in the fold. And a rejected memory can still do something: it takes a place in a
 search. On world 100 that changes one of B's 1,040 decisions, and the tab says so there.
 
-![The second detector on development world 105: three boxes for detector A, Meko and detector B, the button to plant a forged pattern, detector B without Meko (never flagged) and with Meko (blocked 13 minutes before the cash-out), the chart of both scores with the moment B takes confirmed-2 from Meko, beside it the signature check and the steps that matched, and under it the counts with rule-based agents and what speaks against them](images/ui-second-detector.png)
+![The second detector on development world 105: three boxes for detector A, Meko and detector B, the button to plant a forged pattern, detector B without Meko (never flagged) and with Meko (blocked 13 minutes before the cash-out), the chart of both scores with the moment B takes confirmed-2 from Meko, beside it the signature check and the steps that matched, and under it the sentence that a plain shared list catches as many attacks](images/ui-second-detector.png)
 
 ### Recorded on live Meko
 
@@ -204,20 +204,32 @@ in the same place; three clicks and well under a minute:
 
 1. **Nothing has run.** Three lines say what the two share. Press **Let both detectors run**.
 2. **A mistake stands.** Bank B's analyst has confirmed a genuine customer as an attack, and both detectors trust the
-   wrong pattern. The picture shows it in red, beside it Bank B's second pattern, and the attack that Bank A's detector blocked on
-   9 November, in whose case both counted after the block. Press **Withdraw the mistake**.
-3. **It is withdrawn.** Both detectors reject the pattern from then on, also a copy that somebody plants again: they met
-   it in 32 and 33 case updates and counted it 0 times. A later event of the customer confirmed by mistake is allowed with
+   wrong pattern. It has turned the holds of two genuine customers into blocks (evaluator's view), and one of these
+   blocks would have come later anyway. The picture shows the pattern in red, beside it Bank B's second pattern, and
+   the attack that Bank A's detector blocked on 9 November, in whose case both counted after the block. Press
+   **Withdraw the mistake**.
+3. **It is withdrawn, and the screen lists whom it touched.** The table is the
+   [review list](exchange.md#the-review-list) of both banks: five customers in whose cases the wrong pattern counted, with
+   what the detector did, what it would have done without the mistake, and what a fixed rule advises. Meko's turns
+   name no customer; each bank finds them in its own case list. For two
+   customers of Bank B it is "lower to a hold", for three of Bank A "keep: other reasons are enough". The rule
+   releases nobody; a person does. The last column, who is genuine, is the evaluator's view. Below, in folds: five
+   more customers in whose cases a pattern derived from the mistake counted, only for a look; and what each detector
+   did with the withdrawn pattern. Both reject it from then on, also a copy that somebody plants again: they met it in
+   32 and 33 case updates and counted it 0 times. A later event of the customer confirmed by mistake is allowed with
    score 0; if the mistake stood, it would be a step-up with score 56. Press **Confirm Bank A's attack**.
-4. **Bank B stops an attack with Bank A's new pattern,** 2 minutes before the harm: score 79. Without your confirmation
-   the score is 68 there, and the attack is blocked only at the harm. The picture is the lineage of that block: who
-   confirmed what, derived from what, and what was withdrawn. A fold under it gives the same from the trace.
+4. **Bank B stops an attack with Bank A's new pattern,** 2 minutes before the harm: score 79. Without your
+   confirmation the score is 68 there, and the attack is blocked only at the harm. The picture is the lineage of that
+   block: who confirmed what, derived from what, and what was withdrawn. A fold under it gives the same from the
+   trace. The screen also says what speaks against it: Bank A would have blocked its own attack alone.
 
 **Real replays.** It is the story of `uv run rta exchange`, on development world 101 without reused identifiers, whatever
 world the other tabs show: here the sidebar has no picker and no switches, and says which world this is. Rules agents,
 FakeMeko, waves 1 and 2 only. Both choices are compared with a replay in which they were not made. In the demo both detectors run in one process; a test compares them with the command's two
 processes. It is one chosen example, and a fold says how it was chosen and what speaks against it
 ([the count](exchange.md#does-it-help)).
+
+![The tab Two banks after the withdrawal: the button that goes on, and the table of the five customers whom the mistake touched, with the bank, the time, what the detector did, what it would have done without the mistake, what to do, and the evaluator's view; under it what the advice is not, and three closed folds](images/ui-review-list.png)
 
 ![The end of the tab Two banks: the attack blocked only at the harm without the confirmation and in time with it, the picture of the signed patterns of both banks with arrows for what was derived from what and the withdrawn one crossed out, and two folds: the chain from the trace, and how the example was chosen](images/ui-two-banks.png)
 
@@ -235,7 +247,7 @@ and they come back as they were. 🧠 marks memory on recognising
 a confirmed pattern in the highlights, the Why panels, the analyst queue and the Meko context. The texts
 come from [`rta/ui/verdict.py`](../rta/ui/verdict.py) (the result and its reason),
 [`rta/ui/lesson.py`](../rta/ui/lesson.py) (the button beside the title and what it says) and
-[`rta/ui/guide.py`](../rta/ui/guide.py). Then five tabs, and five more inside the last one. The
+[`rta/ui/guide.py`](../rta/ui/guide.py). Then five tabs, and four more inside the last one. The
 page's address follows them, so a link can open any of them: `?tab=Two banks`, or `?tab=Meko context` for one inside
 **More**.
 
@@ -320,7 +332,7 @@ page's address follows them, so a link can open any of them: `?tab=Two banks`, o
    transparency only and changes nothing. Recalled signals are not passed to the channel agents.
    An event without new signals shows the case update whose standing
    score applies; an event outside a case says so.
-5. **More.** The five tabs below.
+5. **More.** The four tabs below.
 
 Inside **More**:
 
@@ -334,8 +346,9 @@ Inside **More**:
    event of theirs before wave 3, not labelled as an attack, got a hold or block (or a step-up).
    This is not the protocol's whole-month benign figure in `summary.json`, which reaches into
    wave 3 and leaves out wave-3 victims.
-2. **Analyst queue.** Every case an arm opened before wave 3, in the order it opened (the
-   protocol's analyst cases are alerts for review whatever the cutoff), with the most severe
+2. **Analyst queue.** Every case an arm opened before wave 3, the most severe first: blocks, holds,
+   step-ups, then the rest, each with the higher peak score first, and the first one is open below the table (the
+   protocol's analyst cases are alerts for review whatever the cutoff). It has the most severe
    action so far, first hold or block, peak score, the confirmed patterns memory
    recognised (🧠 with the match kind), the first two signals with the number of the others, and
    updates. A
@@ -346,16 +359,13 @@ Inside **More**:
    campaign it came from with its crew and ring; a case
    opens with all its signals and in the Why panel at its first hold or block, or at its
    highest-scoring update.
-3. **Activity feed.** What an arm did, newest first: analyst confirmations (kept as a pattern, or
-   "nowhere to keep it" with memory off), cases opened, actions raised and confirmed patterns
-   counted for the first time in a case.
-4. **What memory learned.** Each pattern: when it was learned, in how many cases it counted (by
+3. **What memory learned.** Each pattern: when it was learned, in how many cases it counted (by
    indicator or behaviour), and how many search candidates code verified or rejected; the case
    updates that counted a pattern over time; and how many signals each channel agent wrote, how
    often other cases recalled them and how often code accepted one as a corroboration. A line under the
    charts gives both rates: on world 105 code accepted 38 of 623 signal recalls and 12 of 408 pattern
    candidates, on world 100 21 of 685 and 30 of 488. Most of what a search returns changes nothing.
-5. **Meko context.** What one case stored in Meko and read from it: the case, six boxes and four
+4. **Meko context.** What one case stored in Meko and read from it: the case, six boxes and four
    folds with the details. On the default world 105 the tab opens as one screen in a window of 1440 x 900
    pixels; on most other worlds, and for some other cases, longer texts in the boxes push the last fold's
    edge or title below the window. A line at its top says where the live runs are listed. FakeMeko is an
@@ -541,7 +551,7 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
 - [`rta/ui/data.py`](../rta/ui/data.py): the data layer. Pure Python, no Streamlit or Plotly
   import (a test checks): the replay stamp, loading and checking the two runs (current stamp,
   same world, same cutoff), the wave-3 filter, the showcase, the story, the timeline, the Why view, the
-  comparison, the queue, the activity feed and the learning summary.
+  comparison, the queue and the learning summary.
 - [`rta/ui/meko.py`](../rta/ui/meko.py): the Meko context tab's data layer, pure Python like
   `data.py`: per-feature and per-datapack counts, a case's Meko reads and writes, and the
   showcase walkthroughs. [`rta/ui/parts.py`](../rta/ui/parts.py) says what a case has in each of the

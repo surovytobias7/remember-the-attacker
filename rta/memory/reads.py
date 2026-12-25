@@ -1,8 +1,9 @@
 """Reads of what the detectors stored for people: conversations, their turns, and case files.
 
-Only the investigator uses them (docs/investigator.md). No arm and no run of the detector does, so they are
-functions beside the gateway. Each call goes through it as any other: checked, throttled, retried and, if Meko
-meters the tool, metered. All return ``None`` once the gateway is degraded.
+The investigator uses them (docs/investigator.md), and so do the review list and the record of the two banks
+(docs/exchange.md). No arm and no run of the detector does, so they are functions beside the gateway. Each
+call goes through it as any other: checked, throttled, retried and, if Meko meters the tool, metered. All
+return ``None`` once the gateway is degraded.
 """
 
 from __future__ import annotations

@@ -214,6 +214,9 @@ def test_the_counts_on_the_page_are_the_studys() -> None:
     rows = (flagged["rebuild"], flagged["no_rebuild"], flagged["without_meko"])
     assert "more genuine customers were flagged: {}, {} and {}.".format(*rows) in T.COUNTS
     assert f"Counted the same way on {total['worlds']} development worlds" in T.COUNTS
+    # The sentence on the screen, in place of the counts, says no more than they do.
+    assert caught["plain_list"] >= caught["rebuild"]
+    assert "A plain shared list catches as many attacks as Meko does" in T.BESIDE_A_LIST
     limits = " ".join(T.LIMITS)
     gained = total["rebuild_against_no_rebuild"]
     only = gained["caught_only_with_it"]
@@ -263,6 +266,13 @@ def _tab(at: Any) -> Any:
     return tab
 
 
+def _counts_are_in_the_fold(at: Any) -> None:
+    (fold,) = [e for e in _tab(at).expander if e.label.startswith("How this example was chosen")]
+    assert T.COUNTS in [m.value for m in fold.markdown]
+    assert _words(_tab(at)).count(T.COUNTS) == 1  # and nowhere else
+    assert [c.value for c in _tab(at).caption].count(T.BESIDE_A_LIST) == 1
+
+
 def _press(at: Any, label: str) -> None:
     (button,) = [b for b in at.main.button if b.label == label]
     button.click().run()
@@ -278,6 +288,7 @@ def test_the_way_through_the_tab(runs: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert "FakeMeko, a stand-in for Meko" in T.status_line(105)
     assert "Detector A is off" in _words(_tab(at))
     assert not _tab(at).get("plotly_chart")  # nothing is replayed before the viewer asks
+    _counts_are_in_the_fold(at)
 
     _press(at, T.START)
     text = _words(_tab(at))
@@ -286,6 +297,8 @@ def test_the_way_through_the_tab(runs: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert "Blocked 13 min before the cash-out" in text
     assert "Signature checked:** signed by A" in text
     assert "Steps matched:** 4 of its 6" in text
+    assert "login: new device, hosting network, abroad" in text  # each step with its signals
+    _counts_are_in_the_fold(at)
     (chart,) = _tab(at).get("plotly_chart")
     figure = json.loads(chart.proto.spec)
     assert [t["name"] for t in figure["data"]] == [T.WITHOUT, T.WITH]

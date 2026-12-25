@@ -12,7 +12,9 @@ from typing import Any
 import pytest
 
 from rta.detect import exchange_story as story
+from rta.detect.exchange_count import EXCHANGE, replay
 from rta.detect.exchange_process import together
+from rta.detect.exchange_review import KEEP, LOWER
 from rta.detect.exchange_story import called
 from rta.detect.exchange_world import A, B, in_order
 from rta.detect.second import read
@@ -59,11 +61,57 @@ def test_the_words_about_the_mistake_are_what_the_replay_shows(told: T.Told) -> 
         p["signed_by"] for patterns in story.confirmations.values() for p in patterns
         if wrong in map(called, p["derived_from"])
     } == {A, B}  # fmt: skip
-    assert "both detectors trust it" in T.ran(told)
+    assert "Both detectors trust the wrong pattern" in T.ran(told)
     # Bank A's detector blocked its attack with no pattern; the wrong one counted later in that case.
     assert story.earlier.lineage == ()
     assert called(story.withdrawn) in map(called, story.lesson["derived_from"])
     assert "counted only after its first alarm" in " ".join(T.LIMITS)
+
+
+def test_the_mistake_s_harm_on_the_screen_is_what_the_replay_shows(told: T.Told) -> None:
+    """Counted here once more: a block of a genuine customer that would be a hold without the mistake."""
+    turned = {
+        row.customer for one in told.reviewed.banks.values() for row in one.rows
+        for look in row.looks
+        if row.customer in told.reviewed.genuine and (look.then.score, look.without.score) != (None, None)
+        and look.then.action == "block" and look.without.action == "hold"
+    }  # fmt: skip
+    assert turned == T.harmed(told) == {"C0020", "C0055"}
+    said = "It has turned the holds of two genuine customers into blocks (evaluator's view), and one of these"
+    assert f"{said} blocks would have come later anyway." in T.ran(told)
+    # That is C0055, blocked on the same day in the replay in which nobody made the mistake.
+    never = asyncio.run(replay(read(story.KIND, story.SEED), EXCHANGE)).decisions
+    blocked = {d["account_id"] for d in never if d["action"] == "block"}
+    assert turned & blocked == {"C0055"}
+
+
+def test_the_list_is_the_one_that_rta_exchange_review_prints(told: T.Told) -> None:
+    kept = json.loads((DOCS / "results" / "exchange-review.json").read_text("utf-8"))
+    (world,) = [w for w in kept["kinds"]["no_reuse"]["worlds"] if w["seed"] == story.SEED]
+    rows = T.review_rows(told)
+    assert len(rows) == len(world["cases"]) == 5
+    assert [r["Customer"] for r in rows] == ["C0086", "C0020", "C0069", "C0077", "C0055"]
+    assert [r["What to do"].split("**")[1] for r in rows] == [LOWER, LOWER, KEEP, KEEP, KEEP]
+    assert [r["Evaluator's view"] for r in rows].count("genuine") == 2
+    # C0055's row says which of its decisions is the reason to keep it.
+    assert rows[-1]["Without the mistake"].startswith("held")
+    assert rows[-1]["What to do"].replace("\u00a0", " ").endswith("(without it: blocked, 76 on 10 Nov 12:27)")
+    derived = [r["Customer"] for r in rows if "a derived pattern counted, too" in r["What to do"]]
+    assert derived == ["C0069", "C0077"]
+    note = T.review_note(told)
+    assert "it releases nobody" in note
+    assert "finds the customers in its own case list" in note  # the shared memory names none
+    assert "no proof" in note
+    named = re.findall(r"\bC\d{4}\b", " ".join(T.indirect(told)))
+    assert len(named) == 5
+    assert "Five more customers are only for a look" in note
+    assert not {r["Customer"] for r in rows} & set(named)
+
+
+def test_bank_a_would_have_blocked_its_own_attack_alone(told: T.Told) -> None:
+    assert told.story.earlier.decision["action"] == "block"
+    assert told.story.earlier.lineage == ()  # no pattern counted
+    assert T.stopped(told).endswith("Bank A would have blocked its own attack alone.")
 
 
 def test_the_fold_says_what_speaks_against_the_example(told: T.Told) -> None:
@@ -182,16 +230,24 @@ def test_the_way_through_the_tab(
     _press(at, T.START)
     text = _words(_tab(at))
     assert "Bank B's analyst confirmed a genuine customer as an attack." in text
-    assert "in the shared memory, and both detectors trust it. Withdraw it." in text
+    assert "It has turned the holds of two genuine customers into blocks (evaluator's view)" in text
     assert _notes(at).count("signed") == 2
 
     _press(at, T.WITHDRAW)
     text = _words(_tab(at))
     assert "Bank B has withdrawn the pattern." in text
-    assert "in 65 case updates and counted it 0 times" in text
-    assert "Step-up, score 56" in text
-    assert "Allowed, score 0" in text
-    assert text.count("counted it 0 times") == 3  # in one line, and for each detector in the fold
+    assert T.TOUCHED in text
+    rows = _tab(at).table[0].value
+    assert list(rows["Customer"]) == [r["Customer"] for r in T.review_rows(T.tell())]
+    only, fold, _ = _tab(at).expander  # everything else is in folds
+    assert not only.proto.expanded
+    assert not fold.proto.expanded
+    assert (only.label, fold.label) == (T.INDIRECT, T.REFUSALS)
+    folded = " ".join(m.value for m in fold.markdown)
+    assert "Step-up, score 56" in folded
+    assert "Allowed, score 0" in folded
+    assert folded.count("counted it 0 times") == 2  # for each detector
+    assert fold.get("plotly_chart")
     assert _notes(at).count("withdrawn") == 1
 
     _press(at, T.CONFIRM)
@@ -199,11 +255,12 @@ def test_the_way_through_the_tab(
     assert "Bank B's detector stopped an attack with Bank A's pattern" in text
     assert "Blocked only at the harm" in text
     assert "Blocked in time" in text
+    assert "Bank A would have blocked its own attack alone." in text
     rows = _tab(at).table[0].value
     assert list(rows["Pattern"]) == ["Bank A's pattern-1", "Bank B's pattern-1", "Bank B's pattern-2"]
     assert next(iter(rows["Derived from"])) == "Bank B's pattern-1 and Bank B's pattern-2"
     assert "genuine customer" in list(rows["Withdrawn"])[1]
-    assert not re.search(r"\bC\d{4}\b", text + rows.to_csv())  # no customer is named
+    assert not re.search(r"\bC\d{4}\b", text + rows.to_csv())  # no customer is named here
 
     _press(at, T.AGAIN)
     assert _words(_tab(at)) == opened

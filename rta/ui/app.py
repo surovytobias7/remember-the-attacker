@@ -48,8 +48,8 @@ ARM_DASH = {D.OFF: "dot", D.ON: "solid"}
 WRITTEN, RECALLED, ACCEPTED = "#00b894", "#6a4ce2", "#f2a600"
 JOURNEY, MORE = "One attack, step by step", "More"
 TABS = (T.TAB, B.TAB, ASK_TAB, JOURNEY, MORE)
-COMPARISON, QUEUE, FEED, LEARNED, MEKO = MORE_TABS = (
-    "Memory on vs off", "Analyst queue", "Activity feed", "What memory learned", "Meko context",
+COMPARISON, QUEUE, LEARNED, MEKO = MORE_TABS = (
+    "Memory on vs off", "Analyst queue", "What memory learned", "Meko context",
 )  # fmt: skip
 WHAT_IF = "#6a4ce2"  # memory on without a withheld confirmation, beside memory on's own colour
 INK, INK_2, GRID, AXIS, HARM = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#dc3c3d"
@@ -911,15 +911,15 @@ def queue_tab(demo: D.Demo) -> None:
     run = demo.runs[arm]
     cases = D.analyst_queue(run)
     recognised = G.recognised_cases(run)
-    items = [i for i in cases if i.flagged] if only_flagged else cases
+    items = D.most_severe_first(i for i in cases if i.flagged or not only_flagged)
     if only_recognised:
         items = [i for i in items if i.case_id in recognised]
     flagged = sum(i.flagged for i in cases)
     st.caption(
         f"{len(cases)} cases opened before wave 3, {flagged} of them with a hold or block (score ≥ "
         f"{run.cutoff}), {sum(i.case_id in recognised for i in cases)} where memory recognised a confirmed "
-        "pattern. Cases are alerts for an analyst whatever the cutoff; a hold is temporary, and a "
-        "block needs a confirmed pattern or at least two independent channels."
+        "pattern. The most severe is first. Cases are alerts for an analyst whatever the cutoff; a hold is "
+        "temporary, and a block needs a confirmed pattern or at least two independent channels."
     )
     rows = []
     for item in items:
@@ -950,38 +950,6 @@ def queue_tab(demo: D.Demo) -> None:
         )
         st.markdown(G.all_signals(chosen))
         render_why(demo, D.why(demo, arm, chosen.focus_event))
-
-
-def activity_tab(demo: D.Demo) -> None:
-    st.subheader("Activity feed")
-    arm = (
-        st.segmented_control("Arm", D.ARMS, default=D.ON, format_func=D.ARM_NAMES.get, key="feed-arm") or D.ON
-    )
-    kinds = st.pills(
-        "Show",
-        list(D.ACTIVITY_KINDS),
-        default=list(D.ACTIVITY_KINDS),
-        selection_mode="multi",
-        format_func=D.ACTIVITY_KINDS.get,
-    )
-    newest = st.toggle("Newest first", value=True, key="feed-newest")
-    items = [a for a in D.activity_feed(demo, arm) if a.kind in (kinds or [])]
-    if newest:
-        items.reverse()
-    st.dataframe(
-        [
-            {
-                "Time (UTC)": D.fmt_ts(a.ts),
-                "Kind": D.ACTIVITY_KINDS[a.kind],
-                "What": a.title,
-                "Detail": a.detail,
-            }
-            for a in items
-        ],
-        hide_index=True,
-        width="stretch",
-        height=520,
-    )
 
 
 def learning_tab(demo: D.Demo) -> None:
@@ -1027,7 +995,7 @@ def learning_tab(demo: D.Demo) -> None:
 
 
 # The tabs that the sidebar's switches change, and those that its world does not, with what they say instead.
-SWITCHED = (JOURNEY, COMPARISON, QUEUE, FEED, LEARNED)
+SWITCHED = (JOURNEY, COMPARISON, QUEUE, LEARNED)
 OWN_WORLD = {
     B.TAB: B.WORLD,
     ASK_TAB: "This tab shows recorded sessions. Each names its own world.",
@@ -1112,7 +1080,7 @@ def main() -> None:
     with tabs[MORE]:
         tabs |= zip(MORE_TABS, st.tabs(MORE_TABS, key="more", on_change="rerun"), strict=True)
     if wi is not None:
-        for name in (COMPARISON, QUEUE, FEED, LEARNED):
+        for name in (COMPARISON, QUEUE, LEARNED):
             tabs[name].caption(W.tab_note(wi))
         for name in (MEKO,) if live else (T.TAB, MEKO):
             tabs[name].caption(W.STAYS_NOTE)
@@ -1136,8 +1104,6 @@ def main() -> None:
         comparison_tab(demo)
     with tabs[QUEUE]:
         queue_tab(demo)
-    with tabs[FEED]:
-        activity_tab(demo)
     with tabs[LEARNED]:
         learning_tab(demo)
     with tabs[MEKO]:
