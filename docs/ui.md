@@ -175,7 +175,7 @@ in the same place; three clicks and well under a minute:
 
 1. **Nothing has run.** Three lines say what the two share. Press **Let both detectors run**.
 2. **A mistake stands.** Bank B's analyst has confirmed a genuine customer as an attack, and both detectors trust the
-   wrong pattern. The picture shows it in red, Bank B's second pattern, and the attack that Bank A's detector blocked on
+   wrong pattern. The picture shows it in red, beside it Bank B's second pattern, and the attack that Bank A's detector blocked on
    9 November, in whose case both counted after the block. Press **Withdraw the mistake**.
 3. **It is withdrawn.** Both detectors reject the pattern from then on, also a copy that somebody plants again: they met
    it in 32 and 33 case updates and counted it 0 times. A later event of the customer confirmed by mistake is allowed with
@@ -198,7 +198,8 @@ The header is short, so that in the tab with one attack the default attack's res
 scrolling in a browser window with room for 1280 x 720 pixels of page. It says what the project is in one
 sentence, and what the open tab is and is not in a second: one chosen example and not a result, a synthetic bank, rules
 agents, a stand-in for Meko (FakeMeko), wave 3 not shown. That second line follows the open tab and is the one place
-where a tab says these things; a [test](../tests/test_ui_tabs.py) counts them on every screen. The sidebar follows
+where a tab says these things. **Ask why** differs: its line speaks of recorded examples, and each session says itself
+that a language model answered and that the memory was FakeMeko's. A [test](../tests/test_ui_tabs.py) counts them on every screen. The sidebar follows
 the open tab too. It has the world, what memory off and memory on mean, the switches for the analyst's confirmations,
 how to read the actions, and the two views. In a tab that the world or the switches do not change, they are not there,
 and they come back as they were. 🧠 marks memory on recognising

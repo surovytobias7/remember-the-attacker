@@ -393,8 +393,9 @@ def header(
     taught: W.WhatIf | None = None,
     own: str | None = None,
 ) -> None:
-    """The title and, always in sight above the tabs, what the open tab is and is not: the one place where
-    it says so. It stays short, so that the result and the chart of the one-attack tab need no scrolling.
+    """The title and, always in sight above the tabs, what the open tab is and is not. No other place says it
+    again, but the recorded sessions add what is their own. It stays short, so that the result and the chart
+    of the one-attack tab need no scrolling.
     The lesson's one button (``rta.ui.lesson``) is here in each of its three states, unless the open tab has
     a line of its ``own``: then the lesson changes nothing in it."""
     title, button = st.columns([3, 1], vertical_alignment="center")
