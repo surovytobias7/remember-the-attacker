@@ -37,13 +37,16 @@ def _words(tab) -> str:
 def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
     monkeypatch.setattr(agent, "open_client", lambda: pytest.fail("the demo calls no model"))
     at = _app(runs, monkeypatch, 105)
-    for number, session in recorded.recorded().items():
-        if number > 1:
+    sessions = recorded.recorded()
+    assert at.segmented_control(key="ask-question").value == I.ORDER[0] == 4  # the story of the two banks
+    for number in I.ORDER:
+        session = sessions[number]
+        if number != I.ORDER[0]:
             at.segmented_control(key="ask-question").set_value(number).run()
         shown = _words(_tab(at))
         assert I.plain_markdown(session["question"]["text"]) in shown
         assert "A recorded session, not a live one." in shown
-        assert "FakeMeko, development world 105. No model runs here." in shown
+        assert f"FakeMeko, development world {session['memory']['world']}. No model runs here." in shown
         for claim in session["answer"]["claims"]:
             assert escape(I._plain(claim["text"])) in shown
         for lookup in session["lookups"]:
@@ -53,6 +56,8 @@ def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
         for name, text in recorded.READING[number].items():
             assert f"**{name}.** {text}" in shown
 
+        if number == 4:
+            continue  # its switch opens the turn itself: the next test
         # The switch opens the decision that the investigator read, with the memories that it recalled.
         event = session["question"]["event_id"]
         at.toggle(key="ask-alert").set_value(True).run()
@@ -70,26 +75,18 @@ def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
         at.toggle(key="ask-alert").set_value(False).run()
 
 
-def test_a_session_about_two_banks_shows_the_turn_that_it_read(runs, monkeypatch):
-    from rta.investigate import two_banks
-    from rta.ui import investigator_app
-    from tests.test_investigator import answer, ask, look
-
-    memory = asyncio.run(two_banks.build())
-    event = memory.questions[4].event_id
-    done, _ = ask(memory, 4, look("open_decision", event), answer(("Bank A's lesson did it.", event)))
-    sessions = {**recorded.recorded(), 4: done}
-    monkeypatch.setattr(investigator_app, "recorded", lambda: sessions)
-    monkeypatch.setitem(recorded.READING, 4, {"Right": "A test's words."})
-    at = _app(runs, monkeypatch, 105)
-    at.segmented_control(key="ask-question").set_value(4).run()
+def test_the_session_of_the_two_banks_shows_the_turn_that_it_read(runs, monkeypatch):
+    session = recorded.recorded()[4]
+    (item,) = session["lookups"][0]["items"]
+    at = _app(runs, monkeypatch, 100)  # it is about no world of the demo, so it is the same on each
     shown = _words(_tab(at))
     assert "two banks' detectors, each with a key of its own, share" in shown
-    assert "development world 101. No model runs here." in shown
+    assert "<li>Its text agrees with its data.</li>" in shown
+    assert "<ul><li>bank-a/a-1/pattern-1: nobody has withdrawn it</li>" in shown
     at.toggle(key="ask-turn").set_value(True).run()
     tab = _tab(at)
-    assert tab.toggle[0].label == f"Open the decision at {event}, as the detector of bank-b logged it"
-    assert tab.code[0].value == done["lookups"][0]["items"][0]["found"]["text"]
+    assert tab.toggle[0].label == "Open the decision at ev-01131, as the detector of bank-b logged it"
+    assert tab.code[0].value == item["found"]["text"]
 
 
 def _search_score(case: str, memory_id: str) -> str:
@@ -99,7 +96,9 @@ def _search_score(case: str, memory_id: str) -> str:
 
 def test_the_opened_decision_recalled_what_the_session_says(runs):
     decided = I.as_decided(D.load_demo(runs, 105).world, asyncio.run(world.build()))
-    for session in recorded.recorded().values():
+    for number, session in recorded.recorded().items():
+        if number == 4:
+            continue  # no world of the demo
         text = session["lookups"][0]["items"][0]["found"]["text"]
         view = I.why(decided, session["question"]["event_id"])
         line = r"^- (ACCEPTED|rejected): .*?memory (\S+) in the (\w+) datapack, search score (\d\.\d+)"
@@ -121,7 +120,9 @@ def test_the_opened_decision_recalled_what_the_session_says(runs):
 
 
 def test_on_another_world_the_tab_links_to_the_sessions_world(runs, monkeypatch):
-    tab = _tab(_app(runs, monkeypatch, 100))
+    at = _app(runs, monkeypatch, 100)
+    at.segmented_control(key="ask-question").set_value(1).run()
+    tab = _tab(at)
     assert not tab.toggle
     assert "[open that world](?world=105)" in _words(tab)
 

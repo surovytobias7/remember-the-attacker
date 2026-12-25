@@ -112,6 +112,10 @@ REASONS: Mapping[str, Mapping[str, str]] = {
         OTHER_DATAPACK: "it was signed for another datapack",
         TEXT_CHANGED: "its text was changed after it was signed",
         TOO_FEW_STEPS: "it has too few steps or channels for any case to follow it",
+        # With the opt-in exchange (rta.detect.exchange). Its "withdrawn" has no words here: it says enough
+        # itself, and the turn of a recorded session (rta/investigate/sessions) has it so.
+        "unknown_signer": "it is signed with a key that this detector does not trust",
+        "withdrawals_unread": "the withdrawals could not be read, so no recalled pattern counts now",
     },
 }
 

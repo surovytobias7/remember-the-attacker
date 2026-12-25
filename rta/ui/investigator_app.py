@@ -51,9 +51,9 @@ def _tab(demo: D.Demo, why: Why) -> None:
         return
     number = st.segmented_control(
         "The analyst asks",
-        list(sessions),
-        default=1,
-        format_func=lambda n: f"{n}. {I.SHORT[n]}",
+        I.ORDER,
+        default=I.ORDER[0],
+        format_func=I.SHORT.__getitem__,
         key="ask-question",
         required=True,
     )
@@ -75,7 +75,9 @@ def _tab(demo: D.Demo, why: Why) -> None:
         if session["answer"] is not None and session["answer"]["not_found"]:
             st.markdown(f"*Not found out:* {I.plain_markdown(session['answer']['not_found'])}")
     with st.expander("Everything that came back, and what code found about it"):
-        st.table(I.returned(session), hide_header=False)
+        st.markdown("".join(map(I.finding_html, I.long_findings(session))), unsafe_allow_html=True)
+        if rows := I.returned(session):
+            st.table(rows, hide_header=False)
     _alert(session, demo, why)
 
 

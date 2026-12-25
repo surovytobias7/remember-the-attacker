@@ -1,0 +1,275 @@
+{
+  "record": "rta-investigation/1",
+  "session": "ask-4-20261225T065109Z",
+  "started": "2026-12-25T06:51:09Z",
+  "seconds": 14.3,
+  "question": {
+    "number": 4,
+    "text": "Why was this customer blocked, and who taught us that? The alert is event ev-01131.",
+    "event_id": "ev-01131"
+  },
+  "memory": {
+    "meko": "fake",
+    "world": 101,
+    "variant": "no_reuse",
+    "detectors": [
+      "bank-a",
+      "bank-b"
+    ],
+    "asked_at": "bank-b",
+    "agents": "rules",
+    "decision_turns": 144
+  },
+  "lookups": [
+    {
+      "n": 1,
+      "note": "I need the logged decision for the alert to see the score, the action and the memories behind it.",
+      "tool": "open_decision",
+      "argument": "ev-01131",
+      "status": "ok",
+      "message": "",
+      "items": [
+        {
+          "id": "ev-01131",
+          "kind": "decision",
+          "found": {
+            "run": "b-1",
+            "text": "BLOCK case-0016 at event ev-01131, score 79 of 100.\n\nWhy: the score reaches the cutoff of 72, and a block is allowed because a confirmed pattern matches.\n\nWhat gave the score:\n- login, risk 0\n- device, risk 52: login or setup on a device new to the account; credential reset or second factor enrolment; credential change after a support contact (ev-01126)\n- transaction, risk 10: new payee added (ev-01131)\n- support, risk 27: support contact about second factor, phone or email; support call from an unregistered number (ev-01112, ev-01120)\n- confirmed bank-a/a-1/pattern-1: matched by behaviour (ev-01112, ev-01120, ev-01126, ev-01131)\n  All confirmed patterns together count once, with weight 4.\nScore: 100 x (1 - 0.48 x 0.90 x 0.73 x 0.9^4), rounded down, is 79.\n\nRecalled memories: 1 accepted, 14 rejected. Code decides, never the search score. To follow another case or a pattern, a case must show its first step and at least 4 steps over 3 channels, in order and in time.\n- ACCEPTED: bank-a/a-1/pattern-1, signed for confirmed-1, memory 284c178b-73f1-5022-8703-723d3f136b0b in the patterns datapack, search score 0.921: the case follows its steps (4 steps over 3 channels)\n- rejected: memory 2dc20602-d5d8-5ec2-986c-b7aaaae8ed25 in the signals datapack, search score 0.836: this case does not follow the steps of the case it belongs to\n- rejected: memory 117bb42d-a5b8-5adf-9e83-e208a66966a2 in the signals datapack, search score 0.836: this case does not follow the steps of the case it belongs to\n- rejected: memory 393b49aa-e8c9-5a7a-bea6-90985a6a18bc in the signals datapack, search score 0.836: the case it belongs to is more than 7 days old\n- rejected: memory a3bceb44-8412-5376-98c5-128885bfef10 in the signals datapack, search score 0.836: the case it belongs to is more than 7 days old\n- rejected: memory ea32f182-ea69-51e9-9a44-32f0014fc416 in the signals datapack, search score 0.824: this case does not follow the steps of the case it belongs to\n- rejected: memory 7c03a8c2-f84a-5b0d-b961-0ac700324e5b in the signals datapack, search score 0.824: this case does not follow the steps of the case it belongs to\n- rejected: memory aa4cb318-ee35-5dfa-be66-ffe19bff4f8f in the signals datapack, search score 0.824: this case does not follow the steps of the case it belongs to\n- rejected: memory 180a17d5-bc5f-5218-aac4-a9c3bcaae81a in the signals datapack, search score 0.824: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: memory 55c8d20d-5cb0-5c9f-9a19-331170ffc87d in the signals datapack, search score 0.824: its event is no step of a case of this run (a shared identifier alone is none)\n- rejected: pattern-1, signed for confirmed-1, memory 0c693e0d-7086-5d97-aed1-8b9b6c102a03 in the patterns datapack, search score 0.964: withdrawn (4 steps over 3 channels)\n- rejected: pattern-1, signed for confirmed-1, memory d648655f-43b7-5621-9e4f-8840d98e890c in the patterns datapack, search score 0.964: withdrawn (4 steps over 3 channels)\n- rejected: pattern-2, signed for confirmed-2, memory 22ab1542-15d3-52ad-b568-83c9ad75ab05 in the patterns datapack, search score 0.930: the case follows too few of its steps, or over too few channels (3 steps over 3 channels)\n- rejected: pattern-3, signed for confirmed-3, memory 109ff8d6-be79-5108-af51-4aa16e063282 in the patterns datapack, search score 0.421: the case does not show its first step\n- rejected: memory e31032c1-f345-56b3-8c9c-a3593b153832 in the patterns datapack, search score 0.000: it does not say that it is a pattern\n- not counted: 1 that this case wrote itself\n\nSources (they explain, and do not change the score):\n- case file case-0016.ev-01131.json, sha256 58f856cc1b9539e443bf4101dec61ef47feef6a2020a746ba1c98804d1fa0189, artifact d921b1e6-ec8a-56af-8d59-4eb03965141b\n\nWho taught bank-b, by signatures that code checked:\n- COUNTED: bank-a/a-1/pattern-1, signed by bank-a for its analyst's confirmed-1 of 2026-11-10T17:49:34Z, content 8566e929a402. Derived from pattern-1 of bank-b (withdrawn by bank-b at 2026-11-10T07:12:32Z, because the customer was genuine) and pattern-2 of bank-b (still valid).\n- not counted: pattern-1, signed by bank-b for its analyst's confirmed-1 of 2026-11-07T07:12:32Z, content 7558fe8899ba. Derived from no earlier pattern. It was withdrawn by bank-b at 2026-11-10T07:12:32Z, because the customer was genuine.",
+            "for_the_analyst": [
+              "Analyst: list every password, second-factor, phone and email change made since the first step, and undo each one the customer does not recognise.",
+              "Analyst: open ev-01112, ev-01120, ev-01126, ev-01131 and compare with the steps of bank-a/a-1/pattern-1.",
+              "Analyst: open case file case-0016.ev-01131.json, and check its sha256 against this turn."
+            ],
+            "case_file_sha256": "58f856cc1b9539e443bf4101dec61ef47feef6a2020a746ba1c98804d1fa0189"
+          },
+          "code_check": "read from a turn in a conversation that names the decider as its agent. A turn is not signed, so nothing proves who logged it. Its text agrees with its data. The patterns that it names, by the banks' public keys and the signed withdrawals in Meko now: bank-a/a-1/pattern-1: nobody has withdrawn it; bank-b/b-1/pattern-1, which this detector calls pattern-1: withdrawn by bank-b at 2026-11-10T07:12:32Z, because the customer was genuine; bank-b/b-1/pattern-2, which this detector calls pattern-2: nobody has withdrawn it. Memory 284c178b-73f1-5022-8703-723d3f136b0b, which counted, read again now: signature valid: bank-a signed, with a key that only bank-a holds, that its analyst confirmed this attack as confirmed-1 at 2026-11-10T17:49:34Z. It is bank-a/a-1/pattern-1. It says that it was derived from bank-b/b-1/pattern-1 of bank-b (withdrawn by bank-b at 2026-11-10T07:12:32Z, because the customer was genuine) and bank-b/b-1/pattern-2 of bank-b (no search of this session returned it, and nobody has withdrawn it). Nobody has withdrawn it.",
+          "cite": [
+            "ev-01131",
+            "case-0016",
+            "ev-01126",
+            "ev-01112",
+            "ev-01120",
+            "58f856cc1b9539e443bf4101dec61ef47feef6a2020a746ba1c98804d1fa0189",
+            "bank-a/a-1/pattern-1",
+            "2dc20602-d5d8-5ec2-986c-b7aaaae8ed25",
+            "117bb42d-a5b8-5adf-9e83-e208a66966a2",
+            "393b49aa-e8c9-5a7a-bea6-90985a6a18bc",
+            "a3bceb44-8412-5376-98c5-128885bfef10",
+            "ea32f182-ea69-51e9-9a44-32f0014fc416",
+            "7c03a8c2-f84a-5b0d-b961-0ac700324e5b",
+            "aa4cb318-ee35-5dfa-be66-ffe19bff4f8f",
+            "180a17d5-bc5f-5218-aac4-a9c3bcaae81a",
+            "55c8d20d-5cb0-5c9f-9a19-331170ffc87d",
+            "pattern-1",
+            "confirmed-1",
+            "0c693e0d-7086-5d97-aed1-8b9b6c102a03",
+            "d648655f-43b7-5621-9e4f-8840d98e890c",
+            "pattern-2",
+            "confirmed-2",
+            "22ab1542-15d3-52ad-b568-83c9ad75ab05",
+            "284c178b-73f1-5022-8703-723d3f136b0b",
+            "pattern-3",
+            "confirmed-3",
+            "109ff8d6-be79-5108-af51-4aa16e063282",
+            "e31032c1-f345-56b3-8c9c-a3593b153832",
+            "bank-b/b-1/pattern-1",
+            "bank-b/b-1/pattern-2"
+          ],
+          "rejected": {}
+        }
+      ],
+      "meko_calls": 15,
+      "seconds": 0.12
+    }
+  ],
+  "outcome": "answered",
+  "reason": "",
+  "answer": {
+    "claims": [
+      {
+        "text": "Case-0016 was blocked at ev-01131 with a score of 79. The cutoff is 72. A block is only allowed when a confirmed pattern matches, and one did: bank-a/a-1/pattern-1. It matched 4 steps over 3 channels.",
+        "ids": [
+          "ev-01131",
+          "case-0016",
+          "bank-a/a-1/pattern-1",
+          "284c178b-73f1-5022-8703-723d3f136b0b"
+        ]
+      },
+      {
+        "text": "The steps were support contacts from an unregistered number (ev-01112, ev-01120), then a credential change on a new device (ev-01126), then a new payee (ev-01131).",
+        "ids": [
+          "ev-01112",
+          "ev-01120",
+          "ev-01126",
+          "ev-01131"
+        ]
+      },
+      {
+        "text": "Who taught us: bank-a. Our code checked its signature and it is valid. Bank-a's analyst confirmed the attack as confirmed-1 on 2026-11-10. Nobody has withdrawn it.",
+        "ids": [
+          "bank-a/a-1/pattern-1",
+          "284c178b-73f1-5022-8703-723d3f136b0b",
+          "confirmed-1"
+        ]
+      },
+      {
+        "text": "Warning: bank-a built its pattern from two bank-b patterns. One of them, bank-b/b-1/pattern-1, was withdrawn by bank-b on 2026-11-10 because the customer was genuine. The other, bank-b/b-1/pattern-2, is still valid. Our detector rightly did not count bank-b's withdrawn pattern itself.",
+        "ids": [
+          "bank-b/b-1/pattern-1",
+          "bank-b/b-1/pattern-2",
+          "0c693e0d-7086-5d97-aed1-8b9b6c102a03",
+          "d648655f-43b7-5621-9e4f-8840d98e890c"
+        ]
+      },
+      {
+        "text": "My own calculation, not from the log: without the pattern the score would be about 68, which is under the cutoff. So the block depends on bank-a's pattern. Without it there would also be no confirmed pattern to allow a block.",
+        "ids": [
+          "ev-01131"
+        ]
+      },
+      {
+        "text": "My advice: before you act on the customer, compare the four events with bank-a's pattern. Ask whether bank-a still stands by it now that bank-b's source pattern is withdrawn. You can also check the case file's hash.",
+        "ids": [
+          "58f856cc1b9539e443bf4101dec61ef47feef6a2020a746ba1c98804d1fa0189",
+          "bank-a/a-1/pattern-1"
+        ]
+      }
+    ],
+    "not_found": "I did not check bank-b's pattern-2 myself, and the logged decision is not signed, so nothing proves who logged it. I did not check whether bank-a's pattern still holds up now that half of what it was built from has been withdrawn."
+  },
+  "model": {
+    "model": "claude-opus-5-5",
+    "cli_version": "2.1.346",
+    "effort": "medium",
+    "system_sha256": "b4b15c93b528d8e3f949fa4631224c137307181b90632299e6cdfcd31b5dc798",
+    "schema_sha256": "da0ee4ee3d12541e38bd873bc52434497d79a4d56467e48e00e333ef4dfc53fe",
+    "config_sha256": "9e134076fc0bcb81807070f5b2abc0b9791d4e5e79e598f3234375232471e408",
+    "cli_calls": 2,
+    "retries": 0,
+    "retry_reasons": {},
+    "tokens": {
+      "claude-opus-5-5": {
+        "inputTokens": 4,
+        "outputTokens": 1432,
+        "cacheReadInputTokens": 1630,
+        "cacheCreationInputTokens": 5847
+      }
+    },
+    "seconds": 14.2
+  },
+  "meko_calls": {
+    "context_search": 1,
+    "conversation_create": 2,
+    "conversation_get": 10,
+    "conversation_list": 1,
+    "memory_get_all": 1
+  },
+  "checks": {
+    "claims": [
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-01131": [
+            "decision"
+          ],
+          "case-0016": [
+            "decision"
+          ],
+          "bank-a/a-1/pattern-1": [
+            "decision"
+          ],
+          "284c178b-73f1-5022-8703-723d3f136b0b": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-01112": [
+            "decision"
+          ],
+          "ev-01120": [
+            "decision"
+          ],
+          "ev-01126": [
+            "decision"
+          ],
+          "ev-01131": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "bank-a/a-1/pattern-1": [
+            "decision"
+          ],
+          "284c178b-73f1-5022-8703-723d3f136b0b": [
+            "decision"
+          ],
+          "confirmed-1": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "bank-b/b-1/pattern-1": [
+            "decision"
+          ],
+          "bank-b/b-1/pattern-2": [
+            "decision"
+          ],
+          "0c693e0d-7086-5d97-aed1-8b9b6c102a03": [
+            "decision"
+          ],
+          "d648655f-43b7-5621-9e4f-8840d98e890c": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "ev-01131": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      },
+      {
+        "status": "backed",
+        "unknown_ids": [],
+        "unknown_in_text": [],
+        "came_with": {
+          "58f856cc1b9539e443bf4101dec61ef47feef6a2020a746ba1c98804d1fa0189": [
+            "decision"
+          ],
+          "bank-a/a-1/pattern-1": [
+            "decision"
+          ]
+        },
+        "rejected_ids": {}
+      }
+    ],
+    "backed": 6,
+    "case_files": []
+  }
+}
