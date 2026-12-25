@@ -225,7 +225,9 @@ def _phone(text: str) -> str | None:
     if not text or text.lower() == WITHHELD:
         return None
     text = re.sub(r"[\s()./-]", "", text)
-    return ("+" + text[2:] if text.startswith("00") else text) or None
+    if not re.search(r"[^\W0_]", text):  # a lone 0 or a dash of another alphabet is no number
+        return None
+    return "+" + text[2:] if text.startswith("00") else text
 
 
 @dataclass
@@ -372,7 +374,8 @@ def _confirm(bank: Bank, table: Table, local: tzinfo | None) -> None:
             guessed = began is None
             began = began or at - LOOK_BACK
             if ended is not None and ended < began:
-                raise RowProblem("attack_to", "earlier than attack_from")
+                start = f"{LOOK_BACK.days} days before confirmed_at" if guessed else "attack_from"
+                raise RowProblem("attack_to", f"earlier than {start}")
             if began > at:
                 raise RowProblem("attack_from", "later than confirmed_at")
             times, ids = by_customer.get(customer, ([], []))
@@ -464,6 +467,12 @@ CHANNEL_LOSES = {
 }
 
 
+def _says_nothing(row: Row, column: str) -> bool:
+    """Is the value missing? In a phone number that includes a 0 or a lone sign, but not a withheld one."""
+    text = row.values[column]
+    return not text or (column == "phone" and _phone(text) is None and text.lower() != WITHHELD)
+
+
 def _blind(table: Table, rows: list[Row], profiles: _Profiles) -> list[str]:
     """What the detector cannot see in these files, in plain words."""
     found = []
@@ -476,7 +485,7 @@ def _blind(table: Table, rows: list[Row], profiles: _Profiles) -> list[str]:
     for column, (where, loss) in LOSES.items():
         able = [r for channel, names in where.items() for r in by_channel[channel]
                 if r.values["event"].lower() in names]  # fmt: skip
-        empty = sum(1 for r in able if not r.values[column])
+        empty = sum(1 for r in able if _says_nothing(r, column))
         if able and empty == len(able):
             found.append(f"No value in the column {column}: it cannot see {loss}.")
         elif empty:
@@ -492,7 +501,7 @@ def _blind(table: Table, rows: list[Row], profiles: _Profiles) -> list[str]:
         )
     if profiles.unchecked_calls:
         found.append(
-            f"{profiles.unchecked_calls:,} calls to support could not be compared with a registered number:"
-            " there it cannot see that a stranger called."
+            "Calls to support that could not be compared with a registered number:"
+            f" {profiles.unchecked_calls:,}. There it cannot see that a stranger called."
         )
     return found

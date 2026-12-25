@@ -91,8 +91,10 @@ def test_a_confirmation_counts_only_from_its_own_time_on(tmp_path: Path, shadow:
     rows = FILES["confirmed"].read_text("utf-8").splitlines()
     late = "2026-11-12T15:00:00Z"
     customer, _, began, ended = rows[1].split(",")
-    (tmp_path / "late.csv").write_text("\n".join([rows[0], f"{customer},{late},{began},{ended}", *rows[2:]]))
-    (tmp_path / "never.csv").write_text("\n".join([rows[0], *rows[2:]]))
+    (tmp_path / "late.csv").write_text(
+        "\n".join([rows[0], f"{customer},{late},{began},{ended}", *rows[2:]]), encoding="utf-8"
+    )
+    (tmp_path / "never.csv").write_text("\n".join([rows[0], *rows[2:]]), encoding="utf-8")
 
     def decisions(name: str) -> list[dict]:
         bank = load(sample.FOLDER / "events.csv", confirmed=tmp_path / name, customers=FILES["customers"])
@@ -114,7 +116,8 @@ def test_an_event_after_the_confirmation_is_never_part_of_the_attack(tmp_path: P
     )
     (tmp_path / "c.csv").write_text(
         "customer,confirmed_at,attack_from,attack_to\n"
-        "a,2026-11-02T10:00:00.500Z,2026-11-01T00:00:00Z,2026-11-30T00:00:00Z\n"
+        "a,2026-11-02T10:00:00.500Z,2026-11-01T00:00:00Z,2026-11-30T00:00:00Z\n",
+        encoding="utf-8",
     )
     bank = load(path, confirmed=tmp_path / "c.csv")
     assert bank.confirmations[0].event_ids == ("ev-00001",)  # the login; the payee came 0.4 s later
@@ -126,7 +129,7 @@ def test_what_is_assumed_about_a_customer_never_comes_from_later_events(tmp_path
     # Without customers.csv the first device and country are taken from the events. Cutting the file off
     # changes no decision before the cut.
     lines = (sample.FOLDER / "events.csv").read_text("utf-8").splitlines()
-    (tmp_path / "cut.csv").write_text("\n".join(lines[: kept + 1]))
+    (tmp_path / "cut.csv").write_text("\n".join(lines[: kept + 1]), encoding="utf-8")
     whole, cut = (
         run(load(path, confirmed=FILES["confirmed"]), cutoff=DEFAULT_CUTOFF)
         for path in (sample.FOLDER / "events.csv", tmp_path / "cut.csv")
@@ -193,11 +196,11 @@ def test_callers_are_compared_with_the_registered_number_where_there_is_one(tmp_
         f"2026-11-02T1{i}:00Z,{c},support,asks_phone_change,,,,,,,,,,{n}" for i, (c, n) in enumerate(calls)
     ]
     path = events(tmp_path / "e.csv", *rows)
-    (tmp_path / "k.csv").write_text("customer,phone\na,+421900111222\n")
+    (tmp_path / "k.csv").write_text("customer,phone\na,+421900111222\n", encoding="utf-8")
     bank = load(path, customers=tmp_path / "k.csv")
     known, strange = ["sensitive_support"], ["sensitive_support", "unregistered_caller"]
     assert signals(bank) == [known, known, strange, strange, known, known, known]
-    assert any(text.startswith("2 calls to support") for text in bank.blind)
+    assert any(text.startswith("Calls to support") and " number: 2." in text for text in bank.blind)
 
 
 def test_a_new_number_replaces_the_registered_one(tmp_path: Path) -> None:
@@ -208,7 +211,7 @@ def test_a_new_number_replaces_the_registered_one(tmp_path: Path) -> None:
         "2026-11-02T12:00Z,a,device,phone_change,,,,,,,,,,",  # to a number the file does not name
         "2026-11-02T13:00Z,a,support,asks_phone_change,,,,,,,,,,+122",
     )
-    (tmp_path / "k.csv").write_text("customer,phone\na,+11\n")
+    (tmp_path / "k.csv").write_text("customer,phone\na,+11\n", encoding="utf-8")
     found = signals(load(path, customers=tmp_path / "k.csv"))
     assert found[1] == found[3] == ["sensitive_support"]
 
@@ -217,7 +220,9 @@ def test_a_confirmation_without_its_beginning_takes_seven_days_and_says_so(tmp_p
     path = events(
         tmp_path / "e.csv", *(f"2026-11-{d:02}T10:00Z,a,login,success,d{d},,,,,,,,," for d in (1, 5, 9, 11))
     )
-    (tmp_path / "c.csv").write_text("customer,confirmed_at\na,2026-11-10T00:00Z\nb,2026-11-10T00:00Z\n")
+    (tmp_path / "c.csv").write_text(
+        "customer,confirmed_at\na,2026-11-10T00:00Z\nb,2026-11-10T00:00Z\n", encoding="utf-8"
+    )
     bank = load(path, confirmed=tmp_path / "c.csv")
     assert [bank.lines[i] for i in bank.confirmations[0].event_ids] == [3, 4]
     assert "no event of this customer" in str(bank.skipped[0])
@@ -230,7 +235,8 @@ def test_a_customer_with_a_bad_row_in_the_fraud_list_is_not_called_genuine(tmp_p
         tmp_path / "e.csv", *(f"2026-11-02T10:0{i}Z,{c},login,success,,,,,,,,,," for i, c in enumerate("abc"))
     )
     (tmp_path / "f.csv").write_text(
-        "customer,attack_from,harm_at\na,2026-11-02T10:00Z,soon\nb,2026-11-02T11:00Z,2026-11-02T12:00Z\n"
+        "customer,attack_from,harm_at\na,2026-11-02T10:00Z,soon\nb,2026-11-02T11:00Z,2026-11-02T12:00Z\n",
+        encoding="utf-8",
     )
     shadow = run(load(path, fraud=tmp_path / "f.csv"), cutoff=DEFAULT_CUTOFF)
     assert shadow.genuine == 1
@@ -253,7 +259,7 @@ def test_a_confirmed_customer_who_is_not_in_the_fraud_list_is_neither_an_attack_
     tmp_path: Path,
 ) -> None:
     rows = FILES["fraud"].read_text("utf-8").splitlines()
-    (tmp_path / "f.csv").write_text("\n".join(r for r in rows if not r.startswith("C0052")))
+    (tmp_path / "f.csv").write_text("\n".join(r for r in rows if not r.startswith("C0052")), encoding="utf-8")
     bank = load(sample.FOLDER / "events.csv", **{**FILES, "fraud": tmp_path / "f.csv"})
     shadow = run(bank, cutoff=DEFAULT_CUTOFF)
     text = markdown(report(shadow, events="events.csv"))
@@ -274,10 +280,10 @@ def test_a_genuine_customer_whom_only_memory_stops_is_what_memory_made_worse(
     tmp_path: Path, listed: str
 ) -> None:
     path = events(tmp_path / "e.csv", *SAME_NUMBER)
-    (tmp_path / "k.csv").write_text("customer,phone\na,+11\nb,+22\n")
-    (tmp_path / "c.csv").write_text("customer,confirmed_at\na,2026-11-03T10:00Z\n")
+    (tmp_path / "k.csv").write_text("customer,phone\na,+11\nb,+22\n", encoding="utf-8")
+    (tmp_path / "c.csv").write_text("customer,confirmed_at\na,2026-11-03T10:00Z\n", encoding="utf-8")
     row = {"a": "a,2026-11-02T10:00Z,2026-11-02T12:00Z\n", "late": "a,2026-11-02T11:00Z,2026-11-02T12:00Z\n"}
-    (tmp_path / "f.csv").write_text("customer,attack_from,harm_at\n" + row.get(listed, ""))
+    (tmp_path / "f.csv").write_text("customer,attack_from,harm_at\n" + row.get(listed, ""), encoding="utf-8")
     bank = load(path, confirmed=tmp_path / "c.csv", customers=tmp_path / "k.csv", fraud=tmp_path / "f.csv")
     shadow = run(bank, cutoff=DEFAULT_CUTOFF)
     assert [c.truth for c in shadow.added] == ["genuine"]
@@ -298,8 +304,10 @@ def test_a_genuine_customer_whom_only_memory_stops_is_what_memory_made_worse(
 def test_the_same_attack_twice_counts_once(tmp_path: Path) -> None:
     path = events(tmp_path / "e.csv", *SAME_NUMBER)
     twice = "a,2026-11-02T10:00Z,2026-11-02T12:00Z\n" * 2
-    (tmp_path / "f.csv").write_text("customer,attack_from,harm_at\n" + twice)
-    (tmp_path / "c.csv").write_text("customer,confirmed_at,attack_from\n" + "a,2026-11-02T12:00Z,\n" * 2)
+    (tmp_path / "f.csv").write_text("customer,attack_from,harm_at\n" + twice, encoding="utf-8")
+    (tmp_path / "c.csv").write_text(
+        "customer,confirmed_at,attack_from\n" + "a,2026-11-02T12:00Z,\n" * 2, encoding="utf-8"
+    )
     bank = load(path, confirmed=tmp_path / "c.csv", fraud=tmp_path / "f.csv")
     assert (len(bank.attacks or ()), len(bank.confirmations)) == (1, 1)
     assert [s.reason for s in bank.skipped] == [
@@ -307,12 +315,36 @@ def test_the_same_attack_twice_counts_once(tmp_path: Path) -> None:
     ]  # fmt: skip
 
 
+def test_the_report_speaks_of_the_cases_above_only_where_there_are_some(tmp_path: Path) -> None:
+    text = markdown(
+        report(run(load(events(tmp_path / "e.csv", GOOD)), cutoff=DEFAULT_CUTOFF), events="e.csv")
+    )
+    assert "What memory made worse" in text
+    assert "cases above" not in text
+
+
+def test_two_addresses_of_one_attack_and_an_end_before_the_assumed_beginning(tmp_path: Path) -> None:
+    path = events(
+        tmp_path / "e.csv",
+        *(f"2026-11-02T10:0{i}Z,a,login,success,d,,,hosting,{i}.{i}.{i}.{i},,,,," for i in (1, 2)),
+    )
+    (tmp_path / "c.csv").write_text(
+        "customer,confirmed_at,attack_to\na,2026-11-03T10:00Z,\na,2026-11-03T10:00Z,2026-10-01T10:00Z\n",
+        encoding="utf-8",
+    )
+    bank = load(path, confirmed=tmp_path / "c.csv")
+    assert bank.skipped[0].reason == "earlier than 7 days before confirmed_at"
+    text = markdown(report(run(bank, cutoff=DEFAULT_CUTOFF), events="e.csv"))
+    assert "2 server addresses |" in text
+
+
 def test_two_attacks_confirmed_at_the_same_time_are_both_learned(tmp_path: Path) -> None:
     path = events(tmp_path / "e.csv", f"2026-11-02T10:00Z,a,{CALL}+99", f"2026-11-10T10:00Z,a,{CALL}+98")
     (tmp_path / "c.csv").write_text(
         "customer,confirmed_at,attack_from,attack_to\n"
         "a,2026-11-20T09:00Z,2026-11-02T00:00Z,2026-11-03T00:00Z\n"
-        "a,2026-11-20T09:00Z,2026-11-10T00:00Z,2026-11-11T00:00Z\n"
+        "a,2026-11-20T09:00Z,2026-11-10T00:00Z,2026-11-11T00:00Z\n",
+        encoding="utf-8",
     )
     bank = load(path, confirmed=tmp_path / "c.csv")
     assert [c.event_ids for c in bank.confirmations] == [("ev-00001",), ("ev-00002",)]
@@ -321,7 +353,9 @@ def test_two_attacks_confirmed_at_the_same_time_are_both_learned(tmp_path: Path)
 
 def test_a_fraud_list_that_cannot_be_read_is_not_called_a_list_without_events(tmp_path: Path) -> None:
     path = events(tmp_path / "e.csv", *SAME_NUMBER)
-    (tmp_path / "f.csv").write_text("customer,attack_from,harm_at\na,2026-11-02 10:00,2026-11-02 12:00\n")
+    (tmp_path / "f.csv").write_text(
+        "customer,attack_from,harm_at\na,2026-11-02 10:00,2026-11-02 12:00\n", encoding="utf-8"
+    )
     text = markdown(report(run(load(path, fraud=tmp_path / "f.csv"), cutoff=DEFAULT_CUTOFF), events="e.csv"))
     assert "No row of your list of attacks could be used (see below)" in text
     assert "has an event here" not in text
@@ -358,9 +392,11 @@ def test_every_gap_in_what_the_rules_read_is_named(tmp_path: Path, row: str) -> 
     assert named == READ[row]
 
 
-@pytest.mark.parametrize("nothing", ["", "-", "NULL", "n/a", "Unknown", "( )"])
+@pytest.mark.parametrize(
+    "nothing", ["", "-", "\u2013", "NULL", "n/a", "N.A.", "<NA>", "#NV", "nil", "Unknown", "( )", "0"]
+)
 def test_what_an_export_writes_for_no_value_is_no_value(tmp_path: Path, nothing: str) -> None:
-    device = "" if nothing == "( )" else nothing  # only in a phone number are brackets nothing
+    device = "" if nothing in ("( )", "0") else nothing  # these two are nothing in a phone number only
     path = events(
         tmp_path / "e.csv",
         *(f"2026-11-02T10:0{i}Z,{c},login,success,{device},,{device},,,,,,," for i, c in enumerate("ab")),
@@ -371,9 +407,20 @@ def test_what_an_export_writes_for_no_value_is_no_value(tmp_path: Path, nothing:
         "2026-11-02T12:00Z,c,support,asks_phone_change,,,,,,,,,,+99",
     )
     (tmp_path / "k.csv").write_text(
-        f"customer,country,phone,devices\na,SK,+1,d1\nb,SK,+2,d2\nc,SK,{nothing},d3\n"
+        f"customer,country,phone,devices\na,SK,+1,d1\nb,SK,+2,d2\nc,SK,{nothing},d3\n", encoding="utf-8"
     )
-    assert signals(load(path, customers=tmp_path / "k.csv")) == [[], [], *[["sensitive_support"]] * 3]
+    bank = load(path, customers=tmp_path / "k.csv")
+    assert signals(bank) == [[], [], *[["sensitive_support"]] * 3]
+    assert any(text.startswith("phone is empty in 2 of 3 rows") for text in bank.blind)
+
+
+@pytest.mark.parametrize("caller", ["withheld", "anonymous", "PHONE-A", "+0900"])
+def test_a_caller_without_a_plain_number_is_still_a_strange_caller(tmp_path: Path, caller: str) -> None:
+    path = events(tmp_path / "e.csv", f"2026-11-02T10:00Z,a,{CALL}{caller}")
+    (tmp_path / "k.csv").write_text("customer,country,phone,devices\na,SK,+1,d1\n", encoding="utf-8")
+    bank = load(path, customers=tmp_path / "k.csv")
+    assert signals(bank) == [["sensitive_support", "unregistered_caller"]]
+    assert not any("column phone" in text or "phone is empty" in text for text in bank.blind)
 
 
 def test_a_column_with_gaps_is_named(tmp_path: Path) -> None:
@@ -647,7 +694,9 @@ def test_the_files_named_one_by_one_give_the_same_as_the_sample_option(tmp_path:
 def test_days_are_counted_in_the_zone_that_was_asked_for(tmp_path: Path) -> None:
     path = events(tmp_path / "e.csv", "2026-11-02T23:30Z,a,login,success,,,,,,,,,,")
     assert main(["shadow", str(path), "--timezone", "+01:00", "--out", str(tmp_path / "out")]) == 0
-    assert "3 Nov 2026 to 3 Nov 2026 (1 day)" in (tmp_path / "out" / "report.md").read_text("utf-8")
+    text = (tmp_path / "out" / "report.md").read_text("utf-8")
+    assert "3 Nov 2026 to 3 Nov 2026 (1 day)" in text
+    assert "Days and times are in UTC+01:00." in text
 
 
 @pytest.mark.parametrize("day", ["2026-12-20", "2027-10-02"])
@@ -674,7 +723,7 @@ def test_the_templates_are_empty_files_that_the_command_reads(
     assert main(["shadow", "--template", str(folder)]) == 2  # never over a file that is there
     half = tmp_path / "half"
     half.mkdir()
-    (half / "fraud.csv").write_text("mine")
+    (half / "fraud.csv").write_text("mine", encoding="utf-8")
     assert main(["shadow", "--template", str(half)]) == 2
     assert [p.name for p in half.iterdir()] == ["fraud.csv"]
     assert main(["shadow", "--template", str(half / "fraud.csv")]) == 2
