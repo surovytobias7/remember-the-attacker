@@ -1,4 +1,5 @@
-"""An investigator that answers an analyst's question from Meko alone (``rta ask``, docs/investigator.md).
+"""An investigator that answers an analyst's question from the shared memory (``rta ask``, see
+docs/investigator.md).
 
 A Claude agent that knows nothing but the question decides itself what to look up in the detectors' shared
 memory, one lookup at a time, and answers with the ids that it relied on. Code runs the lookups and checks the

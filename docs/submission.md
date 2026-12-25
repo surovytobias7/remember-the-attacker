@@ -201,6 +201,13 @@ attacks caught, of 120, and genuine customers flagged, of 2,680:
 So it helps where nothing is reused, and hardly otherwise. Most of the gain is again the help-desk reset, and it need not
 be Meko. It has not run on live Meko.
 
+**Whom the mistake touched.** A withdrawal frees nobody who is already blocked. `rta exchange --review` reads the kept
+decisions, finds the cases in which the withdrawn pattern counted, scores them again without it and advises what to do; a
+person decides. A list of patterns alone could not give this. In development world 101 the mistake touched five
+customers: two blocks would have been holds, three stay for other reasons. The example is chosen: in 5 of the 20
+development worlds such a mistake changed what a case came to, 6 of 16 cases, 4 of them of genuine customers
+([how, and what it cannot say](exchange.md#the-review-list)).
+
 The exact identifiers can be shared too, but not through Meko: with rules agents, a signed table in the project's own
 PostgreSQL catches 97 of the 120 alone, the signed patterns from Meko 71, and both together
 [105](shared-identifiers.md). Where no identifier is reused, the table adds nothing. This is not a study result either.
@@ -394,6 +401,15 @@ The walkthrough command writes three decision traces to `data/generated/walkthro
 decision above. The [demo](ui.md) shows waves 1 and 2 of one development world. The demo video follows
 [`docs/video-script.md`](video-script.md). `uv run pytest -m "not live"` runs the tests, which call no
 Meko, AMP or model.
+
+### On your own past events
+
+`uv run rta shadow --sample` shows how a bank would start: past events in, a report out, nobody blocked, no key and no
+network. It sets the fixed rules alone beside the rules with memory, and names the confirmed attack behind each new
+or earlier stop. In the sample, one development world, memory holds or blocks 8 of 11 attacks before the harm, the
+rules alone 7, and both hold or block 5 of 139 genuine customers. Six cases are stopped earlier, five of them
+through an identifier that a plain blocklist would find too. The rules are tuned on a simulated bank, FakeMeko stands in
+for Meko, and no bank has used it yet ([the shadow run](shadow.md)).
 
 ### With a Meko key
 
