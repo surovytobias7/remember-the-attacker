@@ -2,7 +2,7 @@
 
 For the owner. How `rta showcase` was prepared, what it costs, its commands, and what may be said of it. The run is
 done: [what happened](live-showcase.md) is on a page of its own. This page is as it was written before the run, except
-where it names 24 December 2026.
+this introduction and where it names 24 December 2026.
 
 `rta showcase` runs one development world on live Meko with everything on: the fraud playbooks and the pattern cards in
 the knowledge base, a case file per decision as an artifact, the token-usage calls and the retrieval gaps, next to the
