@@ -59,10 +59,13 @@ READING: dict[int, dict[str, str]] = {
         " brought no withdrawal: it read the pattern's name in what code said of Bank A's lesson."
         " By its own count the scores without the pattern are about 83 and 79, which are holds."
         " Code's list says the same, and so does a replay without the mistaken confirmation.",
-        IMPRECISE: "It says that the pattern did not count in any other turn that names it. That is true,"
-        " but it had seen only the turns of these two cases, and turns of 15 more name it. It says"
-        " that it could not check whether another pattern matches; it had four lookups left and"
-        " did not try.",
+        IMPRECISE: "It says that the pattern did not count in any other turn that names it, and that those"
+        " turns were allows, step-ups and one hold. The first is true. The second holds only for"
+        " the six other turns of these two cases, which are all that it saw, with one allow among"
+        " them. Turns of 15 more cases name the pattern, and seven of them are blocks, by a"
+        " pattern derived from the lesson. It says that it could not check whether another pattern"
+        " matches, but the two decisions that it opened recalled no other. What it calls a"
+        " credential change was a new second factor in case-0003.",
         MISSING: "Case-0005 was a real attack, which Bank B's own analyst confirmed a day later, and the"
         " customer of case-0003 was genuine. The advice is the same for both, and code's list does"
         " not tell them apart either. It does not name the three cases in which a pattern derived"

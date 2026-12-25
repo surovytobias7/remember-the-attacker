@@ -348,6 +348,7 @@ def test_the_tab_shows_the_same_comparison(memory, advised, same, words):
     assert shown.rows[0]["Code's list"].startswith("lower to a hold (ev")
     assert shown.notes[-1] == cases.NO_PROOF
     assert I.beside({"checks": {}}) is None
+    assert I.plain_markdown("case-0005&nbsp;") == r"case\-0005\&nbsp;"
     unread = {**done, "code_list": {**done["code_list"], "unread": 2}}
     assert "CODE COULD NOT READ 2" in I.beside(unread).notes[0]
     alone = I.beside({**done, "checks": {"cases": None}})

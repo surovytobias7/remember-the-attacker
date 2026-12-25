@@ -43,8 +43,9 @@ agent never saw:
 - **Missing.** The support playbook's own step-up section. Its searches did not bring it; it used the one on
   phishing, and says so.
 
-Five questions measure no accuracy. The prompt is the same for the first four; a test compares its hash. For question 5
-it has [two additions](#a-question-about-several-cases).
+Five questions measure no accuracy. The prompt is the same for the first four; a test compares its hash. For
+[question 5](#a-question-about-several-cases) it also names one more lookup, says that a search for patterns brings
+withdrawals, and asks for a list of the cases.
 
 ## The first question again, between two banks
 
@@ -82,10 +83,9 @@ It has one lookup more than for the other questions: the turns that name its own
 a pattern counted, with the event, the case, the action, and whether the pattern counted. It gives no reason and no
 advice. So after that lookup, which cases to name is no longer hard. What to do about each it still has to find out.
 
-The answer also lists the cases, with one of six actions for each. The prompt names this lookup and these actions.
-Afterwards code makes [its own
-list](exchange.md#the-review-list), which the model never sees, and prints the two beside each other: the cases that
-both name, those that only one names, and whether the advice agrees. A wrong or an incomplete answer is printed as
+The answer also lists the cases, with one of six actions for each. Afterwards code makes
+[its own list](exchange.md#the-review-list), which the model never sees, and prints the two beside each other: the cases
+that both name, those that only one names, and whether the advice agrees. A wrong or an incomplete answer is printed as
 plainly as a right one. [What is compared, and how](protocol-changes/2026-12-25-t3-ask-question5.md), was written
 beforehand. Code's list is a fixed rule over turns that nobody signed, so it is no proof either.
 
@@ -94,9 +94,12 @@ It was asked once, on FakeMeko. The [session](../rta/investigate/sessions/) is p
 - **Right.** The withdrawn pattern, the two cases and their blocks are as recorded. Its search brought no withdrawal: it
   read the pattern's name in what code said of Bank A's lesson. By its own count the scores without the pattern are
   about 83 and 79, which are holds. Code's list says the same, and so does a replay without the mistaken confirmation.
-- **Imprecise.** It says that the pattern did not count in any other turn that names it. That is true, but it had seen
-  only the turns of these two cases, and turns of 15 more name it. It says that it could not check whether another
-  pattern matches; it had four lookups left and did not try.
+- **Imprecise.** It says that the pattern did not count in any other turn that names it, and that those turns were
+  allows, step-ups and one hold. The first is true. The second holds only for the six other turns of these two cases,
+  which are all that it saw, with one allow among them. Turns of 15 more cases name the pattern, and seven of them are
+  blocks, by a pattern derived from the lesson. It says that it could not check whether another pattern matches, but the
+  two decisions that it opened recalled no other. What it calls a credential change was a new second factor in
+  case-0003.
 - **Missing.** Case-0005 was a real attack, which Bank B's own analyst confirmed a day later, and the customer of
   case-0003 was genuine. The advice is the same for both, and code's list does not tell them apart either. It does not
   name the three cases in which a pattern derived from the lesson counted; it says only that it did not check Bank A's.

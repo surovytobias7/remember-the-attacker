@@ -4,6 +4,7 @@ of the answers rests on facts of the replay. No model is called."""
 import asyncio
 import json
 import re
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -221,7 +222,7 @@ def test_reading_4_the_two_banks(banks, memories):
 def test_reading_5_the_two_cases(banks):
     session = SESSIONS[touched.NUMBER]
     said = [claim["text"] for claim in session["answer"]["claims"]]
-    search, listed = session["lookups"][:2]
+    search, listed, *opened = session["lookups"]
     assert [one["tool"] for one in session["lookups"]] == [
         "search_patterns", "list_decisions", "open_decision", "open_decision"
     ]  # fmt: skip
@@ -245,11 +246,31 @@ def test_reading_5_the_two_cases(banks):
     assert said[1].startswith("In every other turn that names it, the pattern did not count.")
     assert {item["found"]["case"] for item in listed["items"]} == {"case-0003", "case-0005"}
     memory = next(i for i in session["answer"]["claims"][2]["ids"] if len(i) == 36)
-    traces = asyncio.run(two_banks.replayed()).results["bank-b"].traces
-    naming = {t["case_id"] for t in traces if memory in json.dumps(t, default=str)}
-    assert len(naming - {"case-0003", "case-0005"}) == 15
+    actions = [
+        item["found"]["action"] for item in listed["items"] if item["found"]["the_pattern_counted"] == "no"
+    ]
+    assert Counter(actions) == {"allow": 1, "step_up": 4, "hold": 1}
+    assert "Those turns were allows, step-ups and one hold" in said[1]
+    mine = asyncio.run(two_banks.replayed()).results["bank-b"]
+    naming = [t for t in mine.traces if memory in json.dumps(t, default=str)]
+    others = [t for t in naming if t["case_id"] not in ("case-0003", "case-0005")]
+    assert len({t["case_id"] for t in others}) == 15
+    derived = {event for row in session["code_list"]["indirect"] for event in row["decisions"]}
+    assert len(derived) == 7
+    assert {t["event_id"] for t in others if t["action"] == "block"} == derived
+    used = {
+        t["event_id"]
+        for t in naming
+        for m in t["memories_used"]
+        if m["memory_id"] == memory and m["verified"]
+    }
+    assert used == {"ev-00403", "ev-00468"}
     assert "could not check whether another valid confirmed pattern" in session["answer"]["not_found"]
-    assert Desk.left.fget(type("Used", (), {"lookups": session["lookups"]})) == 4
+    for lookup in opened:
+        recalled = re.findall(r"memory (\S+) in the patterns datapack", lookup["items"][0]["found"]["text"])
+        assert recalled == [memory]
+    assert "a credential change" in said[4]
+    assert _events(banks, "ev-00319")[0]["event_type"] == "mfa_enroll"
     # One attack, confirmed a day later, and one genuine customer.
     attacked, genuine = _events(banks, "ev-00403", "ev-00468")
     (attack,) = [c for c in banks.truth.campaigns if attacked["event_id"] in c["event_ids"]]

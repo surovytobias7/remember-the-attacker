@@ -360,4 +360,4 @@ def _ul(rows: Iterable[str]) -> str:
 
 def plain_markdown(text: str) -> str:
     """Words of the model inside a line of Markdown, which reads none of them as Markdown."""
-    return "".join(f"\\{c}" if c in "\\`*_{}[]()<>#+-.!|$~:" else c for c in _plain(text))
+    return "".join(f"\\{c}" if c in "\\`*_{}[]()<>#+-.!|$~:&" else c for c in _plain(text))
