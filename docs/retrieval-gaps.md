@@ -27,7 +27,7 @@ The trace line of each such case update gets a `retrieval_gap` field:
 | `patterns_known` | How many patterns the run had learned by then. With 0, nothing could come back. |
 | `missed` | Patterns code would have accepted, had the search brought them back. |
 | `steps`, `channels`, `recognisable` | What the case showed, and whether that is enough for code to recognise a later case like it. |
-| `log` | The same search in Meko's own search log: its id, band, best score and reason. |
+| `log` | The newest search with the same words in Meko's own search log: its id, band, best score and reason. It is meant to be this update's own search; [on live Meko it was not](#what-it-costs). |
 
 **What would close it.** If the case shows at least 4 steps over 3 channels, a confirmation of this case
 can: a pattern built from these steps is enough to recognise a later case by behaviour
@@ -102,8 +102,8 @@ never stops the decider's searches. A failed or refused call is recorded with it
 On development world 100, waves 1 and 2, that is 72 looks into the log, 1 search and 1 replay, on top of
 the decider's 190 pattern searches. On live Meko this would be a real cost, and the log lookup reads
 only the newest ten rows, so other agents' searches could push the row away. It also comes too early: in the live
-showcase a search did not show up yet 2 to 4 seconds after the time that Meko gives it, and for 33 of 88 an older one
-with the same words was taken for it. These are reasons why it is refused on the live path. The one exception is the [live showcase](live-showcase.md): one development
+showcase, 2 to 4 seconds after the time that Meko gives a search, none of the 88 had shown up yet, and for 33 of them an
+older search with the same words was taken for it. These are reasons why it is refused on the live path. The one exception is the [live showcase](live-showcase.md): one development
 world, on its own allocation, outside the study.
 
 ## Tests

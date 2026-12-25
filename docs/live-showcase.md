@@ -70,7 +70,8 @@ customer's case with the same steps, so the recalled pattern did not stand alone
 **What the 33 and the 55 mean** (read by hand on 24 December 2026 from the run's own files and Meko's search log, neither
 in Git): the run asked the log too early. Meko's log holds all 239 pattern searches of the run, also all 88 behind the
 gaps. But when the run looked, 2 to 4 seconds after the time that Meko gives a search, none of the 88 showed up yet. The 33 rows it
-found belong to earlier searches with exactly the same words, at least 20 seconds old. So "found" and "not found" say
+found belong to earlier searches with exactly the same words, at least 20 seconds old. Some took longer: one lookup did not
+find a search with the same words that was 58 seconds old. So "found" and "not found" say
 nothing about whether Meko logged a search. No decision used the log.
 
 ## When
