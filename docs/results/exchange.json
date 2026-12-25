@@ -11,13 +11,13 @@
         },
         "caught": {
           "alone": 96,
-          "a_to_b": 97,
-          "b_to_a": 96,
-          "exchange": 99,
+          "a_to_b": 99,
+          "b_to_a": 97,
+          "exchange": 100,
           "plain_list": 100,
           "one_detector": 111,
-          "wrong_confirmation": 100,
-          "withdrawn": 99
+          "wrong_confirmation": 101,
+          "withdrawn": 100
         },
         "caught_by_bank": {
           "alone": {
@@ -25,15 +25,15 @@
             "bank-b": 50
           },
           "a_to_b": {
-            "bank-a": 44,
+            "bank-a": 46,
             "bank-b": 53
           },
           "b_to_a": {
-            "bank-a": 46,
+            "bank-a": 47,
             "bank-b": 50
           },
           "exchange": {
-            "bank-a": 46,
+            "bank-a": 47,
             "bank-b": 53
           },
           "plain_list": {
@@ -45,11 +45,11 @@
             "bank-b": 57
           },
           "wrong_confirmation": {
-            "bank-a": 47,
+            "bank-a": 48,
             "bank-b": 53
           },
           "withdrawn": {
-            "bank-a": 46,
+            "bank-a": 47,
             "bank-b": 53
           }
         },
@@ -63,19 +63,19 @@
           "a_to_b": {
             "indicator": 70,
             "behaviour": 12,
-            "corroboration": 0,
+            "corroboration": 2,
             "none": 15
           },
           "b_to_a": {
             "indicator": 70,
             "behaviour": 11,
-            "corroboration": 0,
+            "corroboration": 1,
             "none": 15
           },
           "exchange": {
             "indicator": 70,
             "behaviour": 14,
-            "corroboration": 0,
+            "corroboration": 1,
             "none": 15
           },
           "plain_list": {
@@ -94,13 +94,13 @@
         "genuine_customers": 2680,
         "genuine_flagged": {
           "alone": 51,
-          "a_to_b": 52,
-          "b_to_a": 52,
-          "exchange": 54,
+          "a_to_b": 53,
+          "b_to_a": 53,
+          "exchange": 55,
           "plain_list": 55,
           "one_detector": 84,
-          "wrong_confirmation": 56,
-          "withdrawn": 54
+          "wrong_confirmation": 57,
+          "withdrawn": 55
         },
         "confirmed_later": {
           "alone": 112,
@@ -141,16 +141,16 @@
           "A5": {
             "campaigns": 60,
             "alone": 56,
-            "a_to_b": 56,
-            "b_to_a": 55,
-            "exchange": 57,
+            "a_to_b": 58,
+            "b_to_a": 56,
+            "exchange": 58,
             "plain_list": 58,
             "one_detector": 59
           }
         },
         "exchange_against_alone": {
           "only_with_it": 4,
-          "only_without_it": 1,
+          "only_without_it": 0,
           "only_with_it_by_playbook": {
             "A2": 2,
             "A5": 2
@@ -159,19 +159,19 @@
         "taught_by_the_other": 11,
         "derived_from_its_own": 3,
         "fits_the_example": 0,
-        "fits_but_not_derived": 5,
+        "fits_but_not_derived": 4,
         "fits_and_missed_alone": 0,
         "fits_missed_alone_and_lesson_began_with_its_own": 0,
         "wrong_confirmation": {
           "worlds": 19,
-          "withdrawn_before_the_end": 17,
+          "withdrawn_before_the_end": 18,
           "genuine_flagged_after": {
-            "exchange": 20,
-            "wrong_confirmation": 23,
-            "withdrawn": 20
+            "exchange": 22,
+            "wrong_confirmation": 25,
+            "withdrawn": 22
           },
           "counted_after": {
-            "wrong_confirmation": 86,
+            "wrong_confirmation": 89,
             "withdrawn": 0
           }
         }
@@ -970,13 +970,13 @@
           "genuine_customers": 134,
           "genuine_flagged": {
             "alone": 3,
-            "a_to_b": 2,
-            "b_to_a": 2,
-            "exchange": 2,
+            "a_to_b": 3,
+            "b_to_a": 3,
+            "exchange": 3,
             "plain_list": 3,
             "one_detector": 4,
-            "wrong_confirmation": 2,
-            "withdrawn": 2
+            "wrong_confirmation": 3,
+            "withdrawn": 3
           },
           "confirmed_later": {
             "alone": 6,
@@ -987,16 +987,16 @@
             "one_detector": 6
           },
           "wrong": {
-            "account_id": "C0144",
-            "bank": "bank-b",
-            "withdrawn_before_the_end": false,
+            "account_id": "C0059",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
             "genuine_flagged_after": {
-              "exchange": 0,
-              "wrong_confirmation": 0,
-              "withdrawn": 0
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
             },
             "counted_after": {
-              "wrong_confirmation": 0,
+              "wrong_confirmation": 3,
               "withdrawn": 0
             }
           }
@@ -1626,7 +1626,7 @@
               "playbook": "A5",
               "bank": "bank-a",
               "alone": "corroboration",
-              "a_to_b": null,
+              "a_to_b": "corroboration",
               "b_to_a": "behaviour",
               "exchange": "behaviour",
               "first_flag": "ev-01084",
@@ -2374,13 +2374,17 @@
               "playbook": "A5",
               "bank": "bank-a",
               "alone": "corroboration",
-              "a_to_b": null,
-              "b_to_a": null,
-              "exchange": null,
+              "a_to_b": "corroboration",
+              "b_to_a": "corroboration",
+              "exchange": "corroboration",
+              "first_flag": "ev-01086",
+              "taught_by_the_other": false,
+              "derived_from_its_own": false,
+              "lesson_began_with_its_own": false,
               "plain_list": "corroboration",
               "one_detector": "indicator",
-              "wrong_confirmation": false,
-              "withdrawn": false
+              "wrong_confirmation": true,
+              "withdrawn": true
             },
             {
               "campaign_id": "W2-04",
@@ -2892,8 +2896,8 @@
         },
         "caught": {
           "alone": 46,
-          "a_to_b": 51,
-          "b_to_a": 49,
+          "a_to_b": 53,
+          "b_to_a": 51,
           "exchange": 58,
           "plain_list": 59,
           "one_detector": 59,
@@ -2906,12 +2910,12 @@
             "bank-b": 22
           },
           "a_to_b": {
-            "bank-a": 22,
+            "bank-a": 24,
             "bank-b": 29
           },
           "b_to_a": {
             "bank-a": 29,
-            "bank-b": 20
+            "bank-b": 22
           },
           "exchange": {
             "bank-a": 29,
@@ -2944,13 +2948,13 @@
           "a_to_b": {
             "indicator": 0,
             "behaviour": 45,
-            "corroboration": 4,
+            "corroboration": 6,
             "none": 2
           },
           "b_to_a": {
             "indicator": 0,
             "behaviour": 45,
-            "corroboration": 2,
+            "corroboration": 4,
             "none": 2
           },
           "exchange": {
@@ -2975,13 +2979,13 @@
         "genuine_customers": 2680,
         "genuine_flagged": {
           "alone": 51,
-          "a_to_b": 52,
-          "b_to_a": 51,
-          "exchange": 53,
+          "a_to_b": 53,
+          "b_to_a": 52,
+          "exchange": 54,
           "plain_list": 54,
           "one_detector": 83,
-          "wrong_confirmation": 55,
-          "withdrawn": 53
+          "wrong_confirmation": 56,
+          "withdrawn": 54
         },
         "confirmed_later": {
           "alone": 91,
@@ -3022,8 +3026,8 @@
           "A5": {
             "campaigns": 60,
             "alone": 44,
-            "a_to_b": 49,
-            "b_to_a": 46,
+            "a_to_b": 51,
+            "b_to_a": 48,
             "exchange": 55,
             "plain_list": 56,
             "one_detector": 56
@@ -3039,20 +3043,20 @@
         },
         "taught_by_the_other": 32,
         "derived_from_its_own": 11,
-        "fits_the_example": 5,
-        "fits_but_not_derived": 16,
+        "fits_the_example": 4,
+        "fits_but_not_derived": 12,
         "fits_and_missed_alone": 4,
         "fits_missed_alone_and_lesson_began_with_its_own": 0,
         "wrong_confirmation": {
           "worlds": 18,
-          "withdrawn_before_the_end": 17,
+          "withdrawn_before_the_end": 18,
           "genuine_flagged_after": {
-            "exchange": 20,
-            "wrong_confirmation": 23,
-            "withdrawn": 20
+            "exchange": 22,
+            "wrong_confirmation": 25,
+            "withdrawn": 22
           },
           "counted_after": {
-            "wrong_confirmation": 97,
+            "wrong_confirmation": 100,
             "withdrawn": 0
           }
         }
@@ -3799,13 +3803,13 @@
           "genuine_customers": 134,
           "genuine_flagged": {
             "alone": 3,
-            "a_to_b": 2,
-            "b_to_a": 2,
-            "exchange": 2,
+            "a_to_b": 3,
+            "b_to_a": 3,
+            "exchange": 3,
             "plain_list": 3,
             "one_detector": 4,
-            "wrong_confirmation": 2,
-            "withdrawn": 2
+            "wrong_confirmation": 3,
+            "withdrawn": 3
           },
           "confirmed_later": {
             "alone": 5,
@@ -3816,16 +3820,16 @@
             "one_detector": 5
           },
           "wrong": {
-            "account_id": "C0144",
-            "bank": "bank-b",
-            "withdrawn_before_the_end": false,
+            "account_id": "C0059",
+            "bank": "bank-a",
+            "withdrawn_before_the_end": true,
             "genuine_flagged_after": {
-              "exchange": 0,
-              "wrong_confirmation": 0,
-              "withdrawn": 0
+              "exchange": 2,
+              "wrong_confirmation": 2,
+              "withdrawn": 2
             },
             "counted_after": {
-              "wrong_confirmation": 0,
+              "wrong_confirmation": 3,
               "withdrawn": 0
             }
           }
@@ -4257,7 +4261,7 @@
               "bank": "bank-b",
               "alone": "corroboration",
               "a_to_b": "behaviour",
-              "b_to_a": null,
+              "b_to_a": "corroboration",
               "exchange": "behaviour",
               "first_flag": "ev-01251",
               "taught_by_the_other": true,
@@ -4367,7 +4371,7 @@
               "playbook": "A5",
               "bank": "bank-a",
               "alone": "corroboration",
-              "a_to_b": null,
+              "a_to_b": "corroboration",
               "b_to_a": "behaviour",
               "exchange": "behaviour",
               "first_flag": "ev-01125",
@@ -4410,7 +4414,7 @@
               "playbook": "A5",
               "bank": "bank-a",
               "alone": "corroboration",
-              "a_to_b": null,
+              "a_to_b": "corroboration",
               "b_to_a": "behaviour",
               "exchange": "behaviour",
               "first_flag": "ev-01094",
@@ -5414,7 +5418,7 @@
               "bank": "bank-b",
               "alone": "corroboration",
               "a_to_b": "behaviour",
-              "b_to_a": null,
+              "b_to_a": "corroboration",
               "exchange": "behaviour",
               "first_flag": "ev-01106",
               "taught_by_the_other": true,

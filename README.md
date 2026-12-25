@@ -77,7 +77,7 @@ report](docs/shadow.md) for a simulated bank. No real one has used it yet.
 
 ## How it works
 
-![Two banks, each with four agents, a decider and an analyst, share signals, signed patterns, withdrawals and decision turns on Meko; an investigator reads them](docs/images/architecture.svg)
+![Two banks, each with four agents, a decider and an analyst. On Meko each keeps its signals and decisions in a datapack of its own, and both share one that holds only signed patterns and withdrawals. An investigator can only read](docs/images/architecture.svg)
 
 In each bank four agents, one for each channel, write what looks risky to Meko. A decider searches it, and code checks
 every hit. Phone numbers and other exact identifiers never go to Meko. The sharing in the picture is opt-in; our study
@@ -118,8 +118,8 @@ genuine customers flagged, of 2,680, on twenty months we developed on (FakeMeko,
 | | No sharing | Signed patterns on Meko | A plain shared list |
 |---|---|---|---|
 | [A detector that starts empty](docs/second-detector-model.md), Claude agents | 36 (47) | **67** (43) | 68 (43) |
-| [Two banks that teach each other](docs/exchange.md), fixed rules | 96 (51) | **99** (54) | 100 (55) |
-| The same banks, attackers reuse no device or payee | 46 (51) | **58** (53) | 59 (54) |
+| [Two banks that teach each other](docs/exchange.md), fixed rules | 96 (51) | **100** (55) | 100 (55) |
+| The same banks, attackers reuse no device or payee | 46 (51) | **58** (54) | 59 (54) |
 
 **A plain shared list catches as many attacks,** and it held the signatures too, so for the catches it need not be
 Meko. The list of touched cases and the answer to an analyst need more than patterns: the decisions, wherever a bank

@@ -5,6 +5,10 @@ Both detectors run on the world's clock, in lockstep (:func:`lockstep`): before 
 both analysts say what is due, and then the detector whose customer it is handles the event. So the result
 does not depend on how the detectors are scheduled, and it is the same in one process (:class:`Local`) and in
 two (``rta.detect.exchange_process``).
+
+**Who reads what in Meko** (:data:`PACKS`). Each bank has a datapack of its own, for its signals, decision
+turns, case files and its person's decisions. Both share one more, for the signed patterns and withdrawals.
+No gateway of a bank holds the id of the other's own.
 """
 
 from __future__ import annotations
@@ -13,6 +17,7 @@ import json
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
+from uuid import UUID
 
 from rta.detect.agents import make_agents
 from rta.detect.behaviour import verified
@@ -23,13 +28,21 @@ from rta.detect.feed import FeedItem, feed_from_campaigns
 from rta.detect.noreuse import CUTOFF, World
 from rta.detect.pipeline import RunResult
 from rta.detect.run import AGENT_NAMES
-from rta.memory import FakeMeko, MemoryGateway
+from rta.memory import Datapacks, FakeMeko, MemoryGateway
 from rta.memory.factory import FAKE_DATAPACKS
 from rta.memory.transport import Transport
 
 A, B, BOTH = "bank-a", "bank-b", "one-detector"
 RUNS = {A: "a-1", B: "b-1", BOTH: "one-1"}  # their run ids
-PATTERNS = str(FAKE_DATAPACKS.patterns)
+PATTERNS = str(FAKE_DATAPACKS.patterns)  # the shared one
+PACKS = {
+    A: Datapacks(UUID("00000000-0000-4000-8000-00000000a05a"), FAKE_DATAPACKS.patterns),
+    B: Datapacks(UUID("00000000-0000-4000-8000-00000000b05a"), FAKE_DATAPACKS.patterns),
+    BOTH: FAKE_DATAPACKS,
+}
+SOMEBODY = FAKE_DATAPACKS  # of somebody who reaches the shared one only: no bank uses these signals
+# Both banks in the same two datapacks, as it was until 25 December 2026: only for what was recorded then.
+ONE_PAIR = dict.fromkeys(PACKS, FAKE_DATAPACKS)
 STANDS_HOURS = 72  # how long the wrong confirmation stands
 
 
@@ -123,9 +136,11 @@ class Side(Protocol):
     async def handle(self, event: Mapping[str, Any]) -> None: ...
 
 
-def gateways(transport: Transport, name: str) -> dict[str, MemoryGateway]:
+def gateways(
+    transport: Transport, name: str, packs: Mapping[str, Datapacks] = PACKS
+) -> dict[str, MemoryGateway]:
     return {
-        agent: MemoryGateway(transport, FAKE_DATAPACKS, agent_id=f"rta-{agent}", run_id=RUNS[name])
+        agent: MemoryGateway(transport, packs[name], agent_id=f"rta-{agent}", run_id=RUNS[name])
         for agent in AGENT_NAMES
     }
 
@@ -210,7 +225,7 @@ class Planter:
                 if signed is not None and json.loads(signed)["at"] == self.confirmed_at:
                     self.kept = (row.text, dict(row.metadata))
         if self.kept is not None and self.planted is None and t > self.at:
-            somebody = MemoryGateway(self.store, FAKE_DATAPACKS, agent_id="somebody", run_id="planted")
+            somebody = MemoryGateway(self.store, SOMEBODY, agent_id="somebody", run_id="planted")
             self.planted = await somebody.write_pattern("planted:1", *self.kept)
 
 

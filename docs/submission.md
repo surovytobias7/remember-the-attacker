@@ -194,7 +194,7 @@ attacks caught, of 120, and genuine customers flagged, of 2,680:
 | | Usual worlds | No identifier reused |
 |---|---|---|
 | each bank alone | 96 (51) | 46 (51) |
-| **both teach each other** | **99** (54) | **58** (53) |
+| **both teach each other** | **100** (55) | **58** (54) |
 | a plain list that both can read | 100 (55) | 59 (54) |
 | one detector for both banks | 111 (84) | 59 (83) |
 
@@ -206,7 +206,7 @@ decisions, finds the cases in which the withdrawn pattern counted, scores them a
 person decides. A list of patterns alone could not give this. In development world 101 the mistake touched five
 customers. Two blocks would have been holds: one customer was genuine, the other really was under attack. Three stay
 blocked for other reasons. The example is chosen: in 5 of the 20 development worlds such a mistake changed what a case
-came to, 6 of 16 cases, 4 of them of genuine customers. In two of these worlds the advice was to release a genuine
+came to, 6 of 17 cases, 4 of them of genuine customers. In two of these worlds the advice was to release a genuine
 customer and ask for one more proof
 ([how, and what it cannot say](exchange.md#the-review-list)).
 

@@ -1,10 +1,10 @@
-"""Question 4 asked of live Meko once, on the two datapacks of a completed live run of the exchange, and its
-dry run on FakeMeko (``rta ask --question 4 --memory live``; docs/investigator.md, "On live Meko").
+"""Question 4 asked of live Meko once, on two datapacks of a completed live run of the exchange, and its dry
+run on FakeMeko (``rta ask --question 4 --memory live``; docs/investigator.md, "On live Meko").
 
 It is a run outside the study in the frame of ``rta.detect.showcase``: its refusals, a traffic pool of its
 own, its log lines. It makes no datapack and stores no memory: every lookup goes through the investigator's
-read-only transport. What it reads from is in the run's own ``live.json``: the datapacks, the two public keys
-and the event.
+read-only transport. What it reads from is in the run's own ``live.json``: the datapack of the bank whose
+customer it is and the one that both banks share, the two public keys and the event.
 
 **What it may spend** is fixed beforehand (:data:`MOST`): the model chooses the lookups, so no count of an
 earlier session bounds them, but it has only eight. The dry run calls no model. It makes eight fixed lookups,
@@ -23,6 +23,7 @@ from uuid import UUID
 from rta.config import Settings
 from rta.detect import live
 from rta.detect.exchange_live import LIVE as EXCHANGE
+from rta.detect.exchange_live import SHARED_PACK
 from rta.detect.exchange_story import KIND, SEED
 from rta.detect.exchange_world import A, B, bank
 from rta.detect.live import LiveRunFailed
@@ -65,14 +66,18 @@ class Source:
         return Kind(NAME, f"ask-{two_banks.NUMBER}", world, (), about, series=(world,))
 
     def memory(self, meko: str, gateway: Any) -> Memory:
-        account = next(e["account_id"] for e in read(KIND, SEED).events if e["event_id"] == self.event_id)
         about = {
-            "meko": meko, "world": SEED, "variant": KIND, "detectors": [A, B], "asked_at": bank(account),
-            "agents": "rules", "exchange_run": self.run_id,
+            "meko": meko, "world": SEED, "variant": KIND, "detectors": [A, B],
+            "asked_at": asked_at(self.event_id), "agents": "rules", "exchange_run": self.run_id,
         }  # fmt: skip
         question = Question(two_banks.NUMBER, ASKED[1], self.event_id)
         return Memory(None, self.datapacks, None, {question.number: question}, about, trust=self.trust,
                       gateway=gateway)  # fmt: skip
+
+
+def asked_at(event_id: str) -> str:
+    """The bank whose customer the event is about: the investigator reads as somebody of it."""
+    return bank(next(e["account_id"] for e in read(KIND, SEED).events if e["event_id"] == event_id))
 
 
 def source_of(run: Path) -> Source:
@@ -95,10 +100,12 @@ def source_of(run: Path) -> Source:
     if not (record.get("read_back") or {}).get("turn"):
         raise LiveRunRefused("in that run Meko did not give the decision back that the question is about")
     try:
-        packs = Datapacks(*(UUID(record["datapacks"][pack]) for pack in ("signals", "patterns")))
+        event_id = str(record["block"]["event_id"])
+        # The bank's own datapack and the shared one: the other bank's own is not opened.
+        packs = Datapacks(*(UUID(record["datapacks"][pack]) for pack in (asked_at(event_id), SHARED_PACK)))
         trust = {name: str(record["public_keys"][name]) for name in (A, B)}
-        return Source(str(record["run_id"]), packs, trust, str(record["block"]["event_id"]))
-    except (KeyError, TypeError, ValueError):
+        return Source(str(record["run_id"]), packs, trust, event_id)
+    except (KeyError, StopIteration, TypeError, ValueError):
         raise LiveRunRefused(
             "the live.json of that run does not name its datapacks, keys and event"
         ) from None

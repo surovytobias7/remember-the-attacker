@@ -22,6 +22,7 @@ from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, replay
 from rta.detect.exchange_detector import exchange_memory
 from rta.detect.exchange_record import MAX_CHARS, encode, fit, part, read_part, render
 from rta.detect.exchange_world import (
+    PACKS,
     PATTERNS,
     RUNS,
     A,
@@ -40,7 +41,6 @@ from rta.detect.exchange_world import (
 )
 from rta.detect.second import World, read
 from rta.memory import FakeMeko, MekoError, MemoryGateway
-from rta.memory.factory import FAKE_DATAPACKS
 
 BLOCK = "ev-01131"  # point 3 of the story: bank B stops an attack with a pattern of bank A
 ADDED = ("decision_record", "case_file", "token_records")  # to a trace line
@@ -215,8 +215,8 @@ def test_a_case_that_lost_a_pattern_says_so_in_every_later_turn(whole: Whole) ->
 
 
 def test_each_turn_has_its_case_file_in_meko(whole: Whole) -> None:
-    reader = MemoryGateway(whole.store, FAKE_DATAPACKS, agent_id="reader", run_id="r")
     for name, side in whole.sides.items():
+        reader = MemoryGateway(whole.store, PACKS[name], agent_id="reader", run_id="r")
         result = side.result()
         made = len(result.traces)
         assert result.stats["case_files"] == {"made": made, "stored": made, "failed": 0}
@@ -408,7 +408,7 @@ def test_the_command_shows_the_decision_as_meko_holds_it(capsys: pytest.CaptureF
     [({"case_file": None}, "is missing"), ({"case_file": b"{}"}, "DOES NOT HAVE the sha256")],
 )
 def test_a_missing_or_other_case_file_is_said(whole: Whole, change: dict[str, Any], words: str) -> None:
-    reader = MemoryGateway(whole.store, FAKE_DATAPACKS, agent_id="reader", run_id="r")
+    reader = MemoryGateway(whole.store, PACKS[B], agent_id="reader", run_id="r")
     found = asyncio.run(exchange_record.stored(reader, RUNS[B], BLOCK))
     assert found is not None
     assert words in story.kept_lines(dataclasses.replace(found, **change))[-1]

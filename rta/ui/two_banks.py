@@ -178,15 +178,23 @@ def later(told: Told) -> int:
 
 def opening() -> str:
     return (
-        "**Two banks teach each other. They share only Meko.** Each has its own fraud detector, its own"
-        " analyst and its own signing key. You are the analyst of both."
+        "**Two banks teach each other. They share only signed lessons.** Each has its own fraud"
+        " detector, its own analyst and its own signing key. You are the analyst of both."
     )
 
 
+_OWN = "its signals, decisions and case files, and what its analyst decided"
+KEEPS = (  # what lies where in Meko, for the first screen; tests/test_exchange_packs.py shows it on a replay
+    ("Bank A keeps for itself", _OWN),
+    ("Both share", "only signed patterns of confirmed attacks, and signed withdrawals"),
+    ("Bank B keeps for itself", _OWN),
+)
+PARTS = "Three separate datapacks in Meko. No program of one bank opens the other bank's own."
+
 HOW = (
-    "**An analyst confirms an attack.** The bank's detector signs its steps and writes them to Meko. The"
-    " other bank can use them.",
-    "**Meko holds how an attack went,** step by step. It never holds whose account it was.",
+    "**An analyst confirms an attack.** The bank's detector signs its steps and writes them to the shared"
+    " part. The other bank can use them.",
+    "**The shared part holds how an attack went,** step by step. It never holds whose account it was.",
     "**An analyst can be wrong.** Then the bank withdraws its pattern, and nobody uses it any more.",
 )
 
@@ -228,8 +236,8 @@ def finished(told: Told, one: Finished) -> str:
     }  # fmt: skip
     return (
         f"**{BANKS[one.bank]}'s analyst has decided to {what[one.decided.decision]}.** The bank signed"
-        f" the decision and keeps it in Meko. Next: {BANKS[told.story.teacher]}'s detector has blocked a real"
-        " attack (evaluator's view). Confirm it."
+        f" the decision and keeps it in its own part of Meko. Next: {BANKS[told.story.teacher]}'s detector"
+        " has blocked a real attack (evaluator's view). Confirm it."
     )
 
 
@@ -308,8 +316,8 @@ def review_note(told: Told) -> str:
     only = {row.customer for one in told.reviewed.banks.values() for row in one.indirect}
     return (
         "**A fixed rule gives the advice, and it releases nobody: a person does.** Each bank reads its own"
-        " decisions in the shared memory, and finds the customers in its own case list. The score without the"
-        " mistake is computed again from the decisions. No detector signs a decision, so it is no proof."
+        " decisions in its own part of Meko, and finds the customers in its own case list. The score without"
+        " the mistake is computed again from the decisions. No detector signs a decision, so it is no proof."
         f" {_number(len(only)).capitalize()} more customers are only for a look (below)."
     )
 
@@ -437,16 +445,16 @@ def picture_note(told: Told, step: int) -> str:
 LIMITS = (
     "**The rule:** the first attack that a detector catches with a pattern of the other bank, itself derived"
     " from one of its own, and that it does not catch when the other bank teaches it nothing. The rule was"
-    " written before the count. Only 5 of the 240 returning attacks fit, and 4 of them the detector misses"
+    " written before the count. Only 4 of the 240 returning attacks fit, and the detector misses all 4"
     " alone.",
     "**The example rests partly on the mistake:** the withdrawn pattern is one of the two parents of the"
     " pattern that stops the attack.",
     f"**{BANKS['bank-a']} would have blocked the attack of 9 November alone.** The other bank's patterns"
     " counted only after its first alarm. In none of these 4 did they help to stop the earlier attack.",
     "**On all 20 worlds** the exchange catches 58 of 120 returning attacks where attackers reuse nothing,"
-    " and each detector alone 46. In the normal worlds it is 99 and 96.",
+    " and each detector alone 46. In the normal worlds it is 100 and 96.",
     "**It is mostly one attack.** Of the 16 attacks that only the exchange catches, 13 are the help-desk"
     " reset, and so is this one.",
-    "**It flags more genuine customers:** 53 against 51, and 54 against 51, of 2,680.",
+    "**It flags more genuine customers:** 54 against 51, and 55 against 51, of 2,680.",
     "**It need not be Meko.** With a plain list that both banks can read it is 59 and 100.",
 )

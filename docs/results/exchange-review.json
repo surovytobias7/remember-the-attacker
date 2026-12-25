@@ -4,12 +4,12 @@
       "total": {
         "worlds": 20,
         "with_a_mistake": 19,
-        "with_a_case_touched": 10,
+        "with_a_case_touched": 11,
         "with_an_action_changed": 5,
-        "cases": 16,
+        "cases": 17,
         "cases_changed": 6,
         "genuine_cases_changed": 4,
-        "decisions": 30,
+        "decisions": 33,
         "decisions_other_than_without_the_mistake": 1
       },
       "worlds": [
@@ -104,12 +104,18 @@
         {
           "seed": 105,
           "mistake": true,
-          "bank": "bank-b",
-          "cases": [],
-          "decisions": 0,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0119",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 3,
           "unsaid": 0,
           "other_than_without_the_mistake": [],
-          "indirect_cases": 0
+          "indirect_cases": 4
         },
         {
           "seed": 106,
@@ -319,12 +325,12 @@
       "total": {
         "worlds": 20,
         "with_a_mistake": 18,
-        "with_a_case_touched": 10,
+        "with_a_case_touched": 11,
         "with_an_action_changed": 5,
-        "cases": 16,
+        "cases": 17,
         "cases_changed": 6,
         "genuine_cases_changed": 4,
-        "decisions": 30,
+        "decisions": 33,
         "decisions_other_than_without_the_mistake": 2
       },
       "worlds": [
@@ -410,7 +416,7 @@
           "decisions": 2,
           "unsaid": 0,
           "other_than_without_the_mistake": [],
-          "indirect_cases": 4
+          "indirect_cases": 3
         },
         {
           "seed": 103,
@@ -435,12 +441,18 @@
         {
           "seed": 105,
           "mistake": true,
-          "bank": "bank-b",
-          "cases": [],
-          "decisions": 0,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0119",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 3,
           "unsaid": 0,
           "other_than_without_the_mistake": [],
-          "indirect_cases": 0
+          "indirect_cases": 4
         },
         {
           "seed": 106,
@@ -527,7 +539,7 @@
           "decisions": 1,
           "unsaid": 0,
           "other_than_without_the_mistake": [],
-          "indirect_cases": 6
+          "indirect_cases": 4
         },
         {
           "seed": 113,

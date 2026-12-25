@@ -29,11 +29,10 @@ from rta.detect import exchange_story as story
 from rta.detect.exchange import Exchange, Ref, canonical, new_key
 from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, Run, replay
 from rta.detect.exchange_review_run import Reviewed
-from rta.detect.exchange_world import RUNS, A, B, wrong_confirmation
+from rta.detect.exchange_world import PACKS, RUNS, A, B, wrong_confirmation
 from rta.detect.features import epoch
 from rta.detect.second import read
 from rta.memory import FakeMeko, MemoryGateway
-from rta.memory.factory import FAKE_DATAPACKS
 
 DOCS = Path(__file__).parents[1] / "docs"
 AT = epoch("2026-11-10T07:12:00Z")
@@ -130,7 +129,7 @@ def kept(done: Run, row: R.Row, decision: str) -> FakeMeko:
     """A copy of the replay's FakeMeko that holds the decision."""
     store, exchange = copy.deepcopy(done.store), done.sides[B].memory.exchange
     [ref] = exchange.withdrawn
-    gateway = MemoryGateway(store, FAKE_DATAPACKS, agent_id=run.AGENT, run_id="b-1-decisions")
+    gateway = MemoryGateway(store, PACKS[B], agent_id=run.AGENT, run_id="b-1-decisions")
     said = D.sign(exchange, row, ref, decision, AT)
     turns = {asyncio.run(D.log(gateway, *said)) for _ in range(2)}
     assert len(turns) == 1  # the same statement is stored once
@@ -273,10 +272,10 @@ def test_the_list_is_the_same_with_the_decision_in_meko(done: Run, told: tuple[R
     store = kept(done, run.chosen(told[1])[1], D.RELEASE)
     assert len(store.messages) == len(done.store.messages) + 1
     assert (len(done.store.messages), len(done.store.conversations), repr(done.store.memories)) == before
-    reader = MemoryGateway(store, FAKE_DATAPACKS, agent_id="rta-reviewer", run_id="again")
-    held = asyncio.run(R.read_meko(reader, done.public))
-    assert held is not None
     for bank, side in done.sides.items():
+        reader = MemoryGateway(store, PACKS[bank], agent_id="rta-reviewer", run_id="again")
+        held = asyncio.run(R.read_meko(reader, done.public))
+        assert held is not None
         own = R.case_list(side.pipeline.decisions)
         assert R.review(bank, held, own, {RUNS[bank]}) == told[1].banks[bank]
 
@@ -300,7 +299,7 @@ def test_no_detector_decides_otherwise_after_it(
             exchange = sides[B].memory.exchange
             if exchange.withdrawn and not logged:
                 [ref] = exchange.withdrawn
-                gateway = MemoryGateway(planter.store, FAKE_DATAPACKS, agent_id=run.AGENT, run_id="b-1-d")
+                gateway = MemoryGateway(planter.store, PACKS[B], agent_id=run.AGENT, run_id="b-1-d")
                 logged.append(await D.log(gateway, *D.sign(exchange, row, ref, D.RELEASE, t)))
                 logged.append(t)
 
@@ -311,7 +310,7 @@ def test_no_detector_decides_otherwise_after_it(
     assert logged[0] in after.store.messages
     assert sum(epoch(e["ts"]) >= logged[1] for e in world.events) > 100  # they went on for long
     assert after.decisions == without.decisions
-    memories = [m.text for m in after.store.memories[str(FAKE_DATAPACKS.signals)].values()]
+    memories = [m.text for m in after.store.memories[str(PACKS[B].signals)].values()]
     assert memories.count(D.INPUT) == verbatim
 
 

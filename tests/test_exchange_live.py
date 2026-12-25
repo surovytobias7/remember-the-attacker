@@ -19,7 +19,7 @@ from rta.cli import main
 from rta.config import Settings
 from rta.detect import live, replication, showcase
 from rta.detect.decision_record import differences, read_turn
-from rta.detect.exchange_live import BANKS, JANUARY, LIVE, PARENT, body_of, january, shares, tale
+from rta.detect.exchange_live import BANKS, JANUARY, LIVE, PARENT, Seated, body_of, january, shares, tale
 from rta.detect.live import LiveRunFailed
 from rta.detect.live_log import LiveRunRefused
 from rta.detect.showcase import ShowcaseOptions, guarded, rehearse_kind
@@ -33,7 +33,7 @@ from tests.test_live_january_doc import parsed
 
 PAGE = (Path(__file__).parents[1] / "docs/exchange.md").read_text("utf-8")
 DECEMBER = datetime(2026, 12, 28, 9, 0, tzinfo=UTC)
-COUNTED = {"turns": 98, "memory_search": 99, "context_search": 105, "memory_add": 104}
+COUNTED = {"turns": 98, "memory_search": 100, "context_search": 105, "memory_add": 104}
 FILES = {f"{name}.{what}.jsonl" for name in BANKS for what in ("decisions", "trace")}
 
 
@@ -124,10 +124,18 @@ def files(record: Any) -> set[str]:
 # ----- the run ------------------------------------------------------------------------------------
 
 
-def test_the_story_runs_in_two_processes_that_share_only_two_datapacks(frozen, go, told, tmp_path):
+def test_the_story_runs_in_two_processes_that_share_only_one_datapack(frozen, go, told, tmp_path):
+    called = {name: set() for name in BANKS}
+    answer = Seated._answer
+
+    async def heard(self, tool, args):
+        called[self.plan.name].add(args["datapack_id"])
+        return await answer(self, tool, args)
+
+    frozen.setattr(Seated, "_answer", heard)
     record = go()
     (run,) = backend(tmp_path).log().runs()
-    assert (run.world, run.status, len(run.datapacks)) == (LIVE.world, "completed", 2)
+    assert (run.world, run.status, len(run.datapacks)) == (LIVE.world, "completed", 3)
     assert (record["incomplete"], record["processes"]) == ([], 2)
     assert not multiprocessing.active_children()
     # What the story is about, as offline.
@@ -147,6 +155,18 @@ def test_the_story_runs_in_two_processes_that_share_only_two_datapacks(frozen, g
     named = {record["withdrawal"]["memory_id"], record["planted"]}
     named |= {row["memory_id"] for row in record["patterns"]}
     assert named == set(kept)
+    # A datapack each, for the bank's own signals, turns and case files; none of them is in the shared one.
+    packs, fake = record["datapacks"], record["fake"]
+    assert list(packs) == [*BANKS, "patterns"]
+    assert len(set(packs.values())) == 3
+    assert called == {name: {packs[name], packs["patterns"]} for name in BANKS}
+    assert record["memories"] == {pack: len(fake.memories[packs[pack]]) for pack in packs}
+    whose = {fake.conversations[m["conversation_id"]]["datapack_id"]: set() for m in fake.messages.values()}
+    for message in fake.messages.values():
+        pack = fake.conversations[message["conversation_id"]]["datapack_id"]
+        whose[pack].add(read_turn(message)["run_id"])
+    assert whose == {packs[name]: {record["run_ids"][name]} for name in BANKS}
+    assert {pack for pack, _ in fake.artifacts} == {packs[name] for name in BANKS}
     # A process, a run id and a key each; nothing after the story's last event.
     assert set(record["run_ids"]) == {PARENT, *BANKS}
     assert len(set(record["public_keys"].values())) == 2

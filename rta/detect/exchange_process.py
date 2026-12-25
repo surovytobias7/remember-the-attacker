@@ -1,4 +1,4 @@
-"""The two detectors as two operating-system processes that share only Meko's datapacks (``rta exchange``).
+"""The two detectors as two operating-system processes that share only Meko (``rta exchange``).
 
 Offline there must be one FakeMeko for both, so it lives in the parent process, and each detector reaches it
 through a pipe of the standard library (:class:`PipeTransport`). Nothing listens on the network. A detector
