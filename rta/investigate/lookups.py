@@ -213,8 +213,8 @@ class Desk:
     def _signal(self, hit: MemoryHit) -> dict[str, Any]:
         return _item(
             hit.id, "signal", {"text": hit.text[:MAX_TEXT], "search_score": hit.score},
-            "it has the form of a note about one event. It is not signed, so nothing says who wrote it, and"
-            " it confirms no attack.",
+            "a memory of the signals datapack. Its text was not checked and it is not signed, so nothing says"
+            " who wrote it, and it confirms no attack.",
             [hit.id, _in_form(EVENT, hit.metadata.get("event_id")),
              _in_form(CASE, hit.metadata.get("case_id"))],
         )  # fmt: skip
@@ -234,8 +234,8 @@ class Desk:
             return item
         by = note["confirmed_by"]
         check = (
-            f"signature valid: {pattern.pattern_id} was confirmed by an analyst as {by['feed_id']}, and"
-            f" {by['run']} stored it"
+            f"signature valid: a holder of our detectors' key signed that {pattern.pattern_id} was confirmed"
+            f" by an analyst as {by['feed_id']}, and that {by['run']} stored it"
         )
         if reason == TOO_FEW_STEPS:
             check += ". It has too few steps or channels for any case to match it by behaviour"
@@ -255,8 +255,8 @@ class Desk:
         title = (parse_passage(hit.text) or ("", None))[0]
         card = re.fullmatch(r"Pattern card (pattern-\d{1,6})", title)
         check = (
-            "it has the form of the card that our code writes for a confirmed pattern. It is not signed: only"
-            " the pattern itself proves a confirmation."
+            "its title is that of a pattern card. Its text was not checked and it is not signed, so nothing"
+            " says who wrote it: only the pattern itself proves a confirmation."
             if card else "not one of our playbooks or cards: nothing says who wrote it"
         )  # fmt: skip
         return _item(hit.id, "card" if card else "document", found, check, [hit.id, card and card[1]])
