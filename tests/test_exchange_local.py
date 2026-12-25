@@ -3,7 +3,7 @@ each bank's process with connections of its own over HTTP. At the other end stan
 with FakeMeko in it (tests/local_meko.py). No call leaves the machine, no quota, no model.
 
 The gateway's rate limit is real here, so the test ends at an early event. The whole story over the same
-server was run by hand (docs/exchange.md, "The live run")."""
+server was run by hand (docs/exchange-record.md, "Before the live run")."""
 
 from __future__ import annotations
 

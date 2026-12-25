@@ -2,6 +2,8 @@
 
 <!-- VIDEO LINK GOES HERE -->
 
+**[Click through the demo in your browser](https://surovytobias7.github.io/remember-the-attacker/demo/)**: recorded steps, nothing to install.
+
 Criminals who empty one bank account try another customer a week or two later. A detector without memory starts from
 zero. Ours keeps confirmed attacks on [Meko](https://docs.mekodata.ai/), a shared memory for AI agents. If a bank
 switches sharing on, another detector can use them too, after checking each signature.
@@ -53,8 +55,9 @@ decides](docs/exchange.md#a-person-decides), and the bank keeps the signed decis
 
 In a chosen example with fixed rules the mistake touched five customers. Two are attacks that their bank's analyst has
 confirmed, and two were blocked for other reasons too. One is left: without the mistake this genuine customer would have
-been held, not blocked. In the demo you decide. The advice [can be wrong](docs/submission.md#what-meko-adds): in 20
-months it was to release three customers, with one more proof, and one of them really was under attack.
+been held, not blocked. In the demo you decide. The advice [can be wrong](docs/submission.md#what-meko-adds): in the
+20 months we developed on, it was to release three customers, with one more proof, and one of them really was under
+attack.
 
 **An analyst can ask why** a customer was blocked. [A Claude agent](docs/investigator.md) looks for the answer in what
 the detectors wrote to Meko, also on FakeMeko so far. Asked once, in a recorded session, who had taught Bank B a block,
@@ -64,7 +67,7 @@ there](docs/investigator.md), errors included.
 
 ## Try it
 
-Needs Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13+, no API key.
+The whole demo needs Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13+, no API key.
 
 ```sh
 git clone https://github.com/surovytobias7/remember-the-attacker.git

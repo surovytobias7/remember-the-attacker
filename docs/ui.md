@@ -572,7 +572,8 @@ the twenty development worlds is in [`docs/detection.md`](detection.md).
 decisions, the tab **Why Meko?** with both forgeries, and what its switch shows as recorded on live Meko. A click
 shows the next recorded step; nothing is computed in the browser. It is one file with its style, script and data
 inside, it asks no other host for anything and sets no cookie, so it opens from a disk and from any static host.
-GitHub itself shows only its source text. Make it again after a change to one of these tabs:
+GitHub shows only its source text there, so GitHub Pages serves the folder `docs` of `main`: [open the
+demo](https://surovytobias7.github.io/remember-the-attacker/demo/). Make the file again after a change to one of these tabs:
 
 ```
 uv run python -m rta.ui.one_file            # about 5 seconds, offline, no ui extra
