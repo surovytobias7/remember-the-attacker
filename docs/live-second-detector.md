@@ -62,7 +62,7 @@ What each catch rests on:
 | Its first pattern search: signed patterns that code accepted | 3 | 3 |
 | Pattern searches with all three signed patterns | 124 of 124 | 124 of 124 |
 | Pattern searches with none of them | 0 of 124 | 0 of 124 |
-| Patterns that code rejected | none | none |
+| Patterns rejected for their signature or form (not: steps that do not fit) | none | none |
 | Signals in all searches: of detector 1, its own, of neither | 279, 296, 0 | 237, 338, 0 |
 
 Events decided otherwise than in the same run on FakeMeko: 0 of 611 by detector 1, 3 of 1,042 by detector 2 and 0 of 8 by detector 3.
