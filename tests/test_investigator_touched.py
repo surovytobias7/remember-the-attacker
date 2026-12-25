@@ -14,6 +14,7 @@ from rta.detect import exchange_review
 from rta.detect.exchange_review_run import run as review_run
 from rta.investigate import agent, cases, session, touched, two_banks
 from rta.investigate.lookups import CASE_TOOLS, LIST_DECISIONS, LISTING, READS, TOOLS, Desk
+from rta.ui import investigator as I
 from tests.test_investigator import PIN, Cli, answer, ask, log_as_the_decider, look, look_up, turn_of
 
 WRONG = "bank-b/b-1/pattern-1"
@@ -181,6 +182,15 @@ def test_an_empty_list_says_what_it_may_have_missed(fresh):
     assert missed == dict.fromkeys(BLOCKS, ("look_again", "missed"))
 
 
+def test_a_turn_without_a_case_in_the_usual_form_is_counted(fresh):
+    for event in BLOCKS.values():
+        turn = turn_of(fresh, event)
+        turn["metadata"] = json.dumps({**json.loads(turn["metadata"]), "case_id": "case-X"})
+    found = look_up(fresh, FIND, LIST)[1]
+    assert found["status"] == "nothing"
+    assert "2 of its turns" in found["message"]
+
+
 def test_the_other_questions_have_no_such_lookup():
     before = asyncio.run(two_banks.build())
     found = look_up(before, FIND, LIST)[1]
@@ -275,7 +285,7 @@ def test_an_id_that_only_looks_the_same_stands_in_quotes(memory):
     done, _ = investigate(memory, *WAY, verdict([("case-0005 ", "lower_to_hold"), RIGHT[1]], ("x", WRONG)))
     text = session.as_text(done)
     assert "- case-0005: ONLY CODE names it" in text
-    assert "- 'case-0005 ': ONLY THE ANSWER names it" in text
+    assert "- 'case-0005\\x20': ONLY THE ANSWER names it" in text
 
 
 def test_conversations_that_code_could_not_read_are_said(memory):
@@ -313,6 +323,36 @@ def test_without_codes_list_nothing_is_said_to_be_complete(fresh, monkeypatch):
 def test_a_reply_without_the_list_of_cases_is_asked_again(memory):
     done, _ = investigate(memory, *WAY, answer(("x", WRONG)), verdict(RIGHT))
     assert (done["outcome"], done["model"]["retries"]) == ("answered", 1)
+
+
+# ----- the tab "Ask why" ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("advised", "same", "words"),
+    [
+        (RIGHT, True, ["same advice", "same advice"]),
+        (RIGHT[:1], False, ["same advice", "ONLY CODE names it"]),
+        ([("case-0005", "release"), *RIGHT[1:], (DERIVED, "keep"), ("case-0099", "keep")], False,
+         ["OTHER ADVICE", "same advice", "neither changes anything", "ONLY THE ANSWER names it"]),
+    ],
+)  # fmt: skip
+def test_the_tab_shows_the_same_comparison(memory, advised, same, words):
+    done, _ = investigate(memory, *WAY, verdict(advised))
+    shown = I.beside(done)
+    assert shown.same == same
+    assert shown.result.removesuffix(".") in session.as_text(done)
+    assert [word in row["Compared"] for word, row in zip(words, shown.rows, strict=True)] == [True] * len(
+        words
+    )
+    assert shown.rows[0]["Code's list"].startswith("lower to a hold (ev")
+    assert shown.notes[-1] == cases.NO_PROOF
+    assert I.beside({"checks": {}}) is None
+    assert I.plain_markdown("case-0005&nbsp;") == r"case\-0005\&nbsp;"
+    unread = {**done, "code_list": {**done["code_list"], "unread": 2}}
+    assert "CODE COULD NOT READ 2" in I.beside(unread).notes[0]
+    alone = I.beside({**done, "checks": {"cases": None}})
+    assert (alone.result, len(alone.rows)) == (cases.NO_LIST, len(advised))
 
 
 # ----- the session file ------------------------------------------------------------------------------

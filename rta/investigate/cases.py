@@ -132,14 +132,29 @@ def words(advice: str | None) -> str:
 
 
 def shown(case: str) -> str:
-    """A case id as a person reads it. One that is not of the usual letters stands in quotes, so that a space
-    at its end can be seen."""
-    return case if re.fullmatch(r"[\w.-]+", case, re.ASCII) else ascii(case)
+    """A case id as a person reads it. One that is not of the usual letters stands in quotes, and a space in
+    it is written out, so that it can be seen."""
+    return case if re.fullmatch(r"[\w.-]+", case, re.ASCII) else ascii(case).replace(" ", "\\x20")
 
 
 def found_words(row: Mapping[str, Any]) -> str:
     """What the comparison found for one of its cases."""
     return NOTHING_CHANGES if row["indirect"] and row["found"] == AGREES else FOUND[row["found"]]
+
+
+def more_for_a_look(count: int) -> str:
+    """The indirect cases that the answer leaves out, which it may."""
+    return (
+        f"Code also names {count} more for a look, in which only a pattern counted that was derived from the"
+        " lesson."
+    )
+
+
+def could_not_read(count: int) -> str:
+    return (
+        f"CODE COULD NOT READ {count} conversations, so it asks for a look at each case of which it misses a"
+        " decision, unless another decision of the case settles it."
+    )
 
 
 def facts(session: Mapping[str, Any]) -> dict[str, str]:
@@ -181,13 +196,7 @@ def comparison_lines(session: Mapping[str, Any]) -> list[str]:
         if not row["came_back"] and row["answer"] is not None:
             lines.append("    NO LOOKUP brought this case")
     if found["indirect_not_named"]:
-        lines.append(
-            f"Code also names {found['indirect_not_named']} more for a look, in which only a pattern counted"
-            " that was derived from the lesson."
-        )
+        lines.append(more_for_a_look(found["indirect_not_named"]))
     if unread := session["code_list"]["unread"]:
-        lines.append(
-            f"CODE COULD NOT READ {unread} conversations, so it asks for a look at each case of which it"
-            " misses a decision."
-        )
+        lines.append(could_not_read(unread))
     return [*lines, NO_PROOF]

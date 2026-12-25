@@ -58,6 +58,10 @@ def test_each_session_its_check_our_reading_and_its_alert(runs, monkeypatch):
         for name, text in recorded.READING[number].items():
             assert f"**{name}.** {text}" in shown
 
+        if number == 5:  # it is about cases, so there is no alert to open
+            assert not _tab(at).toggle
+            assert I.beside(session).result in shown
+            continue
         if number == 4:
             continue  # its switch opens the turn itself: the next test
         # The switch opens the decision that the investigator read, with the memories that it recalled.
@@ -99,7 +103,7 @@ def _search_score(case: str, memory_id: str) -> str:
 def test_the_opened_decision_recalled_what_the_session_says(runs):
     decided = I.as_decided(D.load_demo(runs, 105).world, asyncio.run(world.build()))
     for number, session in recorded.recorded().items():
-        if number == 4:
+        if number in (4, 5):
             continue  # no world of the demo
         text = session["lookups"][0]["items"][0]["found"]["text"]
         view = I.why(decided, session["question"]["event_id"])
