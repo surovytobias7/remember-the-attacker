@@ -135,6 +135,7 @@ class Bank:
     attacks: list[Attack] | None  # None: nobody said which customers were attacked
     victims: frozenset[str]  # every customer of the fraud list or of a confirmation
     listed: frozenset[str]  # every customer of the fraud list
+    listed_rows: int  # of the fraud list, the ones that could not be used too
     rows: int
     skipped: list[Skipped]
     unknown: dict[str, tuple[str, ...]]  # file -> columns that are not used
@@ -180,8 +181,9 @@ def load(
         built.append(event)
         moments[event["event_id"]], lines[event["event_id"]] = at, row.line
     bank = Bank(
-        profiles.accounts(), profiles.registered(), built, moments, lines, [], None, frozenset(), frozenset(),
-        table.total, list(table.skipped), {table.name: table.unknown} if table.unknown else {},
+        profiles.accounts(), profiles.registered(), built, moments, lines, [], None,
+        frozenset(), frozenset(), 0, table.total, list(table.skipped),
+        {table.name: table.unknown} if table.unknown else {},
     )  # fmt: skip
     if profiles.table is not None:
         _note(bank, profiles.table)
@@ -375,12 +377,12 @@ def _confirm(bank: Bank, table: Table, local: tzinfo | None) -> None:
                 raise RowProblem("attack_from", "later than confirmed_at")
             times, ids = by_customer.get(customer, ([], []))
             last = min(ended or at, at)
-            if (at, customer) in seen:
-                raise RowProblem(None, "this confirmation has a row already")
             event_ids = tuple(i for t, i in zip(times, ids, strict=True) if began <= t <= last)
             if not event_ids:
                 raise RowProblem(None, "the events file has no event of this customer in that time")
-            seen.add((at, customer))
+            if (at, event_ids) in seen:
+                raise RowProblem(None, "this confirmation has a row already")
+            seen.add((at, event_ids))
             found.append((at, event_ids, customer, began, guessed))
         except RowProblem as problem:
             table.skip(row, problem)
@@ -415,23 +417,28 @@ def _attacks(bank: Bank, table: Table, local: tzinfo | None) -> None:
             attacks.append(Attack(customer, start, stop, any(start <= t < stop for t in times)))
         except RowProblem as problem:
             table.skip(row, problem)
-    bank.attacks = attacks
+    bank.attacks, bank.listed_rows = attacks, table.total
     _note(bank, table)
 
 
 # ----- what cannot be seen -------------------------------------------------------------------------
 
+# Where the rules read a device or a network. A card payment and a call have neither.
+ONLINE = {
+    "login": tuple(EVENTS["login"]), "device": tuple(EVENTS["device"]),
+    "transaction": ("payee_added", "transfer", "limit_change"),
+}  # fmt: skip
 # column -> (whose rows could have it, what is not seen without it)
 LOSES: dict[str, tuple[Mapping[str, tuple[str, ...]], str]] = {
     "device": (
-        {"login": ("success",), "device": ("new_device", "session_seen", "second_factor_added")},
+        ONLINE,
         "a login from a new device, a device shared by two customers, or the device of a confirmed attack",
     ),
     "session": ({"login": ("success",), "device": ("session_seen",)}, "a session that moves to a new device"),
-    "country": ({"login": tuple(EVENTS["login"]), "device": ("new_device",)}, "activity from abroad"),
+    "country": ({"login": ONLINE["login"], "device": ONLINE["device"]}, "activity from abroad"),
     "network": (
-        {"login": tuple(EVENTS["login"])},
-        "a login from a data centre, or that a login from abroad came over a VPN (it counts as abroad)",
+        ONLINE,
+        "activity from a data centre, or that a login from abroad came over a VPN (it counts as abroad)",
     ),
     "login_method": (
         {"login": ("success",)}, "a login with a password alone, or one that continues a stolen session",

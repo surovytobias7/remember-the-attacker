@@ -13,6 +13,7 @@ from statistics import median
 
 from rta.detect.behaviour import MIN_CHANNELS, MIN_STEPS, verified
 from rta.detect.features import PHRASES
+from rta.detect.pipeline import DEFAULT_CUTOFF
 from rta.shadow.bank import LOOK_BACK, NOBODYS, Bank, Confirmation
 from rta.shadow.compare import ALERTS, KINDS, STOPS, Case, Follow, Shadow, Side
 from rta.shadow.render import Block, Bold, Bullets, Grid, Heading, Para, Text
@@ -79,7 +80,7 @@ def _top(shadow: Shadow, events: str, simulated: bool) -> list[Block]:
             Bold(f"With memory, {_many(shadow.disturbed(memory, STOPS), 'genuine customer')} of"
                  f" {shadow.genuine:,} would have been held or blocked; with the rules alone,"
                  f" {shadow.disturbed(alone, STOPS)}."),
-            " No attack of your list has an event here before its harm, so this report cannot count catches.",
+            f" {_unjudged(bank)}, so this report cannot count catches.",
         ]  # fmt: skip
     else:
         verdict = [
@@ -106,10 +107,21 @@ def _top(shadow: Shadow, events: str, simulated: bool) -> list[Block]:
              " cases."),
         Para([
             Bold("A test, not a promise."),
-            " These are fixed rules, tuned on a simulated bank. The cutoff "
-            f"({shadow.cutoff} of 100) was not fitted to your bank, so expect other numbers after it is.",
+            f" These are fixed rules, tuned on a simulated bank. The cutoff ({shadow.cutoff} of 100) ",
+            "was not fitted to your bank, so expect other numbers after it is."
+            if shadow.cutoff == DEFAULT_CUTOFF
+            else f"is the one you gave; the default, {DEFAULT_CUTOFF}, was set on the simulated bank.",
         ], note=True),
     ]  # fmt: skip
+
+
+def _unjudged(bank: Bank) -> str:
+    """Why no attack of the fraud list can be judged."""
+    if bank.attacks:
+        return "No attack of your list that could be read has an event here before its harm"
+    if bank.listed_rows:
+        return "No row of your list of attacks could be used (see below)"
+    return "Your list of attacks is empty"
 
 
 def _summary(shadow: Shadow) -> list[Sequence[Text]]:
@@ -332,7 +344,7 @@ def _gaps(bank: Bank) -> list[Block]:
             f"{_many(lacking, 'customer')} with a confirmed attack not in the list of attacks: neither"
             " counted as an attack nor as genuine."
         )
-    text = "Every row could be used, and no column that the rules read has a gap."
+    text = "Every row could be used, and no gap was found."
     return [Heading(2, "What could not be used or seen"), Bullets(items) if items else Para(text)]
 
 
@@ -340,8 +352,10 @@ def _limits(shadow: Shadow) -> list[Block]:
     return [
         Heading(2, "What this report cannot tell you"),
         Bullets([
-            "How it would do with your cutoff. The rules and the cutoff come from a simulated bank, and"
-            " nothing here was fitted to yours.",
+            "How well it fits your bank. "
+            + ("The rules and the cutoff come from a simulated bank, and nothing here was fitted to yours."
+               if shadow.cutoff == DEFAULT_CUTOFF else
+               "The rules come from a simulated bank, and only the cutoff is yours."),
             "What would have happened next. A real hold changes what the attacker and the customer do.",
             "How a new kind of attack would go. Memory recognises what comes back: an identifier, or the same"
             " steps. An attack with neither gets no help from it.",

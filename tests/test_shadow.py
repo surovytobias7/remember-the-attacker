@@ -237,7 +237,7 @@ def test_a_customer_with_a_bad_row_in_the_fraud_list_is_not_called_genuine(tmp_p
     assert shadow.judged == []  # b's attack has no event before its harm
     text = markdown(report(shadow, events="e.csv"))
     assert "Not counted, for want of an event before the harm: 1 attack of the list." in text
-    assert "No attack of your list has an event here before its harm" in text
+    assert "No attack of your list that could be read has an event here before its harm" in text
 
 
 def test_without_a_fraud_list_the_report_does_not_say_who_was_genuine() -> None:
@@ -287,7 +287,10 @@ def test_a_genuine_customer_whom_only_memory_stops_is_what_memory_made_worse(
     assert "1 genuine customer case held or blocked only because of memory" in text
     assert "| Genuine customers held or blocked, of 1 | 0 | 1 |" in text
     assert "do not say which cases were fraud" not in text
-    judged = "1 attack would have been" if listed == "a" else "No attack of your list has an event here"
+    judged = {
+        "a": "1 attack would have been", "nobody": "Your list of attacks is empty",
+        "late": "No attack of your list that could be read has an event here before its harm",
+    }[listed]  # fmt: skip
     assert judged in text
     assert ("No attack of your list can be judged." in text) == (listed != "a")
 
@@ -302,6 +305,57 @@ def test_the_same_attack_twice_counts_once(tmp_path: Path) -> None:
     assert [s.reason for s in bank.skipped] == [
         "this confirmation has a row already", "this attack has a row already",
     ]  # fmt: skip
+
+
+def test_two_attacks_confirmed_at_the_same_time_are_both_learned(tmp_path: Path) -> None:
+    path = events(tmp_path / "e.csv", f"2026-11-02T10:00Z,a,{CALL}+99", f"2026-11-10T10:00Z,a,{CALL}+98")
+    (tmp_path / "c.csv").write_text(
+        "customer,confirmed_at,attack_from,attack_to\n"
+        "a,2026-11-20T09:00Z,2026-11-02T00:00Z,2026-11-03T00:00Z\n"
+        "a,2026-11-20T09:00Z,2026-11-10T00:00Z,2026-11-11T00:00Z\n"
+    )
+    bank = load(path, confirmed=tmp_path / "c.csv")
+    assert [c.event_ids for c in bank.confirmations] == [("ev-00001",), ("ev-00002",)]
+    assert not bank.skipped
+
+
+def test_a_fraud_list_that_cannot_be_read_is_not_called_a_list_without_events(tmp_path: Path) -> None:
+    path = events(tmp_path / "e.csv", *SAME_NUMBER)
+    (tmp_path / "f.csv").write_text("customer,attack_from,harm_at\na,2026-11-02 10:00,2026-11-02 12:00\n")
+    text = markdown(report(run(load(path, fraud=tmp_path / "f.csv"), cutoff=DEFAULT_CUTOFF), events="e.csv"))
+    assert "No row of your list of attacks could be used (see below)" in text
+    assert "has an event here" not in text
+
+
+def test_the_report_says_whose_cutoff_it_is(tmp_path: Path) -> None:
+    bank = load(events(tmp_path / "e.csv", *SAME_NUMBER))
+    ours, theirs = (markdown(report(run(bank, cutoff=c), events="e.csv")) for c in (DEFAULT_CUTOFF, 30))
+    assert "(72 of 100) was not fitted to your bank" in ours
+    assert "(30 of 100) is the one you gave; the default, 72, was set on the simulated bank" in theirs
+    assert "only the cutoff is yours" in theirs
+    assert "The rules and the cutoff come from" not in theirs
+
+
+# What the rules read, by the row that can have it. A row with everything but one of them has to be named.
+READ = {
+    "login,success": {"device", "session", "country", "network", "login_method", "push_prompts"},
+    "login,wrong_password": {"device", "country", "network"},
+    "device,session_seen": {"device", "session", "country", "network"},
+    "device,password_reset": {"device", "country", "network"},
+    "device,password_change": {"device", "country", "network"},
+    "device,second_factor_removed": {"device", "country", "network"},
+    "device,phone_change": {"device", "country", "network", "phone"},
+    "transaction,payee_added": {"device", "network", "payee"},
+    "transaction,transfer": {"device", "network", "payee", "amount_eur"},
+    "support,other": {"phone"},
+}
+
+
+@pytest.mark.parametrize("row", READ)
+def test_every_gap_in_what_the_rules_read_is_named(tmp_path: Path, row: str) -> None:
+    path = events(tmp_path / "e.csv", f"2026-11-02T10:00Z,a,{row}", header="time,customer,channel,event")
+    named = {b.split("column ")[1].split(":")[0] for b in load(path).blind if "column " in b}
+    assert named == READ[row]
 
 
 @pytest.mark.parametrize("nothing", ["", "-", "NULL", "n/a", "Unknown", "( )"])

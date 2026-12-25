@@ -87,11 +87,14 @@ Each confirmed attack counts only for what came after its confirmation.
 
 ## What could not be used or seen
 
+- device is empty in 5 of 1,140 rows that can have it: there it cannot see a login from a new device, a device shared by two customers, or the device of a confirmed attack.
+- country is empty in 5 of 785 rows that can have it: there it cannot see activity from abroad.
+- network is empty in 5 of 1,140 rows that can have it: there it cannot see activity from a data centre, or that a login from abroad came over a VPN (it counts as abroad).
 - phone is empty in 45 of 109 rows that can have it: there it cannot see whether a caller's number is strange or came back (a chat or an email has none).
 
 ## What this report cannot tell you
 
-- How it would do with your cutoff. The rules and the cutoff come from a simulated bank, and nothing here was fitted to yours.
+- How well it fits your bank. The rules and the cutoff come from a simulated bank, and nothing here was fitted to yours.
 - What would have happened next. A real hold changes what the attacker and the customer do.
 - How a new kind of attack would go. Memory recognises what comes back: an identifier, or the same steps. An attack with neither gets no help from it.
 - How it runs on live Meko or with a model. Memory was a stand-in for Meko inside this program (FakeMeko), and fixed rules decided. No model, key or network was used.
