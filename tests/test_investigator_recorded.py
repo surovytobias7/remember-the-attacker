@@ -1,18 +1,19 @@
-"""The four recorded sessions: they still pass the check, the lookups still bring the same, and our reading
+"""The five recorded sessions: they still pass the check, the lookups still bring the same, and our reading
 of the answers rests on facts of the replay. No model is called."""
 
 import asyncio
 import json
 import re
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
 from rta.detect import model_pin, second
-from rta.detect.exchange_count import ALONE
+from rta.detect.exchange_count import ALONE, EXCHANGE
 from rta.detect.exchange_count import replay as replay_exchange
-from rta.investigate import agent, recorded, two_banks, world
+from rta.investigate import agent, recorded, touched, two_banks, world
 from rta.investigate.lookups import Desk
 from rta.investigate.session import NotASession, as_text
 from rta.ui import investigator as I
@@ -25,7 +26,7 @@ SESSIONS = recorded.recorded()
 @pytest.fixture(scope="module")
 def memories():
     one, two = asyncio.run(world.build()), asyncio.run(two_banks.build())
-    return {1: one, 2: one, 3: one, two_banks.NUMBER: two}
+    return {1: one, 2: one, 3: one, two_banks.NUMBER: two, touched.NUMBER: asyncio.run(touched.build())}
 
 
 @pytest.fixture(scope="module")
@@ -42,7 +43,7 @@ def replay():
 def test_each_question_has_one_answered_session():
     files = sorted(p.name for p in recorded.FOLDER.iterdir())
     assert files == [f"{s['session']}.json" for s in SESSIONS.values()]
-    assert list(SESSIONS) == [1, 2, 3, 4] == list(recorded.READING) == sorted(I.ORDER)
+    assert list(SESSIONS) == [1, 2, 3, 4, 5] == list(recorded.READING) == sorted(I.ORDER)
     assert all(s["outcome"] == "answered" for s in SESSIONS.values())
 
 
@@ -50,7 +51,8 @@ def test_each_question_has_one_answered_session():
 def test_the_prompt_the_schema_and_the_model_are_the_ones_of_the_code(number, memories):
     session, memory = SESSIONS[number], memories[number]
     pin = model_pin.load()
-    assert {k: session["model"][k] for k in agent.hashes(pin)} == agent.hashes(pin)
+    hashes = agent.hashes(pin, agent.CASES if number == touched.NUMBER else agent.ALERT)
+    assert {k: session["model"][k] for k in hashes} == hashes
     assert (session["model"]["model"], session["model"]["cli_version"]) == (agent.MODEL, pin["cli_version"])
     question = memory.questions[number]
     assert session["question"] == {"number": number, "text": question.text, "event_id": question.event_id}
@@ -67,9 +69,16 @@ def test_the_same_lookups_still_bring_the_same(number, memories):
         [{**lookup, "seconds": 0} for lookup in json.loads(json.dumps(lookups))]
         for lookups in (session["lookups"], desk.lookups)
     )
-    if number == two_banks.NUMBER:  # each bank makes new keys, so what is made from them differs
+    if number in (
+        two_banks.NUMBER,
+        touched.NUMBER,
+    ):  # each bank makes new keys, so what is made from them differs
         then, now = masked(then), masked(now)
     assert now == then
+
+
+def test_code_makes_the_same_list_of_cases_again(memories):
+    assert asyncio.run(memories[touched.NUMBER].code_list()) == SESSIONS[touched.NUMBER]["code_list"]
 
 
 # ----- our reading -----------------------------------------------------------------------------------------
@@ -210,6 +219,73 @@ def test_reading_4_the_two_banks(banks, memories):
     assert "case file" not in session["answer"]["not_found"]
 
 
+def test_reading_5_the_two_cases(banks):
+    session = SESSIONS[touched.NUMBER]
+    said = [claim["text"] for claim in session["answer"]["claims"]]
+    search, listed, *opened = session["lookups"]
+    assert [one["tool"] for one in session["lookups"]] == [
+        "search_patterns", "list_decisions", "open_decision", "open_decision"
+    ]  # fmt: skip
+    # It read the pattern's name in code's words about a pattern of Bank A.
+    wrong = "bank-b/b-1/pattern-1"
+    assert {item["kind"] for item in search["items"]} == {"pattern"}
+    assert [
+        "It is bank-a/a-1/pattern-1" in i["code_check"] for i in search["items"] if wrong in i["code_check"]
+    ] == [True]
+    assert listed["argument"] == wrong
+    # Its own sums, code's list, and the exchange without the mistaken confirmation.
+    assert "the score without it is about 83" in said[2]
+    assert "the score without it is about 79" in said[3]
+    alone = {d["event_id"]: d for d in asyncio.run(replay_exchange(banks, EXCHANGE)).decisions}
+    for case, event, score in (("case-0005", "ev-00403", 83), ("case-0003", "ev-00468", 79)):
+        (row,) = [row for row in session["code_list"]["cases"] if row["case"] == case]
+        assert (row["event"], row["without"]) == (event, {"action": "hold", "score": score})
+        assert (alone[event]["action"], alone[event]["score"]) == ("hold", score)
+    assert session["checks"]["cases"]["result"] == "same"
+    # What it says of every other turn, it saw in those of the two cases.
+    assert said[1].startswith("In every other turn that names it, the pattern did not count.")
+    assert {item["found"]["case"] for item in listed["items"]} == {"case-0003", "case-0005"}
+    memory = next(i for i in session["answer"]["claims"][2]["ids"] if len(i) == 36)
+    actions = [
+        item["found"]["action"] for item in listed["items"] if item["found"]["the_pattern_counted"] == "no"
+    ]
+    assert Counter(actions) == {"allow": 1, "step_up": 4, "hold": 1}
+    assert "Those turns were allows, step-ups and one hold" in said[1]
+    mine = asyncio.run(two_banks.replayed()).results["bank-b"]
+    naming = [t for t in mine.traces if memory in json.dumps(t, default=str)]
+    others = [t for t in naming if t["case_id"] not in ("case-0003", "case-0005")]
+    assert len({t["case_id"] for t in others}) == 15
+    derived = {event for row in session["code_list"]["indirect"] for event in row["decisions"]}
+    assert len(derived) == 7
+    assert {t["event_id"] for t in others if t["action"] == "block"} == derived
+    used = {
+        t["event_id"]
+        for t in naming
+        for m in t["memories_used"]
+        if m["memory_id"] == memory and m["verified"]
+    }
+    assert used == {"ev-00403", "ev-00468"}
+    assert "could not check whether another valid confirmed pattern" in session["answer"]["not_found"]
+    for lookup in opened:
+        recalled = re.findall(r"memory (\S+) in the patterns datapack", lookup["items"][0]["found"]["text"])
+        assert recalled == [memory]
+    assert "a credential change" in said[4]
+    assert _events(banks, "ev-00319")[0]["event_type"] == "mfa_enroll"
+    # One attack, confirmed a day later, and one genuine customer.
+    attacked, genuine = _events(banks, "ev-00403", "ev-00468")
+    (attack,) = [c for c in banks.truth.campaigns if attacked["event_id"] in c["event_ids"]]
+    assert attack["analyst_confirmed"]
+    assert _minutes(attacked, {"ts": attack["confirmed_at"].replace("Z", "+00:00")}) == 24 * 60
+    assert genuine["account_id"] not in {c["victim_account_id"] for c in banks.truth.campaigns}
+    assert {row["advice"] for row in session["answer"]["cases"]} == {"lower_to_hold"}
+    # The three cases of a derived pattern.
+    assert session["checks"]["cases"]["indirect_not_named"] == len(session["code_list"]["indirect"]) == 3
+    assert (
+        "did not check bank-a's pattern built partly on our withdrawn one" in session["answer"]["not_found"]
+    )
+    assert session["checks"]["case_files"] == []
+
+
 # ----- what the tab shows -----------------------------------------------------------------------------------
 
 
@@ -227,6 +303,12 @@ def test_the_tab_ticks_only_what_code_verified():
         "✓ 5 playbook sections, our own text",
     ]
     assert came[4] == ["1 decision, not signed"]
+    assert came[5] == [
+        "✓ 5 patterns, signature valid",
+        "8 decisions in the list, not signed",
+        "1 decision, not signed",
+        "1 decision, not signed",
+    ]
 
 
 def test_a_long_finding_is_a_list_of_sentences_and_says_the_same():
