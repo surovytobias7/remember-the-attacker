@@ -19,7 +19,7 @@ What a second detector gets from it is counted in [its own study](second-detecto
 ## Why it needs a signature
 
 Any agent of a Meko account can write a memory. It can also overwrite the text of another agent's memory, and
-Meko keeps no record of who did ([how we found out](meko-usage.md#every-feature-in-detail)). A detector that
+Meko keeps no record of who did ([how we found out](meko-features.md#every-feature-in-detail)). A detector that
 believed every memory which calls itself "confirmed" could be taught to block genuine customers.
 
 So the detector that turns a confirmation into a pattern signs it, and a detector accepts only a valid

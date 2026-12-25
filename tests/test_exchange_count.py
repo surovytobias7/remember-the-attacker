@@ -18,7 +18,7 @@ from rta.cli import main
 from rta.detect import exchange_count as count
 from rta.detect import exchange_process as process
 from rta.detect import exchange_story as story
-from rta.detect.exchange_count import ALONE, EXCHANGE, ONE, PLAIN_LIST, ROWS, WITHDRAWN, WRONG
+from rta.detect.exchange_count import A_TO_B, ALONE, B_TO_A, EXCHANGE, ONE, PLAIN_LIST, ROWS, WITHDRAWN, WRONG
 from rta.detect.exchange_world import PATTERNS, A, B, Wrong, bank, ends, genuine, in_order, plan
 from rta.detect.features import epoch
 from rta.detect.second import KINDS, SEEDS, World, read
@@ -174,7 +174,6 @@ def test_the_totals_are_the_worlds_added_up() -> None:
 def test_the_example_is_the_first_attack_that_fits() -> None:
     found = COUNTED["example"]
     assert count.example(COUNTED["kinds"]) == found
-    assert count.example(COUNTED["kinds"], missed_alone=False) == COUNTED["example_of_the_first_rule"]
     assert (found["kind"], found["seed"], found["campaign_id"]) == (story.KIND, story.SEED, story.CAMPAIGN)
     assert found["derived"]
 
@@ -300,8 +299,6 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
     assert [w["counted_after"][WITHDRAWN] for w in wrong.values()] == [0, 0]
     assert sum(t["fits_missed_alone_and_lesson_began_with_its_own"] for t in TOTAL.values()) == 0
     assert TOTAL[NORMAL]["fits_the_example"] == 0
-    first = COUNTED["example_of_the_first_rule"]
-    assert first[ALONE] and first["kind"] == NO_REUSE  # noqa: PT018
     for said in (
         f"{flagged[NORMAL][EXCHANGE]} against {flagged[NORMAL][ALONE]}, and"
         f" {flagged[NO_REUSE][EXCHANGE]} against {flagged[NO_REUSE][ALONE]}",
@@ -313,9 +310,11 @@ def test_the_page_s_sentences_are_the_committed_counts() -> None:
         f"{numbers[WRONG]} genuine customers are flagged in each kind if it stands, and {numbers[WITHDRAWN]}"
         " if it is withdrawn",
         f"if it stands, {both({k: w['counted_after'][WRONG] for k, w in wrong.items()})} do",
-        f"Counted again, {both({k: c[WITHDRAWN] for k, c in caught.items()})}",
-        f"The rule's example is world {first['seed']}, {first['campaign_id']}",
-        f"world {story.SEED}, {story.CAMPAIGN}",
-        f"Only {TOTAL[NO_REUSE]['fits_and_missed_alone']} attacks fit",
+        f"one way went from 50 to {caught[NO_REUSE][A_TO_B]} and from 46 to {caught[NO_REUSE][B_TO_A]},"
+        f' and the row "withdrawn" from 46 to {caught[NO_REUSE][WITHDRAWN]}; in the normal worlds'
+        f' "withdrawn" went from 97 to {caught[NORMAL][WITHDRAWN]}',
+        f"the one of the rule below: world {story.SEED}, {story.CAMPAIGN}",
+        f"Only {TOTAL[NO_REUSE]['fits_the_example']} attacks fit, all in the worlds without reuse, and"
+        f" {TOTAL[NO_REUSE]['fits_and_missed_alone']} of them the detector misses alone",
     ):
         assert said in TEXT, said

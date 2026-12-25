@@ -218,16 +218,21 @@ class Exchange:
             "signer": self.signer,
         }
 
+    def signed_for(self, feed_id: str, run: str | None = None) -> Ref | None:
+        """The pattern that this detector signed for a confirmation, if it knows it. It knows one of an
+        earlier ``run`` only once a search has returned it."""
+        signed = (self.signer, run or self.run, feed_id)
+        return next(
+            (k.ref for k in self.known.values() if (k.ref.signer, k.ref.run, k.feed_id) == signed), None
+        )
+
     def withdraw(self, feed_id: str, at: int, reason: str, run: str | None = None) -> tuple[Ref, str]:
         """Take back what this detector signed for a confirmation: (the pattern, the statement's text). From
         here on the pattern does not count for this detector, whether the statement reaches Meko or not.
         ``run`` names an earlier run with the same key, whose pattern this one must have read."""
         if reason not in REASONS:
             raise ValueError(f"exchange: a withdrawal's reason is one of {', '.join(REASONS)}")
-        signed = (self.signer, run or self.run, feed_id)
-        ref = next(
-            (k.ref for k in self.known.values() if (k.ref.signer, k.ref.run, k.feed_id) == signed), None
-        )
+        ref = self.signed_for(feed_id, run)
         if ref is None:
             raise ValueError("exchange: this detector knows no pattern that it signed for that confirmation")
         content = canonical(

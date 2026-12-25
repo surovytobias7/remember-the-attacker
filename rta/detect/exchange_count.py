@@ -308,18 +308,14 @@ def fits(campaign: Mapping[str, Any], derived: bool = True) -> bool:
     return bool(lesson) and not campaign[ONLY_GIVES[campaign["bank"]]]
 
 
-def example(kinds: Mapping[str, Mapping[str, Any]], missed_alone: bool = True) -> dict[str, Any] | None:
-    """The example of the demo: the first attack that fits the rule. ``missed_alone`` is the condition that
-    was added after the count: the detector does not catch it with a Meko of its own either."""
+def example(kinds: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
+    """The example of the demo: the first attack that fits the rule."""
     for derived in (True, False):
         for kind, counted in kinds.items():
             for row in counted["worlds"]:
                 if not row["wrong"] or not row["wrong"]["withdrawn_before_the_end"]:
                     continue
-                able = [
-                    c for c in row["campaigns"] if fits(c, derived) and not (missed_alone and c[ALONE])
-                ]  # fmt: skip
-                if able:
+                if able := [c for c in row["campaigns"] if fits(c, derived)]:
                     at = {e["event_id"]: i for i, e in enumerate(S.read(kind, row["seed"]).events)}
                     first = min(able, key=lambda c: at[c["first_flag"]])
                     return {"kind": kind, "seed": row["seed"], "derived": derived, **first}
@@ -342,5 +338,4 @@ def study(seeds: Sequence[int] = SEEDS, processes: int = 1) -> dict[str, Any]:
         "cutoff": CUTOFF,
         "kinds": kinds,
         "example": example(kinds),
-        "example_of_the_first_rule": example(kinds, missed_alone=False),
     }

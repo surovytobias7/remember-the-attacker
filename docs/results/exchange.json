@@ -2892,8 +2892,8 @@
         },
         "caught": {
           "alone": 46,
-          "a_to_b": 50,
-          "b_to_a": 46,
+          "a_to_b": 51,
+          "b_to_a": 49,
           "exchange": 58,
           "plain_list": 59,
           "one_detector": 59,
@@ -2906,12 +2906,12 @@
             "bank-b": 22
           },
           "a_to_b": {
-            "bank-a": 21,
+            "bank-a": 22,
             "bank-b": 29
           },
           "b_to_a": {
             "bank-a": 29,
-            "bank-b": 17
+            "bank-b": 20
           },
           "exchange": {
             "bank-a": 29,
@@ -2943,13 +2943,13 @@
           },
           "a_to_b": {
             "indicator": 0,
-            "behaviour": 43,
-            "corroboration": 5,
+            "behaviour": 45,
+            "corroboration": 4,
             "none": 2
           },
           "b_to_a": {
             "indicator": 0,
-            "behaviour": 42,
+            "behaviour": 45,
             "corroboration": 2,
             "none": 2
           },
@@ -3022,8 +3022,8 @@
           "A5": {
             "campaigns": 60,
             "alone": 44,
-            "a_to_b": 48,
-            "b_to_a": 43,
+            "a_to_b": 49,
+            "b_to_a": 46,
             "exchange": 55,
             "plain_list": 56,
             "one_detector": 56
@@ -3039,8 +3039,8 @@
         },
         "taught_by_the_other": 32,
         "derived_from_its_own": 11,
-        "fits_the_example": 9,
-        "fits_but_not_derived": 20,
+        "fits_the_example": 5,
+        "fits_but_not_derived": 16,
         "fits_and_missed_alone": 4,
         "fits_missed_alone_and_lesson_began_with_its_own": 0,
         "wrong_confirmation": {
@@ -3097,7 +3097,7 @@
               "bank": "bank-b",
               "alone": "behaviour",
               "a_to_b": "behaviour",
-              "b_to_a": null,
+              "b_to_a": "behaviour",
               "exchange": "behaviour",
               "first_flag": "ev-01545",
               "taught_by_the_other": true,
@@ -3140,7 +3140,7 @@
               "bank": "bank-b",
               "alone": "behaviour",
               "a_to_b": "behaviour",
-              "b_to_a": null,
+              "b_to_a": "behaviour",
               "exchange": "behaviour",
               "first_flag": "ev-01453",
               "taught_by_the_other": true,
@@ -3707,7 +3707,7 @@
               "bank": "bank-b",
               "alone": "behaviour",
               "a_to_b": "behaviour",
-              "b_to_a": null,
+              "b_to_a": "behaviour",
               "exchange": "behaviour",
               "first_flag": "ev-01442",
               "taught_by_the_other": true,
@@ -4580,7 +4580,7 @@
               "playbook": "A5",
               "bank": "bank-a",
               "alone": "behaviour",
-              "a_to_b": null,
+              "a_to_b": "behaviour",
               "b_to_a": "behaviour",
               "exchange": "behaviour",
               "first_flag": "ev-01327",
@@ -5084,7 +5084,7 @@
               "playbook": "A5",
               "bank": "bank-a",
               "alone": "behaviour",
-              "a_to_b": "corroboration",
+              "a_to_b": "behaviour",
               "b_to_a": "behaviour",
               "exchange": "behaviour",
               "first_flag": "ev-01500",
@@ -5602,26 +5602,6 @@
     "taught_by_the_other": true,
     "derived_from_its_own": true,
     "lesson_began_with_its_own": false,
-    "plain_list": "behaviour",
-    "one_detector": "behaviour",
-    "wrong_confirmation": true,
-    "withdrawn": true
-  },
-  "example_of_the_first_rule": {
-    "kind": "no_reuse",
-    "seed": 100,
-    "derived": true,
-    "campaign_id": "W2-06",
-    "playbook": "A5",
-    "bank": "bank-b",
-    "alone": "behaviour",
-    "a_to_b": "behaviour",
-    "b_to_a": null,
-    "exchange": "behaviour",
-    "first_flag": "ev-01453",
-    "taught_by_the_other": true,
-    "derived_from_its_own": true,
-    "lesson_began_with_its_own": true,
     "plain_list": "behaviour",
     "one_detector": "behaviour",
     "wrong_confirmation": true,
