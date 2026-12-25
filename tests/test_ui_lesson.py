@@ -104,7 +104,7 @@ def test_the_analyst_sees_the_feed_items_events_only(seed: int, demos: dict[int,
 
 def _results(at) -> list[str]:
     """The two results over the chart, each with the name of its run."""
-    return [m.value for m in at.tabs[0].markdown[:2]]
+    return [m.value for m in at.tabs[2].markdown[:2]]
 
 
 def _buttons(at) -> list[str]:

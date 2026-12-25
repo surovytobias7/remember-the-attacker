@@ -1082,7 +1082,7 @@ def _rendered(at) -> dict[str, list[str]]:
 
 def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch)
-    assert len(at.tabs) == 8
+    assert len(at.tabs) == 9
     # The world picker points to the published results instead of showing a reported world.
     assert "docs/results.md" in at.sidebar.selectbox[0].help
     labels = [m.label for m in at.metric]

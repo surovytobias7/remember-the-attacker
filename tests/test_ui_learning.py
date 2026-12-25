@@ -85,7 +85,7 @@ def test_the_story_is_confirmed_written_used_in_the_arms_view(runs: Path, meko: 
     assert [s.title[0] for s in steps] == ["1", "2", "3"]
     assert card.feed_id in steps[0].text
     assert card.filename in steps[1].text
-    assert str(case_id) in steps[2].text  # the case the first tab's story is about
+    assert str(case_id) in steps[2].text  # the case of the one-attack tab's story
     text = " ".join(s.text for s in steps) + L.CARD_NOTE + " ".join(c.text for c in on.cards)
     assert not EVALUATOR_ONLY.search(text), text
     assert not any(f in text.lower() for f in FORBIDDEN)

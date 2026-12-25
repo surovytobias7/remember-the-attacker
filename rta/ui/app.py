@@ -20,6 +20,7 @@ from rta.detect.run import DEVELOPMENT_SEEDS
 from rta.ui import data as D
 from rta.ui import guide as G
 from rta.ui import lesson as L
+from rta.ui import two_banks as B
 from rta.ui import two_detectors as T
 from rta.ui import verdict as V
 from rta.ui import whatif as W
@@ -27,6 +28,7 @@ from rta.ui.investigator import TAB as ASK_TAB
 from rta.ui.investigator_app import investigator_tab
 from rta.ui.meko_app import meko_tab
 from rta.ui.runs import prepare
+from rta.ui.two_banks_app import banks_tab
 from rta.ui.two_detectors_app import second_tab
 
 try:
@@ -42,6 +44,7 @@ ARM_DASH = {D.OFF: "dot", D.ON: "solid"}
 # Slots 3, 7 and 4 (validated together): memory written, recalled and accepted by code. The last is light
 # on white, so every bar carries its number.
 WRITTEN, RECALLED, ACCEPTED = "#00b894", "#6a4ce2", "#f2a600"
+JOURNEY = "One attack, step by step"
 WHAT_IF = "#6a4ce2"  # memory on without a withheld confirmation, beside memory on's own colour
 INK, INK_2, GRID, AXIS, HARM = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#dc3c3d"
 SYMBOLS = {"allow": "circle-open", "step_up": "diamond", "hold": "square", "block": "x"}
@@ -76,6 +79,12 @@ CSS = """
 [class*="st-key-second-player-"] {padding: 0.45rem 0.9rem;}
 [class*="st-key-second-player-"] p {font-size: 0.92rem; line-height: 1.35;}
 .st-key-second-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
+/* The nine tabs' names fit beside the sidebar at 1440 pixels. Without this style they do not, and Streamlit
+   may measure them before it arrives: the padding makes it measure again, or its scroll arrow stays. */
+.stTabs [role="tablist"] {gap: 0.7rem; padding-right: 1px;}
+.stTabs [role="tab"] p {font-size: 0.82rem;}
+.st-key-banks-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
+.st-key-banks-example {margin: -0.6rem 0;}
 .st-key-second-recalled {padding: 0.6rem 1rem;}
 .rta-steps {font-size: 0.86rem; line-height: 1.4; margin: 0.4rem 0 0.8rem;}
 .rta-unseen {color: #666666;}
@@ -355,9 +364,9 @@ PATTERNS_HELP = "Each confirmed wave-1 campaign becomes one pattern in shared me
 def header(
     demo: D.Demo, show: D.Showcase | None, wi: W.WhatIf | None = None, taught: W.WhatIf | None = None
 ) -> None:
-    """The title and, always in sight above the tabs, what the page is. It stays short, so that the first
-    tab's attack and its chart need no scrolling. The lesson's one button (``rta.ui.lesson``) is here in
-    each of its three states."""
+    """The title and, always in sight above the tabs, what the page is. It stays short, so that the
+    result and the chart of the one-attack tab need no scrolling. The lesson's one button
+    (``rta.ui.lesson``) is here in each of its three states."""
     title, button = st.columns([3, 1], vertical_alignment="center")
     title.title("Remember the Attacker")
     st.markdown(G.OPENING)
@@ -454,8 +463,8 @@ def versus(diff: int, base: int, *, better: str, than: str = "memory off") -> di
 
 
 def attack_chart(sides: Sequence[tuple[str, str, str, str]], why: str, figure: go.Figure) -> None:
-    """The first thing on the page: one attack's result on both sides (name, colour, result, step-ups), one
-    sentence on why, and the chart. The same in every state of the first tab: the left side is always
+    """The first thing in its tab: one attack's result on both sides (name, colour, result, step-ups), one
+    sentence on why, and the chart. The same in every state of the one-attack tab: the left side is always
     memory off, so a confirmation taken away or given changes only the right side, in place."""
     for col, (name, color, result, step_ups) in zip(st.columns(2), sides, strict=True):
         col.markdown(
@@ -626,8 +635,8 @@ def confirmations(demo: D.Demo, show: D.Showcase | None) -> tuple[str, ...]:
 
 
 def whatif_tab(wi: W.WhatIf, show: D.Showcase | None) -> None:
-    """The first tab while a confirmation is withheld: the same picture as with all of them, then what the
-    analyst would confirm, one campaign before and after, every wave-2 campaign, the genuine customers and
+    """The one-attack tab while a confirmation is withheld: the same picture as with all of them, then what
+    the analyst would confirm, one campaign before and after, every wave-2 campaign, the genuine customers and
     both replays' reasons."""
     sides = (
         ("Memory on, all confirmations", ARM_COLORS[D.ON], wi.base),
@@ -1028,45 +1037,55 @@ def main() -> None:
         with st.spinner(f"Replaying world {seed} without {', '.join(without)} (rules agents, FakeMeko)…"):
             result = replay(seed, without, demo)
         if withheld:
-            wi, demo = result, result.demo  # every tab but two shows the what-if replay
+            wi, demo = result, result.demo  # tabs 3 to 7 show the what-if replay
         else:
             taught = result  # what it was like without them, to say what they changed
     header(demo, show, wi, taught)
+    # The lesson's button is above the tabs and its result in one of them, which therefore opens: a new key
+    # makes new tabs, and only new tabs open on their default.
+    lessons = st.session_state["lessons"] = (
+        st.session_state.get("lessons", 0) + bool(st.session_state.get("lesson-start"))
+    )  # fmt: skip
     tabs = st.tabs(
         [
-            "One attack, step by step",
             T.TAB,
+            B.TAB,
+            JOURNEY,
             "Memory on vs off",
             "Analyst queue",
             "Activity feed",
             "What memory learned",
             "Meko context",
             ASK_TAB,
-        ]
+        ],
+        default=JOURNEY if lessons else None,
+        key=f"tabs-{lessons}",
     )
+    if wi is not None:
+        for tab in tabs[3:7]:
+            tab.caption(W.tab_note(wi))
+        for tab in (tabs[0], tabs[7]):
+            tab.caption(W.STAYS_NOTE)
     with tabs[0]:
+        st.fragment(second_tab)(
+            every, show, second_figure, pill, (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF)
+        )
+    with tabs[1]:
+        st.fragment(banks_tab)(pill, (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF), base_layout)
+    with tabs[2]:
         if wi is None:
             journey_tab(demo, show)
         else:
             whatif_tab(wi, show)
-    if wi is not None:
-        for tab in tabs[2:6]:
-            tab.caption(W.tab_note(wi))
-        for tab in (tabs[1], tabs[6]):
-            tab.caption(W.STAYS_NOTE)
-    with tabs[1]:
-        st.fragment(second_tab)(
-            every, show, second_figure, pill, (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF)
-        )
-    with tabs[2]:
-        comparison_tab(demo)
     with tabs[3]:
-        queue_tab(demo)
+        comparison_tab(demo)
     with tabs[4]:
-        activity_tab(demo)
+        queue_tab(demo)
     with tabs[5]:
-        learning_tab(demo)
+        activity_tab(demo)
     with tabs[6]:
+        learning_tab(demo)
+    with tabs[7]:
         meko_tab(every, args.runs, show)
     with tabs[-1]:
         investigator_tab(every, render_why)

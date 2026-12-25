@@ -75,7 +75,7 @@ def intro(demo: D.Demo) -> list[str]:
         "highlights, the *Why?* panels, the analyst queue and the Meko context.",
         "**Two views, kept apart**: everything marked *evaluator's view* (campaigns, crews, rings, "
         "victims, outcomes) comes from the labels, read after the run. The agents never saw it.",
-        "**Where to start**: the first tab follows one attack step by step; *Why?* explains any decision; "
+        "**Where to start**: *One attack, step by step* follows one attack; *Why?* explains any decision; "
         "*Meko context* shows what each case read from memory, what code accepted and what it wrote. "
         "**Try it**: teach the detector yourself with the button near the title, or switch off any "
         "analyst confirmation in the sidebar, and the world is replayed without it.",

@@ -1,0 +1,231 @@
+"""The demo's tab "Two banks" (rta.ui.two_banks): its replays, its picture and its words against the
+exchange's own story and count, and the way through the tab. FakeMeko and rules agents only."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from rta.detect import exchange_story as story
+from rta.detect.exchange_process import together
+from rta.detect.exchange_story import called
+from rta.detect.exchange_world import A, B, in_order
+from rta.detect.second import read
+from rta.ui import two_banks as T
+from tests.test_ui_whatif import _app, runs  # noqa: F401 - a fixture
+
+DOCS = Path(__file__).parents[1] / "docs"
+COUNTED = json.loads((DOCS / "results" / "exchange.json").read_text("utf-8"))["kinds"]
+
+
+@pytest.fixture(scope="module")
+def told() -> T.Told:
+    return T.tell()
+
+
+def test_the_tab_shows_what_rta_exchange_tells_with_two_processes(told: T.Told) -> None:
+    world = read(story.KIND, story.SEED)
+    done = asyncio.run(together(world, told.story.wrong))
+    assert in_order(world, done.results.values()) == told.story.decisions
+    kept = {name: result.stats["patterns"] for name, result in done.results.items()}
+    assert kept == told.story.confirmations
+
+
+def test_without_the_confirmation_the_attack_is_stopped_only_at_the_harm(told: T.Told) -> None:
+    assert told.silent["event_id"] == told.story.stopped.decision["event_id"]
+    assert told.silent["score"] < 72 <= told.story.stopped.decision["score"]
+    without, with_it = T.attack_sides(told)
+    assert (without.result, with_it.result) == ("Blocked only at the harm", "Blocked in time")
+    # Both lines speak of one moment, so that the two scores can be compared.
+    assert without.more.split(" score ")[0] == with_it.more.split(" score ")[0]
+
+
+def test_the_words_about_the_mistake_are_what_the_replay_shows(told: T.Told) -> None:
+    story = told.story
+    # The event with the largest difference is the wrongly confirmed customer's own, and the page says so.
+    most = max(story.changed, key=lambda c: c.with_it["score"] - c.without_it["score"])
+    assert most.account_id == story.wrong.account_id
+    assert T.mistake_sides(told)[0].more.startswith("the customer confirmed by mistake, ")
+    # Bank A's detector blocked its attack with no pattern; the wrong one counted later in that case.
+    assert story.earlier.lineage == ()
+    assert called(story.withdrawn) in map(called, story.lesson["derived_from"])
+    assert "The wrong pattern counted in that case too, after the block." in T.ran(told)
+
+
+def test_the_fold_says_what_speaks_against_the_example(told: T.Told) -> None:
+    said = " ".join(T.LIMITS)
+    assert "the first attack that a detector catches with a pattern of the other bank" in said
+    assert "one of the two parents" in said
+    assert len(told.story.lesson["derived_from"]) == 2
+    more = [COUNTED[kind]["total"]["exchange_against_alone"] for kind in ("no_reuse", "normal")]
+    gained, resets = (
+        sum(m["only_with_it"] for m in more),
+        sum(m["only_with_it_by_playbook"]["A5"] for m in more),
+    )
+    assert f"Of the {gained} attacks that only the exchange catches, {resets} are the help-desk reset" in said
+    assert "and so is this one" in said
+    assert told.story.stopped.campaign["playbook"] == "A5"
+
+
+def test_the_picture_is_the_signed_lineage(told: T.Told) -> None:
+    """Every arrow of the last picture is a parent that a pattern names, and none of them is missing."""
+    signed = {called(p): p for patterns in told.story.confirmations.values() for p in patterns}
+    boxes = {box.name: box for box in T.boxes(told, 4)}
+    assert set(boxes) <= set(signed)
+    assert {box.bank for box in boxes.values()} == {A, B}
+    for name, box in boxes.items():
+        parents = {called(p) for p in signed[name]["derived_from"]}
+        assert set(box.parents) == parents & set(boxes)
+        assert parents <= set(boxes)
+        assert (box.state == "withdrawn") == ("withdrawn" in signed[name])
+        assert box.bank == signed[name]["signed_by"]
+    assert [box.state for box in boxes.values()].count("withdrawn") == 1
+    # Each bank builds on the other's: A's pattern on B's, and B's on A's.
+    across = {(boxes[p].bank, box.bank) for box in boxes.values() for p in box.parents}
+    assert {(A, B), (B, A)} <= across
+
+
+def test_the_picture_grows_with_the_story(told: T.Told) -> None:
+    states = [[box.state for box in T.boxes(told, step)] for step in (2, 3, 4)]
+    assert states == [
+        ["valid", "valid", "open"],
+        ["withdrawn", "valid", "open"],
+        ["withdrawn", "valid", "valid", "valid"],
+    ]
+
+
+def test_the_limits_are_the_committed_counts() -> None:
+    said = " ".join(T.LIMITS)
+    totals = [COUNTED[kind]["total"] for kind in ("no_reuse", "normal")]
+    for text in (
+        "catches {} of 120 returning attacks where attackers reuse nothing, and each detector"
+        " alone {}".format(totals[0]["caught"]["exchange"], totals[0]["caught"]["alone"]),
+        "In the normal worlds it is {} and {}".format(
+            totals[1]["caught"]["exchange"], totals[1]["caught"]["alone"]
+        ),
+        "{} against {}, and {} against {}, of 2,680".format(
+            *(t["genuine_flagged"][row] for t in totals for row in ("exchange", "alone"))
+        ),
+        "it is {} and {}".format(*(t["caught"]["plain_list"] for t in totals)),
+        f"Only {sum(t['fits_the_example'] for t in totals)} of the 240 returning attacks fit, and"
+        f" {sum(t['fits_and_missed_alone'] for t in totals)} of them the detector misses alone",
+    ):
+        assert text in said, text
+    assert not sum(t["fits_missed_alone_and_lesson_began_with_its_own"] for t in totals)
+
+
+def test_the_numbers_in_the_docs_are_the_story_s(told: T.Told) -> None:
+    page = " ".join((DOCS / "ui.md").read_text("utf-8").split())
+    refused = told.story.refused
+    stood, back = T.mistake_sides(told)
+    for text in (
+        f"in {refused[A].updates} and {refused[B].updates} case updates and counted it 0 times",
+        f"is allowed with score {back.result.rsplit(' ', 1)[1]}",
+        f"a step-up with score {stood.result.rsplit(' ', 1)[1]}",
+        f"{told.story.stopped.minutes_before_the_harm} minutes before the harm: score"
+        f" {told.story.stopped.decision['score']}",
+        f"the score is {told.silent['score']} there, and the attack is blocked only at the harm",
+    ):
+        assert text in page, text
+    assert {found.counted for found in refused.values()} == {0}
+
+
+# ----- the app (ui extra only) ---------------------------------------------------------------------
+
+
+def _tab(at: Any) -> Any:
+    (tab,) = [t for t in at.tabs if t.label == T.TAB]
+    return tab
+
+
+def _words(tab: Any) -> str:
+    parts = (*tab.info, *tab.warning, *tab.success, *tab.markdown, *tab.caption)
+    return " ".join(str(e.value) for e in parts)
+
+
+def _press(at: Any, label: str) -> None:
+    (button,) = [b for b in at.main.button if b.label == label]
+    button.click().run()
+    assert not at.exception, [e.value for e in at.exception]
+
+
+def test_the_way_through_the_tab(
+    runs: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    at = _app(runs, monkeypatch, 105)
+    assert at.tabs[1].label == T.TAB  # beside the other story of a second detector
+    opened = _words(_tab(at))
+    assert "Two banks teach each other" in opened
+    assert "always development world 101, whatever the sidebar says" in opened
+    assert not _tab(at).get("plotly_chart")  # nothing is replayed before the viewer asks
+
+    _press(at, T.START)
+    text = _words(_tab(at))
+    assert "Bank B's analyst made a mistake" in text
+    assert "One chosen example, not a result" in text
+    assert _notes(at).count("signed") == 2
+
+    _press(at, T.WITHDRAW)
+    text = _words(_tab(at))
+    assert "Withdrawn, and signed by Bank B" in text
+    assert "Step-up, score 56" in text
+    assert "Allowed, score 0" in text
+    assert text.count("counted it 0 times") == 2
+    assert _notes(at).count("withdrawn") == 1
+
+    _press(at, T.CONFIRM)
+    text = _words(_tab(at))
+    assert "Bank B's detector stopped an attack with what Bank A had learned" in text
+    assert "Blocked only at the harm" in text
+    assert "Blocked in time" in text
+    rows = _tab(at).table[0].value
+    assert list(rows["Pattern"]) == ["Bank A's pattern-1", "Bank B's pattern-1", "Bank B's pattern-2"]
+    assert next(iter(rows["Derived from"])) == "Bank B's pattern-1 and Bank B's pattern-2"
+    assert "genuine customer" in list(rows["Withdrawn"])[1]
+    assert not re.search(r"\bC\d{4}\b", text + rows.to_csv())  # no customer is named
+
+    _press(at, T.AGAIN)
+    assert _words(_tab(at)) == opened
+
+
+def _notes(at: Any) -> list[str]:
+    """The last line of each box in the picture."""
+    (chart,) = _tab(at).get("plotly_chart")
+    notes = [n["text"] for n in json.loads(chart.proto.spec)["layout"]["annotations"]]
+    return [re.sub(r"</?b>", "", n.split("<br>")[-1]) for n in notes if "<br>" in n]
+
+
+def test_the_lesson_opens_the_tab_that_shows_its_result(
+    runs: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its button is above the tabs, and the page opens on another one."""
+    at = _app(runs, monkeypatch, 105)
+    assert _tabs(at).tab_container.default_tab_index == 0
+    before = _tabs(at).id
+    at.button(key="lesson-start").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert at.tabs[_tabs(at).tab_container.default_tab_index].label == "One attack, step by step"
+    # Only new tabs open on their default, and tabs are new when their identity is.
+    opened = _tabs(at).id
+    assert opened != before
+    at.button(key="lesson-confirm").click().run()
+    assert at.tabs[_tabs(at).tab_container.default_tab_index].label == "One attack, step by step"
+    assert _tabs(at).id == opened  # the viewer stays in the tab that they are in
+
+
+def _tabs(at: Any) -> Any:
+    def containers(block: Any) -> Any:
+        for child in getattr(block, "children", {}).values():
+            if getattr(child, "type", "") == "tab_container":
+                yield child
+            yield from containers(child)
+
+    found = next(containers(at.main))
+    return found.proto
