@@ -212,11 +212,12 @@ def mistake_sides(told: Told) -> tuple[Side, Side]:
 
 def attack_sides(told: Told) -> tuple[Side, Side]:
     attack, teacher = told.story.stopped, BANKS[told.story.teacher]
-    before = f"{attack.minutes_before_the_harm} minutes before the harm"
+    # Both scores are of the same event: the one at which the taught detector acts.
+    then = f"{attack.minutes_before_the_harm} minutes before the harm: score"
     return (
-        Side("Without your confirmation", told.silent_result, f"score {told.silent['score']}, {before}"),
+        Side("Without your confirmation", told.silent_result, f"{then} {told.silent['score']}, not enough"),
         Side("With it", f"{RESULTS[attack.decision['action']]} in time",
-             f"score {attack.decision['score']}, {before}, with {teacher}'s pattern"),
+             f"{then} {attack.decision['score']}, with {teacher}'s pattern"),
     )  # fmt: skip
 
 

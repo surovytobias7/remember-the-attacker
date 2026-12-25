@@ -41,6 +41,8 @@ def test_without_the_confirmation_the_attack_is_stopped_only_at_the_harm(told: T
     assert told.silent["score"] < 72 <= told.story.stopped.decision["score"]
     without, with_it = T.attack_sides(told)
     assert (without.result, with_it.result) == ("Blocked only at the harm", "Blocked in time")
+    # Both lines speak of one moment, so that the two scores can be compared.
+    assert without.more.split(" score ")[0] == with_it.more.split(" score ")[0]
 
 
 def test_the_picture_is_the_signed_lineage(told: T.Told) -> None:

@@ -77,8 +77,9 @@ CSS = """
 [class*="st-key-second-player-"] {padding: 0.45rem 0.9rem;}
 [class*="st-key-second-player-"] p {font-size: 0.92rem; line-height: 1.35;}
 .st-key-second-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
-/* The eight tabs' names fit beside the sidebar at 1440 pixels. */
+/* The tabs' names fit beside the sidebar at 1440 pixels, with room for one more short name. */
 .stTabs [role="tablist"] {gap: 0.7rem;}
+.stTabs [role="tab"] p {font-size: 0.82rem;}
 .st-key-banks-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
 .st-key-second-recalled {padding: 0.6rem 1rem;}
 .rta-steps {font-size: 0.86rem; line-height: 1.4; margin: 0.4rem 0 0.8rem;}
