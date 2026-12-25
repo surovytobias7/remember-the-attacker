@@ -133,8 +133,14 @@ class Desk:
 
     def __init__(self, memory: Memory, session: str, *, clock: Callable[[], float] = time.monotonic) -> None:
         # Where detectors sign with keys of their own, their withdrawals are read from a listing.
-        self.transport = ReadOnly(memory.transport, reads=READS | LISTING if memory.trust else READS)
-        self.gateway = MemoryGateway(self.transport, memory.datapacks, agent_id=AGENT, run_id=session)
+        reads = READS | LISTING if memory.trust else READS
+        inner = memory.transport if memory.gateway is None else memory.gateway.transport
+        self.transport = ReadOnly(inner, reads=reads)
+        if memory.gateway is None:
+            self.gateway = MemoryGateway(self.transport, memory.datapacks, agent_id=AGENT, run_id=session)
+        else:
+            self.gateway = memory.gateway
+            self.gateway.transport = self.transport  # from now on it only reads
         self._signatures = memory.key and SharedPatterns(
             str(memory.datapacks.patterns), session, AGENT, memory.key
         )

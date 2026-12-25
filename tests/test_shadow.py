@@ -594,18 +594,69 @@ def test_the_report_names_no_customer_and_no_identifier(shadow: Shadow) -> None:
     assert not named & private
 
 
-def test_the_command_writes_the_report_offline_whatever_the_settings_say(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    def refuse(*_args: object) -> None:
+@pytest.fixture
+def refused(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """Refuse every connection and name lookup, and list what was asked for.
+
+    One connection is let through: the event loop's own pair of sockets, which Python on Windows joins
+    over the loopback address. The pair is made that way here on every system.
+    """
+    asked: list[object] = []
+    pairing: list[bool] = []
+    connect = socket.socket.connect
+    pair = getattr(socket, "_fallback_socketpair", socket.socketpair)
+
+    def refuse(*args: object, **_kwargs: object) -> None:
+        asked.append(args)
         raise AssertionError("a shadow run opens no connection")
+
+    def guarded(self: socket.socket, address: tuple[str, int]) -> None:
+        if not (pairing and address[0] in ("127.0.0.1", "::1")):
+            refuse(address)
+        connect(self, address)
+
+    def socketpair(*args: int, **kwargs: int) -> tuple[socket.socket, socket.socket]:
+        pairing.append(True)
+        try:
+            return pair(*args, **kwargs)
+        finally:
+            pairing.pop()
+
+    monkeypatch.setattr(socket.socket, "connect", guarded)
+    monkeypatch.setattr(socket.socket, "connect_ex", refuse)
+    monkeypatch.setattr(socket, "getaddrinfo", refuse)
+    monkeypatch.setattr(socket, "socketpair", socketpair)
+    return asked
+
+
+def test_only_the_event_loops_own_sockets_are_let_through(refused: list[object]) -> None:
+    asyncio.run(asyncio.sleep(0))
+    assert refused == []
+    for host in ("192.0.2.1", "127.0.0.1"):  # a server on this machine is refused too
+        with socket.socket() as sock:
+            sock.settimeout(1)
+            with pytest.raises(AssertionError, match="opens no connection"):
+                sock.connect((host, 443))
+    with pytest.raises(AssertionError, match="opens no connection"):
+        asyncio.run(asyncio.open_connection("meko.example.test", 443))
+    assert len(refused) == 3
+
+
+def test_the_command_writes_the_report_offline_whatever_the_settings_say(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    refused: list[object],
+) -> None:
+    def no_secrets(*_args: object) -> None:
+        raise AssertionError("a shadow run reads no secrets file")
 
     monkeypatch.setenv("RTA_MEKO_MODE", "live")
     monkeypatch.setenv("MEKO_API_KEY", "not-a-key")
-    monkeypatch.setattr(socket.socket, "connect", refuse)
-    monkeypatch.setattr("rta.config.dotenv_values", refuse)  # no secrets file is read either
+    monkeypatch.setattr("rta.config.dotenv_values", no_secrets)
     out = tmp_path / "out"
     assert main(["shadow", "--sample", "--out", str(out)]) == 0
+    assert refused == []
     assert sorted(p.name for p in out.iterdir()) == ["report.html", "report.md"]
     assert (out / "report.md").read_text("utf-8") == (sample.FOLDER / "report.md").read_text("utf-8")
     assert "no copy of your data is kept" in capsys.readouterr().out

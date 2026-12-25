@@ -4,7 +4,11 @@ shown again (docs/investigator.md). ``rta.investigate`` does the work."""
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
+
+from rta.commands._outside import add_options, print_calls, print_check
 
 
 def register(commands: argparse._SubParsersAction) -> None:
@@ -12,6 +16,7 @@ def register(commands: argparse._SubParsersAction) -> None:
         "ask",
         help="ask an investigator agent that knows nothing but the question and looks up the rest in Meko"
         " (docs/investigator.md)",
+        conflict_handler="resolve",  # its own --out, below
     )
     what = ask.add_mutually_exclusive_group(required=True)
     what.add_argument("--session", type=Path, metavar="FILE", help="show a recorded session; calls no model")
@@ -21,16 +26,23 @@ def register(commands: argparse._SubParsersAction) -> None:
         " bank's lesson made. Calls Claude.",
     )  # fmt: skip
     ask.add_argument(
-        "--memory", choices=("fake",), default="fake",
-        help="what it reads: a development world replayed on FakeMeko (default %(default)s)",
+        "--memory", choices=("fake", "live"), default="fake",
+        help="what it reads: a development world replayed on FakeMeko (default %(default)s); or for"
+        " question 4 a live run of the exchange, which stays a dry run on FakeMeko without --live-confirm",
+    )  # fmt: skip
+    ask.add_argument(
+        "--run", type=Path, default=None, metavar="FOLDER",
+        help="with --memory live: the folder of the completed live run of rta exchange that is asked about",
     )  # fmt: skip
     ask.add_argument(
         "--dry-run", action="store_true",
-        help="with --question: build the memory and print the question; call no model",
+        help="with --question: build the memory and print the question; call no model. With --memory live it"
+        " is the dry run, which also makes its fixed lookups",
     )  # fmt: skip
+    add_options(ask, "question", again="a failed one", new_datapacks=False)
     ask.add_argument(
         "--out", type=Path, default=Path("data/generated/investigate"),
-        help="where a new session is written (default %(default)s, ignored by git)",
+        help="where a new session or a live run's folder is written (default %(default)s, ignored by git)",
     )  # fmt: skip
     ask.set_defaults(handler=_ask)
 
@@ -43,7 +55,29 @@ def _ask(args: argparse.Namespace) -> int:
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         reconfigure(errors="replace")
-    return _show(args.session) if args.session is not None else _run(args)
+    if refusal := _refusal(args):
+        print(refusal)
+        return 2
+    if args.session is not None:
+        return _show(args.session)
+    return _live(args) if args.memory == "live" else _run(args)
+
+
+def _refusal(args: argparse.Namespace) -> str | None:
+    """What does not go together."""
+    if args.memory != "live":
+        if args.run or args.check or args.live_confirm or args.portal or args.again:
+            return "--run, --check, --live-confirm, --portal and --again go with --memory live"
+        return None
+    if args.question != 4:
+        return "--memory live goes with --question 4: it asks about a live run of the exchange"
+    if args.check and args.live_confirm:
+        return "--check only looks; give it without --live-confirm"
+    if args.dry_run and (args.check or args.live_confirm):
+        return "--dry-run goes without --check and --live-confirm"
+    if (args.check or args.live_confirm) and args.run is None:
+        return "give --run: the folder of the completed live run of rta exchange"
+    return None
 
 
 def _show(path: Path) -> int:
@@ -97,3 +131,64 @@ def _run(args: argparse.Namespace) -> int:
     except ModelRunFailed as exc:
         print(f"not started: {exc}")
     return 2
+
+
+def _live(args: argparse.Namespace) -> int:
+    import asyncio
+
+    from pydantic import ValidationError
+
+    from rta.commands import settings_or_report
+    from rta.detect.claude_cli import ModelRunFailed
+    from rta.detect.live import LiveRunFailed
+    from rta.detect.live_log import LiveRunRefused
+    from rta.detect.showcase import ShowcaseOptions, report
+    from rta.investigate import live
+    from rta.investigate.session import answer_text, lookup_text
+
+    settings = settings_or_report()
+    if settings is None:
+        return 2
+    options = ShowcaseOptions(confirmed=args.live_confirm, portal=dict(args.portal) or None, again=args.again)
+    try:
+        if args.check:
+            kind = live.source_of(args.run).kind
+            return print_check(report(kind, settings, options, live.MOST), "question", live.MINUTES)
+        record = asyncio.run(
+            live.run_ask(
+                args.run, args.out, options, settings,
+                tell=lambda lookup: print(f"\n{lookup_text(lookup)}", flush=True),
+            )
+        )  # fmt: skip
+    except LiveRunRefused as exc:
+        print(f"question refused (nothing was spent): {exc}")
+        return 2
+    except LiveRunFailed as exc:
+        where = exc.runs[0]["directory"] if exc.runs else "rta live runs"
+        print(f"question failed: {exc}. It is not repeated; what it did is in {where}")
+        return 3
+    except ValidationError as exc:  # setting names only, never their values
+        print(f"wrong settings: {', '.join(str(e['loc'][0]) for e in exc.errors() if e['loc'])}")
+        return 2
+    except ModelRunFailed as exc:  # the pin of the model, checked before the run began
+        print(f"not started (nothing was spent): {exc}")
+        return 2
+    if record["answer"] is not None:
+        print(f"\n{answer_text(record['answer'])}\n")
+    _print_live(record, live=args.live_confirm)
+    return 0
+
+
+def _print_live(record: Mapping[str, Any], *, live: bool) -> None:
+    from rta.investigate.lookups import MAX_LOOKUPS
+
+    print_calls(record, live=live)
+    for line in record["incomplete"]:
+        print(f"  INCOMPLETE: {line}")
+    if live:
+        print(f"written to {record['directory']}")
+        return
+    print(
+        f"\nNo model was called: the {len(record['lookups'])} lookups were fixed ones. A live run asks the"
+        f" model up to {MAX_LOOKUPS + 1} times, plus retries, and never spends more than the allocation."
+    )
