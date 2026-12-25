@@ -19,7 +19,7 @@ import asyncio
 import os
 from collections.abc import Callable, Mapping
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from multiprocessing import get_context
 from multiprocessing.connection import Connection
 from typing import Any
@@ -32,8 +32,8 @@ from rta.detect.exchange_world import (
     Planter,
     Wrong,
     gateways,
-    local,
     lockstep,
+    open_local,
     plan,
     trusted,
 )
@@ -84,7 +84,7 @@ async def _work(pipe: Connection, what: Plan, open_gateways: Open | None) -> Non
     pipe.send((PUBLIC, public))
     _, trust = pipe.recv()
     opened = gateways(PipeTransport(pipe), what.name) if open_gateways is None else open_gateways(what.name)
-    side = local(what, opened, key, trust)
+    side = await open_local(what, opened, key, trust)
     while True:
         word, value = pipe.recv()
         if word == TICK:
@@ -174,15 +174,17 @@ class Together:
     planted: str | None  # the id of the memory that somebody planted again
 
 
-async def together(world: World, wrong: Wrong | None = None) -> Together:
+async def together(world: World, wrong: Wrong | None = None, *, whole: bool = False) -> Together:
     """The exchange on one world, each bank's detector in a process of its own. A ``wrong`` confirmation is
-    also withdrawn, and a kept copy of its pattern planted again."""
+    also withdrawn, and a kept copy of its pattern planted again. ``whole``: both keep complete decision turns
+    and case files."""
     store = FakeMeko()
     planter = Planter(store, wrong) if wrong is not None else None
     sides: dict[str, Remote] = {}
     try:
         for name in (A, B):
-            sides[name] = Remote(plan(world, name, wrong, wrong is not None), store)
+            what = plan(world, name, wrong, wrong is not None)
+            sides[name] = Remote(replace(what, whole=whole), store)
         await introduce(sides)
         await lockstep(world, sides, planter)
         found = {name: await side.finish() for name, side in sides.items()}
