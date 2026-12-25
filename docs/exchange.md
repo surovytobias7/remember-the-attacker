@@ -112,6 +112,30 @@ uv run rta exchange --complete-turns
 
 It changes no decision. A turn is not signed, so it is a note of what code saw. The proof is the pattern's signature.
 
+## The review list
+
+A withdrawal stops a pattern, but whoever it blocked stays blocked until a person acts. This says whom to look at:
+
+```sh
+uv run rta exchange --review
+```
+
+Each bank reads its own complete decision turns from Meko and finds every case in which the withdrawn pattern counted, by
+the pattern's hash. The detector's own code scores these decisions again without it. From the two actions a fixed rule
+advises: release (with or without one more proof), lower to a hold, keep because other reasons are enough, or look again.
+It releases nobody. A turn names no customer, so each bank finds its own in its own case list.
+
+**In world 101 the mistake touched five customers.** Two are blocks that would have been holds. Three stay as they are:
+their cases were blocked without it, too. Five more are only for a look: a pattern derived from the mistake counted.
+
+**This example is chosen.** In 5 of the 20 development worlds, the same in both kinds, such a mistake changed what a case
+comes to: 6 of the 16 cases that it touched, 4 of them of genuine customers (`--review --count`,
+[numbers](results/exchange-review.json)).
+
+**What it cannot say.** The score is that of a replay without the mistake in 57 of 60 decisions. In the others the search
+would have found another pattern, or no case would have been open. If a turn is missing, doubled or does not add up, the
+list says so. No turn is signed: a forged one can make the advice wrong.
+
 ## The live run
 
 The story can run on live Meko once, up to the attack that it is about. Each bank's detector is an operating-system
@@ -201,7 +225,8 @@ that may have been withdrawn.
 - **Somebody deletes or overwrites the withdrawal.** For a detector that starts later, the pattern then counts.
 - **Somebody fills the datapack.** The listing gets slow and uses up the quota, which switches the patterns off. More
   than 20 copies of a withdrawn pattern, or three unsigned memories, can also fill a search.
-- **The time until it is seen.** A customer who was blocked before that has to be released by a person.
+- **The time until it is seen.** A customer who was blocked before that has to be released by a person. The [review
+  list](#the-review-list) says whom to look at.
 - **A trusted detector that lies.** Its patterns count until its public key is taken out of the configuration.
 - **The cost.** About one listing for each case update: one memory search for each 100 memories, or two when there are
   more than 100.

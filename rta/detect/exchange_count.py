@@ -13,7 +13,7 @@ import dataclasses
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import batched
 from multiprocessing import get_context
 from typing import Any
@@ -29,10 +29,11 @@ from rta.detect.exchange_world import (
     Wrong,
     bank,
     ends,
+    gateways,
     genuine,
     in_order,
-    local,
     lockstep,
+    open_local,
     plan,
     trusted,
     wrong_confirmation,
@@ -78,13 +79,16 @@ class Run:
     decisions: list[dict[str, Any]]
     store: FakeMeko
     planted: str | None = None
+    public: dict[str, str] = field(default_factory=dict)  # each detector's public key
 
 
 async def replay(
-    world: World, row: str, wrong: Wrong | None = None, unsaid: tuple[str, str] | None = None
-) -> Run:
+    world: World, row: str, wrong: Wrong | None = None, unsaid: tuple[str, str] | None = None,
+    *, whole: bool = False,
+) -> Run:  # fmt: skip
     """One row, with both detectors in this process and nothing leaving the machine. ``unsaid`` is a bank and
-    the number of a confirmation that its analyst never gives (the demo's control)."""
+    the number of a confirmation that its analyst never gives (the demo's control). ``whole``: the detectors
+    keep their whole decisions in Meko (``rta.detect.exchange_record``); no decision changes."""
     names = (BOTH,) if row == ONE else (A, B)
     keys = {name: new_key() for name in names}
     public = {name: key for name, (_, key) in keys.items()}
@@ -100,18 +104,17 @@ async def replay(
         name, feed_id = unsaid
         feed = tuple(item for item in plans[name].feed if item.feed_id != feed_id)
         plans[name] = dataclasses.replace(plans[name], feed=feed)
-    sides = {
-        name: local(
-            plans[name], transports[name], keys[name][0],
-            trusted(TRUSTS.get(row, {}).get(name, names), public),
-        )
-        for name in names
-    }  # fmt: skip
+    sides = {}
+    for name in names:
+        opened = transports[name] if row == PLAIN_LIST else gateways(transports[name], name)
+        trust = trusted(TRUSTS.get(row, {}).get(name, names), public)
+        what = dataclasses.replace(plans[name], whole=whole)
+        sides[name] = await open_local(what, opened, keys[name][0], trust)
     planter = Planter(store, wrong) if row == WITHDRAWN and wrong is not None else None
     await lockstep(world, sides, planter)
     return Run(
         sides, in_order(world, [side.result() for side in sides.values()]), store,
-        planter.planted if planter else None,
+        planter.planted if planter else None, public,
     )  # fmt: skip
 
 

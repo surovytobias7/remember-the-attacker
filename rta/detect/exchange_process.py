@@ -180,6 +180,7 @@ class Together:
     processes: dict[str, int]  # their process ids
     store: FakeMeko
     planted: str | None  # the id of the memory that somebody planted again
+    public: dict[str, str]  # each detector's public key
 
 
 async def together(world: World, wrong: Wrong | None = None, *, whole: bool = False) -> Together:
@@ -193,7 +194,7 @@ async def together(world: World, wrong: Wrong | None = None, *, whole: bool = Fa
         for name in (A, B):
             what = plan(world, name, wrong, wrong is not None)
             sides[name] = Remote(replace(what, whole=whole), store)
-        await introduce(sides)
+        public = await introduce(sides)
         await lockstep(world, sides, planter)
         found = {name: await side.finish() for name, side in sides.items()}
     finally:
@@ -201,4 +202,4 @@ async def together(world: World, wrong: Wrong | None = None, *, whole: bool = Fa
             side.close()
     results = {name: result for name, (result, _) in found.items()}
     processes = {name: process for name, (_, process) in found.items()}
-    return Together(results, processes, store, planter.planted if planter else None)
+    return Together(results, processes, store, planter.planted if planter else None, public)
