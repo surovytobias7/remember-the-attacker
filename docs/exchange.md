@@ -126,8 +126,8 @@ project. If the listing is still late, the withdrawn pattern counts until a list
 middle, and they end the detectors' processes. There the detectors reach FakeMeko through the parent process. [Another
 test](../tests/test_exchange_local.py) takes the live run's own path up to an early event: live settings, and each
 bank's process with connections of its own over HTTP, to an MCP server on the same machine with FakeMeko in it. On 25
-December 2026 the whole story went over that server once, started by hand and without the 14-second waits: it was
-complete, with the calls and the block of the dry run.
+December 2026 the whole story went over that server twice, started by hand: once without the 14-second waits, and once
+with them, in 23 minutes. Both runs were complete, with the calls and the block of the dry run.
 **Never run:** any of this against Meko itself. How Meko ranks these memories, how late it lists them and how it answers
 two banks' processes is not known.
 

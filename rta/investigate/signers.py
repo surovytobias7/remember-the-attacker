@@ -120,12 +120,16 @@ class Signers:
                 f" {_withdrawn(note['withdrawn'])}"
             )
             return Found(
-                "pattern", f"REJECTED: {words}. It is no confirmed attack any more.{copies}", ids, words
+                "pattern",
+                f"REJECTED: {words}. It is no confirmed attack any more. {self._derived(note)}{copies}",
+                ids,
+                words,
             )
         if why == UNREAD:
             check = (
                 f"NOT CHECKED to the end: the signature of {by} on {name} is valid, but the list of"
-                " withdrawals could not be read, so nobody can say whether the pattern still stands"
+                " withdrawals could not be read, so nobody can say whether the pattern still stands."
+                f" {self._derived(note)}"
             )
             return Found("pattern", check, ids)
         if why not in (None, TOO_FEW_STEPS):
@@ -142,9 +146,11 @@ class Signers:
 
     def _derived(self, note: Mapping[str, Any]) -> str:
         """Whether a parent is withdrawn is known from the list alone, also of one that no search returned."""
+        unread = self.exchange.unread
+        stands = "nobody can say whether it still stands" if unread else "nobody has withdrawn it"
         words = {
-            VALID: "nobody has withdrawn it",
-            NOT_SEEN: "no search of this session returned it, and nobody has withdrawn it",
+            VALID: stands,
+            NOT_SEEN: f"no search of this session returned it, and {stands}",
             UNKNOWN_SIGNER: "its signer is none of the banks",
         }
         parents = [
@@ -181,26 +187,30 @@ class Signers:
                 words += " A memory that counted has no id of Meko's form."
                 continue
             found = await self._memory(gateway, memory_id)
-            if found is None:
-                words += f" Memory {memory_id}, which counted, did not come back: no signature was checked."
+            if isinstance(found, str):
+                words += f" Memory {memory_id}, which counted, {found}: no signature was checked."
                 continue
             words += f" Memory {memory_id}, which counted, read again now: {found.check}"
             ids += found.ids
         return words, ids
 
-    async def _memory(self, gateway: MemoryGateway, memory_id: str) -> Found | None:
-        """What code finds about one memory. A listing gives a memory's text without its signature, and only
-        a search gives both, so the text is searched for. The added word is that of ``rta.detect.extra_word``:
-        live Meko leaves out a memory that holds every word of the question."""
+    async def _memory(self, gateway: MemoryGateway, memory_id: str) -> Found | str:
+        """What code finds about one memory, or why it found nothing. A listing gives a memory's text without
+        its signature, and only a search gives both, so the text is searched for. The added word is that of
+        ``rta.detect.extra_word``: live Meko leaves out a memory that holds every word of the question."""
+        if self.exchange.unread:
+            return "was not searched for, because the list of the memories could not be read"
         text = self._texts.get(memory_id)
         if text is None:
-            return None
+            return "is not among the memories that Meko lists now"
         try:
             recall = await gateway.recall_pattern_candidates(f"{text}; {WORD}", RESULTS)
         except MekoError:
-            return None
+            return "could not be searched for"
+        if recall.degraded:  # the search was not sent
+            return "could not be searched for"
         hits = [hit for hit in recall.hits if hit.id == memory_id and hit.source == "memory"]
-        return self.memories(hits)[0] if hits else None
+        return self.memories(hits)[0] if hits else "did not come back from a search for it"
 
     def _named(self, said: Mapping[str, Any]) -> tuple[str, list[str]]:
         rows = [*said["patterns"], *said["parents"]]

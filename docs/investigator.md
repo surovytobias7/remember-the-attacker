@@ -50,11 +50,13 @@ Four questions measure no accuracy. The prompt is unchanged since the first; a t
 Question 4 has the words of question 1, but here [two banks teach each other](exchange.md), each with a key of its
 own, in development world 101. A [rule](../rta/investigate/two_banks.py) written beforehand picked the alert: the block
 that the exchange's story is about, which Bank B made with a lesson of Bank A. Code holds the two public keys, and no
-private key. For the pattern that counted and for each pattern that a search returns, it says who signed it, what it was
-derived from, and whether its signer has withdrawn it. It first reads every withdrawal in the datapack; if it cannot, it
-says of no pattern that it still stands. A decision turn also names signers, but nobody signs a turn, so code compares
-what it says with the keys and the withdrawals. Tests plant a copy of a withdrawn pattern, a pattern signed with an
-unknown key and a withdrawal by the wrong bank: code rejects each.
+private key of theirs. For the pattern that counted and for each pattern of the banks that a search returns, it says who
+signed it, what it was derived from, and whether its signer has withdrawn it. It first reads every withdrawal in the
+datapack; if it cannot, it says of no pattern that it still stands.
+
+A decision turn also names signers, but nobody signs a turn, so code compares what it says with the keys and the
+withdrawals. It checks the signature itself only for the patterns that counted, at most three. Tests plant a copy of a
+withdrawn pattern, a pattern signed with an unknown key and a withdrawal by the wrong bank: code rejects each.
 
 It was asked once, as the others, with the same prompt. Our reading:
 

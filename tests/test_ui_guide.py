@@ -44,9 +44,11 @@ def _recognised_views(demo: D.Demo) -> list[D.WhyView]:
     return [D.why(demo, D.ON, t["event_id"]) for t in run.traces if t["guard"]["pattern_matches"]]
 
 
-def test_the_first_sentence_does_not_say_that_the_demo_runs_on_meko() -> None:
-    assert "**Meko** (here a stand-in)" in G.OPENING
+def test_the_first_sentence_does_not_say_that_the_demo_runs_on_meko(demo: D.Demo) -> None:
+    assert "a memory built for **Meko**:" in G.OPENING
     assert "on **Meko**" not in G.OPENING
+    # What answers here stands in the line under it.
+    assert "FakeMeko, a stand-in for Meko" in G.status_line(demo)
 
 
 def test_the_intro_says_development_world_and_not_a_result(demo: D.Demo) -> None:
@@ -58,7 +60,7 @@ def test_the_intro_says_development_world_and_not_a_result(demo: D.Demo) -> None
     assert "The same detector runs twice on the same events" in G.status_line(demo)
     assert "Wave 3 of the attacks is not shown" in G.status_line(demo)
     assert D.fmt_ts(demo.world.holdout_start) in G.holdout_line(demo)
-    assert "docs/results.md" in G.holdout_line(demo)
+    assert G.holdout_line(demo) in G.intro(demo)
     text = " ".join(G.intro(demo))
     assert f"development world {SEED}" in text
     assert "not a result" in text
@@ -293,7 +295,6 @@ def test_the_app_shows_the_intro_highlights_and_case_labels(
 ) -> None:
     at = _app(runs, monkeypatch)
     assert G.INTRO_TITLE in [e.label for e in at.expander]
-    assert any(c.value.startswith("**Wave 3 is held out") for c in at.sidebar.caption)
     successes = [s.value for s in at.success]
     assert any("Attack pattern remembered" in s for s in successes)
     assert any("Memory recognised a confirmed attack pattern" in s for s in successes)

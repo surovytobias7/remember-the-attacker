@@ -54,10 +54,7 @@ from rta.ui.learning import CardRef, CardView, card_refs, load_cards
 
 DECIDER = "rta-decider"
 SIGNALS, PATTERNS = "signals", "patterns"
-FAKE_MEKO_NOTE = (
-    "**A FakeMeko replay, no live result.** FakeMeko is a stand-in that answers the same tools as Meko. "
-    "Live runs: docs/meko-usage.md."
-)
+LIVE_NOTE = "What ran on live Meko: docs/meko-usage.md."  # the line under the page's title says FakeMeko
 NO_ARTIFACT = (
     "none: memory is off in this arm, so no Meko call stores the case file; its sha256 is kept in "
     "the trace line only"
