@@ -19,10 +19,10 @@ from rta.cli import main
 from rta.config import Settings
 from rta.detect import live, replication, showcase
 from rta.detect.decision_record import differences, read_turn
-from rta.detect.exchange_live import BANKS, JANUARY, LIVE, PARENT, Watch, body_of, january, shares, tale
+from rta.detect.exchange_live import BANKS, JANUARY, LIVE, PARENT, body_of, january, shares, tale
 from rta.detect.live import LiveRunFailed
 from rta.detect.live_log import LiveRunRefused
-from rta.detect.showcase import ShowcaseOptions, guarded
+from rta.detect.showcase import ShowcaseOptions, guarded, rehearse_kind
 from rta.detect.tuning import VirtualClock
 from rta.freeze import load_record
 from rta.memory import FakeMeko, MekoError
@@ -57,9 +57,9 @@ def frozen(monkeypatch):
 class Meko(FakeMeko):
     """FakeMeko on the run's clock, which its answers move on by ``seconds`` each."""
 
-    def __init__(self, clock: VirtualClock, seconds: float = 0, late: float = 0) -> None:
+    def __init__(self, clock: VirtualClock, seconds: float = 0, late: float = 0, found: float = 0) -> None:
         super().__init__(spends_quota=True)
-        self.clock, self.seconds, self.late = clock, seconds, late
+        self.clock, self.seconds, self.late, self.found = clock, seconds, late, found
         self.written: dict[str, datetime] = {}
 
     async def call(self, tool: str, args: Any, *, reservation: Any = None) -> Any:
@@ -72,13 +72,20 @@ class Meko(FakeMeko):
 
     def _memory_get_all(self, args: dict[str, Any]) -> Any:
         """A listing that holds a memory only ``late`` seconds after its write."""
-        there, seen = self.memories, self.clock() - timedelta(seconds=self.late)
+        return self._as_of(self.late, super()._memory_get_all, args)
+
+    def _context_search(self, args: dict[str, Any]) -> Any:
+        """A search that finds a memory only ``found`` seconds after its write."""
+        return self._as_of(self.found, super()._context_search, args)
+
+    def _as_of(self, late: float, answer: Any, args: dict[str, Any]) -> Any:
+        there, seen = self.memories, self.clock() - timedelta(seconds=late)
         self.memories = {
             pack: {key: one for key, one in kept.items() if self.written[key] <= seen}
             for pack, kept in there.items()
         }
         try:
-            return super()._memory_get_all(args)
+            return answer(args)
         finally:
             self.memories = there
 
@@ -87,12 +94,12 @@ class Meko(FakeMeko):
 def go(told, tmp_path):
     """The live run's path with every refusal. ``make`` gives its Meko, from the run's clock."""
 
-    def run(make: Any = Meko, allocation: Any = None, options: Any = None) -> dict[str, Any]:
+    def run(make: Any = Meko, allocation: Any = None, options: Any = None, dry: Any = None) -> dict[str, Any]:
         clock = VirtualClock(DECEMBER)
         there = backend(tmp_path)
         there.fake = make(clock)
         given = options or ShowcaseOptions(confirmed=True, datapacks=10, clock=clock)
-        body = body_of(told, None)
+        body = body_of(told, dry)
         record = asyncio.run(
             guarded(LIVE, body, tmp_path / "out", there, allocation or allocation_for(COUNTED), given,
                     refuse=True)
@@ -157,9 +164,9 @@ def test_every_call_is_counted_for_the_process_that_made_it(frozen, go, tmp_path
     assert {line["pool"] for line in ledger} == {"exchange"}
     for name, run_id in record["run_ids"].items():
         used = {b: n for b, n in record["used_by"][name].items() if n}
-        if name == PARENT:  # the count takes every look at a memory for made
-            used["context_search"] -= Watch.MOST_SEARCHED * (len(Watch.LOOKS) - 1)
         assert used == {b: n for (run, b), n in spent.items() if run == run_id}
+    # What the allocation is made from takes every look at a memory for made: 10 more.
+    assert sum(row["context_search"] for row in record["used_by"].values()) == COUNTED["context_search"]
     assert record["used"]["context_search"] == 115
     attempts = Counter(a["run_id"] for a in rows(Path(record["directory"]) / "meko-attempts.jsonl"))
     assert set(attempts) >= set(record["run_ids"].values())
@@ -209,6 +216,25 @@ def test_until_a_listing_holds_the_withdrawal_the_pattern_counts(frozen, go):
     assert {row["listed"]["by"] for row in record["delays"]} == {None}
 
 
+@pytest.mark.parametrize(("late", "metered"), [(7, "false"), (7, "true"), (40, "true")])
+def test_late_answers_leave_enough_quota_for_every_look(frozen, told, go, tmp_path, late, metered):
+    """As a live run does it: with the allocation and the split that the dry run gives. After 40 seconds the
+    run has stopped looking."""
+    frozen.setenv("RTA_MEKO_METER_MEMORY_GET_ALL", metered)
+    options = ShowcaseOptions(clock=VirtualClock(DECEMBER))
+    dry = asyncio.run(
+        rehearse_kind(LIVE, lambda one: body_of(told, one), tmp_path / "rehearsed", options, Settings())
+    )
+    record = go(lambda clock: Meko(clock, late=late, found=late), dry["allocation"], dry=dry)
+    assert record["status"] == "completed"
+    assert record["degradations"] == []
+    assert record["read_back"] == {"turn": True, "names_the_signers": True, "case_file": "matches"}
+    seen = [row["found"]["by"] for row in record["delays"] if "found" in row]
+    assert len(seen) == 2
+    assert all((by is not None) == (late == 7) for by in seen)
+    assert all(record["used"][bucket] <= most for bucket, most in dry["allocation"].items())
+
+
 def test_a_used_up_quota_ends_the_searches_and_is_said(frozen, go):
     def poor(clock):
         meko = Meko(clock)
@@ -246,7 +272,8 @@ def dies(tool: str, at: int, error: Any) -> Any:
 @pytest.mark.parametrize(
     ("tool", "error", "reason"),
     [
-        ("conversation_add_message", MekoError("x", "no", "INTERNAL"), "a Meko call failed: INTERNAL"),
+        ("conversation_add_message", MekoError("x", "no", "INTERNAL"),
+         "a Meko call failed: INTERNAL, with a memory write in doubt"),
         ("memory_add", TransportFailed("memory_add", "gone", None), "a memory write in doubt"),
         ("memory_search", None, "stopped without a word"),
         ("memory_add", None, "stopped without a word, with a memory write in doubt"),
@@ -274,7 +301,9 @@ def test_a_failure_in_the_middle_leaves_a_record_and_nothing_that_looks_whole(
     assert {b: n for b, n in failed["used_in_run"].items() if n} == {b: spent[b] for b in COUNTED}
     (run,) = backend(tmp_path).log().runs()
     assert run.status == "failed"
-    assert len(said["writes_in_doubt"]) == ("in doubt" in reason)
+    # A turn in doubt is in no write index: only the detector's own process knows it, and says it.
+    kinds = {"conversation_add_message": ["turn"], "memory_add": ["write"]}.get(tool, [])
+    assert [doubt["kind"] for doubt in said["writes_in_doubt"]] == kinds
     with pytest.raises(LiveRunRefused, match="give its reason with --again"):
         go()
 

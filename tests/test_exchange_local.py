@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
@@ -16,18 +17,18 @@ from typing import Any
 
 import pytest
 
-from rta.config import MekoMode, Settings
+from rta.config import MekoMode, Settings, load_settings
 from rta.detect import live, showcase
 from rta.detect.exchange_live import LIVE, PARENT, body_of, tale
 from rta.detect.live import LiveRunFailed
-from rta.detect.showcase import ShowcaseOptions, guarded
+from rta.detect.showcase import ShowcaseOptions, guarded, rehearse_kind
 from rta.freeze import load_record
 from tests.local_meko import HOST, KEY, local_meko
 from tests.test_live_january import RECORD
 
 UNTIL = "ev-00136"  # one case update of Bank A and two of Bank B
-ALLOWED = {**dict.fromkeys(("turns", "memory_search", "context_search", "memory_add"), 9), "kb_search": 0,
-           "kb_upload": 0}  # fmt: skip
+MOVED = ("RTA_MEKO_MCP_URL", "MEKO_API_KEY", "RTA_DATAPACK_SIGNALS", "RTA_DATAPACK_PATTERNS", "RTA_MEKO_MODE",
+         "RTA_LEDGER_FILE")  # fmt: skip
 
 
 @pytest.fixture
@@ -40,21 +41,35 @@ def early(monkeypatch) -> Any:
     return replace(asyncio.run(tale()), until=UNTIL)
 
 
-def run(told: Any, tmp_path: Path) -> dict[str, Any]:
-    settings = Settings()
+def run(told: Any, tmp_path: Path, monkeypatch: Any) -> dict[str, Any]:
+    """As ``rta exchange --memory live`` does it: the settings are in the secrets file and not in the
+    environment, and the dry run gives the allocation and its split."""
+    monkeypatch.setenv("RTA_LEDGER_FILE", str(tmp_path / "ledger.jsonl"))
+    secrets = tmp_path / "secrets.env"
+    secrets.write_text("".join(f"{name}={os.environ[name]}\n" for name in MOVED), "utf-8")
+    for name in MOVED:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("RTA_ENV_FILE", str(secrets))
+    settings = load_settings()
     assert settings.meko_mode is MekoMode.LIVE
     assert settings.meko_mcp_url.startswith(f"http://{HOST}:")  # this machine, and nothing else
+    assert settings.ledger_file == tmp_path / "ledger.jsonl"
+    assert Settings().meko_mode is MekoMode.FAKE  # what a process sees that reads the environment only
     backend = live._Backend(settings, None)
     assert backend.dry_dir is None  # the way of a live run: nothing stands in for the connection
     options = ShowcaseOptions(confirmed=True)
-    return asyncio.run(
-        guarded(LIVE, body_of(told, None), tmp_path / "out", backend, ALLOWED, options, refuse=False)
-    )
+
+    async def both() -> dict[str, Any]:
+        dry = await rehearse_kind(LIVE, lambda one: body_of(told, one), tmp_path / "dry", options, settings)
+        body, most = body_of(told, dry), dry["allocation"]
+        return await guarded(LIVE, body, tmp_path / "out", backend, most, options, refuse=False)
+
+    return asyncio.run(both())
 
 
 def test_each_bank_reaches_meko_over_a_connection_of_its_own(early, monkeypatch, tmp_path):
     with local_meko(monkeypatch) as meko:
-        record = run(early, tmp_path)
+        record = run(early, tmp_path, monkeypatch)
     assert (record["status"], record["backend"], record["processes"]) == ("completed", "live", 2)
     # Three processes opened sessions, each with the key from its settings; the parent handed no call on.
     assert meko.keys == {f"Bearer {KEY}"}
@@ -70,8 +85,12 @@ def test_each_bank_reaches_meko_over_a_connection_of_its_own(early, monkeypatch,
     assert record["read_back"] == {"turn": True, "names_the_signers": True, "case_file": "matches"}
     assert record["degradations"] == []
     assert record["incomplete"] == ["no copy of the withdrawn pattern was planted"]  # that comes later
+    # All of them counted in the ledger that the secrets file names.
+    lines = [json.loads(line) for line in (tmp_path / "ledger.jsonl").read_text("utf-8").splitlines()]
+    assert {line["run"] for line in lines} == set(record["run_ids"].values())
     for path in tmp_path.rglob("*"):
-        assert not path.is_file() or KEY.encode() not in path.read_bytes()
+        if path.is_file() and path.name != "secrets.env":
+            assert KEY.encode() not in path.read_bytes()
 
 
 def test_a_write_whose_answer_is_lost_ends_the_run_and_is_named(early, monkeypatch, tmp_path):
@@ -83,7 +102,7 @@ def test_a_write_whose_answer_is_lost_ends_the_run_and_is_named(early, monkeypat
             raise RuntimeError("the connection is gone")
 
     with local_meko(monkeypatch, lose), pytest.raises(LiveRunFailed) as failure:
-        run(early, tmp_path)
+        run(early, tmp_path, monkeypatch)
     (failed,) = failure.value.runs
     said = json.loads((Path(failed["directory"]) / "live.json").read_text("utf-8"))
     assert said["status"] == "failed"
