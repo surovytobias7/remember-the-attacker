@@ -146,7 +146,7 @@ def test_each_caveat_is_said_once_on_a_screen(runs: Path, monkeypatch: pytest.Mo
 
     for place in PLACES:
         _go(at, place)
-        once(*([] if place == I.TAB else ["wave 3( of the attacks is)? not shown"]))
+        once("wave 3( of the attacks is)? not shown")
     _go(at, T.TAB)
     for button in (T.START, T.PLANT):
         _press(at, button)

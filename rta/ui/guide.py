@@ -35,7 +35,10 @@ OPENING = (
     "Four fraud agents share a memory built for **Meko**: an attack confirmed once can be recognised again."
 )
 # The line under the title of the tab "Ask why", whose sessions say themselves when they were recorded.
-RECORDED = "**Recorded examples, not a result**: an agent answers questions about a synthetic bank."
+RECORDED = (
+    "**Recorded examples, not a result**: an agent answers questions about a synthetic bank. Wave 3 of the "
+    "attacks is not shown."
+)
 
 
 def status_line(demo: D.Demo) -> str:
@@ -77,9 +80,9 @@ def intro(demo: D.Demo) -> list[str]:
         "victims, outcomes) comes from the labels, read after the run. The agents never saw it.",
         holdout_line(demo),
         "**Where to start**: *One attack, step by step* follows one attack; *Why?* explains any decision; "
-        "*More*, *Meko context* shows what each case read from memory, what code accepted and what it wrote. "
-        "**Try it**: teach the detector yourself with the button near the title, or switch off any "
-        "analyst confirmation in the sidebar, and the world is replayed without it.",
+        "*Meko context*, inside *More*, shows what each case read from memory, what code accepted and "
+        "what it wrote. **Try it**: teach the detector yourself with the button near the title, or switch "
+        "off any analyst confirmation in the sidebar, and the world is replayed without it.",
     ]
 
 

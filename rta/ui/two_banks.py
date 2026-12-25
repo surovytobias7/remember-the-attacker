@@ -35,7 +35,9 @@ STATUS = (  # the line under the page's title
     " or payee), rule-based agents, and FakeMeko, a stand-in for Meko. Wave 3 of the attacks is not shown."
 )
 WORLD = f"This tab always shows development world {S.SEED}."  # in the sidebar, in place of its picker
-VIEW = "Who is a genuine customer is the evaluator's view: the detectors never see it."
+VIEW = (
+    "Who is a genuine customer and when the harm is done is the evaluator's view: the detectors never see it."
+)
 
 
 @dataclass(frozen=True)
