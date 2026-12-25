@@ -247,7 +247,7 @@ class Exchange:
             }
         )
         text = f"{WITHDRAWAL} {self._private.sign(WITHDRAWAL_DOMAIN + content.encode()).hex()} {content}"
-        if (why := self._read_withdrawal(text)) is not None:
+        if (why := self.check_withdrawal(text)[0]) is not None:
             raise ValueError(f"this withdrawal cannot be signed: {why}")
         self._seen.add(_sha256(text))
         return ref, text
@@ -262,11 +262,11 @@ class Exchange:
             if not text.startswith(WITHDRAWAL) or (digest := _sha256(text)) in self._seen:
                 continue
             self._seen.add(digest)
-            if (why := self._read_withdrawal(text)) is not None:
+            if (why := self.check_withdrawal(text)[0]) is not None:
                 self.refused[why] += 1
 
-    def _read_withdrawal(self, text: str) -> str | None:
-        """Take in one withdrawal, or say why it has no effect."""
+    def check_withdrawal(self, text: str) -> tuple[str | None, Ref | None]:
+        """Take in one withdrawal: (None, the pattern it takes back), or (why it has no effect, None)."""
         try:
             parts = text.split(" ", 2)
             _check("content", len(parts) == 3 and parts[0] == WITHDRAWAL)
@@ -277,26 +277,26 @@ class Exchange:
             _check("fields", said.keys() == {"agent", "at", "datapack", "pattern", "reason", "run", "signer"})
             _check("signer", _form(_HEX, said["signer"]))
             if said["signer"] not in self._trusted:
-                return UNKNOWN_SIGNER
+                return UNKNOWN_SIGNER, None
             if not _signed_by(said["signer"], signature, WITHDRAWAL_DOMAIN, content):
-                return BAD_SIGNATURE
+                return BAD_SIGNATURE, None
             for name in ("agent", "datapack", "run"):
                 _check(name, _form(_ID, said[name]))
             _check("at", _is_time(said["at"]))
             _check("reason", isinstance(said["reason"], str) and said["reason"] in REASONS)
             ref = _ref(said["pattern"])
         except _Malformed as exc:
-            return f"{MALFORMED}: {exc}"
+            return f"{MALFORMED}: {exc}", None
         if said["datapack"] != self.datapack:
-            return OTHER_DATAPACK
+            return OTHER_DATAPACK, None
         if ref.signer != said["signer"]:
-            return NOT_ITS_SIGNER
+            return NOT_ITS_SIGNER, None
         self.withdrawn.setdefault(
             ref,
             {"at": _iso(said["at"]), "by": self._trusted[said["signer"]], "agent": said["agent"],
              "run": said["run"], "reason": said["reason"]},
         )  # fmt: skip
-        return None
+        return None, ref
 
     def rebuild(self, hit: MemoryHit, _own: Mapping[str, Pattern]) -> tuple[Pattern | None, dict[str, Any]]:
         """The pattern a recalled memory holds, or None, and what the trace says about it (see
@@ -373,11 +373,11 @@ class Exchange:
             else NOT_SEEN
         )  # fmt: skip
         found = {
-            "pattern_id": self._name(ref), "signed_by": self._trusted.get(ref.signer), "status": status,
+            "pattern_id": self.name_of(ref), "signed_by": self._trusted.get(ref.signer), "status": status,
         }  # fmt: skip
         return found | ({"withdrawn": self.withdrawn[ref]} if status == WITHDRAWN else {})
 
-    def _name(self, ref: Ref) -> str:
+    def name_of(self, ref: Ref) -> str:
         """A pattern of this process has its bare id. Any other is named with its signer and run, because
         every detector counts its own patterns from ``pattern-1``."""
         if ref in self.known:
@@ -387,7 +387,7 @@ class Exchange:
     def _know(self, signed: Mapping[str, Any], content: str, name: str | None = None) -> Known:
         ref = Ref(signed["signer"], signed["run"], signed["pattern_id"], _sha256(content))
         if ref not in self.known:
-            name = name or self._name(ref)
+            name = name or self.name_of(ref)
             if name in self._names:  # one signer, run and number for two patterns: never one name for both
                 name = f"{name}#{ref.sha256[:8]}"
             self.known[ref] = Known(
@@ -403,7 +403,7 @@ class Exchange:
             "trusted": sorted(self._trusted.values()),
             "patterns_known": len(self.known),
             "withdrawn": [
-                {"pattern_id": self._name(ref), **why} for ref, why in self.withdrawn.items()
+                {"pattern_id": self.name_of(ref), **why} for ref, why in self.withdrawn.items()
             ],
             "withdrawals_refused": dict(sorted(self.refused.items())),
         }  # fmt: skip

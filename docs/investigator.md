@@ -43,7 +43,32 @@ agent never saw:
 - **Missing.** The support playbook's own step-up section. Its searches did not bring it; it used the one on
   phishing, and says so.
 
-Three questions measure no accuracy. The prompt is unchanged since; a test compares its hash.
+Four questions measure no accuracy. The prompt is unchanged since the first; a test compares its hash.
+
+## The first question again, between two banks
+
+Question 4 has the words of question 1, but here [two banks teach each other](exchange.md), each with a key of its
+own, in development world 101. A [rule](../rta/investigate/two_banks.py) written beforehand picked the alert: the block
+that the exchange's story is about, which Bank B made with a lesson of Bank A. Code holds the two public keys, and no
+private key of theirs. For the pattern that counted and for each pattern of the banks that a search returns, it says who
+signed it, what it was derived from, and whether its signer has withdrawn it. It first reads every withdrawal in the
+datapack; if it cannot, it says of no pattern that it still stands.
+
+A decision turn also names signers, but nobody signs a turn, so code compares what it says with the keys and the
+withdrawals. It checks the signature itself only for the patterns that counted, at most three. Tests plant a copy of a
+withdrawn pattern, a pattern signed with an unknown key and a withdrawal by the wrong bank: code rejects each.
+
+It was asked once, as the others, with the same prompt. Our reading:
+
+- **Right.** The block, the lesson's four steps, who signed it, its two sources and the withdrawal of one of them are as
+  recorded. Its own sum is right too: without the lesson the score is 68, which gives a step-up and no block. It was a
+  real attack, blocked two and a half minutes before the transfer.
+- **Imprecise.** Of its two support contacts, ev-01120 was a chat, so it has no caller number. What it calls a
+  credential change was a new second factor.
+- **Missing.** It asks whether the lesson still holds, though the decision has the answer: Bank A's own analyst
+  confirmed that attack, so the lesson stands without the withdrawn source. It names two memories of the withdrawn
+  pattern, but not that one is a copy which somebody planted. It made one lookup, did not open the case file, and does
+  not say so.
 
 ## What it can look up
 
@@ -64,8 +89,8 @@ true**. Decision turns are not signed.
 
 ## To see it
 
-In the [demo](ui.md), the tab **Ask why** shows the sessions and opens each alert. In a terminal, without
-a model:
+In the [demo](ui.md), the tab **Ask why** shows the sessions, question 4 first, and opens each alert. In a
+terminal, without a model:
 
 ```sh
 uv run rta ask --session rta/investigate/sessions/ask-1-20261225T033949Z.json

@@ -245,10 +245,11 @@ page's address follows them, so a link can open any of them: `?tab=Two banks`, o
    [a section of its own](#why-meko-a-second-detector).
 2. **Two banks.** Two detectors that share only Meko learn from each other, and take back what was wrong. It has
    [a section of its own](#two-banks).
-3. **Ask why**: three recorded sessions of an [investigator agent](investigator.md) that answers an analyst from
+3. **Ask why**: four recorded sessions of an [investigator agent](investigator.md) that answers an analyst from
    (Fake)Meko alone: what it chose to look up, its answer with the ids, code's check and our own reading of the
-   answer. A switch opens the decision itself, from the run that the agent read about. The tab calls no model. The
-   sessions are about world 105: if the other tabs show another world, this one links to it.
+   answer. The tab calls no model. The first session is about the [two banks](exchange.md) in world 101: a switch opens
+   the decision as the agent read it in (Fake)Meko. The other three are about world 105: there the switch opens the
+   decision in the run that the agent read about, and if the other tabs show another world, this one links to it.
 4. **One attack, step by step.** In this order:
    - **The result**, one line for each run: how long before the harm it held or blocked the attack, that
      it did so only at or after the harm, or that it never flagged it. A small line under each result

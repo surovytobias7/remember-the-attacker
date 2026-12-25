@@ -25,7 +25,7 @@ RECORD = "rta-investigation/1"
 BACKED, PARTLY, NOT_BACKED = "backed", "partly", "not_backed"
 # An id in the words of a statement, in any case, which must be one that came back, too.
 _NAMED = re.compile(
-    r"(?<![a-z0-9])(?:(?:ev|case|confirmed)-\d+|(?:[a-z0-9._-]+/)?pattern-\d+|(?-i:PB-[A-Z]+(?:-[A-Z]+)*)"
+    r"(?<![a-z0-9])(?:(?:ev|case|confirmed)-\d+|(?:[a-z0-9._-]+/){0,2}pattern-\d+|(?-i:PB-[A-Z]+(?:-[A-Z]+)*)"
     r"|[0-9a-f]{64}(?![0-9a-f])|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f]))",
     re.IGNORECASE,
 )
@@ -49,8 +49,9 @@ def check(session: Mapping[str, Any]) -> dict[str, Any]:
             returned.setdefault(i, set()).add(item["kind"])
     rejected = {i: why for item in items for i, why in item["rejected"].items()}
     # The question names its event, so a statement may, too. As a source it counts only once looked up.
-    # "detector-1/pattern-3" may be called "pattern-3" in a sentence.
-    names = {*returned, *(i.partition("/")[2] for i in returned), session["question"]["event_id"]}
+    # "detector-1/pattern-3" may be called "pattern-3" in a sentence, and so may "bank-a/a-1/pattern-3".
+    parts = {part for i in returned for part in (i.partition("/")[2], i.rpartition("/")[2])}
+    names = {*returned, *parts, session["question"]["event_id"]}
     known = {name.lower() for name in names}
     claims = []
     for claim in (session["answer"] or {"claims": []})["claims"]:

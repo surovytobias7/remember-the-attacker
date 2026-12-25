@@ -2,6 +2,7 @@
 
 The question, then the lookups that the agent chose, code's check and our reading of the answer, all beside
 the answer with its ids. A switch opens the decision itself, from the run that the investigator read about.
+The exchange of two banks is no world of the demo: there it opens the turn that the investigator read.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import quote
 
 from rta.investigate.recorded import READING, recorded
 from rta.investigate.session import NotASession
@@ -17,6 +19,9 @@ from rta.ui import data as D
 from rta.ui import investigator as I
 
 try:
+    # st.table imports pandas when it draws. A click just then starts a second run of the page beside that
+    # import, and its charts would find half a pandas. So it is imported before anything is drawn.
+    import pandas  # noqa: F401
     import streamlit as st
 except ModuleNotFoundError:  # the ui extra is missing: the module imports, but cannot run
     st = None  # type: ignore[assignment]
@@ -50,9 +55,9 @@ def _tab(demo: D.Demo, why: Why) -> None:
         return
     number = st.segmented_control(
         "The analyst asks",
-        list(sessions),
-        default=1,
-        format_func=lambda n: f"{n}. {I.SHORT[n]}",
+        I.ORDER,
+        default=I.ORDER[0],
+        format_func=I.SHORT.__getitem__,
         key="ask-question",
         required=True,
     )
@@ -74,14 +79,23 @@ def _tab(demo: D.Demo, why: Why) -> None:
         if session["answer"] is not None and session["answer"]["not_found"]:
             st.markdown(f"*Not found out:* {I.plain_markdown(session['answer']['not_found'])}")
     with st.expander("Everything that came back, and what code found about it"):
-        st.table(I.returned(session), hide_header=False)
+        st.markdown("".join(map(I.finding_html, I.long_findings(session))), unsafe_allow_html=True)
+        if rows := I.returned(session):
+            st.table(rows, hide_header=False)
     _alert(session, demo, why)
 
 
 def _alert(session: Any, demo: D.Demo, why: Why) -> None:
     event, world = session["question"]["event_id"], session["memory"]["world"]
+    if I.two_banks(session):  # no world of the demo: the turn itself, as the investigator read it
+        text = I.logged(session)
+        label = f"Open the decision at {event}, as the detector of {session['memory']['asked_at']} logged it"
+        if text and st.toggle(label, key="ask-turn"):
+            st.code(text, language=None, wrap_lines=True)
+        return
     if demo.seed != world:
-        st.markdown(f"The alert {event} is in world {world}: [open that world](?world={world}).")
+        link = f"?world={world}&tab={quote(I.TAB)}"
+        st.markdown(f"The alert {event} is in world {world}: [open that world]({link}).")
         return
     if not st.toggle(f"Open the decision at {event}, as detector-2 made it", key="ask-alert"):
         return

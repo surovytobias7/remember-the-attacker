@@ -5,7 +5,8 @@ asks Meko through a ``MemoryGateway`` as any other part of the project does (so 
 in the ledger), and hands back plain items.
 
 **Read only, twice.** The desk has no lookup that writes. And its gateway talks to Meko through
-:class:`ReadOnly`, which refuses every tool outside :data:`READS` whoever asks for it. What a lookup still
+:class:`ReadOnly`, which refuses every tool outside :data:`READS` whoever asks for it (for the exchange of two
+banks also :data:`LISTING`, which is a read, too). What a lookup still
 leaves behind is Meko's own: a conversation that the search belongs to, and its log of searches.
 
 **What comes back is untrusted.** Any agent of a Meko account can write there. So an item keeps three things
@@ -24,6 +25,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
 
 from rta.detect.decision_record import NotADecision, look_at, read_turn, render
+from rta.detect.exchange_record import read_part, whole_text
 from rta.detect.shared_patterns import (
     BAD_SIGNATURE,
     NOT_A_PATTERN,
@@ -33,6 +35,7 @@ from rta.detect.shared_patterns import (
     UNSIGNED,
     SharedPatterns,
 )
+from rta.investigate.signers import Found, Signers
 from rta.investigate.world import Memory
 from rta.memory import BudgetExceeded, MekoError, MemoryGateway, MemoryHit
 from rta.memory.gateway import case_file_content
@@ -77,12 +80,15 @@ READS = frozenset(
     }
 )
 
+LISTING = frozenset({"memory_get_all"})  # for the withdrawals of rta.detect.exchange alone
+
 EVENT = re.compile(r"ev-\d{1,9}")
 CASE = re.compile(r"case-\d{1,9}")
 RUN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 _IDS = re.compile(
-    rf"{EVENT.pattern}|{SHA256.pattern}|(?:[A-Za-z0-9._-]{{1,64}}/)?pattern-\d{{1,6}}|{CASE.pattern}"
+    rf"{EVENT.pattern}|{SHA256.pattern}|(?:[A-Za-z0-9._-]{{1,64}}/){{0,2}}pattern-\d{{1,6}}(?:#[0-9a-f]{{8}})?"
+    rf"|{CASE.pattern}"
     r"|confirmed-\d{1,6}|PB-[A-Z0-9-]{1,40}(?:/[A-Za-z -]{1,40})?|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 )
 
@@ -98,8 +104,8 @@ REJECTED = {
 class ReadOnly:
     """A transport that passes on the tools of :data:`READS` and refuses every other one unsent."""
 
-    def __init__(self, inner: Any, sent: list[str] | None = None) -> None:
-        self._inner = inner
+    def __init__(self, inner: Any, sent: list[str] | None = None, reads: frozenset[str] = READS) -> None:
+        self._inner, self._reads = inner, reads
         self.sent: list[str] = [] if sent is None else sent  # every tool passed on, in order
 
     def __getattr__(self, name: str) -> Any:
@@ -109,10 +115,10 @@ class ReadOnly:
 
     async def connect(self) -> ReadOnly:
         connect = getattr(self._inner, "connect", None)
-        return self if connect is None else ReadOnly(await connect(), self.sent)
+        return self if connect is None else ReadOnly(await connect(), self.sent, self._reads)
 
     async def call(self, tool: str, args: Mapping[str, Any], *, reservation: Any = None) -> Any:
-        if tool not in READS:
+        if tool not in self._reads:
             raise MekoError(tool, "refused: the investigator only reads", "read_only")
         self.sent.append(tool)
         return await send(self._inner, tool, args, reservation)
@@ -126,11 +132,13 @@ class Desk:
     """One session's lookups: runs them, numbers them and keeps what an answer may cite."""
 
     def __init__(self, memory: Memory, session: str, *, clock: Callable[[], float] = time.monotonic) -> None:
-        self.transport = ReadOnly(memory.transport)
+        # Where detectors sign with keys of their own, their withdrawals are read from a listing.
+        self.transport = ReadOnly(memory.transport, reads=READS | LISTING if memory.trust else READS)
         self.gateway = MemoryGateway(self.transport, memory.datapacks, agent_id=AGENT, run_id=session)
         self._signatures = memory.key and SharedPatterns(
             str(memory.datapacks.patterns), session, AGENT, memory.key
         )
+        self._signers = memory.trust and Signers(str(memory.datapacks.patterns), session, AGENT, memory.trust)
         self._playbooks = PlaybookLibrary()
         self._clock = clock
         self._turns: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] | None = None
@@ -204,6 +212,13 @@ class Desk:
         recall = await self.gateway.recall_pattern_candidates(query, RESULTS)
         if recall.degraded:
             return None
+        if self._signers:
+            await self._signers.refresh(self.gateway)
+            memories = [h for h in recall.hits if h.source == "memory"]
+            return [
+                *map(self._signed, memories, self._signers.memories(memories)),
+                *(self._passage(h) for h in recall.hits if h.source != "memory"),
+            ]
         return [self._pattern(h) if h.source == "memory" else self._passage(h) for h in recall.hits]
 
     async def _knowledge(self, query: str) -> list[dict[str, Any]] | None:
@@ -218,6 +233,17 @@ class Desk:
             [hit.id, _in_form(EVENT, hit.metadata.get("event_id")),
              _in_form(CASE, hit.metadata.get("case_id"))],
         )  # fmt: skip
+
+    def _signed(self, hit: MemoryHit, said: Found) -> dict[str, Any]:
+        """The item of a memory among the patterns of two banks. The text of a withdrawal names the datapack,
+        whose id a session, which is published, does not show."""
+        text = hit.text.replace(str(self.gateway.datapacks.patterns), "(this datapack)")
+        found = {"text": text[:MAX_TEXT], "search_score": hit.score}
+        item = _item(hit.id, said.kind, found, said.check, said.ids)
+        if said.rejected:
+            # Also under the name that the bank signed, if a genuine signature gives one: it is withdrawn.
+            item["rejected"] = dict.fromkeys(said.ids[:2], said.rejected)
+        return item
 
     def _pattern(self, hit: MemoryHit) -> dict[str, Any]:
         found = {"text": hit.text[:MAX_TEXT], "search_score": hit.score}
@@ -270,6 +296,8 @@ class Desk:
             return None
         found = (self._turns or {}).get(event_id, [])
         items = []
+        if self._signers and found:
+            await self._signers.refresh(self.gateway)
         for decision, item in found[:RESULTS]:
             check = item["code_check"]
             if len(found) > 1:
@@ -279,7 +307,11 @@ class Desk:
             check += self._missing("open_decision").replace("; ", " ", 1) + ("." if self._unread else "")
             if sha256 := item["found"]["case_file_sha256"]:
                 self._files.setdefault(sha256, []).append(decision)
-            items.append({**item, "code_check": check})
+            cite = item["cite"]
+            if self._signers and decision["exchange"]:
+                words, names = await self._signers.turn(self.gateway, decision)
+                check, cite = check + words, _citable([*cite, *names])
+            items.append({**item, "code_check": check, "cite": cite})
         return items
 
     async def _read_turns(self) -> bool:
@@ -306,7 +338,7 @@ class Desk:
                     unread += 1
                     continue
                 try:
-                    decision = read_turn(message)
+                    decision = {**read_turn(message), "exchange": read_part(message)}
                     item = _turn(decision, message)
                 except NotADecision:
                     continue
@@ -365,7 +397,7 @@ def _turn(decision: Mapping[str, Any], message: Mapping[str, Any]) -> dict[str, 
     event_id, run = _in_form(EVENT, decision["event_id"]), _in_form(RUN, decision["run_id"])
     if event_id is None or run is None:
         raise NotADecision("its event or its run is no id of ours")
-    text = render(decision)
+    text = whole_text(render(decision), decision["exchange"])
     check = (
         "read from a turn in a conversation that names the decider as its agent. A turn is not signed, so"
         " nothing proves who logged it. Its text"
@@ -425,8 +457,11 @@ def _item(
 ) -> dict[str, Any]:
     """One item (see the module docstring). Of ``ids`` only those in the form of an id are kept, each once:
     a memory's metadata may hold anything. At most :data:`MAX_CITE`."""
-    known = [i for i in ids if isinstance(i, str) and _IDS.fullmatch(i)]
     return {
-        "id": item_id, "kind": kind, "found": dict(found), "code_check": check,
-        "cite": list(dict.fromkeys(known))[:MAX_CITE], "rejected": {},
+        "id": item_id, "kind": kind, "found": dict(found), "code_check": check, "cite": _citable(ids),
+        "rejected": {},
     }  # fmt: skip
+
+
+def _citable(ids: Iterable[Any]) -> list[str]:
+    return list(dict.fromkeys(i for i in ids if isinstance(i, str) and _IDS.fullmatch(i)))[:MAX_CITE]
