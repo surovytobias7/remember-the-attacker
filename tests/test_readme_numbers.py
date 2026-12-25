@@ -1,17 +1,21 @@
 """Numbers in the README against the published result files in ``docs/results``.
 
-The study's table, what a bank could gain, the second detector, the stress test and the live runs. The
-other limits and the money sent stand in ``docs/submission.md`` and are checked there.
+The study's table, the catches at 1%, the second detector, the stress test and two live runs. What the
+README leaves out stands in ``docs/submission.md`` and is checked there: the other limits, the money sent,
+all rows of the second detector, the shared identifiers and the other live runs.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 README = " ".join((ROOT / "README.md").read_text("utf-8").split())
 SUBMISSION = " ".join((ROOT / "docs" / "submission.md").read_text("utf-8").split())
+
+RESULTS_PAGE = " ".join((ROOT / "docs" / "results.md").read_text("utf-8").split())
 
 
 def result(name: str) -> dict:
@@ -31,6 +35,12 @@ def strict(arm: str, share: float) -> dict:
 def caught(arm: str, share: float) -> int:
     """Wave 2 caught early at that cutoff."""
     return strict(arm, share)["caught_before_by_wave"]["2"]
+
+
+def test_the_study_table_has_the_header_that_the_protocol_asks_for():
+    (header,) = set(re.findall(r"_Generator world-v1\.1; .+?_(?= )", RESULTS_PAGE))
+    assert header in README
+    assert header in SUBMISSION
 
 
 def test_the_study_table():
@@ -71,24 +81,41 @@ def test_agents_against_fixed_rules():
 
 
 def test_the_second_detector_with_claude_agents():
-    total = result("second-detector-model.json")["kinds"]["normal"]["total"]
-    rows = {
-        "**with A's patterns from Meko**": "rebuild",
-        "with Meko, without A's patterns": "no_rebuild",
+    kinds = result("second-detector-model.json")["kinds"]
+    total = kinds["normal"]["total"]
+    assert (total["campaigns"], total["genuine_customers"]) == (120, 2680)
+    caught_, flagged = total["caught"]["model"], total["genuine_flagged"]["model"]
+    assert (
+        f"caught **{caught_['rebuild']} of 120** returning attacks with A's patterns, "
+        f"{caught_['no_rebuild']} with Meko but without them and {caught_['without_meko']} without Meko; "
+        f"it flagged {flagged['rebuild']}, {flagged['no_rebuild']} and {flagged['without_meko']} "
+        f"of 2,680 genuine customers. One that ran all the time caught {caught_['one_detector']}."
+    ) in README
+    assert caught_["plain_list"] >= caught_["rebuild"]
+    assert "A plain shared list does as well" in README
+    # The table in the submission: Claude, Claude without reuse, rules agents, rules agents without reuse.
+    for name, row in {
+        "with the signed patterns": "rebuild",
+        "with Meko but without them: only its own memory": "no_rebuild",
         "without Meko": "without_meko",
-        "one detector running throughout": "one_detector",
-    }
-    assert total["campaigns"] == 120
-    assert total["genuine_customers"] == 2680
-    for name, row in rows.items():
-        caught_, flagged = total["caught"]["model"][row], total["genuine_flagged"]["model"][row]
-        shown = f"**{caught_}**" if row == "rebuild" else caught_
-        assert f"| {name} | {shown} | {flagged} |" in README
+        "the detector that ran all the time": "one_detector",
+    }.items():
+        cells = [
+            (
+                kinds[kind]["total"]["caught"][agents][row],
+                kinds[kind]["total"]["genuine_flagged"][agents][row],
+            )
+            for agents in ("model", "rules")
+            for kind in ("normal", "no_reuse")
+        ]
+        bold = 2 if row == "rebuild" else 0
+        shown = [f"**{c}** ({f})" if at < bold else f"{c} ({f})" for at, (c, f) in enumerate(cells)]
+        assert f"| {name} | {' | '.join(shown)} |" in SUBMISSION
 
 
 def test_the_catches_with_at_most_one_percent_flagged():
     memory, without, rules = (caught(arm, 0.01) for arm in ARMS)
-    assert "with at most 1% of genuine customers flagged, memory catches" in README
+    assert "With at most 1% of genuine customers flagged, memory catches" in README
     assert (
         f"[{memory} of 120](docs/results.md#at-stricter-cutoffs-exploratory-no-test) returning attacks, "
         f"the same agents without it {without}, fixed rules {rules}."
@@ -126,10 +153,17 @@ def test_the_shared_identifiers():
     both = "meko_and_postgres"  # row (g), read from the table; (d) is the handover inside the test
     caught_ = normal["caught"]
     assert (
-        "With fixed rules instead of Claude agents, a signed PostgreSQL table of exact identifiers "
-        f"catches {caught_['postgres_only']}, Meko {caught_['rebuild']}, "
-        f"both [{caught_[both]} of {normal['campaigns']}](docs/shared-identifiers.md)"
+        "with rules agents, a signed table in the project's own PostgreSQL catches "
+        f"{caught_['postgres_only']} of the {normal['campaigns']} alone, the signed patterns from Meko "
+        f"{caught_['rebuild']}, and both together [{caught_[both]}](shared-identifiers.md)."
+    ) in SUBMISSION
+    assert (
+        "With fixed rules, [a table of exact identifiers](docs/shared-identifiers.md) without Meko catches "
+        f"more: {caught_['postgres_only']}, against {caught_['rebuild']}."
     ) in README
+    no_reuse = result("shared-identifiers.json")["kinds"]["no_reuse"]["total"]["caught"]
+    assert (no_reuse["postgres_only"], no_reuse[both]) == (0, no_reuse["rebuild"])
+    assert "Where no identifier is reused, the table adds nothing." in SUBMISSION
 
 
 def test_the_patterns_add_nothing_where_many_more_customers_are_flagged():
@@ -142,6 +176,10 @@ def test_the_patterns_add_nothing_where_many_more_customers_are_flagged():
         f"If we flag about {times[0]} to {times[1]} times as many genuine customers, "
         "the patterns add one attack or none."
     ) in README
+    assert (
+        f"at cutoffs of 72 and 80, where about {times[1]} and {times[0]} times as many genuine customers "
+        "are flagged, the patterns add one attack or none."
+    ) in SUBMISSION
     for cutoff in ("72", "80"):
         rows = total["by_cutoff"][cutoff]
         for other in ("no_rebuild", "without_meko"):
@@ -154,11 +192,17 @@ def test_the_customers_who_meet_a_remembered_identifier():
     customers = settings["5%"]["genuine_customers"]
     share = round(100 * settings["5%"]["colliding"]["customers"] / customers)
     assert (
-        f"where about {share}% did (not a study result), memory's false alarms rose from "
+        f"where about {share}% did, memory's false alarms rose from "
         f"{none['memory']['genuine_flagged']} to {five['memory']['genuine_flagged']} of {customers:,}, "
-        "beyond our study's margin; without memory, "
+        "more than our study allowed; without memory, "
         f"{none['off']['genuine_flagged']} to {five['off']['genuine_flagged']}"
     ) in README
+    assert (
+        f"about {share}% of the genuine customers used such an identifier once. Memory's false alarms rose "
+        f"from {none['memory']['genuine_flagged']} to {five['memory']['genuine_flagged']} of {customers:,}, "
+        "beyond the study's margin of 1 percentage point; without memory they rose from "
+        f"{none['off']['genuine_flagged']} to {five['off']['genuine_flagged']}."
+    ) in SUBMISSION
     more = five["memory"]["genuine_flagged"] - five["off"]["genuine_flagged"]
     assert more / customers > 0.01  # the study's margin: one percentage point
 
@@ -190,7 +234,7 @@ def test_what_the_showcase_stored_on_live_meko():
     assert stored["case_files"] == stored["decision_turns"]
     turns = stored["decision_turns"]
     assert (
-        f"Meko stored {turns} decisions and their case files, six playbooks and three pattern cards" in README
+        f"{turns} decision turns with their case files, six playbooks and three pattern cards" in SUBMISSION
     )
     assert (stored["playbooks_indexed"], stored["pattern_cards_indexed"]) == (6, 3)
 
@@ -201,24 +245,27 @@ def test_the_library_on_live_meko():
     chance = run["this_run"]["random_pick"]
     assert live["found"] < chance  # "worse than chance"
     assert f"With {run['library']['patterns']} patterns stored" in README
-    assert f"usable for {live['found']} of {live['of']} case updates;" in README
+    assert (
+        "at least one of the three returned was usable "
+        f"for {live['found']} of {live['of']} case updates;" in README
+    )
     assert f"FakeMeko reached {fake['found']}, a random pick {chance:.0f}" in README
     again = result("library-extra-live.json")["this_run"]["hit_at_3"]["updates"]
     assert again["of"] == live["of"]
     assert (
-        "With one more word in each question (an opt-in, not in the study), a second run reached"
-        f" {again['found']} "
-    ) in README
+        "In a second run with one more word in each question, a setting the study does not use, it was "
+        f"{again['found']} of {again['of']} ([why](docs/library-ranking.md))." in README
+    )
 
 
 def test_the_claude_agents_on_live_meko():
     live = result("live-evidence.json")
     updates, same = (sum(world[key] for world in live["agreement"]) for key in ("updates", "updates_same"))
-    assert f"{100 * same / updates:.1f}% of actions on case updates matched FakeMeko's." in README
+    assert f"{same} of {updates} did ({100 * same / updates:.1f}%)." in SUBMISSION
     recalled = [action for world in live["points"] for action in world["recalled"]]
     assert [(action["attack"], action["actions"][1]) for action in recalled] == [(False, "block")]
     counted = sum(world["updates"] for world in live["points"])
     assert (
-        f"changed one action in {counted}, wrongly blocking a genuine customer (new attacks left out)."
-        in README
-    )
+        f"The points for recalled memories changed one action in {counted} case updates, and that one was a "
+        "mistake:** a genuine customer was blocked"
+    ) in SUBMISSION
