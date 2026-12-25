@@ -75,6 +75,12 @@ READING: dict[int, dict[str, str]] = {
     },
 }
 
+# What code's own list says today where it differs from the list in the file, which was made right after the
+# answer. The tab shows it beside the comparison; the file stays as it is.
+SINCE: dict[int, str] = {
+    5: "Today's list keeps the block of case-0005: the bank's analyst has confirmed that attack.",
+}
+
 
 def recorded() -> dict[int, dict[str, Any]]:
     """The session of each question. Raises :class:`NotASession` for a file whose check no longer holds, and

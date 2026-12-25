@@ -13,11 +13,13 @@ import pytest
 from rta.detect import model_pin, second
 from rta.detect.exchange_count import ALONE, EXCHANGE
 from rta.detect.exchange_count import replay as replay_exchange
+from rta.detect.exchange_review import CONFIRMED, LOWER
 from rta.detect.exchange_world import ONE_PAIR  # as it was when questions 4 and 5 were asked
 from rta.investigate import agent, recorded, touched, two_banks, world
 from rta.investigate.lookups import Desk
 from rta.investigate.session import NotASession, as_text
 from rta.ui import investigator as I
+from rta.ui.two_banks import tell
 from tests.test_investigator_exchange import masked
 
 PAGE = Path(__file__).parents[1] / "docs" / "investigator.md"
@@ -292,6 +294,28 @@ def test_reading_5_the_two_cases(banks):
         "did not check bank-a's pattern built partly on our withdrawn one" in session["answer"]["not_found"]
     )
     assert session["checks"]["case_files"] == []
+
+
+def test_what_codes_list_says_today_about_question_5():
+    """The words beside the recorded comparison, against the list that code makes now, with each bank's own
+    memory and what its analyst has confirmed."""
+    session = SESSIONS[touched.NUMBER]
+    then = {row["case"]: row["advice"] for row in session["code_list"]["cases"]}
+    assert then == {"case-0003": "lower_to_hold", "case-0005": "lower_to_hold"}
+    rows = {row.case_id: row for row in tell().reviewed.banks["bank-b"].rows}
+    today = {case: row.advice for case, row in rows.items()}
+    assert today == {"case-0003": LOWER, "case-0005": CONFIRMED}
+    assert rows["case-0005"].shown.event_id == "ev-00403"  # the same block as in the answer
+    assert list(recorded.SINCE) == [touched.NUMBER]
+    found = I.beside(session, recorded.SINCE[touched.NUMBER])
+    assert found.same
+    assert found.result == (
+        "THE SAME as code's list at that time. Today's list keeps the block of case-0005: the bank's analyst"
+        " has confirmed that attack."
+    )
+    # A new session, in the tab's data and in the terminal, says nothing of another time.
+    assert I.beside(session).result == "THE SAME as code's list."
+    assert "at that time" not in as_text(session)
 
 
 # ----- what the tab shows -----------------------------------------------------------------------------------

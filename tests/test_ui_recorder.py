@@ -75,6 +75,11 @@ def test_the_recorder_finds_its_places_buttons_and_figures(
     (fold,) = [e for e in meko.expander if e.label == R.LEARNED_FOLD]
     assert not _missing(" ".join(_words(fold)), {"learned": R.MEKO["learned"]})
 
+    (attack,) = [t for t in at.tabs if t.label == R.ATTACK_TAB]
+    (rest,) = [e for e in attack.expander if e.label == R.REST_FOLD]
+    assert not rest.proto.expanded  # the recorder opens it
+    assert not _missing(" ".join(_words(rest)), {"story": R.FIRST["story"], **R.TRACE})
+
     opened = _page(at)
     pages = {"first screen": opened, "wide": opened, "trace": opened, "meko": opened}
     (picker,) = [s for s in at.selectbox if R.PICKER in s.label]
@@ -102,7 +107,13 @@ def test_the_recorder_finds_its_places_buttons_and_figures(
     assert [(view, text) for view, text in figures if text not in pages[view]] == []
 
 
-def test_the_script_names_the_buttons_and_the_fold_that_the_recorder_presses() -> None:
+def test_the_script_names_the_buttons_and_the_folds_that_the_recorder_presses() -> None:
     script = re.sub(r"\s+", " ", R.SCRIPT.read_text(encoding="utf-8"))
-    for pressed in (f"**{R.TEACH}**", f"**{R.CONFIRM}**", f'"{R.LEARNED_FOLD}"', f'"{R.PICKER}"'):
+    for pressed in (
+        f"**{R.TEACH}**",
+        f"**{R.CONFIRM}**",
+        f'"{R.REST_FOLD}"',
+        f'"{R.LEARNED_FOLD}"',
+        f'"{R.PICKER}"',
+    ):
         assert pressed in script

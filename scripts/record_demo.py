@@ -687,7 +687,7 @@ MISSING_GLYPHS = """
     g.fillText(c, 4, 30);
     return canvas.toDataURL();
   };
-  return [...'🧠🔒✕✓✗◆■○'].filter(c => draw(c) === draw('\\u{10FFFE}'));
+  return [...'🧠🔒×✓✗◆■○'].filter(c => draw(c) === draw('\\u{10FFFE}'));
 }
 """
 
@@ -902,6 +902,7 @@ def _open_demo(browser: Browser, url: str, width: int, scale: float = 2) -> Any:
         page.add_style_tag(content="svg text {font-family: sans-serif !important}")
     page.get_by_role("tab", name=ATTACK_TAB).click()  # the page opens on the second detector's tab
     page.get_by_text("Analyst confirmations").wait_for()  # the sidebar follows the open tab
+    page.get_by_text(REST_FOLD).click()
     page.get_by_role("heading", name="Why? The decision trace").wait_for()
     return page
 
@@ -945,6 +946,7 @@ CONFIRM = "Confirm this attack"  # gives it back
 PICKER, EASY_CASE = "Attack in the chart", "W2-02"
 ATTACK_TAB = "One attack, step by step"  # the tabs are above the results
 MORE_TAB, MEKO_TAB = "More", "Meko context"  # the second is inside the first
+REST_FOLD = "More about this attack: how memory recognised it, every event, and the decision trace"
 LEARNED_FOLD = "What the system learned, and what it could not find"
 
 

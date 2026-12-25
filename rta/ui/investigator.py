@@ -212,8 +212,9 @@ class Beside:
     notes: tuple[str, ...]
 
 
-def beside(session: Mapping[str, Any]) -> Beside | None:
-    """The comparison of a question about cases, or None for the other questions."""
+def beside(session: Mapping[str, Any], since: str = "") -> Beside | None:
+    """The comparison of a question about cases, or None for the other questions. ``since`` says where code's
+    list differs today from the one that the session holds (``rta.investigate.recorded.SINCE``)."""
     if "cases" not in session["checks"]:
         return None
     found = session["checks"]["cases"]
@@ -248,7 +249,8 @@ def beside(session: Mapping[str, Any]) -> Beside | None:
         notes.insert(0, cases.more_for_a_look(more))
     if unread := session["code_list"]["unread"]:
         notes.insert(0, cases.could_not_read(unread))
-    return Beside(f"{cases.RESULT[found['result']]}.", found["result"] == cases.SAME, rows, tuple(notes))
+    result = cases.RESULT[found["result"]] + (f" at that time. {since}" if since else ".")
+    return Beside(result, found["result"] == cases.SAME, rows, tuple(notes))
 
 
 def returned(session: Mapping[str, Any]) -> list[dict[str, str]]:
