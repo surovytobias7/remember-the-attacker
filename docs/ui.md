@@ -204,27 +204,30 @@ in the same place; three clicks and well under a minute:
 
 1. **Nothing has run.** Three lines say what the two share. Press **Let both detectors run**.
 2. **A mistake stands.** Bank B's analyst has confirmed a genuine customer as an attack, and both detectors trust the
-   wrong pattern. It has turned the holds of two genuine customers into blocks (evaluator's view). The picture shows it in red, beside it Bank B's second pattern, and the attack that Bank A's detector blocked on
-   9 November, in whose case both counted after the block. Press **Withdraw the mistake**.
+   wrong pattern. It has turned the holds of two genuine customers into blocks (evaluator's view). The picture shows
+   it in red, beside it Bank B's second pattern, and the attack that Bank A's detector blocked on 9 November, in whose
+   case both counted after the block. Press **Withdraw the mistake**.
 3. **It is withdrawn, and the screen lists whom it touched.** The table is the
    [review list](exchange.md#the-review-list) of both banks: five customers in whose cases the wrong pattern counted, with
-   what the detector did, what it would have done without the mistake, and what a fixed rule advises. For two customers of Bank B
-   it is "lower to a hold", for three of Bank A "keep: other reasons are enough". The rule releases nobody; a person does.
-   The last column, who is genuine, is the evaluator's view. Below, in folds: five more customers in whose
-   cases a pattern derived from the mistake counted, only for a look; and what each detector did with the withdrawn pattern.
-   Both reject it from then on, also a copy that somebody plants again: they met it in 32 and 33 case updates and counted
-   it 0 times. A later event of the customer confirmed by mistake is allowed with score 0; if the mistake stood, it
-   would be a step-up with score 56. Press **Confirm Bank A's attack**.
-4. **Bank B stops an attack with Bank A's new pattern,** 2 minutes before the harm: score 79. Without your confirmation
-   the score is 68 there, and the attack is blocked only at the harm. The picture is the lineage of that block: who
-   confirmed what, derived from what, and what was withdrawn. A fold under it gives the same from the trace. The screen
-   also says what speaks against it: Bank A would have blocked its own attack alone.
+   what the detector did, what it would have done without the mistake, and what a fixed rule advises. For two
+   customers of Bank B it is "lower to a hold", for three of Bank A "keep: other reasons are enough". The rule
+   releases nobody; a person does. The last column, who is genuine, is the evaluator's view. Below, in folds: five
+   more customers in whose cases a pattern derived from the mistake counted, only for a look; and what each detector
+   did with the withdrawn pattern. Both reject it from then on, also a copy that somebody plants again: they met it in
+   32 and 33 case updates and counted it 0 times. A later event of the customer confirmed by mistake is allowed with
+   score 0; if the mistake stood, it would be a step-up with score 56. Press **Confirm Bank A's attack**.
+4. **Bank B stops an attack with Bank A's new pattern,** 2 minutes before the harm: score 79. Without your
+   confirmation the score is 68 there, and the attack is blocked only at the harm. The picture is the lineage of that
+   block: who confirmed what, derived from what, and what was withdrawn. A fold under it gives the same from the
+   trace. The screen also says what speaks against it: Bank A would have blocked its own attack alone.
 
 **Real replays.** It is the story of `uv run rta exchange`, on development world 101 without reused identifiers, whatever
 world the other tabs show: here the sidebar has no picker and no switches, and says which world this is. Rules agents,
 FakeMeko, waves 1 and 2 only. Both choices are compared with a replay in which they were not made. In the demo both detectors run in one process; a test compares them with the command's two
 processes. It is one chosen example, and a fold says how it was chosen and what speaks against it
 ([the count](exchange.md#does-it-help)).
+
+![The tab Two banks after the withdrawal: the button that goes on, and the table of the five customers whom the mistake touched, with the bank, the time, what the detector did, what it would have done without the mistake, what to do, and the evaluator's view; under it what the advice is not, and three closed folds](images/ui-review-list.png)
 
 ![The end of the tab Two banks: the attack blocked only at the harm without the confirmation and in time with it, the picture of the signed patterns of both banks with arrows for what was derived from what and the withdrawn one crossed out, and two folds: the chain from the trace, and how the example was chosen](images/ui-two-banks.png)
 
