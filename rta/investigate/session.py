@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from rta.detect.meko_trace import case_file_sha256
+from rta.investigate.cases import compare, comparison_lines
 from rta.world.generator import dumps_json
 
 RECORD = "rta-investigation/1"
@@ -51,7 +52,7 @@ def check(session: Mapping[str, Any]) -> dict[str, Any]:
     # The question names its event, so a statement may, too. As a source it counts only once looked up.
     # "detector-1/pattern-3" may be called "pattern-3" in a sentence, and so may "bank-a/a-1/pattern-3".
     parts = {part for i in returned for part in (i.partition("/")[2], i.rpartition("/")[2])}
-    names = {*returned, *parts, session["question"]["event_id"]}
+    names = {*returned, *parts, session["question"]["event_id"] or ""}
     known = {name.lower() for name in names}
     claims = []
     for claim in (session["answer"] or {"claims": []})["claims"]:
@@ -72,6 +73,8 @@ def check(session: Mapping[str, Any]) -> dict[str, Any]:
         "claims": claims,
         "backed": sum(c["status"] == BACKED for c in claims),
         "case_files": _case_files(items),
+        # A question about cases: what the answer lists, beside code's own list.
+        **({"cases": compare(session)} if "code_list" in session else {}),
     }
 
 
@@ -169,7 +172,7 @@ def answer_text(session: Mapping[str, Any]) -> str:
     checks, answer = session["checks"], session["answer"]
     if answer is None:
         why = "the model call failed" if session["outcome"] == "failed" else "no answer"
-        return f"NO ANSWER: {why} ({session['reason']})"
+        return "\n".join([f"NO ANSWER: {why} ({session['reason']})", *_cases(session)])
     lines = ["Answer:"]
     for claim, found in zip(answer["claims"], checks["claims"], strict=True):
         lines.append(f"- {_plain(claim['text'])}")
@@ -192,7 +195,17 @@ def answer_text(session: Mapping[str, Any]) -> str:
     if not checks["case_files"]:
         lines.append("No case file was opened.")
     lines.append("The check says where a statement comes from, not that it is true.")
-    return "\n".join(lines)
+    return "\n".join([*lines, *_cases(session)])
+
+
+def _cases(session: Mapping[str, Any]) -> list[str]:
+    return ["", *map(_line, comparison_lines(session))] if "cases" in session["checks"] else []
+
+
+def _line(text: str) -> str:
+    """A line of ours with a case id of the model in it: its indent, and the rest plain."""
+    words = text.lstrip(" ")
+    return text[: len(text) - len(words)] + _plain(words)
 
 
 def as_text(session: Mapping[str, Any]) -> str:
