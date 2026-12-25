@@ -160,6 +160,12 @@ def test_a_model_that_fails_leaves_its_session_and_a_failed_run(go):
     assert go(*STEPS, again="the model was gone")["status"] == "completed"
 
 
+def test_an_answer_that_rests_on_no_lookup_is_no_complete_run(go):
+    with pytest.raises(LiveRunFailed, match="no lookup brought anything"):
+        go(look("open_decision", "ev-99999"), answer(("I found nothing.",)))
+    assert go(*STEPS, again="Meko was down")["status"] == "completed"
+
+
 def test_an_answered_question_is_not_asked_again(go):
     assert go(*STEPS)["status"] == "completed"
     with pytest.raises(LiveRunRefused, match="has a complete run, and is not run again"):

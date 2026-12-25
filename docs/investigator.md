@@ -94,8 +94,9 @@ datapacks of that run. It needs that run complete, and the owner's yes.
    RTA_MEKO_MODE=live uv run rta ask --question 4 --memory live --run data/generated/exchange/<run> --live-confirm
    ```
 
-An answered question is not asked again, also not for a better answer. If the model or Meko fails, the session is kept
-as it is, and another try needs a reason: `--again "<why>"`. The session is published as it is, with our own reading.
+A complete run is not run again, also not for a better answer. If the model fails, or no lookup brings
+anything, the run has failed: its session is kept, and another try needs a reason, `--again "<why>"`. The session of a
+complete run is published as it is, with our own reading.
 
 Tests take this path with a stub in the model's place, once over HTTP to an MCP server on the same machine with FakeMeko
 in it. How live Meko ranks the exchange's memories for the model's own searches is not known.

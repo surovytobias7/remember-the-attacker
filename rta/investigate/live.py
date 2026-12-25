@@ -160,6 +160,8 @@ def body_of(source: Source, client: Any, tell: Callable[[Mapping[str, Any]], Non
                 raise LiveRunFailed(
                     f"the investigator gave no answer ({session['reason']})", repeatable=False
                 )
+            if not any(one["status"] == "ok" for one in lookups):  # the answer rests on nothing
+                raise LiveRunFailed("no lookup brought anything", repeatable=False)
         (run.directory / "live.json").write_bytes(dumps_json(run.record))
         return {"answer": session}
 
