@@ -128,7 +128,7 @@ def review(
         if not folded:
             st.markdown(f"**{T.TOUCHED}**")
         st.table(T.review_rows(told), hide_header=False)
-        st.caption(T.review_note(told))
+        st.caption(T.review_note())
     with st.expander(T.INDIRECT):
         st.markdown("\n".join(f"- {line}" for line in T.indirect(told)))
     with st.expander(T.REFUSALS):

@@ -9,7 +9,7 @@ person's bank signs with its key, and a detector in a process of its own keeps t
 evaluator's view and chosen for the story: a person at a bank does not have it.
 
 **When.** The replay has no clock of a person. The decision has the time of the withdrawal, or of the last
-decision that the advice rests on if that is later.
+decision or confirmation that the advice rests on if that is later.
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ from rta.detect import exchange_decision as D
 from rta.detect import second as S
 from rta.detect.exchange import Known, _iso
 from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, Run, replay
-from rta.detect.exchange_review import KEEP as KEPT
-from rta.detect.exchange_review import LOOK, NOTHING, Row, case_list, read_meko, review
+from rta.detect.exchange_review import LOWER, PROOF, Row, case_list, confirmations, read_meko, review
+from rta.detect.exchange_review import RELEASE as RELEASED
 from rta.detect.exchange_review_run import Reviewed, of
 from rta.detect.exchange_review_run import lines as review_lines
 from rta.detect.exchange_story import BANKS, KIND, SEED, when
@@ -71,7 +71,7 @@ def chosen(found: Reviewed) -> tuple[str, Row]:
     """The bank and the case for the story, by the rule above."""
     for name, one in found.banks.items():
         for row in one.rows:
-            if row.customer in found.genuine and row.advice not in (KEPT, LOOK, NOTHING):
+            if row.customer in found.genuine and row.advice in (RELEASED, PROOF, LOWER):
                 return name, row
     raise RuntimeError("no list has a genuine customer for whom something changes")
 
@@ -84,7 +84,8 @@ async def finish(done: Run, name: str, row: Row, choice: str) -> Finished:
     [(pattern, why)] = exchange.withdrawn.items()  # the story has one mistake
     decision = D.ADVICE[row.advice] if choice == ADVICE else {RELEASE: D.RELEASE, KEEP: D.KEEP}[choice]
     seen = [why["at"], row.shown.ts, *([row.other.ts] if row.other else [])]
-    said = D.sign(exchange, row, pattern, decision, max(map(epoch, seen)))
+    at = max(*map(epoch, seen), row.confirmed_at or 0)
+    said = D.sign(exchange, row, pattern, decision, at)
     person = MemoryGateway(store, PACKS[name], agent_id=AGENT, run_id=f"{RUNS[name]}-decisions")
     if await D.log(person, *said) is None:
         raise RuntimeError("Meko took no turn, so the decision is not kept")
@@ -94,8 +95,8 @@ async def finish(done: Run, name: str, row: Row, choice: str) -> Finished:
     held = await read_meko(reader, done.public)
     if held is None:
         raise RuntimeError("Meko lists no withdrawals or no turns now, so nothing can be read back")
-    own, runs = case_list(side.pipeline.decisions), {RUNS[name]}
-    [again] = [r for r in review(name, held, own, runs).rows if r.case_id == row.case_id]
+    own, runs, mine = case_list(side.pipeline.decisions), {RUNS[name]}, side.result().stats["feed"]
+    [again] = [r for r in review(name, held, own, runs, confirmations(mine)).rows if r.case_id == row.case_id]
     found = D.read(held.turns, exchange, held.withdrawn, own, runs)
     [decided] = [one for one in found.counted if one.case_id == row.case_id]
     chain = _chain(name, again, decided, held.withdrawn[pattern], exchange.known.get(pattern))
@@ -133,8 +134,8 @@ async def story(seed: int) -> tuple[Run, Reviewed]:
     world = S.read(KIND, seed)
     wrong = wrong_confirmation(world, (await replay(world, EXCHANGE)).sides)
     done = await replay(world, WITHDRAWN, wrong, whole=True)
-    decisions = {name: side.pipeline.decisions for name, side in done.sides.items()}
-    return done, await of(world, done.store, done.public, decisions)
+    results = {name: side.result() for name, side in done.sides.items()}
+    return done, await of(world, done.store, done.public, results)
 
 
 def run(seed: int, choice: str) -> tuple[Reviewed, Finished]:

@@ -25,14 +25,16 @@ The cases in which one counted are named as indirect and only for a look, withou
 derived from what is read from the bank's own turns, as far as they say it. If it came from the mistake over
 a pattern that only the other bank used, the bank's turns do not say so, and the case is missing there.
 
-**The advice** is a fixed rule of two actions (:func:`advise`). It knows no label, and nothing that an analyst
-has done since.
+**The advice** is a fixed rule of two actions (:func:`advise`), after one question: has the bank's own analyst
+confirmed the case as an attack (:class:`Confirmation`)? Then it stays as it is. The bank knows that itself,
+so no turn in Meko can say it. The rule knows no label. Without confirmations, :func:`review` gives the list
+of the two actions only, as it was at first: the investigator's question 5 is compared with that one.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from rta.detect.agents import Observation, PatternMatch
@@ -41,6 +43,7 @@ from rta.detect.decision_record import _mapping, read_turn
 from rta.detect.exchange import Exchange, Ref, _ref, new_key
 from rta.detect.exchange_detector import texts_of
 from rta.detect.exchange_record import read_part
+from rta.detect.features import epoch
 from rta.detect.pipeline import STEP_UP_AT, action_for, score_case
 from rta.memory import MekoError, MemoryGateway
 from rta.memory.reads import list_conversations, read_turns
@@ -53,9 +56,10 @@ RELEASE = "release"
 PROOF = "release, and ask for one more proof"
 LOWER = "lower to a hold"
 KEEP = "keep: other reasons are enough"
+CONFIRMED = "keep: your analyst has confirmed this attack"
 LOOK = "look again"
 NOTHING = "nothing to undo"
-ADVICE = (RELEASE, PROOF, LOWER, LOOK, KEEP, NOTHING)  # the order of the list
+ADVICE = (RELEASE, PROOF, LOWER, LOOK, KEEP, CONFIRMED, NOTHING)  # the order of the list
 
 # Why the score without the pattern cannot be said from the turn.
 NO_TURN = "Meko holds no turn of this decision"
@@ -80,6 +84,24 @@ def case_list(decisions: Iterable[Mapping[str, Any]]) -> dict[str, Own]:
     """The case list from a detector's decisions: every event at which it updated a case and logged a turn."""
     updates = (d for d in decisions if d["agent_called"])
     return {d["event_id"]: Own(d["account_id"], d["ts"], d["case_id"]) for d in updates}
+
+
+@dataclass(frozen=True)
+class Confirmation:
+    """The bank's own analyst confirmed an attack. Times are epoch seconds."""
+
+    events: frozenset[str]
+    at: int
+    withdrawn_at: int | None = None
+
+    def stood(self, moment: int) -> bool:
+        """Whether it was made before ``moment`` and not taken back by then."""
+        return self.at < moment and (self.withdrawn_at is None or self.withdrawn_at > moment)
+
+
+def confirmations(feed: Iterable[Mapping[str, Any]]) -> tuple[Confirmation, ...]:
+    """What a detector's analyst confirmed, from the ``feed`` in its run's statistics."""
+    return tuple(Confirmation(frozenset(f["event_ids"]), f["confirmed_at"], f["withdrawn_at"]) for f in feed)
 
 
 @dataclass(frozen=True)
@@ -111,6 +133,8 @@ class Row:
     looks: tuple[Look, ...]  # every decision in which the pattern counted, or for which it cannot be said
     other: Look | None = None  # a decision of the case without the pattern that weighs more than ``shown``
     derived: bool = False  # in one of the case's decisions a pattern counted that was derived from it
+    confirmed_at: int | None = None  # when the bank's analyst confirmed the case, if that is the advice
+    by_actions: str = ""  # the advice of the two actions alone, if the confirmation replaced it
 
 
 @dataclass(frozen=True)
@@ -319,8 +343,26 @@ def _derived(turns: Iterable[_Turn], withdrawn: Collection[Ref]) -> set[Ref]:
     return found - set(withdrawn)
 
 
-def review(bank: str, held: Held, own: Mapping[str, Own], runs: Collection[str]) -> Review:
-    """The list of the bank called ``bank``. ``own`` is its case list, ``runs`` its detector's run ids."""
+def _moment(held: Held, own: Mapping[str, Own]) -> int:
+    """When the list is made: after every decision and every withdrawal that it rests on."""
+    times = [*(one.ts for one in own.values()), *(why["at"] for why in held.withdrawn.values())]
+    return max(map(epoch, times), default=0)
+
+
+def _confirmed(row: Row, cases: Mapping[tuple[str, str], int]) -> Row:
+    """The row with the analyst's word before the rule's, if there is one and something was done."""
+    at = cases.get((row.customer, row.case_id))
+    if at is None or row.advice == NOTHING:
+        return row
+    return replace(row, advice=CONFIRMED, confirmed_at=at, by_actions=row.advice)
+
+
+def review(
+    bank: str, held: Held, own: Mapping[str, Own], runs: Collection[str],
+    confirmed: Iterable[Confirmation] = (),
+) -> Review:  # fmt: skip
+    """The list of the bank called ``bank``. ``own`` is its case list, ``runs`` its detector's run ids, and
+    ``confirmed`` what its own analyst confirmed."""
     read = [turn for turn in map(_read, held.turns) if turn is not None]
     withdrawn, derived = set(held.withdrawn), _derived(read, held.withdrawn)
     mine: dict[str, list[_Turn]] = {event_id: [] for event_id in own}
@@ -348,6 +390,11 @@ def review(bank: str, held: Held, own: Mapping[str, Own], runs: Collection[str])
         Row(*case, LOOK, max(looks, key=lambda x: (_then(x), _score(x.then))), tuple(looks), derived=True)
         for case, (touched, _, looks) in cases.items() if looks and not touched
     ]  # fmt: skip
+    moment, known = _moment(held, own), {}
+    for one in sorted(confirmed, key=lambda one: one.at, reverse=True):  # the first one is the one named
+        if one.stood(moment):
+            known |= {(own[e].customer, own[e].case_id): one.at for e in one.events if e in own}
+    rows, only = ([_confirmed(row, known) for row in part] for part in (rows, only))
     return Review(
         bank,
         tuple(sorted(rows, key=lambda row: (ADVICE.index(row.advice), row.shown.ts))),

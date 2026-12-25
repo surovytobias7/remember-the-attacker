@@ -25,6 +25,14 @@ changed, 4 of them of genuine customers, so 2 of attacked ones).
 - What the two actions alone would advise is still counted beside it, so that the numbers of the first rule stay visible.
 - The list is counted again on the same 40 development worlds, and the new numbers are published whatever they are.
 
+**What came out,** the same in both kinds of worlds. The mistake touched the same 17 cases, and the two actions alone still
+say what they said: 6 cases changed, 4 of them of genuine customers. The banks' analysts had confirmed 8 of the 17. For 7
+of these the block stays with either rule. The eighth is C0086, so the list now advises to change 5 cases, not 6, in the
+same 5 worlds. Four are of genuine customers. The fifth is of an attacked one (world 107): no analyst had confirmed that
+attack, and the advice is still to release the customer and ask for one more proof. Had only confirmations before the
+withdrawal counted, the same 5 cases would be left. Of the cases only for a look, 21 of 28 are confirmed attacks (without
+reuse 18 of 21).
+
 **What stays.** The rule of the two actions, the scores, and which cases are on the list. The investigator's question 5 was
 compared with a list of the first rule, and that comparison stays as it was: without confirmations the code gives the first
 rule's list.

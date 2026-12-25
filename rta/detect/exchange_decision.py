@@ -69,7 +69,7 @@ DECISIONS = {
     HOLD: "lower it to a hold",
     KEEP: "keep it as it is",
 }
-ADVICE = {R.RELEASE: RELEASE, R.PROOF: PROOF, R.LOWER: HOLD, R.KEEP: KEEP, R.LOOK: LOOK}
+ADVICE = {R.RELEASE: RELEASE, R.PROOF: PROOF, R.LOWER: HOLD, R.KEEP: KEEP, R.CONFIRMED: KEEP, R.LOOK: LOOK}
 
 # Why, in a fixed word, because free text could name a customer. The word follows from the other two.
 STRICTER = (RELEASE, PROOF, HOLD, LOOK, KEEP)  # each stricter than the one before

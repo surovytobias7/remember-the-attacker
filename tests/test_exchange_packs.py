@@ -102,8 +102,8 @@ def test_a_bank_s_review_opens_its_own_datapack_and_the_shared_one(
     done, _ = ran
     for name, side in done.sides.items():
         since = len(done.store.calls)
-        decisions = {name: side.pipeline.decisions}
-        found = asyncio.run(exchange_review_run.of(world, done.store, done.public, decisions))
+        results = {name: side.result()}
+        found = asyncio.run(exchange_review_run.of(world, done.store, done.public, results))
         assert found.banks[name].rows
         assert opened(done.store, since) == {OWN[name], PATTERNS}
 
@@ -112,8 +112,8 @@ def test_a_person_s_decision_stays_in_the_bank_s_own_datapack(
     world: World, ran: tuple[Run, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     done, _ = ran
-    decisions = {name: side.pipeline.decisions for name, side in done.sides.items()}
-    found = asyncio.run(exchange_review_run.of(world, done.store, done.public, decisions))
+    results = {name: side.result() for name, side in done.sides.items()}
+    found = asyncio.run(exchange_review_run.of(world, done.store, done.public, results))
     name, row = exchange_decision_run.chosen(found)
     copied: list[FakeMeko] = []
     deepcopy = exchange_decision_run.copy.deepcopy

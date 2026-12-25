@@ -92,7 +92,9 @@ def test_the_prompt_adds_one_lookup_and_a_list_of_cases_and_no_hint():
     # Every action of the review list can be chosen, in the order of the alphabet.
     offered = agent.CASES.schema["properties"]["cases"]["items"]["properties"]["advice"]["enum"]
     assert offered == sorted(cases.ACTIONS)
-    assert {words for words, _ in cases.ACTIONS.values()} == {*exchange_review.ADVICE}
+    # Except the bank's own confirmation: this question is compared with the rule of the two actions alone.
+    words = {words for words, _ in cases.ACTIONS.values()}
+    assert words == {*exchange_review.ADVICE} - {exchange_review.CONFIRMED}
     assert agent.hashes(PIN) != agent.hashes(PIN, agent.CASES)
 
 
@@ -361,9 +363,11 @@ def test_the_tab_shows_the_same_comparison(memory, advised, same, words):
 def test_the_list_in_the_session_is_the_review_list_without_its_customers(memory):
     done, _ = investigate(memory, *WAY, verdict(RIGHT))
     listed, own = done["code_list"], review_run().banks["bank-b"]
-    assert [(row["case"], cases.ACTIONS[row["advice"]][0]) for row in listed["cases"]] == [
-        (row.case_id, row.advice) for row in own.rows
-    ]
+    # The rule of the two actions alone: the list has since learned what the bank's analyst confirmed.
+    assert {row["case"]: cases.ACTIONS[row["advice"]][0] for row in listed["cases"]} == {
+        row.case_id: row.by_actions or row.advice for row in own.rows
+    }
+    assert exchange_review.CONFIRMED in {row.advice for row in own.rows}
     assert [row["case"] for row in listed["indirect"]] == [row.case_id for row in own.indirect]
     text = json.dumps(done)
     assert not any(row.customer in text for row in (*own.rows, *own.indirect))

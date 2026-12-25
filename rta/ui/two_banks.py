@@ -31,8 +31,8 @@ from rta.detect.exchange_count import ALONE, EXCHANGE, WITHDRAWN, WRONG, Run, re
 from rta.detect.exchange_decision_run import ADVICE as ADVISED
 from rta.detect.exchange_decision_run import KEEP as KEPT
 from rta.detect.exchange_decision_run import RELEASE, Finished, chosen, finish
-from rta.detect.exchange_review import ADVICE, KEEP, LOOK, Row
-from rta.detect.exchange_review_run import Reviewed, beside, said
+from rta.detect.exchange_review import ADVICE, CONFIRMED, KEEP, LOOK, Review, Row
+from rta.detect.exchange_review_run import CHANGES, Reviewed, beside, said
 from rta.detect.exchange_review_run import of as review_of
 from rta.detect.exchange_story import BANKS, called, parents, when
 from rta.detect.exchange_world import wrong_confirmation
@@ -112,7 +112,7 @@ async def _tell() -> Told:
         silent[story.stopped.decision["event_id"]],
         result,
         {name: {f["feed_id"]: set(f["event_ids"]) for f in r.stats["feed"]} for name, r in results.items()},
-        await review_of(world, done.store, done.public, {name: r.decisions for name, r in results.items()}),
+        await review_of(world, done.store, done.public, results),
         done,
     )
 
@@ -211,10 +211,12 @@ def ran(told: Told) -> str:
 
 def taken_back(told: Told) -> str:
     bank, row = chosen(told.reviewed)
+    touched = {one.customer for one in _listed(told)}
     return (
         f"**{BANKS[told.story.withdrawn['signed_by']]} has withdrawn the pattern.** Both detectors now reject"
-        f" it, also a planted copy. But the block of customer {row.customer} still stands: a withdrawal"
-        f" undoes no earlier decision. You are {BANKS[bank]}'s analyst. Decide."
+        f" it, but no earlier decision is undone. Of the {_number(len(touched))} customers whom the mistake"
+        f" touched, one is left to {BANKS[bank]}'s analyst, that is, to you: without it, {row.customer} would"
+        " have been held, not blocked. Decide."
     )
 
 
@@ -299,26 +301,25 @@ def review_rows(told: Told) -> list[dict[str, str]]:
         for row in one.rows:
             then, without = said(row.shown)
             more = beside(row)
-            if row.other is not None and row.advice != LOOK:
+            if row.other is not None and row.advice not in (LOOK, CONFIRMED):
                 more.insert(0, f"without it: {said(row.other)[1]} on {_whole(when(row.other.ts))}")
             rows.append(
                 (ADVICE.index(row.advice), row.shown.ts, {
                     "Bank": _whole(BANKS[name]), "Customer": row.customer, "When": _whole(when(row.shown.ts)),
                     "The detector did": then, "Without the mistake": without,
-                    "What to do": f"**{row.advice}**" + (f" ({'; '.join(more)})" if more else ""),
+                    "What to do": (f"**{row.advice}**" if row.advice in CHANGES else row.advice)
+                    + (f" ({'; '.join(more)})" if more else ""),
                     "Evaluator's view": "genuine" if row.customer in told.reviewed.genuine else "attacked",
                 })
             )  # fmt: skip
     return [row for *_, row in sorted(rows, key=lambda x: x[:2])]
 
 
-def review_note(told: Told) -> str:
-    only = {row.customer for one in told.reviewed.banks.values() for row in one.indirect}
+def review_note() -> str:
     return (
-        "**A fixed rule gives the advice, and it releases nobody: a person does.** Each bank reads its own"
-        " decisions in its own part of Meko, and finds the customers in its own case list. The score without"
-        " the mistake is computed again from the decisions. No detector signs a decision, so it is no proof."
-        f" {_number(len(only)).capitalize()} more customers are only for a look (below)."
+        "**A fixed rule gives the advice, and it releases nobody: a person does.** What a bank's own analyst"
+        " has confirmed as an attack stays. Each bank reads its own decisions in its own part of Meko. The"
+        " score without the mistake is computed again from them. No detector signs them, so it is no proof."
     )
 
 
@@ -326,8 +327,12 @@ INDIRECT = "Only for a look: a pattern counted that was derived from the mistake
 
 
 def indirect(told: Told) -> list[str]:
+    def who(one: Review, advice: str) -> str:
+        return ", ".join(dict.fromkeys(row.customer for row in one.indirect if row.advice == advice))
+
     lines = [
-        f"**{BANKS[name]}:** {', '.join(dict.fromkeys(row.customer for row in one.indirect))}"
+        f"**{BANKS[name]}:** {who(one, LOOK) or 'nobody'}"
+        + (f". Its analyst has already confirmed: {known}" if (known := who(one, CONFIRMED)) else "")
         for name, one in told.reviewed.banks.items() if one.indirect
     ]  # fmt: skip
     return [*lines, "Such a pattern stands on its own confirmation, so it still counts."]
