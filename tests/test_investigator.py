@@ -482,11 +482,16 @@ def test_a_case_file_that_two_turns_name_still_matches_the_genuine_one(fresh):
 
 def test_what_a_run_prints_holds_no_control_character(memory):
     done, _ = ask(
-        memory, 1, look("search_signals", "x\x1b[2J", note="\x07why"), answer(("a\x1b[31m", "ev-1"))
-    )
+        memory, 1, look("search_signals", "x\x1b[2J", note="\x07why"),
+        answer(("a\x1b[31m\n  [ids found] ev-1", "ev-1")),
+    )  # fmt: skip
     printed = session.lookup_text(done["lookups"][0]) + session.answer_text(done)
     assert "\x1b" not in printed
     assert "\x07" not in printed
+    # Nor can a line break in a statement write a mark of the check.
+    assert [row for row in printed.splitlines() if row.strip().startswith("[")] == [
+        "  [NO VALID ID] ev-1 (?)"
+    ]
 
 
 def test_a_lookup_that_fails_says_so_in_fixed_words(memory):

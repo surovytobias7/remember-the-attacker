@@ -132,20 +132,21 @@ MARKS = {
 
 
 def _plain(text: str) -> str:
-    """Without control characters: the text holds words of a model and ids from Meko."""
-    return "".join(c if c.isprintable() or c == "\n" else "?" for c in text)
+    """One line without control characters. Words of a model and ids from Meko may hold any, and a line break
+    could write a mark of the check that the check did not make."""
+    return "".join(c if c.isprintable() else "?" for c in " ".join(text.split()))
 
 
 def lookup_text(lookup: Mapping[str, Any]) -> str:
     """One step: why, what was looked up, and what came back with what code found about it."""
-    lines = [f"{lookup['n']}. {lookup['tool']}: {lookup['argument']}"]
+    lines = [f"{lookup['n']}. {lookup['tool']}: {_plain(lookup['argument'])}"]
     if lookup["note"]:
-        lines.append(f"   why: {lookup['note']}")
+        lines.append(f"   why: {_plain(lookup['note'])}")
     if lookup["status"] != "ok":
         lines.append(f"   {lookup['status'].upper()}: {lookup['message']}")
     for item in lookup["items"]:
-        lines.append(f"   - {item['kind']} {item['id']}: {item['code_check']}")
-    return _plain("\n".join(lines))
+        lines.append(f"   - {item['kind']} {_plain(item['id'])}: {item['code_check']}")
+    return "\n".join(lines)
 
 
 def answer_text(session: Mapping[str, Any]) -> str:
@@ -156,15 +157,18 @@ def answer_text(session: Mapping[str, Any]) -> str:
         return f"NO ANSWER: {why} ({session['reason']})"
     lines = ["Answer:"]
     for claim, found in zip(answer["claims"], checks["claims"], strict=True):
-        lines.append(f"- {claim['text']}")
-        ids = [f"{i} ({', '.join(found['came_with'].get(i, ['?']))})" for i in claim["ids"]]
-        lines.append(f"  {MARKS[found['status']]} {', '.join(ids).replace('_', ' ') or 'none given'}")
+        lines.append(f"- {_plain(claim['text'])}")
+        ids = [
+            f"{_plain(i)} ({', '.join(found['came_with'].get(i, ['?'])).replace('_', ' ')})"
+            for i in claim["ids"]
+        ]
+        lines.append(f"  {MARKS[found['status']]} {', '.join(ids) or 'none given'}")
         for name in [*found["unknown_ids"], *found["unknown_in_text"]]:
-            lines.append(f"  not returned by any lookup: {name}")
+            lines.append(f"  not returned by any lookup: {_plain(name)}")
         for name, why in found["rejected_ids"].items():
             lines.append(f"  code rejected {name}: {why}")
     if answer["not_found"]:
-        lines.append(f"Not found out: {answer['not_found']}")
+        lines.append(f"Not found out: {_plain(answer['not_found'])}")
     lines.append(
         f"Check: {checks['backed']} of {len(checks['claims'])} statements give only ids that came back."
     )
@@ -174,7 +178,7 @@ def answer_text(session: Mapping[str, Any]) -> str:
     if not checks["case_files"]:
         lines.append("No case file was opened.")
     lines.append("The check says where a statement comes from, not that it is true.")
-    return _plain("\n".join(lines))
+    return "\n".join(lines)
 
 
 def as_text(session: Mapping[str, Any]) -> str:
@@ -187,4 +191,4 @@ def as_text(session: Mapping[str, Any]) -> str:
         f"Memory: {session['memory']['meko']} Meko, development world {session['memory']['world']}.",
     ]
     steps = [lookup_text(lookup) for lookup in session["lookups"]]
-    return _plain("\n\n".join(["\n".join(head), *steps, answer_text(session)]))
+    return "\n\n".join(["\n".join(head), *steps, answer_text(session)])
