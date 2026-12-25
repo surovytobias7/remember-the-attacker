@@ -155,7 +155,7 @@ def test_each_caveat_is_said_once_on_a_screen(runs: Path, monkeypatch: pytest.Mo
         _press(at, button)
         once()
     _go(at, B.TAB)
-    for button in (B.START, B.WITHDRAW, B.CONFIRM):
+    for button in (B.START, B.WITHDRAW, f"Release {B.chosen(B.tell().reviewed)[1].customer}", B.CONFIRM):
         _press(at, button)
         once()
     _go(at, FIVE[3])

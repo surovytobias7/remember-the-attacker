@@ -51,6 +51,16 @@ def register(commands: argparse._SubParsersAction) -> None:
         " such a mistake changes an action on all development worlds",
     )  # fmt: skip
     exchange.add_argument(
+        "--decide", choices=("advice", "release", "keep"), default=None,
+        help="with --review: a person decides one case of the list, as advised or otherwise; the bank signs"
+        " it, keeps it in Meko and reads it back",
+    )  # fmt: skip
+    exchange.add_argument(
+        "--world", type=int, choices=(101, 113, 114), default=None,
+        help="with --decide: another development world, in which the list advises a release (default: the"
+        " story's, 101)",
+    )  # fmt: skip
+    exchange.add_argument(
         "--processes", type=int, default=None, metavar="N",
         help="with --count: how many worlds to replay at once (default: one per processor core, at most 4)",
     )  # fmt: skip
@@ -71,6 +81,10 @@ def _refusal(args: argparse.Namespace) -> str | None:
     """What does not go together."""
     if args.rehearsal is not None and args.publish is None:
         return "--rehearsal goes with --publish"
+    if args.decide is not None and (not args.review or args.count):
+        return "--decide goes with --review, without --count"
+    if args.world is not None and args.decide is None:
+        return "--world goes with --review --decide"
     if args.publish is not None and (
         args.count or args.complete_turns or args.review or args.memory == "live"
     ):
@@ -102,7 +116,7 @@ def _exchange(args: argparse.Namespace) -> int:
             return 2
         return _count(args)
     if args.review:
-        return _review()
+        return _review() if args.decide is None else _decide(args)
     from rta.detect import exchange_story as story
 
     print(f"world {story.SEED}, no reuse; two banks, two detectors, a process for each", flush=True)
@@ -238,6 +252,16 @@ def _review() -> int:
     print(f"world {story.SEED}, no reuse; each bank reads its own decision turns from Meko (here FakeMeko)\n")
     print("\n".join(review.lines(review.run())))
     print("\nOne chosen development world, with rules agents. How often it matters: docs/exchange.md")
+    return 0
+
+
+def _decide(args: argparse.Namespace) -> int:
+    from rta.detect import exchange_decision_run as decision
+
+    seed = args.world or decision.SEED
+    print(f"world {seed}, no reuse; each bank reads its own decision turns from Meko (here FakeMeko)\n")
+    print("\n".join(decision.lines(*decision.run(seed, args.decide))))
+    print("\nOne chosen development world, with rules agents: docs/exchange.md")
     return 0
 
 
