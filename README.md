@@ -36,6 +36,13 @@ also empty at first, met the forgery ([both decisions](docs/three-decisions.md))
 _Meko's own portal, 24 December 2026: development world, fixed rules, not a study result. Cropped, lines left
 out at the torn edges, account details hidden; dark bars and outlines are ours._
 
+**Two banks can teach each other, too** ([how](docs/exchange.md); opt-in, on FakeMeko so far). Each signs with its own
+key, and Meko holds how an attack went, never whose account it was. The trace shows which pattern was derived from
+which. An analyst who was wrong withdraws the confirmation, and both detectors stop using it.
+
+**An analyst can ask why.** [A Claude agent](docs/investigator.md) looks up the answer in the shared memory itself, also
+on FakeMeko so far. It can only read. Code checks that it really saw every record it cites.
+
 ## Try it
 
 Needs Git and [uv](https://docs.astral.sh/uv/getting-started/installation/) 0.13+, no API key.
@@ -46,7 +53,7 @@ cd remember-the-attacker
 uv run --extra ui rta demo      # opens http://127.0.0.1:8501
 ```
 
-Open the tab **Why Meko? A second detector**; press **Start detector B**.
+Open the tab **Why Meko? A second detector**; press **Start detector B**. Then open **Two banks** and **Ask why**.
 
 ## How it works
 
@@ -98,10 +105,15 @@ On FakeMeko and twenty months we developed on (not a study result),
 attacks with A's patterns, 34 with Meko but without them and 36 without Meko; it flagged 43, 38 and 47 of 2,680 genuine
 customers. One that ran all the time caught 110.
 
-A plain shared list does as well. Nearly all the gain is against help-desk resets (the help desk is tricked), unlike the
-attack in the four steps above. If we flag about 4 to 5 times as many genuine customers, the patterns add one attack or
-none. With fixed rules, [a table of exact identifiers](docs/shared-identifiers.md) without Meko catches more: 97, against
-71.
+A plain shared list does about as well: 68. Nearly all the gain is against help-desk resets (the help desk is tricked),
+unlike the example above. If we flag about 4 to 5 times as many genuine customers, the patterns add one attack or none.
+With fixed rules, [a table of exact identifiers](docs/shared-identifiers.md) without Meko catches more: 97 of 120,
+against 71 with A's patterns from Meko.
+
+[Two banks that teach each other](docs/exchange.md), with fixed rules on the same months: where attackers reuse no
+device or payee, they catch **58 of 120** returning attacks, against 46 when each learns alone; otherwise 99 against 96.
+They flag 53 and 54 of 2,680 genuine customers, against 51. Again a plain list does as well, and most of the gain is the
+help-desk reset.
 
 ## On live Meko
 
