@@ -14,7 +14,8 @@ before: the case must open like the pattern and follow at least four of its step
 order and at a similar pace. It may skip some. No score and no rule is new. For one detector on its own nothing
 changes: a test replays two development worlds and gets the same decisions.
 
-What a second detector gets from it is counted in [its own study](second-detector.md).
+What a second detector gets from it is counted in [its own study](second-detector.md). In another opt-in mode
+[both detectors teach each other](exchange.md), each with a key of its own, and can take a mistake back.
 
 ## Why it needs a signature
 

@@ -114,7 +114,7 @@ And one card is a table, on the screen for the whole of its shot:
 
 ### 1. One attack, twice (0:00-0:13)
 
-**Screen:** the demo's first screen without its title, still, as large as the picture allows: "Never flagged"
+**Screen:** the demo's tab "One attack, step by step" without its title, still, as large as the picture allows: "Never flagged"
 beside "Blocked 13 min before the cash-out", the sentence on why, and the chart. An outline goes round each
 result as it is spoken. Nothing else moves.
 
@@ -162,7 +162,7 @@ plays no part. Every decision keeps such a trace." (41 words)
 
 ### 6. What if the analyst had not confirmed it? (1:30-1:42)
 
-**Screen:** the first screen again, now with its title and the button beside it. The viewer is the analyst (see
+**Screen:** the same tab again, now with its title and the button beside it. The viewer is the analyst (see
 [`docs/ui.md`](ui.md#what-you-can-try-in-one-minute)) and presses two buttons, each with an outline:
 
 1. **Teach the detector yourself** takes the confirmation "confirmed-2" away. The yellow line says that nobody
@@ -177,7 +177,7 @@ the block is back." (22 words)
 
 ### 7. The easy case: the same device (1:42-2:04)
 
-**Screen:** the same first screen for another attack, W2-02 (picker "Attack in the chart"): "Blocked only at
+**Screen:** the same tab for another attack, W2-02 (picker "Attack in the chart"): "Blocked only at
 the cash-out" beside "Blocked 34 min before the cash-out", and the sentence "used the same device
 (confirmed-1)". Then the decision trace: the identifier is "looked up in process, not by search", so not in
 Meko.

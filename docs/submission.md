@@ -163,7 +163,7 @@ restarted or a second detector rejects what Meko returns. An opt-in mode changes
 an attack signs its pattern, and another one takes the pattern from Meko and checks the signature first, so a
 planted "confirmed attack" without the key is rejected ([shared memory](shared-memory.md)). It is off in the
 study and in `rta run`. On live Meko it ran once, on one development world: detector 2 caught 3 of 6 returning
-attackers, as on FakeMeko; counted offline, it catches none without Meko ([the live result](live-second-detector.md#the-live-result)). The demo's second tab shows it: a detector that starts
+attackers, as on FakeMeko; counted offline, it catches none without Meko ([the live result](live-second-detector.md#the-live-result)). The demo's first tab shows it: a detector that starts
 empty stops an attack with a pattern from Meko, and rejects a forged one ([how](ui.md#why-meko-a-second-detector)).
 
 On the 20 development worlds, on FakeMeko, a second detector starts empty after the last confirmed attack:
