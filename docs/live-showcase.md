@@ -67,6 +67,12 @@ It took 74 minutes. It was not the first start of this run. Every number of this
 attacks were blocked on live Meko too, `case-0039` at 93 and `case-0045` at 84. There live Meko also returned another
 customer's case with the same steps, so the recalled pattern did not stand alone.
 
+**What the 33 and the 55 mean** (read by hand on 24 December 2026 from the run's own files and Meko's search log, neither
+in Git): the run asked the log too early. Meko's log holds all 239 pattern searches of the run, also all 88 behind the
+gaps. But when the run looked, 2 to 4 seconds after the time that Meko gives a search, none of the 88 showed up yet. The 33 rows it
+found belong to earlier searches with exactly the same words, at least 20 seconds old. So "found" and "not found" say
+nothing about whether Meko logged a search. No decision used the log.
+
 ## When
 
 - **In December, before 31 December 18:00.** What is left of the month's quota expires that night, and the
@@ -303,7 +309,8 @@ After the run of 24 December 2026 these pages were opened, the same evening. "Se
 4. **Patterns datapack, Self-learning:** the logged pattern searches with Meko's own quality bands.
    Screenshot: one search of a case that the log names. Not the list: its newest searches are from wave 3's
    days.
-   *Seen:* only the summary, 239 searches. No single search was opened.
+   *Seen:* the summary, 239 searches, and the list, which [holds every search of the run](#the-live-result).
+   No single search was opened.
 5. **The database** has no page here that we know of. The log counts what this run committed there, from the
    line `in PostgreSQL ...` on. Screenshot: these lines.
 

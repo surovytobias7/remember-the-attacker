@@ -8,9 +8,9 @@ gap. When the analyst later confirms an attack, code checks every open gap again
 It is an opt-in explanation ([`rta/detect/retrieval_gaps.py`](../rta/detect/retrieval_gaps.py),
 `replay_world(..., retrieval_gaps=True)`), off in every arm. Only the demo turns it on, in the
 [Meko context tab](ui.md), and the [live showcase](live-showcase.md), which ran on live Meko on
-24 December 2026. Of the 88 searches behind its gaps, 33
-were found in Meko's search log and 55 were not
-([the result](live-showcase.md#the-live-result)).
+24 December 2026. Meko logged all 88 searches behind its gaps, but the run looked before they showed up: it
+found an earlier search with the same words for 33 and none for 55
+([what that means](live-showcase.md#the-live-result)).
 
 **A gap is not a missed attack.** Genuine customers get stepped up too. The arm cannot know which case
 is an attack, so a gap is a question for the analyst.
@@ -101,8 +101,9 @@ never stops the decider's searches. A failed or refused call is recorded with it
 
 On development world 100, waves 1 and 2, that is 72 looks into the log, 1 search and 1 replay, on top of
 the decider's 190 pattern searches. On live Meko this would be a real cost, and the log lookup reads
-only the newest ten rows, so other agents' searches could push the row away. Both are reasons why it is
-refused on the live path. The one exception is the [live showcase](live-showcase.md): one development
+only the newest ten rows, so other agents' searches could push the row away. It also comes too early: in the live
+showcase a search did not show up yet 2 to 4 seconds after the time that Meko gives it, and for 33 of 88 an older one
+with the same words was taken for it. These are reasons why it is refused on the live path. The one exception is the [live showcase](live-showcase.md): one development
 world, on its own allocation, outside the study.
 
 ## Tests
