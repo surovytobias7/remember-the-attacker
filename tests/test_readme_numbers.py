@@ -203,6 +203,12 @@ def test_the_library_on_live_meko():
     assert f"With {run['library']['patterns']} patterns stored" in README
     assert f"usable for {live['found']} of {live['of']} case updates;" in README
     assert f"FakeMeko reached {fake['found']}, a random pick {chance:.0f}" in README
+    again = result("library-extra-live.json")["this_run"]["hit_at_3"]["updates"]
+    assert again["of"] == live["of"]
+    assert (
+        "With one more word in each question (an opt-in, not in the study), a second run reached"
+        f" {again['found']} "
+    ) in README
 
 
 def test_the_claude_agents_on_live_meko():

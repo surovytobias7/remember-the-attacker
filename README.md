@@ -117,10 +117,11 @@ _Not study results: single runs on development or tuning months. The first three
   back in 5 of 5 searches and was rejected each time ([every catch](docs/live-second-detector.md#the-live-result)).
 - **A demonstration.** Meko stored 233 decisions and their case files, six playbooks and three pattern cards
   ([what is incomplete](docs/live-showcase.md#the-live-result)).
-- **With 60 patterns stored, live Meko chose worse than chance.** At least one of the three it returned was usable for
-  110 of 224 case updates; FakeMeko reached 219, a random pick 171
-  ([the count](docs/pattern-library.md#the-live-result)). Likely cause: live Meko about halves the score of a memory
-  that holds every word of the question ([why](docs/library-ranking.md)).
+- **With 60 patterns stored, live Meko first chose worse than chance.** At least one of the three it returned was usable
+  for 110 of 224 case updates; FakeMeko reached 219, a random pick 171
+  ([the count](docs/pattern-library.md#the-live-result)). Likely cause: it about halves the score of a memory that holds
+  every word of the question. With one more word in each question (an opt-in, not in the study), a second run reached
+  223 ([why](docs/library-ranking.md)).
 - **With Claude agents** (15-16 December), 97.0% of actions on case updates matched FakeMeko's. Points for recalled
   memories changed one action in 446, wrongly blocking a genuine customer (new attacks left out). In
   these runs, live Meko almost always left out other cases' notes that hold every word of the question

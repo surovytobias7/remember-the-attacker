@@ -116,7 +116,7 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
 - **We saw no old answers to repeated questions,** which another team reported
   ([yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588)), but few were repeated within minutes.
-- **On 24 December 2026 three more runs, all on development worlds with rules agents and none a study
+- **On 24 December 2026 four more runs, all on development worlds with rules agents and none a study
   result:**
   - [Two detectors](live-second-detector.md#the-live-result) that share only two Meko datapacks and a signing key. The
     second one started empty and caught 3 of 6 returning attackers; on FakeMeko 3, offline without Meko 0, and with
@@ -125,8 +125,11 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   - [The live showcase](live-showcase.md#the-live-result): 233 decision turns with their case files, six playbooks and
     three pattern cards. 6 of 2,087 events were decided otherwise than on FakeMeko. Meko logged all 88 searches
     behind its retrieval gaps, but the run looked too early to find them.
-  - [A library of 60 patterns](pattern-library.md#the-live-result): for 110 of 224 case updates the three patterns
+  - [A library of 60 patterns](pattern-library.md#the-live-result), in two runs. In the first, for 110 of 224 case updates the three patterns
     returned held one that code accepts. On FakeMeko it was 219, and three at random would do it for 171.
+    A [second run](library-ranking.md#the-live-result-with-one-more-word) had one more word in each question, an opt-in
+    that the study does not use. It gave 223, but for 11 of 205 updates of attacks the first accepted pattern was of
+    another kind of attack.
 - **[One live decision, step by step](live-evidence.md#one-live-decision-step-by-step):** a returning attack
   is blocked before the cash-out. Code accepted two of the three patterns that live Meko returned, and no
   exact identifier matched. The points for these memories did not decide it: without them, and with the

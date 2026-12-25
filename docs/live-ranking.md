@@ -183,7 +183,8 @@ score cannot push one out, because there are only three.
 **It fits the live runs**, where live Meko lost nearly all of these signals and [no action depended on
 it](live-evidence.md#the-same-action). It would be different for a detector that has more patterns than places in the
 answer ([a larger library](pattern-library.md)). There a pattern with every word would fall behind others, and that is
-where the extra word could help. That is counted on [a page of its own](library-ranking.md).
+where the extra word could help. [One live run](library-ranking.md#the-live-result-with-one-more-word) asked 60 patterns
+with it, without a detector: 223 of 224 case updates got a pattern that code accepts, and 110 in the run without the word.
 
 ### Why the setting is still kinder than live Meko
 
@@ -254,7 +255,9 @@ It does not go together with the [retrieval gaps](retrieval-gaps.md) and the com
 
 ## What this does not show
 
-- **Nothing new about live Meko.** The one live test is still the probe, with twelve made-up memories.
+- **Nothing new about live Meko.** On live Meko the extra word was tried twice, both times without a detector: in the
+  probe, with twelve made-up memories, and in [one run of a library of 60
+  patterns](library-ranking.md#the-live-result-with-one-more-word).
 - **Not that the extra word is harmless live.** In the probe it moved the similarities by up to 0.06, some down and
   some up. On FakeMeko it lowers all of them by the same factor, so the order stays (only a memory
   just above the lower limit of `memory_search` can drop out).
