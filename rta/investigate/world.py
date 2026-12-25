@@ -77,6 +77,8 @@ class Memory:
     decided: RunResult | None = field(default=None, repr=False)  # detector 2's run, for the demo alone
     # The banks' public keys by name, if each detector signs with a key of its own (rta.investigate.signers).
     trust: Mapping[str, str] | None = None
+    # An open gateway to read through, in place of a new one on ``transport`` (rta.investigate.live).
+    gateway: Any = field(default=None, repr=False)
 
 
 async def _detector(
