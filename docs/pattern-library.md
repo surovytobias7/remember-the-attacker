@@ -183,8 +183,9 @@ What is left for a search:
   once at its start.
 - **A short list for someone who reads it.** Code accepts 25 of 60 patterns on average, too many for an
   analyst or a model. On FakeMeko the search put an accepted one first for 192 to 217 of
-  the 224 updates, in the orders of writing we counted; on live Meko for 107. Code could shorten the list too, by the strength of the match. We have not compared
-  the two.
+  the 224 updates, in the orders of writing we counted; on live Meko for 107, and for 210 with
+  [one more word](library-ranking.md#the-live-result-with-one-more-word) in each question. Code could shorten the list
+  too, by the strength of the match. We have not compared the two.
 - **Text without steps**, such as an analyst's note or a playbook, where code has nothing to check. This
   page does not measure that.
 
@@ -218,6 +219,11 @@ The run calls nothing of it incomplete.
 It took 3 minutes. Every number of this section is from [`results/library-live.json`](results/library-live.json).
 <!-- /live-result -->
 
+**A second live run, the same day, with one more word in each question:** the top 3 held an accepted pattern for 223 of the
+224 updates. For 11 of 205 updates of attacks the first accepted one had another playbook, which did not happen above. The
+word is an opt-in that the study does not use
+([the live result with one more word](library-ranking.md#the-live-result-with-one-more-word)).
+
 ## The live run
 
 **It <!-- live-status -->ran on live Meko on 24 December 2026 ([the live result](#the-live-result))<!-- /live-status -->.** `rta library --live-confirm` stores the 60 patterns in one new datapack on live Meko and
@@ -238,8 +244,8 @@ It takes about 3 minutes and one datapack of the plan's 50. It fits in December 
 leaves about 290 context searches, or before it: the showcase needs 415 to start, and about 570 would be
 left.
 
-The live answers are compared with live Meko's lower score for a pattern that holds every word of the question, and a
-second run with one more word in each question is prepared: [why live Meko chose as it did](library-ranking.md).
+The live answers are compared with live Meko's lower score for a pattern that holds every word of the question, and with
+those of a second run with one more word in each question: [why live Meko chose as it did](library-ranking.md).
 
 ### The commands
 

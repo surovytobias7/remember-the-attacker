@@ -233,3 +233,7 @@ code. "A score floor: shown" means that the answers look like one, not that Meko
 holds. The probe tested exactly that. The frozen system would still ask as it does, and in the two tuning worlds
 no action depended on it ([live evidence](live-evidence.md#the-same-action)). A change would be a new, opt-in
 feature. [It exists since the same day, off by default, and offline it changes no catch](live-ranking.md).
+
+**It also worked on 60 patterns, in one live run** later that day: with "ocarina" in the question, a pattern that our code
+accepts came back for 223 of 224 case updates, and for 110 in the run without it. Those runs kept no scores, so a halved
+score beside its similarity was seen only here ([the live result](library-ranking.md#the-live-result-with-one-more-word)).
