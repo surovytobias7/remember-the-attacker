@@ -1,8 +1,9 @@
 """The demo's tab "Two banks": a layout over ``rta.ui.two_banks``' view models.
 
 One screen in four steps, each with its one button in the same place: nothing has run; the mistake stands; it
-is withdrawn, and the screen lists whom it touched; the attack is confirmed. The replays run when the viewer
-starts them, so the page opens as fast as without this tab.
+is withdrawn, the screen lists whom it touched, and the viewer decides one case, in one of three ways; the
+attack is confirmed. The replays run when the viewer starts them, so the page opens as fast as without this
+tab.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ except ModuleNotFoundError:  # the ui extra is missing: the module imports, but 
 Pill = Callable[[str, str], str]  # a name in its colour
 Colors = tuple[str, str, str]  # without, with, and the control in which the mistake stands
 STEP = "banks-step"  # 1 to 4 in the session
+CHOICE = "banks-choice"  # what the viewer decided at step 3; None until then
 WIDE, HIGH = 0.8, 0.74  # a box in the picture, in the picture's own units
 LINES = {  # a box's line, its colour and its fill
     "valid": ("solid", "#00886d", "#effaf6"),
@@ -35,6 +37,12 @@ MARKS = {"valid": "signed", "mistake": "signed", "withdrawn": "withdrawn", "open
 
 def step_to(step: int) -> None:
     st.session_state[STEP] = step
+    if step < 3:
+        st.session_state[CHOICE] = None
+
+
+def choose(choice: str) -> None:
+    st.session_state[CHOICE] = choice
 
 
 def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
@@ -43,12 +51,15 @@ def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
     if step > 1:
         with st.spinner("Both detectors replay the same events…"):
             told = T.tell()
-    act(step, told)
+    one = T.decided(st.session_state[CHOICE]) if step == 3 and st.session_state.get(CHOICE) else None
+    act(step, told, one)
     if told is None:
         st.markdown("\n".join(f"- {line}" for line in T.HOW))
         return
     if step == 3:
-        review(told, pill, colors, layout)
+        if one is not None:
+            life(one)
+        review(told, pill, colors, layout, folded=one is not None)
     else:
         if step == 4:
             results(T.attack_sides(told), pill, colors[:2])
@@ -63,9 +74,14 @@ def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
                    " processes: `uv run rta exchange`.")  # fmt: skip
 
 
-def act(step: int, told: T.Told | None) -> None:
-    """What has happened, in two sentences, and the one button that goes on."""
+def act(step: int, told: T.Told | None, one: T.Finished | None) -> None:
+    """What has happened, in a few sentences, and the one button that goes on, or the three that decide."""
     with st.container(key="banks-action"):
+        if told is not None and step == 3 and one is None:
+            st.warning(T.taken_back(told))
+            for col, (choice, label) in zip(st.columns(3), T.choices(told).items(), strict=True):
+                col.button(label, key=f"banks-{choice}", on_click=choose, args=(choice,), width="stretch")
+            return
         text, button = st.columns([4, 1.2], vertical_alignment="center")
     if told is None:
         text.info(T.opening())
@@ -73,8 +89,8 @@ def act(step: int, told: T.Told | None) -> None:
     elif step == 2:
         text.warning(T.ran(told))
         label, to = T.WITHDRAW, 3
-    elif step == 3:
-        text.success(T.taken_back(told))
+    elif one is not None:
+        text.success(T.finished(told, one))
         label, to = T.CONFIRM, 4
     else:
         text.success(T.stopped(told))
@@ -83,11 +99,26 @@ def act(step: int, told: T.Told | None) -> None:
     button.button(label, key=f"banks-go-{to}", type=kind, on_click=step_to, args=(to,))
 
 
-def review(told: T.Told, pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
+def life(one: T.Finished) -> None:
+    """Who taught the detector, whom it blocked, who took the lesson back, and who decided what now."""
+    st.markdown(f"**{T.LIFE}**")
+    for n, (col, link) in enumerate(zip(st.columns(4), one.chain, strict=True), 1):
+        with col.container(border=True, height="stretch"):
+            st.markdown(f"**{n}. {link.who}** {link.did}")
+            ids = " · ".join(f'<span style="white-space: nowrap">{i}</span>' for i in (link.when, *link.ids))
+            st.caption(ids, unsafe_allow_html=True)
+    st.caption(T.life_note(one))
+
+
+def review(
+    told: T.Told, pill: Pill, colors: Colors, layout: Callable[..., Any], *, folded: bool = False
+) -> None:
     """Whom the mistake touched, and the rest of what the withdrawal changed in folds."""
-    st.markdown(f"**{T.TOUCHED}**")
-    st.table(T.review_rows(told), hide_header=False)
-    st.caption(T.review_note(told))
+    with st.expander(T.LISTED) if folded else st.container():
+        if not folded:
+            st.markdown(f"**{T.TOUCHED}**")
+        st.table(T.review_rows(told), hide_header=False)
+        st.caption(T.review_note(told))
     with st.expander(T.INDIRECT):
         st.markdown("\n".join(f"- {line}" for line in T.indirect(told)))
     with st.expander(T.REFUSALS):

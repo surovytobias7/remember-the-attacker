@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from rta.detect import exchange_decision as D
 from rta.detect import exchange_story as story
 from rta.detect.exchange_count import EXCHANGE, replay
 from rta.detect.exchange_process import together
@@ -250,6 +251,22 @@ def test_the_way_through_the_tab(
     assert fold.get("plotly_chart")
     assert _notes(at).count("withdrawn") == 1
 
+    assert "customer C0020 is still blocked: a withdrawal releases nobody" in text
+    asked = list(T.choices(T.tell()).values())
+    assert [b.label for b in _tab(at).button] == asked  # the story goes on once a person has decided
+
+    _press(at, asked[0])
+    text = _words(_tab(at))
+    assert "Bank B's analyst has released C0020." in text
+    assert T.LIFE in text
+    for n, link in enumerate(T.decided(T.RELEASE).chain, 1):
+        assert f"**{n}. {link.who}** {link.did}" in text
+        assert all(one in text for one in (link.when, *link.ids))
+    assert "That is the evaluator's view" in text
+    assert _tab(at).expander[0].label == T.LISTED  # the list is folded now
+    assert [e.proto.expanded for e in _tab(at).expander] == [False] * 4
+    assert [b.label for b in _tab(at).button] == [T.CONFIRM]
+
     _press(at, T.CONFIRM)
     text = _words(_tab(at))
     assert "Bank B's detector stopped an attack with Bank A's pattern" in text
@@ -264,6 +281,26 @@ def test_the_way_through_the_tab(
 
     _press(at, T.AGAIN)
     assert _words(_tab(at)) == opened
+    for label in (T.START, T.WITHDRAW):  # the next time round the viewer decides anew
+        _press(at, label)
+    _press(at, asked[1])
+    assert "Bank B's analyst has lowered the block of C0020 to a hold." in _words(_tab(at))
+
+
+def test_every_choice_is_signed_and_reads_back(told: T.Told) -> None:
+    calls = len(told.done.store.messages)
+    for choice, (what, reason) in {
+        T.RELEASE: (D.RELEASE, D.HARMLESS), T.ADVISED: (D.HOLD, D.ADVISED), T.KEPT: (D.KEEP, D.ENOUGH),
+    }.items():  # fmt: skip
+        one = T.decided(choice)
+        assert (one.bank, one.customer) == (B, "C0020")
+        assert (one.decided.decision, one.decided.reason, one.decided.advice) == (what, reason, D.HOLD)
+        assert one.refused == ()
+        assert "Confirm it." in T.finished(told, one)
+    assert list(T.choices(told)) == [T.RELEASE, T.ADVISED, T.KEPT]
+    # Each choice went into a copy, so one viewer's decision is never in another one's story.
+    assert len(told.done.store.messages) == calls
+    assert "could also release an attacker" in T.life_note(T.decided(T.RELEASE))
 
 
 def _notes(at: Any) -> list[str]:
