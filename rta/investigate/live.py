@@ -37,7 +37,6 @@ from rta.investigate.session import save
 from rta.investigate.signers import MOST_READ, NO_LIST, NO_SEARCH
 from rta.investigate.world import ASKED, Memory, Question
 from rta.memory import Datapacks
-from rta.memory.factory import FAKE_DATAPACKS
 from rta.memory.ledger import allocation_for
 from rta.world.generator import dumps_json
 
@@ -69,6 +68,7 @@ class Source:
         about = {
             "meko": meko, "world": SEED, "variant": KIND, "detectors": [A, B],
             "asked_at": asked_at(self.event_id), "agents": "rules", "exchange_run": self.run_id,
+            "datapacks": [asked_at(self.event_id), two_banks.SHARED],
         }  # fmt: skip
         question = Question(two_banks.NUMBER, ASKED[1], self.event_id)
         return Memory(None, self.datapacks, None, {question.number: question}, about, trust=self.trust,
@@ -136,7 +136,7 @@ async def rehearse(out: Path, options: ShowcaseOptions, settings: Settings) -> d
     built = await two_banks.build()
     built.transport.spends_quota = True  # metered into that ledger
     question = built.questions[two_banks.NUMBER]
-    source = Source("dry-run", FAKE_DATAPACKS, built.trust or {}, question.event_id)
+    source = Source("dry-run", built.datapacks, built.trust or {}, question.event_id)
     with tempfile.TemporaryDirectory(prefix="rta-ask-") as folder:
         backend = live._Backend(settings, Path(folder), fake=built.transport)
         return await guarded(source.kind, body_of(source, None), out, backend, MOST, options, refuse=False)

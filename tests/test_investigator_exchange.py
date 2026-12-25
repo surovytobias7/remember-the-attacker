@@ -88,7 +88,7 @@ def test_the_case_is_the_storys_block_and_the_words_are_those_of_question_1(memo
     assert question.text == (
         f"Why was this customer blocked, and who taught us that? The alert is event {EVENT}."
     )
-    assert memory.about["asked_at"] == "bank-b"
+    assert (memory.about["asked_at"], memory.about["datapacks"]) == ("bank-b", ["bank-b", "shared"])
     assert memory.key is None  # no private key at all
 
 
@@ -389,7 +389,7 @@ def test_a_session_from_the_question_to_the_page(memory, tmp_path):
     session.save(done, path)
     again = session.load_session(path)
     assert again == json.loads(json.dumps(done))
-    assert "two banks' detectors, each with a key of its own" in I.intro(again)
+    assert "in its bank's own memory and in the one that two banks share" in I.intro(again)
     assert I.logged(again).startswith("BLOCK case-0016")
     assert "withdrawn" in "".join(row["What code found"] for row in I.returned(again))
     # The rules that the model gets are those of the first three questions.

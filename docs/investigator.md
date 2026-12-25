@@ -60,6 +60,10 @@ A decision turn also names signers, but nobody signs a turn, so code compares wh
 withdrawals. It checks the signature itself only for the patterns that counted, at most three. Tests plant a copy of a
 withdrawn pattern, a pattern signed with an unknown key and a withdrawal by the wrong bank: code rejects each.
 
+The investigator reads as somebody of Bank B: Bank B's own datapack and the one that [both banks
+share](exchange.md#what-each-bank-can-read). The recorded sessions of this question and of question 5 were asked before
+that, when both banks used the same two datapacks.
+
 It was asked once, as the others, with the same prompt. Our reading:
 
 - **Right.** The block, the lesson's four steps, who signed it, its two sources and the withdrawal of one of them are as
@@ -109,8 +113,7 @@ It was asked once, on FakeMeko. The [session](../rta/investigate/sessions/) is p
 ## On live Meko
 
 **Not run yet.** Question 4 can be asked once more about the exchange's [live run](exchange.md#the-live-run). It then
-reads Bank B's own datapack of that run and the one that [both banks share](exchange.md#what-each-bank-can-read). It needs
-that run complete, and the owner's yes.
+reads Bank B's own datapack of that run and the shared one. It needs that run complete, and the owner's yes.
 
 1. The dry run on FakeMeko. It calls no model, makes eight fixed lookups and prints the most that a live run may spend:
    30 context searches, 10 memory searches and 10 knowledge-base searches. It stores no memory.

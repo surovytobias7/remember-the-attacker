@@ -20,30 +20,30 @@ needs, go neither to the model nor into the session: a case is told by its id.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from rta.detect.exchange_review import case_list, read_meko, review
-from rta.detect.exchange_world import RUNS
+from rta.detect.exchange_world import PACKS, RUNS
 from rta.investigate import two_banks
 from rta.investigate.cases import listed
 from rta.investigate.lookups import LISTING, READS, ReadOnly
 from rta.investigate.world import Memory, Question
-from rta.memory import MemoryGateway
-from rta.memory.factory import FAKE_DATAPACKS
+from rta.memory import Datapacks, MemoryGateway
 
 NUMBER = 5
 ASKED = "Which of our cases did this withdrawn lesson touch, and what should we do about each?"
 
 
-async def build() -> Memory:
+async def build(packs: Mapping[str, Datapacks] = PACKS) -> Memory:
     """The memory of question 4 on a new FakeMeko, and question 5."""
-    done = await two_banks.replayed()
+    done = await two_banks.replayed(packs)
     name = done.block.bank
     own, runs = case_list(done.results[name].decisions), frozenset({RUNS[name]})
 
     async def code_list() -> dict[str, Any] | None:
         reader = MemoryGateway(
-            ReadOnly(done.store, reads=READS | LISTING), FAKE_DATAPACKS,
+            ReadOnly(done.store, reads=READS | LISTING), done.datapacks,
             agent_id="rta-reviewer", run_id=f"review-{name}",
         )  # fmt: skip
         held = await read_meko(reader, done.trust)
@@ -52,6 +52,6 @@ async def build() -> Memory:
     given = f"We are {name}, and the lesson is the pattern that we withdrew."
     question = Question(NUMBER, ASKED, None, given, cases=True)
     return Memory(
-        done.store, FAKE_DATAPACKS, None, {NUMBER: question}, done.about, trust=done.trust, runs=runs,
+        done.store, done.datapacks, None, {NUMBER: question}, done.about, trust=done.trust, runs=runs,
         code_list=code_list,
     )  # fmt: skip
