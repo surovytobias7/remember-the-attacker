@@ -267,7 +267,7 @@ study; the first of those has an exact identifier.
 
 ## Architecture
 
-This is the detector of the study. The two banks and the investigator are opt-in and drawn [in the
+The study's detector, plus parts marked opt-in. The two banks and the investigator are drawn [in the
 README](../README.md#how-it-works).
 
 ```mermaid

@@ -456,6 +456,6 @@ def test_the_longer_story_shows_the_small_loop_with_its_caption():
         "not a result",
     ):
         assert words in shown[2]
-    # Most catches of the study rest on something else: the paragraph before the loop says so, and
+    # Most catches of the study rest on something else: the page says so before the loop, and
     # tests/test_readme_numbers.py checks its numbers.
     assert "30 had an exact identifier of a confirmed attack" in story[: shown.start()]

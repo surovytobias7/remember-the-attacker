@@ -224,10 +224,10 @@ that may have been withdrawn.
 
 ## What this does not cover
 
-- **Privacy between the banks.** Both write to the same two datapacks, so each can read the other's signals and decision
-  turns. These name no customer, but they show cases, scores and what happened in which order. A detector never counts
-  the other bank's signals, so real banks would share only the patterns and the withdrawals, and keep the rest in a
-  datapack of their own. We have not built that.
+- **Privacy between the banks.** Both write to the same two datapacks, so each can read what the other stored: signals,
+  decision turns and case files. They name no customer, but show cases, scores and when things happened. A detector never
+  counts the other bank's signals, so real banks would share only the patterns and the withdrawals, and keep the rest in
+  a datapack of their own. We have not built that.
 - **Somebody deletes or overwrites the withdrawal.** For a detector that starts later, the pattern then counts.
 - **Somebody fills the datapack.** The listing gets slow and uses up the quota, which switches the patterns off. More
   than 20 copies of a withdrawn pattern, or three unsigned memories, can also fill a search.

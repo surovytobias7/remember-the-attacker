@@ -160,7 +160,7 @@ def test_the_shared_identifiers():
     assert caught_["postgres_only"] > caught_["rebuild"]
     assert (
         "Where attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without "
-        "Meko catches more"
+        "Meko gives an empty detector more"
     ) in README
     no_reuse = result("shared-identifiers.json")["kinds"]["no_reuse"]["total"]["caught"]
     assert (no_reuse["postgres_only"], no_reuse[both]) == (0, no_reuse["rebuild"])

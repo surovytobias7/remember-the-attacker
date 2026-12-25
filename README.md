@@ -6,8 +6,8 @@ Criminals who empty one bank account try another customer a week or two later. A
 zero. Ours keeps confirmed attacks on [Meko](https://docs.mekodata.ai/), a shared memory for AI agents. If a bank
 switches sharing on, another detector can use them too, after checking each signature.
 
-A shared list could pass on the patterns too. We use Meko because the pattern, the decision it led to and its withdrawal
-can sit in one place. So a bank can ask who taught it a block, and whom a mistake touched.
+A shared list could pass on the patterns too. We use Meko to keep the pattern, the decision it led to and its withdrawal
+in one place. So a bank can ask who taught it a block, and whom a mistake touched.
 
 **Who it is for:** a bank's fraud analyst, who confirms an attack once and then sees which later cases follow it. In
 2025 the FBI received about 4,700 complaints of account takeover, with $359.7 million in losses
@@ -127,8 +127,8 @@ keeps them.
 
 In the first and the last row nearly all the gain is against help-desk resets (the help desk is tricked), unlike the
 example above; in the first it is all but gone if the detector flags about 4 to 5 times as many genuine customers. Where
-attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without Meko catches more
-([all counts](docs/submission.md#what-meko-adds)).
+attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without Meko gives an empty detector
+more ([all counts](docs/submission.md#what-meko-adds)).
 
 ## Limits
 
