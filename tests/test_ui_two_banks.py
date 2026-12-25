@@ -19,9 +19,8 @@ from rta.detect.second import read
 from rta.ui import two_banks as T
 from tests.test_ui_whatif import _app, runs  # noqa: F401 - a fixture
 
-COUNTED = json.loads((Path(__file__).parents[1] / "docs" / "results" / "exchange.json").read_text("utf-8"))[
-    "kinds"
-]
+DOCS = Path(__file__).parents[1] / "docs"
+COUNTED = json.loads((DOCS / "results" / "exchange.json").read_text("utf-8"))["kinds"]
 
 
 @pytest.fixture(scope="module")
@@ -84,10 +83,27 @@ def test_the_limits_are_the_committed_counts() -> None:
             *(t["genuine_flagged"][row] for t in totals for row in ("exchange", "alone"))
         ),
         "it is {} and {}".format(*(t["caught"]["plain_list"] for t in totals)),
-        f"Only {sum(t['fits_and_missed_alone'] for t in totals)} of the 240",
+        f"Only {sum(t['fits_the_example'] for t in totals)} of the 240 returning attacks fit it, and"
+        f" {sum(t['fits_and_missed_alone'] for t in totals)} of them the detector misses alone",
     ):
         assert text in said, text
     assert not sum(t["fits_missed_alone_and_lesson_began_with_its_own"] for t in totals)
+
+
+def test_the_numbers_in_the_docs_are_the_story_s(told: T.Told) -> None:
+    page = " ".join((DOCS / "ui.md").read_text("utf-8").split())
+    refused = told.story.refused
+    stood, back = T.mistake_sides(told)
+    for text in (
+        f"in {refused[A].searches} and {refused[B].searches} searches and counted it 0 times",
+        f"is allowed with score {back.result.rsplit(' ', 1)[1]}",
+        f"a step-up with score {stood.result.rsplit(' ', 1)[1]}",
+        f"{told.story.stopped.minutes_before_the_harm} minutes before the harm: score"
+        f" {told.story.stopped.decision['score']}",
+        f"the score is {told.silent['score']} there, and the attack is blocked only at the harm",
+    ):
+        assert text in page, text
+    assert {found.counted for found in refused.values()} == {0}
 
 
 # ----- the app (ui extra only) ---------------------------------------------------------------------

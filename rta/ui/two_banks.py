@@ -283,10 +283,10 @@ def picture_note(told: Told, step: int) -> str:
 
 
 LIMITS = (
-    "**The rule** for the example was written before the count and changed once after it (docs/exchange.md)."
-    " Only 4 of the 240 returning attacks fit it.",
+    "**The rule** for the example was written before the count (docs/exchange.md). Only 5 of the 240"
+    " returning attacks fit it, and 4 of them the detector misses alone.",
     f"**{BANKS['bank-a']} would have blocked the attack of 9 November alone.** The other bank's patterns"
-    " counted only after its first alarm. In none of the 4 was that different.",
+    " counted only after its first alarm. In none of these 4 did they help to stop the earlier attack.",
     "**On all 20 worlds** the exchange catches 58 of 120 returning attacks where attackers reuse nothing,"
     " and each detector alone 46. In the normal worlds it is 99 and 96.",
     "**It flags more genuine customers:** 53 against 51, and 54 against 51, of 2,680.",
