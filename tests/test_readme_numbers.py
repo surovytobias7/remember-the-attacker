@@ -299,5 +299,5 @@ def test_two_banks_that_teach_each_other():
             for total in (usual, no_reuse)
         )
         assert f"| {label} | {cells} |" in SUBMISSION
-    # "a plain list does as well"
+    assert "Again a plain list does as well" in README
     assert all(t["caught"]["plain_list"] >= t["caught"]["exchange"] for t in totals.values())

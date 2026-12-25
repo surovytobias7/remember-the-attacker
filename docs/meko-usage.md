@@ -51,8 +51,8 @@ genuine customers. These counts are at the study's cutoffs, 89 with Meko and 88 
 without Meko catches 30, not 36, and flags 36 genuine customers, not 47. Where attackers reuse no identifier, the three
 catch 50, 1 and 7 ([Claude agents](second-detector-model.md)). With rules agents it is 71, 49 and 41, and 57, 27 and 0
 without reuse; both times they flag 42, 40 and 38 genuine customers ([rules agents](second-detector.md)).
-Nearly all of the gain is one attack, the help-desk reset, and a plain shared list does as well. The exact identifiers can be shared too, but through
-[a signed table in PostgreSQL](shared-identifiers.md).
+Nearly all of the gain is one attack, the help-desk reset, and a plain shared list does as well. The exact identifiers
+can be shared too, but through [a signed table in PostgreSQL](shared-identifiers.md).
 
 **On live Meko** one such run was made, with rules agents on one development world: it caught 3 of 6 returning attackers,
 as on FakeMeko; counted offline, none without Meko ([the result](live-second-detector.md#the-live-result)). The demo's tab

@@ -38,10 +38,12 @@ out at the torn edges, account details hidden; dark bars and outlines are ours._
 
 **Two banks can teach each other, too** ([how](docs/exchange.md); opt-in, on FakeMeko so far). Each signs with its own
 key, and Meko holds how an attack went, never whose account it was. The trace shows which pattern was derived from
-which. An analyst who was wrong withdraws the confirmation, and both detectors stop using it.
+which. An analyst who was wrong withdraws the confirmation; once Meko holds the withdrawal, both detectors stop using
+the pattern.
 
-**An analyst can ask why.** [A Claude agent](docs/investigator.md) looks up the answer in the shared memory itself, also
-on FakeMeko so far. It can only read. Code checks that it really saw every record it cites.
+**An analyst can ask why** a customer was blocked. [A Claude agent](docs/investigator.md) looks for the answer in what
+the detectors wrote to the shared memory, also on FakeMeko so far. It can only read. Code checks that every id it cites
+came back in a lookup: that shows where a statement comes from, not that it is true.
 
 ## Try it
 
@@ -110,10 +112,10 @@ unlike the example above. If we flag about 4 to 5 times as many genuine customer
 With fixed rules, [a table of exact identifiers](docs/shared-identifiers.md) without Meko catches more: 97 of 120,
 against 71 with A's patterns from Meko.
 
-[Two banks that teach each other](docs/exchange.md), with fixed rules on the same months: where attackers reuse no
-device or payee, they catch **58 of 120** returning attacks, against 46 when each learns alone; otherwise 99 against 96.
-They flag 53 and 54 of 2,680 genuine customers, against 51. Again a plain list does as well, and most of the gain is the
-help-desk reset.
+[Two banks that teach each other](docs/exchange.md), with fixed rules on the same months, each bank guarding half
+of the customers: where attackers reuse no device or payee, they catch **58 of 120** returning attacks, against 46 when
+each learns alone; otherwise 99 against 96. They flag 53 and 54 of 2,680 genuine customers, against 51. Again a plain
+list does as well, and most of the gain is the help-desk reset.
 
 ## On live Meko
 

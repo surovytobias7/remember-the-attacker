@@ -125,8 +125,8 @@ December ([the live runs, next to FakeMeko](live-evidence.md)):
   ([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
 - **We saw no old answers to repeated questions,** which another team reported
   ([yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588)), but few were repeated within minutes.
-- **On 24 December 2026, besides that test, four more runs, all on development worlds with rules agents and none a
-  study result:**
+- **On 24 December 2026, besides the small search test above, four more runs, all on development worlds with rules
+  agents and none a study result:**
   - [Two detectors](live-second-detector.md#the-live-result) that share only two Meko datapacks and a signing key. The
     second one started empty and caught 3 of 6 returning attackers; on FakeMeko 3, offline without Meko 0, and with
     Meko but without the signed patterns 1. All three are help-desk resets. A pattern planted without a signature came
@@ -184,8 +184,8 @@ result ([Claude agents](second-detector-model.md), [rules agents](second-detecto
 
 **Two banks that teach each other.** In the counts above only the first detector teaches. In a [second opt-in
 mode](exchange.md) both do. Each detector signs with a key of its own, so a signature says who signed. A pattern names
-the patterns that it was derived from. And the bank that signed a wrong confirmation can withdraw it: then no detector
-uses it any more, also not a copy that somebody plants again. On the same development worlds, with rules agents and
+the patterns that it was derived from. And the bank that signed a wrong confirmation can withdraw it: once the signed
+withdrawal is in Meko, the detectors that read it stop using the pattern, also a copy that somebody plants again. On the same development worlds, with rules agents and
 FakeMeko, each bank guards half of the customers. Returning attacks caught, of 120, and genuine customers flagged, of
 2,680:
 
@@ -205,7 +205,8 @@ PostgreSQL catches 97 of the 120 alone, the signed patterns from Meko 71, and bo
 
 **An investigator that reads what the detectors wrote.** In the detector, code decides when Meko is searched. In
 [`rta ask`](investigator.md) a Claude agent decides itself: an analyst asks why a customer was blocked, and the agent
-opens the decision turn and the case file, and searches the patterns and the playbooks. It cannot write. Code checks that
+chooses what to look up: the decision turn, the case file, the patterns, the notes on events or the playbooks. It
+cannot write. Code checks that
 every id in the answer came back in a lookup, which shows where a statement comes from, not that it is true. It has
 answered three questions on FakeMeko, which measures no accuracy, and it has not run on live Meko.
 
