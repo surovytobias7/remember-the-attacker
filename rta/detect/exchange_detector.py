@@ -22,7 +22,8 @@ planted copies of them, the withdrawals themselves or patterns of a signer that 
 the detector asks for as many more (:data:`MAX_MORE` at most) and goes on with the first three others.
 
 **A withdrawal can come too early.** A detector can withdraw a pattern of its earlier run only once a search
-has returned it. Until then the withdrawal waits, and the summary names it.
+has returned it. Until then the withdrawal waits, and the summary names it. It is made as soon as a search
+returns the pattern, before the pattern can count.
 """
 
 from __future__ import annotations
@@ -71,6 +72,7 @@ class ExchangeMemory(SharedMemory):
     unread: int = 0  # how many of them failed
     more: int = 0  # how many more results than usual a search for patterns asks for
     unpublished: dict[Ref, str] = field(default_factory=dict)  # own withdrawals not known to be in Meko
+    waiting: list[Withdrawal] = field(default_factory=list)  # of an earlier run's pattern, not read yet
     _read_at: int | None = None
     _attempts: int = 0
 
@@ -128,6 +130,8 @@ class ExchangeMemory(SharedMemory):
         while True:
             recall = await super()._ask(search, question, limit + self.more)
             back = [self._cannot_count(hit) for hit in recall.hits]
+            if await self._withdraw_what_waited():
+                back = [self._cannot_count(hit) for hit in recall.hits]
             if sum(back) <= self.more or self.more == MAX_MORE:
                 break
             self.more = min(sum(back), MAX_MORE)
@@ -140,6 +144,14 @@ class ExchangeMemory(SharedMemory):
             if withdrawn or places[hit.source] <= limit:
                 kept.append(hit)
         return Recall(tuple(kept), recall.degraded)
+
+    async def _withdraw_what_waited(self) -> bool:
+        """Make the withdrawals whose pattern the last search returned, before that pattern can count."""
+        due = [i for i in self.waiting if self.exchange.signed_for(i.feed_id, i.run) is not None]
+        for item in due:
+            self.waiting.remove(item)
+            await self.withdraw(item)
+        return bool(due)
 
     def _cannot_count(self, hit: MemoryHit) -> bool:
         """Whether a memory is a withdrawal, a withdrawn pattern or a copy of one, or signed by somebody whom
@@ -240,7 +252,6 @@ class ExchangePipeline(Pipeline):
             raise ValueError("the exchange does not go together with the shared identifiers")
         super().__init__(accounts, agents, memory, feed, run_id=run_id, **options)
         self.withdrawals = sorted(withdrawals, key=lambda item: item.at)
-        self.waiting: list[Withdrawal] = []  # those of a pattern that this detector does not know yet
         self.revisions: list[dict[str, Any]] = []  # the open cases that lost a pattern
         self._windows: dict[str, list[Signal]] = {}  # case id -> what the agents last looked at
 
@@ -257,21 +268,18 @@ class ExchangePipeline(Pipeline):
             "withdrawals_not_in_meko": [
                 self.memory.exchange.known[ref].name for ref in self.memory.unpublished
             ],
-            "withdrawals_waiting": [item.feed_id for item in self.waiting],
+            "withdrawals_waiting": [item.feed_id for item in self.memory.waiting],
             "revisions": self.revisions,
         }
 
     async def _deliver_feed(self, before: int | None) -> None:
         """The analyst's confirmations and withdrawals in the order of time, a confirmation first."""
-        for item in list(self.waiting):
-            if self.memory.exchange.signed_for(item.feed_id, item.run) is not None:
-                self.waiting.remove(item)
-                await self.memory.withdraw(item)
         while self.withdrawals and (before is None or self.withdrawals[0].at < before):
             item = self.withdrawals.pop(0)
             await super()._deliver_feed(item.at + 1)
-            if self.memory.exchange.signed_for(item.feed_id, item.run) is None:
-                self.waiting.append(item)
+            earlier = item.run not in (None, self.run_id)
+            if earlier and self.memory.exchange.signed_for(item.feed_id, item.run) is None:
+                self.memory.waiting.append(item)
             else:
                 await self.memory.withdraw(item)
         await super()._deliver_feed(before)

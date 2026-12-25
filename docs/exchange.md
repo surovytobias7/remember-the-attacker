@@ -40,7 +40,8 @@ Returning attackers caught before the harm, of 120, and genuine customers flagge
 
 - **It flags more genuine customers** than the detectors alone: 54 against 51, and 53 against 51.
 - **It is mostly one attack.** Of the 16 attacks that only the exchange catches, 13 are the help-desk reset (playbook
-  A5).
+  A5): 2 of 4 in the normal worlds and 11 of 12 in the others. In the normal worlds the exchange also loses 1 attack
+  that a detector catches alone.
 - **It need not be Meko.** With a plain list that both can read it is one more catch in each kind. What helps is *a*
   shared store.
 - **One detector for both banks catches more**, 111 and 59. It also flags 84 and 83 genuine customers, and it needs both
@@ -61,7 +62,8 @@ without reuse one way went from 50 to 51 and from 46 to 49, and the row "withdra
 world 100, W2-06. That detector catches the attack alone too, and missed it one way only because of the hidden
 patterns.) Only 5 attacks fit, all in the worlds without reuse, and 4 of them the detector misses alone. In none of
 these 4 did the other bank stop its own attack with the first bank's pattern: the pattern counted later in that case, or
-at the harm itself.
+at the harm itself. The told example also rests partly on the mistake: the withdrawn pattern is one of the two parents
+of the pattern that stops the attack.
 
 To count again, about a minute on three processor cores: `uv run rta exchange --count`. All numbers are in
 [`exchange.json`](results/exchange.json).
@@ -204,5 +206,6 @@ private key first:
 uv run python -c "from rta.detect.exchange import new_key; k, p = new_key(); print(k.hex(), p)"
 ```
 
-A restarted detector needs a new run id. It can withdraw a pattern of an earlier run once a search has returned it;
-until then the withdrawal waits. If it gets the same confirmation again, it signs again: withdraw both.
+A restarted detector needs a new run id. It can withdraw a pattern of an earlier run once a search has returned it.
+Until then the withdrawal waits, and then the pattern never counts. If it gets the same confirmation again, it signs
+again: withdraw both.

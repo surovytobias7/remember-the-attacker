@@ -44,7 +44,7 @@ class Caught:
 class Refused:
     """What one detector did with the withdrawn pattern after the withdrawal."""
 
-    searches: int  # how many of its searches brought the pattern or a copy back
+    updates: int  # how many of its case updates got the pattern or a copy back from Meko
     copies: int  # how many of them brought the planted copy back
     counted: int  # how many case updates counted it all the same
     revisions: tuple[Mapping[str, Any], ...]  # the open cases that lost it
@@ -146,7 +146,7 @@ def refused(result: RunResult, wrong: Wrong, planted: str | None) -> Refused:
         if epoch(line["ts"]) > wrong.withdrawn_at
     ]
     return Refused(
-        searches=sum(bool(rejected) for rejected in found),
+        updates=sum(bool(rejected) for rejected in found),
         copies=sum(any(m["memory_id"] == planted for m in rejected) for rejected in found),
         counted=sum(
             any("withdrawn" in p for p in line["lineage"])
@@ -219,6 +219,7 @@ def parents(pattern: Mapping[str, Any]) -> str:
 def point_2(story: Story) -> str:
     """The lesson's attack. Whether the learner's patterns were needed to stop it is said as it was."""
     learner, teacher, earlier = BANKS[story.learner], BANKS[story.teacher], story.earlier
+    mistake = called(story.withdrawn)
     done = f"{teacher}'s detector {DONE[earlier.decision['action']]} an attack"
     if helped := [called(p) for p in earlier.lineage if p["signed_by"] == story.learner]:
         done += f" with {' and '.join(helped)}."
@@ -227,6 +228,11 @@ def point_2(story: Story) -> str:
     return (
         f"2. {when(earlier.decision['ts'])}: {done} Its analyst confirmed the attack, so {teacher} signed a"
         f" pattern of its own, derived from {parents(story.lesson)}."
+        + (
+            f" {mistake} is the mistake of point 4."
+            if mistake in map(called, story.lesson["derived_from"])
+            else ""
+        )
     )
 
 
@@ -248,8 +254,8 @@ def lines(story: Story) -> list[str]:
     ]
     for name, found in story.refused.items():
         told.append(
-            f"   {BANKS[name]}'s detector: {found.searches} later searches found the withdrawn pattern or the"
-            f" copy. It counted {found.counted} times."
+            f"   {BANKS[name]}'s detector: {found.updates} later case updates got the withdrawn pattern or"
+            f" the copy back from Meko. It counted {found.counted} times."
         )
         for revision in found.revisions:
             told.append(
