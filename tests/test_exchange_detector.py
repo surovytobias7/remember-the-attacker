@@ -5,23 +5,26 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 
-from rta.detect.agents import make_agents
+from rta.detect.agents import CaseView, Observation, RulesAgent, make_agents
 from rta.detect.ask_first import AskFirst
 from rta.detect.behaviour import verified
 from rta.detect.exchange import new_key
 from rta.detect.exchange_detector import ExchangeMemory, ExchangePipeline, Withdrawal, exchange_memory
-from rta.detect.features import behaviour, epoch
+from rta.detect.features import CHANNELS, behaviour, epoch
 from rta.detect.feed import FeedItem, feed_from_campaigns
 from rta.detect.memory import MemoryMode, SharedMemory
 from rta.detect.noreuse import CUTOFF, World, read_world
 from rta.detect.pipeline import Pipeline, RunResult
 from rta.detect.run import AGENT_NAMES
 from rta.detect.second import new_detector
-from rta.memory import FakeMeko, MekoError, MemoryGateway
+from rta.memory import FakeMeko, MekoError, MemoryGateway, MemoryHit
+from rta.memory.errors import TransportFailed
 from rta.memory.factory import FAKE_DATAPACKS
 
 SEED = 100
@@ -125,7 +128,7 @@ def test_one_detector_alone_decides_the_same_with_the_mode_on(seed: int) -> None
     assert {k: v for k, v in on.stats.items() if k != "exchange"} == off.stats
 
 
-def test_no_key_and_no_identifier_reaches_meko_or_a_trace(world: World) -> None:
+def test_no_key_reaches_meko_or_a_trace_and_no_identifier_reaches_meko(world: World) -> None:
     fake = FakeMeko()
     memory = first(world, fake)
     asyncio.run(memory.withdraw(Withdrawal("confirmed-1", 1_800_000_000)))
@@ -164,9 +167,13 @@ def test_a_pattern_learned_with_a_pattern_of_another_names_it_as_its_parent(worl
     assert mine["derived_from"]
     assert all(p["signed_by"] == "bank-a" and p["status"] == "valid" for p in mine["derived_from"])
     assert {p["pattern_id"] for p in mine["derived_from"]} <= counted(result)
-    # The first detector reads it back, with its own pattern as the parent.
+    # The first bank reads it, with its own pattern as the parent.
     row = list(fake.memories[PATTERNS].values())[-1]
-    assert json.loads(row.metadata["signed"])["run"] == "bank-b"
+    hit = MemoryHit(row.id, row.text, None, row.metadata, "memory")
+    pattern, note = detector(fake, "bank-a", "later").exchange.rebuild(hit, {})
+    assert pattern is not None
+    assert note["signed_by"] == "bank-b"
+    assert {p["signed_by"] for p in note["derived_from"]} == {"bank-a"}
     # The decision turn on Meko holds the chain too.
     turns = [
         json.loads(a["metadata"])
@@ -205,6 +212,10 @@ def genuine_case(world: World) -> tuple[str, list[str], list[list[Any]]]:
         [s.event_id for s in steps],
         [[s.channel, sorted(s.signals), s.t - steps[0].t] for s in steps],
     )
+
+
+def refuse(_args: dict[str, Any]) -> dict[str, Any]:
+    raise MekoError("memory_get_all", "internal error")
 
 
 async def plant(fake: FakeMeko, text: str, metadata: Mapping[str, Any]) -> None:
@@ -252,8 +263,8 @@ def test_a_genuine_customers_steps_count_only_while_a_trusted_signer_stands_by_t
 
 
 def test_a_withdrawal_reaches_an_open_case_and_scores_it_again(world: World) -> None:
-    """The pattern comes out of the case at the case's next event, whether that event says anything new or
-    not, and the case then has the score that it has without the pattern."""
+    """The pattern comes out of the case at the case's next event, and the case then has the score that it has
+    without the pattern."""
     customer, a, text, metadata = genuine_steps_signed_by_a(world)
     fake = FakeMeko()
     asyncio.run(plant(fake, text, metadata))
@@ -284,6 +295,50 @@ def test_a_withdrawal_reaches_an_open_case_and_scores_it_again(world: World) -> 
     assert revision["score_before"] >= CUTOFF > revision["score"]
     [lost] = revision["patterns"]
     assert (lost["rejected"], lost["withdrawn"]["by"]) == ("withdrawn", "bank-a")
+
+
+class Impressed(RulesAgent):
+    """As a model agent might: it rates the risk higher when it is told that a confirmed pattern counts."""
+
+    async def observe(self, view: CaseView) -> Observation:
+        seen = await super().observe(view)
+        return seen.model_copy(update={"risk": 99}) if view.patterns and seen.risk else seen
+
+
+@pytest.mark.parametrize("why", ["withdrawn", "withdrawals_unread"])
+def test_a_quiet_event_does_not_leave_a_case_with_what_the_pattern_made_of_it(
+    world: World, why: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next event says nothing new, so no search and no update follows. The agents are asked again all the
+    same, without the pattern."""
+    customer, a, text, metadata = genuine_steps_signed_by_a(world)
+    fake = FakeMeko()
+    asyncio.run(plant(fake, text, metadata))
+    a.gateways = gateways(fake, "bank-a")
+    b = pipeline(world, detector(fake, "bank-b"))
+    b.agents = {channel: Impressed(channel) for channel in CHANNELS}
+    own = [e for e in world.events if e["account_id"] == customer]
+
+    async def run() -> tuple[int, int]:
+        for event in split(world)[1]:
+            await b.handle(event)
+            case = b.cases.get(customer)
+            if event["account_id"] == customer and case is not None and case.patterns:
+                break
+        before, updates = b.decisions[-1]["score"], len(b.traces)
+        if why == "withdrawn":
+            await a.withdraw(Withdrawal("confirmed-9", epoch(event["ts"])))
+        else:
+            monkeypatch.setattr(fake, "_memory_get_all", refuse)
+        ts = datetime.fromtimestamp(epoch(event["ts"]) + 60, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        candidates = ({**e, "event_id": "ev-quiet", "ts": ts} for e in own)
+        await b.handle(next(e for e in candidates if not deepcopy(b.features).observe(e)))
+        assert len(b.traces) == updates  # it was a quiet event
+        return before, b.decisions[-1]["score"]
+
+    before, after = asyncio.run(run())
+    assert before >= CUTOFF > after
+    assert b.revisions[0]["patterns"][0]["rejected"] == why  # type: ignore[attr-defined]
 
 
 def test_a_withdrawn_confirmation_takes_its_exact_identifiers_with_it() -> None:
@@ -363,17 +418,82 @@ def test_after_a_short_outage_the_patterns_count_again(world: World, monkeypatch
     assert {p["rejected"] for r in revisions for p in r["patterns"]} == {"withdrawals_unread"}
 
 
-def test_a_withdrawal_that_did_not_reach_meko_says_so_and_can_be_repeated(world: World) -> None:
-    fake = FakeMeko(quota={"memory_add": 0})
+def test_a_memory_deleted_while_the_pages_are_read_hides_no_withdrawal() -> None:
+    """The rows move up by one, so the second page leaves one out and still has the right number of rows."""
+    fake = FakeMeko()
     a = detector(fake, "bank-a")
     a.exchange.confirming = (0, ())
     a.exchange.sign("confirmed-1", "t", {"pattern_id": "pattern-1", "signals": [], "steps": []})
+    asyncio.run(plant(fake, "older", {}))
+    assert asyncio.run(a.withdraw(Withdrawal("confirmed-1", 5)))
+    for n in range(100):  # newest first, so the withdrawal is the first row of the second page
+        asyncio.run(plant(fake, f"filler {n}", {}))
+    whole, deleted = fake._memory_get_all, []
+
+    def page(args: dict[str, Any]) -> dict[str, Any]:
+        found = whole(args)
+        if not deleted:
+            deleted.append(fake.memories[PATTERNS].pop(found["memories"][0]["id"]))
+        return found
+
+    fake._memory_get_all = page  # type: ignore[method-assign]
+    b = detector(fake, "bank-b")
+    asyncio.run(b.refresh(1))
+    assert (b.unread, b.exchange.unread, len(b.exchange.withdrawn)) == (1, True, 0)
+    asyncio.run(b.refresh(1))
+    assert (b.unread, b.exchange.unread, len(b.exchange.withdrawn)) == (1, False, 1)
+
+
+@pytest.mark.parametrize("how", ["quota", "in_doubt"])
+def test_a_withdrawal_that_did_not_reach_meko_is_said_and_sent_again(world: World, how: str) -> None:
+    fake = FakeMeko(quota={"memory_add": 0} if how == "quota" else {})
+    a = detector(fake, "bank-a")
+    a.exchange.confirming = (0, ())
+    a.exchange.sign("confirmed-1", "t", {"pattern_id": "pattern-1", "signals": [], "steps": []})
+    b = ExchangePipeline(world.accounts, make_agents("rules"), a, [], run_id="bank-a")
+    whole = fake._memory_add
+
+    def lost(_args: dict[str, Any]) -> dict[str, Any]:
+        raise TransportFailed("memory_add", "timeout")
+
+    if how == "in_doubt":
+        fake._memory_add = lost  # type: ignore[method-assign]
     assert not asyncio.run(a.withdraw(Withdrawal("confirmed-1", 5)))
     assert a.exchange.standing("pattern-1") == "withdrawn"  # here it counts no more all the same
-    fake.quota = {}
-    a.gateways = gateways(fake, "bank-a")
-    assert asyncio.run(a.withdraw(Withdrawal("confirmed-1", 5)))
+    assert b.summary()["withdrawals_not_in_meko"] == ["pattern-1"]
+    fake.quota, fake._memory_add = {}, whole  # type: ignore[method-assign]
+    if how == "quota":  # a gateway that ran out of quota calls Meko no more: somebody has to open a new one
+        a.gateways = gateways(fake, "bank-a")
+    asyncio.run(a.refresh(10))
+    assert b.summary()["withdrawals_not_in_meko"] == []
     assert len(fake.memories[PATTERNS]) == 1
+    other = detector(fake, "bank-b")
+    asyncio.run(other.refresh(10))
+    assert len(other.exchange.withdrawn) == 1
+
+
+# ----- a withdrawn pattern hides no other -----------------------------------------------------------
+
+
+def test_withdrawn_patterns_their_copies_and_withdrawals_take_no_place_in_a_search(world: World) -> None:
+    """Without looking past them, one withdrawn pattern, a copy and the statement could fill all three."""
+    clean, fake = FakeMeko(), FakeMeko()
+    first(world, clean)
+    first(world, fake)
+    customer, a, text, metadata = genuine_steps_signed_by_a(world)
+    a.gateways = gateways(fake, "bank-a")
+    for _ in range(4):
+        asyncio.run(plant(fake, text, metadata))
+    assert asyncio.run(a.withdraw(Withdrawal("confirmed-9", 1)))
+    b = detector(fake, "bank-b")
+    result = replay(world, b, split(world)[1])
+    assert b.more >= 4  # every copy was looked past
+    assert customer not in flagged(result)
+    assert numbers(result) == numbers(replay(world, detector(clean, "bank-b"), split(world)[1]))
+    assert "withdrawn" in {m.get("rejected") for m in recalled(result)}
+    for line in result.traces:
+        reasons = [m.get("rejected") for m in line["memories_used"] if m["pack"] == "patterns"]
+        assert len([why for why in reasons if why not in ("withdrawn", "not_a_pattern")]) <= 3
 
 
 # ----- the switch ----------------------------------------------------------------------------------
