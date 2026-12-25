@@ -333,7 +333,6 @@ def test_wave_3_never_leaves_the_loader(runs: Path, demo: D.Demo) -> None:
         D.comparison(demo),
         D.campaign_rows(demo),
         D.showcase_candidates(demo),
-        *(D.activity_feed(demo, arm) for arm in D.ARMS),
         *(D.analyst_queue(run) for run in demo.runs.values()),
         D.learning(demo),
     ]
@@ -416,7 +415,6 @@ def _views(demo: D.Demo) -> list:
         D.showcase_candidates(demo),
         D.first_confirmation(demo),
         D.extra_false_alarms(demo),
-        *(D.activity_feed(demo, arm) for arm in D.ARMS),
         *(D.learning(demo, arm) for arm in D.ARMS),
     ]
     for run in demo.runs.values():
@@ -843,18 +841,16 @@ def test_analyst_queue_holds_every_case_once(demo: D.Demo) -> None:
     assert "genuine" not in D.NO_ATTACK_EVENTS
 
 
-def test_activity_feed_is_in_time_order_and_names_the_memory_difference(demo: D.Demo) -> None:
-    for arm in D.ARMS:
-        items = D.activity_feed(demo, arm)
-        assert [a.ts for a in items] == sorted(a.ts for a in items)
-        analyst = [a for a in items if a.kind == "analyst"]
-        assert len(analyst) == len(demo.world.feed)
-        assert all(a.ts < demo.world.holdout_start for a in items)
-    off = [a for a in D.activity_feed(demo, D.OFF) if a.kind == "analyst"]
-    assert all("nowhere to keep it" in a.detail for a in off)
-    assert not [a for a in D.activity_feed(demo, D.OFF) if a.kind == "memory"]
-    on = [a for a in D.activity_feed(demo, D.ON) if a.kind == "analyst"]
-    assert all("kept as pattern-" in a.detail for a in on)
+def test_the_queue_starts_with_the_most_severe_case(demo: D.Demo) -> None:
+    for run in demo.runs.values():
+        opened = D.analyst_queue(run)
+        queue = D.most_severe_first(opened)
+        assert sorted(queue, key=lambda i: (i.opened, i.case_id)) == opened  # the same cases
+        keys = [(D.SEVERITY[i.status], i.peak_score) for i in queue]
+        assert keys == sorted(keys, reverse=True)
+        assert [i.status for i in queue] != [i.status for i in opened]
+        statuses = list(dict.fromkeys(i.status for i in queue))
+        assert statuses == [a for a in ("block", "hold", "step_up", "allow") if a in statuses]
 
 
 def test_learning_counts_patterns_writes_and_verification(demo: D.Demo) -> None:
@@ -1083,13 +1079,18 @@ def _rendered(at) -> dict[str, list[str]]:
 
 def test_the_app_renders_every_tab_without_wave_3(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch)
-    assert len(at.tabs) == 10
+    assert len(at.tabs) == 9
     # The world picker points to the published results instead of showing a reported world.
     assert "docs/results.md" in at.sidebar.selectbox[0].help
     labels = [m.label for m in at.metric]
     assert "Later attacks (wave 2) caught before the harm" in labels
     assert "Genuine customers flagged" in labels
     assert len(at.get("plotly_chart")) >= 3
+    # The queue starts with the most severe case, and that one is open below the table.
+    first = D.most_severe_first(D.analyst_queue(D.load_demo(runs, SEED).runs[D.ON]))[0]
+    assert at.selectbox(key="queue-case").value.case_id == first.case_id
+    (table,) = [t.value for t in at.table if "Peak score" in t.value]
+    assert next(iter(table["Case"])) == first.case_id
     # Interact: the evaluator's verdict and flagged cases in the queue, another campaign.
     at.toggle(key="queue-truth").set_value(True).run()
     at.toggle(key="queue-flagged").set_value(True).run()
