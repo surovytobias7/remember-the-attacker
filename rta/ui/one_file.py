@@ -63,6 +63,7 @@ NO_KEYS = (
     "The demo also shows the pattern's hash and the id of the decision's turn. They are left out here, "
     "because each start makes new signing keys and with them new ones."
 )
+ONLY_THERE = "The tab One attack, step by step, with the demo's main attack, is only in the real demo."
 PORTAL = "What Meko's own portal shows for this decision is on the page"
 THREE = "Three decisions on live Meko"
 
@@ -104,12 +105,16 @@ def grid(css: str, *inside: str) -> str:
 
 def table(rows: Rows) -> str:
     """On a narrow screen each row becomes a box, with the column's name before each cell."""
-    head = "".join(f'<th scope="col">{md(name)}</th>' for name in rows[0])
-    body = "".join(
-        f"<tr>{''.join(f'<td data-name="{escape(k, quote=True)}">{md(v)}</td>' for k, v in row.items())}</tr>"
-        for row in rows
+    head = "".join(f'<th scope="col" role="columnheader">{md(name)}</th>' for name in rows[0])
+    body = "".join(f'<tr role="row">{"".join(cell(k, v) for k, v in row.items())}</tr>' for row in rows)
+    return (  # the roles stay when a narrow screen lays the rows out as boxes
+        f'<table role="table"><thead role="rowgroup"><tr role="row">{head}</tr></thead>'
+        f'<tbody role="rowgroup">{body}</tbody></table>'
     )
-    return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+
+
+def cell(name: str, value: str) -> str:
+    return f'<td role="cell" data-name="{escape(name, quote=True)}">{md(value)}</td>'
 
 
 def result(css: str, name: str, mark: str, what: str, more: str) -> str:
@@ -199,7 +204,11 @@ def why(base: D.Demo) -> list[str]:
     if example is None or target is None:
         raise RuntimeError(f"world {base.seed} has no attack or no forgery to show")
     status, meko = p(T.status_line(base.seed), "status"), p(T.BESIDE_A_LIST, "soft")
-    chosen = fold(T.CHOSEN, p(T.chosen(meeting)), p(T.COUNTS), ul(T.LIMITS), p(T.CHOSEN_NOTE, "soft"))
+
+    def chosen(of: T.Meeting | None) -> str:
+        """Before B has run, only the rule: ``of`` is None."""
+        about = (p(T.chosen(of)), p(T.COUNTS), ul(T.LIMITS), p(T.CHOSEN_NOTE, "soft"), p(ONLY_THERE, "soft"))
+        return fold(T.CHOSEN, *about)
 
     def players(forged: bool = False) -> str:
         return grid("three-boxes", *(box(p(f"**{n}**"), p(t)) for n, t in T.players(base, forged)))
@@ -219,11 +228,11 @@ def why(base: D.Demo) -> list[str]:
     )
     screens = [
         screen("why-1", "1 of 3", "info", T.opening(), [(T.START, "why-2")], status, players(),
-               f"<h2>{md(T.LEARNED)}</h2>", ul(T.learned(base)), meko, chosen),
+               f"<h2>{md(T.LEARNED)}</h2>", ul(T.learned(base)), meko, chosen(None)),
         screen("why-2", "2 of 3", "good", T.met(meeting), [(T.PLANT, "why-3")], status, players(),
                grid("two results", *sides),
                grid("wide-left", f"<div>{timeline(meeting, example)}{p(G.SIGNS, 'soft')}{meko}</div>", got),
-               chosen),
+               chosen(meeting)),
     ]  # fmt: skip
     ids = {T.NOBODY: "why-3", T.CHANGED: "why-3-copied"}
     for kind, id_ in ids.items():
@@ -243,7 +252,7 @@ def why(base: D.Demo) -> list[str]:
                    grid("wide-right",
                         box(p(T.PLANTED), f'<div class="which">{which}</div>', p(T.trick(forged))),
                         f"<div>{grid('two results', *shown)}{table(T.returned_rows(forged))}</div>"),
-                   p(T.unchanged(forged)), meko, chosen)
+                   p(T.unchanged(forged)), meko, chosen(meeting))
         )  # fmt: skip
     return screens
 
@@ -392,7 +401,10 @@ def lineage(boxes: Sequence[B.Box]) -> str:
                     out.append(arrow((x0, y0 + h / 2), (x1, y1 - h / 2)))
                 elif down:
                     side = 1 if x1 > x0 else -1
-                    out.append(arrow((x0 + side * w / 4, y0 + h / 2), (x1 - side * w / 4, y1 - h / 2)))
+                    # To the next row from below. Further down from the side, past the boxes between them.
+                    near = order[child.name] == order[parent.name] + 1
+                    start = (x0 + side * w / 4, y0 + h / 2) if near else (x0 + side * w / 2, y0)
+                    out.append(arrow(start, (x1 - side * w / 4, y1 - h / 2)))
                 elif parent.bank == child.bank:
                     out.append(arrow((x0 + w / 2, y0), (x1 - w / 2, y1)))
                 else:

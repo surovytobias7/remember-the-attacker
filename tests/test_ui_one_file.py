@@ -5,11 +5,14 @@ it is closed in itself, and it holds the tabs' words and nothing private. No ui 
 from __future__ import annotations
 
 import base64
+import dataclasses
 import hashlib
 import re
+from collections.abc import Callable, Mapping
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -18,6 +21,7 @@ from rta.ui import live_run as R
 from rta.ui import one_file as O
 from rta.ui import two_banks as B
 from rta.ui import two_detectors as T
+from rta.ui import verdict as V
 
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 VOID = {"meta", "link", "br"}
@@ -25,6 +29,23 @@ SCREENS = [
     "banks-1", "banks-2", "banks-3", "banks-4-release", "banks-4-advice", "banks-4-keep", "banks-5",
     "why-1", "why-2", "why-3", "why-3-copied", "live-1", "live-2", "live-3",
 ]  # fmt: skip
+NEXT = {  # where a screen's own buttons go
+    "banks-1": ["banks-2"],
+    "banks-2": ["banks-3"],
+    "banks-3": ["banks-4-release", "banks-4-advice", "banks-4-keep"],
+    "banks-4-release": ["banks-5"],
+    "banks-4-advice": ["banks-5"],
+    "banks-4-keep": ["banks-5"],
+    "banks-5": ["banks-1"],
+    "why-1": ["why-2"],
+    "why-2": ["why-3"],
+    "why-3": ["why-1"],
+    "why-3-copied": ["why-1"],
+    "live-1": ["live-2"],
+    "live-2": ["live-3"],
+    "live-3": ["live-1"],
+}
+BAD = '<img src=x onerror="alert(1)">'
 
 
 class Page(HTMLParser):
@@ -34,6 +55,7 @@ class Page(HTMLParser):
         super().__init__()
         self.elements: list[tuple[str, dict[str, str | None]]] = []
         self.words: dict[str, str] = {}
+        self.buttons: dict[str, list[str]] = {}
         self._open: list[str] = []
         self._screen = ""
         self.feed(source)
@@ -44,6 +66,8 @@ class Page(HTMLParser):
         self.elements.append((tag, dict(attrs)))
         if tag == "section":
             self._screen = str(dict(attrs)["id"])
+        if "go" in str(dict(attrs).get("class")).split():
+            self.buttons.setdefault(self._screen, []).append(str(dict(attrs)["href"]).removeprefix("#"))
         if tag not in VOID:
             self._open.append(tag)
 
@@ -149,6 +173,45 @@ def test_every_link_leads_somewhere(page: Page) -> None:
             assert (O.ROOT / "docs" / link.removeprefix(O.DOCS)).is_file(), link
 
 
+def test_the_buttons_go_through_each_part_in_order(page: Page) -> None:
+    assert page.buttons == NEXT
+
+
+def _inside(point: tuple[float, float], box: tuple[float, float, float, float]) -> bool:
+    (x, y), (left, top, width, height) = point, box
+    return left + 1 < x < left + width - 1 and top + 1 < y < top + height - 1
+
+
+def test_no_arrow_goes_behind_a_box(source: str) -> None:
+    """The boxes are drawn over the arrows, so an arrow through a box would seem to start at the wrong one."""
+    pictures = [svg for svg in re.findall(r"<svg.*?</svg>", source, re.DOTALL) if "<rect" in svg]
+    seen = 0
+    for svg in pictures:
+        boxes = [
+            tuple(map(float, b))
+            for b in re.findall(
+                r'<rect [^>]*x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"', svg
+            )
+        ]
+        for arrow in re.findall(r'<path class="arrow" d="M([\d.]+) ([\d.]+) L([\d.]+) ([\d.]+)"', svg):
+            x0, y0, x1, y1 = map(float, arrow)
+            points = [(x0 + (x1 - x0) * k / 200, y0 + (y1 - y0) * k / 200) for k in range(201)]
+            assert not [b for b in boxes for point in points if _inside(point, b)], arrow
+            seen += 1
+        assert len(boxes) in (3, 4)
+    assert len(pictures) == 2 * 6  # wide and narrow: two screens, and a fold on four
+    assert seen == 2 * (5 * 3 + 5)
+
+
+def test_the_first_screen_gives_no_result_away(page: Page) -> None:
+    rule = _plain(T.chosen(None))
+    for screen in ("why-1", "why-2", "why-3", "why-3-copied"):
+        assert rule in page.words[screen]
+        assert O.ONLY_THERE in page.words[screen]
+        assert ("This one, " in page.words[screen]) == (screen != "why-1")
+    assert "W2-05" not in page.words["why-1"]
+
+
 def test_it_says_what_the_tabs_say(page: Page) -> None:
     told, run = B.tell(), R.load()
     words = page.words
@@ -221,3 +284,99 @@ def test_what_comes_from_data_is_escaped() -> None:
     assert "<img" not in O.result("on", bad, bad, bad, bad)
     assert O.md("**`a`** b  \nc") == "<b><code>a</code></b> b<br>c"
     assert O.md("see docs/ui.md.") == f'see <a href="{O.DOCS}ui.md">docs/ui.md</a>.'
+
+
+def _spoil(value: Any) -> Any:
+    """``value`` with something hostile at the end of every text in it. The keys of a mapping stay."""
+    if isinstance(value, str):
+        return value + BAD
+    if isinstance(value, Mapping):
+        return {k: _spoil(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return type(value)(map(_spoil, value))
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        fields = {f.name: _spoil(getattr(value, f.name)) for f in dataclasses.fields(value)}
+        return dataclasses.replace(value, **fields)
+    return value
+
+
+def _spoiled(made: Callable[..., Any]) -> Callable[..., Any]:
+    return lambda *args, **kwargs: _spoil(made(*args, **kwargs))
+
+
+def _shape(source: str) -> list[tuple[str, tuple[str, ...]]]:
+    return [(tag, tuple(attrs)) for tag, attrs in Page(source).elements]
+
+
+def test_no_screen_lets_markup_from_data_through(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every text that a view model hands over is spoiled. The page has the same elements as before."""
+    clean = O.make()
+    load, boxes = R.load, B.boxes
+    monkeypatch.setattr(R, "load", lambda: _spoil(load()))
+
+    def spoiled_boxes(told: B.Told, step: int) -> list[B.Box]:  # the state and the bank are no texts
+        return [
+            dataclasses.replace(b, name=b.name + BAD, lines=_spoil(b.lines), parents=_spoil(b.parents))
+            for b in boxes(told, step)
+        ]
+
+    monkeypatch.setattr(B, "boxes", spoiled_boxes)
+    for module, names in {
+        B: "opening ran taken_back finished stopped choices picture_note review_note life_note review_rows"
+        " trace_rows indirect refusals mistake_sides attack_sides",
+        T: "opening met rejected status_line learned players moment chosen taken got step_lines others trick"
+        " forged_sides returned_rows unchanged",
+        R: "returned_rows",
+        V: "outcome_line harm levels",
+    }.items():
+        for name in names.split():
+            monkeypatch.setattr(module, name, _spoiled(getattr(module, name)))
+    spoiled = O.make()
+    assert spoiled.count("&lt;img") > 300
+    assert "<img" not in spoiled
+    assert _shape(spoiled) == _shape(clean)
+
+
+# ----- in a browser (playwright and its Chromium only) -----------------------------------------------
+
+
+def test_the_way_through_the_page_in_a_browser() -> None:
+    """The address, the back button, the focus and the page without its script. CI has no browser and
+    skips it: ``uv run --with playwright pytest tests/test_ui_one_file.py``."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    shown = "[...document.querySelectorAll('.state')].filter(s => s.offsetParent).map(s => s.id)"
+    with sync_api.sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch()
+        except sync_api.Error as exc:
+            pytest.skip(f"no Chromium: {exc}")
+        tab = browser.new_page(viewport={"width": 1440, "height": 900})
+        said: list[str] = []
+        tab.on("console", lambda message: said.append(message.text))
+        tab.on("pageerror", lambda error: said.append(str(error)))
+        asked: list[str] = []
+        tab.on("request", lambda request: asked.append(request.url.partition("#")[0]))
+        tab.goto(O.PAGE.as_uri())
+        assert tab.evaluate(shown) == ["banks-1"]
+        for screen in ("banks-2", "banks-3", "banks-4-release", "banks-5"):
+            tab.locator(".shown .go").first.focus()
+            tab.keyboard.press("Enter")
+            assert tab.evaluate(shown) == [screen]
+            assert tab.evaluate("location.hash") == f"#{screen}"
+            assert tab.evaluate("document.activeElement.matches('.shown .says')")
+            assert tab.evaluate("scrollY") == 0
+        tab.go_back()
+        assert tab.evaluate(shown) == ["banks-4-release"]
+        tab.click("nav a[data-part=why]")
+        assert tab.evaluate(shown) == ["why-1"]
+        assert tab.locator("nav a[aria-current]").inner_text() == T.TAB
+        tab.click("nav a[data-part=banks]")  # a part is where the viewer left it
+        assert tab.evaluate(shown) == ["banks-4-release"]
+        tab.goto(f"{O.PAGE.as_uri()}#live-3")
+        assert tab.evaluate(shown) == ["live-3"]
+        assert set(asked) == {O.PAGE.as_uri()}
+        assert said == []
+        plain = browser.new_context(java_script_enabled=False).new_page()
+        plain.goto(O.PAGE.as_uri())
+        assert plain.locator(".state:visible").count() == len(SCREENS)
+        browser.close()
