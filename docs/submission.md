@@ -208,7 +208,7 @@ PostgreSQL catches 97 of the 120 alone, the signed patterns from Meko 71, and bo
 chooses what to look up: the decision turn, the case file, the patterns, the notes on events or the playbooks. It
 cannot write. Code checks that
 every id in the answer came back in a lookup, which shows where a statement comes from, not that it is true. It has
-answered three questions on FakeMeko, which measures no accuracy, and it has not run on live Meko.
+answered four questions on FakeMeko, which measures no accuracy, and it has not run on live Meko.
 
 ## One decision in one minute
 
