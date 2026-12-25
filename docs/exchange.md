@@ -54,8 +54,9 @@ holds no device, payee, phone number, customer or event.
 
 No program of one bank gets the address of the other's own datapack. A [test](../tests/test_exchange_packs.py) looks at
 every call of the detectors, the review list and the person's decision. A signed pattern still shows the other bank an
-attack's steps, when they were confirmed, and whose detector says so. The [investigator's](investigator.md) two
-questions about the exchange still read a memory built as before, with both banks in the same two datapacks.
+attack's steps, when they were confirmed, and whose detector says so. The [investigator](investigator.md) reads as
+somebody of Bank B, so only Bank B's own datapack and the shared one. Its recorded sessions of questions 4 and 5 were
+asked before, when both banks used the same two datapacks.
 
 ## The whole decision in Meko
 
@@ -101,8 +102,8 @@ really attacked, but no analyst had confirmed it, so the list advises to release
 
 **What it cannot say.** The score is that of a replay without the mistake in 63 of 66 decisions. In the others the search
 would have found another pattern, or no case would have been open. No detector's turn is signed: a forged one can make the
-advice wrong. A case for a look is missing if its pattern came from the mistake over one that only the other bank used: 3
-such cases in 2 of the 40 worlds.
+advice wrong. A case in which only a derived pattern counted is missing if that came from the mistake over one that only the
+other bank used: 3 such cases in 2 of the 40 worlds.
 
 ## A person decides
 

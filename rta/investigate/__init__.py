@@ -1,7 +1,7 @@
-"""An investigator that answers an analyst's question from the shared memory (``rta ask``, see
+"""An investigator that answers an analyst's question from the detectors' memory (``rta ask``, see
 docs/investigator.md).
 
-A Claude agent that knows nothing but the question decides itself what to look up in the detectors' shared
+A Claude agent that knows nothing but the question decides itself what to look up in the detectors'
 memory, one lookup at a time, and answers with the ids that it relied on. Code runs the lookups and checks the
 answer. The agent decides about no customer, changes no score and stores nothing.
 

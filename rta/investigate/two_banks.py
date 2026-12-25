@@ -13,8 +13,9 @@ it. The attack was chosen earlier, by the rule in docs/exchange.md, before there
 
 The investigator reads as somebody of that bank: it holds the two public keys and nothing private.
 
-**The layout** is that of the day the question was asked: both banks in the same two datapacks. Since then
-each bank of the exchange has a datapack of its own (docs/exchange.md, "What each bank can read").
+**What it reads:** that bank's own datapack and the one that both banks share (docs/exchange.md, "What each
+bank can read"). When the recorded sessions of questions 4 and 5 were asked, both banks still used the same
+two: ``rta.detect.exchange_world.ONE_PAIR`` builds that memory again.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from rta.detect.exchange import new_key
 from rta.detect.exchange_count import EXCHANGE, replay
 from rta.detect.exchange_story import CAMPAIGN, KIND, SEED, Caught, caught
 from rta.detect.exchange_world import (
-    ONE_PAIR,
+    PACKS,
     A,
     B,
     Planter,
@@ -40,10 +41,10 @@ from rta.detect.exchange_world import (
 from rta.detect.pipeline import RunResult
 from rta.detect.second import read
 from rta.investigate.world import ASKED, Memory, Question
-from rta.memory import FakeMeko
-from rta.memory.factory import FAKE_DATAPACKS
+from rta.memory import Datapacks, FakeMeko
 
 NUMBER = 4
+SHARED = "shared"  # what a session calls the datapack of both banks
 
 
 @dataclass(frozen=True)
@@ -54,20 +55,27 @@ class Replayed:
     trust: Mapping[str, str]
     results: Mapping[str, RunResult]
     block: Caught
+    packs: Mapping[str, Datapacks]  # each bank's
+
+    @property
+    def datapacks(self) -> Datapacks:
+        """What somebody of the asking bank reads."""
+        return self.packs[self.block.bank]
 
     @property
     def about(self) -> dict[str, Any]:
         """What a session says of the memory."""
-        turns = sum(len(r.traces) for r in self.results.values())
-        return {
+        there = [n for n in self.results if self.packs[n].signals == self.datapacks.signals]
+        about = {
             "meko": "fake", "world": SEED, "variant": KIND, "detectors": [A, B], "asked_at": self.block.bank,
-            "agents": "rules", "decision_turns": turns,
+            "agents": "rules", "decision_turns": sum(len(self.results[n].traces) for n in there),
         }  # fmt: skip
+        return about if len(there) > 1 else {**about, "datapacks": [self.block.bank, SHARED]}
 
 
-async def replayed() -> Replayed:
+async def replayed(packs: Mapping[str, Datapacks] = PACKS) -> Replayed:
     world = read(KIND, SEED)
-    wrong = wrong_confirmation(world, (await replay(world, EXCHANGE, packs=ONE_PAIR)).sides)
+    wrong = wrong_confirmation(world, (await replay(world, EXCHANGE, packs=packs)).sides)
     if wrong is None:
         raise RuntimeError("the story's world has no wrong confirmation")  # pragma: no cover
     store, keys = FakeMeko(), {name: new_key() for name in (A, B)}
@@ -75,17 +83,17 @@ async def replayed() -> Replayed:
     sides = {}
     for name in (A, B):
         what = replace(plan(world, name, wrong, True), whole=True)
-        sides[name] = await open_local(what, gateways(store, name, ONE_PAIR), keys[name][0], trust)
+        sides[name] = await open_local(what, gateways(store, name, packs), keys[name][0], trust)
     await lockstep(world, sides, Planter(store, wrong))
     results = {name: side.result() for name, side in sides.items()}
     block = caught(world, results, next(c for c in world.truth.campaigns if c["campaign_id"] == CAMPAIGN))
     if block is None:
         raise RuntimeError("the story's attack is not caught")  # pragma: no cover
-    return Replayed(store, trust, results, block)
+    return Replayed(store, trust, results, block, packs)
 
 
-async def build() -> Memory:
+async def build(packs: Mapping[str, Datapacks] = PACKS) -> Memory:
     """The memory, and its one question."""
-    done = await replayed()
+    done = await replayed(packs)
     question = Question(NUMBER, ASKED[1], done.block.decision["event_id"])
-    return Memory(done.store, FAKE_DATAPACKS, None, {NUMBER: question}, done.about, trust=done.trust)
+    return Memory(done.store, done.datapacks, None, {NUMBER: question}, done.about, trust=done.trust)

@@ -13,6 +13,7 @@ import pytest
 from rta.detect import model_pin, second
 from rta.detect.exchange_count import ALONE, EXCHANGE
 from rta.detect.exchange_count import replay as replay_exchange
+from rta.detect.exchange_world import ONE_PAIR  # as it was when questions 4 and 5 were asked
 from rta.investigate import agent, recorded, touched, two_banks, world
 from rta.investigate.lookups import Desk
 from rta.investigate.session import NotASession, as_text
@@ -25,8 +26,9 @@ SESSIONS = recorded.recorded()
 
 @pytest.fixture(scope="module")
 def memories():
-    one, two = asyncio.run(world.build()), asyncio.run(two_banks.build())
-    return {1: one, 2: one, 3: one, two_banks.NUMBER: two, touched.NUMBER: asyncio.run(touched.build())}
+    one, two = asyncio.run(world.build()), asyncio.run(two_banks.build(ONE_PAIR))
+    five = asyncio.run(touched.build(ONE_PAIR))
+    return {1: one, 2: one, 3: one, two_banks.NUMBER: two, touched.NUMBER: five}
 
 
 @pytest.fixture(scope="module")
@@ -75,6 +77,12 @@ def test_the_same_lookups_still_bring_the_same(number, memories):
     ):  # each bank makes new keys, so what is made from them differs
         then, now = masked(then), masked(now)
     assert now == then
+
+
+@pytest.mark.parametrize("number", SESSIONS)
+def test_the_tab_says_that_the_banks_shared_one_memory_then(number):
+    of_two_banks = number in (two_banks.NUMBER, touched.NUMBER)
+    assert ("before each bank kept a memory of its own" in I.intro(SESSIONS[number])) == of_two_banks
 
 
 def test_code_makes_the_same_list_of_cases_again(memories):
@@ -251,7 +259,7 @@ def test_reading_5_the_two_cases(banks):
     ]
     assert Counter(actions) == {"allow": 1, "step_up": 4, "hold": 1}
     assert "Those turns were allows, step-ups and one hold" in said[1]
-    mine = asyncio.run(two_banks.replayed()).results["bank-b"]
+    mine = asyncio.run(two_banks.replayed(ONE_PAIR)).results["bank-b"]
     naming = [t for t in mine.traces if memory in json.dumps(t, default=str)]
     others = [t for t in naming if t["case_id"] not in ("case-0003", "case-0005")]
     assert len({t["case_id"] for t in others}) == 15

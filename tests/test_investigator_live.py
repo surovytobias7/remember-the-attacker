@@ -18,15 +18,12 @@ import pytest
 from rta.cli import main
 from rta.commands.ask import _refusal, register
 from rta.config import MekoMode, Settings
-from rta.detect import exchange_story as story
 from rta.detect import live as frame
 from rta.detect import replication, showcase
 from rta.detect.claude_cli import CliReply
-from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, replay
-from rta.detect.exchange_world import PACKS, PATTERNS, A, B, wrong_confirmation
+from rta.detect.exchange_world import PACKS, PATTERNS, A, B
 from rta.detect.live import LiveRunFailed
 from rta.detect.live_log import LiveRunRefused
-from rta.detect.second import read
 from rta.detect.showcase import ShowcaseOptions, guarded
 from rta.detect.tuning import VirtualClock
 from rta.freeze import load_record
@@ -34,7 +31,6 @@ from rta.investigate import agent, live, session, two_banks
 from rta.investigate.lookups import AGENT, LISTING, READS, TOOLS, Desk, ReadOnly
 from rta.memory import MekoError, MemoryGateway
 from rta.memory.errors import QuotaExhausted
-from rta.memory.factory import FAKE_DATAPACKS
 from rta.ui import investigator as I
 from rta.world.generator import dumps_json
 from tests.local_meko import HOST, KEY, local_meko
@@ -42,7 +38,7 @@ from tests.test_investigator import PIN, Cli, answer, look
 from tests.test_live_january import RECORD, move_clock
 
 EVENT, LESSON = "ev-01131", "bank-a/a-1/pattern-1"  # the event is of a customer of bank B
-NOT_OPENED = "00000000-0000-4000-8000-00000000a05a"
+NOT_OPENED = str(PACKS[A].signals)
 DECEMBER = datetime(2026, 12, 28, 9, 0, tzinfo=UTC)
 STEPS = (
     look("open_decision", EVENT),
@@ -71,9 +67,7 @@ def folder(tmp_path: Path, built: Any, **changes: Any) -> Path:
     """The folder of a completed live run of the exchange, as far as this run reads it."""
     record = {
         "run_id": "exchange-101-x", "pool": "exchange", "backend": "live", "status": "completed",
-        # Built in the layout of the recorded session, so bank B's own is the one that both banks used then.
-        "datapacks": {"bank-a": NOT_OPENED, "bank-b": str(FAKE_DATAPACKS.signals),
-                      "patterns": str(FAKE_DATAPACKS.patterns)},
+        "datapacks": {"bank-a": NOT_OPENED, "bank-b": str(PACKS[B].signals), "patterns": PATTERNS},
         "public_keys": dict(built.trust), "block": {"event_id": EVENT, "action": "block"},
         "read_back": {"turn": True},
     }  # fmt: skip
@@ -96,6 +90,7 @@ def client(*steps: Any) -> Any:
 def test_the_live_run_s_own_path_over_http_only_reads(built, frozen, tmp_path):
     source = live.source_of(folder(tmp_path, built))
     assert str(source.datapacks.signals) != NOT_OPENED
+    since = len(built.transport.calls)
     asked: Counter[str] = Counter()
     with local_meko(frozen, lambda tool: asked.update([tool]), built.transport) as meko:
         settings = Settings()
@@ -119,26 +114,22 @@ def test_the_live_run_s_own_path_over_http_only_reads(built, frozen, tmp_path):
     found = session.load_session(path)
     assert found["memory"]["meko"] == "live"
     assert "Memory: live Meko" in session.as_text(found)
-    assert "on live Meko, development world 101" in I.intro(found)
+    assert "in its bank's own memory and in the one that two banks share" in I.intro(found)
+    assert "on live Meko, development world 101. No model" in I.intro(found)
     text = path.read_text("utf-8")
-    packs = (str(FAKE_DATAPACKS.signals), str(FAKE_DATAPACKS.patterns))
+    packs = (str(PACKS[B].signals), PATTERNS)
     assert not any(private in text for private in (KEY, *packs))
-    assert NOT_OPENED not in {args.get("datapack_id") for _, args in meko.store.calls}
+    assert NOT_OPENED not in {args.get("datapack_id") for _, args in meko.store.calls[since:]}
 
 
-def test_in_a_live_run_s_layout_it_needs_only_bank_b_s_own_datapack_and_the_shared_one(built, tmp_path):
-    """The other tests here read the memory of the recorded session, in the old layout. A live run makes a
-    datapack for each bank, and the most that a session can look up is all found without bank A's."""
-    world = read(story.KIND, story.SEED)
-    wrong = wrong_confirmation(world, asyncio.run(replay(world, EXCHANGE)).sides)
-    done = asyncio.run(replay(world, WITHDRAWN, wrong, whole=True))
-    packs = {"bank-a": str(PACKS[A].signals), "bank-b": str(PACKS[B].signals), "patterns": PATTERNS}
-    source = live.source_of(folder(tmp_path, built, datapacks=packs, public_keys=dict(done.public)))
-    reader = ReadOnly(done.store, reads=READS | LISTING)
+def test_the_most_that_a_session_can_look_up_is_all_there_without_bank_a_s_datapack(built, tmp_path):
+    source = live.source_of(folder(tmp_path, built))
+    reader = ReadOnly(built.transport, reads=READS | LISTING)
     gateway = MemoryGateway(reader, source.datapacks, agent_id=AGENT, run_id="x")
-    since = len(done.store.calls)
+    since = len(built.transport.calls)
     lookups = asyncio.run(live._the_most(Desk(source.memory("fake", gateway), "x"), source.event_id))
-    assert {args["datapack_id"] for _, args in done.store.calls[since:]} == {packs["bank-b"], PATTERNS}
+    opened = {args["datapack_id"] for _, args in built.transport.calls[since:]}
+    assert opened == {str(PACKS[B].signals), PATTERNS}
     assert {one["tool"] for one in lookups} == set(TOOLS)
     assert live._missing(None, source, lookups, ()) == []
     # Bank A's lesson is there, as the turn of bank B's own decision names it.
@@ -147,7 +138,7 @@ def test_in_a_live_run_s_layout_it_needs_only_bank_b_s_own_datapack_and_the_shar
 
 def test_the_gateway_of_the_session_cannot_write(built, frozen, tmp_path):
     backend = frame._Backend(Settings(), tmp_path / "dry", fake=built.transport)
-    gateway = backend.open("rta-investigator", "x", FAKE_DATAPACKS)
+    gateway = backend.open("rta-investigator", "x", PACKS[B])
     source = live.source_of(folder(tmp_path, built))
     desk = Desk(source.memory("fake", gateway), "x")
     before = len(built.transport.calls)
