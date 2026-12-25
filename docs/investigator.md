@@ -43,7 +43,7 @@ agent never saw:
 - **Missing.** The support playbook's own step-up section. Its searches did not bring it; it used the one on
   phishing, and says so.
 
-Three questions measure no accuracy. The prompt is unchanged since; a test compares its hash.
+Four questions measure no accuracy. The prompt is unchanged since the first; a test compares its hash.
 
 ## The first question again, between two banks
 
@@ -54,8 +54,19 @@ private key. For the pattern that counted and for each pattern that a search ret
 derived from, and whether its signer has withdrawn it. It first reads every withdrawal in the datapack; if it cannot, it
 says of no pattern that it still stands. A decision turn also names signers, but nobody signs a turn, so code compares
 what it says with the keys and the withdrawals. Tests plant a copy of a withdrawn pattern, a pattern signed with an
-unknown key and a withdrawal by the wrong bank: code rejects each. The prompt is the one of the first three questions.
-No session of this question is recorded yet.
+unknown key and a withdrawal by the wrong bank: code rejects each.
+
+It was asked once, as the others, with the same prompt. Our reading:
+
+- **Right.** The block, the lesson's four steps, who signed it, its two sources and the withdrawal of one of them are as
+  recorded. Its own sum is right too: without the lesson the score is 68, which gives a step-up and no block. It was a
+  real attack, blocked two and a half minutes before the transfer.
+- **Imprecise.** Of its two support contacts, ev-01120 was a chat, so it has no caller number. What it calls a
+  credential change was a new second factor.
+- **Missing.** It asks whether the lesson still holds, though the decision has the answer: Bank A's own analyst
+  confirmed that attack, so the lesson stands without the withdrawn source. It names two memories of the withdrawn
+  pattern, but not that one is a copy which somebody planted. It made one lookup, did not open the case file, and does
+  not say so.
 
 ## What it can look up
 
@@ -76,7 +87,7 @@ true**. Decision turns are not signed.
 
 ## To see it
 
-In the [demo](ui.md), the tab **Ask why** shows the sessions and opens each alert. In a terminal, without
+In the [demo](ui.md), the tab **Ask why** shows the sessions, question 4 first, and opens each alert. In a terminal, without
 a model:
 
 ```sh

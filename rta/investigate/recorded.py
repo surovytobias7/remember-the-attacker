@@ -1,4 +1,4 @@
-"""The three sessions recorded on 25 December 2026, each question asked once, and our reading of the answers.
+"""The four sessions recorded on 25 December 2026, each question asked once, and our reading of the answers.
 
 The files are as ``rta ask`` wrote them. Nothing was asked again and nothing was left out. The reading was
 written afterwards by hand, against the events and the labels of the replay, which the investigator never saw.
@@ -42,6 +42,17 @@ READING: dict[int, dict[str, str]] = {
         " quotes the rule for one unusual channel, but two raised this score.",
         MISSING: "The support playbook's own step-up section. Its searches did not bring it; it used the one"
         " on phishing, and says so.",
+    },
+    4: {
+        RIGHT: "The block, the lesson's four steps, who signed it, its two sources and the withdrawal of one"
+        " of them are as recorded. Its own sum is right too: without the lesson the score is 68, which gives"
+        " a step-up and no block. It was a real attack, blocked two and a half minutes before the transfer.",
+        IMPRECISE: "Of its two support contacts, ev-01120 was a chat, so it has no caller number. What it"
+        " calls a credential change was a new second factor.",
+        MISSING: "It asks whether the lesson still holds, though the decision has the answer: Bank A's own"
+        " analyst confirmed that attack, so the lesson stands without the withdrawn source. It names two"
+        " memories of the withdrawn pattern, but not that one is a copy which somebody planted. It made one"
+        " lookup, did not open the case file, and does not say so.",
     },
 }
 

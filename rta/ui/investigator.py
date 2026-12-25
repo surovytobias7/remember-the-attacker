@@ -1,4 +1,4 @@
-"""The demo's tab with the investigator's three recorded sessions: what it shows, without Streamlit.
+"""The demo's tab with the investigator's four recorded sessions: what it shows, without Streamlit.
 
 Everything comes from the session files (``rta.investigate.recorded``). Nothing here calls a model or Meko.
 ``rta.ui.investigator_app`` lays it out.
@@ -6,8 +6,9 @@ Everything comes from the session files (``rta.investigate.recorded``). Nothing 
 
 from __future__ import annotations
 
+import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from html import escape
@@ -25,6 +26,8 @@ SHORT = {
     3: "Was this step-up right?",
     4: "Which bank taught us that?",
 }
+ORDER = (4, 1, 2, 3)  # as the tab offers them: first the story of the two banks
+LONG = 400  # a finding longer than this is shown as a list, not in the table
 TOOLS = {
     "open_decision": "Open a decision",
     "open_case_file": "Open a case file",
@@ -190,7 +193,7 @@ def all_good(session: Mapping[str, Any]) -> bool:
 
 
 def returned(session: Mapping[str, Any]) -> list[dict[str, str]]:
-    """Every item that came back, for the table, whose cells are Markdown."""
+    """Every item that came back with a finding of a few words, for the table, whose cells are Markdown."""
     return [
         {
             "Step": str(lookup["n"]),
@@ -200,7 +203,41 @@ def returned(session: Mapping[str, Any]) -> list[dict[str, str]]:
         }
         for lookup in session["lookups"]
         for item in lookup["items"]
+        if len(item["code_check"]) <= LONG
     ]
+
+
+@dataclass(frozen=True)
+class Finding:
+    """An item with a long finding: its sentences, and what a sentence lists."""
+
+    n: int
+    what: str
+    id: str
+    lines: tuple[tuple[str, tuple[str, ...]], ...]
+
+
+def long_findings(session: Mapping[str, Any]) -> list[Finding]:
+    return [
+        Finding(lookup["n"], KINDS.get(item["kind"], (item["kind"],))[0], short(item["id"]),
+                tuple(map(_listed, _sentences(item["code_check"]))))
+        for lookup in session["lookups"]
+        for item in lookup["items"]
+        if len(item["code_check"]) > LONG
+    ]  # fmt: skip
+
+
+def _sentences(text: str) -> list[str]:
+    """Code's words sentence by sentence, with the long ids as :func:`short` shows them."""
+    text = re.sub(r"\b[0-9a-f]{8}-[0-9a-f-]{27}\b", lambda m: short(m[0]), _plain(text))
+    return re.split(r"(?<=\.) (?=[A-Z])", text)
+
+
+def _listed(sentence: str) -> tuple[str, tuple[str, ...]]:
+    """A sentence, and apart from it what it lists after its first colon."""
+    head, colon, rest = sentence.partition(": ")
+    parts = tuple(rest.rstrip(".").split("; "))
+    return (f"{head}{colon.rstrip()}", parts) if len(parts) > 1 else (sentence, ())
 
 
 def as_decided(world: D.World, memory: Memory) -> D.Demo:
@@ -252,6 +289,19 @@ def claim_html(claim: Claim) -> str:
         f'<div class="rta-ask-claim">{escape(claim.text)}<div class="rta-ask-ids">'
         f"{claim.mark} {ids}{problems}</div></div>"
     )
+
+
+def finding_html(found: Finding) -> str:
+    lines = "".join(
+        f"<li>{escape(line)}{_ul(f'<li>{escape(part)}</li>' for part in parts) if parts else ''}</li>"
+        for line, parts in found.lines
+    )
+    what = f"<b>Step {found.n}, {escape(found.what)}</b> <code>{escape(found.id)}</code>"
+    return f'<div class="rta-ask-step">{what}. What code found:{_ul([lines])}</div>'
+
+
+def _ul(rows: Iterable[str]) -> str:
+    return f"<ul>{''.join(rows)}</ul>"
 
 
 def plain_markdown(text: str) -> str:
