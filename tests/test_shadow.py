@@ -395,7 +395,7 @@ def test_what_an_export_writes_for_no_value_is_no_value(tmp_path: Path, nothing:
         "2026-11-02T12:00Z,c,support,asks_phone_change,,,,,,,,,,+99",
     )
     (tmp_path / "k.csv").write_text(
-        f"customer,country,phone,devices\na,SK,+1,d1\nb,SK,+2,d2\nc,SK,{nothing},d3\n"
+        f"customer,country,phone,devices\na,SK,+1,d1\nb,SK,+2,d2\nc,SK,{nothing},d3\n", encoding="utf-8"
     )
     bank = load(path, customers=tmp_path / "k.csv")
     assert signals(bank) == [[], [], *[["sensitive_support"]] * 3]
