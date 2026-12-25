@@ -158,6 +158,11 @@ def test_the_shared_identifiers():
         f"{caught_['postgres_only']} of the {normal['campaigns']} alone, the signed patterns from Meko "
         f"{caught_['rebuild']}, and both together [{caught_[both]}](shared-identifiers.md)."
     ) in SUBMISSION
+    assert (
+        "Where attackers do reuse identifiers, [a shared table of them](docs/shared-identifiers.md) without "
+        f"Meko catches more: {caught_['postgres_only']} of {normal['campaigns']}, against {caught_['rebuild']} "
+        "with the patterns (the first detector, fixed rules;"
+    ) in README
     no_reuse = result("shared-identifiers.json")["kinds"]["no_reuse"]["total"]["caught"]
     assert (no_reuse["postgres_only"], no_reuse[both]) == (0, no_reuse["rebuild"])
     assert "Where no identifier is reused, the table adds nothing." in SUBMISSION
@@ -211,7 +216,8 @@ def test_the_second_detector_on_live_meko():
         for way in ("this_run", "rebuild", "without_meko", "no_rebuild")
     }
     assert (
-        f"detector B caught **{len(caught['this_run'])} of {len(run['campaigns'])}** returning attacks"
+        "with crews that reuse no identifier: detector B caught "
+        f"**{len(caught['this_run'])} of {len(run['campaigns'])}** returning attacks, all help-desk resets;"
         in README
     )
     assert caught["this_run"] == caught["rebuild"] == ["A5"] * 3  # the help-desk reset
@@ -244,7 +250,7 @@ def test_the_library_on_live_meko():
     assert f"With {run['library']['patterns']} patterns stored" in README
     assert (
         f"at least one of the three returned was usable for {live['found']} of {live['of']} case updates; "
-        f"a random pick gives {chance:.0f}." in README
+        f"FakeMeko reached {fake['found']}, a random pick {chance:.0f}." in README
     )
     assert (
         f"On FakeMeko it was {fake['found']}, and three at random would do it for {chance:.0f}." in SUBMISSION
@@ -302,7 +308,7 @@ def test_two_banks_that_teach_each_other():
             for total in (usual, no_reuse)
         )
         assert f"| {label} | {cells} |" in SUBMISSION
-    assert "**A plain shared list catches as many attacks.**" in README
+    assert "**A plain shared list catches as many attacks,**" in README
     assert all(t["caught"]["plain_list"] >= t["caught"]["exchange"] for t in totals.values())
 
 
