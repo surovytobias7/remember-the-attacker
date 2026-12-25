@@ -10,11 +10,11 @@ the score of then, both again without the pattern, and what to do. The score is 
 never by the name in a text. The withdrawals are the ones whose signature code checks now.
 
 **A detector's turn is not signed.** Any agent of the account can log one, so it is untrusted input here. It
-counts only for a decision in the bank's own case list, in the same case and under the bank's own run. Its parts must
-give its own score and action. If they do not, or if Meko holds two different turns or none for a decision,
-the answer is that it cannot be said, and the case is one to look at. A forged turn that passes all of this
-can still make the advice wrong, and a damaged one beside the detector's own turn leaves the decision without
-an answer. That is why a person decides.
+counts only for a decision in the bank's own case list, in the same case and under the bank's own run. Its
+parts must give its own score and action. If they do not, or if Meko holds two different turns or none for a
+decision, the answer is that it cannot be said, and the case is one to look at. A forged turn that passes
+all of this can still make the advice wrong, and a damaged one beside the detector's own turn leaves the
+decision without an answer. That is why a person decides.
 
 **What does not come from Meko.** A turn names no customer. The bank finds them in its own case list
 (:class:`Own`), so the list of one bank never holds a customer of the other. A turn that fits no decision
