@@ -187,6 +187,9 @@ mode](exchange.md) both do. Each detector signs with a key of its own, so a sign
 the patterns that it was derived from. And the bank that signed a wrong confirmation can withdraw it: once the signed
 withdrawal is in Meko, the detectors that read it stop using the pattern, also a copy that somebody plants again. With
 `rta exchange --complete-turns` each bank also keeps its whole decision in Meko: who taught it, and what was withdrawn.
+Signals, decisions and case files stay in a datapack of the bank's own; [the shared
+one](exchange.md#what-each-bank-can-read) holds only signed patterns and withdrawals. In our setup one Meko account
+holds all three, so what keeps the banks apart is the address that each program gets, not an access right.
 
 On the same development worlds, with rules agents and FakeMeko, each bank guards half of the customers. Returning
 attacks caught, of 120, and genuine customers flagged, of 2,680:
@@ -202,13 +205,17 @@ So it helps where nothing is reused, and hardly otherwise. Most of the gain is a
 be Meko. It has not run on live Meko.
 
 **Whom the mistake touched.** A withdrawal frees nobody who is already blocked. `rta exchange --review` reads the kept
-decisions, finds the cases in which the withdrawn pattern counted, scores them again without it and advises what to do; a
-person decides. A list of patterns alone could not give this. In development world 101 the mistake touched five
-customers. Two blocks would have been holds: one customer was genuine, the other really was under attack. Three stay
-blocked for other reasons. The example is chosen: in 5 of the 20 development worlds such a mistake changed what a case
-came to, 6 of 17 cases, 4 of them of genuine customers. In two of these worlds the advice was to release a genuine
-customer and ask for one more proof
-([how, and what it cannot say](exchange.md#the-review-list)).
+decisions, finds the cases in which the withdrawn pattern counted, scores them again without it and advises what to do. A
+list of patterns alone could not give this. In development world 101 the mistake touched five customers. Two are attacks
+that their bank's analyst has confirmed, and two were blocked for other reasons too. One is left, a genuine customer:
+without the mistake the block would have been a hold. The example is chosen: in 5 of the 20 development worlds such a
+mistake changed what a case came to, 6 of 17 cases, 4 of them of genuine customers. In three of these worlds the advice
+was to release a customer and ask for one more proof: two were genuine, one really was under attack, and no analyst had
+confirmed it ([how, and what it cannot say](exchange.md#the-review-list)).
+
+**A person decides.** `rta exchange --review --decide release` keeps the decision in Meko, signed with the bank's key,
+and prints the case's whole life: who taught the detector, whom it blocked, who withdrew the lesson, who decided what. It
+changes no detector, and [no bank system carries it out here](exchange.md#a-person-decides).
 
 The exact identifiers can be shared too, but not through Meko: with rules agents, a signed table in the project's own
 PostgreSQL catches 97 of the 120 alone, the signed patterns from Meko 71, and both together
@@ -219,8 +226,11 @@ PostgreSQL catches 97 of the 120 alone, the signed patterns from Meko 71, and bo
 chooses what to look up: the decision turn, the case file, the patterns, the notes on events or the playbooks. It
 cannot write. Code checks that every id in the answer came back in a lookup, which shows where a statement comes from,
 not that it is true. Asked once about a block at one of the two banks, it named the other bank as the teacher, and
-added unasked that one of the two patterns behind that lesson had been withdrawn; the lesson itself had not. It has
-answered four questions on FakeMeko, which measures no accuracy, and it has not run on live Meko.
+added unasked that one of the two patterns behind that lesson had been withdrawn; the lesson itself had not. Asked once
+which cases a withdrawn lesson had touched, it named the same two as code's own list, with the advice that the list gave
+then. One of them was a real attack, which neither said, and [a side
+remark](investigator.md#a-question-about-several-cases) was wrong. It has answered five questions on FakeMeko, which
+measures no accuracy, and it has not run on live Meko.
 
 ## One decision in one minute
 

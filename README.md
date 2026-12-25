@@ -44,20 +44,26 @@ the torn edges, account details hidden; dark bars and outlines are ours._
 ## Two banks that teach each other
 
 What one bank's analyst confirms, the other bank's detector can use, and the other way round ([how](docs/exchange.md);
-opt-in, on FakeMeko so far). Each bank signs with its own key. An analyst who was wrong withdraws the confirmation; once
-Meko holds the withdrawal, both detectors stop using the pattern.
+opt-in, on FakeMeko so far). Each bank keeps its signals and decisions in a part of Meko of its own. It shares only
+patterns and withdrawals, signed with its own key. An analyst who was wrong withdraws the confirmation; once Meko holds
+the withdrawal, both detectors stop using the pattern.
 
 **A withdrawal frees nobody who is already blocked,** so each bank can [list its cases that the mistake
-touched](docs/exchange.md#the-review-list), scored again without it, with advice. A person decides. In a chosen example
-with fixed rules the mistake touched five customers. Two would have been held, not blocked: one was genuine, the other
-really was under attack. Three stay blocked. Such a mistake changed a case in 5 of the 20 months we developed on; in two
-of these the advice was to release a genuine customer and ask for one more proof.
+touched](docs/exchange.md#the-review-list), scored again without it, with advice. [A person
+decides](docs/exchange.md#a-person-decides), and the bank keeps the signed decision in Meko.
+
+In a chosen example with fixed rules the mistake touched five customers. Two are attacks that their bank's analyst has
+confirmed, and two were blocked for other reasons too. One is left: without the mistake this genuine customer would have
+been held, not blocked. In the demo you decide. Such a mistake changed a case in 5 of the 20 months we developed on. In
+three of these the advice was to release the customer with one more proof, and one of them really was under attack.
 
 **An analyst can ask why** a customer was blocked. [A Claude agent](docs/investigator.md) looks for the answer in what
-the detectors wrote to the shared memory, also on FakeMeko so far. Asked once, in a recorded session, who had taught
-Bank B a block, it named Bank A. It added unasked that one of the two patterns behind the lesson had been withdrawn; the
-lesson itself had not. One lookup was enough, because the decision keeps its whole chain; another question took four.
-Code checks that every id it cites came back in a lookup, not that a statement is true.
+the detectors wrote to Meko, also on FakeMeko so far. Asked once, in a recorded session, who had taught Bank B a block,
+it named Bank A. It added unasked that one of the two patterns behind the lesson had been withdrawn; the lesson itself
+had not. Asked once which of Bank B's cases a withdrawn lesson had touched, it searched, opened two decisions and named
+the same two cases as code's own list. One was a real attack, which neither said, and [a side
+remark](docs/investigator.md#a-question-about-several-cases) was wrong. Code checks that every id it cites came back in
+a lookup, not that a statement is true.
 
 ## Try it
 
