@@ -260,6 +260,7 @@ def total(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "derived_from_its_own": sum(bool(c.get("derived_from_its_own")) for c in campaigns),
         "fits_the_example": sum(fits(c) for c in campaigns),
         "fits_but_not_derived": sum(fits(c, derived=False) for c in campaigns),
+        "fits_and_missed_alone": sum(fits(c) and not c[ALONE] for c in campaigns),
         "wrong_confirmation": {
             "worlds": len(wrong),
             "withdrawn_before_the_end": sum(w["withdrawn_before_the_end"] for w in wrong),
@@ -278,17 +279,19 @@ def fits(campaign: Mapping[str, Any], derived: bool = True) -> bool:
     return bool(lesson) and not campaign[ONLY_GIVES[campaign["bank"]]]
 
 
-def example(kinds: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
-    """The example of the demo, by the rule."""
+def example(kinds: Mapping[str, Mapping[str, Any]], missed_alone: bool = True) -> dict[str, Any] | None:
+    """The example of the demo: the first attack that fits the rule. ``missed_alone`` is the condition that was
+    added after the count: the detector does not catch it with a Meko of its own either."""
     for derived in (True, False):
         for kind, counted in kinds.items():
             for row in counted["worlds"]:
                 if not row["wrong"] or not row["wrong"]["withdrawn_before_the_end"]:
                     continue
-                world = S.read(kind, row["seed"])
-                at = {e["event_id"]: i for i, e in enumerate(world.events)}
-                able = [c for c in row["campaigns"] if fits(c, derived)]
+                able = [
+                    c for c in row["campaigns"] if fits(c, derived) and not (missed_alone and c[ALONE])
+                ]  # fmt: skip
                 if able:
+                    at = {e["event_id"]: i for i, e in enumerate(S.read(kind, row["seed"]).events)}
                     first = min(able, key=lambda c: at[c["first_flag"]])
                     return {"kind": kind, "seed": row["seed"], "derived": derived, **first}
     return None
@@ -306,4 +309,9 @@ def study(seeds: Sequence[int] = SEEDS, processes: int = 1) -> dict[str, Any]:
         kind: {"total": total(mine), "worlds": list(mine)}
         for kind, mine in zip(S.KINDS, batched(rows, len(seeds), strict=True), strict=True)
     }
-    return {"cutoff": CUTOFF, "kinds": kinds, "example": example(kinds)}
+    return {
+        "cutoff": CUTOFF,
+        "kinds": kinds,
+        "example": example(kinds),
+        "example_of_the_first_rule": example(kinds, missed_alone=False),
+    }

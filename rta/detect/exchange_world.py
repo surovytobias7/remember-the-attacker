@@ -147,7 +147,17 @@ class Local:
         await self.pipeline.handle(event)
 
     def result(self) -> RunResult:
-        stats = {"exchange": self.pipeline.summary(), "feed_items": self.pipeline.feed_log}
+        exchange = self.memory.exchange
+        stats = {
+            "exchange": self.pipeline.summary(),
+            "feed": [
+                {**done, "event_ids": list(item.event_ids)}
+                for done in self.pipeline.feed_log
+                for item in self.plan.feed
+                if item.feed_id == done["feed_id"]
+            ],
+            "patterns": [exchange.explain(name) for name in self.memory.patterns],
+        }
         return RunResult(self.pipeline.decisions, self.pipeline.traces, stats)
 
 

@@ -19,12 +19,25 @@ import asyncio
 import os
 from collections.abc import Callable, Mapping
 from contextlib import suppress
+from dataclasses import dataclass
 from multiprocessing import get_context
 from multiprocessing.connection import Connection
 from typing import Any
 
 from rta.detect.exchange import new_key
-from rta.detect.exchange_world import Plan, gateways, local, trusted
+from rta.detect.exchange_world import (
+    A,
+    B,
+    Plan,
+    Planter,
+    Wrong,
+    gateways,
+    local,
+    lockstep,
+    plan,
+    trusted,
+)
+from rta.detect.noreuse import World
 from rta.detect.pipeline import RunResult
 from rta.memory import FakeMeko, MekoError, MemoryGateway
 from rta.memory.errors import QuotaExhausted
@@ -57,21 +70,21 @@ class PipeTransport:
         return None
 
 
-def detector(pipe: Connection, plan: Plan, open_gateways: Open | None = None) -> None:
+def detector(pipe: Connection, what: Plan, open_gateways: Open | None = None) -> None:
     """The whole life of one detector's process."""
     with suppress(EOFError, BrokenPipeError):  # the parent is gone, so nobody waits for an answer
         try:
-            asyncio.run(_work(pipe, plan, open_gateways))
+            asyncio.run(_work(pipe, what, open_gateways))
         except Exception as exc:
             pipe.send((FAILED, f"{type(exc).__name__}: {exc}"))
 
 
-async def _work(pipe: Connection, plan: Plan, open_gateways: Open | None) -> None:
+async def _work(pipe: Connection, what: Plan, open_gateways: Open | None) -> None:
     key, public = new_key()
     pipe.send((PUBLIC, public))
     _, trust = pipe.recv()
-    opened = gateways(PipeTransport(pipe), plan.name) if open_gateways is None else open_gateways(plan.name)
-    side = local(plan, opened, key, trust)
+    opened = gateways(PipeTransport(pipe), what.name) if open_gateways is None else open_gateways(what.name)
+    side = local(what, opened, key, trust)
     while True:
         word, value = pipe.recv()
         if word == TICK:
@@ -87,11 +100,11 @@ async def _work(pipe: Connection, plan: Plan, open_gateways: Open | None) -> Non
 class Remote:
     """A detector in a process of its own, as the parent sees it."""
 
-    def __init__(self, plan: Plan, store: FakeMeko) -> None:
-        self.plan, self.store = plan, store
+    def __init__(self, what: Plan, store: FakeMeko) -> None:
+        self.plan, self.store = what, store
         context = get_context("spawn")
         self.pipe, theirs = context.Pipe()
-        self.process = context.Process(target=detector, args=(theirs, plan), daemon=True)
+        self.process = context.Process(target=detector, args=(theirs, what), daemon=True)
         self.process.start()
         theirs.close()  # so that a detector that died is the end of the pipe, and not silence
 
@@ -149,3 +162,33 @@ async def introduce(sides: Mapping[str, Remote], trusts: Mapping[str, tuple[str,
     public = {name: await side.meet() for name, side in sides.items()}
     for name, side in sides.items():
         side.pipe.send((TRUST, trusted((trusts or {}).get(name, tuple(sides)), public)))
+
+
+@dataclass
+class Together:
+    """What two processes did on one world."""
+
+    results: dict[str, RunResult]
+    processes: dict[str, int]  # their process ids
+    store: FakeMeko
+    planted: str | None  # the id of the memory that somebody planted again
+
+
+async def together(world: World, wrong: Wrong | None = None) -> Together:
+    """The exchange on one world, each bank's detector in a process of its own. A ``wrong`` confirmation is
+    also withdrawn, and a kept copy of its pattern planted again."""
+    store = FakeMeko()
+    planter = Planter(store, wrong) if wrong is not None else None
+    sides: dict[str, Remote] = {}
+    try:
+        for name in (A, B):
+            sides[name] = Remote(plan(world, name, wrong, wrong is not None), store)
+        await introduce(sides)
+        await lockstep(world, sides, planter)
+        found = {name: await side.finish() for name, side in sides.items()}
+    finally:
+        for side in sides.values():
+            side.close()
+    results = {name: result for name, (result, _) in found.items()}
+    processes = {name: process for name, (_, process) in found.items()}
+    return Together(results, processes, store, planter.planted if planter else None)
