@@ -27,6 +27,7 @@ from rta.ui import verdict as V
 from rta.ui import whatif as W
 from rta.ui.investigator import TAB as ASK_TAB
 from rta.ui.investigator_app import investigator_tab
+from rta.ui.live_run_app import live_tab, recording, switch
 from rta.ui.meko_app import meko_tab
 from rta.ui.runs import prepare
 from rta.ui.two_banks_app import banks_tab
@@ -82,7 +83,8 @@ CSS = """
 /* The second detector: the three players, and the steps of the pattern that it took from Meko. */
 [class*="st-key-second-player-"] {padding: 0.45rem 0.9rem;}
 [class*="st-key-second-player-"] p {font-size: 0.92rem; line-height: 1.35;}
-.st-key-second-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
+.st-key-second-action [data-testid="stAlertContainer"],
+.st-key-live-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
 /* The five tabs are the page's one menu, so they are larger than the tabs inside "More". */
 .stTabs.st-key-tab > div > [role="tablist"] p {font-size: 1.05rem; font-weight: 600;}
 .st-key-banks-action [data-testid="stAlertContainer"] {padding-top: 0.6rem; padding-bottom: 0.6rem;}
@@ -1056,11 +1058,13 @@ def main() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
     tab, inner = open_tabs()
     place = inner if tab == MORE else tab
+    live = recording()
+    own_world = OWN_WORLD | ({T.TAB: live.world} if live else {})
     with st.sidebar:
         st.header("Replay")
         seed = world_in_address(args.seed)
-        if place in OWN_WORLD:
-            st.markdown(OWN_WORLD[place])
+        if place in own_world:
+            st.markdown(own_world[place])
         else:
             seed = pick_world(seed, args.seed)
         if place in SWITCHED:
@@ -1099,7 +1103,8 @@ def main() -> None:
             wi, demo = result, result.demo  # the tabs in SWITCHED show the what-if replay
         else:
             taught = result  # what it was like without them, to say what they changed
-    lines = {T.TAB: T.status_line(seed), B.TAB: B.STATUS, ASK_TAB: G.RECORDED, MEKO: T.status_line(seed)}
+    replayed = T.status_line(seed)
+    lines = {T.TAB: live.status if live else replayed, B.TAB: B.STATUS, ASK_TAB: G.RECORDED, MEKO: replayed}
     header(demo, show, wi, taught, own=lines.get(place))
     # The page knows the open tab, so that the line above and the sidebar show only what counts in it. All of
     # them are drawn, so that another one opens at once.
@@ -1109,11 +1114,15 @@ def main() -> None:
     if wi is not None:
         for name in (COMPARISON, QUEUE, FEED, LEARNED):
             tabs[name].caption(W.tab_note(wi))
-        for name in (T.TAB, MEKO):
+        for name in (MEKO,) if live else (T.TAB, MEKO):
             tabs[name].caption(W.STAYS_NOTE)
     colors = (ARM_COLORS[D.OFF], ARM_COLORS[D.ON], WHAT_IF)
     with tabs[T.TAB]:
-        st.fragment(second_tab)(every, show, second_figure, pill, colors)
+        switch()
+        if live is None:
+            st.fragment(second_tab)(every, show, second_figure, pill, colors)
+        else:
+            st.fragment(live_tab)(live, pill, ARM_COLORS[D.ON])
     with tabs[B.TAB]:
         st.fragment(banks_tab)(pill, colors, base_layout)
     with tabs[ASK_TAB]:
