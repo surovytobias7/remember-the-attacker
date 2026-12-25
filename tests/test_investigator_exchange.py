@@ -142,6 +142,27 @@ def test_a_withdrawn_pattern_and_its_planted_copy_are_rejected(memory):
         assert I.finding(item) == I.REJECTED
 
 
+def test_a_withdrawn_pattern_still_names_what_it_was_derived_from(memory, monkeypatch):
+    desk = Desk(memory, "s1")
+    asyncio.run(desk.look_up("search_patterns", ITS_WORDS))
+    signers, real = desk._signers, type(desk._signers).refresh
+
+    async def refresh(self, gateway):
+        await real(self, gateway)
+        why = {"by": "bank-a", "at": "2026-11-11T00:00:00Z", "reason": "genuine_customer"}
+        self.exchange.withdrawn[ref] = why
+
+    ref = signers.exchange.ref(LESSON)
+    monkeypatch.setattr(type(signers), "refresh", refresh)
+    lookup = asyncio.run(desk.look_up("search_patterns", ITS_WORDS))
+    item = next(item for item in lookup["items"] if item["id"] == lesson(memory).id)
+    assert item["code_check"].startswith("REJECTED: its signature is valid (bank-a signed it as")
+    assert (
+        "It is no confirmed attack any more. It says that it was derived from bank-b/" in item["code_check"]
+    )
+    assert {WRONG, LESSON} <= set(item["cite"])
+
+
 def test_a_copy_of_a_pattern_that_stands_is_called_a_copy_and_not_rejected(fresh):
     row = lesson(fresh)
     copy = write_as_a_stranger(fresh, row.text, dict(row.metadata))
@@ -221,11 +242,16 @@ def test_while_the_withdrawals_cannot_be_read_no_pattern_is_said_to_stand(memory
 
     monkeypatch.setattr(memory.transport, "call", call)
     items = look_up(memory, ("open_decision", EVENT), ("search_patterns", CASE))
-    assert "nobody can say whether it still stands" in items[0]["items"][0]["code_check"]
+    decision = items[0]["items"][0]["code_check"]
+    assert "nobody can say whether it still stands" in decision
+    why = "was not searched for, because the list of the memories could not be read"
+    assert decision.endswith(f"which counted, {why}: no signature was checked.")
     checks = [i["code_check"] for i in items[1]["items"] if i["kind"] == "pattern"]
     assert checks
     assert not [c for c in checks if c.startswith("signature valid") or "Nobody has withdrawn it" in c]
     assert all(c.startswith("NOT CHECKED to the end") for c in checks)
+    assert all("It says that it was derived from" in c for c in checks)
+    assert not [c for c in (decision, *checks) if "nobody has withdrawn it" in c]
     assert {I.finding(i) for i in items[1]["items"] if i["kind"] == "pattern"} == {""}
 
 
@@ -269,7 +295,28 @@ def test_the_pattern_that_counted_is_read_again_and_its_signature_checked(fresh)
 
     assert f"Memory {row.id}, which counted, read again now: signature valid: bank-a signed" in check()
     fresh.transport.memories[str(fresh.datapacks.patterns)].pop(row.id)
-    assert f"Memory {row.id}, which counted, did not come back: no signature was checked." in check()
+    why = "is not among the memories that Meko lists now"
+    assert f"Memory {row.id}, which counted, {why}: no signature was checked." in check()
+
+
+def test_a_counted_memory_that_a_search_cannot_bring_is_said_so(fresh, monkeypatch):
+    real = fresh.transport.call
+
+    def check(answer):
+        async def call(tool, args, **more):
+            return await (answer if tool == "context_search" else real)(tool, args, **more)
+
+        monkeypatch.setattr(fresh.transport, "call", call)
+        return look_up(fresh, ("open_decision", EVENT))[0]["items"][0]["code_check"]
+
+    async def refuses(tool, args, **more):
+        raise MekoError(tool, "no", "FORBIDDEN")
+
+    async def nothing(tool, args, **more):
+        return {"results": {"conversation": [], "memory": [], "knowledge_base": []}}
+
+    for meko, why in (refuses, "could not be searched for"), (nothing, "did not come back from a search"):
+        assert f"which counted, {why}" in check(meko)
 
 
 def test_no_words_of_a_strangers_turn_reach_what_code_says(fresh):
