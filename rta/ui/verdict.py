@@ -11,10 +11,28 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from rta.detect.pipeline import STEP_UP_AT
 from rta.detect.recall_report import classify, evidence_at
 from rta.ui import data as D
 
 DONE = {"hold": "Held", "block": "Blocked"}
+RESULTS = {"allow": "Allowed", "step_up": "Step-up", "hold": "Held", "block": "Blocked"}
+MARK = "evaluator's view"  # beside what only the evaluator knows
+
+
+def harm(campaign: D.Campaign) -> str:
+    """The name of the harm's line in a chart."""
+    return f"{campaign.completion_name} ({MARK})"
+
+
+def levels(cutoff: int) -> dict[int, str]:
+    """The scores that a chart names on its axis."""
+    return {
+        0: "0",
+        STEP_UP_AT: f"step-up from {STEP_UP_AT}",
+        cutoff: f"hold or block from {cutoff}",
+        100: "100",
+    }
 
 
 def outcome_line(demo: D.Demo, arm: str, campaign: D.Campaign) -> str:

@@ -1,2 +1,4 @@
 # Branches each append their own block of settings examples; a union merge keeps both.
 .env.example merge=union
+# Made by rta.ui.one_file and compared byte for byte, on Windows too.
+docs/demo/index.html text eol=lf

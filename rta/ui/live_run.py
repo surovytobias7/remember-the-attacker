@@ -23,6 +23,7 @@ from rta.detect.decision_record import render as record_text
 from rta.detect.walkthrough import PLAYBOOKS
 from rta.eval import three_decisions as P
 from rta.ui import data as D
+from rta.ui.verdict import RESULTS
 
 TRY, LIVE = "Try it yourself", "Recorded on live Meko"
 SOURCES = (TRY, LIVE)
@@ -32,7 +33,13 @@ NEXT = {
     FORGED: "Next: an attack it missed",
     MISS: "Back to the block",
 }
-RESULTS = {"step_up": "Step-up", "block": "Blocked"}
+ON_LIVE = "on live Meko"  # beside the detector's name
+RECORD = "The whole record of this decision"
+RECORD_NOTE = "The text that the detector stored on Meko, made again from the published trace of the run."
+WHOLE_RUN = "The whole run, and what speaks against it"
+WHOLE_RUN_NOTE = (
+    "These three decisions in words: docs/three-decisions.md. The run: docs/live-second-detector.md."
+)
 
 # The events of ``P.STORY`` in words. ``P.check`` holds their kinds, the calls and the chat, and who called.
 WORDS = {
@@ -80,6 +87,10 @@ class Moment:
     decided: str  # "" if the trace of this event is not among the published ones
     main: bool  # the decision that the screen shows
 
+    @property
+    def line(self) -> str:
+        return f"{self.at} · {self.what}" + (f" → {self.decided}" if self.decided else "")
+
 
 @dataclass(frozen=True)
 class Answer:
@@ -106,6 +117,11 @@ class Decision:
     answers: tuple[Answer, ...]
     signals: str
     record: str  # the text that the detector stored on Meko, made again from the trace
+
+    @property
+    def view(self) -> str:
+        """The line under the result."""
+        return f"Evaluator's view: {self.label}"
 
 
 @dataclass(frozen=True)
@@ -149,6 +165,24 @@ def recording(data: Mapping[str, Any], run: Mapping[str, Any]) -> Recording:
         },
         limits=_limits(run),
     )
+
+
+def after(step: str) -> str:
+    """The screen to which a screen's button goes."""
+    return STEPS[(STEPS.index(step) + 1) % len(STEPS)]
+
+
+def returned_rows(shown: Decision) -> list[dict[str, str]]:
+    """The patterns that Meko returned, as a table. Its cells are Markdown."""
+    return [
+        {
+            "Meko returned": a.name,
+            "Memory id": f"`{a.memory_id}`",
+            "Search score": f"{a.score:.3f}",
+            "What our code did": f"{'✓' if a.accepted else '✗'} {a.verdict}",
+        }
+        for a in shown.answers
+    ]
 
 
 # ----- the three screens ----------------------------------------------------------------------------

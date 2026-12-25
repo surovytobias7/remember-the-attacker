@@ -66,7 +66,7 @@ def live_tab(recording: R.Recording, pill: Pill, color: str) -> None:
     with st.container(key="live-action"):
         text, button = st.columns([4, 1.2], vertical_alignment="center")
     (text.warning if step == R.MISS else text.success)(shown.says)
-    after = R.STEPS[(R.STEPS.index(step) + 1) % len(R.STEPS)]
+    after = R.after(step)
     button.button(
         R.NEXT[step],
         key="live-next",
@@ -77,9 +77,9 @@ def live_tab(recording: R.Recording, pill: Pill, color: str) -> None:
     left, right = st.columns([2, 3], gap="medium")
     with left:
         st.markdown(
-            f'<div>{pill(shown.detector, color)}<span class="rta-mark">on live Meko</span>'
+            f'<div>{pill(shown.detector, color)}<span class="rta-mark">{R.ON_LIVE}</span>'
             f'<div class="rta-verdict">{shown.result}</div>'
-            f'<div class="rta-step-ups">Evaluator\'s view: {shown.label}</div></div>',
+            f'<div class="rta-step-ups">{shown.view}</div></div>',
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -95,35 +95,18 @@ def live_tab(recording: R.Recording, pill: Pill, color: str) -> None:
             returned(shown)
     if step in R.PICTURES:
         returned(shown)
-    with st.expander("The whole record of this decision"):
+    with st.expander(R.RECORD):
         st.code(shown.record, language=None, wrap_lines=True)
-        st.caption(
-            "The text that the detector stored on Meko, made again from the published trace of the run."
-        )
-    with st.expander("The whole run, and what speaks against it"):
+        st.caption(R.RECORD_NOTE)
+    with st.expander(R.WHOLE_RUN):
         st.markdown("\n".join(f"- {line}" for line in recording.limits))
-        st.caption(
-            "These three decisions in words: docs/three-decisions.md. The run: docs/live-second-detector.md."
-        )
+        st.caption(R.WHOLE_RUN_NOTE)
 
 
 def moment(m: R.Moment) -> str:
-    decided = f" → {m.decided}" if m.decided else ""
-    text = f"{m.at} · {m.what}{decided}"
-    return f"<div><b>{text}</b></div>" if m.main else f"<div>{text}</div>"
+    return f"<div><b>{m.line}</b></div>" if m.main else f"<div>{m.line}</div>"
 
 
 def returned(shown: R.Decision) -> None:
-    st.table(
-        [
-            {
-                "Meko returned": a.name,
-                "Memory id": f"`{a.memory_id}`",
-                "Search score": f"{a.score:.3f}",
-                "What our code did": f"{'✓' if a.accepted else '✗'} {a.verdict}",
-            }
-            for a in shown.answers
-        ],
-        hide_header=False,
-    )
+    st.table(R.returned_rows(shown), hide_header=False)
     st.caption(shown.signals)

@@ -14,6 +14,7 @@ from typing import Any
 from rta.detect.exchange_story import BANKS
 from rta.detect.exchange_world import A, B
 from rta.ui import two_banks as T
+from rta.ui.verdict import MARK
 
 try:
     import plotly.graph_objects as go
@@ -32,7 +33,6 @@ LINES = {  # a box's line, its colour and its fill
     "withdrawn": ("dash", "#dc3c3d", "#fdf1f1"),
     "open": ("dot", "#666666", "#ffffff"),
 }
-MARKS = {"valid": "signed", "mistake": "signed", "withdrawn": "withdrawn", "open": "not confirmed yet"}
 
 
 def step_to(step: int) -> None:
@@ -69,10 +69,9 @@ def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
         with st.expander(T.CHAIN):
             st.table(T.trace_rows(told))
             st.caption(T.TRACE)
-    with st.expander("How this example was chosen, and what speaks against it"):
+    with st.expander(T.CHOSEN):
         st.markdown("\n".join(f"- {line}" for line in T.LIMITS))
-        st.caption("The rule, the count and what is not covered: docs/exchange.md. The same story in two"
-                   " processes: `uv run rta exchange`.")  # fmt: skip
+        st.caption(T.CHOSEN_NOTE)
 
 
 def act(step: int, told: T.Told | None, one: T.Finished | None) -> None:
@@ -149,7 +148,7 @@ def results(sides: tuple[T.Side, T.Side], pill: Pill, colors: tuple[str, str]) -
     """The result of the viewer's last choice, beside the replay in which it was not made."""
     for col, side, color in zip(st.columns(2), sides, colors, strict=True):
         col.markdown(
-            f'<div>{pill(side.name, color)}<span class="rta-mark">evaluator\'s view</span>'
+            f'<div>{pill(side.name, color)}<span class="rta-mark">{MARK}</span>'
             f'<div class="rta-verdict">{side.result}</div><div class="rta-step-ups">{side.more}</div></div>',
             unsafe_allow_html=True,
         )
@@ -175,7 +174,7 @@ def picture(boxes: list[T.Box], layout: Callable[..., Any]) -> Any:
         title = f"<s>{box.name}</s>" if box.state == "withdrawn" else box.name
         fig.add_annotation(
             x=x, y=y, showarrow=False, align="center", font={"size": 13},
-            text="<br>".join([f"<b>{title}</b>", *box.lines, f"<b>{MARKS[box.state]}</b>"]),
+            text="<br>".join([f"<b>{title}</b>", *box.lines, f"<b>{T.MARKS[box.state]}</b>"]),
         )  # fmt: skip
     for name, y in ((A, 1), (B, 0)):
         fig.add_annotation(

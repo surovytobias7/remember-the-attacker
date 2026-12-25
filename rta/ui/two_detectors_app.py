@@ -12,7 +12,6 @@ from collections.abc import Callable
 from typing import Any
 
 from rta.ui import data as D
-from rta.ui import lesson as L
 from rta.ui import two_detectors as T
 from rta.ui import verdict as V
 
@@ -24,7 +23,6 @@ except ModuleNotFoundError:  # the ui extra is missing: the module imports, but 
 Chart = Callable[[T.Meeting, T.Example], Any]  # draws the attack's two lines, as for the demo's main attack
 Pill = Callable[[str, str], str]  # a name in its colour
 Colors = tuple[str, str, str]  # of B without Meko, B with Meko and the control
-RESULTS = {"allow": "Allowed", "step_up": "Step-up", "hold": "Held", "block": "Blocked"}
 STEP = "second-step"  # (world, 1 to 3) in the session: another world starts at 1
 
 
@@ -103,8 +101,7 @@ def act(seed: int, step: int, meeting: T.Meeting | None, forged: T.Forged | None
 
 def learned(base: D.Demo) -> None:
     """What A knows: the confirmed attacks."""
-    attacks = [f"- {item.feed_id}: {L.earlier_attack(base.world, item)}." for item in base.world.feed]
-    st.markdown("\n".join(["**What the analyst confirmed while detector A was running**\n", *attacks]))
+    st.markdown("\n".join([f"**{T.LEARNED}**\n", *(f"- {line}" for line in T.learned(base))]))
 
 
 def verdict(name: str, color: str, mark: str, result: str, more: str, pill: Pill) -> str:
@@ -127,23 +124,19 @@ def meet(
     for col, (name, arm, color) in zip(st.columns(2), sides, strict=True):
         result = V.outcome_line(meeting.demo, arm, example.campaign)
         more = T.moment(meeting, arm, example)
-        col.markdown(verdict(name, color, "evaluator's view", result, more, pill), unsafe_allow_html=True)
+        col.markdown(verdict(name, color, V.MARK, result, more, pill), unsafe_allow_html=True)
     left, right = st.columns([3, 2], gap="medium")
     left.plotly_chart(
         chart(meeting, example), width="stretch", config={"displaylogo": False}, key="second-chart"
     )
     left.caption(T.BESIDE_A_LIST)
-    shown = sum(s.followed for s in example.steps)
     steps = "".join(
         f'<div class="{"" if seen else "rta-unseen"}">{"✓" if seen else "○"} {line}</div>'
         for seen, line in T.step_lines(example)
     )
     right.container(border=True, key="second-recalled").markdown(
-        f"**What B got from Meko at step {example.flag.index}**  \n"
-        f"✓ **{example.accepted.name}**, an attack that A learned  \n"
-        "✓ **Signature checked:** signed by A  \n"
-        f"✓ **Steps matched:** {shown} of its {len(example.steps)}, in order\n"
-        f'<div class="rta-steps">{steps}<div class="rta-unseen">{T.others(example)}</div></div>',
+        "  \n".join(T.got(example))
+        + f'\n<div class="rta-steps">{steps}<div class="rta-unseen">{T.others(example)}</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -152,7 +145,7 @@ def forgery(forged: T.Forged, pill: Pill, colors: Colors) -> None:
     left, right = st.columns([2, 3], gap="medium")
     with left.container(border=True):
         st.segmented_control(
-            "The forged pattern",
+            T.PLANTED,
             list(T.FORGERIES),
             default=forged.kind,
             format_func=T.FORGERIES.get,
@@ -161,36 +154,19 @@ def forgery(forged: T.Forged, pill: Pill, colors: Colors) -> None:
         )
         st.markdown(T.trick(forged))
     with right:
-        sides = (
-            (T.WITH, colors[1], forged.action, forged.score, T.same(forged)),
-            ("If B had believed it", colors[2], forged.believed_action, forged.believed, T.CONTROL),
-        )
-        for col, (name, color, action, score, more) in zip(st.columns(2), sides, strict=True):
-            result = f"{RESULTS[action]}, score {score}"
+        sides = zip(st.columns(2), colors[1:], T.forged_sides(forged), strict=True)
+        for col, color, (name, result, more) in sides:
             col.markdown(verdict(name, color, "", result, more, pill), unsafe_allow_html=True)
-        st.table(
-            [
-                {
-                    "Came back from Meko": r.name,
-                    "Signature": r.signature,
-                    "What B did": f"{'✓ accepted' if r.accepted else '✗ rejected'}: {r.verdict}",
-                    "In the trace": f"`{r.trace}`" if r.trace else "",
-                }
-                for r in forged.returned
-            ],
-            hide_header=False,
-        )
+        st.table(T.returned_rows(forged), hide_header=False)
     st.markdown(T.unchanged(forged))
 
 
 def folds(meeting: T.Meeting | None) -> None:
-    with st.expander("How this example was chosen, and what speaks against it"):
+    with st.expander(T.CHOSEN):
         st.markdown(T.chosen(meeting))
         st.markdown(T.COUNTS)
         st.markdown("\n".join(f"- {line}" for line in T.LIMITS))
-        st.caption(
-            "The count and its rule: docs/second-detector.md. How a pattern is signed: docs/shared-memory.md."
-        )
+        st.caption(T.CHOSEN_NOTE)
     if meeting is not None and meeting.example is not None:
         with st.expander("What detector A signed, word for word"):
             st.code(meeting.example.signed, language="json", wrap_lines=True)
