@@ -102,7 +102,7 @@ def _event(event: Mapping[str, Any], short: _Short) -> dict[str, str]:
         kind = payload["result"]
         if kind == "success":
             row["login_method"] = payload["auth_method"] if payload["auth_method"] in METHODS else "strong"
-            row["push_prompts"] = str(payload["mfa_prompts_count"] or "")
+            row["push_prompts"] = str(payload["mfa_prompts_count"])
     elif channel == "device":
         kind = payload["action"]
         if kind == "phone_change":

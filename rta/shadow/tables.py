@@ -20,6 +20,8 @@ MAX_BYTES = 50_000_000
 MAX_ROWS = 100_000
 MAX_CHARS = 200  # of one value
 YEARS = range(2000, 2100)
+# What exports write for "no value". Not "na": it is the country code of Namibia.
+NOTHING = frozenset({"-", "--", ".", "?", "n/a", "#n/a", "null", "(null)", "none", "nan", "unknown"})
 
 
 class FileProblem(ValueError):
@@ -39,6 +41,7 @@ class Column:
     name: str
     text: str  # what it holds, for the template
     needed: bool = False
+    most: int = MAX_CHARS  # characters of one value
 
 
 @dataclass(frozen=True)
@@ -90,7 +93,7 @@ def read(path: Path, columns: Sequence[Column]) -> Table:
     while True:
         line = first + reader.line_num
         try:
-            cells = [cell.strip() for cell in next(reader)]
+            cells = [_cell(cell) for cell in next(reader)]
         except StopIteration:
             return table
         except csv.Error:
@@ -114,10 +117,15 @@ def read(path: Path, columns: Sequence[Column]) -> Table:
         row = Row(line, {c.name: named.get(c.name, "") for c in columns})
         if len(cells) < len(header) or any(cells[len(header) :]):
             table.skip(row, RowProblem(None, f"{len(cells)} values, but the header has {len(header)}"))
-        elif long := next((c for c, value in row.values.items() if len(value) > MAX_CHARS), None):
-            table.skip(row, RowProblem(long, f"longer than {MAX_CHARS} characters"))
+        elif long := next((c for c in columns if len(row.values[c.name]) > c.most), None):
+            table.skip(row, RowProblem(long.name, f"longer than {long.most:,} characters"))
         else:
             table.rows.append(row)
+
+
+def _cell(text: str) -> str:
+    text = text.strip()
+    return "" if text.lower() in NOTHING else text
 
 
 def _lines(path: Path) -> tuple[list[str], int]:
@@ -157,7 +165,11 @@ def _check_header(name: str, header: list[str], columns: Sequence[Column]) -> No
 
 def template(columns: Sequence[Column], about: str) -> str:
     """An empty file: what each column holds, as notes, and the header."""
-    notes = [about, *(f"{c.name}{' (needed)' if c.needed else ''}: {c.text}" for c in columns)]
+    notes = [
+        about,
+        "An empty value, -, NULL, N/A, none or unknown: the file does not say.",
+        *(f"{c.name}{' (needed)' if c.needed else ''}: {c.text}" for c in columns),
+    ]
     return "".join(f"# {note}\n" for note in notes) + ",".join(c.name for c in columns) + "\n"
 
 

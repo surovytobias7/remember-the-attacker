@@ -236,8 +236,8 @@ def test_a_customer_with_a_bad_row_in_the_fraud_list_is_not_called_genuine(tmp_p
     assert shadow.genuine == 1
     assert shadow.judged == []  # b's attack has no event before its harm
     text = markdown(report(shadow, events="e.csv"))
-    assert "1 attack of the fraud list had no event before the harm" in text
-    assert "cannot tell a catch from a false alarm" in text
+    assert "Not counted, for want of an event before the harm: 1 attack of the list." in text
+    assert "No attack of your list has an event here before its harm" in text
 
 
 def test_without_a_fraud_list_the_report_does_not_say_who_was_genuine() -> None:
@@ -247,6 +247,90 @@ def test_without_a_fraud_list_the_report_does_not_say_who_was_genuine() -> None:
     assert "enuine customers held" not in text
     assert "It was an attack" not in text
     assert "still missed" not in text
+
+
+def test_a_confirmed_customer_who_is_not_in_the_fraud_list_is_neither_an_attack_nor_genuine(
+    tmp_path: Path,
+) -> None:
+    rows = FILES["fraud"].read_text("utf-8").splitlines()
+    (tmp_path / "f.csv").write_text("\n".join(r for r in rows if not r.startswith("C0052")))
+    bank = load(sample.FOLDER / "events.csv", **{**FILES, "fraud": tmp_path / "f.csv"})
+    shadow = run(bank, cutoff=DEFAULT_CUTOFF)
+    text = markdown(report(shadow, events="events.csv"))
+    assert (shadow.genuine, len(shadow.judged)) == (139, 10)
+    assert "1 customer with a confirmed attack not in the list of attacks" in text
+    assert "but the list of attacks lacks it" in text
+
+
+CALL = "support,asks_second_factor_reset,,,,,,,,,,"
+SAME_NUMBER = (
+    f"2026-11-02T10:00Z,a,{CALL}+99",
+    f"2026-11-05T10:00Z,b,{CALL}+99",
+)
+
+
+@pytest.mark.parametrize("listed", ["a", "nobody", "late"])
+def test_a_genuine_customer_whom_only_memory_stops_is_what_memory_made_worse(
+    tmp_path: Path, listed: str
+) -> None:
+    path = events(tmp_path / "e.csv", *SAME_NUMBER)
+    (tmp_path / "k.csv").write_text("customer,phone\na,+11\nb,+22\n")
+    (tmp_path / "c.csv").write_text("customer,confirmed_at\na,2026-11-03T10:00Z\n")
+    row = {"a": "a,2026-11-02T10:00Z,2026-11-02T12:00Z\n", "late": "a,2026-11-02T11:00Z,2026-11-02T12:00Z\n"}
+    (tmp_path / "f.csv").write_text("customer,attack_from,harm_at\n" + row.get(listed, ""))
+    bank = load(path, confirmed=tmp_path / "c.csv", customers=tmp_path / "k.csv", fraud=tmp_path / "f.csv")
+    shadow = run(bank, cutoff=DEFAULT_CUTOFF)
+    assert [c.truth for c in shadow.added] == ["genuine"]
+    text = markdown(report(shadow, events="e.csv"))
+    # The two sections agree, and a list without an attack that can be judged is still a list.
+    assert "No case of an attacked customer was held or blocked only with memory" in text
+    assert "1 genuine customer case held or blocked only because of memory" in text
+    assert "| Genuine customers held or blocked, of 1 | 0 | 1 |" in text
+    assert "do not say which cases were fraud" not in text
+    judged = "1 attack would have been" if listed == "a" else "No attack of your list has an event here"
+    assert judged in text
+    assert ("No attack of your list can be judged." in text) == (listed != "a")
+
+
+def test_the_same_attack_twice_counts_once(tmp_path: Path) -> None:
+    path = events(tmp_path / "e.csv", *SAME_NUMBER)
+    twice = "a,2026-11-02T10:00Z,2026-11-02T12:00Z\n" * 2
+    (tmp_path / "f.csv").write_text("customer,attack_from,harm_at\n" + twice)
+    (tmp_path / "c.csv").write_text("customer,confirmed_at,attack_from\n" + "a,2026-11-02T12:00Z,\n" * 2)
+    bank = load(path, confirmed=tmp_path / "c.csv", fraud=tmp_path / "f.csv")
+    assert (len(bank.attacks or ()), len(bank.confirmations)) == (1, 1)
+    assert [s.reason for s in bank.skipped] == [
+        "this confirmation has a row already", "this attack has a row already",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize("nothing", ["", "-", "NULL", "n/a", "Unknown", "( )"])
+def test_what_an_export_writes_for_no_value_is_no_value(tmp_path: Path, nothing: str) -> None:
+    device = "" if nothing == "( )" else nothing  # only in a phone number are brackets nothing
+    path = events(
+        tmp_path / "e.csv",
+        *(f"2026-11-02T10:0{i}Z,{c},login,success,{device},,{device},,,,,,," for i, c in enumerate("ab")),
+        *(
+            f"2026-11-02T11:0{i}Z,{c},support,asks_phone_change,,,,,,,,,,{nothing}"
+            for i, c in enumerate("ab")
+        ),
+        "2026-11-02T12:00Z,c,support,asks_phone_change,,,,,,,,,,+99",
+    )
+    (tmp_path / "k.csv").write_text(
+        f"customer,country,phone,devices\na,SK,+1,d1\nb,SK,+2,d2\nc,SK,{nothing},d3\n"
+    )
+    assert signals(load(path, customers=tmp_path / "k.csv")) == [[], [], *[["sensitive_support"]] * 3]
+
+
+def test_a_column_with_gaps_is_named(tmp_path: Path) -> None:
+    path = events(
+        tmp_path / "e.csv",
+        "2026-11-02T10:00Z,a,login,success,d,s,SK,hosting,,strong,0,,,",
+        "2026-11-02T10:01Z,a,login,success,d,s,SK,,,strong,,,,",
+    )
+    blind = " ".join(load(path).blind)
+    for start in ("network is empty in 1 of 2", "push_prompts is empty in 1 of 2", "ip is empty in 1 of 1"):
+        assert start in blind
 
 
 # ----- an untrusted file --------------------------------------------------------------------------
@@ -270,7 +354,7 @@ GOOD = "2026-11-02T10:00Z,a,login,success,,,,,,,,,,"
         ("2026-11-02T10:00Z,a,login,success,,,,,,,many,,,", "line 3, column push_prompts: not a whole"),
         ("2026-11-02T10:00Z,a,transaction,transfer,,,,,,,,p,-5,", "line 3, column amount_eur: not an amount"),
         (
-            "2026-11-02T10:00Z,a,transaction,transfer,,,,,,,,p,nan,",
+            "2026-11-02T10:00Z,a,transaction,transfer,,,,,,,,p,inf,",
             "line 3, column amount_eur: not an amount",
         ),
         ("2026-11-02T10:00Z,a,login", "line 3: 3 values, but the header has 14"),
@@ -483,6 +567,12 @@ def test_the_templates_are_empty_files_that_the_command_reads(
         file.write(GOOD + "\n")
     assert [e["account_id"] for e in load(folder / "events.csv").events] == ["a"]
     assert main(["shadow", "--template", str(folder)]) == 2  # never over a file that is there
+    half = tmp_path / "half"
+    half.mkdir()
+    (half / "fraud.csv").write_text("mine")
+    assert main(["shadow", "--template", str(half)]) == 2
+    assert [p.name for p in half.iterdir()] == ["fraud.csv"]
+    assert main(["shadow", "--template", str(half / "fraud.csv")]) == 2
     assert (folder / "events.csv").read_text("utf-8").endswith(GOOD + "\n")
     capsys.readouterr()
 

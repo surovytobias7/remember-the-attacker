@@ -21,7 +21,7 @@ An alert is one customer on one day, counted once under the strongest action of 
 
 ## What memory added
 
-0 cases held or blocked only with memory, and 6 earlier with it. In 5 of the 6 an identifier of a confirmed attack came back. A plain list of confirmed devices, payees and numbers would find that too.
+0 cases held or blocked only with memory, and 6 earlier with it. In 5 of the 6 an identifier of a confirmed attack came back. A plain list of confirmed devices, payees, numbers and addresses would find that too.
 
 ### Customer 2: blocked, 86 minutes earlier with memory
 
@@ -87,7 +87,7 @@ Each confirmed attack counts only for what came after its confirmation.
 
 ## What could not be used or seen
 
-Every row could be used, and every field that the rules read is there.
+- phone is empty in 45 of 109 rows that can have it: there it cannot see whether a caller's number is strange or came back (a chat or an email has none).
 
 ## What this report cannot tell you
 

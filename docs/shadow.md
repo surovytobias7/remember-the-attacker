@@ -42,14 +42,14 @@ The sample is one development world, exported by [a script](../rta/shadow/sample
 
 ## Your data
 
-The output folder holds `report.md` and `report.html`, and no copy of your events. Customers appear as
-"Customer 7" with a line number, or by id with `--show-ids`. Devices, payees, phone numbers and addresses are
-never printed.
+The output folder holds `report.md` and `report.html`, no copy of your events. Customers appear as
+"Customer 7", or by id with `--show-ids`; each case names its line in the file. Devices, payees, phone
+numbers and addresses are never printed.
 
 ## What it cannot tell
 
 - **How well it fits your bank.** Rules and cutoff were tuned on a simulated bank.
 - **What a real hold would have changed.**
-- **Anything about live Meko or the Claude agents.** Memory is FakeMeko, our in-process stand-in.
+- **Anything about live Meko or the Claude agents.** Memory is FakeMeko, our stand-in.
 
-The limit is 100,000 events or 50 MB. A file of 31,000 events with many attacks took a minute.
+The limit is 100,000 events or 50 MB. With many attacks, 31,000 events took a minute.

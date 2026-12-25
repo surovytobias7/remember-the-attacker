@@ -68,7 +68,7 @@ class Case:
     steps: tuple[tuple[datetime, str, tuple[str, ...]], ...]  # time, channel, signal names
     follows: tuple[Follow, ...]
     like: str | None  # another customer's unconfirmed case with the same steps
-    truth: str  # attack, late, genuine, outside or unknown
+    truth: str  # attack, late, genuine, outside, unlisted or unknown
 
 
 @dataclass
@@ -259,6 +259,8 @@ def _truth(bank: Bank, customer: str, t: int) -> str:
         return "unknown"
     if customer not in bank.victims:
         return "genuine"
+    if customer not in bank.listed:
+        return "unlisted"
     mine: list[Attack] = [a for a in bank.attacks if a.customer == customer and a.began <= t]
     if any(t < a.harm for a in mine):
         return "attack"

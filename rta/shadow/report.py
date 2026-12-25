@@ -57,7 +57,7 @@ def report(shadow: Shadow, *, events: str, show_ids: bool = False, simulated: bo
 def _top(shadow: Shadow, events: str, simulated: bool) -> list[Block]:
     bank, alone, memory = shadow.bank, shadow.alone, shadow.memory
     lines: list[str] = [
-        f"{len(bank.events):,} events of {_many(len(bank.customers), 'customer')} in {events},"
+        f"{_many(len(bank.events), 'event')} of {_many(len(bank.customers), 'customer')} in {events},"
         f" {_day(shadow.first)} to {_day(shadow.last)} ({_many(shadow.span, 'day')})."
         " Nobody was blocked, and nothing left this machine.",
     ]
@@ -73,6 +73,13 @@ def _top(shadow: Shadow, events: str, simulated: bool) -> list[Block]:
                  f" before the harm; with the rules alone, {len(alone.caught)}."),
             f" Genuine customers held or blocked: {shadow.disturbed(memory, STOPS)} of {shadow.genuine:,}"
             f" with memory, {shadow.disturbed(alone, STOPS)} without.",
+        ]  # fmt: skip
+    elif bank.attacks is not None:
+        verdict = [
+            Bold(f"With memory, {_many(shadow.disturbed(memory, STOPS), 'genuine customer')} of"
+                 f" {shadow.genuine:,} would have been held or blocked; with the rules alone,"
+                 f" {shadow.disturbed(alone, STOPS)}."),
+            " No attack of your list has an event here before its harm, so this report cannot count catches.",
         ]  # fmt: skip
     else:
         verdict = [
@@ -118,7 +125,7 @@ def _summary(shadow: Shadow) -> list[Sequence[Text]]:
         row(f"Alerts per day: {words}", lambda s, a=action: f"{s.alerts(a) / shadow.span:.1f}")
     row("Alerts per day: all", lambda s: f"{sum(map(s.alerts, ALERTS)) / shadow.span:.1f}")
     row(f"Customers disturbed at least once, of {len(shadow.bank.customers):,}", lambda s: len(s.customers))
-    if n:
+    if shadow.bank.attacks is not None:
         row(f"Genuine customers held or blocked, of {shadow.genuine:,}", lambda s: shadow.disturbed(s, STOPS))
         row(f"Genuine customers only asked for more proof, of {shadow.genuine:,}",
             lambda s: shadow.disturbed(s, ("step_up",)))  # fmt: skip
@@ -133,14 +140,15 @@ def _added(shadow: Shadow, names: Names, events: str) -> list[Block]:
     cases += sorted(((c, s) for c, s in shadow.earlier if c.truth != "genuine"), key=lambda pair: -pair[1])
     blocks: list[Block] = [Heading(2, "What memory added")]
     if not cases:
-        return [*blocks, Para("Nothing: no case was held or blocked only with memory, or earlier with it.")]
+        kind = "case" if shadow.bank.attacks is None else "case of an attacked customer"
+        return [*blocks, Para(f"No {kind} was held or blocked only with memory, or earlier with it.")]
     only = sum(1 for _, seconds in cases if seconds is None)
     exact = sum(1 for c, _ in cases if any(f.same for f in c.follows))
     text = f"{_many(only, 'case')} held or blocked only with memory, and {len(cases) - only} earlier with it."
     if exact:
         text += (
             f" In {exact} of the {len(cases)} an identifier of a confirmed attack came back. A plain list of"
-            " confirmed devices, payees and numbers would find that too."
+            " confirmed devices, payees, numbers and addresses would find that too."
         )
     return [*blocks, Para(text), *_listed(cases, shadow, names, events)]
 
@@ -186,7 +194,12 @@ def _missed(shadow: Shadow, names: Names) -> list[Block]:
         )
     blocks: list[Block] = [Heading(2, "What it still missed")]
     if not items:
-        return [*blocks, Para("No attack of your list.")]
+        text = (
+            "None of the attacks that can be judged."
+            if shadow.judged
+            else "No attack of your list can be judged."
+        )
+        return [*blocks, Para(text)]
     if len(items) > MAX_CASES:
         items = [*items[:MAX_CASES], f"and {len(items) - MAX_CASES:,} more."]
     return [
@@ -220,7 +233,8 @@ def _case(case: Case, seconds: int | None, shadow: Shadow, names: Names, events:
         "attack": " It was an attack, and the harm had not happened yet.",
         "late": " It was an attack, but the harm had happened already.",
         "genuine": " By your list this is a genuine customer.",
-        "outside": " This customer was attacked, but by your list not at that time.",
+        "outside": " This customer was attacked, but your list has no readable attack at that time.",
+        "unlisted": " Your team confirmed an attack on this customer, but the list of attacks lacks it.",
     }.get(case.truth, "")
     why = [_why(f, shadow.bank.confirmations[f.confirmation - 1], shadow, names) for f in case.follows]
     if not why:
@@ -311,9 +325,14 @@ def _gaps(bank: Bank) -> list[Block]:
         )
     if bank.attacks is not None and (unseen := sum(not a.seen for a in bank.attacks)):
         items.append(
-            f"{_many(unseen, 'attack')} of the fraud list had no event before the harm and is not counted."
+            f"Not counted, for want of an event before the harm: {_many(unseen, 'attack')} of the list."
         )
-    text = "Every row could be used, and every field that the rules read is there."
+    if bank.attacks is not None and (lacking := len(bank.victims - bank.listed)):
+        items.append(
+            f"{_many(lacking, 'customer')} with a confirmed attack not in the list of attacks: neither"
+            " counted as an attack nor as genuine."
+        )
+    text = "Every row could be used, and no column that the rules read has a gap."
     return [Heading(2, "What could not be used or seen"), Bullets(items) if items else Para(text)]
 
 

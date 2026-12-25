@@ -56,6 +56,7 @@ NOBODYS = "\0"
 LOOK_BACK = timedelta(days=7)  # of a confirmation that does not say when the attack began
 
 _WHEN = "with its zone, as 2026-11-02T14:05:00+01:00, or without one and with --timezone"
+_NUMBER = "every number in one form, as +421900123456"
 EVENT_COLUMNS = (
     Column("time", f"when it happened, {_WHEN}", True),
     Column("customer", "the customer's or account's id", True),
@@ -72,7 +73,7 @@ EVENT_COLUMNS = (
     Column("push_prompts", "how many approval prompts the login sent"),
     Column("payee", "the receiving account of a payee_added or a transfer"),
     Column("amount_eur", "of a transfer, as 1234.50"),
-    Column("phone", f"support: the caller's number, or {WITHHELD}; phone_change: the new number"),
+    Column("phone", f"support: the caller's number, or {WITHHELD}; phone_change: the new number; {_NUMBER}"),
 )
 CONFIRMED_COLUMNS = (
     Column("customer", "whose account was taken over", True),
@@ -83,12 +84,12 @@ CONFIRMED_COLUMNS = (
 CUSTOMER_COLUMNS = (
     Column("customer", "the id, as in the events", True),
     Column("country", "the home country, spelled as in the events"),
-    Column("phone", "the registered number"),
-    Column("devices", "the devices known before the first event, with | between them"),
+    Column("phone", f"the registered number; {_NUMBER}"),
+    Column("devices", "the devices known before the first event, with | between them", most=4000),
 )
 FRAUD_COLUMNS = (
     Column(
-        "customer", "whose account was taken over; every customer who is not here counts as genuine", True
+        "customer", "who was attacked; whoever is neither here nor in confirmed.csv counts as genuine", True
     ),
     Column("attack_from", f"the attack's first event, {_WHEN}", True),
     Column("harm_at", "when the money left or the customer was locked out", True),
@@ -133,6 +134,7 @@ class Bank:
     confirmations: list[Confirmation]
     attacks: list[Attack] | None  # None: nobody said which customers were attacked
     victims: frozenset[str]  # every customer of the fraud list or of a confirmation
+    listed: frozenset[str]  # every customer of the fraud list
     rows: int
     skipped: list[Skipped]
     unknown: dict[str, tuple[str, ...]]  # file -> columns that are not used
@@ -178,7 +180,7 @@ def load(
         built.append(event)
         moments[event["event_id"]], lines[event["event_id"]] = at, row.line
     bank = Bank(
-        profiles.accounts(), profiles.registered(), built, moments, lines, [], None, frozenset(),
+        profiles.accounts(), profiles.registered(), built, moments, lines, [], None, frozenset(), frozenset(),
         table.total, list(table.skipped), {table.name: table.unknown} if table.unknown else {},
     )  # fmt: skip
     if profiles.table is not None:
@@ -221,7 +223,7 @@ def _phone(text: str) -> str | None:
     if not text or text.lower() == WITHHELD:
         return None
     text = re.sub(r"[\s()./-]", "", text)
-    return "+" + text[2:] if text.startswith("00") else text
+    return ("+" + text[2:] if text.startswith("00") else text) or None
 
 
 @dataclass
@@ -331,7 +333,7 @@ class _Profiles:
             return {"type": kind, "amount_eur": euros(row, "amount_eur") or 0.0, "payee_id": payee}
         # The detector compares the caller with the registered number only for a call by phone. Where one of
         # the two is not known there is nothing to compare.
-        called = bool(value["phone"])
+        called = phone is not None or value["phone"].lower() == WITHHELD
         self.unchecked_calls += called and profile.current is None
         medium = "phone" if called and profile.current is not None else "unknown"
         return {"medium": medium, "intent": kind, "caller_number_hash": phone}
@@ -357,7 +359,7 @@ def _by_customer(bank: Bank) -> dict[str, tuple[list[datetime], list[str]]]:
 def _confirm(bank: Bank, table: Table, local: tzinfo | None) -> None:
     """Each confirmation with the attack's events up to it: never one that came later."""
     by_customer = _by_customer(bank)
-    found = []
+    found, seen = [], set()
     for row in table.rows:
         try:
             customer = row.need("customer")
@@ -373,9 +375,12 @@ def _confirm(bank: Bank, table: Table, local: tzinfo | None) -> None:
                 raise RowProblem("attack_from", "later than confirmed_at")
             times, ids = by_customer.get(customer, ([], []))
             last = min(ended or at, at)
+            if (at, customer) in seen:
+                raise RowProblem(None, "this confirmation has a row already")
             event_ids = tuple(i for t, i in zip(times, ids, strict=True) if began <= t <= last)
             if not event_ids:
                 raise RowProblem(None, "the events file has no event of this customer in that time")
+            seen.add((at, customer))
             found.append((at, event_ids, customer, began, guessed))
         except RowProblem as problem:
             table.skip(row, problem)
@@ -389,11 +394,12 @@ def _confirm(bank: Bank, table: Table, local: tzinfo | None) -> None:
 
 def _attacks(bank: Bank, table: Table, local: tzinfo | None) -> None:
     by_customer = _by_customer(bank)
-    attacks = []
+    attacks, seen = [], set()
     for row in table.rows:
         try:
             customer = row.need("customer")
-            bank.victims |= {customer}  # even if the times are wrong: not a genuine customer
+            bank.listed |= {customer}  # even if the times are wrong: not a genuine customer
+            bank.victims |= {customer}
             row.need("attack_from")
             row.need("harm_at")
             began, harm = moment(row, "attack_from", local), moment(row, "harm_at", local)
@@ -402,6 +408,9 @@ def _attacks(bank: Bank, table: Table, local: tzinfo | None) -> None:
             if harm < began:
                 raise RowProblem("harm_at", "earlier than attack_from")
             start, stop = int(began.timestamp()), int(harm.timestamp())
+            if (customer, start, stop) in seen:
+                raise RowProblem(None, "this attack has a row already")
+            seen.add((customer, start, stop))
             times = [int(t.timestamp()) for t in by_customer.get(customer, ([], []))[0]]
             attacks.append(Attack(customer, start, stop, any(start <= t < stop for t in times)))
         except RowProblem as problem:
@@ -435,7 +444,10 @@ LOSES: dict[str, tuple[Mapping[str, tuple[str, ...]], str]] = {
         "a large transfer to somebody new, a payee two customers share, or the payee of a confirmed attack",
     ),
     "amount_eur": ({"transaction": ("transfer",)}, "a large transfer to somebody new"),
-    "phone": ({"support": tuple(EVENTS["support"])}, "a caller's number that is strange or came back"),
+    "phone": (
+        {"support": tuple(EVENTS["support"]), "device": ("phone_change",)},
+        "whether a caller's number is strange or came back (a chat or an email has none)",
+    ),
 }  # fmt: skip
 CHANNEL_LOSES = {
     "login": "stolen passwords and logins from new places",
@@ -460,14 +472,17 @@ def _blind(table: Table, rows: list[Row], profiles: _Profiles) -> list[str]:
         empty = sum(1 for r in able if not r.values[column])
         if able and empty == len(able):
             found.append(f"No value in the column {column}: it cannot see {loss}.")
-        elif empty and column not in ("push_prompts", "phone", "network"):  # often empty for a good reason
+        elif empty:
             found.append(
                 f"{column} is empty in {empty:,} of {len(able):,} rows that can have it:"
                 f" there it cannot see {loss}."
             )
     hosting = [r for r in rows if r.values["network"].lower() == "hosting"]
-    if hosting and not any(r.values["ip"] for r in hosting):
-        found.append("No ip for data centre addresses: it cannot see that an attack's address came back.")
+    if empty := sum(1 for r in hosting if not r.values["ip"]):
+        found.append(
+            f"ip is empty in {empty:,} of {len(hosting):,} rows from a data centre: there it cannot see that"
+            " an attack's address came back."
+        )
     if profiles.unchecked_calls:
         found.append(
             f"{profiles.unchecked_calls:,} calls to support could not be compared with a registered number:"

@@ -42,7 +42,8 @@ def register(commands: argparse._SubParsersAction) -> None:
     parser.add_argument("--show-ids", action="store_true", help="name customers by their ids from the file")
     parser.add_argument(
         "--out", type=Path, default=Path("data/generated/shadow"),
-        help="folder of the report (default %(default)s, ignored by git); only the report is written",
+        help="folder of the report (default %(default)s, ignored by git); only the report is written,"
+        " over an earlier one",
     )  # fmt: skip
     parser.set_defaults(handler=_shadow)
 
@@ -70,6 +71,9 @@ def _template(folder: Path) -> int:
     from rta.shadow.tables import template
 
     try:
+        if any((folder / name).exists() for name in TEMPLATES):
+            print("this folder has files with these names already; nothing was written")
+            return 2
         folder.mkdir(parents=True, exist_ok=True)
         for name, (columns, about) in TEMPLATES.items():
             with (folder / name).open(
@@ -77,9 +81,6 @@ def _template(folder: Path) -> int:
             ) as file:  # never over your own file
                 file.write(template(columns, about))
             print(_plain(f"written {folder / name}"))
-    except FileExistsError:
-        print("this folder has such files already; nothing of yours was changed")
-        return 2
     except OSError:
         print("the folder of the templates cannot be written")
         return 2
