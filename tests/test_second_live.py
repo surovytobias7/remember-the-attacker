@@ -31,7 +31,8 @@ from tests.test_live_january import RECORD, fail_once, move_clock
 from tests.test_live_january_doc import parsed
 
 DOCS = Path(__file__).parents[1] / "docs"
-TEXT = (DOCS / "live-second-detector.md").read_text("utf-8")
+# The result page with the rule, and the runbook with the costs and the commands.
+TEXT = "\n".join((DOCS / f"live-second-detector{part}.md").read_text("utf-8") for part in ("", "-runbook"))
 WORDS = " ".join(TEXT.split())
 DECEMBER = datetime(2026, 12, 28, 9, 0, tzinfo=UTC)
 OPTIONS = ShowcaseOptions(confirmed=True, datapacks=10)

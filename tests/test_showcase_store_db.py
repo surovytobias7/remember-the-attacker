@@ -182,7 +182,7 @@ def test_a_run_takes_the_round_trips_the_page_says(frozen, settings, tmp_path) -
         traced(frozen, file)
         dry_run(tmp_path / "out", settings, postgres=True)
     counted = round_trips(trace) + 2  # connect() sets the schema and the time zone before the trace
-    page = (Path(__file__).parents[1] / "docs" / "live-showcase.md").read_text("utf-8")
+    page = (Path(__file__).parents[1] / "docs" / "live-showcase-runbook.md").read_text("utf-8")
     assert re.findall(r"\*\*(\d+) round trips\*\*", page) == [str(counted)]
     # --check's estimate leaves room for the connection itself: TCP, TLS and the password.
     assert counted + 5 <= showcase_store.ROUND_TRIPS <= counted + 10
