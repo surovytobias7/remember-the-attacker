@@ -96,8 +96,8 @@ confirmed attacks, and two for a look.
 
 **This example is chosen.** In 5 of the 20 development worlds, the same in both kinds, such a mistake changed what a case
 comes to: 6 of the 17 cases that it touched, 4 of them of genuine customers (`--review --count`,
-[numbers](results/exchange-review.json)). The list advises to change 5 of the 6. The fifth is not of a genuine customer:
-no analyst had confirmed that attack, so the list advises to release the customer and ask for one more proof.
+[numbers](results/exchange-review.json)). The list advises to change 5 of the 6. The fifth (C0150, world 107) was
+really attacked, but no analyst had confirmed it, so the list advises to release the customer and ask for one more proof.
 
 **What it cannot say.** The score is that of a replay without the mistake in 63 of 66 decisions. In the others the search
 would have found another pattern, or no case would have been open. No detector's turn is signed: a forged one can make the

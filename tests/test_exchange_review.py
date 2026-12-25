@@ -503,7 +503,8 @@ def test_the_mistake_is_never_a_reason_to_change_a_confirmed_attack() -> None:
         cases = [(w["seed"], case) for w in COUNTED[kind]["worlds"] for case in w.get("cases", ())]
         changes = [(seed, case) for seed, case in cases if run.advised(case)]
         assert all("by_actions" in case for _, case in cases if case["advice"] == CONFIRMED)
-        assert [(seed, case["advice"]) for seed, case in changes if not case["genuine"]] == [(107, PROOF)]
+        attacked = [(seed, case["customer"], case["advice"]) for seed, case in changes if not case["genuine"]]
+        assert attacked == [(107, "C0150", PROOF)]
         total = COUNTED[kind]["total"]
         assert len(changes) == total["changes_advised"] == 5
         assert total["cases_changed"] - total["changes_advised"] == 1  # C0086 in world 101
@@ -659,6 +660,7 @@ def test_the_page_says_what_was_counted(held: Helds, own: dict[str, dict[str, Ow
         f"{one['cases_changed']} of the {one['cases']} cases that it touched",
         f"{one['genuine_cases_changed']} of them of genuine customers",
         f"The list advises to change {one['changes_advised']} of the {one['cases_changed']}",
+        "The fifth (C0150, world 107) was really attacked, but no analyst had confirmed it",
         f"in {every - other} of {every} decisions",
     ):
         assert words_of in text, words_of
