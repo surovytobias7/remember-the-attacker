@@ -326,7 +326,7 @@ FIGURES: tuple[tuple[int, str, str, tuple[str, ...]], ...] = (
         ("about the same share of genuine customers flagged (A 126, C 125 of 2,680: 4.7% for both",),
     ),
     (2, "FakeMeko stood in", "results", ("All runs used FakeMeko, the in-process stand-in for Meko",)),
-    (3, "Four agents", "wide", ("Four fraud agents share a memory built for Meko (here a stand-in)",)),
+    (3, "Four agents", "wide", ("Four fraud agents share a memory built for Meko",)),
     (3, "When an analyst confirms an attack", "wide", ("an attack confirmed once can be recognised again",)),
     (3, "one chosen example", "wide", ("One chosen example, not a result",)),
     (3, "replayed twice", "wide", ("The same detector runs twice on the same events",)),
@@ -901,6 +901,7 @@ def _open_demo(browser: Browser, url: str, width: int, scale: float = 2) -> Any:
     if page.evaluate(FIXED_WIDTH_SYSTEM_FONT):
         page.add_style_tag(content="svg text {font-family: sans-serif !important}")
     page.get_by_role("tab", name=ATTACK_TAB).click()  # the page opens on the second detector's tab
+    page.get_by_text("Analyst confirmations").wait_for()  # the sidebar follows the open tab
     page.get_by_role("heading", name="Why? The decision trace").wait_for()
     return page
 
@@ -942,8 +943,8 @@ WHY = "Memory recognised a confirmed attack pattern"  # only memory on's column 
 TEACH = "Teach the detector yourself"  # takes the confirmation away
 CONFIRM = "Confirm this attack"  # gives it back
 PICKER, EASY_CASE = "Attack in the chart", "W2-02"
-ATTACK_TAB = "One attack, step by step"
-MEKO_TAB = "Meko context"  # the tabs are above the results
+ATTACK_TAB = "One attack, step by step"  # the tabs are above the results
+MORE_TAB, MEKO_TAB = "More", "Meko context"  # the second is inside the first
 LEARNED_FOLD = "What the system learned, and what it could not find"
 
 
@@ -958,12 +959,12 @@ def first_screen(
     and "evaluator's view", the reason below them and the chart, which follows the reason."""
     off_name, on_name = f"{off_run}evaluator's view", f"{on_run}evaluator's view"
     return {
-        "off": place(off[0], "text", MEKO_TAB, off_name),
-        "on": place(on[0], "text", MEKO_TAB, on_name),  # the two results can have the same words
-        "off run": place(off_name, "text", MEKO_TAB),
-        "on run": place(on_name, "text", MEKO_TAB),
-        "off step-ups": place(off[1], "text", MEKO_TAB, off_name, off[0]),
-        "on step-ups": place(on[1], "text", MEKO_TAB, on_name, on[0]),
+        "off": place(off[0], "text", ATTACK_TAB, off_name),
+        "on": place(on[0], "text", ATTACK_TAB, on_name),  # the two results can have the same words
+        "off run": place(off_name, "text", ATTACK_TAB),
+        "on run": place(on_name, "text", ATTACK_TAB),
+        "off step-ups": place(off[1], "text", ATTACK_TAB, off_name, off[0]),
+        "on step-ups": place(on[1], "text", ATTACK_TAB, on_name, on[0]),
         "reason": place(reason),
         "timeline": place(reason, "plot"),
     }
@@ -979,7 +980,7 @@ FIRST = {
     "teach": place(TEACH, "card"),
     "opening": place("Four fraud agents share a memory built for Meko"),
     "example": place("One chosen example, not a result"),
-    "agents": place("Four fraud agents share a memory built for Meko (here a stand-in)", "text"),
+    "agents": place("Four fraud agents share a memory built for Meko", "text"),
     "matches": place(f"memory on matches {CONFIRMATION}", "text"),
     "on blocks": place(REASON, "plot", trace="Memory on", actions=FLAG),
     "off points": place(REASON, "plot", trace="Memory off", actions=EVERY),
@@ -1083,6 +1084,7 @@ def photograph_all(browser: Browser, url: str) -> dict[str, View]:
     _lay_out(page, NARROW)
     views["easy case"] = _photograph(page, "easy case", 2, EASY)
     views["easy result"] = _alone(views["easy case"], *RESULT)
+    page.get_by_role("tab", name=MORE_TAB, exact=True).click()
     page.get_by_role("tab", name=MEKO_TAB).click()
     page.get_by_text(LEARNED_FOLD).click()
     page.get_by_role("heading", name=MEKO["learned"]["text"]).wait_for()

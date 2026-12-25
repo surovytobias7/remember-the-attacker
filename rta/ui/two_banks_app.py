@@ -26,10 +26,11 @@ STEP = "banks-step"  # 1 to 4 in the session
 WIDE, HIGH = 0.8, 0.74  # a box in the picture, in the picture's own units
 LINES = {  # a box's line, its colour and its fill
     "valid": ("solid", "#00886d", "#effaf6"),
+    "mistake": ("solid", "#dc3c3d", "#fdf1f1"),
     "withdrawn": ("dash", "#dc3c3d", "#fdf1f1"),
     "open": ("dot", "#666666", "#ffffff"),
 }
-MARKS = {"valid": "signed", "withdrawn": "withdrawn", "open": "not confirmed yet"}
+MARKS = {"valid": "signed", "mistake": "signed", "withdrawn": "withdrawn", "open": "not confirmed yet"}
 
 
 def step_to(step: int) -> None:
@@ -40,13 +41,11 @@ def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
     step = st.session_state.get(STEP, 1)
     told = None
     if step > 1:
-        with st.spinner("Both detectors replay the same world (rules agents, FakeMeko)…"):
+        with st.spinner("Both detectors replay the same events…"):
             told = T.tell()
     act(step, told)
-    st.container(key="banks-example").caption(T.EXAMPLE)
     if told is None:
         st.markdown("\n".join(f"- {line}" for line in T.HOW))
-        st.caption(T.VIEW)
         return
     if step > 2:
         results(told, step, pill, colors)
@@ -56,11 +55,13 @@ def banks_tab(pill: Pill, colors: Colors, layout: Callable[..., Any]) -> None:
     )  # fmt: skip
     st.caption(T.picture_note(told, step))
     if step == 3:
-        st.markdown("\n".join(f"- {line}" for line in T.refusals(told)))
+        st.markdown(T.refused(told))
+        with st.expander(T.REFUSALS):
+            st.markdown("\n".join(f"- {line}" for line in T.refusals(told)))
     if step == 4:
-        st.markdown(T.TRACE)
-        st.table(T.trace_rows(told))
-    st.caption(T.VIEW)
+        with st.expander(T.CHAIN):
+            st.table(T.trace_rows(told))
+            st.caption(T.TRACE)
     with st.expander("How this example was chosen, and what speaks against it"):
         st.markdown("\n".join(f"- {line}" for line in T.LIMITS))
         st.caption("The rule, the count and what is not covered: docs/exchange.md. The same story in two"

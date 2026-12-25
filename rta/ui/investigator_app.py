@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import quote
 
 from rta.investigate.recorded import READING, recorded
 from rta.investigate.session import NotASession
@@ -93,7 +94,8 @@ def _alert(session: Any, demo: D.Demo, why: Why) -> None:
             st.code(text, language=None, wrap_lines=True)
         return
     if demo.seed != world:
-        st.markdown(f"The alert {event} is in world {world}: [open that world](?world={world}).")
+        link = f"?world={world}&tab={quote(I.TAB)}"
+        st.markdown(f"The alert {event} is in world {world}: [open that world]({link}).")
         return
     if not st.toggle(f"Open the decision at {event}, as detector-2 made it", key="ask-alert"):
         return

@@ -1,4 +1,4 @@
-"""The demo's tab "Why Meko? A second detector": a layout over ``rta.ui.two_detectors``' view models.
+"""The demo's tab "Why Meko?", a second detector: a layout over ``rta.ui.two_detectors``' view models.
 
 One screen in three steps, each with its one button in the same place: detector A has stopped; detector B met
 an attack, without Meko and with it; somebody planted a forged pattern. The replays run when the viewer asks
@@ -57,7 +57,7 @@ def second_tab(
     cached = {"show_spinner": False, "max_entries": 40}
     meeting = forged = None
     if step > 1:
-        with st.spinner("Detector B replays what comes after (rules agents, FakeMeko)…"):
+        with st.spinner("Detector B replays what comes after…"):
             meeting = st.cache_resource(**cached)(get_meeting)(seed, base, show)
     players(base, step)
     action = st.container()

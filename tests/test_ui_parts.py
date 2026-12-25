@@ -19,7 +19,7 @@ from rta.ui import parts as P
 from rta.ui.gaps import status_text
 from rta.ui.runs import prepare
 from tests.test_ui_guide import EVALUATOR_ONLY, FORBIDDEN
-from tests.test_ui_whatif import SEEDS, _app
+from tests.test_ui_whatif import SEEDS, _app, _tab
 
 SCORECARD = Path(__file__).parents[1] / "docs" / "meko-usage.md"
 
@@ -227,8 +227,8 @@ def test_a_picked_case_stays_when_the_arm_changes(runs: Path, monkeypatch: pytes
 
 def test_the_tab_shows_the_parts_and_folds_the_rest(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch, 105)
-    tab = at.tabs[7]
-    assert [i.value for i in tab.info] == [M.FAKE_MEKO_NOTE]
+    tab = _tab(at, "Meko context")
+    assert tab.caption[0].value == M.LIVE_NOTE
     folds = [c for c in tab.children[0].children.values() if c.type == "expander"]
     assert [f.label for f in folds] == [
         "This case, update by update",
@@ -244,7 +244,7 @@ def test_the_tab_shows_the_parts_and_folds_the_rest(runs: Path, monkeypatch: pyt
     chosen = "Chosen because a recalled pattern counted in it, the rarer kind: "
     assert sum(chosen in m.value for m in tab.markdown) == 1
     at.selectbox(key="meko-case").set_value("case-0012").run()
-    assert not any(chosen in m.value for m in at.tabs[7].markdown)
+    assert not any(chosen in m.value for m in _tab(at, "Meko context").markdown)
     at.selectbox(key="meko-case").set_value("case-0046").run()
     # Memory off opens on the same attack's case, whatever its number there.
     at.segmented_control(key="meko-arm").set_value(D.OFF).run()
@@ -254,6 +254,6 @@ def test_the_tab_shows_the_parts_and_folds_the_rest(runs: Path, monkeypatch: pyt
     assert show is not None
     case_id = demo.runs[D.OFF].decision_by_event[show.flag.event_id]["case_id"]
     assert at.selectbox(key="meko-case-off").value == case_id
-    cards = [m.value for m in at.tabs[7].markdown if 'class="rta-part"' in m.value]
+    cards = [m.value for m in _tab(at, "Meko context").markdown if 'class="rta-part"' in m.value]
     assert all("Nothing" in c for c in cards)
-    assert not any(chosen in m.value for m in at.tabs[7].markdown)
+    assert not any(chosen in m.value for m in _tab(at, "Meko context").markdown)
