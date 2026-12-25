@@ -26,7 +26,7 @@ DESCRIPTION = (
     "Two banks, A and B, side by side, with Meko, the shared memory, between them. In each bank, "
     "events go to four channel agents, one each for login, device, transaction and support, which "
     "write signals to Meko and are told of the patterns that code verified. A decider searches Meko, "
-    "code checks every hit, and each decision is logged there as a turn. An analyst confirms an "
+    "code checks every hit, and each case update is logged there as a turn. An analyst confirms an "
     "attack, which becomes a pattern signed with the bank's own key, or takes a mistake back with a "
     "signed withdrawal. Exact identifiers stay in the bank."
 )
@@ -109,7 +109,7 @@ def draw() -> str:
     for i, (title, *lines) in enumerate(
         (
             ("Signals", "what an agent noticed"),
-            ("Decision turns", "each score with its why"),
+            ("Decision turns", "each case update and why"),
             ("Signed patterns", "a confirmed attack's steps"),
             ("Signed withdrawals", "“that was a mistake”"),
         )
