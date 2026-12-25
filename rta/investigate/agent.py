@@ -130,12 +130,13 @@ def open_client() -> InvestigatorClient:
 
 
 def prompt_of(question: str, lookups: list[dict[str, Any]], left: int) -> str:
-    """One step's input. ``<`` and ``>`` are escaped inside the data, so nothing in it can close the block."""
+    """One step's input. ``<`` and ``>`` are escaped inside the data, so nothing in it can close the block.
+    All but ASCII is escaped, too, so no stored text can fail to be sent."""
     shown = [
         {key: lookup[key] for key in ("n", "tool", "argument", "status", "message", "items")}
         for lookup in lookups
     ]
-    data = json.dumps(shown, ensure_ascii=False, indent=1).replace("<", "\\u003c").replace(">", "\\u003e")
+    data = json.dumps(shown, indent=1).replace("<", "\\u003c").replace(">", "\\u003e")
     last = " You must answer now." if left == 0 else ""
     return f"Question: {question}\n\nLookups left: {left}.{last}\n\n{OPEN}\n{data}\n{CLOSE}\n"
 

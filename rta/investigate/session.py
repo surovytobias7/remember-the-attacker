@@ -23,11 +23,13 @@ from rta.world.generator import dumps_json
 RECORD = "rta-investigation/1"
 
 BACKED, PARTLY, NOT_BACKED = "backed", "partly", "not_backed"
-# An id in the words of a statement, which must be one that came back, too.
+# An id in the words of a statement, in any case, which must be one that came back, too.
 _NAMED = re.compile(
-    r"(?<![\w/-])(?:ev-\d+|case-\d+|(?:[A-Za-z0-9._-]+/)?pattern-\d+|confirmed-\d+|PB-[A-Z]+(?:-[A-Z]+)*"
-    r"|[0-9a-f]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?![\w-])"
+    r"(?<![a-z0-9])(?:(?:ev|case|confirmed)-\d+|(?:[a-z0-9._-]+/)?pattern-\d+|(?-i:PB-[A-Z]+(?:-[A-Z]+)*)"
+    r"|[0-9a-f]{64}(?![0-9a-f])|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f]))",
+    re.IGNORECASE,
 )
+_DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2212"), "-")
 
 
 class NotASession(ValueError):
@@ -41,21 +43,27 @@ def items_of(session: Mapping[str, Any]) -> list[dict[str, Any]]:
 def check(session: Mapping[str, Any]) -> dict[str, Any]:
     """The check of the module docstring, from the session's own data."""
     items = items_of(session)
-    returned = {i for item in items for i in item["cite"]}
+    returned: dict[str, set[str]] = {}  # each id with the kinds of item that it came with
+    for item in items:
+        for i in item["cite"]:
+            returned.setdefault(i, set()).add(item["kind"])
     rejected = {i: why for item in items for i, why in item["rejected"].items()}
     # The question names its event, so a statement may, too. As a source it counts only once looked up.
     # "detector-1/pattern-3" may be called "pattern-3" in a sentence.
-    known = {*returned, *(i.partition("/")[2] for i in returned), session["question"]["event_id"]}
+    names = {*returned, *(i.partition("/")[2] for i in returned), session["question"]["event_id"]}
+    known = {name.lower() for name in names}
     claims = []
     for claim in (session["answer"] or {"claims": []})["claims"]:
         unknown = [i for i in claim["ids"] if i not in returned]
         good = len(claim["ids"]) - len(unknown)
-        named = [i for i in dict.fromkeys(_NAMED.findall(claim["text"])) if i not in known]
+        text = claim["text"].translate(_DASHES)
+        named = [i for i in dict.fromkeys(_NAMED.findall(text)) if not _known(i.lower(), known)]
         claims.append(
             {
                 "status": NOT_BACKED if not good else PARTLY if unknown or named else BACKED,
                 "unknown_ids": unknown,
                 "unknown_in_text": named,
+                "came_with": {i: sorted(returned[i]) for i in claim["ids"] if i in returned},
                 "rejected_ids": {i: rejected[i] for i in claim["ids"] if i in rejected},
             }
         )
@@ -66,21 +74,28 @@ def check(session: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _known(name: str, known: set[str]) -> bool:
+    """Whether an id came back, also when two are written as one: ``ev-00001/pattern-3``."""
+    return name in known or all(part in known for part in name.split("/"))
+
+
 def _case_files(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Each case file that was opened: whether its content has the sha256 that a decision turn names."""
-    named = {
-        item["found"]["case_file_sha256"]: item["id"]
-        for item in items
-        if item["kind"] == "decision" and item["found"].get("case_file_sha256")
-    }
+    named: dict[str, list[str]] = {}  # more than one turn may name a file
+    for item in items:
+        if item["kind"] == "decision" and item["found"].get("case_file_sha256"):
+            named.setdefault(item["found"]["case_file_sha256"], []).append(item["id"])
     files = {}
     for item in items:
         if item["kind"] == "case_file":
             case = item["found"].get("case_file")
             digest = None if case is None else case_file_sha256(case)
-            event = named.get(item["id"])
-            matches = digest == item["id"] and event is not None and case["event_id"] == event
-            files[item["id"]] = {"sha256": item["id"], "event_id": event, "matches_the_turn": matches}
+            events = named.get(item["id"], [])
+            event = None if case is None else case.get("event_id")
+            matches = digest == item["id"] and event in events
+            files[item["id"]] = {
+                "sha256": item["id"], "event_id": event if matches else None, "matches_the_turn": matches,
+            }  # fmt: skip
     return list(files.values())
 
 
@@ -116,6 +131,11 @@ MARKS = {
 }
 
 
+def _plain(text: str) -> str:
+    """Without control characters: the text holds words of a model and ids from Meko."""
+    return "".join(c if c.isprintable() or c == "\n" else "?" for c in text)
+
+
 def lookup_text(lookup: Mapping[str, Any]) -> str:
     """One step: why, what was looked up, and what came back with what code found about it."""
     lines = [f"{lookup['n']}. {lookup['tool']}: {lookup['argument']}"]
@@ -125,7 +145,7 @@ def lookup_text(lookup: Mapping[str, Any]) -> str:
         lines.append(f"   {lookup['status'].upper()}: {lookup['message']}")
     for item in lookup["items"]:
         lines.append(f"   - {item['kind']} {item['id']}: {item['code_check']}")
-    return "\n".join(lines)
+    return _plain("\n".join(lines))
 
 
 def answer_text(session: Mapping[str, Any]) -> str:
@@ -137,7 +157,8 @@ def answer_text(session: Mapping[str, Any]) -> str:
     lines = ["Answer:"]
     for claim, found in zip(answer["claims"], checks["claims"], strict=True):
         lines.append(f"- {claim['text']}")
-        lines.append(f"  {MARKS[found['status']]} {', '.join(claim['ids']) or 'none given'}")
+        ids = [f"{i} ({', '.join(found['came_with'].get(i, ['?']))})" for i in claim["ids"]]
+        lines.append(f"  {MARKS[found['status']]} {', '.join(ids).replace('_', ' ') or 'none given'}")
         for name in [*found["unknown_ids"], *found["unknown_in_text"]]:
             lines.append(f"  not returned by any lookup: {name}")
         for name, why in found["rejected_ids"].items():
@@ -153,7 +174,7 @@ def answer_text(session: Mapping[str, Any]) -> str:
     if not checks["case_files"]:
         lines.append("No case file was opened.")
     lines.append("The check says where a statement comes from, not that it is true.")
-    return "\n".join(lines)
+    return _plain("\n".join(lines))
 
 
 def as_text(session: Mapping[str, Any]) -> str:
@@ -166,5 +187,4 @@ def as_text(session: Mapping[str, Any]) -> str:
         f"Memory: {session['memory']['meko']} Meko, development world {session['memory']['world']}.",
     ]
     steps = [lookup_text(lookup) for lookup in session["lookups"]]
-    text = "\n\n".join(["\n".join(head), *steps, answer_text(session)])
-    return "".join(c if c.isprintable() or c == "\n" else "?" for c in text)  # it holds words of a model
+    return _plain("\n\n".join(["\n".join(head), *steps, answer_text(session)]))

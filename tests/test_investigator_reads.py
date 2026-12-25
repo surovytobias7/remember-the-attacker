@@ -1,5 +1,5 @@
-"""The three read tools that the investigator needs of the gateway, against the form of Meko's recorded
-replies (spikes/meko/out) and on FakeMeko."""
+"""The reads of ``rta.memory.reads``: the two conversation tools against Meko's recorded replies
+(spikes/meko/out), and all three on FakeMeko. The spike recorded no ``artifact_get`` reply with its file."""
 
 import asyncio
 import json
@@ -10,6 +10,7 @@ import pytest
 from rta.memory import FakeMeko, MekoError, MemoryGateway, TransportFailed
 from rta.memory.factory import FAKE_DATAPACKS
 from rta.memory.gateway import case_file_content
+from rta.memory.reads import ListedConversation, case_file_bytes, list_conversations, read_turns
 from rta.memory.transport import REPLY_FORMS
 
 OUT = Path(__file__).parents[1] / "spikes" / "meko" / "out"
@@ -31,6 +32,17 @@ def test_a_recorded_conversation_keeps_its_turns_and_nothing_about_the_account()
         recorded["messages"][0]["plan"], recorded["messages"][0]["metadata"],
     )  # fmt: skip
     assert REPLY_FORMS["conversation_get"](read) == read  # a replayed reply is checked again
+
+
+def test_a_recorded_list_keeps_whose_conversations_they_are_and_nothing_else():
+    recorded = json.loads((OUT / "07_conversations_traces.json").read_text("utf-8"))["conversation_list"]
+    read = REPLY_FORMS["conversation_list"](recorded)
+    row = recorded["conversations"][0]
+    assert read == {
+        "conversations": [{"id": row["id"], "title": row["title"], "agent_id": "decision_agent"}],
+        "has_more": False,
+    }
+    assert REPLY_FORMS["conversation_list"](read) == read
 
 
 @pytest.mark.parametrize(
@@ -63,9 +75,9 @@ def test_every_turn_of_every_conversation_is_read_in_pages():
                     f"in {n}", f"{run} {n}", seed=f"s{n}", metadata={"n": n}, plan=["a", "b"]
                 )
         reader = gateway(store, "rta-investigator", "r3")
-        found = await reader.list_conversations()
+        found = await list_conversations(reader)
         theirs = [c for c in found if c.agent_id == "rta-decider"]
-        return store, [await reader.read_turns(c, page_size=2) for c in theirs]
+        return store, [await read_turns(reader, c, page_size=2) for c in theirs]
 
     store, turns = asyncio.run(go())
     assert sorted([m["output"] for m in t] for t in turns) == [
@@ -83,8 +95,8 @@ def test_a_conversation_is_not_given_to_another_agent():
         store = FakeMeko()
         await gateway(store).log_turn("in", "out", seed="s")
         reader = gateway(store, "rta-investigator")
-        (found,) = [c for c in await reader.list_conversations() if c.agent_id == "rta-decider"]
-        await reader.read_turns(type(found)(found.id, found.title, "rta-investigator"))
+        (found,) = [c for c in await list_conversations(reader) if c.agent_id == "rta-decider"]
+        await read_turns(reader, ListedConversation(found.id, found.title, "rta-investigator"))
 
     with pytest.raises(MekoError):
         asyncio.run(go())
@@ -94,14 +106,14 @@ def test_a_case_file_comes_back_byte_for_byte():
     async def go():
         writer = gateway(FakeMeko())
         stored = await writer.put_case_file("case-0001.json", CASE)
-        return await gateway(writer.transport, "rta-investigator").get_case_file(stored.sha256)
+        return await case_file_bytes(gateway(writer.transport, "rta-investigator"), stored.sha256)
 
     assert asyncio.run(go()) == case_file_content(CASE)
 
 
 def test_a_missing_case_file_is_an_error_with_its_code():
     with pytest.raises(MekoError) as failed:
-        asyncio.run(gateway(FakeMeko()).get_case_file("0" * 64))
+        asyncio.run(case_file_bytes(gateway(FakeMeko()), "0" * 64))
     assert failed.value.code == "ARTIFACT_NOT_FOUND"
 
 
@@ -109,4 +121,4 @@ def test_a_file_that_is_no_base64_is_refused(monkeypatch):
     store = FakeMeko()
     monkeypatch.setattr(store, "_artifact_get", lambda args: {"content_base64": "%%%"})
     with pytest.raises(TransportFailed):
-        asyncio.run(gateway(store).get_case_file("0" * 64))
+        asyncio.run(case_file_bytes(gateway(store), "0" * 64))

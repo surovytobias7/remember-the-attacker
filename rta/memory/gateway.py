@@ -130,15 +130,6 @@ def case_file_content(case: Mapping[str, Any]) -> bytes:
 
 
 @dataclass(frozen=True)
-class ListedConversation:
-    """One conversation of a datapack (``conversation_list``)."""
-
-    id: str
-    title: str
-    agent_id: str  # whom it says it belongs to: any agent of the account can open one under any name
-
-
-@dataclass(frozen=True)
 class ListedMemory:
     """One memory of a datapack's listing (``memory_get_all``): its id and its text."""
 
@@ -812,56 +803,6 @@ class MemoryGateway:
             return None
         return CaseFile(digest, data["artifact_id"])
 
-    async def get_case_file(self, sha256: str) -> bytes | None:
-        """The bytes of the file that the signals datapack holds under this sha256 (``artifact_get``), as Meko
-        returned them: whether they have that hash is the caller's check. ``None`` in degraded mode. A file
-        that is not there raises Meko's error (``ARTIFACT_NOT_FOUND``)."""
-        try:
-            data = await self._call(
-                "artifact_get", "signals", {"content_hash": sha256}, with_conversation=True
-            )
-        except _Degraded:
-            return None
-        try:
-            return base64.b64decode(data["content_base64"], validate=True)
-        except ValueError:
-            pass
-        raise TransportFailed("artifact_get", "the file's content is not base64")
-
-    async def list_conversations(self, pack: Pack = "signals") -> tuple[ListedConversation, ...] | None:
-        """Every conversation of the datapack, in Meko's order (``conversation_list``, 100 per call), or
-        ``None`` in degraded mode. Not metered."""
-        found: list[ListedConversation] = []
-        while True:
-            try:
-                data = await self._call(
-                    "conversation_list", pack, {"limit": 100, "offset": len(found)}, with_conversation=True
-                )
-            except _Degraded:
-                return None
-            rows = data["conversations"]
-            found += [ListedConversation(r["id"], r["title"] or "", r["agent_id"] or "") for r in rows]
-            if not rows or not data["has_more"]:
-                return tuple(found)
-
-    async def read_turns(
-        self, conversation: ListedConversation, pack: Pack = "signals", *, page_size: int = 20
-    ) -> tuple[dict[str, Any], ...] | None:
-        """Every stored turn of a conversation, in its order (``conversation_get`` with its messages), or
-        ``None`` in degraded mode. Meko returns a conversation only to the agent it belongs to, so the call
-        names that agent. Not metered."""
-        turns: list[dict[str, Any]] = []
-        while True:
-            args = {"conversation_id": conversation.id, "agent_id": conversation.agent_id,
-                    "include_messages": True, "limit": page_size, "offset": len(turns)}  # fmt: skip
-            try:
-                data = await self._call("conversation_get", pack, args, with_conversation=False)
-            except _Degraded:
-                return None
-            turns += data["messages"]
-            if len(data["messages"]) < page_size:
-                return tuple(turns)
-
     async def track_tokens(
         self,
         name: str,
@@ -1097,7 +1038,7 @@ class MemoryGateway:
         gateway, and one skipped because the gateway already was."""
         attempt = attempt if attempt is not None else _Attempt()
         # The conversation is not part of the key: a replay never creates one.
-        # Only a read of another agent's conversation names that agent (read_turns).
+        # Only a read of another agent's conversation names that agent (rta.memory.reads).
         key_args = {"agent_id": self.agent_id, **args, "datapack_id": self.datapacks.id(pack)}
         require_datapack(tool, key_args)
         tape: Cassette | None = getattr(self.transport, "cassette", None)

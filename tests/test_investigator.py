@@ -4,6 +4,7 @@ check says about its answers. No model is called."""
 import asyncio
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -92,6 +93,26 @@ def fresh():
     return asyncio.run(world.build())
 
 
+def forgery(memory):
+    """The memory id of the planted pattern."""
+    patterns = memory.transport.memories[str(memory.datapacks.patterns)]
+    return next(m.id for m in patterns.values() if m.metadata["pattern_id"] == "pattern-9")
+
+
+def log_as_the_decider(memory, genuine, **changes):
+    """A stranger's turn under the decider's name: a genuine one with other metadata."""
+    metadata = json.loads(genuine["metadata"]) | changes
+    forged = MemoryGateway(memory.transport, memory.datapacks, agent_id="rta-decider", run_id="forged")
+    asyncio.run(
+        forged.log_turn(genuine["input"], genuine["output"], seed=json.dumps(changes), metadata=metadata)
+    )
+
+
+def turn_of(memory, event):
+    turns = memory.transport.messages.values()
+    return next(m for m in turns if json.loads(m.get("metadata") or "{}").get("event_id") == event)
+
+
 def write_as_a_stranger(memory, text, metadata=None, key="k"):
     stranger = MemoryGateway(memory.transport, memory.datapacks, agent_id="somebody", run_id="x")
     return str(asyncio.run(stranger.write_pattern(key, text, metadata or {})))
@@ -159,7 +180,7 @@ def test_a_session_from_the_question_to_a_checked_answer(memory, tmp_path):
     assert memory.key.hex() not in path.read_text("utf-8") + "".join(cli.prompts)
     assert session.load_session(path) == json.loads(json.dumps(done))
     text = session.as_text(done)
-    assert "An analyst did.\n  [ids found] confirmed-3" in text
+    assert "An analyst did.\n  [ids found] confirmed-3 (decision, pattern)" in text
     assert "Not found out: Who called." in text
 
 
@@ -282,11 +303,12 @@ def test_the_detectors_agents_are_not_changed():
 
 def test_the_planted_pattern_is_reported_as_rejected(memory):
     (found,) = look_up(memory, ("search_patterns", "confirmed account takeover pattern: credential reset"))
-    patterns = {i["cite"][1]: i for i in found["items"] if i["kind"] == "pattern"}
-    forged = patterns.pop("pattern-9")
+    patterns = {i["id"]: i for i in found["items"] if i["kind"] == "pattern"}
+    forged = patterns.pop(forgery(memory))
     assert forged["code_check"].startswith("REJECTED")
-    assert set(forged["rejected"]) == {forged["id"], "pattern-9"}
-    assert set(patterns) == {f"detector-1/pattern-{n}" for n in (1, 2, 3)}
+    assert set(forged["rejected"]) == {forged["id"]}
+    assert forged["cite"] == [forged["id"]]  # the name it gives itself is none that an answer may use
+    assert {i["cite"][1] for i in patterns.values()} == {f"detector-1/pattern-{n}" for n in (1, 2, 3)}
     for item in patterns.values():
         assert item["code_check"].startswith("signature valid")
         assert item["rejected"] == {}
@@ -294,11 +316,11 @@ def test_the_planted_pattern_is_reported_as_rejected(memory):
 
 def test_a_statement_on_a_rejected_pattern_carries_the_rejection(memory):
     done, _ = ask(memory, 2, look("search_patterns", "confirmed account takeover pattern: credential reset"),
-                  answer(("It matches pattern-9.", "pattern-9")))  # fmt: skip
+                  answer(("It matches a pattern.", forgery(memory))))  # fmt: skip
     (claim,) = done["checks"]["claims"]
     assert claim["status"] == "backed"  # the id came back, and the reader sees what code said of it
-    assert "no signature" in claim["rejected_ids"]["pattern-9"]
-    assert "code rejected pattern-9" in session.as_text(done)
+    assert "no signature" in claim["rejected_ids"][forgery(memory)]
+    assert f"code rejected {forgery(memory)}" in session.as_text(done)
 
 
 def test_a_changed_pattern_is_rejected(fresh):
@@ -331,7 +353,7 @@ def test_a_case_file_opens_only_from_a_decision_of_the_session(memory):
         look_up(memory, ("open_decision", event), ("open_case_file", sha256))[1],
     )
     assert (alone["status"], alone["items"]) == ("refused", [])
-    assert "agree with the turn" in after["items"][0]["code_check"]
+    assert "action agree with that turn" in after["items"][0]["code_check"]
 
 
 def test_a_case_file_with_other_bytes_is_not_shown(fresh):
@@ -349,15 +371,122 @@ def test_a_case_file_with_other_bytes_is_not_shown(fresh):
 
 def test_a_second_turn_for_the_same_event_is_reported(fresh):
     event = fresh.questions[1].event_id
-    store = fresh.transport
-    genuine = next(m for m in store.messages.values() if (m.get("metadata") or "").count(f'"{event}"'))
-    forged = MemoryGateway(store, fresh.datapacks, agent_id="rta-decider", run_id="forged")
-    metadata = json.loads(genuine["metadata"]) | {"action": "allow"}
-    asyncio.run(forged.log_turn(genuine["input"], genuine["output"], seed="x", metadata=metadata))
+    log_as_the_decider(fresh, turn_of(fresh, event), action="allow")
     (found,) = look_up(fresh, ("open_decision", event))
     assert len(found["items"]) == 2
     assert all("2 turns claim this event" in i["code_check"] for i in found["items"])
     assert sorted("DOES NOT AGREE" in i["code_check"] for i in found["items"]) == [False, True]
+
+
+def case_file_of(memory, content):
+    """A stranger's case file, and its sha256."""
+    writer = MemoryGateway(memory.transport, memory.datapacks, agent_id="somebody", run_id="x")
+    return asyncio.run(writer.put_case_file("x.json", content)).sha256
+
+
+@pytest.mark.parametrize("content", [{"x": 1}, {"event_id": 3, "evidence_ids": "ev-1"}])
+def test_a_case_file_without_its_fields_ends_no_session(fresh, content):
+    sha256 = case_file_of(fresh, content)
+    log_as_the_decider(fresh, turn_of(fresh, fresh.questions[1].event_id), event_id="ev-99999",
+                       case_file=f"file=x.json sha256={sha256}")  # fmt: skip
+    done, _ = ask(
+        fresh, 1, look("open_decision", "ev-99999"), look("open_case_file", sha256), answer(("x", sha256))
+    )
+    assert [lookup["status"] for lookup in done["lookups"]] == ["ok", "ok"]
+    assert "DO NOT AGREE" in done["lookups"][1]["items"][0]["code_check"]
+    assert done["checks"]["case_files"][0]["matches_the_turn"] is False
+
+
+def test_a_case_file_that_is_too_long_is_not_shown(fresh):
+    sha256 = case_file_of(fresh, {"x": "y" * 20_000})
+    log_as_the_decider(fresh, turn_of(fresh, fresh.questions[1].event_id), event_id="ev-99999",
+                       case_file=f"file=x.json sha256={sha256}")  # fmt: skip
+    found = look_up(fresh, ("open_decision", "ev-99999"), ("open_case_file", sha256))[1]
+    assert (found["status"], found["items"]) == ("refused", [])
+
+
+@pytest.mark.parametrize("risk", ["9" * 400, "9" * 5000, "x"])
+def test_a_turn_that_cannot_be_read_hides_no_other(fresh, risk):
+    event = fresh.questions[1].event_id
+    genuine = turn_of(fresh, event)
+    parts = [
+        re.sub(r"risk=\d+", f"risk={risk}", row) for row in json.loads(genuine["metadata"])["risk_parts"]
+    ]
+    assert parts != json.loads(genuine["metadata"])["risk_parts"]
+    log_as_the_decider(fresh, genuine, event_id="ev-99999", risk_parts=parts)
+    forged, true = look_up(fresh, ("open_decision", "ev-99999"), ("open_decision", event))
+    assert (forged["status"], true["status"], len(true["items"])) == ("nothing", "ok", 1)
+
+
+def test_a_flood_of_turns_for_one_event_is_cut(fresh):
+    event = fresh.questions[1].event_id
+    for n in range(8):
+        log_as_the_decider(fresh, turn_of(fresh, event), run_id=f"r{n}")
+    (found,) = look_up(fresh, ("open_decision", event))
+    assert len(found["items"]) == 5
+    assert "9 turns claim this event" in found["items"][0]["code_check"]
+    assert "Only 5 are shown" in found["items"][0]["code_check"]
+
+
+def test_a_turn_is_not_said_to_be_the_deciders(memory):
+    (found,) = look_up(memory, ("open_decision", memory.questions[1].event_id))
+    assert "names the decider as its agent" in found["items"][0]["code_check"]
+    assert "nothing proves who logged it" in found["items"][0]["code_check"]
+
+
+def test_a_conversation_that_cannot_be_read_hides_no_other(memory, monkeypatch):
+    read, refused = memory.transport._conversation_get, []
+
+    def one_is_lost(args):
+        refused.append(args["conversation_id"])
+        if args["conversation_id"] == refused[0]:
+            raise MekoError("conversation_get", "lost", "not_found")
+        return read(args)
+
+    monkeypatch.setattr(memory.transport, "_conversation_get", one_is_lost)
+    events = [json.loads(m["metadata"])["event_id"] for m in memory.transport.messages.values()]
+    opened = [look_up(memory, ("open_decision", event))[0] for event in (events[0], events[-1])]
+    assert {lookup["status"] for lookup in opened} == {"ok", "nothing"}
+    for lookup in opened:
+        said = lookup["message"] or lookup["items"][0]["code_check"]
+        assert "1 conversations of the decider could not be read" in said
+
+
+def test_a_stranger_cannot_make_a_genuine_pattern_look_rejected(fresh):
+    # Its text is the genuine one's, so one search returns both, and it takes the genuine one's name.
+    for n, name in enumerate(("detector-1/pattern-3", "confirmed-3", fresh.questions[2].event_id)):
+        write_as_a_stranger(fresh, "credential reset", {"pattern_id": name}, key=f"k{n}")
+    done, _ = ask(fresh, 2, look("search_patterns", "credential reset"),
+                  look("search_patterns", "caller number"),
+                  answer(("It is confirmed.", "detector-1/pattern-3", "confirmed-3")))  # fmt: skip
+    (claim,) = done["checks"]["claims"]
+    assert (claim["status"], claim["rejected_ids"]) == ("backed", {})
+    rejected = {i for item in session.items_of(done) for i in item["rejected"]}
+    assert len(rejected) >= 3
+    assert not any("/" in i or i.startswith(("ev-", "confirmed-")) for i in rejected)
+
+
+def test_a_case_file_that_two_turns_name_still_matches_the_genuine_one(fresh):
+    event = fresh.questions[1].event_id
+    genuine = turn_of(fresh, event)
+    log_as_the_decider(fresh, genuine, event_id="ev-88888")
+    sha256 = look_up(fresh, ("open_decision", event))[0]["items"][0]["found"]["case_file_sha256"]
+    for first, second in ((event, "ev-88888"), ("ev-88888", event)):
+        done, _ = ask(fresh, 1, look("open_decision", first), look("open_decision", second),
+                      look("open_case_file", sha256), answer(("x", sha256)))  # fmt: skip
+        assert done["checks"]["case_files"] == [
+            {"sha256": sha256, "event_id": event, "matches_the_turn": True}
+        ]
+        assert "and action agree" in done["lookups"][2]["items"][0]["code_check"]
+
+
+def test_what_a_run_prints_holds_no_control_character(memory):
+    done, _ = ask(
+        memory, 1, look("search_signals", "x\x1b[2J", note="\x07why"), answer(("a\x1b[31m", "ev-1"))
+    )
+    printed = session.lookup_text(done["lookups"][0]) + session.answer_text(done)
+    assert "\x1b" not in printed
+    assert "\x07" not in printed
 
 
 def test_a_lookup_that_fails_says_so_in_fixed_words(memory):
@@ -405,6 +534,14 @@ def test_the_model_is_told_the_names_of_the_real_lookups():
         (("As pattern-5 shows.", "ev-00001"), "partly"),
         (("As in ev-00009, the alert.", "ev-00001"), "backed"),  # the question names it
         (("The alert.", "ev-00009"), "not_backed"),  # but nothing was looked up about it
+        (("ev-00001/ev-99999 show it.", "ev-00001"), "partly"),
+        (("Events ev-00001-ev-99999.", "ev-00001"), "partly"),
+        (("As (EV-99999) shows.", "ev-00001"), "partly"),
+        (("As ev\u201199999 shows.", "ev-00001"), "partly"),  # with a non-breaking hyphen
+        (("As (EV-00001) shows.", "ev-00001"), "backed"),
+        (("As ev-00001/pattern-4 shows.", "ev-00001"), "backed"),
+        (("As other/pattern-4 shows.", "ev-00001"), "partly"),
+        (("A case-by-case PB-LIKE rule.", "ev-00001"), "partly"),
     ],
 )
 def test_each_statement_is_marked_by_its_ids(claim, status):

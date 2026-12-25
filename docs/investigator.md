@@ -5,7 +5,7 @@ knows nothing but the question decides itself what to look up in the detectors' 
 with the ids that it relied on. Code runs every lookup and checks the answer. The agent decides about no
 customer, changes no score and stores no memory.
 
-All of it runs on FakeMeko, the project's stand-in for Meko, and not yet on live Meko.
+It runs on FakeMeko, the project's stand-in for Meko, and not yet on live Meko.
 
 ## The three questions
 
@@ -19,7 +19,7 @@ The question adds only the id of the alert's event.
 
 **The memory.** Development world 105, with two detectors that share nothing but the memory
 ([how](second-detector.md)). The first one stores three confirmed attacks as signed patterns. Then a
-stranger plants a fourth, unsigned. The second detector decides everything after that.
+stranger plants a fourth, unsigned. The second detector decides everything later.
 
 **The cases** follow a [rule](../rta/investigate/world.py) written before any question was asked:
 
@@ -27,7 +27,7 @@ stranger plants a fourth, unsigned. The second detector decides everything after
 2. the highest-scored update of the forgery's customer in which the forged pattern came back;
 3. the highest-scored step-up of a genuine customer, other than that one.
 
-Three questions measure nothing, so there is no accuracy number here.
+Three questions measure no accuracy.
 
 ## What it can look up
 
@@ -51,14 +51,14 @@ reaches no other tool.
 
 ## What the check says
 
-Each statement of the answer lists its ids. Code marks a statement when an id is missing or was not returned
-in this session, and says when code had rejected the id. For each case file that was opened, code computes
-the sha256 again.
+Each statement of the answer lists its ids. Code marks one that lists no id, or that lists or names an id
+that no lookup returned. It says what each id came with, such as a decision or an unsigned note, and whether
+code had rejected it. For each case file that was opened, it computes the sha256 again.
 
 The check shows **where a statement comes from, not that it is true**. A right id can stand beside a wrong
 sentence. And decision turns are not signed.
 
-A failed call, a missing answer or a wrong one is recorded and shown as it is.
+A failed call or a wrong answer is recorded and shown as it is.
 
 ## To run it
 
@@ -75,11 +75,9 @@ plus retries, and writes the session to `data/generated/investigate/`:
 uv run rta ask --question 1 --memory fake
 ```
 
-`--dry-run` calls no model. The CLI's home is `~/.rta/claude-ask` unless `RTA_CLAUDE_HOME` names another
-one.
+`--dry-run` calls none. The CLI's home is `~/.rta/claude-ask` unless `RTA_CLAUDE_HOME` names another one.
 
-A session holds everything that came back, the answer, its check, the model, the tokens, the time and the
-hashes of the prompt and the schema. It does not hold the detectors' key, so the file alone cannot prove a
-signature again.
+A session holds all that came back, the answer, its check, the model, the tokens, the time and the hashes of
+the prompt and the schema. It does not hold the detectors' key, so the file alone proves no signature.
 
 Code: [`rta/investigate/`](../rta/investigate/). Tests: `tests/test_investigator.py`.

@@ -23,7 +23,7 @@ import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
 
-from rta.detect.decision_record import NotADecision, look_at, read_turn, render
+from rta.detect.decision_record import MAX_CHARS, NotADecision, look_at, read_turn, render
 from rta.detect.shared_patterns import (
     BAD_SIGNATURE,
     NOT_A_PATTERN,
@@ -36,6 +36,7 @@ from rta.detect.shared_patterns import (
 from rta.investigate.world import Memory
 from rta.memory import BudgetExceeded, MekoError, MemoryGateway, MemoryHit
 from rta.memory.gateway import case_file_content
+from rta.memory.reads import case_file_bytes, list_conversations, read_turns
 from rta.memory.transport import send
 from rta.playbooks import PlaybookLibrary, parse_passage, passage
 
@@ -44,6 +45,7 @@ MAX_LOOKUPS = 8
 RESULTS = 5  # of each kind that a search returns
 MAX_QUERY = 300
 MAX_TEXT = 2_000  # characters of one memory or passage that an item keeps
+MAX_CITE = 100  # ids of one item
 DECIDER = "rta-decider"  # whose conversations hold the decision turns
 
 # What each lookup is, in the words that the model gets.
@@ -73,9 +75,10 @@ READS = frozenset(
 )
 
 EVENT = re.compile(r"ev-\d{1,9}")
+CASE = re.compile(r"case-\d{1,9}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 _IDS = re.compile(
-    rf"{EVENT.pattern}|{SHA256.pattern}|(?:[A-Za-z0-9._-]{{1,64}}/)?pattern-\d{{1,6}}|case-\d{{1,9}}"
+    rf"{EVENT.pattern}|{SHA256.pattern}|(?:[A-Za-z0-9._-]{{1,64}}/)?pattern-\d{{1,6}}|{CASE.pattern}"
     r"|confirmed-\d{1,6}|PB-[A-Z0-9-]{1,40}(?:/[A-Za-z -]{1,40})?|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 )
 
@@ -127,7 +130,8 @@ class Desk:
         self._playbooks = PlaybookLibrary()
         self._clock = clock
         self._turns: dict[str, list[tuple[str, dict[str, Any], Mapping[str, Any]]]] | None = None
-        self._files: dict[str, dict[str, Any]] = {}  # sha256 -> the decision that names it
+        self._unread = 0  # the decider's conversations that Meko did not give
+        self._files: dict[str, list[dict[str, Any]]] = {}  # sha256 -> the opened decisions that name it
         self.lookups: list[dict[str, Any]] = []
 
     @property
@@ -148,12 +152,14 @@ class Desk:
             elif found:
                 items = found
             else:
-                status, message = "nothing", "nothing was found"
+                status, message = "nothing", f"nothing was found{self._missing(tool)}"
         except Refused as exc:
             status, message = "refused", str(exc)
         except (MekoError, BudgetExceeded) as exc:  # a known code or a type, never a server's text
             status = "failed"
             message = f"Meko refused or failed the call ({getattr(exc, 'code', None) or type(exc).__name__})"
+        except Exception as exc:  # whatever is stored there, the session goes on and says so
+            status, message = "failed", f"what came back cannot be read ({type(exc).__name__})"
         lookup = {
             "n": len(self.lookups) + 1, "note": note, "tool": tool, "argument": argument, "status": status,
             "message": message, "items": items,
@@ -162,6 +168,11 @@ class Desk:
         }  # fmt: skip
         self.lookups.append(lookup)
         return lookup
+
+    def _missing(self, tool: str) -> str:
+        if tool != "open_decision" or not self._unread:
+            return ""
+        return f"; {self._unread} conversations of the decider could not be read"
 
     async def _run(self, tool: str, argument: str) -> list[dict[str, Any]] | None:
         lookups: dict[str, Callable[[str], Awaitable[list[dict[str, Any]] | None]]] = {
@@ -196,23 +207,24 @@ class Desk:
     def _signal(self, hit: MemoryHit) -> dict[str, Any]:
         return _item(
             hit.id, "signal", {"text": hit.text[:MAX_TEXT], "search_score": hit.score},
-            "a note about one event. It is not signed and confirms no attack.",
-            [hit.id, hit.metadata.get("event_id"), hit.metadata.get("case_id")],
+            "it has the form of a note about one event. It is not signed, so nothing says who wrote it, and"
+            " it confirms no attack.",
+            [hit.id, _in_form(EVENT, hit.metadata.get("event_id")),
+             _in_form(CASE, hit.metadata.get("case_id"))],
         )  # fmt: skip
 
     def _pattern(self, hit: MemoryHit) -> dict[str, Any]:
         found = {"text": hit.text[:MAX_TEXT], "search_score": hit.score}
-        bare = hit.metadata.get("pattern_id")
         if not self._signatures:
             check = "NOT CHECKED: this session has no key of the detectors, so nothing says who wrote it"
-            return _item(hit.id, "pattern", found, check, [hit.id, bare])
+            return _item(hit.id, "pattern", found, check, [hit.id])
         pattern, note = self._signatures.rebuild(hit, {})
         reason = note.get("rejected")
         if pattern is None:
             words = REJECTED.get(str(reason), "its signed content cannot be read")
-            item = _item(hit.id, "pattern", found, f"REJECTED: {words}. It is no confirmed attack.",
-                         [hit.id, bare])  # fmt: skip
-            item["rejected"] = {key: words for key in item["cite"]}
+            # The name that it gives itself may be the name of a genuine one, so only its memory id counts.
+            item = _item(hit.id, "pattern", found, f"REJECTED: {words}. It is no confirmed attack.", [hit.id])
+            item["rejected"] = {hit.id: words}
             return item
         by = note["confirmed_by"]
         check = (
@@ -252,17 +264,21 @@ class Desk:
             return None
         found = (self._turns or {}).get(event_id, [])
         items = []
-        for message_id, decision, message in found:
+        for message_id, decision, message in found[:RESULTS]:
             text = render(decision)
             check = (
-                "read from the turn that the decider logged. A turn is not signed. Its text"
+                "read from a turn in a conversation that names the decider as its agent. A turn is not"
+                " signed, so nothing proves who logged it. Its text"
                 f" {'agrees' if message.get('output') == text else 'DOES NOT AGREE'} with its data."
             )
             if len(found) > 1:
                 check += f" {len(found)} turns claim this event, so at least one is not what it says."
+            if len(found) > RESULTS:
+                check += f" Only {RESULTS} are shown."
+            check += self._missing("open_decision").replace("; ", " ", 1) + ("." if self._unread else "")
             file, book = decision["case_file"] or {}, decision["playbook"] or {}
             if SHA256.fullmatch(str(file.get("sha256"))):
-                self._files.setdefault(file["sha256"], decision)
+                self._files.setdefault(file["sha256"], []).append(decision)
             ids = [
                 event_id, decision["case_id"], *decision["evidence_ids"], file.get("sha256"),
                 *(p["pattern_id"] for p in decision["patterns"]),
@@ -278,50 +294,63 @@ class Desk:
 
     async def _read_turns(self) -> bool:
         """Every decision turn of the datapack by its event, read once per session. Meko has no search for
-        a turn. A turn that holds no complete decision is left out."""
-        conversations = await self.gateway.list_conversations()
+        a turn. A turn that holds no complete decision is left out, and so is one longer than our own are. A
+        conversation that Meko does not give is counted, and the others are still read."""
+        conversations = await list_conversations(self.gateway)
         if conversations is None:
             return False
         turns: dict[str, list[tuple[str, dict[str, Any], Mapping[str, Any]]]] = {}
+        unread = 0
         for conversation in conversations:
             if conversation.agent_id != DECIDER:
                 continue
-            messages = await self.gateway.read_turns(conversation)
+            try:
+                messages = await read_turns(self.gateway, conversation)
+            except MekoError:
+                unread += 1
+                continue
             if messages is None:
                 return False
             for message in messages:
                 try:
                     decision = read_turn(message)
-                    render(decision), look_at(decision)
-                except (NotADecision, KeyError, TypeError, ValueError):
+                    length = len(render(decision)) + sum(map(len, look_at(decision)))
+                except (NotADecision, ArithmeticError, AttributeError, LookupError, TypeError, ValueError):
+                    continue
+                if length > MAX_CHARS:
                     continue
                 turns.setdefault(str(decision["event_id"]), []).append(
                     (message["message_id"], decision, message)
                 )
-        self._turns = turns
+        self._turns, self._unread = turns, unread
         return True
 
     async def _case_file(self, sha256: str) -> list[dict[str, Any]] | None:
         if not SHA256.fullmatch(sha256):
             raise Refused("open_case_file needs a sha256 of 64 characters, and nothing else")
-        decision = self._files.get(sha256)
-        if decision is None:
+        decisions = self._files.get(sha256)
+        if not decisions:
             raise Refused("no decision that you have opened names this case file")
-        data = await self.gateway.get_case_file(sha256)
+        data = await case_file_bytes(self.gateway, sha256)
         if data is None:
             return None
+        if len(data) > MAX_CHARS:
+            raise Refused(f"the case file has {len(data)} bytes, and none of ours has over {MAX_CHARS}")
         case = _case(data)
         if hashlib.sha256(data).hexdigest() != sha256 or case is None:
             item = _item(sha256, "case_file", {}, "REJECTED: its bytes do not have the sha256 that the turn"
                          " names, or are no case file. Not shown.", [sha256])  # fmt: skip
             item["rejected"] = {sha256: "its bytes are not the ones that the decision turn names"}
             return [item]
-        same = all(
-            case.get(key) == decision[key] for key in ("run_id", "case_id", "event_id", "score", "action")
+        same = any(
+            all(
+                case.get(key) == decision[key] for key in ("run_id", "case_id", "event_id", "score", "action")
+            )
+            for decision in decisions
         )
         check = (
-            "its sha256, computed again from its bytes, is the one in the decision turn. Its score and action"
-            f" {'agree' if same else 'DO NOT AGREE'} with the turn."
+            "its sha256, computed again from its bytes, is the one in the decision turn. Its event, score"
+            f" and action {'agree' if same else 'DO NOT AGREE'} with that turn."
         )
         ids = [sha256, case.get("event_id"), case.get("case_id"), *_strings(case.get("evidence_ids"))]
         return [_item(sha256, "case_file", {"case_file": case}, check, ids)]
@@ -337,6 +366,10 @@ def _case(data: bytes) -> dict[str, Any] | None:
         return None
 
 
+def _in_form(form: re.Pattern[str], value: Any) -> str | None:
+    return value if isinstance(value, str) and form.fullmatch(value) else None
+
+
 def _strings(value: Any) -> list[str]:
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
 
@@ -345,9 +378,9 @@ def _item(
     item_id: str, kind: str, found: Mapping[str, Any], check: str, ids: Iterable[Any]
 ) -> dict[str, Any]:
     """One item (see the module docstring). Of ``ids`` only those in the form of an id are kept, each once:
-    a memory's metadata may hold anything."""
+    a memory's metadata may hold anything. At most :data:`MAX_CITE`."""
     known = [i for i in ids if isinstance(i, str) and _IDS.fullmatch(i)]
     return {
         "id": item_id, "kind": kind, "found": dict(found), "code_check": check,
-        "cite": list(dict.fromkeys(known)), "rejected": {},
+        "cite": list(dict.fromkeys(known))[:MAX_CITE], "rejected": {},
     }  # fmt: skip
