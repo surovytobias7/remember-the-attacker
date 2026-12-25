@@ -21,6 +21,7 @@ from rta.ui import two_detectors as T
 from rta.ui.runs import prepare
 from tests.test_ui import _rendered
 from tests.test_ui_whatif import _app
+from tests.test_ui_whatif import _tab as _tab_of
 
 ROOT = Path(__file__).parents[1]
 COUNTED = json.loads((ROOT / "docs" / "results" / "second-detector.json").read_text("utf-8"))["kinds"][
@@ -212,7 +213,7 @@ def test_the_counts_on_the_page_are_the_studys() -> None:
     assert f"a plain shared list does as well ({caught['plain_list']})" in T.COUNTS
     rows = (flagged["rebuild"], flagged["no_rebuild"], flagged["without_meko"])
     assert "more genuine customers were flagged: {}, {} and {}.".format(*rows) in T.COUNTS
-    assert f"On {total['worlds']} development worlds (FakeMeko, rule-based agents)" in T.COUNTS
+    assert f"Counted the same way on {total['worlds']} development worlds" in T.COUNTS
     limits = " ".join(T.LIMITS)
     gained = total["rebuild_against_no_rebuild"]
     only = gained["caught_only_with_it"]
@@ -269,9 +270,12 @@ def _press(at: Any, label: str) -> None:
 
 
 def test_the_way_through_the_tab(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    at = _app(runs, monkeypatch, 105)
+    at = _app(runs, monkeypatch, 105, T.TAB)
     opened = _rendered(at)
-    assert at.tabs[0].label == T.TAB  # the page opens on it
+    assert at.tabs[0].label == T.TAB
+    assert at.main.caption[0].value == T.status_line(105)
+    assert "One chosen example, not a result" in T.status_line(105)
+    assert "FakeMeko, a stand-in for Meko" in T.status_line(105)
     assert "Detector A is off" in _words(_tab(at))
     assert not _tab(at).get("plotly_chart")  # nothing is replayed before the viewer asks
 
@@ -282,8 +286,6 @@ def test_the_way_through_the_tab(runs: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert "Blocked 13 min before the cash-out" in text
     assert "Signature checked:** signed by A" in text
     assert "Steps matched:** 4 of its 6" in text
-    assert "FakeMeko" in text
-    assert "One chosen example, not a result" in text
     (chart,) = _tab(at).get("plotly_chart")
     figure = json.loads(chart.proto.spec)
     assert [t["name"] for t in figure["data"]] == [T.WITHOUT, T.WITH]
@@ -317,13 +319,15 @@ def test_the_rest_of_the_page_stays(runs: Path, monkeypatch: pytest.MonkeyPatch)
     def shown(tab: Any) -> list[str]:
         return [str(e.value) for e in tab.markdown]
 
-    first = shown(at.tabs[2])
+    first = shown(_tab_of(at, "One attack, step by step"))
     _press(at, T.START)
     second = shown(_tab(at))
-    assert shown(at.tabs[2]) == first
+    assert shown(_tab_of(at, "One attack, step by step")) == first
+    at.session_state["tab"] = "One attack, step by step"
+    at.run()
     at.button(key="lesson-start").click().run()  # the lesson's what-if: this tab stays as it was
     assert not at.exception, [e.value for e in at.exception]
-    assert shown(at.tabs[2]) != first
+    assert shown(_tab_of(at, "One attack, step by step")) != first
     assert shown(_tab(at)) == second
     at.selectbox(key="world").set_value(104).run()  # another world starts at the beginning
     assert not at.exception, [e.value for e in at.exception]

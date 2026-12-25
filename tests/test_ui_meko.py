@@ -319,7 +319,7 @@ def test_showcase_walkthroughs_are_the_walkthrough_commands(runs: Path, meko: di
 
 def test_the_meko_tab_renders_and_says_it_is_fake_meko(runs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     at = _app(runs, monkeypatch)
-    assert any(i.value == M.FAKE_MEKO_NOTE for i in at.info)
+    assert any(c.value == M.LIVE_NOTE for c in at.caption)
     shown = _rendered(at)
     text = repr(shown)
     assert "How Meko is used" in text

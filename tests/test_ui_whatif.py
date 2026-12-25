@@ -363,15 +363,22 @@ def test_every_set_of_confirmations_can_be_withheld(seed: int, demos: dict[int, 
 # ----- the app (ui extra only) ---------------------------------------------------------------------
 
 
-def _app(runs: Path, monkeypatch: pytest.MonkeyPatch, seed: int):
+def _app(runs: Path, monkeypatch: pytest.MonkeyPatch, seed: int, tab: str = "One attack, step by step"):
+    """The app, opened on ``tab`` by the page's address."""
     pytest.importorskip("streamlit")
     from streamlit.testing.v1 import AppTest
 
     monkeypatch.setattr(sys, "argv", ["app.py", "--runs", str(runs), "--seed", str(seed)])
     at = AppTest.from_file(str(Path(D.__file__).with_name("app.py")), default_timeout=120)
+    at.query_params["tab"] = tab
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     return at
+
+
+def _tab(at, label: str):
+    (tab,) = [t for t in at.tabs if t.label == label]
+    return tab
 
 
 def _metrics(at) -> dict[str, tuple[str, str]]:
@@ -408,7 +415,7 @@ def test_switching_a_confirmation_off_replays_the_world(runs: Path, monkeypatch:
     assert next(iter(table["What happened, and why"])).startswith("**Lost.**")
     learned = next(t.value for t in at.table if "Confirmed by analyst" in t.value.columns)
     assert (learned["Confirmed by analyst"] == "yes").sum() == 2
-    assert at.tabs[3].caption[0].value == (
+    assert _tab(at, "Memory on vs off").caption[0].value == (
         "What-if: on this tab, memory on is the replay without confirmed-2."
     )
 
@@ -433,7 +440,7 @@ def test_the_button_under_the_title_does_the_same(runs: Path, monkeypatch: pytes
     at.button(key="lesson-start").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert "without confirmed-1" in at.warning[0].value
-    text = "".join(m.value for m in at.tabs[2].markdown)
+    text = "".join(m.value for m in _tab(at, "One attack, step by step").markdown)
     assert text.count("Blocked only at the cash-out</div>") == 2
     assert "Blocked 59 min before the cash-out" not in text
     at.selectbox(key="world").set_value(105).run()  # another world starts with all of them
@@ -453,8 +460,9 @@ def test_every_tab_works_without_each_confirmation(
         at.run()
         assert not at.exception, [e.value for e in at.exception]
         assert not at.error
-        assert len(at.tabs) == 9
+        assert len(at.tabs) == 10
         assert "not a result" in at.warning[0].value
         assert all((c in at.warning[0].value) == (c in withheld) for c in CONFIRMATIONS)
-        assert [t.caption[0].value.startswith("What-if: on this tab") for t in at.tabs[3:7]] == [True] * 4
-        assert at.tabs[0].caption[0].value == at.tabs[7].caption[0].value == W.STAYS_NOTE
+        changed = ("Memory on vs off", "Analyst queue", "Activity feed", "What memory learned")
+        assert all(_tab(at, t).caption[0].value.startswith("What-if: on this tab") for t in changed)
+        assert all(_tab(at, t).caption[0].value == W.STAYS_NOTE for t in ("Why Meko?", "Meko context"))
