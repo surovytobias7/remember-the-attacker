@@ -460,8 +460,8 @@ def versus(diff: int, base: int, *, better: str, than: str = "memory off") -> di
 
 
 def attack_chart(sides: Sequence[tuple[str, str, str, str]], why: str, figure: go.Figure) -> None:
-    """The first thing on the page: one attack's result on both sides (name, colour, result, step-ups), one
-    sentence on why, and the chart. The same in every state of the first tab: the left side is always
+    """The first thing in its tab: one attack's result on both sides (name, colour, result, step-ups), one
+    sentence on why, and the chart. The same in every state of the one-attack tab: the left side is always
     memory off, so a confirmation taken away or given changes only the right side, in place."""
     for col, (name, color, result, step_ups) in zip(st.columns(2), sides, strict=True):
         col.markdown(
@@ -632,8 +632,8 @@ def confirmations(demo: D.Demo, show: D.Showcase | None) -> tuple[str, ...]:
 
 
 def whatif_tab(wi: W.WhatIf, show: D.Showcase | None) -> None:
-    """The first tab while a confirmation is withheld: the same picture as with all of them, then what the
-    analyst would confirm, one campaign before and after, every wave-2 campaign, the genuine customers and
+    """The one-attack tab while a confirmation is withheld: the same picture as with all of them, then what
+    the analyst would confirm, one campaign before and after, every wave-2 campaign, the genuine customers and
     both replays' reasons."""
     sides = (
         ("Memory on, all confirmations", ARM_COLORS[D.ON], wi.base),

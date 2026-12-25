@@ -1,9 +1,10 @@
 # Demo UI: `rta demo`
 
 `rta demo` replays one development world twice, without memory (arm A's setting in the study) and with
-it (arm C's: shared signals and confirmed attacks), and opens a Streamlit app. Its first screen shows one
-attack: the result without and with memory in one line each, a sentence on why, and both runs' scores on
-a timeline. The story behind it: the analyst confirms a wave-1 campaign, a wave-2 campaign follows its
+it (arm C's: shared signals and confirmed attacks), and opens a Streamlit app. It opens on
+[a second detector](#why-meko-a-second-detector). Its tab **One attack, step by step** shows one attack:
+the result without and with memory in one line each, a sentence on why, and both runs' scores on a
+timeline. The story behind it: the analyst confirms a wave-1 campaign, a wave-2 campaign follows its
 steps or reuses some of its infrastructure, and the run with memory, which knows only that the case
 matches the confirmed pattern, flags it earlier than the run without. The default is world
 105, chosen because the story there is a recall from Meko's memory that counted; most of memory's
