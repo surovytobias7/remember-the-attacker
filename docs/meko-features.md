@@ -51,3 +51,34 @@ What has run where:
 - **The Postgres connection string of a datapack (YSQL).** It is always empty. AMP replaced it.
 - **pgvector in AMP.** It is not available, and Meko already does semantic recall.
 - **Meko member roles on a second account.** Dropped as a nice-to-have.
+
+## How well the search chooses
+
+**In the study the ranking was never tested.** The search for confirmed patterns (`context_search`) asks for three, and the
+analyst confirms three attacks per world. So FakeMeko returned every pattern confirmed so far, and a loop over the
+detector's own records would have found the same matches. Code's check of the steps decides, not the ranking. The same is
+true of the pilots, the stress worlds and the demo's saved replays. The exception is the demo's
+[forged pattern](ui.md#why-meko-a-second-detector), a fourth memory that can take the place of a confirmed one.
+
+**Live Meko ranked worse than FakeMeko.** In the live tuning runs it returned every stored pattern too. But on the 28
+searches where code accepted a pattern and there was more than one to rank, it put an accepted one first on 12; a random
+order would give 14, and FakeMeko did so on all 28 ([live evidence](live-evidence.md#the-same-action)).
+
+**With 60 patterns stored, live Meko chose worse than chance.** This was a test outside the study, on development worlds.
+At least one of the three returned was one that code accepts for 110 of 224 case updates; on FakeMeko it was 219, and three at random would do it for 171
+([a pattern library larger than the search limit](pattern-library.md#the-live-result)). With one more word in each
+question, which our frozen system does not add, a second live run reached 223
+([the live result](library-ranking.md#the-live-result-with-one-more-word)).
+
+**The likely cause: a memory that holds every word of the question gets about half its score.** A
+[small live test](search-probe.md) with made-up memories showed it for 3 of 3 questions. It also hits the other search,
+for other cases' signals (`memory_search`), which does choose: it asks for 3 or 10 of all signals written so far. In the
+live tuning runs live Meko returned a signal of another case that holds every word for 1 of 89 such questions, FakeMeko for
+98 of 98. With the model's answers held and FakeMeko's evidence instead, no action in these two worlds changes, and
+[offline neither the loss nor the extra word changes one](live-ranking.md). The tuning runs were not made as a test of
+the ranking; these counts were read from their records afterwards. The halved score may be what
+[yugabyte/meko#588](https://github.com/yugabyte/meko/issues/588) describes
+([counts and limits](live-evidence.md#does-live-meko-return-old-answers)).
+
+The limit of three (`RECALL_LIMIT` in [`rta/detect/memory.py`](../rta/detect/memory.py)) is frozen with the study, so it
+is described here and not raised.
