@@ -139,7 +139,7 @@ def test_a_damaged_session_leaves_the_rest_of_the_demo(runs, monkeypatch, tmp_pa
 
 
 def test_pandas_is_there_before_the_page_draws():
-    """Streamlit imports it at the first table. A click at that moment starts a second run beside the import, whose
-    charts then fail on half a pandas. The race itself needs a browser."""
+    """Streamlit imports it at the first table. A click just then starts a second run beside the import, whose
+    charts fail on half a pandas. The race itself needs a browser."""
     found = "import sys, rta.ui.investigator_app; sys.exit('pandas' not in sys.modules)"
     assert subprocess.run([sys.executable, "-c", found], check=False).returncode == 0  # noqa: S603
