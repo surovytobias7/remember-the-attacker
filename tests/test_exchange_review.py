@@ -1,0 +1,488 @@
+"""The review list after a withdrawal (``rta.detect.exchange_review``, docs/exchange.md): against the replay
+in which nobody made the mistake, with crafted and missing turns, and the page's numbers. FakeMeko and rules
+agents only."""
+
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+import json
+import re
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from rta.cli import main
+from rta.detect import exchange_review as R
+from rta.detect import exchange_review_run as run
+from rta.detect import exchange_story as story
+from rta.detect.exchange import Ref
+from rta.detect.exchange_count import EXCHANGE, WITHDRAWN, Run, replay
+from rta.detect.exchange_review import KEEP, LOOK, LOWER, NOTHING, PROOF, RELEASE, Held, Outcome, Own, review
+from rta.detect.exchange_world import PATTERNS, RUNS, A, B, Wrong, bank, wrong_confirmation
+from rta.detect.second import KINDS, World, read
+from rta.investigate.lookups import LISTING, READS, ReadOnly
+from rta.memory import FakeMeko, MekoError, MemoryGateway
+from rta.memory.factory import FAKE_DATAPACKS
+
+DOCS = Path(__file__).parents[1] / "docs"
+COUNTED = json.loads((DOCS / "results" / "exchange-review.json").read_text("utf-8"))["kinds"]
+TOUCHED = {A: {"C0069", "C0077", "C0055"}, B: {"C0086", "C0020"}}
+
+
+@pytest.fixture(scope="module")
+def world() -> World:
+    return read(story.KIND, story.SEED)
+
+
+@pytest.fixture(scope="module")
+def never(world: World) -> Run:
+    """The replay in which nobody made the mistake."""
+    return asyncio.run(replay(world, EXCHANGE))
+
+
+@pytest.fixture(scope="module")
+def wrong(world: World, never: Run) -> Wrong:
+    found = wrong_confirmation(world, never.sides)
+    assert found is not None
+    return found
+
+
+@pytest.fixture(scope="module")
+def done(world: World, wrong: Wrong) -> Run:
+    return asyncio.run(replay(world, WITHDRAWN, wrong, whole=True))
+
+
+def gateway(store: Any) -> MemoryGateway:
+    return MemoryGateway(store, FAKE_DATAPACKS, agent_id="rta-reviewer", run_id="review")
+
+
+@pytest.fixture(scope="module")
+def held(done: Run) -> Held:
+    found = asyncio.run(R.read_meko(gateway(done.store), done.public))
+    assert found is not None
+    return found
+
+
+@pytest.fixture(scope="module")
+def own(done: Run) -> dict[str, dict[str, Own]]:
+    return {name: R.case_list(side.pipeline.decisions) for name, side in done.sides.items()}
+
+
+def of(name: str, held: Held, own: Mapping[str, Mapping[str, Own]]) -> R.Review:
+    return review(name, held, own[name], {RUNS[name]})
+
+
+def row(found: R.Review, customer: str) -> R.Row:
+    [one] = [r for r in found.rows if r.customer == customer]
+    return one
+
+
+# ----- against the replays ------------------------------------------------------------------------
+
+
+def test_the_list_is_every_decision_that_the_mistake_touched_and_no_other(
+    world: World, never: Run, done: Run, held: Held, own: dict[str, dict[str, Own]]
+) -> None:
+    [lesson] = held.withdrawn
+    without = {d["event_id"]: Outcome(d["action"], d["score"]) for d in never.decisions}
+    then = {d["event_id"]: Outcome(d["action"], d["score"]) for d in done.decisions}
+    for name, side in done.sides.items():
+        found = of(name, held, own)
+        called = side.memory.exchange.known[lesson].name
+        counted = {
+            line["event_id"] for line in side.pipeline.traces
+            if called in {p["pattern_id"] for p in line["guard"]["pattern_matches"]}
+        }  # fmt: skip
+        looks = [look for one in found.rows for look in one.looks]
+        assert {look.event_id for look in looks} == counted
+        assert {one.customer for one in found.rows} == TOUCHED[name]
+        assert (found.turns, found.left_out, found.lineage_cut) == (len(side.pipeline.traces), 0, 0)
+        for look in looks:
+            assert look.then == then[look.event_id]
+            # The score that the turn gives without the pattern is the one of a world without the mistake.
+            assert look.without == without[look.event_id]
+    listed = {look.event_id for name in own for one in of(name, held, own).rows for look in one.looks}
+    assert {e for e, d in then.items() if d != without[e]} <= listed
+
+
+def test_each_bank_sees_its_own_customers_only(held: Held, own: dict[str, dict[str, Own]]) -> None:
+    for name in (A, B):
+        found = of(name, held, own)
+        assert found.rows
+        assert found.indirect
+        assert {bank(one.customer) for one in (*found.rows, *found.indirect)} == {name}
+
+
+def test_the_advice_in_the_story_s_world(held: Held, own: dict[str, dict[str, Own]]) -> None:
+    a, b = of(A, held, own), of(B, held, own)
+    assert [(one.customer, one.advice) for one in b.rows] == [("C0086", LOWER), ("C0020", LOWER)]
+    assert row(b, "C0020").shown.then == Outcome("block", 86)
+    assert row(b, "C0020").shown.without == Outcome("hold", 79)
+    assert {one.customer: one.advice for one in a.rows} == dict.fromkeys(TOUCHED[A], KEEP)
+    # One event alone was a hold without the pattern, but the case was blocked for other reasons later.
+    kept = row(a, "C0055")
+    assert (kept.shown.without, kept.other and kept.other.without) == (
+        Outcome("hold", 74),
+        Outcome("block", 76),
+    )
+    assert "blocked, 76" in run.note(kept)
+    # The first block came from the pattern alone. The case was blocked without it four minutes later.
+    first = row(a, "C0069").looks[0]
+    assert (first.then, first.without) == (Outcome("block", 79), Outcome("step_up", 68))
+    assert row(a, "C0069").shown.without == Outcome("block", 83)
+
+
+def test_a_pattern_derived_from_the_mistake_is_named_for_a_look_only(
+    held: Held, own: dict[str, dict[str, Own]]
+) -> None:
+    found = {name: of(name, held, own) for name in (A, B)}
+    assert {name: {one.customer for one in r.indirect} for name, r in found.items()} == {
+        A: {"C0025", "C0139"},  # C0139 is two steps away: a pattern of B that was derived from one of A
+        B: {"C0008", "C0070", "C0126"},
+    }
+    for one in (row for r in found.values() for row in r.indirect):
+        assert one.advice == LOOK
+        assert one.derived
+        assert all(look.without is None for look in one.looks)
+    # In two cases of the list itself one counted as well, and the list says so.
+    beside = {one.customer for r in found.values() for one in r.rows if one.derived}
+    assert beside == {"C0069", "C0077"}
+    for customer in beside:
+        assert run.note(row(found[A], customer)) == "a derived pattern counted, too"
+
+
+def test_where_the_score_is_not_that_of_a_world_without_the_mistake() -> None:
+    """Two reasons, both outside the turn. In world 100 the search would have brought another pattern in the
+    place of the wrong one. In world 113 no case would have been open: the exact identifiers of the wrong
+    confirmation opened it."""
+    differ = {
+        (kind, one["seed"]): one["other_than_without_the_mistake"]
+        for kind, counted in COUNTED.items() for one in counted["worlds"]
+        if one.get("other_than_without_the_mistake")
+    }  # fmt: skip
+    assert set(differ) == {("no_reuse", 100), ("normal", 113), ("no_reuse", 113)}
+    for kind, seed, how in (("no_reuse", 100, "behaviour"), ("no_reuse", 113, None)):
+        [one] = differ[kind, seed]
+        before = asyncio.run(replay(read(kind, seed), EXCHANGE))
+        [decision] = [d for d in before.decisions if d["event_id"] == one["event_id"]]
+        assert [decision["action"], decision["score"]] == one["never"] != one["without"]
+        traces = [t for side in before.sides.values() for t in side.pipeline.traces]
+        lines = [t for t in traces if t["event_id"] == one["event_id"]]
+        matched = [p["how"] for t in lines for p in t["guard"]["pattern_matches"]]
+        assert matched == ([how] if how else [])
+        assert (decision["case_id"] is None) == (how is None)
+
+
+# ----- a turn is untrusted ------------------------------------------------------------------------
+
+
+def edited(held: Held, event_id: str, edit: Callable[[dict[str, Any]], None], *, keep: bool = False) -> Held:
+    """What Meko holds after somebody changed the turn of an event, or with ``keep`` added a changed copy."""
+    turns = []
+    for message in held.turns:
+        if json.loads(message["input"])["event_id"] == event_id:
+            changed = json.loads(json.dumps(message))
+            edit(changed)
+            turns += [message, changed] if keep else [changed]
+        else:
+            turns.append(message)
+    assert turns != list(held.turns)
+    return dataclasses.replace(held, turns=turns)
+
+
+def sets(**values: Any) -> Callable[[dict[str, Any]], None]:
+    return lambda message: message["metadata"].update(values)
+
+
+BLOCKED = "ev-00468"  # C0020 of bank B, whose block would have been a hold
+
+
+@pytest.mark.parametrize(
+    ("edit", "why"),
+    [
+        (sets(score=99), R.OTHER_SCORE),
+        (sets(action="hold"), R.OTHER_SCORE),
+        (sets(risk_parts=["part=login risk=400 by=rules"]), R.OTHER_SCORE),
+        (sets(step_up_at=10), R.OTHER_SCORE),
+        (sets(action="arrest"), R.NOT_READ),
+        (sets(case_id="case-0099"), R.NOT_READ),
+        (sets(event_id="ev-00001"), R.NOT_READ),
+        (sets(record="something else"), R.NOT_READ),
+        (sets(signed_patterns=["pattern_id=pattern-1"]), R.NOT_READ),
+        (sets(signed_patterns=7), R.NOT_READ),
+        (sets(action=["block"]), R.NOT_READ),
+        (sets(case_id=["case-0001"]), R.NOT_READ),
+        (sets(run_id=["r"]), R.NOT_READ),
+        (sets(score="1" * 5000), R.NOT_READ),
+        (sets(risk_parts=["part=fax risk=40 by=rules"]), R.OTHER_SCORE),
+        (sets(exchange="another form"), R.NO_SIGNERS),
+        (sets(signed_patterns=[]), R.NO_SIGNERS),
+        (lambda m: m.update(metadata=None), R.NOT_READ),
+        (lambda m: m["metadata"].update(
+            risk_parts=[p.replace("by=rules", "by=model") for p in m["metadata"]["risk_parts"]]), R.A_MODEL),
+    ],
+)  # fmt: skip
+def test_a_turn_that_does_not_add_up_is_one_to_look_at(
+    held: Held, own: dict[str, dict[str, Own]], edit: Callable[[dict[str, Any]], None], why: str
+) -> None:
+    one = row(of(B, edited(held, BLOCKED, edit), own), "C0020")
+    assert (one.advice, one.shown.without, one.shown.unsaid) == (LOOK, None, why)
+    assert why in run.note(one)
+
+
+@pytest.mark.parametrize("edit", [sets(score=99), sets(action="allow"), sets(step_up_at=10)])
+def test_a_turn_that_does_not_add_up_and_lists_no_pattern_is_not_dropped(
+    held: Held, own: dict[str, dict[str, Own]], edit: Callable[[dict[str, Any]], None]
+) -> None:
+    """Its customer would be missing in the list, although the turn may have left the pattern out."""
+    touched = {look.event_id for one in of(B, held, own).rows for look in one.looks}
+    plain = next(
+        turn for turn in held.turns
+        if (event_id := json.loads(turn["input"])["event_id"]) in own[B] and event_id not in touched
+        and [o.customer for o in own[B].values()].count(own[B][event_id].customer) == 1
+        and not turn["metadata"].get("confirmed_patterns")
+    )  # fmt: skip
+    event_id = json.loads(plain["input"])["event_id"]
+    one = row(of(B, edited(held, event_id, edit), own), own[B][event_id].customer)
+    assert (one.advice, one.shown.event_id, one.shown.unsaid) == (LOOK, event_id, R.OTHER_SCORE)
+
+
+def test_a_second_turn_of_the_same_decision_leaves_nothing_to_say(
+    held: Held, own: dict[str, dict[str, Own]]
+) -> None:
+    def forged(message: dict[str, Any]) -> None:
+        """A turn that adds up, and would keep the block: the pattern counts under another hash."""
+
+        def other(match: re.Match[str]) -> str:  # the keys are new in every run, so any digit may be there
+            return "sha256=" + ("1" if match[1] == "0" else "0")
+
+        rows = message["metadata"]["signed_patterns"]
+        message["metadata"]["signed_patterns"] = [re.sub("sha256=(.)", other, r) for r in rows]
+
+    assert not [r for r in of(B, edited(held, BLOCKED, forged), own).rows if r.customer == "C0020"]
+    one = row(of(B, edited(held, BLOCKED, forged, keep=True), own), "C0020")
+    assert (one.advice, one.shown.unsaid) == (LOOK, R.TWO_TURNS)
+    same = edited(held, BLOCKED, lambda m: m.update(message_id="a copy"), keep=True)
+    assert row(of(B, same, own), "C0020").advice == LOWER
+    # An unreadable turn that names another run is not the detector's. One that names its run may be damaged.
+    ordinary = edited(held, BLOCKED, sets(record="something else", run_id="an-arm"), keep=True)
+    found = of(B, ordinary, own)
+    assert (row(found, "C0020").advice, found.left_out) == (LOWER, 1)
+    damaged = edited(held, BLOCKED, sets(record="something else"), keep=True)
+    assert row(of(B, damaged, own), "C0020").shown.unsaid == R.TWO_TURNS
+
+
+def test_the_pattern_is_told_by_its_hash_and_not_by_its_name(
+    held: Held, own: dict[str, dict[str, Own]]
+) -> None:
+    def renamed(message: dict[str, Any]) -> None:
+        for name in ("signed_patterns", "confirmed_patterns"):
+            rows = message["metadata"][name]
+            message["metadata"][name] = [re.sub("(pattern(?:_id)?)=pattern-1", r"\1=other", r) for r in rows]
+
+    assert row(of(B, edited(held, BLOCKED, renamed), own), "C0020").advice == LOWER
+    [lesson] = held.withdrawn
+    for other in ({"sha256": "0" * 64}, {"signer": "0" * 64}, {"run": "b-2"}, {"pattern_id": "pattern-2"}):
+        another: dict[Ref, Any] = {dataclasses.replace(lesson, **other): {}}
+        assert of(B, dataclasses.replace(held, withdrawn=another), own).rows == ()
+
+
+def test_a_turn_about_nobody_of_the_bank_is_left_out_and_never_shown(
+    held: Held, own: dict[str, dict[str, Own]]
+) -> None:
+    """Somebody logs a decision on a customer of bank A under bank B's run, and one on a customer of bank B
+    under bank A's."""
+    planted = edited(held, "ev-00590", sets(run_id=RUNS[B]), keep=True)
+    before, after = of(B, held, own), of(B, planted, own)
+    assert (after.rows, after.indirect, after.left_out) == (before.rows, before.indirect, 1)
+    assert of(A, planted, own).left_out == 1
+    assert row(of(A, planted, own), "C0055") == row(of(A, held, own), "C0055")
+    assert "C0055" not in str(after)
+
+
+def test_what_is_no_turn_at_all_takes_no_other_turn_with_it(
+    held: Held, own: dict[str, dict[str, Own]]
+) -> None:
+    junk: list[dict[str, Any]] = [
+        {}, {"input": None}, {"input": "[]"}, {"input": '{"event_id": 7}'}, {"input": '{"event_id": "x"}'},
+        {"input": '{"event_id": "x"}', "metadata": "{" * 5000},
+        {"input": "{[]: 1}"}, {"input": "[" * 100_000},
+        {"input": '{"event_id": "x"}', "metadata": "[" * 100_000},
+    ]  # fmt: skip
+    more = dataclasses.replace(held, turns=[*junk, *held.turns])
+    assert of(B, more, own) == of(B, held, own)
+
+
+def test_a_missing_turn_is_said(held: Held, own: dict[str, dict[str, Own]]) -> None:
+    def left(*events: str) -> Held:
+        turns = [m for m in held.turns if json.loads(m["input"])["event_id"] not in events]
+        return dataclasses.replace(held, turns=turns)
+
+    one = row(of(B, left(BLOCKED), own), "C0020")
+    assert (one.advice, one.shown.then, one.shown.unsaid) == (LOOK, None, R.NO_TURN)
+    assert run.said(one.shown) == ("not known", "cannot be said")
+    # Without its first turn, the case of C0069 is still one that was blocked for other reasons.
+    kept = row(of(A, left("ev-00516"), own), "C0069")
+    assert kept.advice == KEEP
+    assert f"ev-00516: {R.NO_TURN}" in run.note(kept)
+    # A decision that no withdrawn pattern touched is one to look at too, once its turn is missing.
+    other = next(e for e, o in own[B].items() if o.customer not in {*TOUCHED[B], "C0008", "C0070", "C0126"})
+    assert row(of(B, left(other), own), own[B][other].customer).advice in (LOOK, KEEP)
+
+
+# ----- the rule -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("then", "without", "advice"),
+    [
+        ("block", "block", KEEP), ("block", "hold", LOWER), ("block", "step_up", PROOF),
+        ("block", "allow", RELEASE), ("hold", "hold", KEEP), ("hold", "step_up", PROOF),
+        ("hold", "allow", RELEASE), ("step_up", "step_up", KEEP), ("step_up", "allow", RELEASE),
+        ("step_up", "block", KEEP), ("allow", "allow", NOTHING),
+    ],
+)  # fmt: skip
+def test_the_advice_is_a_rule_of_two_actions(then: str, without: str, advice: str) -> None:
+    assert R.advise(then, without) == advice
+    assert advice in R.ADVICE
+
+
+# ----- reading Meko -------------------------------------------------------------------------------
+
+
+def test_the_review_stores_nothing_in_meko(done: Run) -> None:
+    def kept() -> str:
+        store = done.store
+        return repr((store.messages, store.memories, store.files, store.artifacts, store.tokens))
+
+    before, sent = kept(), len(done.store.calls)
+    reader = ReadOnly(done.store, reads=READS | LISTING)
+    assert asyncio.run(R.read_meko(gateway(reader), done.public)) is not None
+    assert kept() == before
+    used = {tool for tool, _ in done.store.calls[sent:]}
+    assert used == {"conversation_create", "conversation_list", "conversation_get", "memory_get_all"}
+
+
+@pytest.mark.parametrize("tool", ["memory_get_all", "conversation_list"])
+def test_without_the_withdrawals_or_the_turns_there_is_no_list(
+    world: World, done: Run, tool: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_args: Any) -> Any:
+        raise MekoError(tool, "internal error")
+
+    monkeypatch.setattr(FakeMeko, f"_{tool}", refuse)
+    assert asyncio.run(R.read_meko(gateway(done.store), done.public)) is None
+    decisions = {name: side.pipeline.decisions for name, side in done.sides.items()}
+    with pytest.raises(RuntimeError, match="no review list"):
+        asyncio.run(run.of(world, done.store, done.public, decisions))
+
+
+def test_a_conversation_that_cannot_be_read_leaves_its_decisions_to_look_at(
+    done: Run, own: dict[str, dict[str, Own]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    [lost] = {m["conversation_id"] for m in done.store.messages.values()
+              if json.loads(m["input"])["event_id"] == BLOCKED}  # fmt: skip
+    get = FakeMeko._conversation_get
+
+    def broken(self: FakeMeko, args: dict[str, Any]) -> Any:
+        if args["conversation_id"] == lost:
+            raise MekoError("conversation_get", "internal error")
+        return get(self, args)
+
+    monkeypatch.setattr(FakeMeko, "_conversation_get", broken)
+    found = asyncio.run(R.read_meko(gateway(done.store), done.public))
+    assert found is not None
+    one = row(of(B, found, own), "C0020")
+    assert (one.advice, one.shown.unsaid) == (LOOK, R.NO_TURN)
+    # Also the other bank's list says it: the parents of a pattern may have been there.
+    assert (found.unread, of(A, found, own).unread) == (1, 1)
+    named = run.Reviewed((), {A: of(A, found, own)}, frozenset())
+    assert "  1 conversations could not be read, so an indirect case may be missing" in run.lines(named)
+
+
+def test_only_a_withdrawal_that_its_signer_signed_makes_a_list(held: Held, done: Run) -> None:
+    [(ref, why)] = held.withdrawn.items()
+    assert (ref.signer, why["by"]) == (done.public[B], B)
+    stranger = asyncio.run(R.read_meko(gateway(done.store), {A: done.public[A]}))
+    assert stranger is not None
+    assert stranger.withdrawn == {}
+    assert any(m.text.startswith("rta-withdrawn-pattern/v1") for m in done.store.memories[PATTERNS].values())
+
+
+# ----- the command, the count and the page --------------------------------------------------------
+
+
+def test_the_command_prints_both_lists(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["exchange", "--review"]) == 0
+    said = capsys.readouterr().out
+    assert "Bank B's pattern-1: withdrawn 10 Nov 07:12, because the customer was genuine." in said
+    first, second = said.split("\nBank B: ")
+    for name, text in ((A, first), (B, second)):
+        assert set(re.findall(r"^  (C\d{4})  ", text, re.MULTILINE)) == TOUCHED[name]
+    assert re.search(r"C0020  8 Nov 16:39 +blocked, 86 +without it held, 79 +lower to a hold", second)
+    assert "Evaluator's view, no part of the advice: genuine are C0020, C0055." in said
+    assert "A turn is not signed" in said
+    assert "FakeMeko" in said
+
+
+@pytest.mark.parametrize("more", [["--complete-turns"], ["--memory", "live"], ["--publish", "x"]])
+def test_the_command_refuses_what_does_not_go_together(more: list[str]) -> None:
+    assert main(["exchange", "--review", *more]) == 2
+
+
+def test_the_committed_count_comes_out_again() -> None:
+    committed = {(kind, one["seed"]): one for kind in KINDS for one in COUNTED[kind]["worlds"]}
+    for world_of in ((story.KIND, story.SEED), ("no_reuse", 100), ("normal", 113), ("no_reuse", 109)):
+        assert run.count(world_of) == committed[world_of]
+    for kind in KINDS:
+        assert run.total(COUNTED[kind]["worlds"]) == COUNTED[kind]["total"]
+
+
+def test_the_command_counts_and_writes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    study = run.study
+    monkeypatch.setattr(run, "study", lambda processes: study((110,), processes))
+    assert main(["exchange", "--review", "--count", "--processes", "1", "--out", str(tmp_path)]) == 0
+    written = json.loads((tmp_path / "exchange-review.json").read_text("utf-8"))["kinds"]
+    assert not (tmp_path / "exchange.json").exists()
+    said = capsys.readouterr().out
+    assert said.count("changed what 1 of them come to, in 1 worlds (1 of genuine customers)") == 2
+    for kind in KINDS:
+        assert written[kind]["worlds"] == [w for w in COUNTED[kind]["worlds"] if w["seed"] == 110]
+
+
+def test_the_page_says_what_was_counted(held: Held, own: dict[str, dict[str, Own]]) -> None:
+    page = (DOCS / "exchange.md").read_text("utf-8")
+    section = page.partition("## The review list\n")[2].partition("\n## ")[0]
+    text = " ".join(section.split())
+    assert 0 < len(re.sub(r"```.*?```", "", section, flags=re.DOTALL).split()) <= 250
+    totals = [COUNTED[kind]["total"] for kind in KINDS]
+    changed = [{w["seed"] for w in COUNTED[kind]["worlds"] if run.changed(w)} for kind in KINDS]
+    assert changed[0] == changed[1]  # the page gives one number for both kinds
+    for name in ("cases", "cases_changed", "genuine_cases_changed", "with_an_action_changed", "decisions"):
+        assert totals[0][name] == totals[1][name]
+    one = totals[0]
+    every = sum(t["decisions"] for t in totals)
+    other = sum(t["decisions_other_than_without_the_mistake"] for t in totals)
+    lists = [of(name, held, own) for name in (A, B)]
+    words = {2: "Two", 3: "Three", 5: "five"}
+    advice = [row.advice for found in lists for row in found.rows]
+    beside = [row for found in lists for row in found.rows if row.derived]
+    more = words[sum(len(found.indirect) for found in lists)]
+    for said in (
+        f"In world {story.SEED} the mistake touched {words[len(advice)]} customers",
+        f"{words[advice.count(LOWER)]} are blocks that would have been holds",
+        f"{words[advice.count(KEEP)]} stay as they are",
+        f"in the cases of {more} more customers, only for a look",
+        f"counted in {words[len(beside)].lower()} of these",
+        f"In {one['with_an_action_changed']} of the 20 development worlds",
+        f"{one['cases_changed']} of the {one['cases']} cases that it touched",
+        f"{one['genuine_cases_changed']} of them of genuine customers",
+        f"in {every - other} of {every} decisions",
+    ):
+        assert said in text, said
+    assert not any(t["with_a_mistake"] < t["with_a_case_touched"] for t in totals)

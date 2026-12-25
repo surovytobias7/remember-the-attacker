@@ -1,0 +1,644 @@
+{
+  "kinds": {
+    "normal": {
+      "total": {
+        "worlds": 20,
+        "with_a_mistake": 19,
+        "with_a_case_touched": 10,
+        "with_an_action_changed": 5,
+        "cases": 16,
+        "cases_changed": 6,
+        "genuine_cases_changed": 4,
+        "decisions": 30,
+        "decisions_other_than_without_the_mistake": 1
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0133",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 3,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 3
+        },
+        {
+          "seed": 101,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [
+            {
+              "customer": "C0069",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            },
+            {
+              "customer": "C0077",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            },
+            {
+              "customer": "C0055",
+              "genuine": true,
+              "advice": "keep: other reasons are enough"
+            },
+            {
+              "customer": "C0086",
+              "genuine": false,
+              "advice": "lower to a hold"
+            },
+            {
+              "customer": "C0020",
+              "genuine": true,
+              "advice": "lower to a hold"
+            }
+          ],
+          "decisions": 8,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 5
+        },
+        {
+          "seed": 102,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [
+            {
+              "customer": "C0052",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 2,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 5
+        },
+        {
+          "seed": 103,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 104,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 105,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 106,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0073",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            },
+            {
+              "customer": "C0002",
+              "genuine": true,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 3,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 107,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0150",
+              "genuine": false,
+              "advice": "release, and ask for one more proof"
+            }
+          ],
+          "decisions": 1,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 108,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 109,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 110,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0056",
+              "genuine": true,
+              "advice": "lower to a hold"
+            }
+          ],
+          "decisions": 1,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 111,
+          "mistake": false
+        },
+        {
+          "seed": 112,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0133",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 1,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 7
+        },
+        {
+          "seed": 113,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [
+            {
+              "customer": "C0048",
+              "genuine": true,
+              "advice": "release, and ask for one more proof"
+            },
+            {
+              "customer": "C0110",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 5,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [
+            {
+              "event_id": "ev-00641",
+              "then": [
+                "block",
+                74
+              ],
+              "without": [
+                "allow",
+                40
+              ],
+              "never": [
+                "allow",
+                27
+              ]
+            }
+          ],
+          "indirect_cases": 4
+        },
+        {
+          "seed": 114,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [
+            {
+              "customer": "C0004",
+              "genuine": true,
+              "advice": "release, and ask for one more proof"
+            }
+          ],
+          "decisions": 4,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 115,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 116,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 117,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 118,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0034",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 2,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 119,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        }
+      ]
+    },
+    "no_reuse": {
+      "total": {
+        "worlds": 20,
+        "with_a_mistake": 18,
+        "with_a_case_touched": 10,
+        "with_an_action_changed": 5,
+        "cases": 16,
+        "cases_changed": 6,
+        "genuine_cases_changed": 4,
+        "decisions": 30,
+        "decisions_other_than_without_the_mistake": 2
+      },
+      "worlds": [
+        {
+          "seed": 100,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0133",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 3,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [
+            {
+              "event_id": "ev-01053",
+              "then": [
+                "block",
+                83
+              ],
+              "without": [
+                "hold",
+                74
+              ],
+              "never": [
+                "block",
+                83
+              ]
+            }
+          ],
+          "indirect_cases": 3
+        },
+        {
+          "seed": 101,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [
+            {
+              "customer": "C0069",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            },
+            {
+              "customer": "C0077",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            },
+            {
+              "customer": "C0055",
+              "genuine": true,
+              "advice": "keep: other reasons are enough"
+            },
+            {
+              "customer": "C0086",
+              "genuine": false,
+              "advice": "lower to a hold"
+            },
+            {
+              "customer": "C0020",
+              "genuine": true,
+              "advice": "lower to a hold"
+            }
+          ],
+          "decisions": 8,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 5
+        },
+        {
+          "seed": 102,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [
+            {
+              "customer": "C0052",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 2,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 4
+        },
+        {
+          "seed": 103,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 104,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 105,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 106,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0073",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            },
+            {
+              "customer": "C0002",
+              "genuine": true,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 3,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 107,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0150",
+              "genuine": false,
+              "advice": "release, and ask for one more proof"
+            }
+          ],
+          "decisions": 1,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 108,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 109,
+          "mistake": false
+        },
+        {
+          "seed": 110,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0056",
+              "genuine": true,
+              "advice": "lower to a hold"
+            }
+          ],
+          "decisions": 1,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 111,
+          "mistake": false
+        },
+        {
+          "seed": 112,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0133",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 1,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 6
+        },
+        {
+          "seed": 113,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [
+            {
+              "customer": "C0048",
+              "genuine": true,
+              "advice": "release, and ask for one more proof"
+            },
+            {
+              "customer": "C0110",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 5,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [
+            {
+              "event_id": "ev-00641",
+              "then": [
+                "block",
+                74
+              ],
+              "without": [
+                "allow",
+                40
+              ],
+              "never": [
+                "allow",
+                27
+              ]
+            }
+          ],
+          "indirect_cases": 2
+        },
+        {
+          "seed": 114,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [
+            {
+              "customer": "C0004",
+              "genuine": true,
+              "advice": "release, and ask for one more proof"
+            }
+          ],
+          "decisions": 4,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 115,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 116,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 117,
+          "mistake": true,
+          "bank": "bank-b",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 118,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [
+            {
+              "customer": "C0034",
+              "genuine": false,
+              "advice": "keep: other reasons are enough"
+            }
+          ],
+          "decisions": 2,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        },
+        {
+          "seed": 119,
+          "mistake": true,
+          "bank": "bank-a",
+          "cases": [],
+          "decisions": 0,
+          "unsaid": 0,
+          "other_than_without_the_mistake": [],
+          "indirect_cases": 0
+        }
+      ]
+    }
+  }
+}
