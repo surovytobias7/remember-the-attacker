@@ -80,8 +80,8 @@ def _known(name: str, known: set[str]) -> bool:
 
 
 def _case_files(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Each case file that was opened: whether its content has the sha256 that a decision turn names, and
-    whether it is about that turn's event."""
+    """Each case file that was opened, and what its content says (:data:`FILES`): the sha256 is computed again
+    and compared with the one that a decision turn names, and the event with that turn's."""
     named: dict[str, list[str]] = {}  # more than one turn may name a file
     for item in items:
         if item["kind"] == "decision" and item["found"].get("case_file_sha256"):
@@ -90,14 +90,15 @@ def _case_files(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for item in items:
         if item["kind"] == "case_file":
             case = item["found"].get("case_file")
-            digest = None if case is None else case_file_sha256(case)
-            events = named.get(item["id"], [])
-            event = None if case is None else case.get("event_id")
-            files[item["id"]] = {
-                "sha256": item["id"],
-                "same_sha256": digest == item["id"] and bool(events),
-                "same_event": event in events,
-            }
+            if case is None:
+                status = "rejected"
+            elif case_file_sha256(case) != item["id"]:
+                status = "other_sha256"
+            elif item["id"] not in named:
+                status = "not_named"
+            else:
+                status = "matches" if case.get("event_id") in named[item["id"]] else "other_event"
+            files[item["id"]] = {"sha256": item["id"], "status": status}
     return list(files.values())
 
 
@@ -130,6 +131,15 @@ MARKS = {
     BACKED: "[ids found]",
     PARTLY: "[SOME IDS NOT FOUND]",
     NOT_BACKED: "[NO VALID ID]",
+}
+
+
+FILES = {
+    "matches": "its sha256 is the one in the decision turn",
+    "other_event": "its sha256 is the one in the decision turn, but it is about ANOTHER EVENT",
+    "other_sha256": "its content DOES NOT HAVE the sha256 that it was asked for",
+    "not_named": "its sha256 is right, but no decision that is shown here names it",
+    "rejected": "code REJECTED it and did not show it, for the reason at its lookup",
 }
 
 
@@ -177,11 +187,7 @@ def answer_text(session: Mapping[str, Any]) -> str:
         f"Check: {checks['backed']} of {len(checks['claims'])} statements give only ids that came back."
     )
     for file in checks["case_files"]:
-        says = "is" if file["same_sha256"] else "IS NOT"
-        other = "" if file["same_event"] or not file["same_sha256"] else ", but it is about ANOTHER EVENT"
-        lines.append(
-            f"Case file {file['sha256'][:12]}: its sha256 {says} the one in the decision turn{other}."
-        )
+        lines.append(f"Case file {file['sha256'][:12]}: {FILES[file['status']]}.")
     if not checks["case_files"]:
         lines.append("No case file was opened.")
     lines.append("The check says where a statement comes from, not that it is true.")

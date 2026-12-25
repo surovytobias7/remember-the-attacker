@@ -314,7 +314,9 @@ def _conversation_list(data: Mapping[str, Any]) -> dict[str, Any] | None:
 def _conversation_get(data: Mapping[str, Any]) -> dict[str, Any] | None:
     """``{"messages": [turn, ...]}`` (spike test_07), each turn with its ``message_id`` (a non-empty string),
     ``input``, ``output`` and ``reasoning`` (a string or null), ``plan`` (a list or null) and ``metadata``
-    (an object, its text, or null)."""
+    (an object, its text, or null). Any agent of the account can add a turn to a conversation, so a turn with
+    a field in another form, or too large to be one of ours, costs only itself: it comes back empty and marked
+    ``unreadable``."""
     turns = data.get("messages")
     if not isinstance(turns, list):
         return None
@@ -322,16 +324,45 @@ def _conversation_get(data: Mapping[str, Any]) -> dict[str, Any] | None:
     for turn in turns:
         if not isinstance(turn, dict) or not _name(turn.get("message_id")):
             return None
-        texts = {key: turn.get(key) for key in ("input", "output", "reasoning")}
-        plan, metadata = turn.get("plan"), turn.get("metadata")
-        if not all(value is None or _unicode(value) for value in texts.values()):
-            return None
-        if not (plan is None or isinstance(plan, list)) or not _plain(plan):
-            return None
-        if not (metadata is None or isinstance(metadata, dict | str)) or not _plain(metadata):
-            return None
-        kept.append({"message_id": turn["message_id"], **texts, "plan": plan, "metadata": metadata})
+        fields = {key: turn.get(key) for key in TURN_FIELDS}
+        if turn.get("unreadable") is True or not _turn_fields(fields):
+            kept.append({"message_id": turn["message_id"], **dict.fromkeys(TURN_FIELDS), "unreadable": True})
+        else:
+            kept.append({"message_id": turn["message_id"], **fields})
     return {"messages": kept}
+
+
+# What a turn holds, and how much of it is read. The longest turn that this project writes has about 12,000
+# characters (``rta.detect.decision_record.MAX_CHARS``), and its metadata is nested two levels deep.
+TURN_FIELDS = ("input", "output", "reasoning", "plan", "metadata")
+MAX_TURN_CHARS = 30_000
+MAX_TURN_DEPTH = 20
+
+
+def _turn_fields(fields: Mapping[str, Any]) -> bool:
+    texts, plan, metadata = [fields[k] for k in TURN_FIELDS[:3]], fields["plan"], fields["metadata"]
+    return (
+        all(value is None or isinstance(value, str) for value in texts)
+        and (plan is None or isinstance(plan, list))
+        and (metadata is None or isinstance(metadata, dict | str))
+        and _limited(list(fields.values()))  # first: ``_plain`` follows any depth
+        and _plain(list(fields.values()))
+    )
+
+
+def _limited(value: Any) -> bool:
+    """Whether a JSON value stays within the size and the depth of a turn."""
+    left, waiting = MAX_TURN_CHARS, [(value, 0)]
+    while waiting:
+        item, depth = waiting.pop()
+        left -= len(item) if isinstance(item, str) else 1
+        if left < 0 or depth > MAX_TURN_DEPTH:
+            return False
+        if isinstance(item, dict):
+            waiting += [(part, depth + 1) for pair in item.items() for part in pair]
+        elif isinstance(item, list):
+            waiting += [(part, depth + 1) for part in item]
+    return True
 
 
 def _track_token_usage(data: Mapping[str, Any]) -> dict[str, Any] | None:

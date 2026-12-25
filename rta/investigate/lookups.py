@@ -296,12 +296,15 @@ class Desk:
                 continue
             try:
                 messages = await read_turns(self.gateway, conversation)
-            except Exception:  # Meko's error, or an answer nested too deep to be checked
+            except Exception:  # Meko's error, or an answer that is no list of turns
                 unread += 1
                 continue
             if messages is None:
                 return False
             for message in messages:
+                if message.get("unreadable"):
+                    unread += 1
+                    continue
                 try:
                     decision = read_turn(message)
                     item = _turn(decision, message)
@@ -327,10 +330,17 @@ class Desk:
         if data is None:
             return None
         case = _case(data)
-        if hashlib.sha256(data).hexdigest() != sha256 or case is None:
-            item = _item(sha256, "case_file", {}, "REJECTED: its bytes do not have the sha256 that the turn"
-                         " names, or are no case file. Not shown.", [sha256])  # fmt: skip
-            item["rejected"] = {sha256: "its bytes are not the ones that the decision turn names"}
+        if hashlib.sha256(data).hexdigest() != sha256:
+            words = "its bytes do not have the sha256 that the decision turn names"
+        elif case is None:
+            words = (
+                "its bytes have the sha256 that the decision turn names, but not the form of our case files"
+            )
+        else:
+            words = ""
+        if words:
+            item = _item(sha256, "case_file", {}, f"REJECTED: {words}. Not shown.", [sha256])
+            item["rejected"] = {sha256: words}
             return [item]
         same = any(
             all(

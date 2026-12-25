@@ -50,9 +50,7 @@ def test_a_recorded_list_keeps_whose_conversations_they_are_and_nothing_else():
     [
         ("conversation_get", {}),
         ("conversation_get", {"messages": [{"input": "x"}]}),
-        ("conversation_get", {"messages": [{"message_id": "m", "plan": "not a list"}]}),
-        ("conversation_get", {"messages": [{"message_id": "m", "output": 3}]}),
-        ("conversation_get", {"messages": [{"message_id": "m", "metadata": 3}]}),
+        ("conversation_get", {"messages": ["x"]}),
         ("conversation_list", {"conversations": None}),
         ("conversation_list", {"conversations": [{"title": "no id"}]}),
         ("conversation_list", {"conversations": [{"id": "c", "title": 3}]}),
@@ -63,6 +61,33 @@ def test_a_recorded_list_keeps_whose_conversations_they_are_and_nothing_else():
 )
 def test_a_reply_in_another_form_is_refused(tool, reply):
     assert REPLY_FORMS[tool](reply) is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"plan": "not a list"},
+        {"output": 3},
+        {"metadata": 3},
+        {"input": "\ud800"},
+        {"metadata": {"a": float("nan")}},
+        {"input": "x" * 30_001},
+        {"plan": json.loads("[" * 30 + "]" * 30)},
+    ],
+)
+def test_a_turn_in_another_form_costs_only_itself(bad):
+    good = {
+        "message_id": "g",
+        "input": "in",
+        "output": "out",
+        "reasoning": None,
+        "plan": ["a"],
+        "metadata": {},
+    }
+    read = REPLY_FORMS["conversation_get"]({"messages": [{"message_id": "m", **bad}, good]})
+    empty = dict.fromkeys(("input", "output", "reasoning", "plan", "metadata"))
+    assert read == {"messages": [{"message_id": "m", **empty, "unreadable": True}, good]}
+    assert REPLY_FORMS["conversation_get"](read) == read  # a replayed reply is checked again
 
 
 def test_every_turn_of_every_conversation_is_read_in_pages():
