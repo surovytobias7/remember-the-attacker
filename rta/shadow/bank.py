@@ -225,7 +225,9 @@ def _phone(text: str) -> str | None:
     if not text or text.lower() == WITHHELD:
         return None
     text = re.sub(r"[\s()./-]", "", text)
-    return ("+" + text[2:] if text.startswith("00") else text) or None
+    if not re.search(r"[1-9]", text):  # a lone 0 or a dash of another alphabet is no number
+        return None
+    return "+" + text[2:] if text.startswith("00") else text
 
 
 @dataclass
@@ -372,7 +374,8 @@ def _confirm(bank: Bank, table: Table, local: tzinfo | None) -> None:
             guessed = began is None
             began = began or at - LOOK_BACK
             if ended is not None and ended < began:
-                raise RowProblem("attack_to", "earlier than attack_from")
+                start = f"{LOOK_BACK.days} days before confirmed_at" if guessed else "attack_from"
+                raise RowProblem("attack_to", f"earlier than {start}")
             if began > at:
                 raise RowProblem("attack_from", "later than confirmed_at")
             times, ids = by_customer.get(customer, ([], []))
@@ -492,7 +495,7 @@ def _blind(table: Table, rows: list[Row], profiles: _Profiles) -> list[str]:
         )
     if profiles.unchecked_calls:
         found.append(
-            f"{profiles.unchecked_calls:,} calls to support could not be compared with a registered number:"
-            " there it cannot see that a stranger called."
+            "Calls to support that could not be compared with a registered number:"
+            f" {profiles.unchecked_calls:,}. There it cannot see that a stranger called."
         )
     return found

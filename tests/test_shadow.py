@@ -197,7 +197,7 @@ def test_callers_are_compared_with_the_registered_number_where_there_is_one(tmp_
     bank = load(path, customers=tmp_path / "k.csv")
     known, strange = ["sensitive_support"], ["sensitive_support", "unregistered_caller"]
     assert signals(bank) == [known, known, strange, strange, known, known, known]
-    assert any(text.startswith("2 calls to support") for text in bank.blind)
+    assert any(text.startswith("Calls to support") and " number: 2." in text for text in bank.blind)
 
 
 def test_a_new_number_replaces_the_registered_one(tmp_path: Path) -> None:
@@ -307,6 +307,28 @@ def test_the_same_attack_twice_counts_once(tmp_path: Path) -> None:
     ]  # fmt: skip
 
 
+def test_the_report_speaks_of_the_cases_above_only_where_there_are_some(tmp_path: Path) -> None:
+    text = markdown(
+        report(run(load(events(tmp_path / "e.csv", GOOD)), cutoff=DEFAULT_CUTOFF), events="e.csv")
+    )
+    assert "What memory made worse" in text
+    assert "cases above" not in text
+
+
+def test_two_addresses_of_one_attack_and_an_end_before_the_assumed_beginning(tmp_path: Path) -> None:
+    path = events(
+        tmp_path / "e.csv",
+        *(f"2026-11-02T10:0{i}Z,a,login,success,d,,,hosting,{i}.{i}.{i}.{i},,,,," for i in (1, 2)),
+    )
+    (tmp_path / "c.csv").write_text(
+        "customer,confirmed_at,attack_to\na,2026-11-03T10:00Z,\na,2026-11-03T10:00Z,2026-10-01T10:00Z\n"
+    )
+    bank = load(path, confirmed=tmp_path / "c.csv")
+    assert bank.skipped[0].reason == "earlier than 7 days before confirmed_at"
+    text = markdown(report(run(bank, cutoff=DEFAULT_CUTOFF), events="e.csv"))
+    assert "2 server addresses |" in text
+
+
 def test_two_attacks_confirmed_at_the_same_time_are_both_learned(tmp_path: Path) -> None:
     path = events(tmp_path / "e.csv", f"2026-11-02T10:00Z,a,{CALL}+99", f"2026-11-10T10:00Z,a,{CALL}+98")
     (tmp_path / "c.csv").write_text(
@@ -358,9 +380,11 @@ def test_every_gap_in_what_the_rules_read_is_named(tmp_path: Path, row: str) -> 
     assert named == READ[row]
 
 
-@pytest.mark.parametrize("nothing", ["", "-", "NULL", "n/a", "Unknown", "( )"])
+@pytest.mark.parametrize(
+    "nothing", ["", "-", "\u2013", "NULL", "n/a", "N.A.", "<NA>", "#NV", "nil", "Unknown", "( )", "0"]
+)
 def test_what_an_export_writes_for_no_value_is_no_value(tmp_path: Path, nothing: str) -> None:
-    device = "" if nothing == "( )" else nothing  # only in a phone number are brackets nothing
+    device = "" if nothing in ("( )", "0") else nothing  # these two are nothing in a phone number only
     path = events(
         tmp_path / "e.csv",
         *(f"2026-11-02T10:0{i}Z,{c},login,success,{device},,{device},,,,,,," for i, c in enumerate("ab")),
@@ -596,7 +620,9 @@ def test_the_files_named_one_by_one_give_the_same_as_the_sample_option(tmp_path:
 def test_days_are_counted_in_the_zone_that_was_asked_for(tmp_path: Path) -> None:
     path = events(tmp_path / "e.csv", "2026-11-02T23:30Z,a,login,success,,,,,,,,,,")
     assert main(["shadow", str(path), "--timezone", "+01:00", "--out", str(tmp_path / "out")]) == 0
-    assert "3 Nov 2026 to 3 Nov 2026 (1 day)" in (tmp_path / "out" / "report.md").read_text("utf-8")
+    text = (tmp_path / "out" / "report.md").read_text("utf-8")
+    assert "3 Nov 2026 to 3 Nov 2026 (1 day)" in text
+    assert "Days and times are in UTC+01:00." in text
 
 
 @pytest.mark.parametrize("day", ["2026-12-20", "2027-10-02"])
