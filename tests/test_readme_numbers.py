@@ -161,7 +161,7 @@ def test_the_shared_identifiers():
         f"{caught_['rebuild']}, and both together [{caught_[both]}](shared-identifiers.md)."
     ) in SUBMISSION
     assert (
-        "For the same detector with fixed rules, "
+        "Where attackers reuse identifiers, for the same detector with fixed rules, "
         "[a table of exact identifiers](docs/shared-identifiers.md) without Meko catches "
         f"more: {caught_['postgres_only']} of {normal['campaigns']}, against {caught_['rebuild']} with A's "
         "patterns from Meko."

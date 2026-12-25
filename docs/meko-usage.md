@@ -56,7 +56,7 @@ can be shared too, but through [a signed table in PostgreSQL](shared-identifiers
 
 **On live Meko** one such run was made, with rules agents on one development world: it caught 3 of 6 returning attackers,
 as on FakeMeko; counted offline, none without Meko ([the result](live-second-detector.md#the-live-result)). The demo's tab
-[Why Meko? A second detector](ui.md#why-meko-a-second-detector) shows one case on FakeMeko.
+[Why Meko?](ui.md#why-meko-a-second-detector) lets you play one case on FakeMeko and shows the recorded live one.
 
 All counts of this section are on development worlds, and all but the live one on FakeMeko. None is a study result.
 

@@ -42,8 +42,9 @@ which. An analyst who was wrong withdraws the confirmation; once Meko holds the 
 the pattern.
 
 **An analyst can ask why** a customer was blocked. [A Claude agent](docs/investigator.md) looks for the answer in what
-the detectors wrote to the shared memory, also on FakeMeko so far. It can only read. Code checks that every id it cites
-came back in a lookup: that shows where a statement comes from, not that it is true.
+the detectors wrote to the shared memory, also on FakeMeko so far. Asked who taught us that, it named the other bank, and
+added unasked that one of the patterns behind the lesson had been withdrawn. It can only read. Code checks that every id
+it cites came back in a lookup: that shows where a statement comes from, not that it is true.
 
 ## Try it
 
@@ -55,11 +56,12 @@ cd remember-the-attacker
 uv run --extra ui rta demo      # opens http://127.0.0.1:8501
 ```
 
-Open the tab **Why Meko? A second detector**; press **Start detector B**. Then open **Two banks** and **Ask why**.
+In the tab **Why Meko?** press **Start detector B**; the switch **Recorded on live Meko** beside it shows what happened
+there on 24 December. Then open **Two banks** and **Ask why**.
 
 ## How it works
 
-![Two banks, each with four agents, a decider and an analyst, share signals, signed patterns, withdrawals and decision turns on Meko](docs/images/architecture.svg)
+![Two banks, each with four agents, a decider and an analyst, share signals, signed patterns, withdrawals and decision turns on Meko; an investigator reads them](docs/images/architecture.svg)
 
 In each bank four agents, one for each channel, write what looks risky to Meko. A decider searches it, and code checks
 every hit. Phone numbers and other exact identifiers never go to Meko. The picture shows the opt-in mode with two banks;
@@ -113,15 +115,15 @@ study result):
 | [Two banks that teach each other](docs/exchange.md), fixed rules | 96 (51) | **99** (54) | 100 (55) |
 | The same banks, attackers reuse no device or payee | 46 (51) | **58** (53) | 59 (54) |
 
-So it need not be Meko. The signatures, which show who confirmed an attack and let a bank take its mistake back, are our
-own code, and the list held them too. With Meko but without the signed patterns the empty detector caught 34; one that
+So it need not be Meko. The two banks' signatures, which show who confirmed an attack and let a bank take its mistake
+back, are our own code, and the list held them too. With Meko but without the signed patterns the empty detector caught 34; one that
 ran all the time caught 110.
 
 For the empty detector, and for banks whose attackers reuse nothing, nearly all the gain is against help-desk resets (the
 help desk is tricked), unlike the example above. If the empty detector flags about 4 to 5 times as many genuine
-customers, the patterns add one attack or none to it. For the same detector with fixed rules,
-[a table of exact identifiers](docs/shared-identifiers.md) without Meko catches more: 97 of 120, against 71 with A's
-patterns from Meko.
+customers, the patterns add one attack or none to it. Where attackers reuse identifiers, for the same detector with fixed
+rules, [a table of exact identifiers](docs/shared-identifiers.md) without Meko catches more: 97 of 120, against 71 with
+A's patterns from Meko.
 
 ## On live Meko
 
