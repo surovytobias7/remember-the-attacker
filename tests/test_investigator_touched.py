@@ -164,7 +164,22 @@ def test_a_turn_that_cannot_be_listed_is_counted(fresh):
     turn["metadata"] = json.dumps({**json.loads(turn["metadata"]), "signed_patterns": ["broken"]})
     rows = look_up(fresh, FIND, LIST)[1]["items"]
     assert "ev-00468" not in {row["id"] for row in rows}
-    assert all("1 turns hold no complete decision" in row["code_check"] for row in rows)
+    assert all(
+        "1 of its turns hold no complete decision and are not listed" in row["code_check"] for row in rows
+    )
+
+
+def test_an_empty_list_says_what_it_may_have_missed(fresh):
+    for event in BLOCKS.values():
+        turn = turn_of(fresh, event)
+        turn["metadata"] = json.dumps({**json.loads(turn["metadata"]), "signed_patterns": ["broken"]})
+    found = look_up(fresh, FIND, LIST)[1]
+    assert (found["status"], found["items"]) == ("nothing", [])
+    assert "2 of its turns hold no complete decision and are not listed" in found["message"]
+    # Code's own list goes by the bank's case list, so there both cases still ask for a look.
+    done, _ = investigate(fresh, *WAY[:2], verdict([], ("Nothing was touched.", WRONG)))
+    missed = {r["case"]: (r["code"], r["found"]) for r in done["checks"]["cases"]["cases"]}
+    assert missed == dict.fromkeys(BLOCKS, ("look_again", "missed"))
 
 
 def test_the_other_questions_have_no_such_lookup():
@@ -247,6 +262,30 @@ def test_a_case_with_two_advices_agrees_with_nothing(memory):
     assert "the answer: more than one advice." in session.as_text(done)
 
 
+@pytest.mark.parametrize(
+    ("case", "second", "agrees"),
+    [("case-0005", "lower_to_hold", True), (DERIVED, "look_again", True), (DERIVED, "release", False)],
+)
+def test_a_case_named_twice_agrees_if_each_advice_does(memory, case, second, agrees):
+    named = [*RIGHT, (DERIVED, "keep"), (case, second)]
+    done, _ = investigate(memory, *WAY, verdict(named))
+    assert (done["checks"]["cases"]["result"] == cases.SAME) == agrees
+
+
+def test_an_id_that_only_looks_the_same_stands_in_quotes(memory):
+    done, _ = investigate(memory, *WAY, verdict([("case-0005 ", "lower_to_hold"), RIGHT[1]], ("x", WRONG)))
+    text = session.as_text(done)
+    assert "- case-0005: ONLY CODE names it" in text
+    assert "- 'case-0005 ': ONLY THE ANSWER names it" in text
+
+
+def test_conversations_that_code_could_not_read_are_said(memory):
+    done, _ = investigate(memory, *WAY, verdict(RIGHT))
+    assert "COULD NOT READ" not in session.as_text(done)
+    done["code_list"]["unread"] = 2
+    assert "CODE COULD NOT READ 2 conversations" in session.as_text(done)
+
+
 def test_a_failed_session_still_has_codes_list_and_says_what_is_missing(memory):
     done, _ = investigate(memory, *[step("open_decision", "ev-00403")] * 9)
     assert (done["outcome"], done["answer"]) == ("no_answer", None)
@@ -263,6 +302,7 @@ def test_without_codes_list_nothing_is_said_to_be_complete(fresh, monkeypatch):
     done, _ = investigate(fresh, *WAY, verdict(RIGHT))
     assert (done["code_list"], done["checks"]["cases"]) == (None, None)
     assert cases.NO_LIST in session.as_text(done)
+    assert "- case-0005: the answer: lower to a hold" in session.as_text(done)
 
     async def broken(*_):
         raise RuntimeError("no")
@@ -299,7 +339,10 @@ def test_the_tab_shows_the_same_comparison(memory, advised, same, words):
     assert shown.rows[0]["Code's list"].startswith("lower to a hold (ev")
     assert shown.notes[-1] == cases.NO_PROOF
     assert I.beside({"checks": {}}) is None
-    assert I.beside({**done, "checks": {"cases": None}}).result == cases.NO_LIST
+    unread = {**done, "code_list": {**done["code_list"], "unread": 2}}
+    assert "CODE COULD NOT READ 2" in I.beside(unread).notes[0]
+    alone = I.beside({**done, "checks": {"cases": None}})
+    assert (alone.result, len(alone.rows)) == (cases.NO_LIST, len(advised))
 
 
 # ----- the session file ------------------------------------------------------------------------------

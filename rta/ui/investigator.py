@@ -213,7 +213,12 @@ def beside(session: Mapping[str, Any]) -> Beside | None:
         return None
     found = session["checks"]["cases"]
     if found is None:
-        return Beside(cases.NO_LIST, False, (), ())
+        named = (session["answer"] or {"cases": []})["cases"]
+        alone = tuple(
+            {"Case": plain_markdown(cases.shown(row["case"])), "The answer": cases.words(row["advice"])}
+            for row in named
+        )
+        return Beside(cases.NO_LIST, False, alone, ())
     code = cases.facts(session)
 
     def codes(row: Mapping[str, Any]) -> str:
@@ -226,7 +231,7 @@ def beside(session: Mapping[str, Any]) -> Beside | None:
 
     rows = tuple(
         {
-            "Case": plain_markdown(row["case"]),
+            "Case": plain_markdown(cases.shown(row["case"])),
             "The answer": cases.words(row["answer"]),
             "Code's list": codes(row),
             "Compared": compared(row),
@@ -236,6 +241,8 @@ def beside(session: Mapping[str, Any]) -> Beside | None:
     notes = [cases.NO_PROOF]
     if more := found["indirect_not_named"]:
         notes.insert(0, cases.more_for_a_look(more))
+    if unread := session["code_list"]["unread"]:
+        notes.insert(0, cases.could_not_read(unread))
     return Beside(f"{cases.RESULT[found['result']]}.", found["result"] == cases.SAME, rows, tuple(notes))
 
 
